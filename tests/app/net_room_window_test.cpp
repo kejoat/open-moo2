@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "../ui/galaxy_fixture.hpp"
 #include "../ui/lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -267,6 +268,32 @@ TEST_CASE("network room window: more seats than have room are scrolled by the wh
     CHECK(s.screen.first_seat() == 0);
 }
 
+TEST_CASE("network room window: the refusal keeps every word that has room (#2766)", "[app][net]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-room-words"));
+    REQUIRE(files.error().empty());
+    ui::Assets assets(files);
+    const auto fonts = assets.fonts();
+    REQUIRE(fonts.has_value());
+    CHECK(ui::net_room_lines(**fonts, "").empty());
+    // One word more each time: whole as long as two lines are enough, then dots at the end and never in the middle.
+    bool cut = false;
+    std::string text;
+    for (int n = 0; n < 200; ++n) {
+        text += (text.empty() ? "" : " ") + std::string(static_cast<std::size_t>(1 + n % 7), 'A');
+        const auto lines = ui::net_room_lines(**fonts, text);
+        REQUIRE(lines.size() <= 2);
+        const std::string shown = lines.size() == 1 ? lines[0] : lines[0] + " " + lines[1];
+        if (shown == text) {
+            CHECK_FALSE(cut);
+            continue;
+        }
+        cut = true;
+        CHECK(shown.ends_with("..."));
+        CHECK(text.starts_with(shown.substr(0, shown.size() - 3)));
+    }
+    CHECK(cut);
+}
+
 namespace {
 
 // The window's picture, every dot `times` as large.
@@ -328,6 +355,10 @@ TEST_CASE("network room window: both looks with the player's data (#2766, needs 
                 auto art = ui::load_net_room_art(assets, view.seats, skin);
                 INFO((art ? std::string{} : art.error()));
                 REQUIRE(art.has_value());
+                // Both versions stand there with every word.
+                const auto lines = ui::net_room_lines(*(*art)->base.fonts, view.refused);
+                REQUIRE(lines.size() == 2);
+                CHECK(lines[0] + " " + lines[1] == render::utf8_to_font_text(view.refused));
                 return std::make_unique<ui::NetRoomScreen>(
                     std::move(*art), skin, [view] { return view; },
                     [](Action, std::optional<std::uint16_t>) { return ui::Transition::stay(); });
