@@ -189,7 +189,7 @@ private:
         const std::string more = own_text(
             tech, session_.language,
             {.option_on = [this](std::string_view id) { return rule_option_on(session_, id); },
-             .changed_numbers = !active_rule_changes(session_).empty(),
+             .changed_numbers = session_.rules.identity().own || !active_rule_changes(session_).empty(),
              .name =
                  [this](int app) {
                      const auto state = state_of(session_, rules_.research, own_, app);

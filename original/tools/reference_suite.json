@@ -54,7 +54,9 @@
     "encyclopedia: the names of its list have no blanks at an end*",
     "text fields: every sign that is taken*",
     "campaign runs: the next map gets the names of the run with other data*",
-    "assets: Classic keeps every picture of the original's fonts*"
+    "assets: Classic keeps every picture of the original's fonts*",
+    "encyclopedia: every quoted name*",
+    "own names: turns, save and recording*"
    ],
    "env": {
     "MOO2_LBX_DIR": "install:1.31-fr"

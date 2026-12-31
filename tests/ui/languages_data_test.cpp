@@ -19,6 +19,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/leader_titles.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/refit_popup.hpp"
 
 using namespace openmoo2;
 
@@ -55,6 +56,11 @@ TEST_CASE("languages: every one of the data has its texts, letters, credits and 
             CHECK(face.advance[0xDF] > 0);
         }
         CHECK((*original.fonts())->faces[0].advance[0xFC] == 8);
+        // The choice of a refit's design names all six classes of hulls, the largest too (docs/re/build-screen.md).
+        const auto refit = ui::load_refit_popup_art(assets, {});
+        REQUIRE(refit.has_value());
+        CHECK((*refit)->hull_names.size() == 6);
+        CHECK(std::ranges::none_of((*refit)->hull_names, &std::string::empty));
         const auto h = assets.h_strings();
         const auto e = assets.e_strings();
         const auto tech = assets.tech_names();
