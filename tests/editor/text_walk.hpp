@@ -283,20 +283,43 @@ private:
         way_.push_back("saves a new campaign for the first time");
         const std::string noted = "\"noted\": \"By somebody else\"";
         std::filesystem::path file;
-        {
-            const AfterEachWrite other{[&](const std::filesystem::path& written) {
-                if (written.filename() == "campaign.json" && file.empty()) {
-                    file = written.parent_path() / "text" / "en.json";
+        if (chance(2)) {
+            const editor::BeforeEachStep other{[&] {
+                const auto folder = std::filesystem::directory_iterator(editor::work_folder(root_))->path();
+                if (file.empty() && std::filesystem::exists(folder / "campaign.json")) {
+                    file = folder / "text" / "en.json";
                     add_to(file, noted);
                 }
             }};
             w.keep();
             (void)w.save_now();
-            w.tick(60'000);
+            if (file.empty()) {
+                fault_ = "the first saving: nobody could write there in that moment, so nothing was tried";
+            }
+        } else {
+            way_.back() += ", and somebody is there before";
+            std::size_t before = 1 + pick(3);
+            const editor::BeforeEachStep other{[&] {
+                if (--before != 0) {
+                    return;
+                }
+                for (const auto& folder : std::filesystem::directory_iterator(editor::work_folder(root_))) {
+                    const std::filesystem::path theirs = folder.path() / "text" / (chance(2) ? "de.json" : "en.json");
+                    std::filesystem::create_directories(theirs.parent_path());
+                    std::ofstream(theirs, std::ios::binary | std::ios::trunc) << "{ " + noted + " }";
+                    file = theirs;
+                }
+            }};
+            w.keep();
+            (void)w.save_now();
         }
-        const std::string there = file.empty() ? noted : bytes_in(file);
-        if (there.find(noted) == std::string::npos) {
+        w.tick(60'000);
+        const auto written = campaign::read_folder(w.folder());
+        if (!file.empty() && bytes_in(file).find(noted) == std::string::npos) {
             fault_ = "the first saving wrote over what somebody else has written";
+        } else if (w.lamp() == editor::Work::Lamp::saved &&
+                   (!written || seen_in(*written) != seen_in(w.document().files()))) {
+            fault_ = "the first saving says saved, and the files say something else";
         }
         std::error_code ignored;
         std::filesystem::remove_all(editor::work_folder(root_), ignored);
@@ -383,12 +406,17 @@ private:
         const auto files = campaign::read_folder(folder_);
         return files ? seen_in(*files) : Seen{};
     }
-    void note() {
+    // `edited`: the campaign has a step more, or the last one says something else now, so nothing can be done again.
+    // Any other step (saving, waiting, KEEP MINE, one that was refused) leaves everything as it was, back and forth.
+    void note(bool edited = true) {
         if (work_ == nullptr) {
             return;
         }
-        history_.resize(work_->document().steps() + 1);
-        history_.back() = State{.seen = now_};
+        steps_ = work_->document().steps();
+        if (edited || steps_ >= history_.size()) {
+            history_.resize(steps_ + 1);
+            history_.back() = State{.seen = now_};
+        }
     }
 
     // ---- looking after a step ----
@@ -421,7 +449,7 @@ private:
         state = large_ ? std::nullopt : std::optional{State{.seen = now_, .then = own, .open = true}};
         before_typing_ = large_ && field.blank ? std::optional{field.before} : std::nullopt;
     }
-    void look(const std::string& what, const Allowed& allowed, bool new_history = true) {
+    void look(const std::string& what, const Allowed& allowed) {
         const Seen before = std::move(now_);
         now_ = seen_in(work_->document().files());
         const std::optional<Seen> back = std::exchange(before_typing_, std::nullopt);
@@ -432,9 +460,7 @@ private:
                 fault_ = std::format("{}: {}", what, fault);
             }
         }
-        if (new_history) {
-            note();
-        }
+        note(now_ != before || work_->document().steps() != steps_);
         look_at_disk(what);
     }
     void look_at_disk(const std::string& what) {
@@ -785,12 +811,34 @@ private:
             return;
         }
         const ChartStation s = endings[pick(endings.size())];
-        const ChartText page = page_of(work_->document(), s);
-        const Place place = page.named.empty() ? Place{} : place_of(page.named);
-        way_.back() += std::format(" {} ({})", s.id, place);
+        way_.back() += " " + s.id;
+        // What the program writes on such a page: one sentence for all, or one for each of the goals there were.
+        const std::string general = as_json(own_page(StationKind::ending, s.victory).en);
+        const auto of_program = [&](const std::string& json) {
+            const JsonParseResult read = parse_json(json);
+            if (json == general || !read.value || !read.value->is_string()) {
+                return json == general;
+            }
+            std::string rest = read.value->string;
+            for (std::size_t card = 0; card <= kCards; ++card) {
+                Plan one;  // the last one has no goal: there is a sentence for that, too
+                if (card < kCards) {
+                    one.tasks.push_back({.card = static_cast<Card>(card)});
+                }
+                const std::string sentence = own_end(one);
+                for (std::size_t at = rest.find(sentence); at != std::string::npos; at = rest.find(sentence)) {
+                    rest.erase(at, sentence.size());
+                }
+            }
+            return bare(rest).empty() && !bare(read.value->string).empty();
+        };
         Allowed allowed;
-        if (!place.empty() && said(place, now_.main) == as_json(own_page(StationKind::ending, s.victory).en)) {
-            allowed.becomes[{place, now_.main}] = as_json(own_page(StationKind::ending, !s.victory).en);
+        for (std::size_t n = 0; n < s.pages; ++n) {
+            const Path named = page_of(work_->document(), s, n).named;
+            const Place place = named.empty() ? Place{} : place_of(named);
+            if (!place.empty() && of_program(said(place, now_.main))) {
+                allowed.becomes[{place, now_.main}] = as_json(own_page(StationKind::ending, !s.victory).en);
+            }
         }
         other("an ending turns", allowed, [&] {
             return work_->change_chart("turn", [&](const ChartEdit& e) { return e.set_victory(s.id, !s.victory); })
@@ -861,13 +909,15 @@ private:
         }
         std::string now = *std::next(ids.begin(), static_cast<std::ptrdiff_t>(pick(ids.size())));
         way_.back() += " " + now;
-        Allowed allowed;
-        allowed.renames = true;
         for (const char* said : {"The", "The blue", "The blue one", ""}) {
             if (!fault_.empty() || chance(3)) {
                 continue;
             }
             const auto done = work_->type_id("a name", kind, map, now, said);
+            Allowed allowed;
+            if (done && kind == IdKind::variable) {  // the texts know only this kind of them
+                allowed.renamed = {"{counter:" + now + "}", "{counter:" + *done + "}"};
+            }
             way_.back() += done ? " = " + *done : " (refused: " + done.error().en + ")";
             look("a name", allowed);
             look_at_refusal("a name", done ? Words{} : done.error());
@@ -1006,7 +1056,7 @@ private:
                 fault_ = std::format("a story: the text {} that no place shows is another", name);
             }
         }
-        note();
+        note(did.fault.empty());
         look_at_disk("a story");
     }
 
@@ -1028,6 +1078,7 @@ private:
         }
         now_ = seen_in(work_->document().files());
         const std::size_t now = work_->document().steps();
+        steps_ = now;
         if (now < history_.size() && history_[now]) {
             const State& state = *history_[now];
             const std::string fault = taken(state.seen, now_, state.then);
@@ -1042,7 +1093,7 @@ private:
     void time_passes() {
         const Seen before = now_;
         work_->tick(static_cast<int>(400 + pick(6000)));
-        look("time passes", {}, false);
+        look("time passes", {});
         if (now_ != before && fault_.empty()) {
             fault_ = "time passes: a text is another";
         }
@@ -1082,12 +1133,13 @@ private:
         way_.back() += cut ? ", in the middle of saving" : saved ? ", after it has saved" : "";
         // Whoever opens the campaign finishes what was noted, also that of somebody else who was stopped before.
         const auto pending = editor::Copies{editor::copies_folder(root_) / folder_.filename()}.unfinished();
+        const bool others = pending.has_value() || pending_.has_value();
         const Seen noted = pending ? seen_in(pending->after) : pending_.value_or(there);
         work_.reset();
         open();
         if (fault_.empty() && now_ != meant && now_ != there && now_ != noted) {
             fault_ = "the program ended while it saved: neither the old state nor the new one is there";
-        } else if (fault_.empty() && saved && now_ != meant && now_ != noted) {
+        } else if (fault_.empty() && saved && now_ != meant && !(others && now_ == noted)) {
             fault_ = "the program ended after it had saved: the new state is not there";
         }
         note();
@@ -1270,40 +1322,44 @@ private:
         const Seen own = now_;
         Allowed left;
         leave(left);
+        const std::size_t steps = work_->document().steps();
         const bool take = chance(2);
         way_.back() += take ? " TAKE IT" : " KEEP MINE";
-        if (const Words fault = take ? work_->take_outside() : work_->keep_mine(); !fault.empty()) {
-            way_.back() += " (refused: " + fault.en + ")";
-            now_ = seen_in(work_->document().files());
-            note();
-            return;
-        }
+        const Words fault = take ? work_->take_outside() : work_->keep_mine();
+        way_.back() += fault.empty() ? "" : " (refused: " + fault.en + ")";
         now_ = seen_in(work_->document().files());
         const auto is_own = [&](const Seen& s) { return taken(own, s, left).empty(); };
-        if (take) {
-            disk_ = on_disk();
-            if (disk_ != now_) {
-                fault_ = "TAKE IT: the files are not what the page has taken";
-            } else if (!there(now_)) {
-                fault_ = "TAKE IT: the page has something else than the files of the other one";
-            } else if (!kept(is_own)) {
-                fault_ = "TAKE IT: the own version is not among the copies";
-            } else if (const std::size_t steps = work_->document().steps(); steps > 0 && work_->undo()) {
-                const Seen back = seen_in(work_->document().files());
-                if (work_->document().steps() + 1 == steps && !is_own(back) && !there(back)) {
-                    fault_ = "TAKE IT and undo: " + taken(own, back, left);
-                }
-                (void)work_->redo();
-                now_ = seen_in(work_->document().files());
+        if (!take || !fault.empty()) {  // the own version stays, with all that can be undone and done again
+            if (!is_own(now_)) {
+                fault_ = way_.back() + ": " + taken(own, now_, left);
+            } else if (fault.empty() && !kept(kept_of_them ? kept_of_them : there)) {
+                fault_ = "KEEP MINE: the other version is not among the copies";
             }
-        } else if (const std::string fault = taken(own, now_, left); !fault.empty()) {
-            fault_ = "KEEP MINE: " + fault;
-        } else if (!kept(kept_of_them ? kept_of_them : there)) {
-            fault_ = "KEEP MINE: the other version is not among the copies";
+            note(now_ != own || work_->document().steps() != steps);
+            look_at_disk("KEEP MINE");
+            return;
         }
-        history_.assign(work_->document().steps() + 1, std::nullopt);
-        history_.back() = State{.seen = now_};
-        look_at_disk(take ? "TAKE IT" : "KEEP MINE");
+        disk_ = on_disk();
+        if (disk_ != now_) {
+            fault_ = "TAKE IT: the files are not what the page has taken";
+        } else if (!there(now_)) {
+            fault_ = "TAKE IT: the page has something else than the files of the other one";
+        } else if (!kept(is_own)) {
+            fault_ = "TAKE IT: the own version is not among the copies";
+        }
+        note(work_->document().steps() != steps);
+        // One step back leads to the own version, and to nothing else; what was before it is there as well.
+        if (fault_.empty() && work_->document().steps() == steps + 1) {
+            const Seen theirs = now_;
+            const bool back = work_->undo();
+            const Seen mine = seen_in(work_->document().files());
+            if (!back || work_->document().steps() != steps || !is_own(mine)) {
+                fault_ = "TAKE IT and undo: " + taken(own, mine, left);
+            } else if (!work_->redo() || seen_in(work_->document().files()) != theirs) {
+                fault_ = "TAKE IT, undo and redo: that is not what was taken";
+            }
+        }
+        look_at_disk("TAKE IT");
     }
 
     // ---- a translator ----
@@ -1458,6 +1514,7 @@ private:
     Seen now_{}, disk_{};
     std::optional<Seen> pending_{};  // noted by somebody who was stopped before the first file was changed
     std::vector<std::optional<State>> history_{};  // by the number of steps that can be undone; none = not known
+    std::size_t steps_ = 0;                        // as many as there were when it was noted last
     std::optional<Field> field_{};
     std::optional<Seen> before_typing_{};  // of a field that has just been left: its words may have had no room
     std::vector<std::string> way_{};
