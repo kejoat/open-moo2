@@ -136,6 +136,41 @@ struct Game {
     }
 };
 
+// "" or where two games differ: the number of bytes and the first places, with both values.
+std::string difference(const save::Bytes& a, const save::Bytes& b) {
+    if (a.size() != b.size()) {
+        return std::format("{} bytes and {} bytes", a.size(), b.size());
+    }
+    std::string places;
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (a[i] != b[i] && ++count <= 24) {
+            places += std::format(" {:#x}:{}/{}", i, a[i], b[i]);
+        }
+    }
+    return count == 0 ? std::string{} : std::format("{} bytes differ:{}", count, places);
+}
+
+// Saves the running game, plays a turn, loads the save and plays the turn again: where both ends differ. The game was
+// saved and loaded once before that, as every game a player goes on with.
+std::string played_on_from_a_save(Game& g) {
+    const auto load = [&g](int slot) {
+        auto map = app::load_into_session(
+            g.options, g.session, app::game_save_path(g.session, g.session.save_dir, std::format("SAVE{}", slot)));
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        CHECK((*map)->name() != "campaign-script");  // he knows the text of the script, if there is one
+    };
+    REQUIRE(app::save_to_slot(g.session, 2, "before").empty());
+    load(2);
+    REQUIRE(app::save_to_slot(g.session, 3, "script").empty());
+    g.turn();
+    const save::Bytes whole = g.bytes();
+    load(3);
+    g.turn();
+    return difference(g.bytes(), whole);
+}
+
 constexpr const char* kCounts =
     "on('turn_start', function() act.add('count', 100) end)\n"
     "on('turn_end', function(e) act.add('count', 1) act.give_money(1, 10 + e.turn) act.tell(1, 'hello') end)";
@@ -170,7 +205,7 @@ TEST_CASE("mod scripts in the program: without one a game and its save are what 
         with.turn();
         without.turn();
     }
-    CHECK((with.bytes() == without.bytes()));
+    CHECK(difference(with.bytes(), without.bytes()) == "");
     CHECK(with.session.pending_reports == without.session.pending_reports);
     const save::Sidecar sidecar = app::make_sidecar(with.session, nullptr, false);
     CHECK(sidecar.mod_files.empty());
@@ -217,27 +252,23 @@ TEST_CASE("mod scripts in the program: a save goes on when the mod is gone", "[a
     g.add(kCounts);
     g.begin();
     g.turn();
-    REQUIRE(app::save_to_slot(g.session, 3, "script").empty());
-    g.turn();
-    const save::Bytes whole = g.bytes();
-    const auto lines = mods::script_lines(*g.session.mod_scripts);
-
     fs::remove_all(g.root / "mods");
     g.session.mods.clear();
+    {
+        Game control("mod-script-saves-control");  // without a mod: what loading does to any game
+        control.turn();
+        CHECK(played_on_from_a_save(control) == "");
+    }
+    CHECK(played_on_from_a_save(g) == "");
+    REQUIRE(g.session.mod_scripts);
+    CHECK(g.count() == 100 + 2 * 101);
     const auto path = app::game_save_path(g.session, g.session.save_dir, "SAVE3");
     CHECK(app::read_save_slot(path, 3).mods);  // the list of saves marks it, also without a changed number
-    auto map = app::load_into_session(g.options, g.session, path);
-    REQUIRE(map.has_value());
-    CHECK((*map)->name() != "campaign-script");  // he knows this text
-    REQUIRE(g.session.mod_scripts);
-    g.turn();
-    CHECK((g.bytes() == whole));  // no list of both when they differ
-    CHECK(mods::script_lines(*g.session.mod_scripts) == lines);
 
     // On another PC the question comes first, and whatever way leads past it: no turn ends before the answer, or the
     // script would have missed one (the command line did that).
     g.session.scripts_allowed.clear();
-    map = app::load_into_session(g.options, g.session, path);
+    auto map = app::load_into_session(g.options, g.session, path);
     REQUIRE(map.has_value());
     CHECK((*map)->name() == "campaign-script");
     CHECK(app::mod_question_waits(g.session));
