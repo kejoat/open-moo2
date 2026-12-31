@@ -43,6 +43,8 @@ struct TurnRecord {
     std::optional<sim::InvaderPrices> invader_prices{};
     std::optional<sim::JobMemory> jobs{};  // the remembered job values (#1028); nothing = those of a load
     std::vector<TurnStep> steps{};
+    // Human battles with Tactical Combat on, counted from one. Older turns set them all up for the screen.
+    std::vector<int> calculated{};
     // The question that is open has already left its line in the message log.
     bool told = false;
 

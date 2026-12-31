@@ -128,6 +128,9 @@ std::vector<std::string> format_turn_record(const TurnRecord& r) {
     if (r.jobs) {
         out.push_back("jobs " + jobs_text(*r.jobs));
     }
+    for (const int battle : r.calculated) {
+        out.push_back(std::format("calculated {}", battle));
+    }
     for (const TurnStep& s : r.steps) {
         switch (s.kind) {
             case TurnStep::Kind::answer:
@@ -222,6 +225,12 @@ Expected<TurnRecord, std::string> parse_turn_record(std::span<const std::string>
             if (!r.jobs) {
                 return bad("not the remembered job values");
             }
+        } else if (word == "calculated") {
+            const auto v = numbers<1>(rest);
+            if (!v || (*v)[0] <= (r.calculated.empty() ? 0 : r.calculated.back())) {
+                return bad("expected the number of a later battle");
+            }
+            r.calculated.push_back((*v)[0]);
         } else if (word == "answer") {
             const auto v = numbers<3>(rest);
             if (!v) {

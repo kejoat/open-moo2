@@ -27,6 +27,28 @@ TEST_CASE("message log: an event survives its line", "[core][log]") {
     }
 }
 
+TEST_CASE("message log: only the lines between computers carry a report number", "[core][log]") {
+    MessageLog log;
+    log.add({.kind = EventKind::colony,
+             .turn = 1,
+             .place = EventPlace::colony,
+             .number = 5,
+             .text = "a",
+             .anchor = 57,
+             .report = 4294967297ULL});
+    CHECK(log.to_lines() == std::vector<std::string>{"1 colony colony 5 a", "at 57"});
+    CHECK(MessageLog::from_lines(log.to_lines(true), 500, nullptr, true) == log);
+    const auto disk = MessageLog::from_lines(log.to_lines(true), 500);
+    REQUIRE(disk.size() == 1);
+    CHECK(disk.events().front().report == 0);
+    auto lines = log.to_lines(true);
+    lines.insert(lines.begin(), "report 1");
+    lines.push_back("report 3x");
+    std::size_t skipped = 0;
+    CHECK(MessageLog::from_lines(lines, 500, &skipped, true) == log);
+    CHECK(skipped == 2);
+}
+
 TEST_CASE("message log: a text with a line break or control character stays on its line", "[core][log]") {
     const TurnEvent e = event(EventKind::event, 3, "two\nlines\tand\rmore");
     const std::string line = event_to_line(e);

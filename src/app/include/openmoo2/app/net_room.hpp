@@ -33,10 +33,11 @@ struct NetRoom {
         Buttons buttons{};
         friend bool operator==(const Seat&, const Seat&) = default;
     };
-    // Only the kinds of differences. Names and version strings from a stranger stay out of the room.
+    // What refused them, the first of each kind. The words in it come from a stranger's program: difference_text()
+    // alone shows them, whose parts are checked for signs and length when they are read (net_messages.cpp).
     struct Refusal {
         net::Ended why = net::Ended::no;
-        std::vector<ListDifference::What> differences{};
+        std::vector<ListDifference> differences{};
         friend bool operator==(const Refusal&, const Refusal&) = default;
     };
     static constexpr std::size_t kMostRefusals = 4;

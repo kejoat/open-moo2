@@ -153,8 +153,10 @@ and the running program can hold such a game (`app/net_game.hpp`).
 
 **What two people can do with it.** Anna starts a new game for two people (or loads a hotseat game), chooses "the second one plays at another computer" and reads out her address and a code word. Ben types both. A short hint says that each sees the
 other's internet address (S53). The programs compare their lists. Then they play **a whole game against each other and against computer players, one after the other**, each at his own computer, in his own language, with all
-screens, all windows after a turn and all questions of a battle. The computer fights the battles. Anna's program saves. When the line breaks or Ben's computer sleeps, Anna sees it, can wait, save and stop, or go on with Ben at her own
+screens, all windows after a turn and all questions of a battle. The computer calculates Ben's battles even if Anna loaded a game with Tactical Combat on. Anna's program saves. When the line breaks or Ben's computer sleeps, Anna sees it, can wait, save and stop, or go on with Ben at her own
 computer, because it is a hotseat game. Ben comes back with one click to the same place.
+
+Ben gets his battle report once in his own language when the line comes back. If Anna saves and reloads before then, Ben's log has the result in Anna's language. The [order of the messages](network-step-5.md) explains when each program writes the line.
 
 **Not in it:** both at once (6), a time limit (7), talks between the two (8; the entry is dark and says so), battles by hand (9), codes instead of an address (10; at home the router has to let the game through, or both are in one network), more than two people.
 

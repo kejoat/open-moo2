@@ -282,7 +282,7 @@ TEST_CASE("battle log: a tactical battle leaves the same report for both players
         summary.star = kStar;
         summary.result = 1;
         summary.defender_killed = {0, 2, 0, 0, 0, 0};
-        app::log_fallback_battle(b.session, b.tables, summary);
+        app::log_computed_battle(b.session, b.tables, summary);
         CHECK(Battle::only(b.session.log).text ==
               "Battle at Place: Blues against Reds; the attacker won. Ships lost: 0 and 2.");
         CHECK(Battle::only(views[1].log).text == Battle::only(b.session.log).text);

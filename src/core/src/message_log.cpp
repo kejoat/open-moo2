@@ -233,11 +233,14 @@ void MessageLog::set_limit(std::size_t limit) {
     }
 }
 
-std::vector<std::string> MessageLog::to_lines() const {
+std::vector<std::string> MessageLog::to_lines(bool network) const {
     std::vector<std::string> lines;
     lines.reserve(events_.size());
     for (const TurnEvent& e : events_) {
         lines.push_back(event_to_line(e));
+        if (network && e.report != 0) {
+            lines.push_back(std::format("report {}", e.report));
+        }
         if (std::string anchor = anchor_to_line(e); !anchor.empty()) {
             lines.push_back(std::move(anchor));
         }
@@ -248,12 +251,24 @@ std::vector<std::string> MessageLog::to_lines() const {
     return lines;
 }
 
-MessageLog MessageLog::from_lines(std::span<const std::string> lines, std::size_t limit, std::size_t* skipped) {
+MessageLog MessageLog::from_lines(std::span<const std::string> lines, std::size_t limit, std::size_t* skipped,
+                                  bool network) {
     MessageLog log(limit);
     std::size_t bad = 0;
     bool message_before = false;  // the line before was a message: an `at` line belongs to it
     bool names_may_come = false;  // that or its `at` line: a `names` line belongs to the message
     for (const std::string& line : lines) {
+        if (network && line.starts_with("report ")) {
+            std::uint64_t number = 0;
+            const auto* end = line.data() + line.size();
+            const auto [last, ec] = std::from_chars(line.data() + 7, end, number);
+            if (message_before && ec == std::errc{} && last == end && number && !log.events_.back().report) {
+                log.events_.back().report = number;
+            } else {
+                ++bad;
+            }
+            continue;
+        }
         if (line.starts_with(kAnchorWord)) {
             bad += message_before && read_anchor(line, log.events_.back()) ? 0U : 1U;
             message_before = false;

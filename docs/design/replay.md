@@ -81,6 +81,8 @@ taken as it was, since a tactical battle cannot be computed from the orders), or
 While a campaign holds ships or treaties (its marks, [`campaign.md`](campaign.md)), an order is kept as such a change too: the marks
 count in it, and the image of the game has none.
 
+A guest battle calculated with Tactical Combat on also keeps the result as `taken`. A replay never asks where people sit now. A [turn saved in progress](battle-save.md) records the choice for each such battle.
+
 **The remembered job values (#1028).** Without `fix.economy.job_memory` an order and a turn also depend on the job values of the
 colony calculated last (#718), and no save holds them. The build screen changes them without a step of the recording, and whoever
 plays it has those of a load after every change of the program and after a jump. So the recorder knows what the player would

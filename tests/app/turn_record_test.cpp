@@ -41,6 +41,22 @@ app::TurnRecord sample() {
 
 }  // namespace
 
+TEST_CASE("turn record: only the named battles skip tactical setup", "[app][battle-save]") {
+    auto turn = sample();
+    const auto old = app::parse_turn_record(app::format_turn_record(turn));
+    REQUIRE(old.has_value());
+    CHECK(old->calculated.empty());
+    turn.calculated = {1, 3};
+    const auto lines = app::format_turn_record(turn);
+    const auto read = app::parse_turn_record(lines);
+    REQUIRE(read.has_value());
+    CHECK(read->calculated == turn.calculated);
+    CHECK(app::format_turn_record(*read) == lines);
+    for (const auto* bad : {"calculated 0", "calculated 1", "calculated 2 extra"}) {
+        CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{"calculated 1", bad}).has_value());
+    }
+}
+
 TEST_CASE("turn record: written and read back (#439)", "[app][battle-save]") {
     const app::TurnRecord r = sample();
     const std::vector<std::string> lines = app::format_turn_record(r);

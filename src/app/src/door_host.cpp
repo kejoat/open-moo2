@@ -7,11 +7,13 @@
 #include <array>
 #include <format>
 #include <memory>
+#include <set>
 #include <string>
 #include <type_traits>
 #include <utility>
 #include <variant>
 
+#include "battle_log.hpp"
 #include "battle_questions.hpp"
 #include "door_check.hpp"
 #include "door_seat.hpp"
@@ -25,6 +27,7 @@
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/player_copy.hpp"
 #include "openmoo2/save/races_screen.hpp"
@@ -481,9 +484,11 @@ void HostTable::send_copy(Chair& chair, sim::PlayerId empire, Answer& answer, bo
         std::optional<save::Sidecar> sidecar;
         if (beside) {
             // The recording is nothing for his eyes, so it is not put together either.
-            sidecar = save::with_other_numbers(
-                save::copy_sidecar_for(make_sidecar(session_, nullptr, false), *session_.save, empire), numbers,
-                *session_.save, false);
+            auto own = save::copy_sidecar_for(make_sidecar(session_, nullptr, false), *session_.save, empire);
+            if (session_.seats && session_.seats->at_computer == empire) {
+                own.message_log = session_.log.to_lines(true);
+            }
+            sidecar = save::with_other_numbers(std::move(own), numbers, *session_.save, false);
         }
         auto bytes = copy_to_bytes(*copy, sidecar, names_written(session_));
         if (bytes) {
@@ -833,7 +838,23 @@ bool HostTable::keep(sim::PlayerId empire, const OwnLines& own) {
     session_.notes[empire] = std::move(notes);
     std::erase_if(beside.message_log, [](const std::string& line) { return line.starts_with('@'); });
     // How many messages he keeps is his own setting, so only the largest one counts here.
-    session_.log = MessageLog::from_lines(beside.message_log, kLogLimitMax);
+    const auto incoming = MessageLog::from_lines(beside.message_log, kLogLimitMax, nullptr, true);
+    // A window can have fallen out of either queue. Only a returned log line retires the host's copy.
+    MessageLog kept(kLogLimitMax);
+    std::set<std::uint64_t> returned;
+    for (TurnEvent e : incoming.events()) {
+        if (e.report) {
+            returned.insert(e.report);
+        }
+        e.report = 0;  // the guest cannot assign numbers in the host's log
+        kept.add(std::move(e));
+    }
+    for (const TurnEvent& e : session_.log.events()) {
+        if (e.report && !returned.contains(e.report)) {
+            kept.add(e);
+        }
+    }
+    session_.log = std::move(kept);
     return true;
 }
 
@@ -919,6 +940,19 @@ HostTable::Goes HostTable::goes_to(const BattleQuestion& q) const {
     }
     out.here = out.to.empty() || out.person.has_value();
     return out;
+}
+
+void HostTable::keep_report(const BattleQuestion& q) {
+    if (q.kind != BattleQuestion::Kind::report || q.told || !q.tables || !session_.program_is_remake()) {
+        return;
+    }
+    if (!session_.seats) {
+        session_.seats = std::make_shared<SeatMemory>();
+    }
+    log_computed_battle(session_, *q.tables, q.summary);
+    if (session_.turn) {
+        session_.turn->told = true;
+    }
 }
 
 Expected<std::pair<int, int>, std::string> HostTable::after_telling(const BattleQuestion& q) const {
@@ -1121,10 +1155,13 @@ sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
     }
     sim::TurnHooks out = here;
     // Windows that only tell something go to whoever they are for. True: they open here, too.
-    const auto tell = [this](const BattleQuestion& q) {
+    const auto tell = [this, window = bool(here.battle_summary)](const BattleQuestion& q) {
         const Goes goes = goes_to(q);
         for (const sim::PlayerId empire : goes.to) {
             (void)ask(empire, q);
+        }
+        if (!goes.here || (!window && !goes.to.empty())) {
+            keep_report(q);
         }
         return goes.here;
     };
@@ -1163,6 +1200,12 @@ sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
     };
     // The notice of the attack came before: the title of the report has another colour then (#272, #2381).
     const auto noticed = std::make_shared<bool>(false);
+    out.battle_begins = [noticed, inner = here.battle_begins](const sim::TurnState& ts, const sim::BattleFight& f) {
+        *noticed = false;
+        if (inner) {
+            inner(ts, f);
+        }
+    };
     out.battle_attacked = [tell, noticed, inner = here.battle_attacked](sim::TurnState& ts, sim::EconomyState& st,
                                                                         int attacker, int defender, int colony,
                                                                         int star) {

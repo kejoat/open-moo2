@@ -94,6 +94,7 @@ public:
     void turn_over(int turn) override;
     void look_after() noexcept override;
     [[nodiscard]] bool takes(const BattleQuestion& q) override;
+    [[nodiscard]] std::uint64_t take_report_number(sim::PlayerId empire) override;
     [[nodiscard]] const std::string& fault() const override { return fault_; }
     void waits_here(std::optional<sim::PlayerId> person) override;
     [[nodiscard]] std::optional<std::pair<int, int>> said() override;
@@ -164,6 +165,7 @@ private:
     [[nodiscard]] std::pair<int, int> ask(sim::PlayerId empire, const TurnQuestion& question);
     void send(Line& line, NetKind kind, NetBytes bytes, net::Millis now);
     void forget_ended();
+    void remember_refusal(Refused refusal);
     [[nodiscard]] Line* line_of(sim::PlayerId empire) const;
 
     HostTable& table_;
@@ -177,7 +179,8 @@ private:
     std::map<sim::PlayerId, Seat> seats_{};
     std::unique_ptr<Open> open_{};
     std::map<sim::PlayerId, std::deque<NetQuestion>> windows_{};  // that only tell something and have not arrived yet
-    std::uint32_t questions_ = 0;                                 // the number of the last question or window
+    std::map<sim::PlayerId, std::uint64_t> report_numbers_{};
+    std::uint32_t questions_ = 0;  // the number of the last question or window
     // What one person has used of his time in this turn.
     struct InTurn {
         net::Millis used = 0;

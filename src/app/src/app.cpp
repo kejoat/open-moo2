@@ -2750,9 +2750,13 @@ std::string planet_display_name(Session& session, std::uint16_t star_number, std
 }  // namespace
 
 int place_of_planet(const Session& session, std::uint16_t star, std::uint16_t planet) {
+    return session.save ? place_of_planet(*session.save, star, planet) : 0;
+}
+
+int place_of_planet(const save::SaveFile& game, std::uint16_t star, std::uint16_t planet) {
     int place = 0;
-    if (session.save && star < session.save->stars.size()) {
-        for (const std::uint16_t number : session.save->stars[star].orbit) {
+    if (star < game.stars.size()) {
+        for (const std::uint16_t number : game.stars[star].orbit) {
             place += number != 0xFFFFU ? 1 : 0;
             if (number == planet) {
                 break;
@@ -3999,6 +4003,29 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                          .council_winner = session.council_winner};
     bool decided = false;
     sim::TurnHooks watched = watch_decisions(hooks, decided);
+    if (session.program_is_remake() && (again || person_elsewhere(session) || hooks.force_strategic)) {
+        // A turn in progress follows its saved choices up to the open question, even with different seats.
+        watched.force_strategic = [&session, &decided, force = hooks.force_strategic,
+                                   battle = 0](const sim::BattleFight& f) mutable {
+            ++battle;
+            const auto& turn = session.turn;
+            if (turn && turn->replaying) {
+                const bool saved = std::ranges::binary_search(turn->calculated, battle);
+                decided = decided || saved;
+                return saved;
+            }
+            const auto away = [&session](int side) {
+                return side >= 0 && sits_elsewhere(session, static_cast<std::size_t>(side));
+            };
+            const bool calculate = away(f.attacker) || away(f.defender) || (force && force(f));
+            if (turn && calculate) {
+                turn->calculated.push_back(battle);
+            }
+            // A recording has no seats on the line. Keep this turn's result.
+            decided = decided || calculate;
+            return calculate;
+        };
+    }
     // The script of a campaign map hears of the battles (#159); null in every other game.
     const std::unique_ptr<ScriptedTurn> script = ScriptedTurn::of(session);
     if (script) {

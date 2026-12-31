@@ -537,6 +537,24 @@ TEST_CASE("one door: a preview tells the counter-offer and nothing else (#1722)"
     CHECK(why == std::set{sim::CommandRefusal::not_possible});
 }
 
+TEST_CASE("one door: an upload replaces only the battle reports it carries", "[app][one-door]") {
+    TwoTables t(test::make_galaxy_data("openmoo2-one-door-unread"), 2, {1});
+    first_is_done(*t.host);
+    Asker ask(t.table);
+    REQUIRE(ask(app::Request::Sit{}).code == app::Answer::Code::ok);
+    t.host->log.add({.text = "Battle", .report = 1});
+    t.host->log.add({.text = "Battle", .report = 2});
+    MessageLog log;
+    log.add({.text = "Kampf", .report = 2});
+    REQUIRE(ask(app::Request::Done{.own = {.log = log.to_lines(true)}}).code == app::Answer::Code::ok);
+    const auto kept = t.host->seats->views[1].log.events();
+    REQUIRE(kept.size() == 2);
+    CHECK(kept[0].text == "Kampf");
+    CHECK(kept[0].report == 0);
+    CHECK(kept[1].text == "Battle");
+    CHECK(kept[1].report == 1);
+}
+
 TEST_CASE("one door: whatever somebody sends to be kept, the game can be saved (#1722)", "[app][one-door][save]") {
     const fs::path data = test::make_galaxy_data("openmoo2-one-door-flood");
     TwoTables t(data, 2, {1});
@@ -1202,6 +1220,9 @@ TEST_CASE("one door: what a person at another computer found is not shown at the
 TEST_CASE("one door: his report of a battle knows whether the notice came before (#2381)", "[app][one-door]") {
     TurnAsks a("openmoo2-one-door-notice");
     const sim::TurnHooks hooks = a.t.table.hooks({});
+    REQUIRE(a.t.host->seats);
+    const auto& views = a.t.host->seats->views;
+    const auto before = views[0].log.size();
     const int colony = a.colony_of(1), star = a.star_of(colony);
     sim::CombatSummary battle;
     battle.attacker = 2;
@@ -1215,6 +1236,41 @@ TEST_CASE("one door: his report of a battle knows whether the notice came before
     CHECK(a.asked[1].kind == app::BattleQuestion::Kind::report);
     CHECK(a.asked[1].after_notice);
     CHECK_FALSE(a.asked[2].after_notice);
+    // Two fights with the same result are two lines, even when nobody here saw either window.
+    CHECK(views[1].log.size() == 2);
+    CHECK(views[0].log.size() == before);
+    CHECK(a.t.host->log.empty());
+    battle.attacker = 0;
+    hooks.battle_summary(a.turn, *a.tables, battle);
+    CHECK(views[1].log.size() == 3);  // no window here to write either line
+    CHECK(views[0].log.size() == before + 1);
+    int shown = 0;
+    sim::TurnHooks here;
+    here.battle_summary = [&](auto&, auto&, const auto&) { ++shown; };
+    a.t.table.hooks(here).battle_summary(a.turn, *a.tables, battle);
+    CHECK(shown == 1);
+    CHECK(views[1].log.size() == 3);
+    CHECK(views[0].log.size() == before + 1);
+}
+
+TEST_CASE("one door: a tactical attack leaves no notice for a guest's next battle", "[app][one-door]") {
+    TurnAsks a("openmoo2-one-door-outline");
+    int started = 0;
+    sim::TurnHooks here;
+    here.battle_begins = [&](const auto&, const auto&) { ++started; };
+    const auto hooks = a.t.table.hooks(here);
+    const int colony = a.colony_of(0), star = a.star_of(colony);
+    hooks.battle_begins(a.turn, {});
+    hooks.battle_attacked(a.turn, *a.tables, 2, 0, colony, star);
+    hooks.battle_begins(a.turn, {});
+    sim::CombatSummary battle;
+    battle.attacker = 1;
+    battle.defender = 2;
+    battle.star = a.star_of(a.colony_of(1));
+    hooks.battle_summary(a.turn, *a.tables, battle);
+    CHECK(started == 2);
+    REQUIRE(a.asked.size() == 1);
+    CHECK_FALSE(a.asked.front().after_notice);
 }
 
 // A program that was changed can answer what its window does not offer.

@@ -2629,6 +2629,7 @@ void battle_step(Ctx& c) {
             c.effect("battles", {1, f.attacker, f.defender, f.star, f.colony, r});
             return r;
         };
+        be.force_strategic = c.hooks.force_strategic;
         be.strategic = strategic;
         be.attacked = [&c, &ts, &st](int attacker, int defender, int colony, int star) {
             if (c.hooks.battle_attacked) {

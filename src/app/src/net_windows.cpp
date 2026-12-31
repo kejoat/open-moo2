@@ -127,6 +127,9 @@ private:
         game.shows(number, (*moment)->copy);
         sit_down_at_map(session_);                 // his own map stands behind the window, where he left it
         BattleQuestion q = *asked.asked.question;  // `asked` goes with the answer
+        if (kind == BattleQuestion::Kind::report && game.guest().turn()) {
+            q.report = asked.report_number(game.guest().turn()->game);
+        }
         moment_ = std::move(*moment);
         q.turn = &moment_->turn;
         q.tables = moment_->tables.get();

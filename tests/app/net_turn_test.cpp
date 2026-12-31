@@ -234,6 +234,9 @@ TEST_CASE("network turn: windows that only tell something hold up nobody (#2455)
     turn = host.turn_begins();
     const Millis begin = r.net.now;
     reads = false;
+    REQUIRE(r.t.host->seats);
+    const auto& views = r.t.host->seats->views;
+    const auto before = views[0].log.size();
     // His battles go to him alone; the turn goes on in the same moment.
     for (int n = 0; n < 5; ++n) {
         REQUIRE(host.takes(r.report(n % 2 == 0 ? 1 : 2, n % 2 == 0 ? 2 : 1)));
@@ -245,6 +248,8 @@ TEST_CASE("network turn: windows that only tell something hold up nobody (#2455)
     CHECK_FALSE(host.takes(r.report(0, 1)));
     CHECK_FALSE(host.takes(r.report(0, 2)));
     CHECK_FALSE(host.waits());
+    CHECK(views[1].log.size() == 5);
+    CHECK(views[0].log.size() == before);
     // The line breaks before all have arrived: what is missing comes over the next one, nothing twice.
     r.net.steps(40);
     r.net.connector.weather().cut = 10'000;
@@ -257,6 +262,36 @@ TEST_CASE("network turn: windows that only tell something hold up nobody (#2455)
     CHECK(r.decide() == app::kNoBattleAnswer);
     CHECK(seen == std::vector<Kind>{Kind::report, Kind::report, Kind::report, Kind::report, Kind::report, Kind::report,
                                     Kind::target});
+    CHECK(views[1].log.size() == 5);
+    host.turn_over(turn);
+}
+
+TEST_CASE("network turn: a report for two guests leaves one saved line for each (#2782)", "[app][net]") {
+    Ready r("openmoo2-net-shared-report");
+    r.t.host->comforts.message_log = GENERATE(true, false);
+    auto& host = *r.net.host;
+    host.give_away(0);
+    const int turn = host.turn_begins();
+    REQUIRE(r.t.host->seats);
+    const auto before = r.t.host->seats->views[0].log.size();
+    r.t.host->turn = std::make_shared<app::TurnRecord>();
+    auto report = r.report(0, 1);
+    REQUIRE(host.takes(report));
+    CHECK(r.t.host->turn->told);
+    REQUIRE(host.said().has_value());
+    report.told = r.t.host->turn->told;  // a save already held the line at this window
+    REQUIRE(host.takes(report));
+    REQUIRE(host.said().has_value());
+    REQUIRE(r.t.host->seats->views[0].log.size() == before + 1);
+    REQUIRE(r.t.host->seats->views[1].log.size() == 1);
+    const auto first = r.t.host->seats->views[0].log.events().back().report;
+    const auto second = r.t.host->seats->views[1].log.events().back().report;
+    CHECK(first != 0);
+    CHECK(second != 0);
+    CHECK(first != second);
+    CHECK((first >> 32U) == host.told().game);
+    CHECK((second >> 32U) == host.told().game);
+    CHECK(r.t.host->log.empty());
     host.turn_over(turn);
 }
 

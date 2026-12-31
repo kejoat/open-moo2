@@ -100,13 +100,14 @@ struct BattleEnv {
     // on the simulation.
     std::function<void(const BattleFight&)> begins = [](const BattleFight&) {};
     std::function<void(const BattleFight&)> fought = [](const BattleFight&) {};
-    // After an auto-resolve battle (Tactical Combat off or no human side) with a human side: the report of the battle,
-    // as the original's end-of-combat box shows it.
+    // After an auto-resolve battle with a human side: the report as the end-of-combat box shows it.
     std::function<void(const BattleFight&, int result)> auto_battle_done = [](const BattleFight&, int) {};
     // The human's ships without a warship are lost with a battle for a star or a colony that is gone (0xE6B44), told
     // before they go.
     std::function<void(int owner)> noncombat_lost = [](int) {};
-    // the battle: the auto-resolve routine (Tactical Combat off, or no human side) and the tactical battle; both
+    // A human battle that must be calculated even with Tactical Combat on.
+    std::function<bool(const BattleFight&)> force_strategic{};
+    // The battle: the auto-resolve routine and the tactical battle. Both
     // return the 16-bit result of the original's routine (> 0 the attacker won, < 0 the defender, 0 nobody)
     std::function<int(const BattleFight&)> strategic = [](const BattleFight&) { return 0; };
     // The tactical battle may reorder f.fa / f.fd: the original's combat routine sorts both arrays by hull class in

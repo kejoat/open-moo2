@@ -78,13 +78,19 @@ std::string table_text(const formats::StringTable& table, std::size_t number) {
 
 // Names from the save for the texts.
 
-std::string name_of_planet(Session& session, const sim::EconomyState& st, int planet) {
-    return printed_planet_name(session, static_cast<std::uint16_t>(st.planets.u8(planet, kPlanetStar)),
-                               static_cast<std::uint16_t>(planet));
+std::string name_of_planet(Session& session, const save::SaveFile& game, const sim::EconomyState& st, int planet) {
+    const auto star = static_cast<std::uint16_t>(st.planets.u8(planet, kPlanetStar));
+    const auto number = static_cast<std::uint16_t>(planet);
+    if (!session.door) {
+        return printed_planet_name(session, star, number);
+    }
+    // At a guest the last map may not even know this star yet.
+    return star < game.stars.size() ? planet_label(session, game.stars[star].name, place_of_planet(game, star, number))
+                                    : std::string{};
 }
 
-std::string planet_name_of(Session& session, const sim::EconomyState& st, int colony) {
-    return name_of_planet(session, st, st.colonies.i16(colony, kColonyPlanet));
+std::string planet_name_of(Session& session, const save::SaveFile& game, const sim::EconomyState& st, int colony) {
+    return name_of_planet(session, game, st, st.colonies.i16(colony, kColonyPlanet));
 }
 
 // Everything the target dialog and its notices share; the dialog may be built again (after a NO).
@@ -252,6 +258,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> target_screen(Session& sessio
 
 // The popup about a colony after a won battle (choice) or during the bombing.
 Expected<std::unique_ptr<ui::Screen>, std::string> colony_screen(Session& session, const BattleQuestion& q,
+                                                                 const save::SaveFile& game,
                                                                  std::function<void(BattleAnswer)> reply) {
     const sim::EconomyState& st = *q.tables;
     const bool bombing = q.kind == BattleQuestion::Kind::bombing;
@@ -278,7 +285,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> colony_screen(Session& sessio
         OPENMOO2_LOG_DEBUG("app", "colony {}: the player answers {}", colony, answer);
         reply({answer, -1});
     };
-    auto art = ui::load_colony_popup_art(*session.assets, model.view(), planet_name_of(session, st, q.choice.colony));
+    auto art =
+        ui::load_colony_popup_art(*session.assets, model.view(), planet_name_of(session, game, st, q.choice.colony));
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -316,7 +324,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
         return sim::layout_of(st.players).empire(p) ? st.players.u8(p, static_cast<int>(offset)) : 0;
     };
     const bool whole = troop_numbers_whole(session);
-    ui::GroundFacts facts{.planet_name = planet_name_of(session, st, q.colony),
+    ui::GroundFacts facts{.planet_name = planet_name_of(session, game, st, q.colony),
                           .race = shown_race(session, game, q.attacker)};
     facts.whole_strength = whole;
     facts.name_first = session.assets->language() == static_cast<unsigned>(DataLanguage::italian);
@@ -376,7 +384,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> invasion_notice(Session& sess
     if (!e || !fonts || !notice) {
         return Unexpected<std::string>{!e ? e.error() : !fonts ? fonts.error() : notice.error()};
     }
-    const std::string planet = planet_name_of(session, *q.tables, q.colony);
+    const std::string planet = planet_name_of(session, game, *q.tables, q.colony);
     const std::string race = shown_race(session, game, q.attacker);
     const std::string text =
         format_game_text(table_text(**e, q.won ? kETaken : kEDefended),
@@ -392,10 +400,10 @@ constexpr std::size_t kHExtraStarDestination = 0x68;  // the invaders' star as a
 // The place a battle names: the colony's planet, or the star.
 std::string battle_place(Session& session, const BattleQuestion& q, const save::SaveFile& game, int colony, int star) {
     if (q.kind == BattleQuestion::Kind::report && q.summary.planet >= 0) {
-        return name_of_planet(session, *q.tables, q.summary.planet);  // the battle may have destroyed the colony
+        return name_of_planet(session, game, *q.tables, q.summary.planet);  // the colony may be gone
     }
     if (colony >= 0) {
-        return planet_name_of(session, *q.tables, colony);
+        return planet_name_of(session, game, *q.tables, colony);
     }
     if (star >= 0 && static_cast<std::size_t>(star) < game.stars.size() &&
         !game.stars[static_cast<std::size_t>(star)].name.empty()) {
@@ -607,7 +615,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> bombed_screen(Session& sessio
                                                  : namer.error()};
     }
     session.shown_colony = static_cast<std::uint16_t>(q.colony);
-    const std::string planet = planet_name_of(session, *q.tables, q.colony);
+    const std::string planet = planet_name_of(session, game, *q.tables, q.colony);
     BombTexts texts{.bombed_by = table_text(**e, kEBombedBy),
                     .pops = table_text(**e, kEPopsKilled),
                     .infantry = table_text(**e, kEInfantryKilled),
@@ -639,6 +647,7 @@ constexpr std::size_t kScienceCaptionCaptured = 3;  // BILLTEXT.LBX: new technol
 // The laboratory with everything the conqueror got with the colony (0x10D0DA, #1196): one scene, a click goes on to the
 // next technology.
 Expected<std::unique_ptr<ui::Screen>, std::string> captured_screen(Session& session, const BattleQuestion& q,
+                                                                   const save::SaveFile& game,
                                                                    std::function<void(BattleAnswer)> reply) {
     const sim::EconomyState& st = *q.tables;
     if (q.attacker < 0 || q.attacker >= st.players.count()) {
@@ -650,7 +659,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> captured_screen(Session& sess
     }
     auto art = ui::load_science_art(
         *session.assets, st.players.u8(q.attacker, static_cast<int>(kPlayerRacePicture)), 0, techs,
-        {.message = kScienceCaptionCaptured, .planet = planet_name_of(session, st, q.colony), .soldier = true});
+        {.message = kScienceCaptionCaptured, .planet = planet_name_of(session, game, st, q.colony), .soldier = true});
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -939,8 +948,8 @@ int star_of_colony(const sim::EconomyState& st, int colony) {
 
 }  // namespace
 
-void log_fallback_battle(Session& session, sim::EconomyState& tables, const sim::CombatSummary& summary, bool once) {
-    if (!session.program_is_remake() || !session.comforts.message_log || !session.save) {
+void log_computed_battle(Session& session, sim::EconomyState& tables, const sim::CombatSummary& summary, bool once) {
+    if (!session.program_is_remake() || (!session.comforts.message_log && !session.guests) || !session.save) {
         return;
     }
     const BattleQuestion q{.kind = BattleQuestion::Kind::report, .tables = &tables, .summary = summary};
@@ -1002,7 +1011,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     OPENMOO2_LOG_DEBUG("app", "battle step: question {} (star {}, colony {}), generator {:08x}",
                        static_cast<int>(q.kind), q.star,
                        q.kind == BattleQuestion::Kind::invasion ? q.colony : q.choice.colony, q.tables->rng.seed());
-    if (session.comforts.message_log && leaves_log_line(q) && !q.told) {
+    const bool for_guests = session.guests && q.kind == BattleQuestion::Kind::report;
+    if ((session.comforts.message_log || for_guests) && leaves_log_line(q) && !q.told) {
         const BattlePlace at = battle_place_of(q);
         log_battle(session, q, *snapshot, battle_place(session, q, *snapshot, at.colony, at.star));
     }
@@ -1020,9 +1030,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
                            target_screen(session, q, *snapshot, std::move(confirmed), std::move(reply)));
         case BattleQuestion::Kind::choice:
             return at_star(session, star_of_colony(*q.tables, q.choice.colony),
-                           {ui::kColonyPopupBox.w, ui::kColonyPopupBox.h}, colony_screen(session, q, std::move(reply)));
+                           {ui::kColonyPopupBox.w, ui::kColonyPopupBox.h},
+                           colony_screen(session, q, *snapshot, std::move(reply)));
         case BattleQuestion::Kind::bombing:  // the original leaves the map alone while bombs fall
-            return colony_screen(session, q, std::move(reply));
+            return colony_screen(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::invasion:
             return invasion_notice(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::attacked:
@@ -1039,7 +1050,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
         case BattleQuestion::Kind::speech:
             return attack_speech_screen(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::captured:
-            return captured_screen(session, q, std::move(reply));
+            return captured_screen(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::film:
             reply(kNoBattleAnswer);  // the turn goes on when the film is over
             return battle_film_screen(session, film, lost);

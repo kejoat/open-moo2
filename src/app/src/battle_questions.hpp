@@ -6,6 +6,7 @@
 // colony, the bombing that may be stopped, the notice after an invasion, the popup that names an attacker and the
 // report after an auto-resolve battle (#226). The turn waits while one of them is open.
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -114,6 +115,7 @@ struct BattleQuestion {
     sim::CombatSummary summary{};  // report: the counts of the battle just fought
     int unseen_attackers = 0;      // of the attacker's losses: gone before the battle was seen (turn.hpp)
     bool after_notice = false;     // report: the window "attacked" came before (the title's outline colour, #272)
+    std::uint64_t report = 0;      // at a guest, from the game and window numbers
     // monster: the one in orbit at `star` asks `human` for money. The style the galaxy map's panel was written in last.
     std::function<render::TextStyle()> panel_style{};
     bool told = false;    // its line stands in the message log already (a loaded game)
@@ -204,6 +206,7 @@ struct TreatyTexts {
 // The two parts of that name: the planet's place among those of the star (1 = the first), and the name made of the
 // star's and the place; "" without both.
 [[nodiscard]] int place_of_planet(const Session& session, std::uint16_t star, std::uint16_t planet);
+[[nodiscard]] int place_of_planet(const save::SaveFile& game, std::uint16_t star, std::uint16_t planet);
 [[nodiscard]] std::string planet_label(Session& session, const std::string& star, int place);
 
 }  // namespace openmoo2::app

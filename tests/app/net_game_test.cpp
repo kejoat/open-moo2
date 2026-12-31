@@ -185,6 +185,26 @@ struct Rogue {
 
 }  // namespace
 
+TEST_CASE("network room: a full door remembers the refusal even when everyone has said hello", "[app][net]") {
+    Net net({});
+    TwoTables t(test::make_galaxy_data("openmoo2-net-full"), 2, {1}, {}, net.wiring());
+    std::vector<std::unique_ptr<Rogue>> waiting;
+    for (std::size_t n = 0; n < app::NetHost::kMostAtTheDoor; ++n) {
+        waiting.push_back(std::make_unique<Rogue>(net, false));
+        waiting.back()->say(app::NetKind::hello, app::write_hello(app::own_hello(net.list)).value());
+    }
+    REQUIRE(net.host->refused().empty());
+    for (int n = 0; n < 20; ++n) {
+        const auto guest = net.connector.connect(net.place);
+        REQUIRE(guest);
+        net.step();
+    }
+    CHECK(net.host->refused().size() == 16);
+    const auto room = net.host->waiting_room();
+    REQUIRE_FALSE(room.refused.empty());
+    CHECK(room.refused.front().why == Ended::full);
+}
+
 TEST_CASE("network game: a broken message ends one line and nothing else (#1971)", "[app][net]") {
     Net net({});
     TwoTables t(test::make_galaxy_data("openmoo2-net-rogue"), 3, {1}, {}, net.wiring());

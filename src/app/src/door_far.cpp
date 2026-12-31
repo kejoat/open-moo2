@@ -4,6 +4,8 @@
 // his session takes over the copy that comes back.
 #include <algorithm>
 #include <format>
+#include <map>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -296,7 +298,7 @@ OwnLines own_lines(const Session& session, sim::PlayerId person, DataLanguage he
         }
         return out;
     };
-    return {.log = session.log.to_lines(),
+    return {.log = session.log.to_lines(true),
             .notes = own(note_lines(session)),
             .waits = build_wait_lines(session),
             .scouts = session.save ? scouts_in_letters(scout_lines(session), *session.save, here, there)
@@ -327,6 +329,40 @@ Expected<Answer, std::string> Door::sit() {
 }
 
 namespace {
+
+// A new chair imports the host's history. A returning chair keeps its own. In either case the guest's
+// wording wins for a window already opened, and a missing window still has the line from the host.
+MessageLog returned_log(const Session& session, const MessageLog& local, bool new_here) {
+    const auto& lines = session.sidecar->message_log;
+    const auto saved = MessageLog::from_lines(lines, kLogLimitMax, nullptr, true);
+    MessageLog out = new_here ? MessageLog(message_limit(session, saved.size())) : local;
+    std::map<std::uint64_t, std::vector<TurnEvent>> translated;
+    for (const auto& e : local.events()) {
+        if (e.report) {
+            translated[e.report].push_back(e);
+        }
+    }
+    std::set<std::uint64_t> used;
+    if (new_here) {
+        for (const auto& e : saved.events()) {
+            const auto found = translated.find(e.report);
+            if (found == translated.end()) {
+                out.add(e);
+            } else if (used.insert(e.report).second) {
+                for (const auto& part : found->second) {
+                    out.add(part);
+                }
+            }
+        }
+    } else {
+        for (const auto& e : saved.events()) {
+            if (e.report && !translated.contains(e.report)) {
+                out.add(e);
+            }
+        }
+    }
+    return out;
+}
 
 // What the computer that decides has noted as new for him while his program stood: the colonies that joined him.
 void take_new_colonies(Session& session, sim::PlayerId person) {
@@ -392,17 +428,18 @@ std::string sit_down_far(Session& session) {
     if (!new_here) {
         sit_down_at_map(session);  // his view of the turn before: the map, the filters, his message log
     }
+    const auto& local =
+        new_here && session.seats->at_computer != person ? session.seats->views[person].log : session.log;
     session.seats->at_computer = person;
     session.seats->window_for.reset();
     if (new_here) {
         restore_build_waits(session);
         restore_scouts(session);
         restore_map_notes(session);
-        std::vector<std::string> lines = session.sidecar->message_log;
-        std::erase_if(lines, [](const std::string& line) { return line.starts_with('@'); });
-        session.log = MessageLog::from_lines(lines, message_limit(session, lines.size()));
+        session.log = returned_log(session, local, true);
         note_known_fleets(session);
     } else {
+        session.log = returned_log(session, local, false);
         forget_lost_waits(session, previous.get());
         take_new_colonies(session, person);
     }
