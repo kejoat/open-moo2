@@ -84,7 +84,9 @@ struct Sink final : audio::AudioSink {
     bool set_gain(int) noexcept override { return true; }
     [[nodiscard]] std::vector<float> floats() const {
         std::vector<float> out(samples.size() / sizeof(float));
-        std::memcpy(out.data(), samples.data(), out.size() * sizeof(float));
+        if (!out.empty()) {
+            std::memcpy(out.data(), samples.data(), out.size() * sizeof(float));
+        }
         return out;
     }
     audio::PcmFormat format{};
@@ -152,7 +154,22 @@ struct Player {
         REQUIRE(at != sinks.end());
         return **at;
     }
+    // The same with the player's own file. On a slow machine (the sanitizers' one) it is not measured in the moment of
+    // the first click, which then has the game's sound: each pass does a piece of the work, until it is there (#2732).
+    [[nodiscard]] const Sink& own_effect(std::uint8_t entry, int pitch = 0) {
+        for (int n = 0; n < 5000 && effect(entry, pitch).format.kind != audio::SampleKind::f32; ++n) {
+            out->pass(0us);
+        }
+        return effect(entry, pitch);
+    }
     [[nodiscard]] Sink& music() { return *sinks[0]; }
+    // Passes until so many samples of the music have come to the device.
+    void hear(std::size_t samples) {
+        for (int n = 0; n < 5000 && music().samples.size() < samples * sizeof(float); ++n) {
+            out->pass(16ms);
+        }
+        REQUIRE(music().samples.size() >= samples * sizeof(float));
+    }
     // Starts a piece of a file and waits until it has been measured: no time passes for its way up.
     void start_own(audio::TrackId track, bool loop) {
         REQUIRE(out->start_music(track, loop));
@@ -197,7 +214,7 @@ TEST_CASE("own sounds: a file of the player is played with its own speed, as lou
                 written += std::chrono::seconds{1};
                 fs::last_write_time(file, written);
                 p.look();
-                const Sink& sink = p.effect(kClick);
+                const Sink& sink = p.own_effect(kClick);
                 CHECK(sink.format == audio::PcmFormat{rate, channels, kOwn});
                 const std::vector<float> samples = sink.floats();
                 CHECK(samples.size() == std::size_t{rate} / 2 * channels);
@@ -214,7 +231,7 @@ TEST_CASE("own sounds: an effect that is played lower gets lower by the same sha
     CHECK(p.effect(kClick, -2205).format.rate == 19845);
     write(p.root / "own-sounds" / "sounds" / "click.wav", test::wav({.rate = 44100}));
     p.look();
-    CHECK(p.effect(kClick, -2205).format.rate == 39690);
+    CHECK(p.own_effect(kClick, -2205).format.rate == 39690);
 }
 
 TEST_CASE("own sounds: in a battle a file comes from its place like the sound it replaces (#1979)",
@@ -248,6 +265,7 @@ TEST_CASE("own sounds: in a battle a file comes from its place like the sound it
         write(p.root / "own-sounds" / "sounds" / "beam-1.wav",
               test::wav({.rate = 44100, .channels = channels, .strength = 0.9}));
         p.look();
+        static_cast<void>(p.own_effect(kBeam));
         const auto [own, rate] = sides(kBeam);
         CHECK(rate == 44100);
         CHECK(own[0] == Approx(game[0]).epsilon(0.05));
@@ -1102,19 +1120,13 @@ TEST_CASE("own sounds: FLAC music goes on where it was on another device", "[app
           test::flac({.tone = {.rate = 8000, .seconds = 90.0, .pitch = 0.01}}));
     p.look();
     REQUIRE(p.out->start_music(1, true));
-    for (int n = 0; n < 100; ++n) {
-        p.out->pass(16ms);
-    }
+    p.hear(std::size_t{60} * 8000);
     const std::vector<float> before = p.music().floats();
-    REQUIRE(before.size() >= std::size_t{60} * 8000);
     p.music().played = std::size_t{20} * 8000 * sizeof(float);  // so much was heard
     CHECK(p.out->choose_device("other"));
     CHECK(device == "other");
-    for (int n = 0; n < 100; ++n) {
-        p.out->pass(16ms);
-    }
+    p.hear(std::size_t{60} * 8000);
     const std::vector<float> after = p.music().floats();
-    REQUIRE(after.size() >= std::size_t{60} * 8000);
     CHECK(after[0] == before[std::size_t{20} * 8000]);
     CHECK(after[8000] == before[std::size_t{21} * 8000]);
     CHECK(p.out->music_playing());
