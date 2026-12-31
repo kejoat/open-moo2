@@ -36,6 +36,9 @@ constexpr int kFirstStardate = 35000;
 constexpr std::size_t kBombHit = 0x41;        // bombing record: at least one hit has fallen on the colony
 constexpr std::size_t kBombDestroyed = 0x42;  // bombing record: the colony is gone after it
 
+// What a name is in a German sentence: only the guardian and the monsters look different by it.
+enum class Case : std::uint8_t { subject, object, after_von };
+
 // The owner of the colony in the tables of the battle step, -1 = none.
 int owner_now(const BattleQuestion& q, int colony) {
     return colony >= 0 && colony < q.tables->colonies.count() ? q.tables->colonies.i8(colony, 0) : -1;
@@ -108,19 +111,25 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
         return q.film.officer ? text + tr(" An officer joins you.", " Ein Offizier schließt sich dir an.") : text;
     }
     const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
-    const auto side = [&](int p, bool after_von = false) {  // German: "von Monstern", but "gegen Monster"
+    const auto side = [&](int p, Case is) {  // German: "der ... gegen den ...", "von Monstern", "gegen Monster"
         if (layout.empire(p)) {
             const auto k = static_cast<std::size_t>(p);
             return k < game.players.size() ? data_name(session, game.players[k].race) : std::string{};
         }
         if (layout.is(sim::SpecialOwner::guardian, p)) {
-            return tr("the guardian", after_von ? "dem Wächter" : "den Wächter");  // it only ever defends
+            return tr("the guardian", is == Case::subject  ? "der Wächter"  // it attacks who stays at its star
+                                      : is == Case::object ? "den Wächter"
+                                                           : "dem Wächter");
         }
-        return layout.is(sim::SpecialOwner::invaders, p) ? tr("invaders", "Invasoren")
-                                                         : tr("monsters", after_von ? "Monstern" : "Monster");
+        return layout.is(sim::SpecialOwner::invaders, p)
+                   ? tr("invaders", "Invasoren")
+                   : tr("monsters", is == Case::after_von ? "Monstern" : "Monster");
     };
-    const std::string attacker = side(q.kind == Kind::report ? q.summary.attacker : q.attacker,
-                                      q.kind == Kind::attacked || q.kind == Kind::bombed);
+    const bool report = q.kind == Kind::report;
+    const std::string attacker = side(report ? q.summary.attacker : q.attacker,
+                                      report                     ? Case::subject
+                                      : q.kind == Kind::invasion ? Case::object  // "durch den ..."
+                                                                 : Case::after_von);
     if (q.kind == Kind::attacked) {
         return german ? std::format("Du wirst bei {} von {} angegriffen.", place, attacker)
                       : std::format("You are attacked at {} by {}.", place, attacker);
@@ -147,7 +156,7 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
     const std::string result = q.summary.result > 0   ? tr("the attacker won", "der Angreifer siegte")
                                : q.summary.result < 0 ? tr("the defender won", "der Verteidiger siegte")
                                                       : tr("nobody won", "keiner siegte");
-    const std::string defender = side(q.summary.defender);
+    const std::string defender = side(q.summary.defender, Case::object);
     // The defender has not seen what the mines took before the battle: only the owner of those ships reads of them.
     const int unseen = reader == q.summary.defender ? q.unseen_attackers : 0;
     const int lost_a = std::max(sum(q.summary.attacker_killed) - unseen, 0);

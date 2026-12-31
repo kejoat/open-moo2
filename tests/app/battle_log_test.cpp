@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
+#include <utility>
 
 #include "../save/synthetic_save.hpp"
 #include "../ui/galaxy_fixture.hpp"
@@ -122,6 +123,40 @@ TEST_CASE("battle log: an attack on the player leaves a line that leads to the s
     q.summary.defender = 10;
     b.log(q);
     CHECK(Battle::only(b.session.log).text.starts_with("Kampf bei Place: Reds gegen Monster;"));
+}
+
+TEST_CASE("battle log: the guardian is the subject when it attacks, and the object when it is attacked (#2831)",
+          "[app][log]") {
+    for (const bool german : {false, true}) {
+        CAPTURE(german);
+        Battle b;
+        b.session.language = german ? Language::german : Language::english;
+        const int guardian = sim::layout_for_slots(b.save->players.size()).code(sim::SpecialOwner::guardian);
+        const auto line = [&b](const app::BattleQuestion& q) {
+            b.session.log.clear();
+            b.log(q);
+            return Battle::only(b.session.log).text;
+        };
+        app::BattleQuestion q = b.ask(Kind::report);
+        q.summary.attacker = guardian;
+        q.summary.defender = 0;
+        CHECK(line(q).starts_with(german ? "Kampf bei Place: der Wächter gegen Reds;"
+                                         : "Battle at Place: the guardian against Reds;"));
+        std::swap(q.summary.attacker, q.summary.defender);
+        CHECK(line(q).starts_with(german ? "Kampf bei Place: Reds gegen den Wächter;"
+                                         : "Battle at Place: Reds against the guardian;"));
+        q.summary.defender = 10;  // names without an article stay as they are
+        CHECK(line(q).starts_with(german ? "Kampf bei Place: Reds gegen Monster;"
+                                         : "Battle at Place: Reds against monsters;"));
+        std::swap(q.summary.attacker, q.summary.defender);
+        CHECK(line(q).starts_with(german ? "Kampf bei Place: Monster gegen Reds;"
+                                         : "Battle at Place: monsters against Reds;"));
+        q = b.ask(Kind::attacked);
+        q.star = kStar;
+        q.attacker = guardian;
+        CHECK(line(q) == (german ? "Du wirst bei Place von dem Wächter angegriffen."
+                                 : "You are attacked at Place by the guardian."));
+    }
 }
 
 TEST_CASE("battle log: a bombing and an invasion name the attacker and lead to the colony while it is his",
