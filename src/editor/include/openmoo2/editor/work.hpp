@@ -168,6 +168,8 @@ public:
     // The field is left, or something else is done: an empty text of a box gets the program's own again, a translation
     // without words is none. Every other step does it by itself first.
     void finish_typing();
+    // Why the typing of a field was taken back when it was left, for the page to say once; empty = it was not.
+    [[nodiscard]] Words take_note() { return std::exchange(taken_back_, {}); }
     // Another galaxy, and the one before it (as long as the editor is open).
     Words another_galaxy(std::string step, std::uint32_t seed);
     [[nodiscard]] bool has_galaxy_before() const noexcept;
@@ -278,6 +280,7 @@ private:
     std::string map_{};  // the station plan_ is about
     bool has_map_ = false;
     std::optional<Typed> typed_{};
+    Words taken_back_{};
     std::set<std::string, std::less<>> no_galaxy_{};  // marks of plans whose galaxy cannot be made
     std::vector<std::uint8_t> table_{};               // the file of the table as this program wrote it
     std::string asked_table_{};                       // the file that was read last and asks to be read once more
@@ -293,6 +296,7 @@ private:
         IdKind kind{};
         std::string station{}, first{}, now{};  // the id before the typing, and as it is
         bool changed = false;                   // the last step is this renaming
+        KnownProblems known{};                  // what the game says about the campaign with the first name
     };
     std::optional<Naming> renaming_{};
 };

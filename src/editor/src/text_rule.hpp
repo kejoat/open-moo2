@@ -30,5 +30,7 @@ struct Meant {
 // And a part that is new, or shows another text than before, must not find words in any language that were there for
 // something else.
 [[nodiscard]] std::optional<TextName> lost_text(const Document& before, const Document& after, const Meant& meant);
+// The refusal of such a step, for the author; it is noted in the log, too, for the step was made wrong.
+[[nodiscard]] Words words_of_loss(const TextName& lost);
 
 }  // namespace openmoo2::editor

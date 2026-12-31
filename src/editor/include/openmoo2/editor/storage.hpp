@@ -37,6 +37,12 @@ public:
     [[nodiscard]] static Expected<Opened, std::vector<campaign::Problem>> open(
         const std::filesystem::path& folder, const std::optional<std::filesystem::path>& copies);
 
+    // The files of a new campaign, for a folder that was made just now and is empty. After a fault nothing of them is
+    // left.
+    [[nodiscard]] static Expected<Storage, Words> create(const std::filesystem::path& folder,
+                                                         const std::optional<std::filesystem::path>& copies,
+                                                         const campaign::PackageFiles& files);
+
     // The files in which the folder differs from the document, as far as this program knows; none = all is saved.
     [[nodiscard]] std::vector<std::string> unsaved(const Document& document) const;
     // Writes what differs. Before the first writing of a day a copy of what is there is kept.
@@ -49,6 +55,9 @@ public:
     // KEEP MINE: what the folder holds goes to the copies, and the next save() writes over it.
     [[nodiscard]] ChangeResult keep_mine(const Moment& when);
 
+    // The document goes to the copies as it is: the program ends, and the folder has a version of somebody else.
+    [[nodiscard]] Expected<std::filesystem::path, Words> keep_version(const Document& document, const Moment& when);
+
     [[nodiscard]] Copies* copies() noexcept { return copies_ ? &*copies_ : nullptr; }
     [[nodiscard]] const std::filesystem::path& folder() const noexcept { return folder_; }
 
@@ -58,6 +67,7 @@ private:
     // Finishes a writing that a stop has cut in two, when nobody else has touched the files since.
     // Why it could not be, empty = there is none any more.
     [[nodiscard]] Words finish_writing();
+    [[nodiscard]] Words finish_for_others();
     // Makes the folder hold `after`; after a fault it holds what it had before.
     struct Replaced {
         std::optional<Words> fault{};
@@ -73,6 +83,7 @@ private:
     campaign::PackageFiles known_{};  // what the folder holds, always as it is after the last thing done there
     std::string main_{};              // the campaign.json that keep_mine() did not find any more
     std::string copied_day_{};        // the day of work that has its copy
+    bool own_note_ = false;           // the note of an unfinished writing is one of this program
 };
 
 struct Storage::Opened {

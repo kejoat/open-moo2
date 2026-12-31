@@ -355,6 +355,10 @@ void Work::judge() {
         document_, chart_, found, plans_, [this](const Plan& p) { return known_galaxy(p); },
         typed_ && typed_->asks ? std::string_view{map_} : std::string_view{});
     advice_ = has_map_ && !facts_.stars.empty() ? advice_for(plan_, facts_) : Advice{};
+    if (only_in_file(document_, plan_, advice_)) {
+        advice_.repaired.reset();
+        advice_.button = {};
+    }
     if (advice_.kind == Advice::Kind::stop) {
         return;
     }
@@ -388,15 +392,7 @@ void Work::changed() {
 
 Words Work::kept(const Document& after, const Meant& meant) const {
     const auto lost = lost_text(document_, after, meant);
-    if (!lost) {
-        return {};
-    }
-    constexpr std::size_t kLetters = 60;  // in a file by hand the name may be anything
-    const std::string name =
-        lost->second.empty() ? lost->first : std::format("\"{}\" ({})", shortened(lost->second, kLetters), lost->first);
-    OPENMOO2_LOG_ERROR("editor", "a step is not done, it would take a text: {}", log::untrusted(name));
-    return {std::format("Nothing was changed: this text would have been lost: {}", name),
-            std::format("Es wurde nichts geändert: Dieser Text wäre verloren gegangen: {}", name)};
+    return lost ? words_of_loss(*lost) : Words{};
 }
 
 Words Work::carry_out(std::string step, std::vector<Command> commands, const Meant& meant, Into into) {
@@ -518,9 +514,16 @@ void Work::finish_typing() {
                 break;
         }
     }
-    const bool other =
-        !commands.empty() &&
-        carry_out("typing", std::move(commands), {.words = {name_of(typed->at)}}, Into::last_step).empty();
+    const bool other = !commands.empty();
+    if (Words fault = other ? carry_out("typing", std::move(commands), {.words = {name_of(typed->at)}}, Into::last_step)
+                            : Words{};
+        !fault.empty()) {
+        // The longer words have no room in the file, perhaps: the text says again what it said before the typing, and
+        // nothing blank is left for Redo or for the next saving (#2758).
+        document_.drop_last();
+        taken_back_ = {std::format("The text says again what it said before: {}", fault.en),
+                       std::format("Der Text sagt wieder, was er vorher sagte: {}", fault.de)};
+    }
     document_.finish_typing();
     if (other || typed->asks) {
         renew();
@@ -592,7 +595,17 @@ Expected<Work::Change, Words> Work::commands_for(const Plan& to) {
                                       ? document_.find({std::string{parts::kMain}, std::string{parts::kStations},
                                                         s.node, std::string{"galaxy"}})
                                       : nullptr;
-        if (galaxy != nullptr && !parts::text_in(*galaxy, "fingerprint").empty()) {
+        // Technologies the player has there by hand are meant for his people, too (#2759).
+        const std::vector<JsonValue>* empires =
+            galaxy != nullptr
+                ? &parts::list_in(*document_.find({std::string{parts::kMain}, std::string{parts::kStations}, s.node}),
+                                  "empires")
+                : nullptr;
+        const bool by_people = empires != nullptr && std::ranges::any_of(*empires, [](const JsonValue& e) {
+                                   return parts::text_in(e, "control") == "human" &&
+                                          (e.find("knows") != nullptr || e.find("lacks") != nullptr);
+                               });
+        if (galaxy != nullptr && (by_people || !parts::text_in(*galaxy, "fingerprint").empty())) {
             return Unexpected<Words>{
                 Words{std::format("The map \"{}\" was made by hand and fits this race only. Change it in the files "
                                   "of the campaign.",
@@ -869,11 +882,13 @@ Work::Did Work::tell_story(std::string step, Story story) {
 // ---- goals and events ----
 
 void Work::words_follow(const Plan& before) {
-    if (!has_map_ || before.map != plan_.map || before.begin != own_begin(before)) {
+    if (!has_map_ || before.map != plan_.map) {
         return;
     }
     Plan after = plan_;
-    after.begin = own_begin(plan_);
+    if (before.begin == own_begin(before)) {
+        after.begin = own_begin(plan_);
+    }
     if (after.ends && before.ends && before.end == own_end(before)) {
         after.end = own_end(plan_);
     }
@@ -925,38 +940,25 @@ Expected<std::string, Words> Work::type_id(std::string step, IdKind kind, std::s
         finish_typing();
         renaming_ = Naming{kind, map, now, now};
     }
-    const Naming typing = *renaming_;
-    if (typing.changed && document_.undo()) {
-        renew();
+    // Each letter leads from the first name to a new one, so the step before is taken back, and what the game says
+    // about the first name is asked once.
+    Naming typing = *std::exchange(renaming_, std::nullopt);
+    if (typing.changed) {
+        (void)document_.undo();
     }
-    renaming_ = Naming{kind, map, typing.first, typing.first};
     Ids taken = ids_of(document_, kind, map);
     taken.erase(typing.first);
     if (kind == IdKind::result) {
         taken.insert({"won", "lost"});
     }
     const std::string to = trimmed(words).empty() ? typing.first : id_from(words, taken);
-    if (to != typing.first) {
-        // The texts name it in braces: that is all that may be another in them.
-        Document trial = document_.without_steps();
-        const auto tried = rename_id(trial, kind, map, typing.first, to, {});
-        Words fault = tried ? kept(trial, {}) : tried.error();
-        if (fault.empty()) {
-            const auto done = rename_id(document_, kind, map, typing.first, to, std::move(step));
-            fault = done ? Words{} : done.error();
-        }
-        if (!fault.empty()) {
-            renew();
-            changed();
-            return Unexpected<Words>{std::move(fault)};
-        }
-        renaming_ = Naming{kind, map, typing.first, to, true};
-    }
-    const Naming kept = *renaming_;
+    const auto done = rename_id(document_, kind, map, typing.first, to, std::move(step), &typing.known);
+    typing.now = done ? to : typing.first;
+    typing.changed = typing.now != typing.first;
+    renaming_ = std::move(typing);
     renew();
     changed();
-    renaming_ = kept;
-    return kept.now;
+    return done ? Expected<std::string, Words>{renaming_->now} : Unexpected<Words>{done.error()};
 }
 
 Words Work::type_place(std::string step, std::string_view station, std::string_view place, const std::string& words) {
@@ -1015,7 +1017,8 @@ Work::Did Work::repair(std::string step, Point point) {
         // words, and be gone by now.
         finish_typing();
         const auto still = std::ranges::find_if(points_, [&](const Point& p) {
-            return p.repair == point.repair && p.station == point.station && p.text.en == point.text.en;
+            return p.repair == point.repair && p.station == point.station && p.text.en == point.text.en &&
+                   p.file == point.file && p.text_key == point.text_key && p.where == point.where && p.at == point.at;
         });
         if (still == points_.end()) {
             return {.station = point.station};
@@ -1344,35 +1347,13 @@ std::optional<Words> Work::make_folder() {
         }
         taken.push_back(name);
     }
-    // From here on a fault takes the new folder away again: it is tried once more in a few seconds.
-    const auto take_away = [&](Words why) {
-        std::error_code ignored;
-        std::filesystem::remove_all(folder, ignored);
-        return why;
-    };
-    // campaign.json comes last: without it the folder is no campaign.
-    const campaign::PackageFiles files = document_.files();
-    std::vector<const std::pair<std::string, std::string>*> order;
-    for (const auto& file : files.files) {
-        order.push_back(&file);
+    auto made = Storage::create(folder, copies_folder(campaigns_) / folder.filename(), document_.files());
+    if (!made) {  // it is tried once more in a few seconds; whatever somebody else has put there meanwhile stays
+        std::filesystem::remove(folder / "text", ec);
+        std::filesystem::remove(folder, ec);
+        return made.error();
     }
-    std::ranges::stable_sort(order, {}, [](const auto* file) { return file->first == "campaign.json"; });
-    for (const auto* file : order) {
-        const std::filesystem::path path = folder / std::filesystem::path{file->first};
-        std::filesystem::create_directories(path.parent_path(), ec);
-        if (ec) {
-            return take_away(no_folder(ec));
-        }
-        if (const auto problem = replace_file(path, bytes_of(file->second))) {
-            return take_away(file_words(file->first, *problem, file->second.size()));
-        }
-    }
-    auto opened = Storage::open(folder, copies_folder(campaigns_) / folder.filename());
-    if (!opened) {
-        const campaign::Problem& first = opened.error().front();
-        return take_away({plain_words(first, false), plain_words(first, true)});
-    }
-    storage_.emplace(std::move(opened->storage));
+    storage_.emplace(std::move(*made));
     OPENMOO2_LOG_INFO("editor", "the campaign lies in {}", log::path_str(folder));
     return std::nullopt;
 }
@@ -1413,8 +1394,8 @@ bool Work::rescue() {
     if (save_now() || rescued_) {
         return true;
     }
-    if (lamp_ == Lamp::outside && storage_ && storage_->copies() != nullptr) {
-        const auto copy = storage_->copies()->keep(document_.files(), CopyKind::outside, now());
+    if (lamp_ == Lamp::outside && storage_) {
+        const auto copy = storage_->keep_version(document_, now());
         rescued_ = copy.has_value();
         if (!rescued_) {
             why_ = copy.error();

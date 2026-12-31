@@ -721,7 +721,11 @@ private:
         for (const std::string& id : gone_from({"variable"})) {
             forget(id);
         }
+        const std::vector<std::string> shown = all_texts(map);
         for (const std::string& name : gone_from({"text", "name"})) {
+            if (std::ranges::find(shown, name) != shown.end()) {
+                continue;  // its title has it, too (#2761)
+            }
             // Others that show it: those of the whole file without this map.
             const auto here = static_cast<std::size_t>(std::ranges::count(all_texts(before), name));
             if (!name.empty() && uses_of_text(document_, name) == here) {
@@ -732,7 +736,7 @@ private:
     static std::vector<std::string> all_texts(const JsonValue& v) {
         std::vector<std::string> out;
         each_string(v, [&](std::string_view name, const std::string& value) {
-            if (!names_id(name)) {
+            if (names_text(name)) {
                 out.push_back(value);
             }
         });

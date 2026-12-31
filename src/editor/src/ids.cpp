@@ -15,6 +15,7 @@
 
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
+#include "text_rule.hpp"
 
 namespace openmoo2::editor {
 namespace {
@@ -434,7 +435,8 @@ Ids ids_of(const Document& document, IdKind kind, std::string_view station) {
 }
 
 Expected<std::monostate, Words> rename_id(Document& document, IdKind kind, std::string_view station,
-                                          std::string_view from, std::string_view to, std::string step) {
+                                          std::string_view from, std::string_view to, std::string step,
+                                          KnownProblems* known) {
     const Ids ids = ids_of(document, kind, station);
     if (!ids.contains(from)) {
         return Unexpected<Words>{{std::format("there is no {}", from), std::format("{} gibt es nicht", from)}};
@@ -453,19 +455,23 @@ Expected<std::monostate, Words> rename_id(Document& document, IdKind kind, std::
         }
     }
     // Tried on a copy: nothing is left of a renaming that the game does not like.
-    Document trial = document;
-    if (auto done = trial.change(step.empty() ? std::format("{} is called {}", shown_id(from), shown_id(to)) : step,
-                                 Renaming{document, kind, station, from, to}.commands());
-        !done) {
+    const std::vector<Command> commands = Renaming{document, kind, station, from, to}.commands();
+    Document trial = document.without_steps();
+    if (auto done = trial.change({}, commands); !done) {
         return Unexpected<Words>{done.error()};
     }
+    // The texts name it in braces: that is all that may be another in them.
+    if (const auto lost = lost_text(document, trial, {})) {
+        return Unexpected<Words>{words_of_loss(*lost)};
+    }
     // Everything the game says about both, not only what it shows, sorted into kinds: none may have become larger.
-    const auto told = [](const Document& d) {
-        const campaign::EveryProblem every;
-        auto package = campaign::open_package(d.files());
-        return package ? (*package)->warnings : package.error();
-    };
-    const std::vector<campaign::Problem> before = told(document), after = told(trial);
+    KnownProblems own;
+    KnownProblems& kept = known != nullptr ? *known : own;
+    if (!kept) {
+        kept = document.problems();
+    }
+    const std::vector<campaign::Problem>& before = *kept;
+    const std::vector<campaign::Problem> after = trial.problems();
     if (after.size() >= campaign::EveryProblem::most) {
         return Unexpected<Words>{{"the campaign has too many mistakes to see what the new name would break",
                                   "die Kampagne hat zu viele Fehler, um zu sehen, was der neue Name stört"}};
@@ -494,8 +500,8 @@ Expected<std::monostate, Words> rename_id(Document& document, IdKind kind, std::
         const campaign::Problem& told_now = fresh == after.end() ? p : *fresh;
         return Unexpected<Words>{{told_now.sentence(false), told_now.sentence(true)}};
     }
-    document = std::move(trial);
-    return std::monostate{};
+    return document.change(
+        step.empty() ? std::format("{} is called {}", shown_id(from), shown_id(to)) : std::move(step), commands);
 }
 
 }  // namespace openmoo2::editor

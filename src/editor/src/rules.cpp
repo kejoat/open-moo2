@@ -728,13 +728,13 @@ RulePlace place_in_rules(const std::vector<Rule>& rules, const Path& in_map) {
         return {};
     }
     // The fields of a goal stand on two lines, its head and what else belongs to it.
-    const bool field = std::ranges::any_of(rule.lines, [&](const RuleLine& l) {
-        return l.part == line.part && std::ranges::any_of(l.pieces, [&](const RulePiece& p) {
-                   return p.slot != nullptr && p.slot->member == *member;
-               });
-    });
-    if (field) {
-        return {.member = *member};
+    for (const RuleLine& l : rule.lines) {
+        for (const RulePiece& p : l.part == line.part ? l.pieces : std::vector<RulePiece>{}) {
+            // Per cent of what there was at the start stand in the field of the number (#2764).
+            if (p.slot != nullptr && (p.slot->member == *member || (p.slot->share && *member == "of_start"))) {
+                return {.member = std::string{p.slot->member}};
+            }
+        }
     }
     // A member of the whole that no sentence has; those of a condition or an effect all have a field, or it is by hand.
     return {.by_hand = rule.by_hand && line.part == rule.at && *member != "when" && *member != "then"};

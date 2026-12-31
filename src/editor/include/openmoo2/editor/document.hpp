@@ -98,6 +98,8 @@ public:
     // many texts that are not translated and stations nobody comes to. `untold` gets how many mistakes and other
     // warnings there are beyond that.
     [[nodiscard]] std::vector<Finding> check(std::size_t* untold = nullptr) const;
+    // The same without the places, everything there is.
+    [[nodiscard]] std::vector<campaign::Problem> problems() const;
     // The same files without a step to undo: a change is tried on it before it is made here.
     [[nodiscard]] Document without_steps() const;
 
@@ -108,6 +110,8 @@ public:
     [[nodiscard]] ChangeResult change(std::string name, std::vector<Command> commands);
     // The same, but it belongs to the step before: both are taken back together.
     [[nodiscard]] bool join(std::vector<Command> commands);
+    // Takes the last step back as if it had never been: Redo does not lead to it.
+    void drop_last();
     // Typing in one field: changes of the same value are one step until finish_typing() or any other change.
     // `before` belongs to the step of the first letter (a text that gets a name of its own).
     [[nodiscard]] ChangeResult type(std::string name, Path at, JsonValue value, std::vector<Command> before = {});

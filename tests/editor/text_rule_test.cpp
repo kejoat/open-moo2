@@ -21,8 +21,6 @@
 #include <utility>
 #include <vector>
 
-#include "../test_tmp.hpp"
-#include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/script.hpp"
 #include "openmoo2/core/folder_lock.hpp"
@@ -30,101 +28,13 @@
 #include "openmoo2/editor/advice.hpp"
 #include "openmoo2/editor/text_table.hpp"
 #include "openmoo2/editor/work.hpp"
+#include "text_bench.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::editor;
+using namespace openmoo2::test;
 using Where = Target::Where;
 namespace fs = std::filesystem;
-
-namespace {
-
-const std::string kEn = "text/en.json", kDe = "text/de.json", kMainFile = "campaign.json";
-
-JsonValue json(std::string_view text) {
-    const JsonParseResult read = parse_json(text);
-    INFO(text);
-    REQUIRE(read.value.has_value());
-    return *read.value;
-}
-Command words(const std::string& file, const std::string& key, std::string_view said) {
-    return set_value({file, key}, text_value(said));
-}
-
-struct Bench {
-    fs::path root = test::unique_root("text-rule");
-    std::unique_ptr<Work> work{};
-    Bench() {
-        fs::remove_all(root);
-        fs::create_directories(root);
-        auto made = Work::begin("en", root, 100, test::made_up_look());
-        REQUIRE(made.has_value());
-        work = std::move(*made);
-        REQUIRE(work->begin_language("l", "de").fault.empty());
-    }
-    [[nodiscard]] fs::path folder() const { return work_folder(root) / "hand"; }
-    // Somebody has changed the files by hand, and the campaign is opened again.
-    void by_hand(std::vector<Command> commands) {
-        Document document = work->document();
-        const auto done = document.change("by hand", std::move(commands));
-        INFO((done ? std::string{} : done.error().en));
-        REQUIRE(done.has_value());
-        fs::remove_all(folder());
-        for (const auto& [name, text] : document.files().files) {
-            fs::create_directories((folder() / name).parent_path());
-            std::ofstream(folder() / name, std::ios::binary) << text;
-        }
-        auto opened = Work::open(folder(), root, test::made_up_look());
-        REQUIRE(opened.has_value());
-        work = std::move(*opened);
-    }
-    // The name of the text a part shows; "" = it names none.
-    [[nodiscard]] std::string key(const Path& named) const {
-        const JsonValue* v = work->document().find(named);
-        return v != nullptr ? v->string : std::string{};
-    }
-    // What the player reads there in a language; "-" = nothing.
-    [[nodiscard]] std::string said(const Path& named, const std::string& file) const { return at(file, key(named)); }
-    [[nodiscard]] std::string at(const std::string& file, const std::string& name) const {
-        const JsonValue* v = work->document().find({file, name});
-        return v != nullptr ? v->string : std::string{"-"};
-    }
-    [[nodiscard]] TextRow row(const Path& named) const {
-        const TextTable all = work->text_table();
-        const auto found = std::ranges::find(all.rows, named, &TextRow::named);
-        REQUIRE(found != all.rows.end());
-        return *found;
-    }
-    [[nodiscard]] Path in_map(std::vector<Step> more) const {
-        const ChartStation* s = work->chart().find("map");
-        REQUIRE(s != nullptr);
-        more.insert(more.begin(), {kMainFile, std::string{"nodes"}, s->node});
-        return more;
-    }
-    [[nodiscard]] Path begin() const { return begin_named(work->document(), "map"); }
-    [[nodiscard]] Path end() const { return end_named(work->document(), "map"); }
-    [[nodiscard]] std::string on_disk(const std::string& file, const std::string& name) const {
-        const auto files = campaign::read_folder(work->folder());
-        REQUIRE(files.has_value());
-        const std::string* text = files->find(file);
-        REQUIRE(text != nullptr);
-        const JsonValue all = json(*text);
-        const JsonValue* v = all.find(name);
-        return v != nullptr ? v->string : std::string{"-"};
-    }
-    [[nodiscard]] std::string points() const {
-        std::string out;
-        for (const Point& p : work->points()) {
-            out += p.text.en + "\n";
-        }
-        return out;
-    }
-    [[nodiscard]] bool stops() const {
-        return std::ranges::any_of(work->points(), [](const Point& p) { return p.kind == Advice::Kind::stop; });
-    }
-};
-const Path kTitle{kMainFile, std::string{"package"}, std::string{"title"}};
-
-}  // namespace
 
 // ---- the rule by itself ---------------------------------------------------------------------------------------------
 
@@ -200,7 +110,7 @@ TEST_CASE("text rule: nothing writes into the campaign without asking it", "[edi
     CHECK(count("document_.take(") == 1);       // tell_story
     CHECK(count("rename_id(document_,") == 1);  // type_id
     CHECK(count("change_plan(") == 0);
-    CHECK(count("kept(") >= 5);  // its own head, and before each of these
+    CHECK(count("kept(") >= 4);  // its own head, and before each of these; rename_id asks by itself
 }
 
 // ---- the ways in which a text was lost ------------------------------------------------------------------------------
