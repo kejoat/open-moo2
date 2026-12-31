@@ -309,6 +309,9 @@ void NetHost::forget_ended() {
         if (line->empire) {
             if (const auto seat = seats_.find(*line->empire); seat != seats_.end() && !line_of(*line->empire)) {
                 seat->second.ended = why;
+                if (seat->second.taken && !seat->second.gone_since) {
+                    seat->second.gone_since = now_;
+                }
             }
         } else {
             refused_.push_back({.why = why, .hello = line->hello, .differences = std::move(line->differences)});
@@ -432,6 +435,8 @@ void NetHost::take_seat(Line& line, const SeatWord& word, Millis now) {
         seat.secret = secret_();
     }
     seat.ended = Ended::no;
+    seat.gone_since.reset();
+    seat.other_data = !line.differences.empty();  // only different data let him in
     line.empire = empire;
     line.stage = Line::Stage::playing;
     in_turn_[empire].silent = false;  // he is back
@@ -650,6 +655,9 @@ void NetHost::turn_comes() {
 }
 
 int NetHost::turn_begins() {
+    if (!running_) {
+        before_turn_ = table_.roster();
+    }
     tell_stand(now_);  // the last look at the game
     running_ = true;
     in_turn_.clear();

@@ -78,6 +78,7 @@ openmoo2_add_module(app
         src/net_windows.cpp
         src/net_messages.cpp
         src/net_play.cpp
+        src/net_room.cpp
         src/net_start.cpp
         src/new_game.cpp
         src/planet_facts.cpp

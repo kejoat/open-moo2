@@ -31,6 +31,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/net_game.hpp"
+#include "openmoo2/app/net_room.hpp"
 #include "openmoo2/app/own_files.hpp"
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/round_windows.hpp"
@@ -413,9 +414,203 @@ TEST_CASE("network program: Classic opens no network game, and secrets are never
     session->program_mode = save::SidecarMode::classic;
     app::HostedGame classic(*session, connector, [&now] { return now; });
     CHECK_FALSE(classic.open({1}).has_value());
+    CHECK(classic.host() == nullptr);
+    CHECK(app::HostTable(*session).roster().people.empty());
     CHECK_FALSE(session->guests);
     CHECK(session->far_people.empty());
     CHECK(connector->connect("the next room") == nullptr);  // nothing listens
+}
+
+// ---- the room at the host (#2766) ----
+
+namespace {
+
+using Room = app::NetRoom;
+using Who = Room::Who;
+using Block = Room::Block;
+
+Room::Buttons blocked_by(Block why) {
+    return {why, why, why, why};
+}
+
+// Another program at the door. The test can stop between the seat and its confirmation.
+app::NetGuest visitor(Programs& p, app::GameList list) {
+    return app::NetGuest([&p] { return p.connector->connect(p.place); }, std::move(list), [&p] { return p.now; });
+}
+
+}  // namespace
+
+TEST_CASE("network room: only the public list of people, including a free seat (#2766)", "[app][net]") {
+    Programs p("openmoo2-room-people", {1}, {.least = 1, .most = 10}, true, 3);
+    p.round();  // the confirmation of the seat
+    app::NetHost& host = *p.game().host();
+    const Room before = host.waiting_room();
+    REQUIRE(before.seats.size() == 3);
+    CHECK(before.computers == 2);
+    CHECK(before.begin == Block::none);
+    CHECK(before.refused.empty());
+    for (std::size_t e = 0; e < before.seats.size(); ++e) {
+        const auto& seat = before.seats[e];
+        const auto& player = p.t.host->save->players[e];
+        CHECK(seat.person.empire == e);
+        CHECK(seat.person.name == player.leader);
+        CHECK(seat.person.race == player.race);
+        CHECK(seat.person.race_picture == player.raw[0x25]);
+        CHECK(seat.person.banner == player.raw[0x26]);
+        CHECK_FALSE(seat.code);
+        CHECK_FALSE(seat.gone_since);
+        CHECK(seat.ended == net::Ended::no);
+    }
+    CHECK(before.seats[0].who == Who::mine);
+    CHECK(before.seats[0].buttons == blocked_by(Block::mine));
+    CHECK(before.seats[1].who == Who::here);
+    CHECK(before.seats[1].buttons == Room::Buttons{Block::none, Block::here, Block::here, Block::here});
+
+    auto other = std::make_shared<save::SaveFile>(*p.t.host->save);
+    ++other->players[1].treasury_bc;
+    other->players[3].leader = "Hidden";
+    other->players[3].race = "Hidden";
+    p.t.host->save = other;
+    CHECK(host.waiting_room() == before);
+
+    host.give_away(2);
+    const Room free = host.waiting_room();
+    CHECK(free.begin == Block::free);
+    const auto& seat = free.seats.at(2);
+    CHECK(seat.who == Who::free);
+    CHECK_FALSE(seat.code);
+    CHECK_FALSE(seat.gone_since);
+    CHECK_FALSE(seat.other_data);
+    CHECK(seat.buttons == Room::Buttons{Block::free, Block::free, Block::none, Block::free});
+    host.take_back(2);
+    CHECK(host.waiting_room() == before);
+    other->players[3].raw[save::kSeatEliminatedOffset] = 1;
+    CHECK(host.waiting_room().computers == 1);
+    host.close();
+    CHECK(host.waiting_room() == Room{});
+}
+
+TEST_CASE("network room: the first seat on its way, lost or confirmed, and a data warning (#2766)", "[app][net]") {
+    Programs p("openmoo2-room-joining", {1}, {.least = 1, .most = 10}, true, 3);
+    p.round();
+    app::NetHost& host = *p.game().host();
+    host.give_away(2);
+    const Room free = host.waiting_room();
+    auto list = app::make_game_list(*p.of(1).session, {}, false);
+    list.data_number = std::string(64, 'b');
+    auto guest = visitor(p, std::move(list));
+    REQUIRE(guest.start());
+    for (int n = 0; n < 100 && !host.guests().at(2).here; ++n) {
+        p.round();
+        guest.pump(p.now);
+    }
+    REQUIRE(host.guests().at(2).here);
+    REQUIRE_FALSE(guest.here());
+    const Room joining = host.waiting_room();
+    CHECK(joining.begin == Block::joining);
+    CHECK(joining.seats.at(2).who == Who::joining);
+    CHECK(joining.seats.at(2).buttons == blocked_by(Block::joining));
+    SECTION("cut before the seat arrives") {
+        guest.leave();
+        p.round();
+        CHECK(host.waiting_room() == free);
+    }
+    SECTION("confirmed") {
+        p.round();
+        guest.pump(p.now);
+        REQUIRE(guest.here());
+        p.round();
+        const Room here = host.waiting_room();
+        CHECK(here.begin == Block::none);
+        CHECK(here.seats.at(2).who == Who::here);
+        CHECK(here.seats.at(2).other_data);
+        CHECK(here.seats.at(1).other_data == !p.joined(1).guest().differences().empty());
+    }
+}
+
+TEST_CASE("network room: during the turn the lines change without a look into the game (#2766)", "[app][net]") {
+    Programs p("openmoo2-room-turn", {1}, {.least = 1, .most = 10});
+    p.round();
+    app::NetHost& host = *p.game().host();
+    auto& guest = p.joined(1).guest();
+    const Room before = host.waiting_room();
+    REQUIRE(before.seats.at(1).who == Who::here);
+    const int turn = host.turn_begins();
+    const auto game = std::exchange(p.t.host->save, nullptr);  // the turn owns it
+    guest.leave();
+    p.pass(16);
+    p.game().frame();
+    const Millis gone = p.now;
+    p.pass(500);
+    p.game().frame();
+    const Room away = host.waiting_room();
+    CHECK(away.begin == Block::turn_running);
+    CHECK(away.computers == before.computers);
+    REQUIRE(away.seats.size() == 2);
+    for (std::size_t e = 0; e < away.seats.size(); ++e) {
+        CHECK(away.seats[e].person == before.seats[e].person);
+        CHECK(away.seats[e].buttons == blocked_by(Block::turn_running));
+    }
+    CHECK(away.seats[1].who == Who::gone);
+    CHECK(away.seats[1].gone_since == gone);
+    CHECK(away.seats[1].ended == net::Ended::left);
+    CHECK_FALSE(away.seats[1].other_data);
+    REQUIRE(guest.start());
+    for (int n = 0; n < 100 && !guest.here(); ++n) {
+        p.pass(16);
+        p.game().frame();
+        p.joined(1).frame();
+    }
+    REQUIRE(guest.here());
+    const Room back = host.waiting_room();
+    CHECK(back.seats.at(1).who == Who::here);
+    CHECK_FALSE(back.seats.at(1).gone_since);
+    CHECK(back.seats.at(1).ended == net::Ended::no);
+    CHECK(back.seats.at(1).buttons == blocked_by(Block::turn_running));
+    CHECK(away.seats[1].gone_since == gone);  // the earlier copy stands on its own
+    p.t.host->save = game;
+    host.turn_over(turn);
+    CHECK(host.waiting_room() == before);
+}
+
+TEST_CASE("network room: only the last refusals, newest first, without a stranger's words (#2766)", "[app][net]") {
+    Programs p("openmoo2-room-refused", {1}, {.least = 1, .most = 10});
+    p.round();
+    const auto& host = *p.game().host();
+    const auto good = app::make_game_list(*p.of(1).session, {}, false);
+    const auto refused = [&](app::GameList list, net::Ended why) {
+        const auto count = host.refused().size();
+        auto guest = visitor(p, std::move(list));
+        REQUIRE(guest.start());
+        for (int n = 0; n < 400 && (guest.joining() || host.refused().size() == count); ++n) {
+            p.round();
+            guest.pump(p.now);
+        }
+        REQUIRE(guest.ended() == why);
+        REQUIRE(host.refused().size() == count + 1);
+    };
+    auto version = good;
+    version.build = "foreign-words";
+    auto parts = good;
+    parts.ruleset = "other-rules";
+    parts.mods = {{.id = "foreign-mod", .version = "1", .sha256 = std::string(64, 'a')},
+                  {.id = "another-mod", .version = "2", .sha256 = std::string(64, 'b')}};
+    parts.data_number = std::string(64, 'b');  // a warning alone never refuses anybody
+    refused(parts, net::Ended::other_parts);
+    refused(good, net::Ended::no_seat);
+    refused(version, net::Ended::other_version);
+    refused(parts, net::Ended::other_parts);
+    refused(good, net::Ended::no_seat);
+    using What = app::ListDifference::What;
+    const std::vector<Room::Refusal> expected{{net::Ended::no_seat, {}},
+                                              {net::Ended::other_parts, {What::rules, What::mod_extra}},
+                                              {net::Ended::other_version, {What::program}},
+                                              {net::Ended::no_seat, {}}};
+    const Room room = host.waiting_room();
+    CHECK(room.refused == expected);
+    CHECK(room.seats.at(1).who == Who::here);
+    CHECK(room.begin == Block::none);
+    CHECK(host.waiting_room() == room);
 }
 
 // ---- what the reading of this piece found ----
@@ -1205,6 +1400,10 @@ TEST_CASE("network last person: after a guest's empire has fallen the host plays
           "[app][net][hotseat]") {
     LastPerson g("openmoo2-net-fallen-guest", 1);
     CHECK(g.host().far_people.contains(1));  // the line still has its seat
+    const Room room = g.p.game().host()->waiting_room();
+    REQUIRE(room.seats.size() == 1);
+    CHECK(room.seats.front().person.empire == 0);
+    CHECK(room.computers == 1);
     CHECK_FALSE(app::person_elsewhere(g.host()));
     g.host_sits_down();
     g.one_sits_down();
@@ -1349,7 +1548,20 @@ TEST_CASE("network last person: he gets his seat back when the turn runs that so
           "[app][net][hotseat]") {
     LastPerson g("openmoo2-net-last-back", 0);
     g.guest_goes();  // while he waits for his turn
-    REQUIRE(g.p.game().host()->play_here(1));
+    app::NetHost& host = *g.p.game().host();
+    const Room gone = host.waiting_room();
+    REQUIRE(gone.seats.size() == 1);
+    CHECK(gone.seats[0].person.empire == 1);
+    CHECK(gone.seats[0].who == Who::gone);
+    REQUIRE(gone.seats[0].gone_since.has_value());
+    CHECK(gone.seats[0].buttons == Room::Buttons{Block::gone, Block::none, Block::gone, Block::none});
+    CHECK(gone.begin == Block::none);
+    REQUIRE(host.play_here(1));
+    const Room played_for = host.waiting_room();
+    CHECK(played_for.seats.at(0).who == Who::stand_in);
+    CHECK(played_for.seats.at(0).gone_since == gone.seats[0].gone_since);
+    CHECK(played_for.seats.at(0).buttons == blocked_by(Block::stand_in));
+    CHECK(played_for.begin == Block::none);
     g.host_sits_down();
     CHECK(g.host().viewer == 1);
     // He is back in the middle of that turn: one seat, one person.
@@ -1360,12 +1572,17 @@ TEST_CASE("network last person: he gets his seat back when the turn runs that so
     CHECK(g.p.of(1).shown() != "galaxy-map");
     CHECK_FALSE(g.host().far_people.contains(1));
     CHECK(g.p.game().host()->guests().at(1).stand_in);
+    const Room back = host.waiting_room();
+    CHECK(back.seats.at(0).who == Who::back);
+    CHECK_FALSE(back.seats.at(0).gone_since);
+    CHECK(back.seats.at(0).buttons == blocked_by(Block::stand_in));
     const auto played = static_cast<std::uint32_t>(LastPerson::date(g.host()));
     g.host_plays();
     g.next_turn("the turn that was played for him");
     CHECK(g.host().far_people.contains(1));
     CHECK_FALSE(g.p.game().host()->guests().at(1).stand_in);
     g.guest_sits_down();
+    CHECK(host.waiting_room().seats.at(0).who == Who::here);
     CHECK(g.p.host.shown() == "hand-over");
     CHECK(called(g.p.host).empty());
     CHECK(g.p.joined(1).guest().played() == std::vector{played});
@@ -1552,6 +1769,8 @@ TEST_CASE("network last person: he comes back before the click at the host (#248
     until(g.p, "the call", [&] { return g.p.host.shown() == "hand-over" && !called(g.p.host).empty(); });
     REQUIRE(g.p.connector->listen().has_value());
     until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
+    CHECK(g.p.game().host()->waiting_room().seats.at(0).who == Who::here);
+    CHECK_FALSE(g.p.game().host()->play_here(1));  // the old choice no longer fits
     int n = 0;
     until(g.p, "his map", [&] {
         CHECK(g.p.host.shown() != "galaxy-map");
@@ -1826,6 +2045,7 @@ TEST_CASE("network program: the guests hear that the game is over (#2489)", "[ap
         g.presses_turn(g.p.of(1));
     }
     until(g.p, "the word", over);
+    CHECK(g.p.game().host()->waiting_room() == Room{});
     const auto journal = g.host().journal.size();
     for (int n = 0; n < 500; ++n) {
         g.p.round();
@@ -2394,6 +2614,10 @@ TEST_CASE("network last person: his seat waits while a game without his person i
     g.host().save = now;
     g.host_loads(without);
     until(g.p, "the box", [&] { return guest.shown() == "choice-box" && !guest.screens->fading(); });
+    const Room without_guest = g.p.game().host()->waiting_room();
+    REQUIRE(without_guest.seats.size() == 1);
+    CHECK(without_guest.seats[0].person.empire == 0);
+    CHECK(without_guest.computers == 2);
     const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(guest.screens->top());
     REQUIRE(box != nullptr);
     CHECK(has(box->words().text, "no seat"));
@@ -2409,6 +2633,10 @@ TEST_CASE("network last person: his seat waits while a game without his person i
     }
     again();
     until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
+    const Room with_guest = g.p.game().host()->waiting_room();
+    REQUIRE(with_guest.seats.size() == 2);
+    CHECK(with_guest.seats[1].who == Who::here);
+    CHECK(with_guest.computers == 1);
     g.host_plays();
     (void)sits_down_anew(g);
     g.guest_plays();

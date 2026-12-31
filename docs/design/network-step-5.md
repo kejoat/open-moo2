@@ -1,6 +1,6 @@
 # Network play, step 5: open a game and join it in the home network (issue #2455)
 
-Status 2026-12-31: **pieces 1 to 3 of section 6 are built, no player meets them yet; the rest is a plan.** Remake only: Classic keeps the notice it shows today, and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
+Status 2026-12-31: **pieces 1 to 3 of section 6 are built. Piece 4 has the data for the host's room (#2766).** No player meets it yet. Remake only. Classic keeps the notice it shows today and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
 the steps in [`network-steps.md`](network-steps.md), the parts this step puts together in [`one-door.md`](one-door.md) and [`network-messages.md`](network-messages.md).
 
 In short:
@@ -93,6 +93,33 @@ The other side sees "gone" in the row.
 
 **Ending.** The deciding computer: CLOSE THE GAME asks first, saves as every Remake game does, and tells everybody. A guest: MAIN MENU leaves, the seat stays theirs. When the game is over, everybody sees the end of their own empire; the hall of fame is written at the
 deciding computer only. Whoever falls in between is told so and leaves the list of those who are waited for: they can stay at the console and see whose turn it is, or go to the main menu.
+
+### The room as data (piece 4, step 1, #2766)
+
+`NetHost::waiting_room()` gives the deciding computer a copy of the room at that moment (`app/net_room.hpp`). Ask again after a frame and before acting on a choice. A guest may have come back in between.
+The rows follow the living people in the save. Each gives the empire, name, race name and picture number, and banner. Computer players still in the game count together. They have no rows. A seat kept for a guest whose empire has fallen or is played by the computer in this save has no row either.
+
+The table gives the reason each button is dark. A dash means it is available (`Block::none`). The BEGIN column gives the effect of this row alone.
+
+| What the host knows | Row | BEGIN | REMOVE | NEW CODE | MINE | PLAY FOR |
+|---|---|---|---|---|---|---|
+| At this computer | `mine` | – | mine | mine | mine | mine |
+| Offered, nobody on it | `free` | free | free | free | – | free |
+| First seat sent, confirmation on the way | `joining` | joining | joining | joining | joining | joining |
+| Guest on the line with a confirmed seat | `here` | – | – | here | here | here |
+| Guest gone, seat still theirs | `gone` | – | gone | – | gone | – |
+| Somebody here plays for the absent guest | `stand_in` | – | stand_in | stand_in | stand_in | stand_in |
+| Guest back while somebody still plays for them | `back` | – | stand_in | stand_in | stand_in | stand_in |
+| Turn being calculated | Same rows, lines kept up to date | turn_running | turn_running | turn_running | turn_running | turn_running |
+| Closed, game over or no living person | No rows | no_game | | | | |
+
+- BEGIN waits for all free seats, then for any first confirmations still missing. A broken line before confirmation leaves a free seat. Afterwards the host records the reason and the moment it noticed the loss on its own clock, also while somebody plays for the guest. Both clear on return.
+- PLAY FOR needs the question of S186. A returning guest gets `here` as soon as the host hands the seat back under section 2. These values describe choices only. What REMOVE will do in a running game is still open.
+- Before the turn's thread starts, the host keeps the public list and count from `HostTable::roster()`. During calculation the room uses that copy and the current lines. It reads no game or table.
+- A difference in the game data gives a warning on the connected guest's row. Every code place stays empty until piece 6, which also brings warnings about wrong codes.
+- The last four lines that ended without a seat appear newest first. Each has the reason and the kinds of differences that prevented play, each kind once. No hello, version string, mod name or other words from the line enter the room. No new message goes over the line.
+
+`tests/app/net_program_test.cpp` uses the programs, their own clock and a made-up line for these states, including a return before a click, a return while somebody plays for the guest, and a return while the save is out of reach during a turn.
 
 ## 2. What the deciding computer does at every moment
 

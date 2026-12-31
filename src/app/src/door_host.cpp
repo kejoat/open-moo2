@@ -278,6 +278,31 @@ bool HostTable::has_person(int empire) const {
                                [empire](std::uint16_t person) { return int{person} == empire; });
 }
 
+HostTable::Roster HostTable::roster() const {
+    if (!game_runs() || !session_.program_is_remake()) {
+        return {};
+    }
+    constexpr std::size_t kRaceByte = 0x25, kBannerByte = 0x26;
+    const save::SaveFile& game = *session_.save;
+    Roster out;
+    for (const save::Seat& seat : save::living_seats(game)) {
+        const save::Player& player = game.players[seat.empire];
+        out.people.push_back({.empire = seat.empire,
+                              .name = player.leader,
+                              .race = player.race,
+                              .race_picture = player.raw[kRaceByte],
+                              .banner = player.raw[kBannerByte]});
+    }
+    const auto count = std::min<std::size_t>(game.player_count, game.players.size());
+    for (std::size_t e = 0; e < count; ++e) {
+        const auto& raw = game.players[e].raw;
+        if (raw[save::kSeatControlOffset] != save::kHumanControl && raw[save::kSeatEliminatedOffset] == 0) {
+            ++out.computers;
+        }
+    }
+    return out;
+}
+
 void HostTable::give_away(sim::PlayerId empire, AskPerson ask) {
     look_for_other_game();
     chairs_[empire].ask = std::move(ask);
