@@ -156,19 +156,19 @@ struct Allowed {
     std::function<bool(const std::string& place)> loose = goes;  // its words in the first language are the program's
     std::function<std::string(const std::string& place)> moves = [](const std::string& p) { return p; };
     bool adds = false;
-    bool renames = false;  // an id has got another name: what stands in braces may be another
+    // An id has got another name: what stands for it in the texts, and what has to stand there then. Every text that
+    // has it follows, and nothing else in it, nor any other text.
+    std::pair<std::string, std::string> renamed{};
 };
 
-// The words without what stands in braces: "At {place:gate}" is "At {}".
-inline std::string without_ids(const std::string& words) {
-    std::string out;
-    bool inside = false;
-    for (const char c : words) {
-        inside = inside && c != '}';
-        out += inside ? "" : std::string_view{&c, 1};
-        inside = inside || c == '{';
+// A text after such a renaming.
+inline std::string after_renaming(std::string words, const std::pair<std::string, std::string>& renamed) {
+    const auto& [from, to] = renamed;
+    for (std::size_t at = from.empty() ? std::string::npos : words.find(from); at != std::string::npos;
+         at = words.find(from, at + to.size())) {
+        words.replace(at, from.size(), to);
     }
-    return out;
+    return words;
 }
 
 inline bool fits(const std::string& wanted, const std::string& now) {
@@ -210,7 +210,7 @@ inline std::string taken(const Seen& before, const Seen& now, const Allowed& all
                                    [&](const auto& part) { return version_in(part.second, language) == words; });
     };
     const auto same = [&](const std::string& was, const std::string& is) {
-        return was == is || (allowed.renames && without_ids(was) == without_ids(is));
+        return after_renaming(was, allowed.renamed) == is;
     };
     std::set<std::string> known;
     std::vector<Versions> gone;
@@ -229,6 +229,11 @@ inline std::string taken(const Seen& before, const Seen& now, const Allowed& all
         for (const Versions* v : {&versions, &found->second}) {
             for (const auto& [language, words] : *v) {
                 languages.insert(language);
+            }
+        }
+        for (const auto& [at, words] : allowed.becomes) {  // also one that had none, and has none
+            if (at.first == old) {
+                languages.insert(at.second);
             }
         }
         for (const std::string& language : languages) {
