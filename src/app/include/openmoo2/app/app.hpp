@@ -425,6 +425,7 @@ struct Session {
     std::shared_ptr<NetGame> net_game{};
     // The campaign the running game belongs to (#620, Remake only); null = none, as in every ordinary game.
     std::shared_ptr<const CampaignGame> campaign{};
+    bool campaign_files_changed = false;  // a drop while the list was open
     // The one that is being started on the screens of a new game; null = none.
     std::shared_ptr<const CampaignStart> campaign_start{};
     // Of the game whose replay this session plays (date_shift): it knows no campaign.

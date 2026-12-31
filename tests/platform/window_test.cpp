@@ -37,6 +37,32 @@ TEST_CASE("headless platform opens a window and presents the indexed canvas in b
     CHECK(window.poll_events().size() < 100);  // drains without blocking
 }
 
+TEST_CASE("only a window asking for drops gets its own copy of the path (#2526)", "[platform][campaign]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .fullscreen = false, .vsync = false});
+    (void)window.poll_events();
+    for (const bool remake : {false, true}) {
+        std::string path = "the file.omcampaign";
+        SDL_Event drop{};
+        drop.type = SDL_EVENT_DROP_FILE;
+        drop.drop.data = path.c_str();
+        REQUIRE(SDL_PushEvent(&drop));
+        const auto events = window.poll_events(remake);
+        path.front() = 'X';
+        std::vector<std::string> files;
+        for (const auto& event : events) {
+            if (event.type == platform::EventType::drop_file) {
+                files.push_back(event.file);
+            }
+        }
+        if (remake) {
+            CHECK(files == std::vector<std::string>{"the file.omcampaign"});
+        } else {
+            CHECK(files.empty());
+        }
+    }
+}
+
 TEST_CASE("only the system's own quit leaves no time for a question (#603)", "[platform]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     platform::Window window({.title = "test", .size = {640, 480}, .fullscreen = false, .vsync = false});

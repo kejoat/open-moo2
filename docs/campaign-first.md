@@ -393,7 +393,7 @@ into its detailed [log](logging.md), which you get with `--log-file campaign.log
   [this file](design/campaign-format/campaign.schema.json) beside yours.
 - When goals and events are not enough, a script can calculate: [`modding/scripts.md`](modding/scripts.md).
 - The tool: [`tools/campaign.md`](tools/campaign.md).
-- **To give it to others:** `openmoo2-tool campaign pack two-roads two-roads.omcampaign` makes one file of it. Whoever gets it puts it into the folder `campaigns` as it is ([more](campaign-start-guide.md#15-give-it-to-others)). A
+- **To give it to others:** `openmoo2-tool campaign pack two-roads two-roads.omcampaign` makes one file of it. Drop it on the Remake window or put it into the folder `campaigns` as it is ([more](campaign-start-guide.md#15-give-it-to-others)). A
   campaign that is running keeps the files it was begun with, also when you change yours.
 
 ## How long a text may be
