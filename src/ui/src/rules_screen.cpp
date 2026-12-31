@@ -1617,7 +1617,8 @@ std::string RulesScreen::remark(const sim::RuleOptionDef& d) const {
 std::string RulesScreen::newer_note() const {
     const bool running = use_ == RulesUse::running;
     const auto missing = std::ranges::count_if(newer_, [&](const std::string& id) {
-        return !has(state_.enabled, id) && (!running || mark_(id) == sim::RunningMark::open);  // else nothing to get
+        // Only what the player can get: a campaign or the running game may have it locked.
+        return !has(state_.enabled, id) && is_open(id) && (!running || mark_(id) == sim::RunningMark::open);
     });
     if (missing == 0) {
         return {};
