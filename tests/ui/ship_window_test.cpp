@@ -18,6 +18,7 @@
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -594,4 +595,42 @@ TEST_CASE("ship window with keys: the name, and a click's end for the others (#1
     fixed.wait(1);
     fixed.press({Key::enter});
     CHECK(fixed.stack.finished());
+}
+
+// With French data the name of the best shield ran into its points (#2680); the original draws it so.
+TEST_CASE("ship window: in the Remake the shield's name ends before its points", "[ui][ship-window][classic]") {
+    auto fonts = std::make_shared<render::FontSet>();
+    for (std::size_t f = 0; f < fonts->faces.size(); ++f) {
+        const auto wide = static_cast<std::uint8_t>(3 + 2 * f);
+        fonts->faces[f].advance.fill(wide);
+        for (std::int16_t x = 0; x < wide; ++x) {
+            fonts->faces[f].glyphs['S'].push_back({x, 1, 1});  // the points have no picture
+        }
+    }
+    auto names = std::make_shared<std::vector<std::string>>(600);
+    (*names)[ui::kDesignNameShield + 5] = std::string(21, 'S');
+    auto art = std::make_shared<ui::ShipWindowArt>();
+    art->fonts = fonts;
+    art->texts.names = names;
+    auto view = ship("Old");
+    view.record.w8(0, sim::sf::shield_type, 5);
+    const auto last = [&](bool remake) {
+        ui::Surface with;
+        ui::Surface without;
+        ui::draw_ship_window(with, *art, view, std::nullopt, false, {}, remake);
+        auto bare = std::make_shared<ui::ShipWindowArt>(*art);
+        bare->texts.names = std::make_shared<std::vector<std::string>>(600);
+        ui::draw_ship_window(without, *bare, view, std::nullopt, false, {}, remake);
+        std::int32_t out = -1;
+        for (std::int32_t y = 46 + 156; y < 46 + 172; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                out = with.pixels().at({x, y}) != without.pixels().at({x, y}) ? std::max(out, x) : out;
+            }
+        }
+        return out;
+    };
+    const std::int32_t points = 159 + 320 + 1 - 5 * 5;  // "(0/0)" in the font of the values, five columns a sign
+    CHECK(last(true) > 159 + 165);
+    CHECK(last(true) < points);
+    CHECK(last(false) >= points);
 }
