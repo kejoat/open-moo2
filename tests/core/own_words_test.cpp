@@ -52,6 +52,7 @@ TEST_CASE("own words: what a player typed stays, and so does everything without 
     CHECK(words.in_text("Mill", typed) == "Mill");
     CHECK(words.in_text("Old Mill Road", std::vector<std::string>{"Old Mill Road"}) == "Old Mill Road");
     CHECK(OwnWords{}.empty());
+    CHECK(sizeof(OwnWords) <= 128);  // its table lies on the heap, for the stack of whoever holds one (#2149)
     CHECK(OwnWords{}.in_text("Mill") == "Mill");
     CHECK(of({{"Mill", "Mill"}, {"", "Yard"}, {" ", "Yard"}}).empty());
 }

@@ -4,7 +4,6 @@
 // Names of the player's data inside finished texts, with those of a mod in their place (#2503, Remake only). Only for
 // the screen, and only once for a text: a mod may let two things swap their names. Works on the bytes of the game's
 // texts and on UTF-8.
-#include <array>
 #include <cstddef>
 #include <span>
 #include <string>
@@ -47,8 +46,11 @@ public:
     [[nodiscard]] std::string in_text(std::string_view text, std::span<const std::string> keep = {}) const;
 
 private:
-    std::vector<Word> words_{};                          // each name once
-    std::array<std::vector<std::size_t>, 256> first_{};  // places in it by the first byte, the longest name first
+    std::vector<Word> words_{};  // each name once
+    // Places in it by the first byte (256, or none without words), the longest name first. Not in the object itself:
+    // that were 8 KiB in a debug build, ui::Assets has four of these, and a thread of Windows has 1 MiB of stack
+    // (#2149).
+    std::vector<std::vector<std::size_t>> first_{};
     bool changes_ = false;
 };
 

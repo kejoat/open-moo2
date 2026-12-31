@@ -72,6 +72,7 @@ OwnWords::OwnWords(std::vector<Word> words) {
             at->second = name;
         }
     }
+    first_.resize(256);
     for (auto& [name, shown] : all) {
         changes_ = changes_ || shown != name;
         first_[static_cast<unsigned char>(name.front())].push_back(words_.size());
@@ -84,7 +85,7 @@ OwnWords::OwnWords(std::vector<Word> words) {
 }
 
 std::string OwnWords::in_text(std::string_view text, std::span<const std::string> keep) const {
-    if (!changes_) {
+    if (!changes_ || first_.empty()) {  // empty: moved from
         return std::string{text};
     }
     std::string out;
