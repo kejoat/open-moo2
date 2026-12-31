@@ -527,7 +527,7 @@ TEST_CASE("editor, chart: files changed outside are taken or kept, and nothing i
         }
         REQUIRE(t.work().lamp() == editor::Work::Lamp::outside);
         CHECK(t.chart().status().starts_with("Another program"));
-        t.click(take ? editor_spot::kTakeIt : editor_spot::kRepair);
+        t.click(take ? editor_spot::kTakeIt : editor_spot::kKeepMine);
         CHECK(t.work().chart().find(scene)->title == (take ? "Theirs" : "Mine"));
         CHECK(t.work().save_now());
         if (take) {  // the own one is one step back

@@ -87,12 +87,16 @@ EditorScreen::EditorScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr
       console_(place_->page == EditorPage::console),
       backdrop_(std::make_unique<editor_parts::Backdrop>()) {
     map_ = plan().map;
-    place_->aim.reset();  // these pages begin at their first part
+    const auto aim = std::exchange(place_->aim, std::nullopt);  // these pages begin at their first part
     place_->after_victory = place_->after_victory && shows_end();
     if (place_->focus == 0 && console_) {
         show_view(place_->view);
     } else if (place_->focus == 0) {
         go(place_->page);
+        if (aim && aim->where == editor::Target::Where::who && place_->page == EditorPage::who) {
+            place_->seat = std::min(aim->number, plan().rivals.size());  // 0 = the player
+            put_focus(kSeat + static_cast<int>(place_->seat));
+        }
     }
     OPENMOO2_LOG_DEBUG("ui", "campaign editor: page {}", static_cast<int>(place_->page));
 }
@@ -442,7 +446,7 @@ void EditorScreen::status_spots(std::vector<Spot>& out) const {
     const Places at = places();
     if (work().lamp() == Lamp::outside) {
         out.push_back({.id = kTakeIt, .rect = at.take, .label = say({"Take it", "Übernehmen"})});
-        out.push_back({.id = kRepair, .rect = at.repair, .label = say({"Keep mine", "Meine behalten"})});
+        out.push_back({.id = kKeepMine, .rect = at.repair, .label = say({"Keep mine", "Meine behalten"})});
     } else if (note_.empty() && work().advice().repaired) {
         const editor::Words& button = work().advice().button;
         out.push_back({.id = kRepair, .rect = at.repair, .label = german() ? button.de : button.en});
@@ -961,10 +965,11 @@ Transition EditorScreen::press(int id) {
                 return Transition::stay();
             }
             return after_step(say({"Taken over:", "Übernommen:"}), plan().title);
+        case kKeepMine:
+            tell(said(desk.keep_mine()));
+            return Transition::stay();
         case kRepair:
-            if (desk.lamp() == Lamp::outside) {
-                tell(said(desk.keep_mine()));
-            } else if (const auto repaired = desk.advice().repaired) {
+            if (const auto repaired = desk.advice().repaired) {
                 change({"a repair", "eine Reparatur"}, *repaired);
             }
             return Transition::stay();

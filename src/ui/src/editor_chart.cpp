@@ -1009,10 +1009,11 @@ Transition ChartScreen::press(int id) {
                 after({.station = station});
             }
             return Transition::stay();
+        case kKeepMine:
+            tell(said(desk.keep_mine()));
+            return Transition::stay();
         case kRepair:
-            if (desk.lamp() == Lamp::outside) {
-                tell(said(desk.keep_mine()));
-            } else if (const auto pick = place_->chart.pick) {  // the defeat leads nowhere: the map is tried again
+            if (const auto pick = place_->chart.pick) {  // the defeat leads nowhere: the map is tried again
                 lead_to(*pick, {});
             } else if (const Point* p = point()) {
                 after(desk.repair(say({"a repair", "eine Reparatur"}), *p));
