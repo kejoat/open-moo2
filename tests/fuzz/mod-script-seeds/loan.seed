@@ -1,0 +1,7 @@
+son('turn_end', function()
+  for who = 1, game.empires() do
+    local debt = 'debt_' .. who
+    if game.treasury(who) < 500 then act.add(debt, 1) end
+    if game.counter(debt) == 2 then act.give_money(who, 200) act.tell(who, 'hello') end
+  end
+end)

@@ -1,0 +1,5 @@
+son('turn_end', function(e)
+  act.give_technology(2, 40 + e.turn) act.change_relation(1, 2, 20) act.set_flag('met', true)
+  act.give_money(3, -1000000) act.give_money(1, 1000000)
+end)
+on('turn_start', function() act.tell(1, 'hello') end)
