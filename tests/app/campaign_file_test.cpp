@@ -247,9 +247,7 @@ TEST_CASE("campaign drop: zip hint, cancel, add to the list and replace during p
     REQUIRE(before->rows().size() == 1);
     CHECK_FALSE(before->rows().front().playable);
     CHECK(before->rows().front().summary == app::review_campaign_drop(p.options, p.session, zip).text);
-    const auto drop = [&](const fs::path& path) {
-        p.stack.request(app::drop_campaign(p.options, p.session, path));
-    };
+    const auto drop = [&](const fs::path& path) { p.stack.request(app::drop_campaign(p.options, p.session, path)); };
     drop(zip);
     CHECK(p.box().find(".omcampaign") != std::string::npos);
     for (int n = 0; n < 3 && p.top() == "titled-box"; ++n) {

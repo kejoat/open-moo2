@@ -139,11 +139,13 @@ struct MapMarks {
 // it is 0. As many as `steps` are done at most.
 [[nodiscard]] std::string guide_line(int step);
 [[nodiscard]] Expected<int, std::string> parse_guide_step(std::span<const std::string> lines, std::size_t steps);
-// The variables as the briefing of the map was told with them (MissionState::briefed), for a section of their own
-// (`brif`), which a program that does not know it keeps and passes over (#2365). The first line names the map: one that
-// such a program has kept may be of an earlier one. Lines of another map, or that are none, give nothing.
-[[nodiscard]] std::vector<std::string> briefing_lines(const Run& run, const sim::MissionState& state);
+// The briefing variables and opening messages go in `brif`. Ignore lines kept from another map or attempt.
+[[nodiscard]] std::vector<std::string> briefing_lines(const Run& run, const sim::MissionState& state,
+                                                      const std::vector<sim::MissionNews>* opening = nullptr);
 [[nodiscard]] std::vector<std::int64_t> parse_briefing(std::span<const std::string> lines, const Run& run);
+// An empty list means no messages. An older save can lack the list.
+[[nodiscard]] std::optional<std::vector<sim::MissionNews>> parse_opening(std::span<const std::string> lines,
+                                                                         const Run& run);
 // The date with which the map begins to be shown (Map::date), for the list of the saved games, which does not read the
 // campaign's files; only where it is not the usual one, and passed over by parse_mission.
 [[nodiscard]] std::string date_line(int date);

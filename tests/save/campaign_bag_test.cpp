@@ -20,6 +20,7 @@
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/leader_orders.hpp"
 #include "openmoo2/sim/leaders.hpp"
 
@@ -54,12 +55,15 @@ struct NewMap {
     sim::MissionState state{};
     sim::MissionStep step{};
 
-    NewMap() {
+    explicit NewMap(bool tactical = true, bool random = false, std::uint8_t level = 1) {
         sim::NewGameSettings s;
         s.players = 3;
-        s.tech_level = 1;
-        s.tactical_combat = true;  // else technologies for battles by hand are not in the game
-        auto built = save::build_new_game_save(test::make_input(s, 1207, test::plain_picks()), "bag");
+        s.tech_level = level;
+        s.tactical_combat = tactical;
+        auto picks = test::plain_picks();
+        constexpr int kRandomResearch = 0x8B4 - 0x89F;
+        picks[5][kRandomResearch] = random ? 1 : 0;
+        auto built = save::build_new_game_save(test::make_input(s, 1207, picks), "bag");
         REQUIRE(built.has_value());
         auto read = save::to_turn_state(*built, "bag");
         REQUIRE(read.has_value());
@@ -178,14 +182,15 @@ TEST_CASE("campaign bag: money comes along in its limits and is never below 0 (#
         const std::int64_t before = map.money();
         const Bag along = map.bring({.money = c.in_bag}, c.what);
         CAPTURE(c.in_bag, c.comes);
-        CHECK(along.money == c.comes);
+        const auto received = std::min(c.comes, sim::kMissionMoneyMax - before);
+        CHECK(along.money == received);
         // In addition to what every new game gives.
         CHECK(map.money() == std::min(before + c.comes, sim::kMissionMoneyMax));
         CHECK(map.step.game_changed == (c.comes > 0));
         // What stays behind waits for a later map, and what is in the treasury at the end comes to it.
         map.game->players.w32(0, kTreasury, 70);
         const Bag after = campaign::bag_after({.money = c.in_bag}, along, *map.game, 0);
-        CHECK(after.money == std::min(std::max<std::int64_t>(c.in_bag - c.comes, 0) + 70, sim::kMissionMoneyMax));
+        CHECK(after.money == std::min(std::max<std::int64_t>(c.in_bag - received, 0) + 70, sim::kMissionMoneyMax));
     }
     // Debts are no money, neither at the end of a map nor in the bag.
     NewMap map;
@@ -197,6 +202,32 @@ TEST_CASE("campaign bag: money comes along in its limits and is never below 0 (#
     by_level.money->max = {{300, 200, 100}};
     CHECK(NewMap{}.bring({.money = 900}, by_level, Level::easy).money == 300);
     CHECK(NewMap{}.bring({.money = 900}, by_level, Level::hard).money == 100);
+}
+
+TEST_CASE("campaign bag: money above the treasury limit waits for the next map", "[save][campaign][bag]") {
+    for (const bool advanced : {false, true}) {
+        NewMap second(true, false, advanced ? 2 : 1);
+        const auto start = second.money();
+        REQUIRE((start == 50) == !advanced);
+        const auto room = sim::kMissionMoneyMax - start;
+        for (const std::int64_t amount : {room - 1, room, room + 1, sim::kMissionMoneyMax}) {
+            CAPTURE(start, amount);
+            second.game->players.w32(0, kTreasury, start);
+            const Bag bag{.money = amount};
+            const auto received = std::min(room, amount);
+            const auto lines = campaign::bag_lines(campaign::kAlongWord, second.bring(bag, money(100)));
+            CHECK(lines == std::vector<std::string>{"along money " + std::to_string(received)});
+            const auto along = campaign::parse_along(lines);
+            REQUIRE(along.has_value());
+            CHECK(second.money() == start + received);
+            second.game->players.w32(0, kTreasury, 100);
+            const auto after = campaign::bag_after(bag, *along, *second.game, 0);
+            NewMap third;
+            const auto base = third.money();
+            CHECK(third.bring(after, money(100)).money == 100 + amount - received);
+            CHECK(third.money() == base + 100 + amount - received);
+        }
+    }
 }
 
 TEST_CASE("campaign bag: technologies come along up to their cost (#2488)", "[save][campaign][bag]") {
@@ -524,7 +555,7 @@ TEST_CASE("campaign bag: who stayed behind, was hired anew and let go does not c
     REQUIRE(back.has_value());
     CHECK(back->players == marks.players);
     REQUIRE(campaign::parse_mission(lines).has_value());
-    for (const std::string bad : {"service 1 0 1", "service 0 4 1", "service 0 3 17", "service 0 0 0", "service 0 0"}) {
+    for (const std::string bad : {"service 1 0 1", "service 0 7 1", "service 0 3 17", "service 0 0 0", "service 0 0"}) {
         INFO(bad);
         CHECK_FALSE(campaign::parse_marks(std::vector<std::string>{bad}, 0).has_value());
     }
@@ -606,6 +637,55 @@ TEST_CASE("campaign bag: what the new map leaves out of the game waits in the ba
         CHECK(map.knows(kInvaderApp) == open);
         CHECK(map.knows(battle) == open);
         CHECK(campaign::bag_after(bag, along, *map.game, 0).technologies.size() >= bag.technologies.size());
+    }
+}
+
+TEST_CASE("campaign bag: a new tactical technology keeps a field open at either price", "[save][campaign][bag]") {
+    constexpr int kBranchField = 4;
+    auto rules = std::make_unique<sim::TurnRules>(all_rules());
+    rules->research.repeat_each_tech = true;
+    for (const bool random : {false, true}) {
+        NewMap first(false, random);
+        REQUIRE((first.game->players.u8(0, 0x8B4) != 0) == random);
+        REQUIRE(first.field(kBranchField) == 2);
+        REQUIRE(first.game->players.u8(0, kTech + 56) == 0);
+        for (const int t : {13, 66}) {
+            REQUIRE(sim::carry_out_order(*first.game, first.mission, first.state,
+                                         {.kind = sim::CampaignOrderKind::give_technology, .who = 0, .number = t},
+                                         first.step, rules.get())
+                        .empty());
+        }
+        REQUIRE(first.field(kBranchField) == 3);
+        const auto earned = campaign::bag_after({}, {}, *first.game, 0);
+        Bag saved;
+        for (const auto& line : campaign::bag_lines(campaign::kBagWord, earned)) {
+            REQUIRE(campaign::read_bag_line(line, saved));
+        }
+        REQUIRE(saved == earned);
+        REQUIRE(std::ranges::binary_search(saved.fields, kBranchField));
+        for (const bool half : {false, true}) {
+            rules->research.half_further = half;
+            for (const bool progress : {false, true}) {
+                CAPTURE(random, half, progress);
+                NewMap next(true, random);
+                REQUIRE(next.field(kBranchField) == 2);
+                if (random) {  // A draw that hides the new technology.
+                    for (const int t : {13, 56, 66}) {
+                        next.game->players.w8(0, kTech + t, t == 13 ? 1 : 0);
+                    }
+                }
+                Bring what = technologies({});
+                what.technologies->progress = progress;
+                const Bag along = campaign::bring_along(*next.game, *rules, next.mission, next.state, saved, what,
+                                                        Level::normal, next.step);
+                CHECK_FALSE(std::ranges::binary_search(along.fields, kBranchField));
+                CHECK(next.knows(13));
+                CHECK(next.knows(66));
+                CHECK(next.field(kBranchField) == 2);
+                CHECK(next.game->players.u8(0, kTech + 56) == 1);
+                CHECK(sim::apply_command(*next.game, *rules, {.player = 0, .order = sim::ChooseResearch{4, 56}}).ok());
+            }
+        }
     }
 }
 

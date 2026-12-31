@@ -73,8 +73,11 @@ campaign::NameSource names_of(const Session& session, const save::SaveFile* save
         return data_name(session, waits && natural_names(session) ? natural_name(*name, n) : std::string{*name});
     };
     // Only a name the option changed has a dative of its own; every other people is written as it always was.
-    names.race_dative = [&session, plain = names.race](int n) -> std::string {
+    names.race_dative = [&session, waits, plain = names.race](int n) -> std::string {
         const std::string name = plain(n);
+        if (!waits && session.assets && session.assets->own_names().races.contains(static_cast<std::size_t>(n))) {
+            return name;
+        }
         return natural_names(session) ? dative_name(name) : name;
     };
     names.leader = [&session](int n) -> std::string {
@@ -539,7 +542,8 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
     constexpr std::size_t kMostNamed = 12;
     const campaign::NameSource& names = words.names;
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
-    std::string out = say("This comes along from the map before:", "Das kommt aus der Karte davor mit:");
+    std::string out =
+        say("At the start of this map you also receive:", "Zu Beginn dieser Karte erhältst du zusätzlich:");
     out += "\n";
     if (along.money > 0) {
         out += std::format("\n- {} {}", along.money, words.context.money_unit);
@@ -574,8 +578,7 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
 }
 }  // namespace
 
-std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGame& game,
-                                        const std::vector<sim::MissionNews>& news) {
+std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGame& game) {
     const Words words{session, *game.package, game.run, game.state.variables};
     std::vector<CampaignBox> out;
     if (!game.along.empty()) {
@@ -591,7 +594,7 @@ std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGa
         }
         out.push_back({campaign_words(session, "Goals", "Ziele"), std::move(goals)});
     }
-    for (const sim::MissionNews& n : news) {
+    for (const sim::MissionNews& n : game.opening) {
         if (n.kind == sim::MissionNews::Kind::message) {
             out.push_back({words.say(game.station().title), message_text(session, words, n)});
         } else if (n.kind == sim::MissionNews::Kind::script_stopped) {

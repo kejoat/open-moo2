@@ -65,15 +65,27 @@ static_assert(kTechnologyWords * 32 >= kResearchApps && kResearchNoted < kResear
 // Behind those of the research: a bit for each leader who served the empire that is watched and was let go. His record
 // does not tell it, for he is as free as one who never came. Watched is the human, while somebody waits in his bag.
 inline constexpr int kServiceMarks = kResearchMarks + kLockRow * kResearchMarkRow, kLeaderWords = 3;
+// After the watched empire, one bit per hire. The last mark comes from the list of arrivals on load.
+inline constexpr int kHiredMarks = kServiceMarks + kLeaderWords + 1, kGuardianAlong = kHiredMarks + kLeaderWords;
 inline void watch_service(RecordTable& players, int empire) {
     players.set_mark(kServiceMarks + kLeaderWords, static_cast<std::uint32_t>(empire + 1));
 }
-inline void note_let_go(RecordTable& players, int empire, int leader) {
+inline void note_service(RecordTable& players, int empire, int leader, int first) {
     if (empire >= 0 && leader >= 0 && leader < kLeaderWords * 32 &&
         players.mark(kServiceMarks + kLeaderWords) == static_cast<std::uint32_t>(empire + 1)) {
-        const int word = kServiceMarks + leader / 32;
+        const int word = first + leader / 32;
         players.set_mark(word, players.mark(word) | (std::uint32_t{1} << (leader % 32)));
     }
+}
+inline void note_hired(RecordTable& players, int empire, int leader) {
+    note_service(players, empire, leader, kHiredMarks);
+}
+inline void note_let_go(RecordTable& players, int empire, int leader) {
+    note_service(players, empire, leader, kServiceMarks);
+}
+[[nodiscard]] inline bool was_hired(const RecordTable& players, int leader) noexcept {
+    return leader >= 0 && leader < kLeaderWords * 32 &&
+           (players.mark(kHiredMarks + leader / 32) >> (leader % 32) & 1U) != 0;
 }
 [[nodiscard]] inline bool was_let_go(const RecordTable& players, int leader) noexcept {
     return leader >= 0 && leader < kLeaderWords * 32 &&

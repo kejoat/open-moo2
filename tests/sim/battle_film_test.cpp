@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
@@ -157,6 +158,48 @@ TEST_CASE("battle film: the guardian's officer who serves already stays where he
                 CHECK(s.ships.u8(2, 0x63) == kEmpire);  // the prize comes all the same, without an officer
                 CHECK(s.ships.u16(2, kShipOfficer) == 0xFFFF);
                 CHECK(s.ships.u16(0, kShipOfficer) == (place == 0 ? kGuardianOfficer : 0));
+            }
+        }
+    }
+}
+
+TEST_CASE("battle film: the Guardian's officer can join while waiting in the bag", "[sim][battles][campaign]") {
+    for (const int winner : {0, 1}) {
+        auto s = with_guardian();
+        watch_service(s.players, 0);
+        Log log;
+        REQUIRE(guardian_reward(s, winner, "prize", 4, rules().research, rules().design, log.calls()).officer);
+        CHECK(was_hired(s.players, kGuardianOfficer) == (winner == 0));
+    }
+}
+
+TEST_CASE("battle film: a campaign officer cannot return with the prize ship", "[sim][battles][campaign][classic]") {
+    for (const int winner : {0, 1}) {
+        for (const int status : {0xFF, 0xFE}) {
+            for (const int officers : {0, 4}) {
+                for (const bool brought : {false, true}) {
+                    CAPTURE(winner, status, officers, brought);
+                    auto s = with_guardian();
+                    if (brought) {
+                        s.players.set_mark(kGuardianAlong, 1);
+                    }
+                    s.leaders.w8(kGuardianOfficer, 0x39, status);
+                    const RecordTable before = s.leaders;
+                    Log log;
+                    log.officers = officers;
+                    const auto film =
+                        guardian_reward(s, winner, "prize", 4, rules().research, rules().design, log.calls());
+                    const bool joins = !brought && officers < 4;
+                    CHECK(film.officer == joins);
+                    CHECK(log.gifts.size() == (joins ? 1U : 0U));
+                    CHECK(s.ships.u8(2, 0x63) == winner);
+                    CHECK(s.ships.u16(2, kShipOfficer) == (joins ? kGuardianOfficer : 0xFFFF));
+                    if (brought) {
+                        CHECK(s.leaders.bytes() == before.bytes());
+                    } else {
+                        CHECK(s.players.marks().empty());
+                    }
+                }
             }
         }
     }

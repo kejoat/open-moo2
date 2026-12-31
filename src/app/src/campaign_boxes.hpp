@@ -53,9 +53,8 @@ struct CampaignBox {
 // Without it, or when it only spoke of the first turns, the boxes of the map do (#1087).
 [[nodiscard]] bool guide_speaks(const CampaignGame& game);
 
-// Briefing of the map and its goals; `news` = what the map told at its start, shown behind them.
-[[nodiscard]] std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGame& game,
-                                                      const std::vector<sim::MissionNews>& news = {});
+// Briefing of the map, its goals and the messages of the start.
+[[nodiscard]] std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGame& game);
 // The goals as they stand, then the briefing.
 [[nodiscard]] std::vector<CampaignBox> goal_boxes(const Session& session, const CampaignGame& game);
 // The map has ended.

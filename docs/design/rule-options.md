@@ -981,6 +981,8 @@ each other and the rules window shows one line. The first id was there before th
   breakthrough the lot reveals the next one (`reveal_app`, the draws 1.31 makes there as well, only that the field is still open) until
   nothing is hidden. Left out is what the race is never offered at the start of a game: food for a race that eats nothing, cleaning for one
   without pollution, morale for a unified government (`newgame.excluded_apps`). 1.31 reveals those too.
+  On a new campaign map, technologies that have just become available keep the field open at either price, even while hidden.
+  Freeing another technology leaves the current draw and its points in place.
 - **Costs:** the first technology of a field costs the whole price. Every further one costs the same (full price) or half of it (half price); an odd
   number is rounded up, which only a mod can bring, because all prices of 1.31 are even. A technology of the field that came by trade or spies makes
   the next one a further one, because the record does not tell where it came from.

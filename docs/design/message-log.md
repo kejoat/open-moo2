@@ -162,6 +162,7 @@ once. **Given names** never change: those of ships, rulers, stars, leaders and r
   the data have (`name_key`), and without the marks where a long word may be parted. Another sign belongs to the name, so a ship may be called
   `*Lamp*`. Where a given name and the name of a thing begin at one place, the longer one is meant, of two equal ones the given one. A people is
   found by the name of the data, by its natural German name and by the dative of that.
+  `OwnWords::in_text` applies German grammar only to the original text between substitutions. A mod name is inserted once, with all its words unchanged.
 
 In a line that keeps a name, every place with this word stays, also one that means the thing. A line written before has no line `names`: a ship in it that is called
 like a thing is shown with the thing's own name.

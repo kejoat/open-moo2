@@ -473,6 +473,74 @@ TEST_CASE("campaign research: what an empire knows and lacks, as the author wrot
     map.turn();
 }
 
+TEST_CASE("campaign research: freeing an earlier draw keeps just the replacement", "[save][campaign][research]") {
+    constexpr int kPoints = 0x1EB;
+    for (const int price : {0, 1, 2}) {
+        auto rules = std::make_unique<sim::TurnRules>(all_rules());
+        rules->research.repeat_each_tech = price != 0;
+        rules->research.half_further = price == 2;
+        for (const bool running : {false, true}) {
+            CAPTURE(price, running);
+            NewMap map;
+            auto& players = map.game->players;
+            map.game->options.tactical_combat_off = 0;
+            REQUIRE(map.field(4) == kOpen);
+            players.w8(0, kRandom, 1);
+            players.w8(0, kTech + 13, kOffered);
+            players.w8(0, kTech + 56, 0);
+            players.w8(0, kTech + 66, 0);
+            const auto lock = [&](int t, bool hold) {
+                REQUIRE(sim::carry_out_order(*map.game, map.mission, map.state,
+                                             {.kind = Order::lock_technology, .who = 0, .number = t, .hold = hold},
+                                             map.step, rules.get())
+                            .empty());
+            };
+            const auto choose = [&](int t) {
+                return sim::apply_command(*map.game, *rules,
+                                          {.player = 0, .order = sim::ChooseResearch{4, static_cast<std::uint16_t>(t)}})
+                    .ok();
+            };
+            lock(13, true);
+            const int replacement = map.tech(56) == kOffered ? 56 : 66;
+            const int other = replacement == 56 ? 66 : 56;
+            REQUIRE(map.tech(replacement) == kOffered);
+            if (running) {
+                REQUIRE(choose(replacement));
+                players.w32(0, kPoints, 37);
+            }
+            lock(13, false);
+            CHECK(map.tech(13) == 0);
+            lock(13, true);
+            lock(other, true);
+            lock(13, false);
+            lock(other, false);
+            CHECK(map.tech(13) == 0);
+            CHECK(map.tech(other) == 0);
+            CHECK(map.tech(replacement) == kOffered);
+            if (running) {
+                CHECK(players.u8(0, kTargetApp) == replacement);
+                CHECK(players.u32(0, kPoints) == 37);
+            }
+            sim::ResearchState rs;
+            rs.players = players;
+            rs.num_players = map.game->num_players;
+            rs.options = map.game->options;
+            const auto box = sim::research_box_view(rs, 0, rules->research);
+            REQUIRE(box.has_value());
+            const auto slot = std::ranges::find(box->slots, 4, &sim::ResearchSlot::field);
+            REQUIRE(slot != box->slots.end());
+            REQUIRE(slot->lines.size() == 1);
+            CHECK(slot->lines.front().app == replacement);
+            CHECK_FALSE(choose(13));
+            CHECK_FALSE(choose(other));
+            CHECK(choose(replacement));
+            lock(other, true);
+            lock(replacement, true);
+            CHECK(map.tech(13) == kOffered);
+        }
+    }
+}
+
 TEST_CASE("campaign research: a race that cannot choose always has something on offer (#2502)",
           "[save][campaign][research]") {
     NewMap map;

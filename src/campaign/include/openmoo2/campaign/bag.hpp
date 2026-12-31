@@ -56,11 +56,11 @@ struct Bag {
 // has its field, which is open again. The bag of the run still has both for a later map.
 void drop_lost(const sim::TurnState& game, int empire, Bag& along);
 
-// Once a map has begun: while a leader waits in the bag the campaign notes who is let go (sim::watch_service).
+// Track hires and dismissals while a leader waits. Remember whether the Guardian's officer came along.
 void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& along);
 
 // The end of a map: what stayed in the bag when it began, and what the empire has now. A leader who was hired anew
-// keeps the higher experience of the two; one who has died, or served and was let go, is gone.
+// keeps the higher experience of the two. One who died in our service or was let go is gone.
 [[nodiscard]] Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire);
 
 // ---- lines of the save ----
