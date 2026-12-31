@@ -213,7 +213,7 @@ where the box was opened. The mouse and the mark ask the same list of fields (`S
 through all of it and turn the pages. The traits of the races are places although a click does nothing there: Shift + Enter explains them. BACK in
 the reference leads to the row that was opened. With more than 8 empires the names beside the curves are places, and Page Up and Page Down still go from curve to curve.
 **Encyclopedia:** letters search at any time, so it keeps its keys and has parts of its own (`EncyclopediaScreen::BookPart`): list, links of the page,
-the button beside a turning picture (#2499), chapters, the switch "only what you have" where there is one (#2415), buttons. Chapters and buttons stand in a row: left and right go through them, up and down do the same. Tab was "next chapter" before. The space bar is a letter there. A movement of the mouse leads back to the list, so Enter never presses what is not lit.
+a turning picture (#2499, #2839), chapters, the button "known" where it can do something (#2415, #2808), buttons. Chapters and buttons stand in a row: left and right go through them, up and down do the same. Tab was "next chapter" before. The space bar is a letter there. A movement of the mouse leads back to the list, so Enter never presses what is not lit.
 A held Backspace or Left only works in the search; one page back needs a press of its own (#2555).
 **Technology tree:** the lines with a page and the buttons; the arrows go through the whole tree, which turns its pages (`TechTreeScreen::walk_mark`) and ends at both sides, or goes round (`tech_tree_round`, #2412). Tab closed it
 before; Escape still does.
@@ -324,7 +324,7 @@ What a mouse can do in each window of the Remake, and the key for it. "Mark" = a
 | ship design with its boxes, refit | all parts, counts, name, buttons; wheel | mark with areas; 1 to 5 the design slots, F fills |
 | window of a ship | the name, close | mark, Escape |
 | information, race report | pages, lists, curves, traits, colony of a message | mark with areas, Page Up, Page Down |
-| encyclopedia | search, list, links, the button beside a turning picture, chapters, the switch "only what you have", buttons | letters, Tab from part to part, arrows, Enter |
+| encyclopedia | search, list, links, a turning picture, chapters, the button "known", buttons | letters, Tab from part to part, arrows, Enter |
 | technology tree | lines, buttons, scroll | mark with areas |
 | help box | More, close | H is More, any other key closes |
 | research, its box and the advisor | choose, explain | mark |

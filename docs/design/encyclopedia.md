@@ -18,9 +18,9 @@ One arrangement for every size, made for wide windows:
 | Part | Place |
 |---|---|
 | Areas | a row over the whole width; the chosen one is lit and has a line below its word. Words that need more room go on in a second row |
-| Search and list | at the left over the whole height; the search begins at the edge and is as wide as the column, a line shows its room; the scroll bar stands at the right of the list, beside the page (#2468). The list is as wide as the longest name of **all** areas, so nothing moves when another area is chosen; a longer one (mods) ends in dots |
-| Page | name, numbers, text; lines of at most 560 pixels (about 90 letters) |
-| Third column | the picture, twice as large where it and the links have room, below it the links. At 640 columns there is no room for it: picture and links stand on the page |
+| Search and list | at the left over the whole height. On top a black box with a frame of metal to type into, with the grey word for it while it is empty (#2807), beside it the button `known` (#2808); a line parts them from the list. The scroll bar stands at the right of the list, beside the page (#2468). The list is as wide as the longest name of **all** areas, so nothing moves when another area is chosen; a longer one (mods) ends in dots |
+| Page | name, numbers, text; lines of at most 560 pixels (about 90 letters), its scroll bar at its right |
+| Third column | the room with the picture, from wall to wall (#2810). At 640 columns there is no place for it: the room stands on the page, below the name and right of the numbers |
 
 **Categories (#2469):** technologies and buildings stand below the 14 categories the original's own reference has (their names are the data's), ship parts below
 headings of ours by kind; what belongs to none stands below "Other". A search shows what it finds without headings. An arrow leads from the heading to the open page and to the
@@ -36,51 +36,56 @@ on those of their buildings and ship parts). Facts only: each rests on the code 
   the book is made anew when that choice changes, also while the window is open. Where a sentence says "the text above" it corrects the data's text.
 
 **Links in the text (#2816):** another page is named in the running text, and its name is a green word that opens it. Who writes a sentence of ours has two ways:
-- **Plain name:** the title of a technology, a building, a ship part or a race becomes a link by itself wherever it stands as whole words with the same letters. That holds for the texts of the data, for `{n}` in
+- **Plain name:** the title of a technology, a building, a ship part or a race becomes a link by itself wherever it stands as whole words with the same letters, of pages with the same title the one of the same area, else the technology. That holds for the texts of the data, for `{n}` in
   `book_texts.inc` and for names of mods. Each page is linked once in a text, at its first place, and never to itself.
 - **Mark, for everything else** (planets, abilities, how-to, our rules, or a name in another form): `<r339>` = the title of the page with help record 339, `<r339|words>` = these words lead there, `<rule:ID>` and `<rule:ID|words>` = our
   rule page with this `BookPage::id` (a short English word, the same in every language). Records are those of the page: technology n = n, planets 339 to 342, picks 443 to 477, races 630 to 642.
 
 `Builder::link()` resolves the marks when all pages exist, so the order of the pages does not matter. A mark without a page, or to a page that is hidden, leaves its words as plain text.
-Values (`BookFact`) take no marks. Nobody fills `BookPage::links` for a sentence: the pass does it.
+Values (`BookFact`) take no marks. Nobody fills `BookPage::links` for a sentence: the pass does it (`app/src/book_links`). What belongs together (technologies of one field, what a technology gives, the traits of a race and the
+races with a trait, the pages about planets) is handed to it with a short sentence: where the text names all of them, in small or capital letters, it links those words, else the sentence stands below the text and names all.
+There is no list "See also" any more. Tab leads to the links, the arrows from one to the next in the order of the text.
 
-**Only what you have (#2415):** the first line of these lists switches off what the empire lacks. This is the list the original's technology review has. It is there
-where a list holds such things, and works with every choice of what is hidden; a search always finds everything.
+**Known (#2415, #2808):** the button `known` (German `erforscht`) beside the search leaves out what the empire lacks: the list the original's technology review has. Its ground is green while it is on.
+A search always finds everything, and some lists hold nothing the empire can lack: there it is dim, does nothing and stands where it stood. A book without anything of that kind (no game) has no button, and the search takes its room.
 
-**The picture turns (#2471):** the open page shows the technology's picture of the scene after a finished research field
-([`../re/breakthrough-scene.md`](../re/breakthrough-scene.md)) at the original's 18.2 passes a second (`ui/turning_picture`). The first 15 of the 30 frames are disturbed like a
-hologram, with stripes and jumps of brightness. The encyclopedia leaves them out (S190) and goes through the other 15 and back; the scene itself stays as it is.
-39 of the 211 pictures, all of buildings, do not turn in the original either: at most 7 % of their dots change from frame to frame, in the others at least 31 %. They show the still picture.
+**The room of the pictures (#2810, #2632, `ui/src/book_room`):** every picture stands in front of the same black room of green lines in perspective, two walls and a floor, as in the original's technology review. It has one size and
+one place on all pages, whatever stands in it or how long the name is. In the third column it goes from wall to wall with 8 pixels round it, as high as it is wide where the window has so many rows; it stays there while the text scrolls.
+On the page it is 180 x 139 as the original's, or a little narrower so that 150 pixels are left for the numbers, and moves with the rows. The lines are our own, seen by a camera fitted to the original's picture; only the width says how
+large the squares are, so they are never distorted. The picture stands in the middle and covers at most two thirds of the width and three quarters of the height (`ui/src/picture_fit`): so pictures of 37 to 194 dots have about the
+same size, a tower is higher and a flat thing wider. Every dot is the mean of what it covers, in the picture's own colours; none is enlarged more than three times.
 
-**Held (#2499):** a small button beside the picture has the usual signs, a square to hold it and a triangle to let it go on. It is the switch `encyclopedia_still` (page Interface, off at first), so it
-counts for all pages and for the next start. A picture is held at the frame it shows, so nothing jumps; the animations off and the calm pictures hold it, too, and then there is no button. The still
-picture has another size (0.74 to 2.07 times) and in 81 of the 172 another view, which only the disturbed half has: changing to it would jump. A page begins at the frame that is nearest to its view
-(`nearest_frame`). What a held page shows is decided in one place, `EncyclopediaScreen::find_turning`.
+**The picture turns (#2471, #2811):** the open page shows the technology's picture of the scene after a finished research field ([`../re/breakthrough-scene.md`](../re/breakthrough-scene.md), `ui/turning_picture`). Its 30 frames are a
+whole turn, 12 degrees each. The first 9 are disturbed like a hologram: stripes that come back every three or four rows, or noise, and jumps of brightness; the outline is intact. The encyclopedia calms them (S190: no flicker): each dot is
+mixed with those round it inside the thing, and light and colours go evenly from the last clear frame to the first one. They are a little softer than the others. So the thing turns all the way round, 12 frames a second instead of the
+scene's 18.2: 2.5 seconds for a turn. The scene itself stays as it is. 39 of the 211 pictures, all of buildings, do not turn in the original either: at most 7 % of their dots change from frame to frame, in the others at least 31 %. They
+show the still picture.
 
-**A trial for the owner (Q155):** `encyclopedia_stop_still`, off at first, shows the still picture after stop (`ui/stop_picture`): scaled to the size of the turning one and laid on its place. Where the clear half has a
+**Held (#2499, #2839):** a click anywhere in the room of a turning picture holds it, another one lets it go on; there is no button. With the keys the picture is a part of the window of its own (`BookPart::motion`), Enter does the same.
+It is the switch `encyclopedia_still` (page Interface, off at first), so it counts for all pages and for the next start. A picture is held at the frame it shows, so nothing jumps; the animations off and the calm pictures hold it, too, and
+then a click does nothing, as on pictures that do not turn. A page begins at the frame that is nearest to the view of its still picture (`nearest_frame`). What a held page shows is decided in one place, `EncyclopediaScreen::find_turning`.
+
+**Other pictures (`ui/book_pictures`):** the page of a race has its portrait from the race selection (#2814). The page about climates has a globe for each of the ten, that about sizes the same planet in all five, in their true
+proportions, each with its name below it (#2812); they are the globes of the battles. As many rows as let them be largest, the longer rows in the middle. Portraits and globes have palettes of their own; the window has 64 colours free
+for the picture, so their shades are brought into the 64 that serve them best. The data has no picture for gravity and minerals.
+
+**A trial for the owner (Q155):** `encyclopedia_stop_still`, off at first, shows the still picture after stop (`ui/stop_picture`): scaled to the size of the turning one and laid on its place. Where the turn has a
 similar view (at least 80 % of both shapes cover each other), the turning picture first runs on to that frame. Then the two change within a quarter of a second. After his choice the setting goes, and with way B the file, too.
-
-**The room behind it (#2632, `ui/src/book_room`):** every picture stands in front of a black room of green lines in perspective, two walls and a floor, as in the original's technology review. It stays as it
-is while the picture turns, changes or is held. The original has the room as a picture of 180 x 139 pixels, as large as its still pictures; those of the scene go up to 194 x 268, and 112 of these 211 are
-higher than that picture. So the lines are our own, worked out for the size that is needed, seen by a camera fitted to the original's picture. The room is 180 x 139, twice that where the third column has
-room for it, and higher behind a higher picture; its floor stays at the same distance from the lower edge. On the page (640 columns) it is a little narrower where that
-leaves 150 pixels for the facts beside it; a wide picture may leave less. While the trial below changes one picture into the other, each comes out of the lines behind it.
 
 Only the open page has its frames in memory, and its archive is closed
 again at once. Five pictures also use colours of the scene they were made for; these are taken from there.
 
-Every width is worked out from the letters of the open book (`BookMeasures`), again when the language changes. A page longer than the window
-scrolls with its third column; the picture moves along.
+Every width is worked out from the letters of the open book (`BookMeasures`), again when the language changes.
 
 **Buttons (#2413, `ui/book_buttons.hpp`):** Back, Tech tree, Close. The tree has the same row with Pages in the middle and two small buttons `<` and `>`
 in the room beside it. The middle button stands in the exact middle of both, Back and Close at the same places.
 
-**Colours (#2417, S184, `ui/src/book_look.hpp`):** a soft green for what one can click, grey for texts, all of them shades the palette of the metal dialogs
-has. **A line one can click is plain letters, and only their brightness says what it is (#2627, #2628):** dark = the empire lacks it, brighter = it has it (general pages lie between the two), very bright =
-the open page and the line under the pointer. No edge, no glow and no band: a green edge round the letters made the names hard to read. The light of the pointer is out while the keys are used, which have their own, and
-while the mouse holds a button, a scroll bar or a marked text, because letting go there presses no line. All these lines have the same spacing between their
-letters, so nothing moves. The open page is bright and has an arrow to it, the open area a line below it, so nobody needs the colours. In the tree what the
-empire has is the brightest green and what it does not have the dark one; the signs stay. There the line under the pointer keeps its soft band, because known lines are as bright without it. The darkest green still has a contrast of 4 to 1.
+**Colours (#2417, S184, `ui/src/book_look.hpp`):** a soft green for what one can click, grey for texts. **A line one can click is plain letters, and only their brightness says what it is (#2627, #2628), in three clear steps (#2809):**
+dark = the empire lacks it, normal = it has it (and all general pages), bright and greener = the open page and the line under the pointer. Their contrast to the ground is 3.4, 7.9 and 12.4 to 1. No edge, no glow and no band: a green edge
+round the letters made the names hard to read. The metal dialogs' palette does not have the first and the last of these greens, so the window puts them in place of colours that stand in it twice (`add_own_greens`). The light of the
+pointer is out while the keys are used, which have their own, and while the mouse holds a button, a scroll bar or a marked text, because letting go there presses no line. All these lines have the same spacing between their letters, so
+nothing moves. The open page is bright and has an arrow to it, the open area a line below it, so nobody needs the colours. In the tree what the empire has is the brightest green and what it does not have a dark one with a contrast of 4
+to 1; the signs stay. There the line under the pointer keeps its soft band, because known lines are as bright without it.
 
 ## Pages
 
@@ -89,8 +94,8 @@ empire has is the brightest green and what it does not have the dark one; the si
 | Technologies | help records, names, pictures; the applications the original's help lists by category; the short line of the design screen for weapons and systems | research field, cost; what it gives: the building with cost and upkeep, the ship part with its figures (#2470) |
 | Buildings | help records, names, the technology's picture | cost, upkeep, the technology |
 | Ship parts | names and records of the technologies, records of the weapon modifications | space, cost, damage, speed, range |
-| Planets | help records of climate, gravity, minerals, size | food, population share, industry, size base |
-| Races | help records, the stock picks | - |
+| Planets | help records of climate, gravity, minerals, size, the globes | food, population share, industry, size base |
+| Races | help records, the stock picks, the portraits | - |
 | Abilities | help records of the race design's picks | pick costs and amounts |
 | Game functions | help records | - |
 | Rules | own short texts (English, German) | upkeep surcharges, settled stars the council needs |
