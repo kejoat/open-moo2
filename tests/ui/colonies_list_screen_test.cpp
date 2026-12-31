@@ -5,6 +5,7 @@
 // original: colonies_list_data_test.cpp.
 #include "openmoo2/ui/colonies_list_screen.hpp"
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <functional>
 #include <memory>
@@ -1726,5 +1727,53 @@ TEST_CASE("colonies list sorts: a right click explains the buttons that are on s
         CHECK(screen.help().record_at({570, 458 + down}) == std::size_t{500});  // RETURN keeps its own
         turn();
         CHECK(record(150) == std::size_t{528});
+    }
+}
+
+// The wide list shows what is left of an output after its upkeep, and sorts by that number (#2208).
+TEST_CASE("colonies list sorts: a wide list goes by the numbers of its columns, not in Classic (#2208)",
+          "[ui][colonies][wide][classic]") {
+    using Sort = ui::ColoniesSort;
+    // Whole outputs 5, 9, 7; after the upkeep 5, 0, 3.
+    sim::ColoniesListView view = three_colonies();
+    constexpr std::array<int, 3> kWhole{5, 9, 7}, kSpent{0, 9, 4};
+    for (std::size_t i = 0; i < 3; ++i) {
+        sim::ColoniesListRow& r = view.rows[i];
+        r.food = r.industry = r.science = r.bc = static_cast<std::int16_t>(kWhole[i]);
+        for (sim::ProductionRow& made : r.view.production) {
+            made.total = static_cast<std::uint16_t>(kWhole[i]);
+            made.spent = static_cast<std::uint8_t>(kSpent[i]);
+        }
+    }
+    const std::vector<std::size_t> by_whole{1, 2, 0}, by_column{0, 2, 1};
+    constexpr std::array<std::pair<char, Sort>, 4> kKeys{
+        {{'f', Sort::food}, {'i', Sort::industry}, {'s', Sort::science}, {'b', Sort::bc}}};
+    for (const auto& [letter, sort] : kKeys) {
+        CAPTURE(letter);
+        for (const std::int32_t width : {640, 800, 854, 1280}) {
+            for (const bool original : {false, true}) {
+                CAPTURE(width, original);
+                ui::ColoniesListScreen screen(view, art_with_extra_sorts(), nullptr);
+                screen.set_original(original);
+                screen.set_canvas_width(width);
+                const bool columns = screen.layout().column(ui::ColonyColumn::food) != nullptr;
+                CHECK(columns == (width >= 854));
+                screen.handle(key(letter));
+                REQUIRE(screen.state().sort == sort);
+                CHECK(screen.state().order == (columns && !original ? by_column : by_whole));
+            }
+        }
+        // Opened with that order from the last time, and the window changed while the list is open.
+        auto scroll = std::make_shared<ui::ColonyScroll>();
+        scroll->list_sort = static_cast<std::uint8_t>(sort);
+        ui::ColoniesListScreen screen(view, art_with_extra_sorts(), nullptr);
+        screen.share_scroll(scroll);
+        CHECK(screen.state().order == by_whole);
+        CHECK(screen.state().selected == 1);
+        screen.set_canvas_width(1280);
+        CHECK(screen.state().order == by_column);
+        CHECK(screen.state().selected == 0);  // the first line is lit, as at every opening
+        screen.set_canvas_width(640);
+        CHECK(screen.state().order == by_whole);
     }
 }

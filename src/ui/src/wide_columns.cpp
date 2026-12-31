@@ -26,10 +26,7 @@ struct CellText {
 
 // The texts of one colony in one column.
 CellText colony_cell(const sim::ColoniesListRow& row, ColonyColumn what, std::uint8_t government) {
-    const auto left_over = [&](std::size_t kind) {
-        const sim::ProductionRow& made = row.view.production.at(kind);
-        return static_cast<int>(static_cast<std::int16_t>(made.total)) - made.spent;
-    };
+    const auto left_over = [&](std::size_t kind) { return colony_left_over(row, kind); };
     switch (what) {
         case ColonyColumn::population:
             return {

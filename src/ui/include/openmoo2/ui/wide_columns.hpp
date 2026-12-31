@@ -3,6 +3,7 @@
 #pragma once
 // What stands in the columns the colonies list and the planets list get on a wide canvas (ui/wide_lists.hpp,
 // docs/design/widescreen.md): only figures the player sees elsewhere in the game too.
+#include <cstddef>
 #include <cstdint>
 
 #include "openmoo2/render/geometry.hpp"
@@ -18,6 +19,13 @@ namespace openmoo2::ui {
 
 struct ColoniesListArt;
 struct ColoniesListState;
+
+// What a colony has left of an output after its upkeep (0 food, 1 industry, 2 research, 3 BC): the number in the
+// column.
+[[nodiscard]] inline int colony_left_over(const sim::ColoniesListRow& row, std::size_t kind) {
+    const sim::ProductionRow& made = row.view.production.at(kind);
+    return static_cast<int>(static_cast<std::int16_t>(made.total)) - made.spent;
+}
 
 [[nodiscard]] constexpr render::Point moved(render::Point p, std::int32_t dx) noexcept {
     return {p.x + dx, p.y};
