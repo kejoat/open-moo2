@@ -284,6 +284,7 @@ private:
     void set_view(sim::FleetPanelView view);
     [[nodiscard]] FleetPanelLayout layout_at_anchor() const;
     render::Rect reanchor(render::Point anchor) override;
+    [[nodiscard]] render::Point corner() const noexcept override { return place(); }
     Transition close();
     [[nodiscard]] bool takes_orders() const noexcept { return view_.own() && view_.takes_orders; }
     [[nodiscard]] BoxPass pass_of(const InputEvent& event) const;

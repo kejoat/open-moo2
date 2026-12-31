@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -40,21 +41,34 @@ struct MapBoxPlace {
     render::Point from{};
 };
 
-// A star or fleet box on the Remake map asks for its place again after a resize.
+// The side a box in the original's map window stands on: its corner is the window's in the direction of its star.
+[[nodiscard]] constexpr MapBoxSide side_of_map_box(render::Point corner) noexcept {
+    constexpr std::int32_t kMapCorner = 22;
+    return {.right = corner.x > kMapCorner, .below = corner.y > kMapCorner};
+}
+
+// A star or fleet box on the Remake map asks for its place again after a resize, and keeps its side while there is room
+// (#2835).
 class MapBoxScreen : public Screen {
 public:
-    using Locate = std::function<std::optional<MapBoxPlace>()>;
+    // Where the box belongs now: with a side, as if it stood there; without one, where it would open.
+    using Locate = std::function<std::optional<MapBoxPlace>(std::optional<MapBoxSide> side)>;
     // The opening already used this map size. Only a later change should move the box.
     void follow_map(const Screen& map, Locate locate) {
         set_canvas(map.whole_picture(), map.box_scale(), false);
         locate_ = std::move(locate);
     }
+    // Places the box anew, on this side when its star or fleet stays in sight there. False = it stands on another one.
+    // Without follow_map (Classic) nothing moves.
+    bool stand_on(MapBoxSide side);
 
 private:
     friend class GrowingBoxScreen;
     void picture_changed() override;
     // Move the box inside its frame and return its new bounds.
     virtual render::Rect reanchor(render::Point anchor) = 0;
+    // The corner of the box inside its frame.
+    [[nodiscard]] virtual render::Point corner() const noexcept = 0;
     Locate locate_{};
     struct Growth {
         render::Point shift, from;

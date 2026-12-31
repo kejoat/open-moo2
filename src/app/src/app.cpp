@@ -1688,11 +1688,14 @@ void arm_turn_windows(Session& session, ui::GalaxyMapScreen& map);
 }  // namespace
 
 // Where the 640x480 frame goes, and where the box and its growing frame start inside it.
+// `side`: as if the box stood on this side of the star or fleet; none = where it opens.
 static ui::MapBoxPlace map_popup_place(const ui::GalaxyMapScreen& map, render::Point at,
-                                       std::optional<render::Point> icon = std::nullopt) noexcept {
+                                       std::optional<render::Point> icon = std::nullopt,
+                                       std::optional<ui::MapBoxSide> side = std::nullopt) noexcept {
     const ui::BoxScale& boxes = map.box_scale();  // a box may have larger dots than the map (#454)
     at = boxes.to_box(at);
-    const render::Point shift = ui::map_frame_shift(boxes.picture, at);
+    const render::Point shift =
+        side ? ui::map_frame_shift(boxes.picture, at, *side) : ui::map_frame_shift(boxes.picture, at);
     const auto inside = [&](render::Point p) {
         return render::Point{p.x - ui::frame_left(boxes.picture.w, shift.x),
                              p.y - ui::frame_top(boxes.picture.h, shift.y)};
@@ -1787,12 +1790,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                 box->open_like_original(session.star_box_corner, galaxy->pointer());
                 galaxy->leave_colours([box](formats::Vga6Palette& p) { ui::popup_planet_colours(box->art(), p); });
             } else {
-                box->follow_map(*galaxy, [galaxy, star]() -> std::optional<ui::MapBoxPlace> {
+                box->follow_map(*galaxy, [galaxy, star](auto side) -> std::optional<ui::MapBoxPlace> {
                     if (star >= galaxy->view().stars.size()) {
                         return std::nullopt;
                     }
                     const auto& s = galaxy->view().stars[star];
-                    return map_popup_place(*galaxy, galaxy->viewport().to_screen(s.x, s.y));
+                    return map_popup_place(*galaxy, galaxy->viewport().to_screen(s.x, s.y), std::nullopt, side);
                 });
             }
             box->set_map_hooks(
@@ -2626,11 +2629,11 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     auto panel = std::make_unique<ui::FleetPanel>(std::move(*view), std::move(*art), place.anchor, std::move(hooks));
     panel->set_frame_shift(place.shift.x, place.shift.y);
     if (session.program_is_remake()) {
-        panel->follow_map(map, [&map, shown]() -> std::optional<ui::MapBoxPlace> {
+        panel->follow_map(map, [&map, shown](auto side) -> std::optional<ui::MapBoxPlace> {
             if (shown->icon >= map.view().fleets.size()) {
                 return std::nullopt;
             }
-            return map_popup_place(map, map.panel_anchor(shown->icon), map.icon_position(shown->icon));
+            return map_popup_place(map, map.panel_anchor(shown->icon), map.icon_position(shown->icon), side);
         });
     }
     if (!session.options.auto_select_ships) {
@@ -3336,7 +3339,8 @@ void reopen_panel(Session& session, const std::string& name, ui::GalaxyMapScreen
     map.set_start_prompt(
         [&session, name, anchor, place, seen, slot = *left](ui::GalaxyMapScreen& self) -> ui::Transition {
             const auto icon = save::fleet_of_slot(*session.save, self.view(), slot);
-            // Another window size since the panel went: it opens where its fleet stands now (#2599).
+            // Another window size since the panel went: it opens where its fleet stands now (#2599), on the side it
+            // stood on (#2835).
             const bool moved =
                 session.program_is_remake() && (seen.first != self.whole_picture() || seen.second != self.box_scale());
             ui::Transition panel =
@@ -3344,7 +3348,7 @@ void reopen_panel(Session& session, const std::string& name, ui::GalaxyMapScreen
                      : ui::Transition::stay();
             if (auto* box = dynamic_cast<ui::FleetPanel*>(panel.next.get())) {
                 box->clear_marks();
-                if (!moved) {
+                if (box->stand_on(ui::side_of_map_box(place)) && !moved) {
                     box->set_place(place);
                 }
             }

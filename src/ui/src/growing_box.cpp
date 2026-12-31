@@ -123,12 +123,39 @@ void draw_growing_frame(Surface& surface, render::Point from, render::Rect box, 
 }
 
 void MapBoxScreen::picture_changed() {
-    if (locate_) {
-        if (const auto place = locate_()) {
-            set_frame_shift(place->shift.x, place->shift.y);
-            growth_ = Growth{place->shift, place->from, reanchor(place->anchor)};
+    (void)stand_on(side_of_map_box(corner()));
+}
+
+bool MapBoxScreen::stand_on(MapBoxSide side) {
+    const auto opened = locate_ ? locate_(std::nullopt) : std::nullopt;
+    if (!opened) {
+        return true;
+    }
+    const auto stand = [this](const MapBoxPlace& place) {
+        const render::Rect box = reanchor(place.anchor);
+        set_frame_shift(place.shift.x, place.shift.y);
+        growth_ = Growth{place.shift, place.from, box};
+        return side_of_map_box({box.x, box.y});
+    };
+    const MapBoxSide usual = stand(*opened);
+    if (usual == side) {
+        return true;
+    }
+    // Both ways as before, else at least left or right of it, else above or below.
+    for (const MapBoxSide wish : {side, MapBoxSide{side.right, usual.below}, MapBoxSide{usual.right, side.below}}) {
+        const auto place = wish == usual ? std::nullopt : locate_(wish);
+        if (!place || stand(*place) != wish) {
+            continue;
+        }
+        constexpr std::int32_t kStarRoom = 8;  // of its picture around the middle
+        const render::Rect& box = growth_->box;
+        const render::Rect covered{box.x - kStarRoom, box.y - kStarRoom, box.w + 2 * kStarRoom, box.h + 2 * kStarRoom};
+        if (!covered.contains(place->from)) {
+            return wish == side;
         }
     }
+    (void)stand(*opened);
+    return false;
 }
 
 void GrowingBoxScreen::picture_changed() {

@@ -115,12 +115,18 @@ std::vector<RowInsert> row_inserts(std::int32_t x, std::int32_t rows) {
 // Where the 480 rows of a box's frame start for a star at row `at`. The star's box leaves the rows 22..147 of its frame
 // free (it then stands at the bottom) or 296..421 (at the top). The star takes the place that is nearer to being free,
 // with its name, which stands below it.
-std::int32_t box_frame_top(std::int32_t at, std::int32_t room) noexcept {
-    constexpr std::int32_t kStarAbove = 120;
-    constexpr std::int32_t kStarBelow = 315;
-    const bool box_below = at - room - kStarAbove <= std::max(kStarBelow - at, 0);
+constexpr std::int32_t kStarAbove = 120;
+constexpr std::int32_t kStarBelow = 315;
+std::int32_t box_frame_top(std::int32_t at, std::int32_t room, bool box_below) noexcept {
     return std::clamp(at - (box_below ? kStarAbove : kStarBelow), 0, room);
 }
+std::int32_t box_frame_top(std::int32_t at, std::int32_t room) noexcept {
+    return box_frame_top(at, room, at - room - kStarAbove <= std::max(kStarBelow - at, 0));
+}
+// The boxes stand at the right end of the original's map window for a star in its left half and at the left end
+// otherwise (popup_origin, fleet_panel_layout). The widest box leaves the columns 22..179 or 370..527 free.
+constexpr std::int32_t kStarLeft = 150;
+constexpr std::int32_t kStarRight = 400;
 
 }  // namespace
 
@@ -371,14 +377,16 @@ void draw_wide_frame(render::Framebuffer8& fb, const WideFrame& frame) noexcept 
 
 // Where the original's 640x480 go on a larger map so that a star's box leaves the star free.
 render::Point map_frame_shift(render::Size canvas, render::Point star) noexcept {
-    // The boxes stand at the right end of the original's map window for a star in its left half and at the left end
-    // otherwise (popup_origin, fleet_panel_layout). The widest box leaves the columns 22..179 or 370..527 free.
-    constexpr std::int32_t kStarLeft = 150;
-    constexpr std::int32_t kStarRight = 400;
     const render::Size room{std::max(canvas.w - kScreenSize.w, 0), std::max(canvas.h - kScreenSize.h, 0)};
     const std::int32_t star_column = star.x - kStarLeft <= room.w ? kStarLeft : kStarRight;
     return {std::clamp(star.x - star_column, 0, room.w) - frame_left(canvas.w, 0),
             box_frame_top(star.y, room.h) - frame_top(canvas.h, 0)};
+}
+
+render::Point map_frame_shift(render::Size canvas, render::Point star, MapBoxSide side) noexcept {
+    const render::Size room{std::max(canvas.w - kScreenSize.w, 0), std::max(canvas.h - kScreenSize.h, 0)};
+    return {std::clamp(star.x - (side.right ? kStarLeft : kStarRight), 0, room.w) - frame_left(canvas.w, 0),
+            box_frame_top(star.y, room.h, side.below) - frame_top(canvas.h, 0)};
 }
 
 }  // namespace openmoo2::ui

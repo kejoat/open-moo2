@@ -19,6 +19,8 @@
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/ui/growing_box.hpp"
+#include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -36,6 +38,13 @@ sim::FleetPanelView view_with(std::size_t ships) {
         v.ships[i].slot = static_cast<std::uint16_t>(10 + i);
     }
     return v;
+}
+
+// Where a box with this star belongs in a picture of this size, as the program asks for it.
+ui::MapBoxPlace place_beside(render::Size canvas, render::Point star, std::optional<ui::MapBoxSide> side) {
+    const render::Point shift = side ? ui::map_frame_shift(canvas, star, *side) : ui::map_frame_shift(canvas, star);
+    const render::Point inside{star.x - ui::frame_left(canvas.w, shift.x), star.y - ui::frame_top(canvas.h, shift.y)};
+    return {.shift = shift, .anchor = inside, .from = inside};
 }
 
 // Only the numbered texts the status line uses; the wording is invented (the real ones come from the player's data).
@@ -588,7 +597,7 @@ TEST_CASE("fleet panel: a resize changes the corner and keeps the marks and scro
     ui::FleetPanel panel(view_with(12), test_art(), {100, 100}, {});
     REQUIRE(panel.scroll_list(1) == 1);
     panel.clear_marks();
-    panel.follow_map(map, [] { return ui::MapBoxPlace{.shift = {-50, 20}, .anchor = {400, 300}}; });
+    panel.follow_map(map, [](auto) { return ui::MapBoxPlace{.shift = {-50, 20}, .anchor = {400, 300}}; });
     panel.set_canvas({960, 600});
     CHECK(panel.frame_x() == 110);
     CHECK(panel.frame_y() == 80);
@@ -598,6 +607,60 @@ TEST_CASE("fleet panel: a resize changes the corner and keeps the marks and scro
     CHECK(panel.marked_slots().empty());
     panel.show(view_with(12));
     CHECK(panel.place() == render::Point{22, 22});
+}
+
+TEST_CASE("fleet panel: after a resize it stays on its side of the fleet while there is room (#2835)",
+          "[ui][fleet-panel][wide]") {
+    test::Ground map;
+    render::Size canvas{640, 480};
+    render::Point fleet{240, 300};
+    const auto locate = [&](std::optional<ui::MapBoxSide> side) -> std::optional<ui::MapBoxPlace> {
+        return place_beside(canvas, fleet, side);
+    };
+    auto made = std::make_unique<ui::FleetPanel>(view_with(12), test_art(), fleet, ui::FleetPanelHooks{});
+    ui::FleetPanel& panel = *made;
+    panel.follow_map(map, locate);
+    const auto resize = [&](ui::Screen& screen, render::Size to, render::Point star) {
+        canvas = to;
+        fleet = star;
+        screen.set_canvas(to);
+    };
+    // Right of the fleet, above it goes on to be the top of the map window.
+    const auto is_right = [&panel] { return panel.place().x > 239; };
+    const auto covers = [&] {
+        const render::Rect& box = panel.layout().box;
+        return render::Rect{box.x + panel.frame_x(), box.y + panel.frame_y(), box.w, box.h}.contains(fleet);
+    };
+    REQUIRE(is_right());
+    // Where it would open now is the other side.
+    REQUIRE(place_beside({960, 480}, {500, 300}, std::nullopt).anchor.x > 253);
+    resize(panel, {960, 480}, {500, 300});
+    CHECK(is_right());
+    CHECK_FALSE(covers());
+    // No room on the right: only now it changes ...
+    resize(panel, {640, 480}, {500, 300});
+    CHECK_FALSE(is_right());
+    CHECK_FALSE(covers());
+    // ... and then stays there, although it would open on the right.
+    REQUIRE(place_beside({960, 480}, {420, 300}, std::nullopt).anchor.x < 253);
+    resize(panel, {960, 480}, {420, 300});
+    CHECK_FALSE(is_right());
+    CHECK_FALSE(covers());
+
+    // The frame that is still growing goes to the same place.
+    resize(panel, {640, 480}, {240, 300});
+    REQUIRE(is_right());
+    const render::Rect first = panel.layout().box;
+    ui::GrowingBoxScreen growing(fleet, first, 7, std::move(made));
+    growing.set_canvas(canvas);
+    REQUIRE(growing.tick().kind == ui::Transition::Kind::stay);
+    resize(growing, {960, 480}, {500, 300});
+    CHECK(is_right());
+    CHECK(growing.frame_x() == panel.frame_x());
+    ui::Surface drawn, wanted;
+    growing.draw(drawn);
+    ui::draw_growing_frame(wanted, {fleet.x - panel.frame_x(), fleet.y - panel.frame_y()}, panel.layout().box, 1, 7);
+    CHECK(std::ranges::equal(drawn.pixels().pixels(), wanted.pixels().pixels()));
 }
 
 TEST_CASE("fleet panel: showing the same ships again (a rename) keeps the marks and the scroll position (#280)",

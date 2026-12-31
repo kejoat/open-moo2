@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
+#include <optional>
 
 #include "click_parts.hpp"
 #include "held_walk.hpp"
@@ -15,6 +16,7 @@
 #include "openmoo2/ui/arrival_report_screen.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/leader_notice_screen.hpp"
+#include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "popup_fixture.hpp"
@@ -173,7 +175,7 @@ TEST_CASE("star system popup: a resize moves the note and its click with the sta
     box.set_footer({.rect = {kOrigin.x, kOrigin.y + ui::kPopupSize.h + 1, ui::kPopupSize.w, 18},
                     .draw = [&](ui::Surface&, render::Rect strip) { drawn = strip; },
                     .open = [] { return ui::Transition::stay(); }});
-    box.follow_map(map, [] { return ui::MapBoxPlace{.anchor = {400, 300}}; });
+    box.follow_map(map, [](auto) { return ui::MapBoxPlace{.anchor = {400, 300}}; });
     const render::Size fine{1280, 960};  // the map grows, the boxes still have 640 by 480 dots
     box.set_canvas(fine, ui::BoxScale::over(fine, 2), true);
     CHECK(box.origin() == render::Point{22, 22});
@@ -182,6 +184,41 @@ TEST_CASE("star system popup: a resize moves the note and its click with the sta
     CHECK(drawn == render::Rect{22, 22 + ui::kPopupSize.h + 1, ui::kPopupSize.w, 18});
     CHECK(box.takes_beside({23, drawn.y + 1}));
     CHECK_FALSE(box.takes_beside({kOrigin.x, kOrigin.y + ui::kPopupSize.h + 1}));
+}
+
+TEST_CASE("star system popup: after a resize it stays on its side of the star while there is room (#2835)",
+          "[ui][popup][wide]") {
+    test::Ground map;
+    render::Size canvas{640, 480};
+    render::Point star{240, 300};
+    ui::StarSystemPopup box(load(test_view(true), "openmoo2-popup-side"), ui::popup_origin(star), {});
+    box.follow_map(map, [&](std::optional<ui::MapBoxSide> side) -> std::optional<ui::MapBoxPlace> {
+        const render::Point shift = side ? ui::map_frame_shift(canvas, star, *side) : ui::map_frame_shift(canvas, star);
+        const render::Point at{star.x - ui::frame_left(canvas.w, shift.x), star.y - ui::frame_top(canvas.h, shift.y)};
+        return ui::MapBoxPlace{.shift = shift, .anchor = at, .from = at};
+    });
+    struct Step {
+        render::Size canvas;
+        render::Point star;
+        std::int32_t corner;  // the left edge of the box in its frame: 180 = right of the star, 22 = left of it
+        std::int32_t opens;   // where it would open
+    };
+    REQUIRE(box.origin() == render::Point{180, 22});
+    for (const Step& step : {Step{{960, 480}, {480, 300}, 180, 22},  // would jump over its star
+                             Step{{640, 480}, {480, 300}, 22, 22},   // no room on the right
+                             Step{{960, 480}, {460, 300}, 22, 180},  // and then it stays on the left
+                             Step{{960, 480}, {250, 300}, 180, 180}}) {
+        CAPTURE(step.canvas.w, step.star.x);
+        canvas = step.canvas;
+        star = step.star;
+        const render::Point usual = ui::map_frame_shift(canvas, star);
+        REQUIRE(ui::popup_origin({star.x - ui::frame_left(canvas.w, usual.x), star.y}).x == step.opens);
+        box.set_canvas({canvas.w + 1, canvas.h});  // a change of the size, also between two equal ones
+        box.set_canvas(canvas);
+        CHECK(box.origin() == render::Point{step.corner, 22});
+        const std::int32_t in_frame = star.x - box.frame_x();
+        CHECK((in_frame < box.origin().x || in_frame >= box.origin().x + ui::kPopupSize.w));
+    }
 }
 
 TEST_CASE("star system popup: orbit positions equal the values read from the running game", "[ui][popup]") {
