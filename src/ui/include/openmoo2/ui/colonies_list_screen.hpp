@@ -109,13 +109,16 @@ struct ColoniesListTexts {
 // ascending; people puts the own people's
 // colonies first, then the others' by the people's name, each group by colony name (ui/colony_sorts.hpp). The sort is
 // stable and works on the order it is given, as the original sorts the list it already has: equal rows keep the order
-// the previous sort left (docs/re/colonies-list.md "Which colonies, in which order").
+// the previous sort left (docs/re/colonies-list.md "Which colonies, in which order"). `by_column` (Remake, #2208):
+// food, industry, science and BC go by what the wide list's columns show, the output after its upkeep
+// (colony_left_over); else by the whole output, as in the original.
 void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesListView& view,
-                        const ColoniesListTexts& texts, ColoniesSort sort);
+                        const ColoniesListTexts& texts, ColoniesSort sort, bool by_column = false);
 // The order on entering: the slot order sorted once, by the order chosen last.
 [[nodiscard]] std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view,
                                                            const ColoniesListTexts& texts,
-                                                           ColoniesSort sort = ColoniesSort::name);
+                                                           ColoniesSort sort = ColoniesSort::name,
+                                                           bool by_column = false);
 
 // Everything the list draws with, loaded once.
 struct ColoniesListArt {
@@ -295,6 +298,10 @@ private:
     OpeningCount entries_{};
     // Sorting, scrolling and taking new numbers from the game.
     void sort_by(ColoniesSort sort);
+    // The outputs have columns of their own here, whose numbers the list is sorted by (#2208). Never in Classic.
+    [[nodiscard]] bool sorts_by_column() const noexcept {
+        return !original_ && layout_.column(ColonyColumn::food) != nullptr;
+    }
     void enter_again();
     void show_from(std::size_t first);
     void scroll(std::int32_t rows);
@@ -326,7 +333,8 @@ private:
     std::shared_ptr<ColonyScroll> scroll_ = std::make_shared<ColonyScroll>();
     BarHold bar_hold_{};
     ColoniesListState state_{};
-    bool away_ = false;  // another screen was opened from here
+    bool by_column_ = false;  // sorts_by_column() when the list was sorted last
+    bool away_ = false;       // another screen was opened from here
     // The field of BUY has the size of the row's button, whether it is shown or not.
     [[nodiscard]] render::Rect buy_field(std::size_t row) const;
     // A field of the original's in this row lies there; between them nothing is pointed at.

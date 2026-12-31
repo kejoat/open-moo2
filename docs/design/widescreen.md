@@ -201,6 +201,8 @@ How `extra` = width - 640 is used:
 - In the colonies list the box with the output pictures grows with the canvas, so many pictures stand less close; the
   map, the empire's figures and RETURN keep their size at the right. The seven sort buttons keep their size and spread
   over the bar; with 212 columns or more the Remake's four further ones stand in the same row (#436). In the planets list the scroll bar and the whole right panel move.
+- Where the outputs have columns, the sort buttons for food, industry, research and BC go by the number in the column, what is left after the
+  upkeep (#2208). In a narrow window of the Remake and in Classic they go by the whole output, as in the original.
 - With a column for the special and the owner, these no longer stand under the planet's name. The overlays L1, L2 and L3
   are not drawn while the same figure has a column.
 - Clicks, carrying colonists, the wheel, keys, help, tooltips and the stars of the small maps use the same layout.
