@@ -8,6 +8,7 @@
 #include <array>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -32,6 +33,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/mod_choice.hpp"
+#include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/content/data_files.hpp"
 
 using namespace openmoo2;
@@ -533,6 +535,30 @@ TEST_CASE("own sounds: what cannot be used is told once, and the game's own is h
         CHECK(de.starts_with("Deine Datei click.wav lässt sich nicht abspielen. "));
         CHECK(de.ends_with(" Bis dahin hörst du den Ton des Spiels."));
     }
+}
+
+// Every run-through begins as in a fresh program (tests/look_reset.cpp).
+TEST_CASE("own sounds: a refused file that nobody was told of does not reach the next test (#2735)",
+          "[app][audio][own]") {
+    if (GENERATE(false, true)) {  // the second run-through is the next test
+        CHECK_FALSE(app::take_refused_sound());
+        CHECK_FALSE(app::take_refused_picture());
+        CHECK_FALSE(app::picture_shown());
+        return;
+    }
+    Player p;
+    const auto leave = [&p](const std::string& name) {
+        const auto good = test::wav({});
+        write(p.root / "own-sounds" / "sounds" / "click.wav", {good.begin(), good.begin() + 500});
+        static_cast<void>(app::find_own_sounds(p.options, p.session));
+        write(app::own_pictures_folder(p.session.save_dir, app::OwnPicture::council) / name, Bytes{1, 2, 3});
+        static_cast<void>(app::own_pictures(p.session, app::OwnPicture::council));
+    };
+    leave("a.jpg");
+    CHECK(app::take_refused_sound());
+    CHECK(app::take_refused_picture());
+    leave("b.jpg");  // and nobody takes these
+    app::note_picture_shown(true);
 }
 
 TEST_CASE("own sounds: a piece without one in the player's data is played and mixed in", "[app][audio][own]") {
