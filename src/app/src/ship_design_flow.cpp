@@ -67,11 +67,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> make_screen(Session& session,
 
 std::shared_ptr<const sim::TurnRules> design_screen_rules(const Session& session) {
     std::shared_ptr<const sim::TurnRules> rules = play_rules(session);
-    if (!session.program_is_classic() || !rules || !rules->design.refit_price_shown) {
+    const bool classic = session.program_is_classic();
+    if (!rules || (classic && !rules->design.refit_price_shown)) {
         return rules;
     }
-    auto own = std::make_shared<sim::TurnRules>(*rules);
-    own->design.refit_price_shown = false;  // only what the screen shows (#2737)
+    auto own = std::make_shared<sim::TurnRules>(*rules);  // only what the screen shows
+    if (classic) {
+        own->design.refit_price_shown = false;  // #2737
+    } else {
+        own->design.race_traits_shown = true;  // #2313
+        own->design.race_parsecs = rules->movement.fast_ships_bonus;
+    }
     return own;
 }
 

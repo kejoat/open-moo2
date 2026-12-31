@@ -218,6 +218,18 @@ TEST_CASE("switches of screens: Classic never names the price of a refit", "[app
     CHECK(app::design_screen_rules(s)->design.refit_price_shown);
 }
 
+// Only the Remake's screen counts the race's traits; the rules of the game itself never do (#2313).
+TEST_CASE("switches of screens: the design screen counts the race's traits in the Remake alone",
+          "[app][rules][classic]") {
+    app::Session s = made_up_game();
+    CHECK(app::design_screen_rules(s)->design.race_traits_shown);
+    CHECK(app::design_screen_rules(s)->design.race_parsecs == app::play_rules(s)->movement.fast_ships_bonus);
+    CHECK_FALSE(app::play_rules(s)->design.race_traits_shown);
+    s.program_mode = save::SidecarMode::classic;
+    CHECK_FALSE(app::design_screen_rules(s)->design.race_traits_shown);
+    CHECK(app::design_screen_rules(s)->design.race_parsecs == 0);
+}
+
 TEST_CASE("switches of screens: the notice about a full colony table names the build list that waits (#2474)",
           "[app][rules]") {
     constexpr std::size_t kQueue = 0x115, kBaseReady = 0x136 + sim::kColonyBaseBuilding;

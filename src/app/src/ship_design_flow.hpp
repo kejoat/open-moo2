@@ -9,7 +9,8 @@
 namespace openmoo2::app {
 
 // The rules of the game for the design screen. Classic shows the original's own price of a refit, also in a game of the
-// Remake that has the queue's price switched on: that is a matter of the display, the order charges the same.
+// Remake that has the queue's price switched on: that is a matter of the display, the order charges the same. The
+// Remake's screen counts the traits of the player's race in its numbers (#2313).
 [[nodiscard]] std::shared_ptr<const sim::TurnRules> design_screen_rules(const Session& session);
 
 }  // namespace openmoo2::app
