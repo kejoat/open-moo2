@@ -956,7 +956,6 @@ the cost of a field stay after a breakthrough and count for the next field. 1.31
   the word of the collected points (+0x1EB) and counts at the next turn's end together with the new points, so a large rest can finish the next field then.
 - **Repeatable fields** stay the target; the rest counts for their next completion, which costs more each time.
 - **The last field:** there is none. Every branch ends in a repeatable field, so the rest always has somewhere to go.
-- **The choice of a computer empire** counts what is kept: the turns of a field are worked out from what is left to pay (`Research::ai_choose_target_app`, #2585), as in the window of a person. That makes them weaker in games with the option, not stronger ([`balance.md`](balance.md)).
 - **Not part of it:** a target that arrives by trade, spying or conquest. Its collected points are lost as before; that is no breakthrough.
 - **The lucky event that completes a research** is a breakthrough, too: the points beyond the cost stay (#1837).
 - The event that steals research points can take from what is kept, as from all collected points.
