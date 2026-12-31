@@ -24,7 +24,8 @@ What is heard = the volume of the kind (music, effects, clicks, films) within th
 
 - A press during the short wait for a new window is silent. So is a second click that would answer a question opened by the first.
   At the [tutorial question](tutorial.md#the-question-of-the-first-start-306-1068) only the box sounds, with the field click (41).
-- A [run of turns](message-log.md#run-turns-294) skips the new turn sound (51) while it continues, so this call lowers the music only on the last turn if that option is on.
+- A [run of turns](message-log.md#run-turns-294) skips the new turn sound (51) while it continues, so this call lowers the music only on the last turn if that option is on. One that a key stops between two turns
+  sounds then (#2832).
 - In a battle, a closing fade starts when the last picture ends, even if the ship waits for another order. A sound that has yet to start still waits for its picture.
 
 ## Places

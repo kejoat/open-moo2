@@ -45,6 +45,8 @@ struct RunState {
     std::vector<PendingStop> pending{};
     // The stars own ships reached in the turn that just ended (set by note_arrivals, only while a run is active).
     std::vector<std::uint16_t> arrived{};
+    // The last turn was quiet: its call was held back, and is due when the run ends without another turn (#2832).
+    bool call_owed = false;
     // Why the last run ended, in both languages, until the map is in front and has shown it once.
     std::string note_english{};
     std::string note_german{};
