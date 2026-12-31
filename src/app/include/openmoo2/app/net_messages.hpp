@@ -62,6 +62,27 @@ struct Hello {
 [[nodiscard]] NetBytes write_list(const GameList& list);
 [[nodiscard]] NetRead<GameList> read_list(std::span<const std::uint8_t> bytes);
 
+// Where the game stands, to everybody when it changes.
+struct TurnWord {
+    // Another number, another game: loaded, begun, or the host's program was started anew. What came for the one before
+    // is not to be read any more.
+    std::uint32_t game = 0;
+    std::uint32_t stardate = 0;              // x 10
+    bool running = false;                    // the turn is being calculated
+    std::vector<std::uint8_t> missing{};     // the empires whose people have not ended their turn
+    std::optional<std::uint8_t> playing{};   // the empire whose person sits at the game now
+    std::optional<std::uint8_t> asked{};     // the empire whose person the turn waits for, wherever they sit
+    std::vector<std::uint8_t> gone{};        // the empires whose person sits elsewhere and has no line now
+    std::vector<std::uint8_t> stand_in{};    // the empires that are played at the host for somebody who is gone (S186)
+    std::vector<std::uint8_t> fallen{};      // the empires of people that do not exist any more
+    std::optional<std::uint32_t> seconds{};  // that are left; nothing = there is no limit (S97, step 7)
+    bool over = false;                       // the game has ended, or the deciding computer has left it
+    // For him alone: the last question of a turn for which his answer counted, 0 = none. Another one that he has
+    // answered, and that nobody waits for any more, went on without him.
+    std::uint32_t heard = 0;
+    friend bool operator==(const TurnWord&, const TurnWord&) = default;
+};
+
 // The guest asks for a seat, with the secret he got when he sat down before (zeros: he is new); the host says which
 // empire he plays, and the secret with which he can come back.
 using SeatSecret = std::array<std::uint8_t, 16>;
@@ -71,9 +92,9 @@ struct SeatWord {
     SeatSecret secret{};
     // Only from the host: the turns (stardate x 10) in which somebody there played for this person (S186).
     std::vector<std::uint32_t> played{};
-    // Only from the host: the last question of a turn that went on without his answer, 0 = none. An answer he gave
-    // without a line can be the one to it.
-    std::uint32_t missed = 0;
+    // Only from the host: where the game stands. It comes with the seat, so that nobody ever goes by what he remembers
+    // of the line before.
+    std::optional<TurnWord> turn{};
     friend bool operator==(const SeatWord&, const SeatWord&) = default;
 };
 [[nodiscard]] NetBytes write_seat(const SeatWord& seat);
@@ -109,23 +130,6 @@ struct NetReply {
 [[nodiscard]] NetBytes write_reply(const NetReply& reply);
 [[nodiscard]] NetRead<NetReply> read_reply(std::span<const std::uint8_t> bytes);
 
-// Where the game stands, to everybody when it changes.
-struct TurnWord {
-    // Another number, another game: loaded, begun, or the host's program was started anew. What came for the one before
-    // is not to be read any more.
-    std::uint32_t game = 0;
-    std::uint32_t stardate = 0;              // x 10
-    bool running = false;                    // the turn is being calculated
-    std::vector<std::uint8_t> missing{};     // the empires whose people have not ended their turn
-    std::optional<std::uint8_t> playing{};   // the empire whose person sits at the game now
-    std::optional<std::uint8_t> asked{};     // the empire whose person the turn waits for, wherever they sit
-    std::vector<std::uint8_t> gone{};        // the empires whose person sits elsewhere and has no line now
-    std::vector<std::uint8_t> stand_in{};    // the empires that are played at the host for somebody who is gone (S186)
-    std::vector<std::uint8_t> fallen{};      // the empires of people that do not exist any more
-    std::optional<std::uint32_t> seconds{};  // that are left; nothing = there is no limit (S97, step 7)
-    bool over = false;                       // the game has ended, or the deciding computer has left it
-    friend bool operator==(const TurnWord&, const TurnWord&) = default;
-};
 // Who sits down next: the first in the row who has not ended the turn and is not gone, and the first of all when
 // everybody is gone. Nothing while somebody sits at the game or the turn runs.
 [[nodiscard]] std::optional<std::uint8_t> next_in_row(const TurnWord& turn);

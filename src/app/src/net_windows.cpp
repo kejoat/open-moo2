@@ -341,7 +341,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> way_on_box(Session& session, 
 
 Expected<std::unique_ptr<ui::Screen>, std::string> no_connection_box(Session& session, const NetGuest& guest) {
     WayOn way{.title_en = "No connection", .title_de = "Keine Verbindung", .text = why_gone(session, guest)};
-    if (!guest.final()) {
+    // His seat may only be missing in the game that is open there now: it waits for him.
+    if (!guest.final() || (guest.ended() == net::Ended::no_seat && guest.empire())) {
         way.stay_en = "Try again";
         way.stay_de = "Noch einmal versuchen";
         way.stays = [](JoinedGame& joined) {

@@ -8,6 +8,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <chrono>
 #include <cstdint>
@@ -18,6 +19,7 @@
 #include <optional>
 #include <random>
 #include <set>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -2220,6 +2222,10 @@ TEST_CASE("network last person: a guest whose empire has fallen is told so, once
         g.p.round();
         CHECK(guest.shown() == "hand-over");
     }
+    // Another game in which his empire has fallen, too: he reads it there again.
+    g.host_loads(g.saved("FALLEN"));
+    until(g.p, "the box of the new game", [&] { return box() != nullptr && !guest.screens->fading(); });
+    CHECK(box()->words().title == "Your empire has fallen");
 }
 
 TEST_CASE("network last person: a guest hears that another state of the game is open (#2493)", "[app][net][hotseat]") {
@@ -2369,5 +2375,209 @@ TEST_CASE("network last person: the question about an end stays until he has ans
     for (int n = 0; n < 300; ++n) {
         g.p.round();
         CHECK(guest.shown() == "choice-box");
+    }
+}
+
+// ---- what the reading of these repairs found ----
+
+TEST_CASE("network last person: his seat waits while a game without his person is open (#2716)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-seat-waits", kNobodyFalls);
+    Program& guest = g.p.of(1);
+    const fs::path his = g.saved("HIS");
+    const auto now = g.host().save;
+    auto other = std::make_shared<save::SaveFile>(*now);
+    constexpr std::size_t kControl = 0x28;
+    other->players[1].raw[kControl] = 0;  // the computer plays his empire
+    g.host().save = std::move(other);
+    const fs::path without = g.saved("WITHOUT");
+    g.host().save = now;
+    g.host_loads(without);
+    until(g.p, "the box", [&] { return guest.shown() == "choice-box" && !guest.screens->fading(); });
+    const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(guest.screens->top());
+    REQUIRE(box != nullptr);
+    CHECK(has(box->words().text, "no seat"));
+    REQUIRE(box->options().size() == 2);  // another try, or the main menu
+    const auto again = [&] {
+        const auto place = box->option_rect(0);
+        REQUIRE(place.has_value());
+        click_at(*guest.screens, {place->x + place->w / 2, place->y + place->h / 2});
+    };
+    g.host_loads(his);
+    for (int n = 0; n < 60; ++n) {
+        g.p.round();
+    }
+    again();
+    until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
+    g.host_plays();
+    (void)sits_down_anew(g);
+    g.guest_plays();
+    g.next_turn("a turn of the right game");
+}
+
+TEST_CASE("network program: a game for several people that a guest loads asks who plays (#2725)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-own-hotseat", kNobodyFalls);
+    Program& guest = g.p.of(1);
+    const fs::path file = g.saved("OWN");
+    app::Options options;
+    options.data_dir = content::to_utf8(guest.session->files->dir());
+    auto game = app::load_game(options, *guest.session, file);
+    INFO((game ? std::string{} : game.error()));
+    REQUIRE(game.has_value());
+    guest.screens->request(std::move(*game).transition());
+    for (int n = 0; n < 200; ++n) {
+        g.p.round();
+    }
+    CHECK_FALSE(guest.session->net_game);
+    REQUIRE(guest.shown() == "next-player");
+    const auto* const list = dynamic_cast<const ui::NextPlayerScreen*>(guest.screens->top());
+    REQUIRE(list != nullptr);
+    CHECK(list->held_buttons().size() == 4);  // both may choose
+    click_line(guest);
+    until(g.p, "his map", [&] { return guest.shown() == "galaxy-map"; });
+}
+
+TEST_CASE("network clicks: whoever is back while a box lies over the list takes the light from it (#2725)",
+          "[app][net][hotseat]") {
+    // Person 0 sits elsewhere and is not there yet, so person 1 at the host is next.
+    Programs p("openmoo2-net-clicks-back-first", {0}, {.least = 1, .most = 10}, true);
+    p.connector->stop_listening();
+    p.joined(0).guest().leave();
+    until(p, "the list", [&] { return p.host.shown() == "next-player" && !p.host.screens->fading(); });
+    has_to_say(p.host, "The first word.");
+    until(p, "the box", [&] { return p.host.shown() == "notice-box"; });
+    // He comes and sits down before anybody has read the box.
+    REQUIRE(p.connector->listen().has_value());
+    Program& guest = p.of(0);
+    until(p, "the guest's map", [&] { return guest.shown() == "galaxy-map" && !guest.screens->fading(); });
+    click_at(*p.host.screens, kSomewhere);
+    for (int n = 0; n < 60; ++n) {
+        p.round();
+    }
+    CHECK(p.host.shown() == "hand-over");
+    ends_turn(guest);
+    until(p, "the list again", [&] { return p.host.shown() == "next-player" && !p.host.screens->fading(); });
+    click_line(p.host);
+    until(p, "his map", [&] { return p.host.shown() == "galaxy-map"; });
+    CHECK(p.t.host->viewer == 1);
+}
+
+namespace {
+
+// Two whole programs with people who only click what they see, while the line breaks for a moment or for minutes,
+// somebody at the host plays for the one who is gone, and the host loads older games.
+void programs_walk(std::uint32_t seed, int turns) {
+    CAPTURE(seed);
+    LastPerson g(std::format("openmoo2-net-programs-walk-{}", seed), kNobodyFalls);
+    Program& guest = g.p.of(1);
+    std::uint32_t luck = seed;
+    const auto roll = [&luck](int below) {
+        luck = luck * 1664525U + 1013904223U;
+        return static_cast<int>((luck >> 8U) % static_cast<std::uint32_t>(below));
+    };
+    int played = 0, loads = 0, away = 0, stand_ins = 0, told_loads = 0;
+    std::string words;  // of the boxes the guest has read
+    const auto clicks = [&](Program& who) {
+        ui::ScreenStack& screens = *who.screens;
+        if (screens.fading()) {
+            return;
+        }
+        if (who.shown() == "galaxy-map") {
+            return click_at(screens, kTurnButton);
+        }
+        if (who.shown() == "next-player") {
+            if (!screens.top()->mark_fields().places.empty()) {
+                click_line(who);
+            }
+            return;
+        }
+        if (const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(screens.top())) {
+            const auto place = box->option_rect(0);  // another try, or he stays
+            REQUIRE(place.has_value());
+            return click_at(screens, {place->x + place->w / 2, place->y + place->h / 2});
+        }
+        words = &who == &guest ? box_says(who) : std::string{};
+        click_at(screens, kSomewhere);
+    };
+    std::vector<fs::path> files{g.saved("0")};
+    auto date = LastPerson::date(g.host());
+    Millis since = g.p.now, back_at = 0;
+    bool loaded = false;
+    int calm = 0;  // rounds in which he has his map and the host says that he plays
+    while (played < turns) {
+        INFO("turn " << played << ", " << loads << " loads, " << away << " times gone, " << stand_ins
+                     << " times played for; the host shows " << g.p.host.shown() << ", the guest " << guest.shown());
+        REQUIRE(g.p.now - since < 1'500'000);  // nobody is ever stuck
+        g.p.round();
+        if (LastPerson::date(g.host()) != date) {
+            date = LastPerson::date(g.host());
+            since = g.p.now;
+            ++played;
+            if (roll(4) == 0 && !g.host().turn) {
+                files.push_back(g.saved(std::format("{}", files.size()).c_str()));
+            }
+        }
+        if (roll(50) == 0) {
+            clicks(g.p.host);
+        }
+        if (roll(50) == 0) {
+            words.clear();
+            clicks(guest);
+            // Only a load is told as one, and nobody has asked him anything.
+            if (has(words, "Another state")) {
+                CHECK(std::exchange(loaded, false));
+                ++told_loads;
+            }
+            CHECK_FALSE(has(words, "without your answer"));
+        }
+        if (back_at == 0 && roll(1200) == 0) {
+            const int kind = roll(10);
+            back_at = g.p.now + (kind < 5 ? roll(1500) : kind < 8 ? 3000 + roll(20'000) : 65'000 + roll(40'000));
+            g.p.connector->stop_listening();
+            g.p.connector->weather().cut = 10'000;
+            ++away;
+        } else if (back_at != 0 && g.p.now >= back_at) {
+            back_at = 0;
+            g.p.connector->weather().cut = 0;
+            REQUIRE(g.p.connector->listen().has_value());
+        }
+        app::NetHost& host = *g.p.game().host();
+        if (back_at != 0 && roll(700) == 0 && !host.guests().at(1).stand_in && host.play_here(1)) {
+            ++stand_ins;
+        }
+        if (played > 2 && roll(4000) == 0 && !g.host().turn && !g.p.host.screens->fading()) {
+            g.host_loads(files[static_cast<std::size_t>(roll(static_cast<int>(files.size())))]);
+            date = LastPerson::date(g.host());
+            since = g.p.now;
+            loaded = true;
+            ++loads;
+        }
+        // The map he has open for a while is that of the turn he plays.
+        const bool his = app::human_at_computer(g.host()) == std::uint16_t{1} && g.host().far_people.contains(1) &&
+                         guest.shown() == "galaxy-map" && !guest.screens->fading() && g.p.joined(1).guest().here();
+        calm = his ? calm + 1 : 0;
+        if (calm == 100) {
+            CHECK(LastPerson::date(*guest.session) == LastPerson::date(g.host()));
+        }
+    }
+    INFO(loads << " loads, " << told_loads << " told, " << away << " times gone, " << stand_ins << " times played for");
+    CHECK(told_loads <= loads);
+}
+
+}  // namespace
+
+TEST_CASE("network clicks: two programs walk through broken lines, loads and turns played for him (#2715)",
+          "[app][net][hotseat]") {
+    programs_walk(GENERATE(range(std::uint32_t{1}, std::uint32_t{4})), 25);
+}
+
+// By hand, as the many walks of net_walk_test.cpp.
+TEST_CASE("network clicks: as many walks of two programs as somebody wants to wait for", "[.][net-walk]") {
+    std::istringstream seeds(content::environment_variable("OPENMOO2_WALK_SEEDS"));
+    std::uint32_t first = 0, last = 0;
+    REQUIRE((seeds >> first >> last));
+    for (std::uint32_t seed = first; seed < last; ++seed) {
+        programs_walk(seed, 25);
     }
 }

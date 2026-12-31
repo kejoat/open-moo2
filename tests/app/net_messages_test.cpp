@@ -286,9 +286,10 @@ std::vector<std::pair<NetKind, Bytes>> all_messages() {
     std::vector<std::pair<NetKind, Bytes>> out;
     out.emplace_back(NetKind::hello, made(app::write_hello({.version = "1.2.3", .build = "3f2a91c04d"})));
     out.emplace_back(NetKind::list, made(app::write_list(some_list())));
-    out.emplace_back(NetKind::seat,
-                     made(app::write_seat(
-                         {.empire = sim::PlayerId{4}, .secret = {1, 2, 3}, .played = {35010, 35020}, .missed = 7})));
+    out.emplace_back(NetKind::seat, made(app::write_seat({.empire = sim::PlayerId{4},
+                                                          .secret = {1, 2, 3},
+                                                          .played = {35010, 35020},
+                                                          .turn = app::TurnWord{.stardate = 35020, .heard = 7}})));
     out.emplace_back(NetKind::reply, made(app::write_reply({.number = 3, .answer = {-1, 249}})));
     out.emplace_back(NetKind::turn,
                      made(app::write_turn({.stardate = 35010, .running = true, .missing = {1, 2}, .seconds = 90})));
@@ -296,7 +297,7 @@ std::vector<std::pair<NetKind, Bytes>> all_messages() {
     const app::OwnLines own{
         .log = {"3 event none 0 a line", ""}, .notes = {"@1"}, .waits = {"w"}, .scouts = {"s", "t"}};
     for (const app::Request& r : std::vector<app::Request>{
-             {.number = 1, .what = app::Request::Sit{}},
+             {.number = 1, .what = app::Request::Sit{.game = 7, .stardate = 35010}},
              {.number = 2, .what = app::Request::Order{.text = "tax 1 20"}},
              {.number = 3, .what = app::Request::Preview{.text = "propose 1 2 7 0"}},
              {.number = 4, .what = app::Request::Talk{.other = 3}},
@@ -331,7 +332,10 @@ TEST_CASE("network messages: what comes before the game comes back as it was (#1
     REQUIRE(list.has_value());
     CHECK(*list == some_list());
     CHECK(app::read_list(made(app::write_list({}))).has_value());
-    const app::SeatWord seat{.empire = sim::PlayerId{4}, .secret = {1, 2, 3}, .played = {35010, 35030}, .missed = 9};
+    const app::SeatWord seat{.empire = sim::PlayerId{4},
+                             .secret = {1, 2, 3},
+                             .played = {35010, 35030},
+                             .turn = app::TurnWord{.stardate = 35030, .heard = 9}};
     const auto sat = app::read_seat(made(app::write_seat(seat)));
     REQUIRE(sat.has_value());
     CHECK(*sat == seat);
@@ -410,7 +414,9 @@ TEST_CASE("network messages: requests come back as they were (#1971)", "[app][ne
         return std::move(*read);
     };
     using R = app::Request;
-    (void)back({.number = 1, .what = R::Sit{}});
+    const auto sit = std::get<R::Sit>(back({.number = 1, .what = R::Sit{.game = 7, .stardate = 35010}}).what);
+    CHECK(sit.game == 7);
+    CHECK(sit.stardate == 35010);
     CHECK(std::get<R::Order>(back({.number = 2, .what = R::Order{.text = "tax 1 20"}}).what).text == "tax 1 20");
     CHECK(std::get<R::Preview>(back({.number = 2, .what = R::Preview{.text = "x"}}).what).text == "x");
     CHECK(std::get<R::Talk>(back({.number = 2, .what = R::Talk{.other = 200}}).what).other == 200);

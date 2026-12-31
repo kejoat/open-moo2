@@ -169,6 +169,12 @@ std::optional<sim::PlayerId> HostedGame::next_here() const {
 
 ui::Transition HostedGame::goes_on(const std::string& name) {
     if (!session_.save || (host_ && human_at_computer(session_))) {
+        // Whoever was played for can be back, and at his turn, before the list has looked again: it lights a line that
+        // nobody may choose now.
+        if (const auto here = human_at_computer(session_); here && shown_next_ && table_.far(*here)) {
+            shown_next_.reset();
+            return ui::Transition::replace(others_play_screen(session_, name)).fading(true, false);
+        }
         return ui::Transition::stay();
     }
     if (session_.far_people == shown_ && next_here() == shown_next_ && !session_.turn &&
@@ -329,17 +335,8 @@ ui::Transition JoinedGame::goes_on(const std::string& name) {
         return ui::Transition::replace(guest_windows_screen(session_, name)).fading(true, false);
     }
     const net::Millis now = clock_();
-    const auto& turn = guest_->turn();
-    if (over_ || !guest_->here() || !session_.door || !guest_->empire() || !turn || turn->running || turn->over ||
-        now < sit_at_ || (turn == old_ && now < old_until_)) {
-        return ui::Transition::stay();
-    }
-    if (std::ranges::find(turn->stand_in, *guest_->empire()) != turn->stand_in.end()) {
-        return ui::Transition::stay();  // somebody still plays for him
-    }
-    // He plays already when his program has come back in the middle of his turn.
-    const std::optional<std::uint8_t> next = turn->playing ? turn->playing : next_in_row(*turn);
-    if (!next || *next != guest_->empire()) {
+    if (over_ || !session_.door || !guest_->may_sit() || now < sit_at_ ||
+        (guest_->turn() == old_ && now < old_until_)) {
         return ui::Transition::stay();
     }
     if (std::exchange(borrowed_, false)) {
@@ -398,7 +395,7 @@ std::optional<ui::Transition> JoinedGame::calls() {
             OPENMOO2_LOG_INFO("app",
                               "another game is open at the other computer: what is open here belongs to the old");
             window_.reset();
-            plays_ = lost_ = false;
+            plays_ = lost_ = heard_end_ = heard_fall_ = false;
             return waits_for_next_game();
         }
     }

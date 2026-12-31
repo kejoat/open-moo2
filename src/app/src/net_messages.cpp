@@ -145,23 +145,6 @@ void list_fields(Wire& w, Ref<Wire, GameList> list) {
 }
 
 template <class Wire>
-void seat_fields(Wire& w, Ref<Wire, SeatWord> seat) {
-    w.maybe(seat.empire, "empire",
-            [](Wire& in, Ref<Wire, sim::PlayerId> empire) { in.whole(empire, 0, kMostEmpire, "empire"); });
-    w.block(seat.secret, "secret");
-    w.list(seat.played, kMostPlayed, "turns played for him",
-           [](Wire& in, Ref<Wire, std::uint32_t> date) { in.whole(date, "date"); });
-    w.whole(seat.missed, "question without his answer");
-}
-
-template <class Wire>
-void reply_fields(Wire& w, Ref<Wire, NetReply> reply) {
-    w.whole(reply.number, "number");
-    any_int(w, reply.answer.first, "answer");
-    any_int(w, reply.answer.second, "second answer");
-}
-
-template <class Wire>
 void turn_fields(Wire& w, Ref<Wire, TurnWord> turn) {
     const auto one = [](Wire& in, Ref<Wire, std::uint8_t> empire) { in.whole(empire, 0, kMostEmpire, "empire"); };
     w.whole(turn.game, "game");
@@ -175,6 +158,24 @@ void turn_fields(Wire& w, Ref<Wire, TurnWord> turn) {
     w.list(turn.fallen, sim::kMostEmpires, "fallen", one);
     w.maybe(turn.seconds, "seconds", [](Wire& in, Ref<Wire, std::uint32_t> s) { in.whole(s, "seconds"); });
     w.flag(turn.over, "over");
+    w.whole(turn.heard, "question with his answer");
+}
+
+template <class Wire>
+void seat_fields(Wire& w, Ref<Wire, SeatWord> seat) {
+    w.maybe(seat.empire, "empire",
+            [](Wire& in, Ref<Wire, sim::PlayerId> empire) { in.whole(empire, 0, kMostEmpire, "empire"); });
+    w.block(seat.secret, "secret");
+    w.list(seat.played, kMostPlayed, "turns played for him",
+           [](Wire& in, Ref<Wire, std::uint32_t> date) { in.whole(date, "date"); });
+    w.maybe(seat.turn, "turn", [](Wire& in, Ref<Wire, TurnWord> turn) { turn_fields(in, turn); });
+}
+
+template <class Wire>
+void reply_fields(Wire& w, Ref<Wire, NetReply> reply) {
+    w.whole(reply.number, "number");
+    any_int(w, reply.answer.first, "answer");
+    any_int(w, reply.answer.second, "second answer");
 }
 
 // ---- requests ----
@@ -228,6 +229,8 @@ void what_fields(Wire& w, What& what) {
         own_line_fields(w, what.own);
     } else {
         static_assert(std::is_same_v<T, Request::Sit>);
+        w.whole(what.game, "game");
+        w.whole(what.stardate, "date");
     }
 }
 
@@ -779,6 +782,7 @@ NetRead<Request> read_request(std::span<const std::uint8_t> bytes, NetKind kind)
     };
     switch (asks) {
         case Asks::sit:
+            take(Request::Sit{});
             break;
         case Asks::order:
             take(Request::Order{});

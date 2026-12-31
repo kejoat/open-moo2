@@ -187,6 +187,7 @@ TEST_CASE("network turn: a turn that is calculated for more than a minute throws
         t.sit(e);
         t.end_seat(e);
     }
+    net.steps(500);  // everything said so far has arrived
     net.comes_back = false;
     const int connections = net.connections;
     const Millis begin = net.now;
@@ -377,7 +378,7 @@ TEST_CASE("network turn: a seat that is taken back in the middle is asked at thi
     host.turn_over(turn);
 }
 
-TEST_CASE("network turn: what a guest asks during a turn is answered after it, and a question comes first (#2455)",
+TEST_CASE("network turn: what a guest asks during a turn waits, only sitting down does not (#2455, #2721)",
           "[app][net]") {
     Ready r("openmoo2-net-held");
     r.joins(kSilent);
@@ -393,12 +394,40 @@ TEST_CASE("network turn: what a guest asks during a turn is answered after it, a
                 host.turn_over(turn);
             }
         };
-        const auto sat = door.sit();
-        CHECK(sat.has_value());  // one request, one answer
+        // By an old word he thinks that it is his turn: "not now" at once, and one request has one answer.
+        CHECK_FALSE(door.sit().has_value());
+        CHECK(door.away());
+        CHECK(r.net.now - begin < 1000);
         CHECK(door.number() == 1);
-        CHECK_FALSE(door.lost());
+        // Anything else waits for the end of the turn.
+        const auto answer = guest.line()({.number = 2, .what = app::Request::Order{.text = "tax 1 20"}});
+        REQUIRE(answer.has_value());
+        CHECK(answer->code == app::Answer::Code::not_now);  // he does not sit there
         CHECK(r.net.now - begin >= 70'000);
         CHECK(r.net.now - begin < 72'000);
+        r.net.steps(100);  // "turn" says that it is his
+        app::Door again(guest.line(), 1);
+        CHECK(again.sit().has_value());
+    }
+    SECTION("what was carried out before the turn is said again at once") {
+        host.turn_over(turn);
+        REQUIRE(door.sit().has_value());
+        const app::Request done{.number = 2, .what = app::Request::Done{}};
+        const auto first = guest.line()(done);
+        REQUIRE(first.has_value());
+        CHECK(first->code == app::Answer::Code::ok);
+        turn = host.turn_begins();
+        const Millis again = r.net.now;
+        r.net.each_step = [&] {
+            if (r.net.now - again == 60'000) {  // he would wait as long as the turn: the test ends and fails below
+                host.turn_over(turn);
+            }
+        };
+        const auto second = guest.line()(done);  // the answer was lost
+        REQUIRE(second.has_value());
+        CHECK(second->code == app::Answer::Code::ok);
+        CHECK(r.net.now - again < 1000);
+        host.turn_over(turn);
     }
     SECTION("a question of the turn") {
         r.net.each_step = [&] {
@@ -410,6 +439,7 @@ TEST_CASE("network turn: what a guest asks during a turn is answered after it, a
             }
         };
         CHECK_FALSE(door.sit().has_value());
+        CHECK_FALSE(guest.line()({.number = 2, .what = app::Request::Order{.text = "tax 1 20"}}).has_value());
         CHECK(r.net.now - begin < 2000);  // he does not wait for the host, which waits for him
         REQUIRE(guest.question() != nullptr);
         CHECK(guest.reply(guest.question()->number, Asked::attack(guest.question()->asked)));
@@ -418,7 +448,9 @@ TEST_CASE("network turn: what a guest asks during a turn is answered after it, a
         REQUIRE(said.has_value());
         CHECK(said->second >= 0);
         host.turn_over(turn);
-        CHECK(door.sit().has_value());
+        r.net.steps(100);
+        app::Door again(guest.line(), 1);
+        CHECK(again.sit().has_value());
     }
     r.net.each_step = {};
     CHECK(guest.here());
@@ -786,6 +818,7 @@ TEST_CASE("network turn: the last person of a game gets his seat back, too (#245
     host.turn_comes();
     CHECK(r.t.table.far(1));
     CHECK_FALSE(host.guests().at(1).stand_in);
+    r.net.steps(100);
     app::Door door(r.net.guests.at(1)->line(), 1);
     CHECK(door.sit().has_value());
 }

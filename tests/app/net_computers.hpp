@@ -82,6 +82,11 @@ public:
         REQUIRE(guests[e]->here());
         REQUIRE(guests[e]->empire() == static_cast<sim::PlayerId>(e));
         session.door = std::make_shared<app::Door>(guests[e]->line(), static_cast<sim::PlayerId>(e));
+        t.until_his_turn = [this](std::uint16_t person) {
+            for (int n = 0; n < 20'000 && !guests.at(person)->may_sit(); ++n) {
+                step();
+            }
+        };
     }
     std::unique_ptr<app::NetGuest> make_guest(std::uint16_t e, app::GameList own, Thinks ask = {},
                                               app::SeatSecret secret = {}) {
