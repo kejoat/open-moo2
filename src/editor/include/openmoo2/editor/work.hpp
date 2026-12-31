@@ -32,6 +32,9 @@
 
 namespace openmoo2::editor {
 
+struct Meant;    // text_rule.hpp
+struct OwnText;  // own_text.hpp
+
 // Where the campaigns made here lie, and their older states, in the player's folder of campaigns.
 [[nodiscard]] std::filesystem::path work_folder(const std::filesystem::path& campaigns);
 [[nodiscard]] std::filesystem::path copies_folder(const std::filesystem::path& campaigns);
@@ -159,7 +162,8 @@ public:
     Words set_field(std::string step, const Task& value, FieldKind field);
     // What stands in a field of text while it is typed; `place` for Text::place.
     Words type(Text text, std::string step, const std::string& words, std::string_view place = {});
-    // The field is left. An empty text of a box gets the program's own again.
+    // The field is left, or something else is done: an empty text of a box gets the program's own again, a translation
+    // without words is none. Every other step does it by itself first.
     void finish_typing();
     // Another galaxy, and the one before it (as long as the editor is open).
     Words another_galaxy(std::string step, std::uint32_t seed);
@@ -199,25 +203,57 @@ private:
     void renew();
     [[nodiscard]] Expected<GalaxyFacts, Words> galaxy_of(const Plan& plan);
     [[nodiscard]] const GalaxyFacts* known_galaxy(const Plan& plan) const;
-    // The commands for a map and, with another people for the player, for all other maps.
-    [[nodiscard]] Expected<std::vector<Command>, Words> commands_for(const Plan& to);
+    // The commands for a map and, with another people for the player, for all other maps; `words` = the texts (file and
+    // name) that get other words by them.
+    struct Change {
+        std::vector<Command> commands{};
+        std::set<std::pair<std::string, std::string>> words{};
+    };
+    [[nodiscard]] Expected<Change, Words> commands_for(const Plan& to);
     [[nodiscard]] Expected<Document, Words> new_map(Card card);
     // A plan with the first fair galaxy from its seed on.
     [[nodiscard]] static Expected<GalaxyFacts, Words> fair_plan(Plan& plan, const Look& look, const std::string& rules);
     // What decides about the galaxy of a plan in this campaign.
     [[nodiscard]] std::string mark_of(const Plan& plan) const;
     Did done(ChartResult change, std::string step);
-    // A text or a translation that was left empty, in the step in which it was typed.
-    void finish_texts();
-    // A text while it is typed: `before` makes the place it goes to, `own` = what it gets when it is left empty.
-    Words type_at(std::string step, const Path& place, std::vector<Command> before, const std::string& words,
-                  const Words& own);
+    // ---- the one way to the files, which keeps every text its author has not changed (text_rule.hpp) ----
+    // Why this state may not follow on the present one, empty = it may.
+    [[nodiscard]] Words kept(const Document& after, const Meant& meant) const;
+    enum class Into : std::uint8_t { new_step, last_step };
+    // Tried on a copy first. The result: why nothing was changed, empty = done.
+    [[nodiscard]] Words carry_out(std::string step, std::vector<Command> commands, const Meant& meant,
+                                  Into into = Into::new_step);
+    // The text that has the cursor, from its first letter until the field is left.
+    struct Typed {
+        enum class Empty : std::uint8_t {  // what becomes of it when it is left empty
+            back,                          // it says `back` again
+            begin,                         // the program's words before the map, as its goals are then
+            end,                           // and after it
+            title,                         // the program's title for `station`, "" = for the campaign
+            none,                          // a translation: there is none any more
+            nameless,                      // the place has no name any more
+            stays,                         // the guide asks for it
+        };
+        Path who{};  // the member that names it; without one, or in another language, the text itself
+        Empty empty = Empty::stays;
+        Words back{};
+        std::string station{};
+        bool asks = false;  // the star of a goal: the guide does not complain of a name that is being typed
+        Path at{};          // where the words stand
+    };
+    void begin_typing(const Path& who);
+    [[nodiscard]] Words type_into(std::string step, Typed how, OwnText own, const std::string& words);
+    [[nodiscard]] std::string said_so_far() const;
+    Words type_title_of(std::string step, std::string_view station, const std::string& words, const std::string& back);
+    Words type_name(std::string step, std::string_view station, std::string_view place, const std::string& words,
+                    const std::string& back);
     void changed();
+    // Writes what the document says now, also in the middle of the typing.
+    bool store();
     [[nodiscard]] std::optional<Words> make_folder();
     void judge();
     // What nobody has touched in the words of the map follows its goals, in the step that was just made.
     void words_follow(const Plan& before);
-    void leave_rules();
     // Why an opponent cannot go: something else speaks of it.
     [[nodiscard]] std::optional<Words> still_named(const std::vector<Command>& commands) const;
 
@@ -238,12 +274,8 @@ private:
     bool more_behind_ = false;
     std::string map_{};  // the station plan_ is about
     bool has_map_ = false;
-    bool naming_ = false;                             // the name of a star is being typed on that map
-    bool words_typed_ = false;                        // the words before or after that map were typed
+    std::optional<Typed> typed_{};
     std::set<std::string, std::less<>> no_galaxy_{};  // marks of plans whose galaxy cannot be made
-    std::pair<Path, Words> own_words_{};              // the text that is typed, and what it gets when it is left empty
-    Path translated_{};                               // the text of another language that is typed
-    std::string place_words_{};                       // what the name at place_ gets back when it is left empty
     std::vector<std::uint8_t> table_{};               // the file of the table as this program wrote it
     std::string asked_table_{};                       // the file that was read last and asks to be read once more
     std::vector<std::pair<std::string, std::uint32_t>> seeds_{};  // map and seed of the galaxies that were left
@@ -260,7 +292,6 @@ private:
         bool changed = false;                   // the last step is this renaming
     };
     std::optional<Naming> renaming_{};
-    std::pair<std::string, std::string> place_{};  // the map and the place whose name is typed
 };
 
 }  // namespace openmoo2::editor

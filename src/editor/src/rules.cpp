@@ -710,6 +710,36 @@ bool rule_at(const std::vector<Rule>& rules, const Path& in_map, RuleRef& rule, 
     return false;
 }
 
+RulePlace place_in_rules(const std::vector<Rule>& rules, const Path& in_map) {
+    RuleRef ref;
+    std::size_t number = 0;
+    if (!rule_at(rules, in_map, ref, number)) {
+        return {};
+    }
+    const Rule& rule = *std::ranges::find(rules, ref, &Rule::ref);
+    const RuleLine& line = rule.lines[number];
+    if (line.kind == LineKind::by_hand) {
+        return {.by_hand = true};
+    }
+    const bool inside =
+        in_map.size() > line.part.size() && std::equal(line.part.begin(), line.part.end(), in_map.begin());
+    const auto* member = inside ? std::get_if<std::string>(&in_map[line.part.size()]) : nullptr;
+    if (member == nullptr) {
+        return {};
+    }
+    // The fields of a goal stand on two lines, its head and what else belongs to it.
+    const bool field = std::ranges::any_of(rule.lines, [&](const RuleLine& l) {
+        return l.part == line.part && std::ranges::any_of(l.pieces, [&](const RulePiece& p) {
+                   return p.slot != nullptr && p.slot->member == *member;
+               });
+    });
+    if (field) {
+        return {.member = *member};
+    }
+    // A member of the whole that no sentence has; those of a condition or an effect all have a field, or it is by hand.
+    return {.by_hand = rule.by_hand && line.part == rule.at && *member != "when" && *member != "then"};
+}
+
 std::string place_words(const Document& document, std::string_view station, std::string_view place,
                         const RuleNames& names) {
     const auto [node, map] = map_of(document, station);

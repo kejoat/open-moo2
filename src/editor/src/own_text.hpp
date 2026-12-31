@@ -21,6 +21,8 @@ namespace openmoo2::editor {
 [[nodiscard]] std::size_t uses_of_text(const Document& document, std::string_view name);
 // Whether a text of this name stands in the file of any language: a new one would take it, or write over it.
 [[nodiscard]] bool has_text(const Document& document, std::string_view name);
+// Whether there is a script, also one that campaign.json does not name yet.
+[[nodiscard]] bool has_script(const Document& document);
 // Takes a text away in every language. A script may name any text, so with one all of them stay.
 void erase_text(const Document& document, std::string_view name, std::vector<Command>& out);
 
@@ -34,5 +36,8 @@ struct OwnText {
 // `taken` = new names that are not in the document yet, the one that is made here goes to them.
 [[nodiscard]] OwnText own_text(const Document& document, const Path& named, std::string wanted = {},
                                Ids* taken = nullptr);
+// The same for the title of the campaign. A map without a name of its own shares it and goes along; whatever else shows
+// that text (a page, the name of a star) keeps it, and the title gets one of its own (#2744).
+[[nodiscard]] OwnText title_text(const Document& document, Ids* taken = nullptr);
 
 }  // namespace openmoo2::editor

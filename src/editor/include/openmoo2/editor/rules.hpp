@@ -86,6 +86,13 @@ struct Rule {
                                            bool german);
 // The rule and the part of it a path of the whole document means, for a mistake; false = none of this map.
 [[nodiscard]] bool rule_at(const std::vector<Rule>& rules, const Path& in_map, RuleRef& rule, std::size_t& line);
+// Who can put a mistake at this place right: the field of `member` on its line ("" = the line as a whole), or, because
+// no sentence shows it, only the file.
+struct RulePlace {
+    bool by_hand = false;
+    std::string member{};
+};
+[[nodiscard]] RulePlace place_in_rules(const std::vector<Rule>& rules, const Path& in_map);
 
 // ---- what a field shows ----
 

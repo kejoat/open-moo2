@@ -131,9 +131,11 @@ Target in_station(const Document& document, const ChartStation& s, bool guided, 
     if (member == "title") {
         return {.where = Where::title};
     }
-    // Lists that are changed on the station as a whole, and the switch for what comes along into a map (#2488).
+    // Lists that are changed on the station as a whole, and the switch for what comes along into a map (#2488), which
+    // a first map does not have.
+    const bool has_switch = s.behind_map || s.brings;
     if (at.size() == kNode + 1 &&
-        (member == "options" || member == "steps" || member == "epilogue" || member == "bring")) {
+        (member == "options" || member == "steps" || member == "epilogue" || (member == "bring" && has_switch))) {
         return {.where = Where::station};
     }
     switch (s.kind) {
@@ -195,6 +197,11 @@ Target target_of(const Document& document, const Chart& chart, const Guided& gui
         point.line != 0 && !point.file.empty() && point.file != kMain && point.file != words_file_of(document);
     if (!other && word_at(point.where, 0) == kMain) {
         out = in_campaign(document, chart, guided, point.where);
+        if (out.where == Where::rule && point.by_hand) {
+            out = {};  // no sentence shows it: the file and its line are told
+        } else if (out.where == Where::rule && out.member.empty()) {
+            out.member = point.member;
+        }
     } else if (point.where.empty() && point.file.empty() && chart.find(point.station) != nullptr) {
         out.where = Where::station;
     }

@@ -26,6 +26,7 @@ struct Point {
         plan,    // the map becomes `plan`
         again,   // a defeat leads nowhere: the map is tried again
         rule,    // the part of the map at `at` goes: it speaks of something that is not there
+        blank,   // the blanks at the ends of the text `text_key` in `file` go
     };
     Advice::Kind kind = Advice::Kind::look;
     Words text{};
@@ -43,6 +44,9 @@ struct Point {
     std::uint32_t line = 0;
     std::string language{};  // it is about the texts of this language, which is not the main one ...
     std::string text_key{};  // ... and of these about this one, "" = about all that are missing
+    // Of a mistake in the goals and events (rules.hpp): only the file can change it, or the field that is wrong.
+    bool by_hand = false;
+    std::string member{};
 };
 
 // The galaxy of a plan if it was looked at already, else null.
