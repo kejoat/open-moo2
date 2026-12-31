@@ -4,6 +4,7 @@
 // One program at a time in a folder (#1122, docs/design/kept-games.md "Two programs at once"): whoever looks at a save
 // and then writes over it holds the folder meanwhile, so no other OpenMOO2 can put a game there in between.
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 
 namespace openmoo2 {
@@ -14,8 +15,12 @@ namespace openmoo2 {
 class FolderLock {
 public:
     static constexpr std::chrono::milliseconds kWait{3000};
+    // Whose programs keep away: those of this login, which is enough for the saves of one person, or those of everybody
+    // who works at this computer at the same time. Only Windows tells them apart; elsewhere it is always everybody.
+    enum class Reach : std::uint8_t { login, computer };
 
-    explicit FolderLock(const std::filesystem::path& folder, std::chrono::milliseconds patience = kWait);
+    explicit FolderLock(const std::filesystem::path& folder, std::chrono::milliseconds patience = kWait,
+                        Reach reach = Reach::login);
     ~FolderLock();
     FolderLock(const FolderLock&) = delete;
     FolderLock& operator=(const FolderLock&) = delete;

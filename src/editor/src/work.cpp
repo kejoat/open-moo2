@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 #include <iterator>
+#include <random>
 #include <span>
 #include <system_error>
 
@@ -118,8 +119,9 @@ Expected<std::unique_ptr<Work>, Words> Work::begin(std::string_view language, st
     }
     plan.begin = own_begin(plan);
     plan.end = own_end(plan);
-    // The time makes the id: nobody sees it, and two campaigns never have the same.
-    std::string id = "own." + now().text();
+    // The time and a number drawn by lot make the id: nobody sees it, and two campaigns never have the same, also when
+    // two programs make them in the same second.
+    std::string id = std::format("own.{}-{:08x}", now().text(), std::random_device{}());
     std::ranges::replace_if(id, [](char c) { return c == ' ' || c == ':'; }, '-');
     auto document = new_document(plan, id);
     if (!document) {
@@ -450,6 +452,10 @@ Words Work::type(Text text, std::string step, const std::string& words, std::str
     OwnText own;
     if (text == Text::title) {
         own.at = title_path(document_);  // a map without a name of its own shares it
+        // A star that shares it, too, has far less room: the title gets a text of its own then.
+        if (!own.at.empty() && names_a_star(document_, std::get<std::string>(own.at.back()))) {
+            own = own_text(document_, {std::string{parts::kMain}, std::string{"package"}, std::string{"title"}});
+        }
     } else {
         own = own_text(document_, text == Text::begin ? begin_named(document_, plan_.map)
                                   : text == Text::end ? end_named(document_, plan_.map)
@@ -679,12 +685,12 @@ Work::Did Work::tell_story(std::string step, Story story) {
 // ---- goals and events ----
 
 // Whatever else is done: the next step on a goal or an event is one of its own, and a name that was typed is finished.
-void Work::leave_rules(bool finish) {
+void Work::leave_rules() {
     same_rule_.clear();
     renaming_.reset();
     const auto [station, place] = std::exchange(place_, {});
     const std::string back = std::exchange(place_words_, {});
-    if (place.empty() || !finish) {
+    if (place.empty()) {
         return;
     }
     // Blanks at the ends are no part of a star's name, and an empty one is none.
@@ -1043,10 +1049,18 @@ Expected<std::filesystem::path, Words> Work::write_table(std::string_view other,
                   std::format("Die Tabelle hätte {} Bytes, möglich sind höchstens {}.", text.size(), kMostTableBytes)}};
     }
     // The same campaign may be open twice: only one looks at the file, keeps it and writes.
-    const FolderLock alone{file.parent_path()};
+    const FolderLock alone{file.parent_path(), FolderLock::kWait, FolderLock::Reach::computer};
     if (alone.busy()) {
         return Unexpected{Words{"Another program is writing there just now. Try it once more.",
                                 "Dort schreibt gerade ein anderes Programm. Versuche es noch einmal."}};
+    }
+    if (!alone.held()) {  // two programs could mix their tables, and nobody would see it
+        return Unexpected{
+            Words{"This folder cannot be locked against other programs, so no table is written here. Keep "
+                  "your campaigns in a folder on a drive of this computer.",
+                  "Dieser Ordner lässt sich nicht für andere Programme sperren, darum wird hier keine "
+                  "Tabelle geschrieben. Lege deine Kampagnen in einen Ordner auf der Festplatte dieses "
+                  "PCs."}};
     }
     const std::span<const std::uint8_t> view = bytes_of(text);
     std::vector<std::uint8_t> bytes{view.begin(), view.end()};
@@ -1077,7 +1091,8 @@ Expected<TableTaken, Words> Work::take_table(std::string step, bool over) {
         return Unexpected{Words{std::format("The table: {}", read.error().text()),
                                 std::format("Die Tabelle: {}", read.error().text_de())}};
     }
-    auto taken = read_table_file(document_, *read, over);
+    auto taken = read_table_file(document_, *read, over && *read == asked_table_);
+    asked_table_ = taken && taken->asked > 0 ? *read : std::string{};
     if (!taken) {
         OPENMOO2_LOG_WARN("editor", "the table is not taken: {}", log::untrusted(taken.error().en));
         return Unexpected{std::move(taken.error())};
@@ -1256,15 +1271,12 @@ Words Work::take_outside() {
     if (!storage_) {
         return {};
     }
-    // What is done next begins with the files of the other one: it takes no step of before back.
-    leave_rules(false);
-    same_field_ = {};
-    naming_ = false;
+    // What is done next begins with the files of the other one: it takes no step of before back. And Undo leads back to
+    // the own version as it was meant: a text that was just emptied is none, or has its words again.
+    finish_typing();
     if (const auto taken = storage_->take_outside(document_, now()); !taken) {
         return taken.error();
     }
-    own_words_ = {};
-    translated_ = {};
     lamp_ = Lamp::saved;
     renew();
     return {};

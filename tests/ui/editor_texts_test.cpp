@@ -401,6 +401,54 @@ TEST_CASE("editor, all texts review: a table of somebody else is read twice befo
     }
 }
 
+TEST_CASE("editor, all texts review: F8 takes the question about the table back", "[ui][editor][texts][review]") {
+    Table t;
+    t.click(kBegin);
+    const std::size_t count = t.page().table().rows.size();
+    for (std::size_t n = 0; n < count; ++n) {  // no gap is left
+        t.fields.type("Mein");
+        if (n + 1 < count) {
+            t.fields.key(Key::tab);
+        }
+    }
+    t.click(kWrite);
+    std::ofstream(t.work().table_path(), std::ios::binary) << "key,de\r\n"
+                                                           << t.page().table().rows[0].key << ",Fremd\r\n";
+    t.click(kTake);
+    REQUIRE(t.page().binding_question().has_value());
+    t.function(8);
+    CHECK_FALSE(t.page().binding_question().has_value());
+    t.click(kTake);
+    CHECK(t.german(0) == "Mein");  // it asks again
+}
+
+TEST_CASE("editor, all texts: a click into a long text stays at its line (#2571)", "[ui][editor][texts]") {
+    Table t;
+    REQUIRE(t.work().begin_language("l", "de").fault.empty());
+    std::size_t row = 0;
+    while (!editor::limit_of(t.page().table().rows[row]).lines) {
+        ++row;
+    }
+    std::string words = "Zeile 0";
+    for (int n = 1; n < 40; ++n) {
+        words += std::format("\nZeile {}", n);
+    }
+    REQUIRE(t.work().type_translation("t", t.page().table().rows[row].key, "de", words).empty());
+    t.work().finish_typing();
+    const auto line = t.page().row_rect(row);
+    REQUIRE(line.has_value());
+    t.fields.click({line->x + 20, line->y + line->h / 2});
+    const render::Rect field = t.spot(kOtherText).rect;
+    t.fields.click({field.x + 4, field.y + 6});
+    t.fields.type("X");
+    CHECK(t.german(row).starts_with("XZeile 0\n"));
+    // By the keys it goes on at its end.
+    t.fields.key(Key::escape);
+    t.tab_to(kOtherText);
+    t.fields.type("Y");
+    CHECK(t.german(row).ends_with("Zeile 39Y"));
+}
+
 TEST_CASE("editor, all texts: F8 goes from gap to gap, and what is emptied is one again", "[ui][editor][texts]") {
     Table t;
     t.click(kBegin);
