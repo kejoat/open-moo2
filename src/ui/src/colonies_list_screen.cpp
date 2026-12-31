@@ -264,7 +264,11 @@ std::string ColoniesListTexts::item_name(const sim::ColoniesListRow& row) const 
         return tech && index < tech->size() ? (*tech)[index] : std::string{};
     }
     if (q <= -50) {
-        return row.refit ? std::format("{} {}", e_string(kRefitWord), row.item_label) : row.item_label;
+        return row.refit ? std::format("{} {}", e_string(kRefitWord), row.item_label)
+                         : queued.of_record(row.ship_kind, row.item_label);
+    }
+    if (const std::string_view own = queued.of_item(row.item); !own.empty()) {
+        return std::string{own};
     }
     const std::size_t special = special_item_string(q);
     return special != 0 ? e_string(special) : std::string{};
@@ -503,6 +507,7 @@ Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list
     } else {
         fail(e.error());
     }
+    art->texts.queued = assets.queued_ship_names();
     if (auto tech = assets.shown_tech_names()) {
         art->texts.tech = *tech;
     } else {

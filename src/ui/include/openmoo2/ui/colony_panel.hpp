@@ -84,7 +84,8 @@ struct ColonyPanelTexts {
     std::shared_ptr<const formats::StringTable> e{};
     std::shared_ptr<const formats::StringTable> h{};
     std::shared_ptr<const std::vector<std::string>> tech{};
-    unsigned language = 0;  // Assets::language()
+    unsigned language = 0;             // Assets::language()
+    Assets::QueuedShipNames queued{};  // what a mod calls the support ships in the queue
     [[nodiscard]] std::string e_string(std::size_t number) const;
     [[nodiscard]] std::string building_name(std::uint8_t id) const;  // the building's own name
     [[nodiscard]] std::string cell_name(std::uint8_t id) const;      // houses and ruins share one name each

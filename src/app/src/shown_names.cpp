@@ -146,7 +146,7 @@ std::shared_ptr<const ui::RaceSelectArt> shown_race_buttons(Session& session,
         ui::RaceWords words;
         for (const auto& [race, name] : session.assets->own_names().races) {
             if (race < words.buttons.size()) {
-                words.buttons.at(race) = data_name(session, name);
+                words.buttons.at(race) = ui::race_button_name(data_name(session, name));
             }
         }
         return own_races(session) ? ui::with_race_words(std::move(art), words) : art;

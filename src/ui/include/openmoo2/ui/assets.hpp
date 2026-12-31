@@ -4,6 +4,7 @@
 // Pictures and palettes of the imported data for the screens, decoded once and kept (docs/design/ui-screens.md). A
 // screen's factory loads everything it draws through this, so drawing itself never fails.
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -147,6 +148,17 @@ public:
         std::string transport{};
     };
     [[nodiscard]] Expected<SupportShipNames, std::string> support_ship_names();
+    // What a mod calls these ships while they are still to be built (#2769). The records keep the names above, and so
+    // does the finished ship.
+    struct QueuedShipNames {
+        SupportShipNames own{};   // empty where no mod names the ship
+        SupportShipNames data{};  // support_ship_names()
+        // The own name of a queue item (sim::kQueueColonyShip ...); empty = no such ship, or no name for it.
+        [[nodiscard]] std::string_view of_item(std::int16_t code) const noexcept;
+        // The text for a ship record in a queue: `kind` is its byte +0x11, `stored` its name. A number stays.
+        [[nodiscard]] std::string of_record(std::uint8_t kind, std::string_view stored) const;
+    };
+    [[nodiscard]] QueuedShipNames queued_ship_names();
     // The short descriptions of the ship special systems by special id (TECHDESC.LBX entry 1 or the archive of the
     // installed language) and of the weapons by weapon id (entry 3; the notes of the design screen's weapon list).
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> special_descriptions();

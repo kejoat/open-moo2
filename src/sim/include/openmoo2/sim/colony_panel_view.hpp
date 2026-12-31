@@ -43,6 +43,7 @@ struct QueueHead {
     bool refit = false;             // a ship being refitted (mode 4)
     std::uint8_t ship_picture = 0;  // ship items: design picture byte (+0x5C)
     std::uint8_t ship_colour = 0;   // ship items: the picture number of its builder's colour (8 = no empire)
+    std::uint8_t ship_kind = 0;     // of a ship under construction: 1 colony ship, 2 transport, 4 outpost ship
 };
 
 // The data of the colony panel.

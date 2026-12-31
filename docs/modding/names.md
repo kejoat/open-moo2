@@ -60,7 +60,16 @@ behind (all rules, also for hints in a circle: [`package.md`](package.md), "Orde
 
 ## Where a name stands
 
-In all windows, and in the texts and help pages of the game that hold the old one as a whole word. Four things stay:
+In all windows, and in the texts and help pages of the game that hold the old name as a whole word.
+Names written in lower case in a sentence stay as they are when the name in the list has capital letters.
+
+The plural on a race's help page also gets the new name. You can search for it in the encyclopedia.
+On the race choice a long name gets narrower letters, then `...` if it still does not fit.
+A sign that the letters of the buttons do not have is left out there.
+Colony ships, outpost ships and transports have the new name of their technology wherever they are still to be built: on the build screen, in the colony and in the list of colonies.
+A finished ship keeps the name the game gives it.
+
+Four things stay:
 
 - **Words that could mean two things.** When the game calls two things the same and only one of them has a new name, its texts keep the old one, for nobody can say which is meant.
   That happens with a building whose technology you have not renamed. The technologies 204 to 211 are called by plain words, which stay in every text; their own names stand in lists only.

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/font_letters.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -142,6 +143,20 @@ bool can_write(const std::string& text) {
 
 }  // namespace
 
+std::string race_button_name(std::string_view utf8) {
+    std::string out;
+    while (!utf8.empty()) {
+        const std::string_view sign = utf8.substr(0, utf8_sign(utf8));
+        if (can_letter(sign)) {
+            out += sign;
+        } else if (sign == "\"") {
+            out += '\'';
+        }
+        utf8.remove_prefix(sign.size());
+    }
+    return out.find_first_not_of(' ') == std::string::npos ? "?" : out;
+}
+
 Expected<RaceWords, std::string> german_race_words(Assets& assets) {
     const auto strings = assets.e_strings();
     if (!strings) {
@@ -149,8 +164,8 @@ Expected<RaceWords, std::string> german_race_words(Assets& assets) {
     }
     RaceWords out;
     for (std::size_t r = 0; r + 1 < kRaceButtons; ++r) {
-        if (const auto name = (*strings)->at(kFirstRaceName + r)) {
-            out.buttons[r] = render::font_text_to_utf8(*name, DataLanguage::german);
+        if (const auto name = (*strings)->at(kFirstRaceName + r); name && !name->empty()) {
+            out.buttons[r] = race_button_name(render::font_text_to_utf8(*name, DataLanguage::german));
         }
     }
     out.buttons.back() = "Eigenes";
@@ -364,9 +379,17 @@ std::shared_ptr<const RaceSelectArt> with_race_words(std::shared_ptr<const RaceS
         if (!can_write(text)) {
             return;
         }
-        const LetterWord word = letter_word(text, name_letters(softness), race_name_tier(text, softness));
+        const LetterStyle style = name_letters(softness);
+        LetterWord word = letter_word(text, style, race_name_tier(text, softness));
         if (word.size.w > kMetalWidth) {
-            return;
+            std::string prefix = text;
+            do {
+                drop_last_character(prefix);
+                while (prefix.ends_with(' ')) {  // no gap before the dots
+                    prefix.pop_back();
+                }
+                word = letter_word(prefix + "...", style, kLetterTiers - 1);
+            } while (word.size.w > kMetalWidth && !prefix.empty());
         }
         const render::Point at{kWordMiddle[place / kColumn] - word.size.w / 2, kWordTop};
         const LetterWord heavier = heavier_word(word, softened(0, 100, softness));

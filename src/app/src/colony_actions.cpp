@@ -454,7 +454,9 @@ ui::Transition entry_notice(const VisitPtr& visit, bool recalculated) {
             line = v.text(kELiberated, {std::string_view{planet}});
             break;
         default: {
-            const std::string item = texts.item_name(save::queue_item(*v.session.save, v.colony, code));
+            sim::QueueHead done = save::queue_item(*v.session.save, v.colony, code);
+            done.ship_kind = 0;  // a finished ship is called what its record says, also with the names of a mod
+            const std::string item = texts.item_name(done);
             line = v.text(kEItemDone, {std::string_view{planet}, std::string_view{item}});
             break;
         }

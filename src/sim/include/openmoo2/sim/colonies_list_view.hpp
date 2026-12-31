@@ -49,6 +49,7 @@ struct ColoniesListRow {
     std::int16_t item = kNoQueueItem;
     std::string item_label{};         // the name of a ship or design item (from the save), else empty
     bool refit = false;               // the item is a ship that is being refitted
+    std::uint8_t ship_kind = 0;       // as in QueueHead
     std::int16_t item_sort_type = 0;  // sort key of the item kind (the producing sort)
     bool autobuild = false;           // colony byte +0x129
     std::int16_t turns = kNoTurns;    // turns until the item is done; kNoTurns = not shown

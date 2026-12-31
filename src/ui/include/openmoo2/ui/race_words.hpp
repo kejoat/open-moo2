@@ -3,8 +3,7 @@
 #pragma once
 // German words on the race choice (#1439, Remake). The original's buttons and its two titles are painted, in English in
 // every edition. With German data the word is wiped off each button at run time and the people's German name written on
-// the metal in our own lettering (lettering.hpp). Nothing of the pictures is stored here; Classic and the other
-// languages keep them as they are.
+// the metal in our own lettering (lettering.hpp). A mod can name the races in any language. Classic keeps the pictures.
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -17,8 +16,8 @@
 
 namespace openmoo2::ui {
 
-// What is written, UTF-8. A word that is empty, has a letter without a drawing or is wider than the metal keeps
-// its painted picture.
+// UTF-8. Empty words and letters without a drawing keep the painted picture. A long name gets narrower letters,
+// then three dots if it still does not fit.
 struct RaceWords {
     std::array<std::string, kRaceButtons> buttons{};  // the peoples, then the race of one's own
     std::string last_race{};                          // the button for the custom race used last
@@ -29,6 +28,10 @@ struct RaceWords {
 // The German words: the peoples as the data's lists name them (with the natural names if they are on), the rest is
 // ours.
 [[nodiscard]] Expected<RaceWords, std::string> german_race_words(Assets& assets);
+
+// A race's name as the buttons can show it: a double quote becomes a single one, other signs without a drawing are left
+// out, and of a name of such signs alone stays a question mark. So no renamed race keeps its painted old name (#2771).
+[[nodiscard]] std::string race_button_name(std::string_view utf8);
 
 // The letters of the buttons at a softness (kLetterSoftness); the hard ones are those from before #1682.
 [[nodiscard]] LetterStyle name_letters(std::int32_t softness = kLetterSoftness);

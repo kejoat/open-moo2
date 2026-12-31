@@ -242,6 +242,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         const sim::QueueHead head = queue_head(save, economy, static_cast<std::uint16_t>(slot), options);
         row.item_label = head.label;
         row.refit = head.refit;
+        row.ship_kind = head.ship_kind;
         row.turns = head.turns;
         row.long_turns = options.long_turns;
         row.bought = head.bought;

@@ -377,6 +377,7 @@ each of six languages, not from the technology names. English and Italian have t
 The outpost ship differs: in German it is the first half of the long word (technology name 192 up to its soft hyphen), in Spanish H string 353. The French word stands nowhere in the data (it is
 misspelt by one letter there); OpenMOO2 takes H string 311, which is spelt right. `ui::Assets::support_ship_names`. A routine for a change of the language (0x56484) gives every support ship the
 plain word of the new language, without its number; loading a save changes no name.
+In the Remake a mod can name these three ships while they are still to be built ([`../design/mods.md`](../design/mods.md)). The record and the finished ship keep the names above.
 
 **Release:** deleting a ship item (queue slot click twice, or a repeat marker's item) sets mode 5 and destination
 0xFFFF when the ship is not part of the colony's committed queue; for a ship that is in it (and dropped), the commit
