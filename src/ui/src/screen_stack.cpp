@@ -374,7 +374,9 @@ void ScreenStack::handle(const InputEvent& event) {
     const bool explains = mark_explains(event) && !screens_.back()->takes_text() &&
                           (!fields_now().places.empty() || screens_.back()->lit_point());
     const Screen& top = *screens_.back();
-    if (explains && (holding_ || slide_ || !mark_allowed_)) {
+    const bool held = holding_ || slide_;
+    if ((explains && !mark_allowed_) ||
+        (mark_explains(event) && held && !top.takes_lines() && !top.stops_at_any_press())) {
         return;  // the mark explains nothing now, and the window would take the press for Enter (#2687)
     }
     if (mark_explains(event) && !explains && !top.takes_lines() && !top.stops_at_any_press() &&

@@ -711,6 +711,22 @@ TEST_CASE("home star prompt: ACCEPT is lit while it is held, and let go beside i
     CHECK(taken == 1);
 }
 
+TEST_CASE("home star prompt: Shift + Enter takes no name while the mouse holds ACCEPT (#2687)", "[ui][newgame]") {
+    int taken = 0;
+    openmoo2::test::KeyWalk walk(
+        std::make_unique<ui::HomeStarPromptScreen>(prompt_art(), "Ab", [&](const std::string&) {
+            ++taken;
+            return ui::Transition::pop();
+        }));
+    const render::Point accept{ui::kHomePromptAcceptAt.x + 20, ui::kHomePromptAcceptAt.y + 10};
+    walk.stack.handle(click_down(accept));
+    walk.wait(ui::kMarkRestTicks);
+    walk.explain();
+    CHECK(taken == 0);
+    walk.stack.handle(click_up(accept));
+    CHECK(taken == 1);
+}
+
 TEST_CASE("home star prompt: an empty name and Escape close it without renaming (issue #181)", "[ui][newgame]") {
     auto art = std::make_shared<ui::HomePromptArt>();
     auto fonts = std::make_shared<render::FontSet>();
