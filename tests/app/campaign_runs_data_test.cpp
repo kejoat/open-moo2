@@ -1083,7 +1083,8 @@ TEST_CASE("campaign runs: the names of a map outlive a restart at every station 
     const auto names = [](StoryProgram& p) {
         for (int n = 0; n < 20; ++n) {
             const auto* choice = dynamic_cast<const ui::ChoiceBoxScreen*>(p.stack.top());
-            std::string text = choice != nullptr ? choice->words().text : p.box();
+            // In plain words: the fonts of some languages have letters at the codes of these signs (#2849).
+            std::string text = app::data_name(p.session, choice != nullptr ? choice->words().text : p.box());
             if (const std::size_t from = text.find('<'); from != std::string::npos) {
                 std::ranges::replace(text, '\n', ' ');
                 return text.substr(from, text.find('>') - from);
@@ -1100,7 +1101,8 @@ TEST_CASE("campaign runs: the names of a map outlive a restart at every station 
             std::vector<std::string>& told = stops ? parted : whole;
             const auto tell = [&] {
                 told.push_back(names(*p));
-                if (stops) {  // ends hard here, and another one goes on
+                REQUIRE(told.back() != "no names were told");  // else it has read past the end of the campaign
+                if (stops) {                                   // ends hard here, and another one goes on
                     p = std::make_unique<StoryProgram>(dir, folder.saves(), language);
                     p->go_on();
                     CHECK(names(*p) == told.back());
