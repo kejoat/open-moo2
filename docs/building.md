@@ -168,7 +168,9 @@ of changes that brings a new program to `main`, and N is the number of that batc
 `project(VERSION)` in `CMakeLists.txt`; changes of documents or the website alone do not. The Remake shows it at the lower right of the main menu, where Classic
 keeps the original's "Version 1.31". The number of the build (above) tells two programs of one version apart.
 
-A higher version only says "newer": saves and recordings of older versions still load. A mod or campaign that names a version (`needs_game`) needs that one or
+A higher version only says "newer": saves of older versions still load. A recording of an older version can be watched when it names the way its
+turns were calculated and has the same rule tables; one without that number (from before 2026-12-25) only with the version that made it
+([`design/replay.md`](design/replay.md)). A mod or campaign that names a version (`needs_game`) needs that one or
 a later one, so a package made for 1.0.0 is still refused before 1.0.
 
 ## Release packages
