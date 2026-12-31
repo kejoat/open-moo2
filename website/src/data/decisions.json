@@ -2,21 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q162",
-			"when": "now",
-			"issue": 2583,
-			"title": "Two repairs of the computer players' secret attacks: on in new games?",
-			"asked": "2026-12-31",
-			"about": "Computer players on the three harder levels plan attacks in secret, and the original makes two mistakes with that. (1) Revenge is forgotten: if you anger a computer player again and again, for example with spies, it plans an attack on one of your planets, but mostly it has forgotten the plan one turn later. Our repair gives it 20 turns to send a fleet. (2) War over a planet you no longer have: if you lose the planet while the fleet is under way, war is still declared on you. Our repair drops the plan. Measured with 1000 games of a person whose spies sabotage everybody, the strongest case: with (1) you lose 0.9 percent more colonies and are beaten 781 instead of 780 times; with (2) 0.1 percent fewer colonies, beaten 780 times as before; with both 0.8 percent more colonies, beaten 781 times. In 600 more games the computer empires get no stronger (at most 0.3 percent fewer people). So neither shifts the game by more than your limit of 1 to 2 percent, and who provokes nobody notices nothing of the first. The first measurement had counting faults; these numbers replace it. Classic stays as the original in every case.",
-			"options": [
-				{ "key": "A", "name": "Both on in new Remake games", "means": "The computer players do what was meant, and the game stays as hard as it is. Games already begun keep their rules." },
-				{ "key": "B", "name": "Only the second on", "means": "No war over a planet you lost. Provoking stays as harmless as in the original." },
-				{ "key": "C", "name": "Both off", "means": "As it is built now. Everybody can switch them on in the rules." }
-			],
-			"recommend": "A",
-			"why": "Both correct a plain mistake of the original, and the measurement shows that the game does not get harder by it."
-		},
-		{
 			"id": "Q161",
 			"when": "now",
 			"issue": 2626,
@@ -100,6 +85,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S203", "issue": 2583, "date": "2026-12-31", "title": "Computer players keep their plans of revenge, and they declare no war over a planet you lost", "decision": "Both repairs are on in new games of the Remake.", "effect": "If you anger a computer player again and again, it really sends a fleet within 20 turns. A planned war is dropped when the planet has changed hands. Games already begun keep their rules, and Classic stays as the original." },
 		{ "id": "S202", "issue": 2633, "date": "2026-12-30", "title": "A battle fought by hand gets a line in the message log, too", "decision": "Yes, the same line as for a battle that is worked out at once.", "effect": "Remake only, one line for each person who took part (#2633)." },
 		{ "id": "S201", "issue": 2525, "date": "2026-12-30", "title": "A leader stays on the ship when both come along into the next map; the author decides what comes", "decision": "Yes: a leader who serves on a ship that comes along stays on it. The author of a campaign can set what may be taken into the next map. The author also has to see to it that what comes along and what is to be had on the maps before fit together, for example that a leader who is met for the first time on the second map does not turn up by chance on the first.", "effect": "Built with the ships that come along (#2525), after batch 164. So that an author can keep a leader out of a map until the story brings them, the campaign format gets a lock for leaders and an event that gives one." },
 		{ "id": "S200", "issue": 2506, "date": "2026-12-30", "title": "While a turn is calculated: a subtle line under GAME", "decision": "The line stands at the top, centred under GAME.", "effect": "Remake only: the box goes away, the pointer becomes the clock, and the line appears when a turn takes longer than half a second." },
