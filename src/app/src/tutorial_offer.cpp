@@ -65,6 +65,9 @@ bool TutorialOffer::key(const ui::InputEvent& event) {
     if (event.type != ui::InputEvent::Type::key_down || !layer_.shown()) {
         return false;
     }
+    if (ui::mark_explains(event)) {
+        return true;  // Shift + Enter explains, it says neither yes nor no (#2688)
+    }
     if (event.key == ui::Key::enter || event.key == ui::Key::escape) {
         if (stands_ < kReadTicks || layer_.too_soon()) {
             OPENMOO2_LOG_DEBUG("app", "tutorial: a key {} ticks after the question came does not answer it", stands_);

@@ -200,6 +200,12 @@ TEST_CASE("tutorial: no key answers the question of the first start before it ca
         }
         CHECK(answer == std::nullopt);
         go(app::TutorialOffer::kReadTicks);
+        ui::InputEvent explain = key;
+        explain.key = ui::Key::enter;
+        explain.shift = true;
+        CHECK(offer.key(explain));  // the key that explains is no answer (#2688)
+        CHECK(answer == std::nullopt);
+        CHECK(offer.layer().shown());
         CHECK(offer.key(key));
         CHECK(answer == (pressed == ui::Key::enter));
     }
