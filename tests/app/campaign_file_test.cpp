@@ -33,6 +33,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/titled_box.hpp"
 #include "story_program.hpp"
 
 using namespace openmoo2;
@@ -193,6 +194,22 @@ TEST_CASE("campaign drop: no silent overwrite, also when the folder changes duri
     REQUIRE(again.install(false).empty());
     CHECK(fs::file_size(occupied) == 7);
     CHECK(app::campaigns_in(folder).size() == 3);
+}
+
+TEST_CASE("campaign drop: COPY makes the folder with those above it (#2830)", "[app][campaign]") {
+    const auto root = test::unique_root("campaign-drop-folders");
+    const auto file = root / "new.omcampaign";
+    const auto folder = root / "never" / "made" / "campaigns";
+    (void)pack(file, test::small_files());
+    app::Options options;
+    options.campaign_dir = content::to_utf8(folder);
+    app::Session session;
+    session.program_mode = save::SidecarMode::modern;
+    const auto drop = app::review_campaign_drop(options, session, file);
+    REQUIRE(drop.install);
+    CHECK_FALSE(fs::exists(root / "never"));  // only looked at so far
+    CHECK(drop.install(false).empty());
+    CHECK(app::campaigns_in(folder).size() == 1);
 }
 
 TEST_CASE("campaign drop: REPLACE takes away only the file that was shown (#2526)", "[app][campaign]") {
@@ -414,6 +431,16 @@ TEST_CASE("campaign drop: a file waits for a network game, a battle, a question 
     REQUIRE(taken());
     CHECK(words().find("had to wait") == std::string::npos);
 
+    // Dropped on the import page of the first start, before this stack was there (#2829).
+    dropped.add_early(content::to_utf8(root / "picture.png"));
+    CHECK_FALSE(dropped.waiting());
+    dropped.add_early(content::to_utf8(file));
+    REQUIRE(taken());
+    CHECK(words().find("had to wait") != std::string::npos);
+    dropped.add(content::to_utf8(file));  // the next one did not wait
+    REQUIRE(taken());
+    CHECK(words().find("had to wait") == std::string::npos);
+
     const auto waits_until = [&](std::string_view what, const auto& over) {
         CAPTURE(what);
         dropped.add(content::to_utf8(file));
@@ -449,6 +476,64 @@ TEST_CASE("campaign drop: a file waits for a network game, a battle, a question 
     CHECK(both.find("had to wait") == std::string::npos);
 }
 
+// A question that is answered closes; without the list below nothing else would show that it worked.
+TEST_CASE("campaign drop: one line says that COPY and REPLACE worked, the list shows it itself (#2837)",
+          "[app][campaign]") {
+    const auto root = test::unique_root("campaign-drop-told");
+    app::Options options;
+    options.data_dir = content::to_utf8(data_with_box("openmoo2-drop-told"));
+    for (const auto language : {Language::english, Language::german}) {
+        const bool de = language == Language::german;
+        CAPTURE(de);
+        const auto file = root / (de ? "de.omcampaign" : "en.omcampaign");
+        options.campaign_dir = content::to_utf8(root / (de ? "de" : "en"));
+        app::Session session;
+        session.language = language;
+        session.program_mode = session.game_mode = save::SidecarMode::modern;
+        session.files = std::make_unique<content::DataFiles>(content::from_utf8(options.data_dir));
+        app::open_assets(session);
+        REQUIRE(session.assets);
+        session.language = language;  // the made-up data had set its own
+        ui::ScreenStack stack;
+        stack.set_fade_speed(0);
+        // Drops the file over this screen and takes the answer with this number; the words of the box behind it.
+        const auto told_over = [&](const std::string& below, char answer) -> std::string {
+            stack.reset(std::make_unique<Stand>(below));
+            app::DroppedFiles dropped;
+            dropped.add(content::to_utf8(file));
+            dropped.take_up(options, session, stack);
+            REQUIRE(stack.top()->name() == "choice-box");
+            for (int n = 0; n < 40; ++n) {
+                stack.tick();
+            }
+            ui::InputEvent press;
+            press.type = ui::InputEvent::Type::key_down;
+            press.key = ui::Key::character;
+            press.character = answer;
+            stack.handle(press);
+            for (int n = 0; n < 20 && stack.top()->name() == "choice-box"; ++n) {
+                stack.tick();
+            }
+            const auto* box = dynamic_cast<const ui::TitledBoxScreen*>(stack.top());
+            std::string said = box != nullptr ? box->text() : std::string{stack.top()->name()};
+            std::ranges::replace(said, '\n', ' ');  // the lines of the box
+            return said;
+        };
+        (void)pack(file, test::small_files());
+        const std::string copied = told_over("main-menu", '1');
+        CAPTURE(copied);
+        CHECK(copied.find(de ? "wurde kopiert" : "was copied") != std::string::npos);
+        (void)pack(file, test::small_files(test::with(test::small_campaign(), "1.0.0", "1.0.1")));
+        CHECK(told_over("main-menu", '3') == "main-menu");  // CANCEL
+        const std::string replaced = told_over("galaxy-map", '2');
+        CAPTURE(replaced);
+        CHECK(replaced.find(de ? "neue ersetzt" : "was replaced") != std::string::npos);
+        (void)pack(file, test::small_files(test::with(test::small_campaign(), "1.0.0", "1.0.2")));
+        CHECK(told_over("campaign-list", '1') == "campaign-list");
+        CHECK(app::campaigns_in(app::campaign_folder(options)).size() == 2);
+    }
+}
+
 TEST_CASE("campaign drop: no copy of a bad archive, a bad campaign, a zip or a link (#2526)", "[app][campaign]") {
     const auto root = test::unique_root("campaign-drop-bad");
     const auto folder = root / "campaigns";
@@ -464,12 +549,39 @@ TEST_CASE("campaign drop: no copy of a bad archive, a bad campaign, a zip or a l
         return drop.text;
     };
     fs::create_directories(root);
+    // Plain words, whole: names of files, numbers of bytes and what is wrong with an archive are for the log (#2836).
+    const auto plain = [&](std::string_view en, std::string_view de) {
+        for (const auto language : {Language::english, Language::german}) {
+            session.language = language;
+            const std::string said = refused(file);
+            INFO(said);
+            CHECK(said.find(language == Language::german ? de : en) != std::string::npos);
+            CHECK(said.ends_with("."));
+            for (const std::string_view word : {"zip", "archive", "Archiv", "byte", "Byte", "json", "..."}) {
+                CHECK(said.find(word) == std::string::npos);
+            }
+        }
+        session.language = Language::english;
+    };
     std::ofstream(file) << "not a campaign";
-    CHECK(refused(file).find("archive") != std::string::npos);
+    plain("This file is damaged", "Diese Datei ist beschädigt");
+    (void)pack(file, test::small_files());
+    fs::resize_file(file, fs::file_size(file) / 2);  // half of a download
+    plain("This file is damaged", "Diese Datei ist beschädigt");
+    {
+        auto files = test::small_files();
+        std::erase_if(files.files, [](const auto& f) { return f.first == "campaign.json"; });
+        (void)pack(file, files);
+        plain("no campaign", "keine Kampagne");
+    }
     fs::resize_file(file, package::kMostPackageBytes + 1);
     CHECK(refused(file).find(std::to_string(package::kMostPackageBytes)) != std::string::npos);
     (void)pack(file, test::small_files(test::with(test::small_campaign(), "test.small", "../outside")));
-    CHECK(refused(file).find("id") != std::string::npos);
+    plain("This campaign has mistakes in it", "In dieser Kampagne stecken Fehler");
+    // Made for a newer version, and it says so.
+    (void)pack(file, test::small_files(
+                         test::with(test::small_campaign(), R"("format_version": "1.)", R"("format_version": "9.)")));
+    CHECK(refused(file).find("mistakes") == std::string::npos);
     CHECK(refused(root / "file.ZIP").find(".omcampaign") != std::string::npos);
     session.language = Language::german;
     CHECK(refused(root / "file.zip").find("Endung") != std::string::npos);
@@ -515,7 +627,9 @@ TEST_CASE("campaign drop: zip hint, cancel, add to the list and replace during p
     REQUIRE(before->rows().size() == 1);
     CHECK_FALSE(before->rows().front().playable);
     CHECK(before->rows().front().summary == app::review_campaign_drop(p.options, p.session, zip).text);
-    const auto drop = [&](const fs::path& path) { p.stack.request(app::drop_campaign(p.options, p.session, path)); };
+    const auto drop = [&](const fs::path& path) {
+        p.stack.request(app::drop_campaign(p.options, p.session, path, {}, p.top() == "campaign-list"));
+    };
     drop(zip);
     CHECK(p.box().find(".omcampaign") != std::string::npos);
     for (int n = 0; n < 3 && p.top() == "titled-box"; ++n) {
@@ -550,6 +664,8 @@ TEST_CASE("campaign drop: zip hint, cancel, add to the list and replace during p
     CHECK(question->options()[0].text == "KEEP BOTH");
     CHECK(question->options()[1].text == "REPLACE");
     p.choose(1);
+    CHECK(p.box().find("was replaced") != std::string::npos);
+    p.read();
     REQUIRE(p.top() == "galaxy-map");
     CHECK(p.session.campaign == playing);
     CHECK(playing->run.file_sha256 == first);

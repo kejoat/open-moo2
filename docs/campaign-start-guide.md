@@ -504,7 +504,7 @@ openmoo2-tool campaign pack my-campaign my-campaign.omcampaign
 ```
 
 makes **one file** of the folder. Drop it on the Remake window. The program checks it and shows the name, author,
-version, description, languages and check number. If you agree, it puts a copy in `campaigns` beside the saves.
+version, description, languages and check number. If you agree, it puts a copy in `campaigns` beside the saves and says so.
 You can also put it there by hand. If the file still ends in `.zip`, change that ending to `.omcampaign` without unpacking it.
 
 The same check number means you already have the file. For another file with the same id, choose **Replace** or

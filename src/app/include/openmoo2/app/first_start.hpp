@@ -14,6 +14,8 @@
 
 namespace openmoo2::app {
 
+class DroppedFiles;  // campaign_drop.hpp of the sources
+
 // How the first start ended.
 enum class FirstStart : std::uint8_t {
     not_needed,  // nothing to do, the program goes on
@@ -37,8 +39,9 @@ enum class FirstStart : std::uint8_t {
 // Opens the import screen if it is wanted (or requested with --import-screen), runs it with its own window and returns
 // what happened. Needs the language the player works in. With `access` (Modern), the last page offers the
 // accessibility switches and writes the choice there. `texts` = the language chosen for the game's texts; the last page
-// lets the player choose another one, also in Classic (#1565).
+// lets the player choose another one, also in Classic (#1565). `dropped` takes the campaigns that are dropped on the
+// window meanwhile, for the question in the game (#2829); null in Classic, which takes none.
 [[nodiscard]] FirstStart run_first_start(const Options& options, Language language, AccessSettings* access = nullptr,
-                                         DataLanguage* texts = nullptr);
+                                         DataLanguage* texts = nullptr, DroppedFiles* dropped = nullptr);
 
 }  // namespace openmoo2::app

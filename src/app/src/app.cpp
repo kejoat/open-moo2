@@ -5896,6 +5896,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
     };
     const LastErrands last_errands;
+    DroppedFiles dropped;  // also what was dropped on the import page of the first start (#2829)
     // First start (#292): without game data the import screen comes first (never in headless or scripted runs).
     // Without data folder: the import screen; the access settings chosen there are saved at once.
     {
@@ -5906,7 +5907,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // The command line decides for this run only; what the import screen is told goes into the file.
         options.data_language = options.data_language.value_or(comfort.data_language);
         DataLanguage texts = *options.data_language;
-        const FirstStart started = run_first_start(options, language, classic_mode ? nullptr : &stored.access, &texts);
+        const FirstStart started = run_first_start(options, language, classic_mode ? nullptr : &stored.access, &texts,
+                                                   classic_mode ? nullptr : &dropped);
         const bool other_texts = texts != *options.data_language;
         if (other_texts) {
             options.data_language = stored.data_language = texts;
@@ -7120,8 +7122,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const bool saves_on_close =
         !options.headless && !(run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty());
     std::vector<platform::Event> kept_events;  // Classic: pressed while a turn was worked out, for the next round
-    DroppedFiles dropped;
-    bool close_asked = false;  // the X was clicked; waits for the end of a fade
+    bool close_asked = false;                  // the X was clicked; waits for the end of a fade
     // What the program has to say of its start, each once.
     ProgramWords program_words;
     program_words.files = !classic_mode && !run_by_machine(options);
