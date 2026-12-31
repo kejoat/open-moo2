@@ -224,12 +224,21 @@ struct BringTechnologies {
 struct BringLeaders {
     std::optional<Number> choose{};  // so many; none = all who find a place
 };
+inline constexpr int kShipLimit = 2000;  // the largest fleet table
+struct BringShips {
+    Number choose = same_number(kShipLimit);
+    int max_hull = 5;
+    Number at_least{};
+    std::string reserve{}, group{};
+};
 struct Bring {
     std::optional<BringMoney> money{};
     std::optional<BringTechnologies> technologies{};
     std::optional<BringLeaders> leaders{};
+    std::optional<BringShips> ships{};
+    bool designs = false;
     std::uint32_t line = 0;
-    [[nodiscard]] bool nothing() const noexcept { return !money && !technologies && !leaders; }
+    [[nodiscard]] bool nothing() const noexcept { return !money && !technologies && !leaders && !ships && !designs; }
 };
 
 inline constexpr int kOthersAsChosen = -1;

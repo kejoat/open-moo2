@@ -709,7 +709,7 @@ private:
                 std::erase_if(places->items, [&](const JsonValue& p) { return text_in(p, "id") == id; });
             }
         }
-        for (const std::string& id : gone_from({"design"})) {
+        for (const std::string& id : gone_from({"design", "reserve"})) {
             if (JsonValue* designs = member_of(map, "designs")) {
                 std::erase_if(designs->items, [&](const JsonValue& d) {
                     return text_in(d, "id") == id && std::ranges::any_of(ready_ships(), [&](const ReadyShip& ship) {

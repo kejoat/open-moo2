@@ -16,6 +16,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../../src/editor/src/rule_parts.hpp"
 #include "../test_tmp.hpp"
 #include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/package.hpp"
@@ -186,6 +187,31 @@ TEST_CASE("rules: the schema limits leader choices and the fields of leader effe
     for (const auto* level : {"easy", "normal", "hard"}) {
         CHECK(same_json(member(member(limits[1], "properties"), level), limit));
     }
+}
+
+TEST_CASE("rules: the fleet group and ship fields are available to authors", "[editor][campaign][rules]") {
+    const auto map = json(R"({"bring":{"ships":{"group":"veterans"}}})");
+    CHECK(rule_parts::groups_of(map) == std::set<std::string>{"veterans"});
+    std::ifstream file(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format/campaign.schema.json");
+    const JsonValue schema = json(std::string{std::istreambuf_iterator<char>{file}, {}});
+    const auto* defs = schema.find("$defs");
+    REQUIRE(defs);
+    REQUIRE(defs->find("fleetSize"));
+    const auto& limits = defs->find("fleetSize")->find("oneOf")->items;
+    REQUIRE(limits.size() == 2);
+    CHECK(same_json(limits[0], json(R"({"type":"integer","minimum":0,"maximum":2000})")));
+    CHECK(same_json(*limits[1].find("additionalProperties"), limits[0]));
+    const auto* bring = defs->find("bring")->find("properties");
+    const auto* ships = bring->find("ships");
+    REQUIRE(ships->find("then"));
+    CHECK(same_json(*ships->find("then"), json(R"({"required":["reserve"]})")));
+    const auto* fields = ships->find("properties");
+    for (const auto* key : {"choose", "at_least", "reserve", "group"}) {
+        REQUIRE(fields->find(key));
+        CHECK(fields->find(key)->find("$ref")->string ==
+              (std::string_view{key} == "choose" || std::string_view{key} == "at_least" ? "#/$defs/fleetSize" : "#/$defs/id"));
+    }
+    CHECK(bring->find("designs")->find("type")->string == "boolean");
 }
 
 TEST_CASE("rules: every condition is taken by the game, with every field at its limits, and undone",
@@ -879,6 +905,19 @@ TEST_CASE("rules: a place that only an answer of a scene still names stays", "[e
     playable(work->document());
 }
 
+TEST_CASE("rules: removing an event keeps its ships' design if arrivals need it", "[editor][rules]") {
+    const auto base = new_work();
+    step(*base, [](const RuleEdit& e) { return e.add_event(EventCard::attack); });
+    const Path ships{std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{1}};
+    const auto id = part_at(*base, ships).find("design")->string;
+    const auto bring = json(R"({"ships":{"at_least":1,"reserve":")" + id + R"("}})");
+    const auto work = by_hand(*base, {insert_value(in_file(*base, {std::string{"bring"}}), bring)});
+    step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
+    const auto designs = part_at(*work, {std::string{"designs"}});
+    CHECK(std::ranges::any_of(designs.items, [&](const JsonValue& d) { return d.find("id")->string == id; }));
+    playable(work->document());
+}
+
 TEST_CASE("rules: a kind of ships that only an answer of a scene still names stays", "[editor][rules]") {
     const auto base = new_work();
     step(*base, [](const RuleEdit& e) { return e.add_event(EventCard::attack); });
@@ -922,6 +961,21 @@ TEST_CASE("rules: a way goes when the map no longer shows the scene that would g
     step(*asked, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{1}}); });  // the showing
     step(*asked, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
     CHECK(count_in(*asked, "links") == links - 1);
+}
+
+TEST_CASE("rules: changing a strong rival keeps the reserve design", "[editor][rules]") {
+    const auto base = new_work();
+    Plan to = base->plan();
+    to.rivals.front().strength = Strength::strong;
+    REQUIRE(base->change("strong", to).empty());
+    const auto work = by_hand(*base, {insert_value(in_file(*base, {std::string{"bring"}}),
+                                                 json(R"({"ships":{"at_least":1,"reserve":"settlers"}})"))});
+    to = work->plan();
+    to.rivals.front().strength = Strength::equal;
+    REQUIRE(work->change("equal", to).empty());
+    const JsonValue designs = part_at(*work, {std::string{"designs"}});
+    CHECK(std::ranges::any_of(designs.items, [](const JsonValue& d) { return d.find("id")->string == "settlers"; }));
+    playable(work->document());
 }
 
 TEST_CASE("rules: the guide keeps the place and the settlers that an answer of a scene names", "[editor][rules]") {

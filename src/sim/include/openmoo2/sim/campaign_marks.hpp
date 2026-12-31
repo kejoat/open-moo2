@@ -70,6 +70,18 @@ inline constexpr int kHiredMarks = kServiceMarks + kLeaderWords + 1, kGuardianAl
 inline constexpr std::uint32_t kGuardianGift = 2;
 // Reserved for the story on this map, for every empire (#2543).
 inline constexpr int kReservedMarks = kGuardianAlong + 1;
+// One flag and the old design while a campaign ship is in the yard.
+inline constexpr int kWatchRefits = kReservedMarks + kLeaderWords, kRefitWords = 25;
+inline constexpr int refit_mark(int slot) { return kWatchRefits + 1 + slot * kRefitWords; }
+inline void remember_refit(RecordTable& players, const RecordTable& ships, int slot) {
+    if (players.mark(kWatchRefits) == 0 || ships.u8(slot, 0x64) == 4) {
+        return;
+    }
+    for (int i = 0; i < kRefitWords; ++i) {
+        const auto word = ships.u32(slot, 4 * i);
+        players.set_mark(refit_mark(slot) + i, i == kRefitWords - 1 ? (word & 0xFFFFFFU) | 0x1000000U : word);
+    }
+}
 [[nodiscard]] inline bool leader_reserved(const RecordTable& players, int leader) noexcept {
     return leader >= 0 && leader < kLeaderWords * 32 &&
            (players.mark(kReservedMarks + leader / 32) >> (leader % 32) & 1U) != 0;

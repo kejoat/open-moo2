@@ -113,8 +113,10 @@ TEST_CASE("campaign bag: every mistake in \"bring\" is a sentence with its line 
              {R"({ "technologies": true })", "must stand in brackets", "muss in Klammern"},
              {R"({ "leaders": { "choose": 68 } })", "from 0 to 67", "von 0 bis 67"},
              {R"({ "leaders": { "max": 2 } })", "does not know \"max\"", "kennt \"max\" nicht"},
-             {R"({ "ships": { "choose": 4 } })", "cannot play that yet: \"ships\" of \"bring\"", "\"ships\""},
-             {R"({ "designs": true })", "cannot play that yet: \"designs\" of \"bring\"", "\"designs\""},
+             {R"({ "ships": { "choose": 2001 } })", "from 0 to 2000", "von 0 bis 2000"},
+             {R"({ "ships": { "max_hull": 6 } })", "from 0 to 5", "von 0 bis 5"},
+             {R"({ "ships": { "at_least": 1 } })", "reserve", "reserve"},
+             {R"({ "ships": { "choose": 0, "at_least": 1 } })", "choose", "choose"},
              {R"({ "race_picks": true })", "cannot play that yet: \"race_picks\" of \"bring\"", "\"race_picks\""},
              {R"({ "relations": true })", "cannot play that yet: \"relations\" of \"bring\"", "\"relations\""},
          }) {
@@ -130,6 +132,161 @@ TEST_CASE("campaign bag: every mistake in \"bring\" is a sentence with its line 
     // The same amount twice is no mistake, and one mistake about three levels is told once.
     CHECK(read_campaign(two_maps(R"({ "money": { "at_least": 10, "max": 10 } })")).campaign);
     CHECK(read_campaign(two_maps(R"({ "money": { "at_least": 5, "max": 1 } })")).problems.size() == 1);
+}
+
+TEST_CASE("campaign fleet: the reserve is a design on this map and arrivals form a group", "[campaign][bag]") {
+    const auto json = test::with(two_maps(R"({"ships":{"choose":{"easy":2000,"normal":3,"hard":1},
+        "at_least":1,"reserve":"escort","max_hull":1,"group":"veterans"},"designs":true})"),
+        R"("id": "second",)", R"("id": "second", "designs":[{"id":"escort","hull":1}],
+        "at_start":[{"do":"remove_group","group":"veterans"}],)");
+    const auto read = read_campaign(json);
+    INFO(sentences_of(read.problems));
+    REQUIRE(read.campaign);
+    const auto& map = read.campaign->station("second")->map;
+    REQUIRE(map.bring.ships);
+    CHECK(map.bring.designs);
+    CHECK(map.bring.ships->choose.at(Level::hard) == 1);
+    CHECK(map.bring.ships->choose.at(Level::easy) == 2000);
+    CHECK(ship_groups(map) == std::vector<std::string>{"veterans"});
+    const auto mission = make_mission(*read.campaign, map, Level::normal);
+    CHECK(mission.reserve_design == 0);
+    CHECK(mission.arrival_group == 0);
+    REQUIRE_FALSE(mission.at_start.empty());
+    CHECK(mission.at_start.front().index == mission.arrival_group);
+    CHECK_FALSE(read_campaign(test::with(json, R"("max_hull":1)", R"("max_hull":0)")).campaign);
+    CHECK_FALSE(read_campaign(test::with(json, R"("reserve":"escort")", R"("reserve":"lost")")).campaign);
+    CHECK_FALSE(read_campaign(test::with(json, R"("hard":1)", R"("hard":0)")).campaign);
+    CHECK_FALSE(read_campaign(two_maps(R"({"ships":{"cap":2}})")).campaign);
+    CHECK_FALSE(read_campaign(two_maps(R"({"designs":1})")).campaign);
+    const auto warning = read_campaign(two_maps(R"({"ships":{}})"));
+    REQUIRE(warning.campaign);
+    CHECK(std::ranges::count(warning.problems, Fault::no_reserve, &Problem::fault) == 1);
+}
+
+TEST_CASE("campaign fleet: the other way cannot tie an officer to a ship", "[campaign][bag][runs]") {
+    Campaign story;
+    Station fork{.id = "fork", .kind = StationKind::fork};
+    fork.fork.options = {{.id = "a", .to = "leaders"}, {.id = "b", .to = "ships"}};
+    story.stations = {fork, {.id = "leaders"}, {.id = "ships"}};
+    story.stations[1].map.bring.leaders.emplace();
+    story.stations[2].map.bring.ships.emplace();
+    Run run;
+    run.station = "fork";
+    run.bag.leaders = {{12, 340}};
+    run.bag.ships = {{.design = {.name = "Ship"}, .officer = 12}};
+    CHECK(fleet_ahead(story, "fork"));
+    CHECK_FALSE(fleet_ahead(story, "leaders"));
+    const Run left = after_fork(story, run, 0);
+    CHECK(left.bag.leaders == run.bag.leaders);
+    CHECK(left.bag.ships.front().officer == -1);
+    CHECK(after_fork(story, run, 1).bag == run.bag);
+}
+
+TEST_CASE("campaign fleet: a hundred maps each add a hundred survivors", "[campaign][bag][runs]") {
+    const auto package = package_of(two_maps(R"({"ships":{}})"));
+    Run run = start_run(*package, Level::normal, 7);
+    RunFile file{.ruler = "R", .files = pack_files(package->files)};
+    for (int map = 0; map < 100; ++map) {
+        for (int ship = 0; ship < 100; ++ship) {
+            run.bag.ships.push_back({.design = {.name = "Ship" + std::to_string(map * 100 + ship)},
+                                     .experience = ship, .captured = ship == 2, .refitting = ship == 3});
+        }
+        file.entrances.push_back({.run = run});
+    }
+    run.bag.ships.erase(run.bag.ships.begin() + 17);
+    file.entrances.push_back({.run = run});
+    const auto bytes = write_run_file(file);
+    CHECK(bytes.size() < kMaxRunFile);
+    const auto read = read_run_file(bytes);
+    REQUIRE(read);
+    REQUIRE(read->entrances.size() == file.entrances.size());
+    for (std::size_t i = 0; i < file.entrances.size(); ++i) {
+        CHECK(read->entrances[i].run.bag == file.entrances[i].run.bag);
+    }
+    const auto saved = run_lines(run);
+    const auto back = parse_run(saved);
+    REQUIRE(back);
+    CHECK(back->bag == run.bag);
+}
+
+TEST_CASE("campaign fleet: a run and a first-turn save keep ships, parts and decisions", "[campaign][bag][runs]") {
+    const auto package = package_of(two_maps(R"({"ships":{},"designs":true,"leaders":{}})"));
+    Run run = start_run(*package, Level::normal, 7);
+    run.bag.leaders = {{12, 340}};
+    sim::FleetShip ship{.design = {.name = "A %/B", .hull = 1, .picture = 8, .shield = 2, .computer = 1},
+                        .drive = 3, .armour = 1, .level = 4, .experience = 281, .officer = 12};
+    ship.design.weapons[1] = {.weapon = 2, .count = 3, .arc = 1, .mods = 2};
+    ship.design.specials[0] = 9;
+    run.bag.ships.push_back(ship);
+    run.bag.designs.push_back({.design = ship.design, .source = 4});
+    const RunFile file{.ruler = "R", .entrances = {{.run = run}}, .files = pack_files(package->files)};
+    const auto read = read_run_file(write_run_file(file));
+    REQUIRE(read);
+    CHECK(read->last().bag == run.bag);
+    CHECK(begin_again(*read, 0, 9).last().bag == run.bag);
+    Bag along = run.bag;
+    along.ships.front().source = 0;
+    along.ship_results = {sim::ShipPass::ready};
+    along.design_results = {sim::ShipPass::ready};
+    along.command_cost = 30;
+    along.missing = 2;
+    const auto lines = bag_lines(kAlongWord, along);
+    REQUIRE(parse_along(lines));
+    CHECK(*parse_along(lines) == along);
+    REQUIRE(parse_along(lines, &run.bag));
+    Bag changed = run.bag;
+    changed.ships.front().experience++;
+    CHECK_FALSE(parse_along(lines, &changed));
+    changed = run.bag;
+    changed.designs.clear();
+    CHECK_FALSE(parse_along(lines, &changed));
+    Bag forged = along;
+    forged.ships.front().source = 1;
+    CHECK_FALSE(parse_along(bag_lines(kAlongWord, forged), &run.bag));
+    forged = along;
+    forged.ship_results.front() = sim::ShipPass::left;
+    CHECK_FALSE(parse_along(bag_lines(kAlongWord, forged), &run.bag));
+    const auto old = package_of(two_maps(R"({"money":{}})"));
+    Run stranger = start_run(*old, Level::normal, 7);
+    stranger.bag = run.bag;
+    CHECK(has(check_run(*old, stranger), "no ships"));
+    stranger.bag.ships.clear();
+    CHECK(has(check_run(*old, stranger), "no designs"));
+    CHECK(pick_lines(run, along).back() == "ship 0");
+    along.ship_results.assign(5000, sim::ShipPass::space);
+    const auto many = parse_along(bag_lines(kAlongWord, along));
+    REQUIRE(many);
+    CHECK(many->ship_results == along.ship_results);
+}
+
+TEST_CASE("campaign fleet: strangers cannot put unchecked parts into a run or save", "[campaign][bag]") {
+    Bag twins;
+    CHECK_FALSE(read_bag_line("bag twin 0 1 4", twins));
+    REQUIRE(read_bag_line("bag ship -1 0 1 1 0 0 -1 0:0:0:0///A", twins));
+    CHECK_FALSE(read_bag_line("bag twin 1 0 0", twins));
+    CHECK_FALSE(read_bag_line("bag twin 0 6 0", twins));
+    CHECK_FALSE(read_bag_line("bag twin 0 0 32768", twins));
+    CHECK_FALSE(read_bag_line("bag twin 0 0 5 Bad%00", twins));
+    CHECK_FALSE(read_bag_line("bag ship -1 0 1 1 0 0 -1 extra 1 0:0:0:0///A", twins));
+    for (const auto* bad : {"ship -1 3 0 0 0 0 -1 0:0:0:0///A", "ship -1 0 7 0 0 0 -1 0:0:0:0///A",
+                            "ship -1 0 1 7 0 0 -1 0:0:0:0///A", "ship -1 0 1 1 6 0 -1 0:0:0:0///A",
+                            "ship -1 0 1 1 0 32768 -1 0:0:0:0///A", "ship -1 0 1 1 0 0 67 0:0:0:0///A",
+                            "ship -1 0 1 1 0 0 12 0:0:0:0///A", "design 5 0 1 1 0 0 -1 0:0:0:0///A",
+                            "design 1 2 1 1 0 0 -1 0:0:0:0///A"}) {
+        CAPTURE(bad);
+        Bag bag;
+        CHECK_FALSE(read_bag_line(std::string{"bag "} + bad, bag));
+        CHECK_FALSE(parse_along(std::vector<std::string>{std::string{"along "} + bad}));
+    }
+    for (const auto* bad : {"6:0:0:0///A", "0:8:0:0///A", "0:0:6:0///A", "0:0:0:6///A", "0:0:0:0///A%00",
+                            "0:0:0:0//39/A", "0:0:0:0//1,1/A", "0:0:0:0/40,1,1,0,0//A",
+                            "0:0:0:0/1,100,1,0,0//A", "0:0:0:0/1,1,3,0,0//A", "0:0:0:0/1,1,1,32768,0//A",
+                            "0:0:0:0/1,1,1,0,21//A", "0:0:0:0/0,1,1,0,0//A", "0:0:0:0///0123456789abcdef"}) {
+        CAPTURE(bad);
+        Bag bag;
+        CHECK_FALSE(read_bag_line(std::string{"bag ship -1 0 1 1 0 0 -1 "} + bad, bag));
+        CHECK_FALSE(read_bag_line(std::string{"along design 0 0 1 1 0 0 -1 "} + bad, bag));
+    }
 }
 
 TEST_CASE("campaign: reserve leaders for the story, with hints on the ways to them (#2543)", "[campaign][bag]") {

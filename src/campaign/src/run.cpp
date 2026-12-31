@@ -25,7 +25,7 @@ constexpr std::array<std::string_view, 4> kMedals{"none", "bronze", "silver", "g
 constexpr std::array<std::string_view, 3> kGoalStates{"open", "reached", "failed"};
 constexpr std::array<std::string_view, 3> kPlayOn{"none", "offered", "chosen"};
 constexpr std::int64_t kHighest = 1'000'000'000'000;
-constexpr std::size_t kMostLines = 2000;
+constexpr std::size_t kMostLines = 2000 + kMaxStations * (kShipLimit + 5);
 // A map also has a line for every ship of its groups (mark_lines) and for every row of its counts.
 constexpr std::size_t kMostMapLines = kMostLines + sim::kMostShipSlots + sim::kMostMapCounts + sim::kSpareMapCounts;
 // The counts of a map in a line of the save, in the order of sim::MapCountKind.
@@ -196,6 +196,14 @@ void change_story(const Campaign& campaign, const std::vector<Effect>& effects, 
 }
 }  // namespace
 
+void release_officers(const Campaign& campaign, Run& run) {
+    if (!run.bag.ships.empty() && !fleet_ahead(campaign, run.station)) {
+        for (auto& ship : run.bag.ships) {
+            ship.officer = -1;
+        }
+    }
+}
+
 Run after_sequence(const Campaign& campaign, const Run& run) {
     Run out = run;
     const Station* const station = campaign.station(run.station);
@@ -207,6 +215,7 @@ Run after_sequence(const Campaign& campaign, const Run& run) {
     if (out.station.empty() && !station->links.empty()) {
         out.station = station->links.back().to;  // the checks demand a link that always fits
     }
+    release_officers(campaign, out);
     OPENMOO2_LOG_INFO("campaign", "sequence {} told: on to {}", run.station, out.station);
     return out;
 }
@@ -223,6 +232,7 @@ Run after_fork(const Campaign& campaign, const Run& run, std::size_t option) {
     change_story(campaign, taken.then, run.level, out.variables);
     out.decisions.push_back({.station = station->id, .option = taken.id});
     out.station = taken.to;
+    release_officers(campaign, out);
     OPENMOO2_LOG_INFO("campaign", "choice {}: {} is taken, on to {}", station->id, taken.id, taken.to);
     return out;
 }
@@ -274,6 +284,7 @@ Run after_map(const Campaign& campaign, const Run& run, const Station& station, 
         out.attempts = 1;
         out.variables = state.variables;
         out.bag = std::move(bag);
+        release_officers(campaign, out);
     }
     OPENMOO2_LOG_INFO("campaign", "map {} ended with {} after {} turns, attempt {}: on to {}", station.id,
                       result.result, result.turns, run.attempts, next.empty() ? "the same map" : next);
@@ -477,6 +488,19 @@ std::vector<std::string> mark_lines(const MapMarks& marks) {
                                       (mark & sim::kShipHeldBit) != 0 ? "held" : "free"));
         }
     }
+    for (int slot = 0; slot < sim::kMostShipSlots; ++slot) {
+        const auto first = static_cast<std::size_t>(sim::refit_mark(slot));
+        if (first + sim::kRefitWords > marks.players.size()) {
+            break;
+        }
+        if (marks.players[first + sim::kRefitWords - 1]) {
+            std::string line = std::format("refit {} ", slot);
+            for (int j = 0; j < sim::kRefitWords; ++j) {
+                line += std::format("{:08x}", marks.players[first + static_cast<std::size_t>(j)]);
+            }
+            out.push_back(std::move(line));
+        }
+    }
     for (std::size_t k = 0; k < marks.players.size(); ++k) {
         if (constexpr std::size_t kService = sim::kServiceMarks; marks.players[k] != 0 && k >= kService) {
             constexpr std::size_t kReserved = sim::kReservedMarks;
@@ -510,6 +534,31 @@ Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, 
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const std::string_view line = lines[i];
         const std::string_view key = key_of(line);
+        if (key == "refit") {
+            const auto w = words_of(line, 3);
+            std::int64_t slot = 0;
+            if (w.empty() || !to_number(w[1], slot) || slot < 0 || slot >= sim::kMostShipSlots ||
+                w[2].size() != 8 * sim::kRefitWords) {
+                return bad("map", i, line);
+            }
+            const int first = sim::refit_mark(static_cast<int>(slot));
+            const int last = first + sim::kRefitWords - 1;
+            if (players.mark(last)) {
+                return bad("map", i, line);
+            }
+            for (int j = 0; j < sim::kRefitWords; ++j) {
+                const char* at = w[2].data() + 8 * j;
+                std::uint32_t word = 0;
+                if (std::from_chars(at, at + 8, word, 16).ptr != at + 8) {
+                    return bad("map", i, line);
+                }
+                players.set_mark(first + j, word);
+            }
+            if ((players.mark(last) >> 24) != 1) {
+                return bad("map", i, line);
+            }
+            continue;
+        }
         if (key == "guardian") {
             if (line != "guardian 2" || players.mark(sim::kGuardianAlong) != 0) {
                 return bad("map", i, line);
@@ -580,6 +629,11 @@ std::vector<std::string> pick_lines(const Run& run, const Bag& along) {
     std::vector<std::string> out{briefing_place(run)};
     for (const auto& leader : along.leaders) {
         out.push_back(std::format("leader {}", leader.number));
+    }
+    for (const auto& ship : along.ships) {
+        if (ship.source >= 0) {
+            out.push_back(std::format("ship {}", ship.source));
+        }
     }
     return out;
 }
@@ -787,8 +841,8 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
             ok = read_asked(line, out.asked);
         } else if (key == "play_on") {
             ok = read_play_on(line, out);
-        } else if (key == "ship" || key == "treaty" || key == "research" || key == "service" || key == "guide" ||
-                   key == "reserved" || key == "guardian" || key == "date" || key == kAlongWord ||
+        } else if (key == "refit" || key == "ship" || key == "treaty" || key == "research" || key == "service" ||
+                   key == "guide" || key == "reserved" || key == "guardian" || key == "date" || key == kAlongWord ||
                    key.starts_with("script")) {
             ok = true;  // parse_marks, parse_guide_step, parse_date, parse_along and parse_script read them
         } else if (key == "event") {

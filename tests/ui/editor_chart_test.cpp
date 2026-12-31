@@ -882,11 +882,26 @@ TEST_CASE("editor, chart: the lamp for what comes along stands on a map behind a
         CHECK_FALSE(t.has(kMapBring));
         t.desk->place.chart.station = second;
         CHECK_FALSE(t.spot(kMapBring).on);
+        CHECK_FALSE(t.spot(kBringShips).on);
+        CHECK_FALSE(t.spot(kBringDesigns).on);
+        REQUIRE(t.chart().help_of(kBringShips));
+        CHECK(t.chart().help_of(kBringShips)->second.find("max_hull") != std::string::npos);
+        t.press(kBringShips);
+        t.click(kBringDesigns);
+        CHECK(t.spot(kBringShips).on);
+        CHECK(t.spot(kBringDesigns).on);
         t.press(kMapBring);
         CHECK(t.spot(kMapBring).on);
         CHECK(t.work().chart().find(second)->brings);
         t.click(kMapBring);
         CHECK_FALSE(t.spot(kMapBring).on);
+        CHECK(t.spot(kBringShips).on);
+        CHECK(t.spot(kBringDesigns).on);
+        t.click(kBringShips);
+        CHECK_FALSE(t.spot(kBringShips).on);
+        CHECK(t.spot(kBringDesigns).on);
+        t.press(kBringDesigns);
+        CHECK_FALSE(t.spot(kBringDesigns).on);
     }
 }
 

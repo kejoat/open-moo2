@@ -289,6 +289,23 @@ TEST_CASE("campaign runs: the next map gets the names of the run with other data
         }
         REQUIRE_FALSE(replace_file(file, campaign::write_run_file(*run)).has_value());
         StoryProgram p{dir, folder.saves(), Language::english, DataLanguage::english};
+        auto fleet = *run;
+        for (auto& entrance : fleet.entrances) {
+            entrance.run.bag.ships = {{.design = {.name = "Bl#te"}}};
+            entrance.run.bag.designs = {{.design = {.name = "Bl#te"}, .source = 0}};
+        }
+        REQUIRE_FALSE(replace_file(file, campaign::write_run_file(fleet)).has_value());
+        const auto runs = app::stored_runs(p.session);
+        REQUIRE(runs.size() == 1);
+        REQUIRE(runs.front().file.entrances.size() == fleet.entrances.size());
+        for (const auto& entrance : runs.front().file.entrances) {
+            const auto& bag = entrance.run.bag;
+            REQUIRE(bag.ships.size() == 1);
+            REQUIRE(bag.designs.size() == 1);
+            CHECK((bag.ships.front().design.name == "Bl#te") == !known);
+            CHECK(bag.ships.front().design.name == bag.designs.front().design.name);
+        }
+        REQUIRE_FALSE(replace_file(file, campaign::write_run_file(*run)).has_value());
         p.go_on();
         REQUIRE(p.top() == "choice-box");
         p.choose(1);

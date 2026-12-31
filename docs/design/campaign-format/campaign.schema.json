@@ -509,6 +509,17 @@
     },
     "leader": { "type": "integer", "minimum": 0, "maximum": 66 },
     "leaderLimit": { "type": "integer", "minimum": 0, "maximum": 67 },
+    "fleetSize": {
+      "oneOf": [
+        { "type": "integer", "minimum": 0, "maximum": 2000 },
+        {
+          "type": "object",
+          "required": ["easy", "normal", "hard"],
+          "propertyNames": { "enum": ["easy", "normal", "hard"] },
+          "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 2000 }
+        }
+      ]
+    },
     "speaker": {
       "description": "Who speaks: the id of an empire of the map, a leader, or a name of the author's.",
       "oneOf": [
@@ -823,14 +834,18 @@
         "ships": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Part of the format, not playable yet; so are designs, race_picks and relations.",
+          "description": "Ships at the home star. A positive minimum needs a reserve design on this map.",
+          "if": { "required": ["at_least"], "properties": { "at_least": { "not": { "enum": [0, {"easy":0,"normal":0,"hard":0}] } } } },
+          "then": { "required": ["reserve"] },
           "properties": {
-            "choose": { "$ref": "#/$defs/number" },
+            "choose": { "$ref": "#/$defs/fleetSize" },
             "max_hull": { "type": "integer", "minimum": 0, "maximum": 5 },
-            "at_least": { "$ref": "#/$defs/number" }
+            "at_least": { "$ref": "#/$defs/fleetSize" },
+            "reserve": { "$ref": "#/$defs/id" },
+            "group": { "$ref": "#/$defs/id" }
           }
         },
-        "designs": { "type": "boolean" },
+        "designs": { "type": "boolean", "description": "Bring buildable player designs in their five slots." },
         "race_picks": { "type": "boolean" },
         "relations": { "type": "boolean" }
       }

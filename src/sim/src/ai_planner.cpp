@@ -10,6 +10,7 @@
 #include "ai_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "watcom_sort.hpp"
 
 namespace openmoo2::sim {
@@ -527,6 +528,7 @@ int Ai::create_ship(int p, int slot, int c) {
 }
 
 void Ai::refit_target_ship(int p, int ship, int slot) {
+    remember_refit(s_.players, s_.ships, ship);
     sync_design(false, p);
     ShipDesign sd = design_routines();
     const RecordTable design = sd.slot_copy(p, slot);

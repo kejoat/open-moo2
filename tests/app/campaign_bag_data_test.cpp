@@ -94,6 +94,50 @@ void click(test::StoryProgram& p, render::Point point) {
 
 }  // namespace
 
+TEST_CASE("campaign fleet: choose between two survivors before the briefing (#2525, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto package = test::sample_campaign(
+        "the-caravan", {{"campaign.json", R"("leaders": { "choose": 2 })", R"("ships": { "choose": 1 })"}});
+    for (const auto language : {Language::english, Language::german}) {
+        test::StoryProgram p{dir, test::unique_root("campaign-fleet") / "saves", language};
+        p.start(package);
+        p.read();
+        REQUIRE(app::end_turn(p.session).empty());
+        auto game = std::make_shared<save::SaveFile>(*p.session.save);
+        auto state = state_of(p.session);
+        state.num_ships = std::max(state.num_ships, 2);
+        for (int i = 0; i < 2; ++i) {
+            for (int k = 0; k < sim::kShipRecord; ++k) {
+                state.ships.w8(i, k, 0);
+            }
+            state.ships.w8(i, 0, 'A' + i);
+            state.ships.w8(i, 0x13, 1);
+            state.ships.w16(i, 0x72, 70 + i);
+            state.ships.w16(i, 0x74, -1);
+        }
+        REQUIRE_FALSE(save::apply_turn_state(*game, state, "s").has_value());
+        p.session.save = game;
+        p.end_map_as([](sim::MissionState& map) { map.result = "won"; });
+        read_to_leaders(p);
+        ui::Surface surface;
+        p.stack.draw(surface);
+        p.press(ui::Key::space);
+        p.press(ui::Key::down);
+        p.press(ui::Key::space);
+        p.press(ui::Key::enter);
+        REQUIRE(p.session.campaign->run.station == "pass");
+        const auto& along = p.session.campaign->along;
+        REQUIRE(along.ships.size() == 1);
+        CHECK(along.ships.front().design.name == "B");
+        CHECK(along.ships.front().experience == 71);
+        CHECK(along.ship_results.front() == sim::ShipPass::left);
+    }
+}
+
 TEST_CASE("campaign: a reserved leader leaves the choice to the others (#2543, needs MOO2_LBX_DIR)",
           "[app][campaign][runs][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");

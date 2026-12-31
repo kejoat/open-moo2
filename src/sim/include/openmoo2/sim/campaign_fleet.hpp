@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// A ship between campaign maps. No position, damage, prices or pointers to old records.
+#include "openmoo2/sim/design_spec.hpp"
+
+namespace openmoo2::sim {
+
+struct Mission;
+struct MissionState;
+class RecordTable;
+struct TurnState;
+struct TurnRules;
+struct DesignRules;
+
+struct FleetShip {
+    DesignSpec design{};
+    int kind = 0, drive = 0, armour = 0;
+    int level = 0, experience = 0, officer = -1;
+    bool captured = false, refitting = false;
+    std::uint64_t extra = 0;  // AI ships can have more devices than the eight BUILD slots
+    int source = -1;  // position in the bag for an arrival, design slot for a blueprint
+    friend bool operator==(const FleetShip&, const FleetShip&) = default;
+};
+
+enum class ShipPass { ready, unsupported, locked, size, officer, space, left, unknown, absent };
+
+// Check the portable numbers first, then the parts against this map's rules.
+[[nodiscard]] FleetShip fleet_record(const RecordTable& records, int row, int slot = -1);
+[[nodiscard]] std::optional<DesignRecordBytes> fixed_design(const FleetShip& ship, const DesignRules* rules);
+[[nodiscard]] bool fleet_numbers(const FleetShip& ship);
+[[nodiscard]] ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const FleetShip& ship);
+[[nodiscard]] int fleet_room(const TurnState& game);
+// A null ship asks for the author's reserve design. Returns the new slot, or -1.
+[[nodiscard]] int land_ship(TurnState& game, const TurnRules& rules, const Mission& mission, MissionState& state,
+                            const FleetShip* ship);
+[[nodiscard]] ShipPass install_design(TurnState& game, const TurnRules& rules, int who, const FleetShip& ship);
+
+}  // namespace openmoo2::sim

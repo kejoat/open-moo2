@@ -431,6 +431,28 @@ std::unique_ptr<ui::Screen> box_at(const std::shared_ptr<const ui::NoticeBoxArt>
     const CampaignBox& page = (*pages)[index];
     auto box = std::make_unique<ui::TitledBoxScreen>(art, fonts, ui::fitting_box_title(*fonts, page.title), page.text,
                                                      ui::kNoticeTextBaseMap, place);
+    if (page.skip) {
+        auto resume = [art, fonts, pages, skip = page.skip, then, place] {
+            if (skip < pages->size()) {
+                return ui::Transition::push(box_at(art, fonts, pages, skip, then, place));
+            }
+            return then ? then() : ui::Transition::stay();
+        };
+        box->set_leave(resume);
+        if (!page.details.empty()) {
+            box->set_details([art, fonts, pages, index, resume, place] {
+                const auto& summary = (*pages)[index];
+                auto list = std::make_shared<std::vector<CampaignBox>>();
+                for (auto& text : ui::titled_box_pages(*fonts, render::utf8_to_font_text(summary.details))) {
+                    list->push_back({summary.title, std::move(text)});
+                }
+                for (auto& part : *list) {
+                    part.skip = list->size();
+                }
+                return ui::Transition::push(box_at(art, fonts, list, 0, resume, place));
+            });
+        }
+    }
     box->set_follow_up([art, fonts, pages, index, then, place]() -> ui::Transition {
         if (index + 1 < pages->size()) {
             return ui::Transition::push(box_at(art, fonts, pages, index + 1, then, place));
@@ -470,8 +492,15 @@ ui::Transition show_campaign_boxes(Session& session, const std::vector<CampaignB
     // In the codes of the fonts, cut to what a box can hold.
     auto pages = std::make_shared<std::vector<CampaignBox>>();
     for (const CampaignBox& box : boxes) {
+        const auto first = pages->size();
         for (std::string& text : ui::titled_box_pages(**fonts, render::utf8_to_font_text(box.text))) {
             pages->push_back({render::utf8_to_font_text(box.title), std::move(text)});
+        }
+        if (!box.details.empty()) {
+            (*pages)[first].details = box.details;
+            for (auto i = first; i < pages->size(); ++i) {
+                (*pages)[i].skip = pages->size();
+            }
         }
     }
     OPENMOO2_LOG_DEBUG("app", "campaign: {} boxes open", pages->size());
@@ -538,12 +567,15 @@ bool guide_speaks(const CampaignGame& game) {
 namespace {
 // What came along into the map (#2488), one line for each kind. Only a few technologies are named, else it would be a
 // book.
-std::string along_text(const Session& session, const campaign::Bag& along, const Words& words) {
+std::string along_text(const Session& session, const campaign::Bag& along, const campaign::Bag& bag, const Words& words,
+                       std::string& details) {
     constexpr std::size_t kMostNamed = 12;
     const campaign::NameSource& names = words.names;
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
-    std::string out =
-        say("At the start of this map you also receive:", "Zu Beginn dieser Karte erhältst du zusätzlich:");
+    const bool fleet = !along.ship_results.empty() || !along.design_results.empty() || !along.ships.empty();
+    std::string out = fleet || along.missing
+                          ? say("At the start of this map", "Zu Beginn dieser Karte")
+                          : say("At the start of this map you also receive:", "Zu Beginn dieser Karte erhältst du zusätzlich:");
     out += "\n";
     if (along.money > 0) {
         out += std::format("\n- {} {}", along.money, words.context.money_unit);
@@ -574,6 +606,70 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
     if (!along.fields.empty() || !along.levels.empty()) {
         out += std::format("\n- {}", say("Research goes on where it stood", "Die Forschung geht weiter, wo sie stand"));
     }
+    const auto reason = [&](sim::ShipPass pass) {
+        using enum sim::ShipPass;
+        switch (pass) {
+            case ready: return say("arrived", "mitgekommen");
+            case unsupported: return say("unsupported design", "Entwurf nicht unterstützt");
+            case locked: return say("part unavailable here", "Bauteil hier gesperrt");
+            case size: return say("hull too large", "Schiff zu groß");
+            case officer: return say("officer cannot come", "Offizier kann nicht mit");
+            case space: return say("no free slot", "kein Platz frei");
+            case left: return say("left in the bag", "bleibt in der Tasche");
+            case unknown: return say("cannot build here", "hier nicht baubar");
+            case absent: return say("no ships on this map", "keine Schiffe auf dieser Karte");
+        }
+        return std::string{};
+    };
+    if (along.command_cost > 0) {
+        out += std::format("\n- {} {} {} {}", say("Over command limit:", "Über dem Kommandolimit:"),
+                           along.command_cost, words.context.money_unit, say("per turn", "pro Zug"));
+    }
+    if (along.missing > 0) {
+        out += std::format("\n- {} {}", say("Reserves missing (no room or unavailable design):",
+                                           "Fehlende Reserve (kein Platz oder Entwurf nicht verfügbar):"), along.missing);
+    }
+    const auto summary = [&](const auto& results, const std::string& kind) {
+        for (int i = 0; i <= static_cast<int>(sim::ShipPass::absent); ++i) {
+            const auto pass = static_cast<sim::ShipPass>(i);
+            if (const auto count = std::ranges::count(results, pass)) {
+                out += std::format("\n- {} {} - {}", kind, count, reason(pass));
+            }
+        }
+    };
+    if (fleet) {
+        out.insert(out.find('\n'), say("\nD or right-click for details. Esc continues.",
+                                      "\nD oder Rechtsklick für Details. Esc geht weiter."));
+    }
+    summary(along.ship_results, say("Ships", "Schiffe"));
+    summary(along.design_results, say("Designs", "Entwürfe"));
+    if (const auto n = std::ranges::count(along.ships, -1, &sim::FleetShip::source)) {
+        out += std::format("\n- Reserve {}", n);
+    }
+    if (const auto n = std::ranges::count(along.ships, true, &sim::FleetShip::refitting)) {
+        out += std::format("\n- {} {}", n, say("arrived with the design before refit",
+                                               "mit dem Entwurf vor dem Umbau angekommen"));
+    }
+    for (std::size_t i = 0; i < along.ship_results.size() && i < bag.ships.size(); ++i) {
+        const auto& ship = bag.ships[i];
+        details += std::format("\n- #{} {} ({} XP) - {}", i + 1, data_name(session, ship.design.name),
+                               ship.experience, reason(along.ship_results[i]));
+        if (ship.refitting) {
+            details += say(" (before refit)", " (vor dem Umbau)");
+        }
+        if (ship.officer >= 0) {
+            details += " / " + names.leader(ship.officer);
+        }
+    }
+    for (const auto& ship : along.ships) {
+        if (ship.source < 0) {
+            details += std::format("\n- Reserve {}", data_name(session, ship.design.name));
+        }
+    }
+    for (std::size_t i = 0; i < along.design_results.size() && i < bag.designs.size(); ++i) {
+        details += std::format("\n- {} {} {} - {}", say("Design", "Entwurf"), bag.designs[i].source + 1,
+                               data_name(session, bag.designs[i].design.name), reason(along.design_results[i]));
+    }
     return out;
 }
 }  // namespace
@@ -582,8 +678,9 @@ std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGa
     const Words words{session, *game.package, game.run, game.state.variables};
     std::vector<CampaignBox> out;
     if (!game.along.empty()) {
-        out.push_back(
-            {campaign_words(session, "What comes along", "Was mitkommt"), along_text(session, game.along, words)});
+        CampaignBox box{campaign_words(session, "What comes along", "Was mitkommt")};
+        box.text = along_text(session, game.along, game.run.bag, words, box.details);
+        out.push_back(std::move(box));
     }
     std::ranges::move(briefing_pages(game, words), std::back_inserter(out));
     if (!guide_speaks(game)) {  // a guide says itself what is to be done

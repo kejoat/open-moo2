@@ -44,6 +44,7 @@ enum class Fault : std::uint8_t {
     nothing_to_bring,      // -; "bring" of a map that no other one comes before
     leader_earlier,        // leader, earlier map
     leader_brought,        // leader
+    no_reserve,            // a fleet can be empty on Hard
     // somebody speaks
     scene_never_shown,     // scene
     speaker_between_maps,  // empire, scene; a sequence shows the scene, and no map is there

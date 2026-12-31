@@ -235,6 +235,7 @@ inline constexpr int kWay = 370;        // + its number: where it leads
 inline constexpr int kMapPlayOn = 354;  // whether the player may stay on the map he has won
 inline constexpr int kMapBring = 355;   // whether something comes along into the map
 inline constexpr int kLeaderBefore = 356, kMapReserve = 357, kLeaderAfter = 358;
+inline constexpr int kBringShips = 390, kBringDesigns = 391;
 inline constexpr int kCampaignTitle = 400, kGuide = 401, kPlayOn = 402;  // the last: the same for every map
 inline constexpr int kStart = 410;                                       // + its number
 inline constexpr int kReadyStory = 430;                                  // + its number

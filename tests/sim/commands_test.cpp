@@ -11,6 +11,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/build_screen_view.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/command_summary.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
@@ -428,7 +429,11 @@ TEST_CASE("commands: a new ship and a refit take the design they were chosen wit
         order.items = {-(kOld + 100), -1, -1, -1, -1, -1, -1};
         order.kept.clear();
         order.refits = {{.ship = kOld, .design_slot = 0, .kept = cheap}};
+        const auto old = s.ships.u32(kOld, 0x10);
+        s.players.set_mark(kWatchRefits, 1);
         REQUIRE(apply_command(s, rules, {.player = kPlayer, .order = order}).ok());
+        CHECK(s.players.mark(refit_mark(kOld) + 4) == old);
+        CHECK(s.players.mark(refit_mark(kOld) + kRefitWords - 1) != 0);
         CHECK(ship_is(s, kOld, cheap));
     }
     SECTION("two ships of the same slot, before and after the change; an empty place in the list counts") {

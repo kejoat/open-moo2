@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Survivors and buildable designs between two maps (#2525).
+#include "fleet.hpp"
+
+#include <algorithm>
+#include <array>
+#include <utility>
+
+#include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/design_editor.hpp"
+
+namespace openmoo2::campaign {
+namespace {
+using sim::FleetShip;
+using sim::ShipPass;
+
+constexpr int kOwner = 0x63, kMode = 0x64, kOfficer = 0x74;
+constexpr int kDesigns = 0x326, kCommandCost = 0xBC;
+
+bool serves(const sim::TurnState& game, int who, int id) {
+    return id >= 0 && id < game.leaders.count() && game.leaders.i8(id, 0x3A) == who &&
+           game.leaders.u8(id, 0x39) <= 3;
+}
+}  // namespace
+
+void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who, bool ships, bool designs) {
+    if (ships) {
+        // Equal designs and names are common. Only the position in the old bag identifies an arrival.
+        std::vector<bool> came(out.ships.size());
+        for (const auto& s : along.ships) {
+            if (s.source >= 0 && static_cast<std::size_t>(s.source) < came.size()) {
+                came[static_cast<std::size_t>(s.source)] = true;
+            }
+        }
+        std::vector<FleetShip> next;
+        for (std::size_t i = 0; i < came.size(); ++i) {
+            if (!came[i]) {
+                auto& s = out.ships[i];
+                if (s.officer >= 0 && (serves(game, who, s.officer) ||
+                    std::ranges::find(out.leaders, s.officer, &BagLeader::number) == out.leaders.end())) {
+                    s.officer = -1;
+                }
+                next.push_back(std::move(s));
+            }
+        }
+        for (int i = 0; i < game.num_ships; ++i) {
+            const int mode = game.ships.u8(i, kMode);
+            if (game.ships.i8(i, kOwner) != who || (mode > 2 && mode != 4)) {
+                continue;
+            }
+            auto s = sim::fleet_record(game.ships, i);
+            const int start = sim::refit_mark(i);
+            if (mode == 4 && game.players.mark(start + sim::kRefitWords - 1)) {
+                sim::RecordTable original(sim::kShipRecord, 1);
+                for (int k = 0; k < sim::kRefitWords; ++k) {
+                    original.w32(0, 4 * k, game.players.mark(start + k));
+                }
+                for (int k = sim::kDesignRecord; k < sim::kShipRecord; ++k) {
+                    original.w8(0, k, game.ships.u8(i, k));
+                }
+                s = sim::fleet_record(original, 0);
+            } else if (mode == 4) {
+                s.refitting = false;  // an older save has only the live design
+            }
+            const int officer = game.ships.i16(i, kOfficer);
+            if (s.kind <= 0 && serves(game, who, officer) && game.leaders.i16(officer, 0x35) == i &&
+                game.leaders.u8(officer, 0x23) == 0) {
+                s.officer = officer;
+            }
+            next.push_back(std::move(s));
+        }
+        out.ships = std::move(next);
+    }
+    if (designs && !game.options.tactical_combat_off) {
+        for (const auto& d : along.designs) {
+            std::erase(out.designs, d);
+        }
+        for (int i = 0; i < sim::kDesignScratchSlot; ++i) {
+            if (game.players.u8(who, kDesigns + i * sim::kDesignRecord) != 0) {
+                auto d = sim::fleet_record(game.players, who, i);
+                if (std::ranges::find(out.designs, d) == out.designs.end()) {
+                    out.designs.push_back(std::move(d));
+                }
+            }
+        }
+    }
+}
+
+void land_fleet(Bag& along, const Bag& bag, const Bring& bring, Level level, const LeaderChoice& choice,
+                sim::TurnState& game, const sim::TurnRules& rules, const sim::Mission& mission, sim::MissionState& state) {
+    const int who = mission.human;
+    const int room = sim::fleet_room(game);
+    const bool full = bring.ships && room < bring.ships->choose.at(level) && choice.ship_count() == room;
+    for (const auto& row : choice.rows) {
+        if (row.ship < 0) {
+            continue;
+        }
+        const auto i = static_cast<std::size_t>(row.ship);
+        auto& why = along.ship_results[i];
+        if (why != ShipPass::ready) {
+            continue;
+        }
+        auto ship = bag.ships[i];
+        ship.source = row.ship;
+        if (!row.marked) {
+            why = full ? ShipPass::space : ShipPass::left;
+        } else if (ship.officer >= 0 &&
+                   std::ranges::find(along.leaders, ship.officer, &BagLeader::number) == along.leaders.end()) {
+            why = ShipPass::officer;
+        } else if (sim::land_ship(game, rules, mission, state, &ship) < 0) {
+            why = ShipPass::space;
+        } else {
+            along.ships.push_back(std::move(ship));
+        }
+    }
+    if (bring.ships) {
+        const auto least = bring.ships->at_least.at(level);
+        while (static_cast<std::int64_t>(along.ships.size()) < least) {
+            const int slot = sim::land_ship(game, rules, mission, state, nullptr);
+            if (slot < 0) {
+                along.missing = static_cast<int>(least) - static_cast<int>(along.ships.size());
+                break;
+            }
+            along.ships.push_back(sim::fleet_record(game.ships, slot));
+        }
+        if (!along.ships.empty()) {
+            along.command_cost = game.players.u16(who, kCommandCost);
+        }
+    }
+}
+
+void bring_plans(Bag& along, const Bag& bag, const Bring& bring, sim::TurnState& game,
+                 const sim::TurnRules& rules, int who, sim::MissionStep& step) {
+    if (bring.designs) {
+        std::array<bool, sim::kDesignScratchSlot> taken{};
+        for (const auto& d : bag.designs) {
+            const auto slot = static_cast<std::size_t>(d.source);
+            const auto pass = slot >= taken.size() || taken[slot] ? ShipPass::space :
+                              sim::install_design(game, rules, who, d);
+            along.design_results.push_back(pass);
+            if (pass == ShipPass::ready) {
+                taken[slot] = true;
+                along.designs.push_back(d);
+                step.game_changed = true;
+                step.journal.push_back("bring_design slot=" + std::to_string(d.source));
+            }
+        }
+    }
+}
+
+}  // namespace openmoo2::campaign

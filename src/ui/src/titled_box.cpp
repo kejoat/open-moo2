@@ -184,6 +184,11 @@ Transition TitledBoxScreen::handle(const InputEvent& event) {
     if (event.type != InputEvent::Type::key_down && event.type != InputEvent::Type::mouse_down) {
         return Transition::stay();
     }
+    if (details_ && ((event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right) ||
+                     (event.type == InputEvent::Type::key_down && event.key == Key::character &&
+                      (event.character == 'd' || event.character == 'D')))) {
+        return in_my_place(details_());
+    }
     const bool left = leave_ && event.type == InputEvent::Type::key_down && event.key == Key::escape;
     OPENMOO2_LOG_DEBUG("ui", "titled box: {}", left ? "left" : "closed");
     const std::function<Transition()>& go = left ? leave_ : follow_up_;

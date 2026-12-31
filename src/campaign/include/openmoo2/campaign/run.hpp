@@ -98,6 +98,8 @@ template <class T>
                                        const std::vector<std::int64_t>& variables, Level level);
 // The run after the sequence it stands at was told: what it changes comes first, then its links are looked at.
 [[nodiscard]] Run after_sequence(const Campaign& campaign, const Run& run);
+// Also for earlier runs whose officers were tied to ships on another branch.
+void release_officers(const Campaign& campaign, Run& run);
 // The run after an option of the fork it stands at was taken; the run as it is when that option is closed or not there.
 [[nodiscard]] Run after_fork(const Campaign& campaign, const Run& run, std::size_t option);
 // The run after an answer of a scene that a sequence shows: its flags and counters; as it is when the answer is closed.

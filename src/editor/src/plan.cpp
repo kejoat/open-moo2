@@ -572,7 +572,7 @@ private:
                 insert_value(in_map({std::string{"designs"}, designs.size()}),
                              object_of({{"id", text_value(kSettlers)}, {"kind", text_value("colony_ship")}})));
         } else if (!strong(to_) && strong(from_) && design != kNoIndex && talked_of({"design"}, kSettlers) == 0 &&
-                   uses_of(*parts_.map, {"design"}, kSettlers) ==
+                   uses_of(*parts_.map, {"design", "reserve"}, kSettlers) ==
                        static_cast<std::size_t>(std::ranges::count(from_.rivals, Strength::strong, &Rival::strength))) {
             out_.push_back(erase_value(in_map({std::string{"designs"}, design})));
         }
