@@ -1425,7 +1425,7 @@ void check_ends(const Campaign& campaign, const std::string* script, std::string
                 continue;
             }
             bool late = false, high = false;
-            std::string levels;  // the ones on which it cannot be reached
+            std::string levels, levels_de;  // the ones on which it cannot be reached
             for (std::size_t i = 0; i < kLevels; ++i) {
                 if (!campaign.open.levels[i]) {
                     continue;
@@ -1437,27 +1437,15 @@ void check_ends(const Campaign& campaign, const std::string* script, std::string
                 const bool too_late = first != kNever && until > 0 && first + hold - 1 > until;
                 late = late || too_late;
                 if (first == kNever || too_late) {
-                    constexpr std::array<std::string_view, kLevels> kNames{"easy", "normal", "hard"};
+                    constexpr std::array<std::string_view, kLevels> kNames{"Easy", "Normal", "Hard"};
+                    constexpr std::array<std::string_view, kLevels> kGerman{"Leicht", "Normal", "Schwer"};
                     levels += (levels.empty() ? "" : ", ") + std::string{kNames[i]};
+                    levels_de += (levels_de.empty() ? "" : ", ") + std::string{kGerman[i]};
                 }
             }
             if (late || high) {
-                warn({.warning = true,
-                      .file = std::string{file},
-                      .line = g.line,
-                      .station = s.id,
-                      .text = high
-                                  ? std::format("the goal {} asks for more than the \"max\" of its counter (level: {})",
-                                                g.id, levels)
-                                  : std::format("the goal {} cannot be reached before its \"until_turn\" is over "
-                                                "(level: {})",
-                                                g.id, levels),
-                      .text_de =
-                          high ? std::format("das Ziel {} verlangt mehr als das \"max\" seines Zählers (Stufe: {})",
-                                             g.id, levels)
-                               : std::format("das Ziel {} ist vor seinem \"until_turn\" nicht zu erreichen "
-                                             "(Stufe: {})",
-                                             g.id, levels)});
+                warn(numbered(high ? Fault::goal_too_high : Fault::goal_too_late, {g.id, levels, levels_de},
+                              std::string{file}, g.line, s.id, true));
             }
         }
         // Without a script check_campaign() tells these two as mistakes.

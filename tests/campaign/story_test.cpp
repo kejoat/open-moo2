@@ -693,7 +693,7 @@ TEST_CASE("campaign story: a level that is not offered brings no warning, a hidd
     const std::string levels = with(with(small_campaign(), when, counter), "\"nodes\": [",
                                     "\"difficulty\": { \"levels\": [\"easy\", \"normal\"] },\n\"nodes\": [");
     silent(levels, "of its counter");
-    warns(openmoo2::test::small_files(with(small_campaign(), when, counter)), "(level: hard)", "(Stufe: hard)");
+    warns(openmoo2::test::small_files(with(small_campaign(), when, counter)), "(Hard)", "(Schwer)");
     warns(openmoo2::test::small_files(
               with(small_campaign(), when, "\"hidden\": true, \"when\": { \"is\": \"flag\", \"variable\": \"met\" }")),
           "has no \"text\"", "hat keinen");

@@ -86,6 +86,7 @@ struct Advice {
     Words button{};
     std::string task{};  // the goal it is about
     About about = About::nothing;
+    FieldKind field = FieldKind::none;  // of that goal, when one of its values is wrong
 };
 // Everything that is certain to go wrong, in the order of the plan; each repair is one for the plan as it is now.
 [[nodiscard]] std::vector<Advice> all_advice(const Plan& plan, const GalaxyFacts& galaxy);
