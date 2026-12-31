@@ -146,7 +146,8 @@ public:
     [[nodiscard]] std::filesystem::path table_path() const;
     // Writes the table; what somebody else has put into the file is kept beside it. The error: why it cannot be.
     [[nodiscard]] Expected<std::filesystem::path, Words> write_table(std::string_view other, bool german);
-    // Takes what the file has, as one step. `over`: also where the author has to say so (TableTaken::asked).
+    // Takes what the file has, as one step. `over`: also where the author has to say so (TableTaken::asked); that
+    // counts for the very file that made the question, another one in its place asks anew.
     [[nodiscard]] Expected<TableTaken, Words> take_table(std::string step, bool over = false);
 
     // ---- changing ----
@@ -216,7 +217,7 @@ private:
     void judge();
     // What nobody has touched in the words of the map follows its goals, in the step that was just made.
     void words_follow(const Plan& before);
-    void leave_rules(bool finish = true);
+    void leave_rules();
     // Why an opponent cannot go: something else speaks of it.
     [[nodiscard]] std::optional<Words> still_named(const std::vector<Command>& commands) const;
 
@@ -244,6 +245,7 @@ private:
     Path translated_{};                               // the text of another language that is typed
     std::string place_words_{};                       // what the name at place_ gets back when it is left empty
     std::vector<std::uint8_t> table_{};               // the file of the table as this program wrote it
+    std::string asked_table_{};                       // the file that was read last and asks to be read once more
     std::vector<std::pair<std::string, std::uint32_t>> seeds_{};  // map and seed of the galaxies that were left
     std::vector<std::pair<std::string, GalaxyFacts>> made_{};     // the last ones, for undo, redo and the chart
     Lamp lamp_ = Lamp::untouched;

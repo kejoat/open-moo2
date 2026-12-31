@@ -384,9 +384,7 @@ public:
     // The name of a text that nothing in the campaign has.
     std::string new_text(const std::string& base, std::string_view said) {
         std::string name = base;
-        for (int n = 2; document_.find({words_file_, name}) != nullptr || texts_.contains(name) ||
-                        uses_of_text(document_, name) != 0;
-             ++n) {
+        for (int n = 2; has_text(document_, name) || texts_.contains(name) || uses_of_text(document_, name) != 0; ++n) {
             name = std::format("{}.{}", base, n);
         }
         texts_.insert(name);

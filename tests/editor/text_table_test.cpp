@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <random>
+#include <set>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -763,7 +764,7 @@ TEST_CASE("text table review: a table another program is writing is not touched,
     {
         std::atomic<bool> held{false}, done{false};
         std::thread other([&] {  // another program is a thread here
-            const FolderLock lock{file->parent_path()};
+            const FolderLock lock{file->parent_path(), FolderLock::kWait, FolderLock::Reach::computer};
             held = true;
             while (!done) {
                 std::this_thread::yield();
@@ -915,8 +916,9 @@ TEST_CASE("text table review: a title as long as a book does not stand in every 
     REQUIRE(
         document.change("long", {set_value({std::string{"text/en.json"}, title->key}, text_value(words))}).has_value());
     const TextTable now = table_of(document);
+    constexpr std::size_t kCut = 5;  // " ... " between the beginning and the end
     for (const TextRow& r : now.rows) {
-        CHECK(r.title.size() <= campaign::kTitleSigns);
+        CHECK(r.title.size() <= campaign::kTitleSigns + kCut);
     }
     const auto same = std::ranges::find(now.rows, title->key, &TextRow::key);
     REQUIRE(same != now.rows.end());
@@ -950,8 +952,8 @@ TEST_CASE("text table review: blanks at the ends of a star's name are none of it
     CHECK(words.at(star->key) == "Tor");
     CHECK(words.at(page->key) == "Mit Blank ");
     CHECK_FALSE(stops());
-    // Out of a table: the blanks go, the name is taken.
-    const auto taken = read_table_file(b.work->document(), "key,de\r\n" + star->key + ", Laterne \r\n");
+    // Out of a table: the blanks go, the name is taken (over the one that is there, so it is said twice).
+    const auto taken = read_table_file(b.work->document(), "key,de\r\n" + star->key + ", Laterne \r\n", true);
     REQUIRE(taken.has_value());
     CHECK(taken->left == 0);
     Document document = b.work->document();
@@ -1018,6 +1020,217 @@ TEST_CASE("text table review: a text without a translation asks the reader once,
     found = document.check();
     CHECK(times_judged() - before == 2);
     CHECK(std::ranges::any_of(found, [&](const Finding& f) { return f.at == size; }));
+}
+
+TEST_CASE("text table review: something else than a text is not written over, by a table or by typing",
+          "[editor][texts][hostile][review]") {
+    Bench b;
+    b.german();
+    const std::string title = b.table().rows.front().key;
+    Document document = b.work->document();
+    JsonValue german = made(JsonValue::Type::object), list = made(JsonValue::Type::array);
+    list.items.push_back(text_value("Mein Titel"));
+    german.members.push_back({title, list});
+    REQUIRE(document.change("a slip", {set_value({std::string{"text/de.json"}}, german)}).has_value());
+    const auto taken = read_table_file(document, "key,de\r\n" + title + ",Neu\r\n", true);
+    REQUIRE_FALSE(taken.has_value());
+    CHECK(taken.error().en.find("is no text. Repair that file first") != std::string::npos);
+    CHECK(taken.error().de.find("ist kein Text. Bringe zuerst diese Datei in Ordnung") != std::string::npos);
+    const auto work = opened(b, document);
+    const std::string before = bytes(work->document());
+    const Words fault = work->type_translation("t", title, "de", "N");
+    CHECK(fault.en.find("something else than a text stands here") != std::string::npos);
+    CHECK(fault.de.find("Hier steht etwas anderes als ein Text") != std::string::npos);
+    work->finish_typing();
+    CHECK(bytes(work->document()) == before);
+}
+
+TEST_CASE("text table review: the second reading counts for the very file that asked",
+          "[editor][texts][files][review]") {
+    Bench b;
+    b.german();
+    const TextTable all = b.table();
+    const std::string first = all.rows[0].key;
+    REQUIRE(b.work->type_translation("t", first, "de", "Mein").empty());
+    const auto file = b.work->write_table("de", false);
+    REQUIRE(file.has_value());
+    const auto german = [&] { return words_in(b.work->document(), "de").at(first); };
+    write_file(*file, "key,de\r\n" + first + ",Fremd\r\n");
+    auto taken = b.work->take_table("t");
+    REQUIRE(taken.has_value());
+    CHECK(taken->asked == 1);
+    // Another one lies there now: it asks anew, whatever was said about the first.
+    write_file(*file, "key,de\r\n" + first + ",Noch fremder\r\n");
+    taken = b.work->take_table("t", true);
+    REQUIRE(taken.has_value());
+    CHECK(taken->asked == 1);
+    CHECK(german() == "Mein");
+    taken = b.work->take_table("t", true);
+    REQUIRE(taken.has_value());
+    CHECK(taken->replaced == 1);
+    CHECK(german() == "Noch fremder");
+    // What was said once does not count for the next time.
+    REQUIRE(b.work->undo());
+    taken = b.work->take_table("t", true);
+    REQUIRE(taken.has_value());
+    CHECK(taken->asked == 1);
+    CHECK(german() == "Mein");
+}
+
+TEST_CASE("text table review: taking the files of another program and Undo bring no blank translation",
+          "[editor][texts][files][review]") {
+    Bench b;
+    b.german();
+    const std::string key = b.table().rows[1].key;
+    REQUIRE(b.work->type_translation("t", key, "de", "Hallo").empty());
+    b.work->finish_typing();
+    REQUIRE(b.work->save_now());
+    REQUIRE(b.work->type_translation("t", key, "de", "").empty());
+    // Another program changes the English title meanwhile.
+    const fs::path english = b.work->folder() / "text" / "en.json";
+    std::string text = read_file(english);
+    const std::size_t at = text.find("My campaign");
+    REQUIRE(at != std::string::npos);
+    text.replace(at, 11, "Theirs");
+    write_file(english, text);
+    b.work->look_outside();
+    REQUIRE(b.work->lamp() == Work::Lamp::outside);
+    REQUIRE(b.work->take_outside().empty());
+    CHECK(words_in(b.work->document(), "de").at(key) == "Hallo");
+    REQUIRE(b.work->undo());
+    CHECK_FALSE(words_in(b.work->document(), "de").contains(key));  // it was emptied, so it is none
+}
+
+TEST_CASE("text table review: a new event does not speak with the leftover of an older one",
+          "[editor][texts][review]") {
+    Bench b;
+    b.german();
+    Document document = b.work->document();
+    REQUIRE(document
+                .change("left", {set_value({std::string{"text/de.json"}, std::string{"map.message"}},
+                                           text_value("Von früher"))})
+                .has_value());
+    const auto work = opened(b, document);
+    REQUIRE(work->change_rules("e", "map", [](const RuleEdit& e) { return e.add_event(EventCard::message); })
+                .fault.empty());
+    CHECK(std::ranges::none_of(work->text_table().rows, [](const TextRow& r) { return r.other == "Von früher"; }));
+}
+
+TEST_CASE("text table review: a long title leaves the name of the star alone that shared its text",
+          "[editor][texts][review]") {
+    for (const bool chart : {false, true}) {
+        INFO("on the chart " << chart);
+        Bench b;
+        Plan plan = b.work->plan();
+        plan.title = "Lantern";
+        plan.tasks.push_back(*new_task(Card::settle, plan, b.work->galaxy(), false));
+        plan.tasks.back().name = "Lantern";
+        REQUIRE(b.work->change("s", plan).empty());
+        const TextTable all = b.table();
+        const auto star = std::ranges::find_if(all.rows, [](const TextRow& r) { return r.star; });
+        REQUIRE(star != all.rows.end());
+        Document document = b.work->document();
+        REQUIRE(document.change("by hand", {set_value(star->named, text_value("title"))}).has_value());
+        const auto work = opened(b, document);
+        const Path named = star->named;
+        for (const std::string_view words : {"Lantern of the lost", "Lantern of the lost ways"}) {
+            if (chart) {
+                REQUIRE(work->type_title("t", "", std::string{words}).empty());
+            } else {
+                const TextTable now = work->text_table();
+                REQUIRE(work->type_row("t", now.rows.front(), std::string{words}).empty());
+            }
+        }
+        work->finish_typing();
+        CHECK(work->plan().title == "Lantern of the lost ways");
+        const JsonValue* key = work->document().find(named);
+        REQUIRE(key != nullptr);
+        CHECK(words_in(work->document(), "en").at(key->string) == "Lantern");
+        CHECK(campaign::open_package(work->document().files()).has_value());
+    }
+}
+
+TEST_CASE("text table review: a shortened name never ends in two dots", "[editor][texts][review]") {
+    Bench b;
+    b.add(StationKind::scene, "map");
+    b.add(StationKind::scene, "map");
+    std::vector<Path> pages;
+    for (const TextRow& r : b.table().rows) {
+        if (r.where.en == "page 1" && r.station != "end") {
+            pages.push_back(r.named);
+        }
+    }
+    REQUIRE(pages.size() >= 2);
+    const std::string shared = std::string(campaign::kMaxKeyLength - 3, 'a') + ".bc";
+    Document document = b.work->document();
+    REQUIRE(document
+                .change("by hand", {set_value(pages[0], text_value(shared)), set_value(pages[1], text_value(shared)),
+                                    set_value({std::string{"text/en.json"}, shared}, text_value("The story"))})
+                .has_value());
+    REQUIRE(campaign::open_package(document.files()).has_value());
+    const auto work = opened(b, document);
+    const TextTable all = work->text_table();
+    const auto row = std::ranges::find(all.rows, shared, &TextRow::key);
+    REQUIRE(row != all.rows.end());
+    REQUIRE(work->type_row("t", *row, "Another story").empty());
+    work->finish_typing();
+    CHECK(campaign::open_package(work->document().files()).has_value());
+}
+
+TEST_CASE("text table review: two campaigns of one second are two", "[editor][texts][review]") {
+    std::set<std::string> ids;
+    for (int n = 0; n < 5; ++n) {
+        ids.insert(Bench{}.table().campaign);
+    }
+    CHECK(ids.size() == 5);
+    CHECK(ids.begin()->size() <= campaign::kMaxIdLength);
+}
+
+TEST_CASE("text table review: the head says where a table comes from, in any order of its columns",
+          "[editor][texts][review]") {
+    Bench b;
+    b.german();
+    const TextTable all = b.table();
+    const std::string first = all.rows[0].key, where = std::format("\"where ({}, en)\"", all.campaign);
+    REQUIRE(b.work->type_translation("t", first, "de", "Mein").empty());
+    b.work->finish_typing();
+    const Document& ours = b.work->document();
+    // The comma inside of the head is no separator.
+    const auto turned =
+        read_table_file(ours, std::format("{};key;en;de\r\n;{};{};Neu\r\n", where, first, all.rows[0].words));
+    REQUIRE(turned.has_value());
+    CHECK(turned->replaced == 1);
+    // Without the original nobody can say whether the translation still fits.
+    const auto without = read_table_file(ours, std::format("key,{},de\r\n{},,Neu\r\n", where, first));
+    REQUIRE(without.has_value());
+    CHECK(without->asked == 1);
+    CHECK(without->texts == 0);
+}
+
+TEST_CASE("text table review: the second text of a guide is there also when a briefing shows the first one",
+          "[editor][texts][review]") {
+    Bench b;
+    b.german();
+    const TextTable all = b.table();
+    const auto of_map = std::ranges::find_if(all.rows, [](const TextRow& r) { return r.where.en == "before the map"; });
+    REQUIRE(of_map != all.rows.end());
+    Path guide{of_map->named.begin(), of_map->named.begin() + 3};
+    guide.emplace_back(std::string{"guide"});
+    const JsonParseResult steps = parse_json(std::format(
+        R"({{ "steps": [{{ "id": "one", "pages": [{{ "text": "{}" }}], "way": [{{ "on": "galaxy-map" }}] }}] }})",
+        of_map->key));
+    REQUIRE(steps.value.has_value());
+    Document document = b.work->document();
+    REQUIRE(
+        document
+            .change("by hand", {set_value(guide, *steps.value),
+                                set_value({std::string{"text/en.json"}, of_map->key + ".light"}, text_value("Light."))})
+            .has_value());
+    const TextTable now = table_of(document);
+    const auto light = std::ranges::find(now.rows, of_map->key + ".light", &TextRow::key);
+    REQUIRE(light != now.rows.end());
+    CHECK(light->optional);
+    CHECK(light->where.en == "guide, with light");
 }
 
 TEST_CASE("text table: a file that cannot be taken changes nothing and says why", "[editor][texts][files]") {
