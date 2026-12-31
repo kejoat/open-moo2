@@ -7,6 +7,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/rule_numbers.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -104,31 +105,13 @@ BeamAim Combat::beam_aim(int a, int t, int weapon, int mods, int at_missile) con
     return aim;
 }
 
-// 40 near by, one more for each percent the distance takes, at most 95: the distance never costs more than 55. The
-// weaker steps let two thirds or one third of that count. The hits are spread over the damage of the weapon as before.
 int Combat::beam_threshold(int to_hit) const noexcept {
-    constexpr int kNearBy = 40;
-    const int full = std::min(kNearBy - to_hit, 95);
-    const int thirds = r_.distance == DistanceWeight::very_weak ? 1 : (r_.distance == DistanceWeight::weak ? 2 : 3);
-    return full <= kNearBy ? full : kNearBy + (full - kNearBy) * thirds / 3;
+    return sim::beam_threshold(r_.distance, to_hit);
 }
 
-// 1.31 lets the whole advantage over the defence make up for the distance, and its threshold ends at 95: 94 points more
-// hit at every distance. With the stronger steps, what is above a sure hit near by counts half against the distance,
-// and with the strongest one the distance takes a quarter more. The chance is never above the original's, so only
-// throws that hit there become misses here; the others keep their roll, and with it the damage they do in the original.
 int Combat::least_throw(int diff, int to_hit, int flags) const noexcept {
     constexpr int kAlwaysHits = 0x400;
-    const bool most = r_.distance == DistanceWeight::very_strong;
-    if ((!most && r_.distance != DistanceWeight::strong) || (flags & kAlwaysHits) != 0) {
-        return 1;
-    }
-    if (most && to_hit < 0) {
-        to_hit = to_hit * 5 / 4;
-    }
-    const int near_by = 61 + diff;  // percent
-    const int chance = std::min(near_by, 100) + std::max(near_by - 100, 0) / 2 + to_hit;
-    return 101 - std::clamp(chance, 5, 100);
+    return (flags & kAlwaysHits) != 0 ? 1 : beam_least_throw(r_.distance, diff, to_hit);
 }
 
 // The original tests the ship record with the target's number even for a missile target. Behind the last ship the

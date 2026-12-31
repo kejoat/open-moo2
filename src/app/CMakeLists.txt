@@ -29,6 +29,10 @@ openmoo2_add_module(app
         src/book_links.cpp
         src/book_texts.cpp
         src/encyclopedia.cpp
+        src/encyclopedia_rules.cpp
+        src/encyclopedia_rules_battle.cpp
+        src/encyclopedia_rules_colonies.cpp
+        src/encyclopedia_rules_empires.cpp
         src/comforts_fleets.cpp
         src/data_names.cpp
         src/display_rows.cpp

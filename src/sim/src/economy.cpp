@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/colony_breakdown.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/rule_numbers.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -94,17 +95,8 @@ int Economy::gravity_factor(int c, int race, int fallback) const {
     if (has_building(c, 25) || !layout_of(s_.players).people_of_empire(race)) {
         return 4;
     }
-    const int grav = s_.planets.u8(planet_of(c), 6);
-    if (grav == 0) {
-        return s_.players.u8(race, pLightGravity) == 0 ? 3 : 4;
-    }
-    if (grav == 1) {
-        return s_.players.u8(race, pLightGravity) != 0 ? 3 : 4;
-    }
-    if (grav == 2) {
-        return s_.players.u8(race, pHeavyGravity) == 0 ? 2 : 4;
-    }
-    return fallback;
+    return gravity_quarters(s_.planets.u8(planet_of(c), 6), s_.players.u8(race, pLightGravity) != 0,
+                            s_.players.u8(race, pHeavyGravity) != 0, fallback);
 }
 
 // Planet's food plus food technology and buildings, in half units.

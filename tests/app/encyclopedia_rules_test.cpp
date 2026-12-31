@@ -1,0 +1,624 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The encyclopedia's pages about the rules (#2817), the table of the gravity page (#2813) and the texts of the race
+// picks without their prices (#2815): their form, and that every number on them is that of the rules a game goes by.
+// The numbers are looked at with three sets of rules: the program's and two with other values, as mods make them.
+#include "../../src/app/src/encyclopedia_rules.hpp"
+
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <format>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "../sim/economy_support.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/espionage.hpp"
+#include "openmoo2/sim/rule_numbers.hpp"
+#include "openmoo2/ui/text_input.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+using Switches = std::set<std::string, std::less<>>;
+using Pages = std::map<std::string, app::RulePage>;
+
+// The rules of a game: 0 = the program's tables, 1 and 2 = every number the pages show is another one.
+app::PlayRules rules_of(int other) {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto read = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(read.has_value());
+    app::PlayRules r;
+    static_cast<sim::TurnRules&>(r) = std::move(*read);
+    const auto more = [other](auto& values, int step) {
+        for (auto& v : values) {
+            v += other * step;
+        }
+    };
+    more(r.economy.buy_rate, 1);
+    more(r.economy.pollution_tolerance, 2);
+    more(r.economy.size_pop_base, 5);
+    more(r.economy.climate_pop_percent, -2);
+    more(r.economy.integration_rate, 20);
+    more(r.economy.maintenance_percent, 5);
+    more(r.economy.government_morale, -1);
+    more(r.economy.barracks_morale, 1);
+    more(r.economy.no_capital_morale, -1);
+    more(r.economy.ai_production_bonus, 4);
+    r.council.first_turn += other * 5;
+    r.council.interval += other * 7;
+    r.council.vote_divisor += other * 3;
+    more(r.espionage.bonus_value, 1);
+    more(r.espionage.gov_defence, 2);
+    more(r.movement.drive_parsecs, 1);
+    r.movement.fuel_range[0] += other;
+    r.movement.fast_ships_bonus += other;
+    r.leaders.max_per_kind += other;
+    r.leaders.offer_lifetime += other * 10;
+    more(r.small.treaty_trade_pct, 10);
+    more(r.small.treaty_research_pct, 10);
+    r.small.crew_xp_cap += other * 10;
+    more(r.small.invaders.delay, 13);
+    r.small.invaders.wave_ships += other;
+    more(r.small.invaders.human_weight_pct, 3);
+    for (std::size_t band = 2; band < r.combat.range_to_hit.size(); ++band) {
+        r.combat.range_to_hit[band] += other * 2;
+        r.combat.range_damage[band] += other * 5;
+    }
+    for (std::size_t k = 1; k < r.combat.shield_level.size(); ++k) {
+        r.combat.shield_level[k] += other;
+    }
+    r.combat.ground_armour[1][2] += other;
+    more(r.tactical.planet_shield, 3);
+    r.events.first_turn += other * 10;
+    r.events.late_turn += other * 10;
+    r.events.slot_period += other;
+    r.endgame.area_points += other;
+    r.endgame.conquest_points += other * 10;
+    r.endgame.time_base += other * 10;
+    r.endgame.pick_unit += other * 2;
+    return r;
+}
+
+// Whoever reads the pages: names of technologies are "T<n>T", of help records "R<n>R", of words "W<n>W".
+struct Reader {
+    explicit Reader(const app::PlayRules& of, Language in = Language::english, Switches on = {})
+        : rules(of), language(in), options(std::move(on)) {}
+
+    [[nodiscard]] app::RulesBook book() const {
+        return {
+            .rules = rules,
+            .language = language,
+            .option_on = [this](std::string_view id) { return options.contains(id); },
+            .technology = [this](int app) { return hidden.contains(app) ? std::string{} : std::format("T{}T", app); },
+            .modification = [](int number) { return std::format("M{}M", number); },
+            .title = [](std::uint16_t record) { return std::format("R{}R", record); },
+            .word = [](std::size_t string) { return std::format("W{}W", string); },
+            .money = "MC",
+            .game = game};
+    }
+    [[nodiscard]] Pages pages() const {
+        Pages out;
+        const app::RulesBook mine = book();
+        for (app::RuleHeading& heading : app::rule_pages(mine)) {
+            for (app::RulePage& p : heading.pages) {
+                CAPTURE(p.id);
+                CHECK_FALSE(out.contains(p.id));
+                const std::string id = p.id;
+                out[id] = std::move(p);
+            }
+        }
+        return out;
+    }
+
+    const app::PlayRules& rules;
+    Language language;
+    Switches options;
+    std::set<int> hidden{};
+    std::optional<app::RulesBook::Game> game{};
+};
+
+// All of a page that a reader sees: its table as "label value" lines, then its text.
+std::string whole(const app::RulePage& page) {
+    std::string out;
+    for (const ui::BookFact& f : page.facts) {
+        out += f.label + " " + f.value + "\n";
+    }
+    return out + page.text;
+}
+
+bool says(const Pages& pages, const std::string& id, const std::string& part) {
+    REQUIRE(pages.contains(id));
+    return whole(pages.at(id)).find(render::utf8_to_font_text(part)) != std::string::npos;
+}
+
+void has(const Pages& pages, const std::string& id, const std::string& part) {
+    INFO(id << " should say: " << part << "\n" << whole(pages.at(id)));
+    CHECK(says(pages, id, part));
+}
+
+void has_not(const Pages& pages, const std::string& id, const std::string& part) {
+    INFO(id << " should not say: " << part << "\n" << whole(pages.at(id)));
+    CHECK_FALSE(says(pages, id, part));
+}
+
+// One colony of empire 0, a person whose people eat nothing, with its capital, a planet of the third size and normal
+// gravity. Democracy: neither food nor industry has a share of the government.
+struct Colony {
+    explicit Colony(const sim::EconomyRules& r) : rules(r) {
+        sim::test::init_base(state);
+        state.num_players = 1;
+        state.num_colonies = 1;
+        state.players.w8(0, 0x28, 100);
+        state.players.w8(0, 0x89F, 4);
+        state.players.w8(0, 0x8B1, 1);
+        state.players.w16(0, 0x29, 0);
+        state.colonies.w8(0, 0, 0);
+        state.colonies.w16(0, 2, 0);
+        state.colonies.w8(0, 0x136 + 9, 1);
+        state.planets.w8(0, 5, 2);
+        state.planets.w8(0, 6, 1);
+        state.planets.w8(0, 8, 9);
+        state.planets.w8(0, 0xA, 2);
+    }
+    // So many workers of its own race.
+    void people(int n) {
+        state.colonies.w8(0, 0xA, n);
+        for (int k = 0; k < n; ++k) {
+            state.colonies.w32(0, 0xC + 4 * k, (1U << 7) | (1U << 9));
+        }
+    }
+    sim::EconomyRules rules;
+    sim::EconomyState state;
+};
+
+bool digit(char c) {
+    return c >= '0' && c <= '9';
+}
+
+}  // namespace
+
+TEST_CASE("rule pages: both languages, links that lead somewhere, nothing left of the marks (#2817)", "[app][book]") {
+    const app::PlayRules rules = rules_of(0);
+    const auto ids_of = [&rules](Language language) {
+        std::vector<std::string> out;
+        const Reader reader(rules, language);
+        const app::RulesBook book = reader.book();
+        const auto headings = app::rule_pages(book);
+        CHECK(headings.size() == 7);
+        for (const auto& heading : headings) {
+            CHECK_FALSE(heading.name.empty());
+            for (const auto& page : heading.pages) {
+                out.push_back(page.id);
+            }
+        }
+        return out;
+    };
+    const std::vector<std::string> order = ids_of(Language::english);
+    CHECK(order.size() == 44);
+    CHECK(ids_of(Language::german) == order);  // an open page stays when the language changes
+    const Switches ids(order.begin(), order.end());
+    for (const Language language : {Language::english, Language::german}) {
+        for (const bool with_game : {false, true}) {
+            Reader reader(rules, language);
+            if (with_game) {
+                reader.game = {.stars = 71, .size = 3, .empires = 5, .civilization = 1, .invaders = true};
+            }
+            for (const auto& [id, page] : reader.pages()) {
+                INFO(id << ": " << page.text);
+                CHECK_FALSE(page.name.empty());
+                CHECK_FALSE(page.also.empty());
+                CHECK(page.text.size() > 60);
+                CHECK(page.text.size() < 1700);
+                CHECK(page.text.find("  ") == std::string::npos);
+                CHECK(page.text.back() == '.');
+                CHECK(page.text.find_first_of("{}") == std::string::npos);
+                CHECK(page.text.find(" BC") == std::string::npos);  // the unit is that of the data
+                for (const ui::BookFact& f : page.facts) {
+                    CHECK(f.label.find_first_of("{}<>") == std::string::npos);
+                    CHECK(f.value.find_first_of("{}<>") == std::string::npos);
+                    CHECK(f.value.find(" BC") == std::string::npos);
+                    CHECK(f.label.size() < 34);
+                }
+                // A value that was not given would be left as its mark.
+                for (std::size_t at = page.text.find('%'); at != std::string::npos; at = page.text.find('%', at + 1)) {
+                    CHECK_FALSE((at + 1 < page.text.size() && digit(page.text[at + 1])));
+                }
+                for (std::size_t at = page.text.find('<'); at != std::string::npos; at = page.text.find('<', at + 1)) {
+                    const std::string mark = page.text.substr(at + 1);
+                    const std::string goal = mark.substr(0, mark.find_first_of("|>"));
+                    CAPTURE(goal);
+                    if (goal.starts_with("rule:")) {
+                        CHECK(ids.contains(goal.substr(5)));
+                        CHECK(goal.substr(5) != id);
+                    } else {
+                        REQUIRE(goal.front() == 'r');
+                        const int record = std::stoi(goal.substr(1));
+                        CHECK(((record >= 212 && record <= 227) || (record >= 339 && record <= 342) ||
+                               (record >= 443 && record <= 477)));
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Whoever hides what is unknown learns of no technology from these pages (#2418), and they still say something.
+TEST_CASE("rule pages: a hidden technology is not named (#2817)", "[app][book]") {
+    const app::PlayRules rules = rules_of(0);
+    Reader reader(rules);
+    for (int app = 1; app < sim::kResearchApps; ++app) {
+        reader.hidden.insert(app);
+    }
+    for (const Language language : {Language::english, Language::german}) {
+        reader.language = language;
+        for (const auto& [id, page] : reader.pages()) {
+            const std::string text = whole(page);
+            INFO(id << ": " << text);
+            CHECK(page.text.size() > 60);
+            for (std::size_t at = text.find('T'); at != std::string::npos; at = text.find('T', at + 1)) {
+                CHECK_FALSE((at + 1 < text.size() && digit(text[at + 1])));
+            }
+        }
+    }
+    // One of them known: only what is said of this one comes back.
+    reader.language = Language::english;
+    reader.hidden.erase(107);
+    has(reader.pages(), "growth", "\"T107T\": +25%.");
+    has_not(reader.pages(), "growth", "+50%");
+}
+
+// Colonies and money: the pages against the rules' own calculation.
+TEST_CASE("rule pages: the numbers of colonies and money are those of the rules (#2817)", "[app][book]") {
+    for (const int other : {0, 1, 2}) {
+        CAPTURE(other);
+        const app::PlayRules rules = rules_of(other);
+        const auto en = Reader(rules).pages();
+        const auto de = Reader(rules, Language::german).pages();
+        const sim::EconomyRules& e = rules.economy;
+        {  // Buying: an item for 100, as the game asks for it.
+            Colony c(e);
+            c.rules.building_cost[1] = 100;
+            const sim::Economy economy(c.state, c.rules);
+            const auto price = [&](int done) { return economy.cost_to_buy(0, 1, done); };
+            has(en, "buying",
+                std::format("costs {} MC when nothing is done yet, {} MC when a tenth is done, and {} MC when half",
+                            price(0), price(10), price(50)));
+            has(de, "buying", std::format("kostet {} MC, wenn noch nichts", price(0)));
+            has(en, "buying", std::format("First tenth: {} MC a point", price(9) - price(10)));
+        }
+        {  // Pollution: workers who make 1 each, on a planet of the example's size.
+            Colony c(e);
+            c.rules.mineral_industry[2] = 1;
+            const int made = e.pollution_tolerance[2] + 20;
+            c.people(made);
+            sim::Economy economy(c.state, c.rules);
+            economy.colony_pass(0);
+            const int left = c.state.colonies.i16(0, 0xE9);
+            CHECK(c.state.colonies.u16(0, 8) == made - left);
+            has(en, "pollution",
+                std::format("the workers make {}. {} does no harm, half of the rest is lost: {} are left.", made,
+                            e.pollution_tolerance[2], left));
+            has(de, "pollution", std::format("Es bleiben {}.", left));
+            for (const std::int32_t clean : e.pollution_tolerance) {
+                has(en, "pollution", std::format(": {} without harm", clean));
+            }
+        }
+        // Growth in a colony with room for 16 of a race without a bonus.
+        for (const int people : {2, 8, 14}) {
+            CAPTURE(people);
+            Colony c(e);
+            c.rules.size_pop_base[2] = 16;
+            c.rules.climate_pop_percent[9] = 100;
+            c.people(people);
+            sim::Economy economy(c.state, c.rules);
+            economy.colony_pass(0);
+            economy.population_growth(0);
+            const int grown = c.state.colonies.i16(0, 0xC8);
+            REQUIRE(grown > 0);
+            has(en, "growth",
+                std::format("{} people, room for 16: 1 more in {} turns", people, (1000 + grown - 1) / grown));
+        }
+        {  // The largest population of the example.
+            Colony c(e);
+            c.state.planets.w8(0, 8, 7);
+            const sim::Economy economy(c.state, c.rules);
+            has(en, "population",
+                std::format("({}), climate W184W ({}%): room for {}.", e.size_pop_base[2], e.climate_pop_percent[7],
+                            economy.max_population(0, 0)));
+        }
+        // Conquered people: the turns until the first of two is assimilated.
+        for (const int government : {0, 2, 4, 6}) {
+            CAPTURE(government);
+            Colony c(e);
+            c.state.num_players = 2;
+            c.state.players.w8(0, 0x89F, government);
+            c.state.players.w8(1, 0x89F, 2);
+            c.state.colonies.w8(0, 0xA, 2);
+            for (int k = 0; k < 2; ++k) {
+                c.state.colonies.w32(0, 0xC + 4 * k, 1U | (1U << 4) | (1U << 7) | (1U << 9) | (1U << 10));
+            }
+            c.state.colonies.w8(0, 0x12F, 3);
+            sim::Economy economy(c.state, c.rules);
+            int turns = 0;
+            while (turns < 100 && (c.state.colonies.u32(0, 0xC) & c.state.colonies.u32(0, 0x10) & 0x400U) != 0) {
+                economy.apply_colony_changes(0, false);
+                ++turns;
+            }
+            has(en, "conquered", std::format("R{}R: one in {} turns", 474 + government / 2, turns));
+        }
+        // Morale in steps of 5 %, the surcharge of climates.
+        has(en, "morale", std::format("R475R: {}%", e.government_morale[2] * 5));
+        has(en, "morale", std::format("Barracks, not R476R: +{}%", e.barracks_morale[2] * 5));
+        has(en, "morale",
+            std::format("Capital lost: {}% to {}%", e.no_capital_morale[2] * 5, e.no_capital_morale[0] * 5));
+        has(en, "climate-upkeep", std::format("W539W: +{}%", e.maintenance_percent[0]));
+        has(en, "command", "Every empire: 5");
+        has(en, "command", "each missing point costs 10 MC a turn.");
+        has(de, "command", "jeder fehlende Punkt kostet 10 MC je Spielzug.");
+        has(en, "governments", std::format("R475R: spy defence +{}", rules.espionage.gov_defence[2]));
+    }
+}
+
+// The fixed numbers of the texts that stand in no table: a colony that lives them.
+TEST_CASE("rule pages: hunger, housing and shares of a colony are as the pages say (#2817)", "[app][book]") {
+    const app::PlayRules rules = rules_of(0);
+    const auto en = Reader(rules).pages();
+    // 1 missing food takes a twentieth of an inhabitant; the colony is full, so nobody is born.
+    Colony hungry(rules.economy);
+    hungry.state.players.w8(0, 0x8B1, 0);
+    hungry.rules.size_pop_base[2] = 1;
+    hungry.people(1);
+    sim::Economy starving(hungry.state, hungry.rules);
+    starving.colony_pass(0);
+    starving.population_growth(0);
+    const int lost = -hungry.state.colonies.i16(0, 0xC8);
+    REQUIRE(lost > 0);
+    has(en, "food",
+        std::format("costs an inhabitant about every {} turns, 4 missing food one about every {} turns", 1000 / lost,
+                    1000 / (4 * lost)));
+    // Housing: 10 points of industry for 10 people give 40 % more.
+    const auto grown = [&rules](bool housing) {
+        Colony c(rules.economy);
+        c.rules.mineral_industry[2] = 1;
+        c.rules.pollution_tolerance[2] = 1000;
+        c.rules.size_pop_base[2] = 25;
+        c.people(10);
+        c.state.colonies.w16(0, 0x115, housing ? 0xFFFD : 0xFFFE);
+        sim::Economy economy(c.state, c.rules);
+        economy.colony_pass(0);
+        CHECK(c.state.colonies.i16(0, 0xE9) == 10);
+        economy.population_growth(0);
+        return c.state.colonies.i16(0, 0xC8);
+    };
+    CHECK(grown(true) == grown(false) * 140 / 100);
+    has(en, "growth", "10 points for 10 inhabitants give +40%, 10 points for 20 give +20%.");
+    // The worker of the example: basis 4, morale +20 %, gravity -25 % is 3.8, so five of them make 19.
+    Colony c(rules.economy);
+    c.rules.mineral_industry[2] = 4;
+    c.rules.pollution_tolerance[2] = 1000;
+    c.state.players.w8(0, 0x8A9, 1);        // used to less gravity, on a normal planet
+    c.state.colonies.w8(0, 0x136 + 20, 1);  // +20 % morale
+    c.people(5);
+    sim::Economy economy(c.state, c.rules);
+    economy.colony_pass(0);
+    CHECK(c.state.colonies.i8(0, 7) * 5 == 20);
+    CHECK(c.state.colonies.i16(0, 0xE9) == 19);
+    has(en, "jobs", "basis 4, morale +20% and wrong gravity -25% makes 95% of 4, so 3.8.");
+    has(en, "morale", "T86T: +20%");
+}
+
+TEST_CASE("rule pages: the numbers of empires, ships and leaders are those of the rules (#2817)", "[app][book]") {
+    for (const int other : {0, 1, 2}) {
+        CAPTURE(other);
+        const app::PlayRules rules = rules_of(other);
+        const auto en = Reader(rules).pages();
+        const auto de = Reader(rules, Language::german).pages();
+        // Spies: their strength as the contest counts it, and what each technology adds.
+        for (const int n : {1, 5, 10, 20}) {
+            has(en, "spies",
+                std::format("{} {}: {} points", n, n == 1 ? "spy" : "spies", sim::Espionage::spy_power(n)));
+        }
+        has(en, "spies", std::format("T182T: +{}", rules.espionage.bonus_value[4]));
+        has(en, "spies", std::format("holds {} at most", rules.endgame.max_spies));
+        // The council.
+        const sim::CouncilRules& c = rules.council;
+        has(en, "council",
+            std::format("in turn {} at the earliest, at most every {} turns, and only while at least {} ", c.first_turn,
+                        c.interval, c.min_empires));
+        has(en, "votes", std::format("for every {} inhabitants begun", c.vote_divisor));
+        has(en, "votes", std::format("With {} people: 5 votes", 4 * c.vote_divisor + 1));
+        has(de, "votes", std::format("Von 30 Stimmen: {} wählen", (30 * c.need_mul + c.need_add) / c.need_div));
+        // Trade: half of the smaller empire's 40 people, a fifth of it each turn.
+        has(en, "trade", "begins at -20 MC a turn and gets better by 4 every turn.");
+        has(en, "trade", std::format("Trade, R476R: {}% of the value", rules.small.treaty_trade_pct[4]));
+        has(en, "trade", std::format("Research, R474R: {}% of the value", rules.small.treaty_research_pct[0]));
+        // Ships on the map.
+        const sim::MovementRules& m = rules.movement;
+        has(en, "speed", std::format("T{}T: {} parsecs a turn", m.drive_tech[0], m.drive_parsecs[0]));
+        has(en, "speed", std::format("T{}T: range {} parsecs", m.fuel_tech[0], m.fuel_range[0]));
+        has(en, "speed", std::format("adds {} parsecs a turn", m.fast_ships_bonus));
+        has(en, "obstacles", "no way closer than 1.5 parsecs");
+        has(de, "obstacles", "kein Weg näher als 1,5 Parsec");
+        has(en, "obstacles", "on the last 3 parsecs.");
+        // Crews and leaders.
+        const sim::TurnSmallRules& s = rules.small;
+        has(en, "crews",
+            std::format("From {} experience: attack +{}, defence +{}", s.crew_level_start[3], rules.crew[3][1],
+                        rules.crew[3][2]));
+        has(en, "crews", std::format("up to {}.", s.crew_xp_cap));
+        has_not(en, "crews", std::format("From {} experience", s.crew_level_start[4]));  // no ship gets there
+        has(en, "leaders", std::format("Level 2: from {} experience", rules.leaders.level_start[1]));
+        has(en, "leaders", std::format("have {0} ship officers and {0} colony leaders", rules.leaders.max_per_kind));
+        has(en, "leaders", std::format("open for {} turns", rules.leaders.offer_lifetime + 1));
+    }
+}
+
+TEST_CASE("rule pages: the numbers of battles and of the end are those of the rules (#2817)", "[app][book]") {
+    for (const int other : {0, 1, 2}) {
+        CAPTURE(other);
+        const app::PlayRules rules = rules_of(other);
+        Reader reader(rules);
+        const auto en = reader.pages();
+        for (std::size_t band = 1; band < 8; ++band) {
+            int hits = 0;  // the throws of 1 to 100 that reach what the distance asks for
+            for (int thrown = 1; thrown <= 100; ++thrown) {
+                hits += thrown > 95 || thrown >= std::min(40 - rules.combat.range_to_hit[band], 95) ? 1 : 0;
+            }
+            has(en, "hitting",
+                std::format("{} to {} squares: {}% hit, damage {}%", 3 * band - 2, 3 * band, hits,
+                            100 + rules.combat.range_damage[band]));
+        }
+        for (std::size_t k = 1; k < rules.combat.shield_level.size(); ++k) {
+            has(en, "damage",
+                std::format("T{}T: takes {} off every hit", rules.tactical.shield_tech[k],
+                            rules.combat.shield_level[k]));
+        }
+        has(en, "bombing", std::format("T134T: takes {} off", rules.tactical.planet_shield[0]));
+        has(en, "bombing", std::format("T129T: takes {} off", rules.tactical.planet_shield[1]));
+        has(en, "bombing", std::format("T130T: takes {} off", rules.tactical.planet_shield[2]));
+        has(en, "ground", std::format("T187T: +{}", rules.combat.ground_armour[1][2]));
+        has(en, "ground", std::format("T124T: +{}", rules.combat.ground_shield[1][2]));
+        has_not(en, "ground", "T145T");  // the first rifle adds nothing
+        has(en, "events", std::format("begin after turn {}.", rules.events.first_turn));
+        has(en, "events", std::format("Exploding stars come from turn {} on.", rules.events.late_turn));
+        const sim::InvaderRules& i = rules.small.invaders;
+        has(en, "invaders", std::format("Average start: first means in turn {}", i.delay[1] + i.period));
+        has(en, "invaders", std::format("Up to {} ships", i.wave_ships));
+        has(en, "invaders",
+            std::format("on the easiest {}%, on the middle one {}%, on the hardest {}%", i.human_weight_pct[0],
+                        i.human_weight_pct[2], i.human_weight_pct[4]));
+        // Twentieths of a point (docs/re/economy.md "Job output").
+        const auto& bonus = rules.economy.ai_production_bonus;
+        has(en, "difficulty", std::format("W328W: +{:.1f} industry", bonus[4] / 20.0));
+        has(en, "difficulty", std::format("W545W: {:.1f} industry", bonus[0] / 20.0));
+        const sim::EndgameRules& e = rules.endgame;
+        has(en, "score", std::format("Field of research: {}", e.area_points));
+        has(en, "score", std::format("Empire you beat: {}", e.conquest_points));
+        has(en, "score", std::format("{}% for each point you did not spend", e.pick_unit));
+        // In a running game the pages speak of this one.
+        reader.game = {.stars = 71, .size = 3, .empires = 5, .civilization = 2, .invaders = false};
+        const auto mine = reader.pages();
+        const int time = (4 * e.time_per_size + e.time_base) * 5;
+        has(mine, "score", std::format("in this game you begin with {} and lose one every turn.", time));
+        has(mine, "council", "Stars it needs: 35 of 71");
+        has(mine, "invaders", "In this game they are switched off.");
+        has(mine, "invaders", std::format("Their first means: in turn {}", i.delay[2] + i.period));
+    }
+}
+
+// The sentences follow the switches of the game, as the older pages did (#706, #1692).
+TEST_CASE("rule pages: they say what the switches of the game make of the rules (#2817)", "[app][book]") {
+    const app::PlayRules rules = rules_of(0);
+    const auto with = [&rules](const Switches& options) { return Reader(rules, Language::english, options).pages(); };
+    const auto none = with({});
+    has(none, "votes", "counts against you here.");
+    has(with({"fix.diplomacy.council_memory"}), "votes", "count for you.");
+    has_not(with({"fix.diplomacy.council_memory"}), "votes", "against you here");
+    has_not(none, "treaties", "for the rest of the game");
+    has(with({"fix.diplomacy.treaty_end_penalty"}), "treaties", "for the rest of the game");
+    has(none, "events", "at most once in a game");
+    has(with({"opt.events.come_again"}), "events", "a rest of 20 turns");
+    has_not(none, "events", "comets");
+    has(with({"fix.events.flux_test"}), "events",
+        "The same goes for comets. Wandering monsters come from turn 100 on.");
+    has(none, "retreat", "first all ships of the attacker act");
+    has(with({"opt.combat.ship_initiative"}), "retreat", "by their initiative");
+    has(none, "breakthrough", "also those above the cost.");
+    has(with({"opt.research.keep_surplus"}), "breakthrough", "count for the next field");
+    has(none, "score", "Guardian of Orion beaten: 100");
+    app::PlayRules changed = rules;
+    changed.endgame.no_orion = true;
+    has_not(Reader(changed).pages(), "score", "Orion");
+    // The distance counts in five steps: the table is that of the step.
+    has(none, "hitting", "From 22 squares: 6% hit");
+    changed.combat.distance = sim::DistanceWeight::very_weak;
+    has(Reader(changed).pages(), "hitting", "From 22 squares: 43% hit");
+    has_not(Reader(changed).pages(), "hitting", "as its rules say");
+    changed.combat.distance = sim::DistanceWeight::strong;
+    has(Reader(changed).pages(), "hitting", "only by half, as its rules say.");
+}
+
+// #2813: the page about gravity names every class with the numbers of the rules, also for those used to another one.
+TEST_CASE("rule pages: the gravity of a planet and what it costs (#2813)", "[app][book]") {
+    const app::PlayRules rules = rules_of(0);
+    const Reader reader(rules);
+    const app::RulesBook book = reader.book();
+    const app::RulePage en = app::gravity_lines(book);
+    REQUIRE(en.facts.size() == 3);
+    CHECK(en.facts[0].label == "W687W:");
+    CHECK(en.facts[0].value == "-25 % (R452R: 0 %)");
+    CHECK(en.facts[1].value == "0 % (R452R: -25 %)");
+    CHECK(en.facts[2].value == "-50 % (R453R: 0 %)");
+    CHECK(en.text.find("\"T131T\"") != std::string::npos);
+    Reader hides(rules, Language::german);
+    hides.hidden = {131};
+    const app::RulesBook without = hides.book();
+    CHECK(app::gravity_lines(without).text.find("T131T") == std::string::npos);
+    // The same as in a colony.
+    for (const bool light : {false, true}) {
+        for (const bool heavy : {false, true}) {
+            for (int gravity = 0; gravity < 3; ++gravity) {
+                Colony c(rules.economy);
+                c.state.planets.w8(0, 6, gravity);
+                c.state.players.w8(0, 0x8A9, light ? 1 : 0);
+                c.state.players.w8(0, 0x8AA, heavy ? 1 : 0);
+                CHECK(sim::Economy(c.state, c.rules).gravity_factor(0, 0, 4) ==
+                      sim::gravity_quarters(gravity, light, heavy));
+            }
+        }
+    }
+}
+
+// #2815: the price stands in the table above the text, so the text has none; made-up texts in the forms of the data.
+TEST_CASE("rule pages: the text of a race pick loses the prices of the data (#2815)", "[app][book]") {
+    using app::without_pick_prices;
+    CHECK(without_pick_prices("Cost[8]:  They know (2 things) more.") == "They know (2 things) more.");
+    CHECK(without_pick_prices("Kosten (-5): Leicht. Sie wiegen 3.") == "Leicht. Sie wiegen 3.");
+    CHECK(without_pick_prices("Co|t(10):une race.") == "une race.");
+    CHECK(without_pick_prices("They grow. Never below 1. Steps are -0.5 a [-4], +1 b [3].  ") ==
+          "They grow. Never below 1.");
+    CHECK(without_pick_prices("Sie wachsen.\nStufen: -10 (-2), 10 (2).") == "Sie wachsen.");
+    // Nothing of that kind: as it is, also a text of a mod.
+    for (const std::string text : {"", "Plain words.", "Two of 10 (or more): fine.", "[4] stars", "Cost[8]:"}) {
+        CHECK(without_pick_prices(text) == text);
+    }
+}
+
+// Players look for a rule by many words; each finds its page (the list shows the name).
+TEST_CASE("rule pages: the search finds them by the words players use (#2817)", "[app][book]") {
+    using Words = std::vector<std::pair<std::string, std::string>>;
+    const app::PlayRules rules = rules_of(0);
+    const auto check = [&rules](Language language, const Words& words) {
+        const auto pages = Reader(rules, language).pages();
+        for (const auto& [word, id] : words) {
+            CAPTURE(word, id);
+            const app::RulePage& p = pages.at(id);
+            CHECK((ui::text_matches(render::font_text_to_utf8(p.name, DataLanguage::english), word) ||
+                   ui::text_matches(p.also, word)));
+        }
+    };
+    check(Language::english,
+          {{"starv", "food"},        {"tax", "income"},       {"buy", "buying"},       {"assimil", "conquered"},
+           {"rebel", "conquered"},   {"debt", "deficit"},     {"nebula", "obstacles"}, {"wormhole", "obstacles"},
+           {"invasion", "ground"},   {"militia", "ground"},   {"fuel", "speed"},       {"sabotage", "spies"},
+           {"alliance", "treaties"}, {"victory", "ending"},   {"antares", "invaders"}, {"comet", "events"},
+           {"jammer", "missiles"},   {"marines", "boarding"}, {"housing", "growth"},   {"waste", "pollution"}});
+    check(Language::german,
+          {{"hunger", "food"},        {"steuer", "income"},    {"kaufen", "buying"},    {"assimil", "conquered"},
+           {"aufstand", "conquered"}, {"schulden", "deficit"}, {"nebel", "obstacles"},  {"wurmloch", "obstacles"},
+           {"invasion", "ground"},    {"miliz", "ground"},     {"treibstoff", "speed"}, {"sabotage", "spies"},
+           {"bündnis", "treaties"},   {"sieg", "ending"},      {"antares", "invaders"}, {"komet", "events"},
+           {"entern", "boarding"},    {"wohn", "growth"},      {"umwelt", "pollution"}, {"schwer", "difficulty"}});
+}

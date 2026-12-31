@@ -18,6 +18,7 @@
 
 #include "book_links.hpp"
 #include "book_texts.hpp"
+#include "encyclopedia_rules.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/log.hpp"
@@ -25,7 +26,6 @@
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/building_rules.hpp"
-#include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/design_editor.hpp"
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/sim/ship_design.hpp"
@@ -54,7 +54,7 @@ constexpr std::uint16_t kModFirst = 229, kModLast = 240;
 // Record 338 heads the chain of the planets list's column helps: its button leads to the first of them.
 constexpr std::uint16_t kPlanetColumns = 338;
 constexpr std::uint16_t kPlanetFirst = 339, kPlanetLast = 342;
-constexpr std::uint16_t kClimateRecord = 339, kMineralRecord = 341, kSizeRecord = 342;
+constexpr std::uint16_t kClimateRecord = 339, kGravityRecord = 340, kMineralRecord = 341, kSizeRecord = 342;
 constexpr std::uint16_t kStatFirst = 443, kAbilityFirst = 452, kGovernmentFirst = 474, kPickLast = 477;
 constexpr std::uint16_t kRaceFirst = 630, kRaceLast = 642;
 constexpr std::size_t kCategoryNames = 660;  // E string of the first category
@@ -144,6 +144,7 @@ public:
             return Unexpected<std::string>{names.error()};
         }
         names_ = std::move(*names);
+        open_rules_book();
         technologies();
         buildings();
         ship_parts();
@@ -191,19 +192,12 @@ private:
     // Below the text of the data: what the rules of this game do and that text does not say (#2470). A sentence that
     // names a technology the player has hidden (#2418) stays out: so the book is made for one choice of what is hidden.
     void add_own_text(BookPage& page, int tech) {
-        const std::string more = own_text(
-            tech, session_.language,
-            {.option_on = [this](std::string_view id) { return rule_option_on(session_, id); },
-             .changed_numbers = session_.rules.identity().own || !active_rule_changes(session_).empty(),
-             .name =
-                 [this](int app) {
-                     const auto state = state_of(session_, rules_.research, own_, app);
-                     return ui::book_hidden(state, session_.comforts.book_hide) ? std::string{} : title_of(app);
-                 },
-             .modification =
-                 [this](int number) {
-                     return trimmed(name_at(kModificationNameBase + static_cast<std::size_t>(number)));
-                 }});
+        const std::string more =
+            own_text(tech, session_.language,
+                     {.option_on = [this](std::string_view id) { return rule_option_on(session_, id); },
+                      .changed_numbers = session_.rules.identity().own || !active_rule_changes(session_).empty(),
+                      .name = [this](int app) { return shown_title(app); },
+                      .modification = [this](int number) { return modification_name(number); }});
         if (!more.empty()) {
             page.text += "\n\n" + more;
         }
@@ -626,7 +620,7 @@ private:
         return found ? std::string{*found} : std::string{};
     }
 
-    // Climate, minerals and size pages with the numbers of the rule tables.
+    // Climate, gravity, minerals and size pages with the numbers of the rules.
     void planets() {
         const sim::EconomyRules& e = rules_.economy;
         for (std::uint16_t record = kPlanetFirst; record <= kPlanetLast; ++record) {
@@ -644,6 +638,10 @@ private:
                     page.kinds.push_back(trimmed(word(ui::kPlanetClimateWords[c])));
                 }
                 page.shows = ui::BookShows::climates;
+            } else if (record == kGravityRecord) {  // #2813
+                RulePage lines = gravity_lines(*rules_book_);
+                page.facts = std::move(lines.facts);
+                page.text += "\n\n" + lines.text;
             } else if (record == kMineralRecord) {
                 for (std::size_t m = 0; m < e.mineral_industry.size(); ++m) {
                     page.facts.push_back({word(ui::kPlanetMineralWords[m]) + ":",
@@ -677,6 +675,7 @@ private:
             if (!record_page(page, record)) {
                 continue;
             }
+            page.text = without_pick_prices(std::move(page.text));  // the facts name those of the running rules
             if (record < kAbilityFirst) {
                 const auto g = static_cast<std::size_t>(record - kStatFirst);
                 const bool tenths = r.stat_amount[g][0] != 0;
@@ -753,135 +752,53 @@ private:
         }
     }
 
-    // Our own short explanations: only facts marked as verified in docs/re, numbers from the rule tables.
-    void rule(std::string_view english, std::string_view german, std::string text_english, std::string text_german,
-              std::vector<ui::BookFact> facts = {}) {
-        BookPage page{.area = BookArea::rules};
-        page.name = tr(english, german);
-        page.text = tr(text_english, text_german);
-        for (std::size_t at = 0; (at = page.text.find(" BC", at)) != std::string::npos; ++at) {
-            page.text.replace(at + 1, 2, unit());
-        }
-        page.facts = std::move(facts);
-        add(std::move(page));
-    }
-
-    // When the council meets, with the numbers of the running game (docs/re/council.md section 2, #1430).
-    void council_rule() {
-        const sim::CouncilRules& c = rules_.council;
-        const int stars = session_.save ? session_.save->star_count : 0;
-        const int size = session_.save ? session_.save->header.raw[save::kGalaxySizeOffset] : 0;
-        std::vector<ui::BookFact> facts;
-        std::string where = "half of all stars";
-        std::string wo = "der Hälfte aller Sterne";
-        std::string why;
-        std::string warum;
-        if (stars > 0) {
-            const int needed = sim::council_stars_needed(stars, size, c.as_early_as_usual);
-            facts.push_back(
-                {tr("Stars it needs:", "Nötige Sterne:"), std::format("{} {} {}", needed, tr("of", "von"), stars)});
-            if (needed < stars / 2) {
-                where = std::format("{} stars", needed);
-                wo = std::format("{} Sternen", needed);
-                why =
-                    " That is half of the stars in the original's galaxy of this size, as the rules of this game say.";
-                warum =
-                    " Das ist die Hälfte der Sterne in der gleich großen Galaxie des Originals, so wollen es die "
-                    "Regeln dieses Spiels.";
-            }
-        }
-        rule("When the council meets", "Wann der Rat tagt",
-             std::format("The council elects a ruler of the galaxy. It meets in turn {} at the earliest, at most every "
-                         "{} turns, and only while at least {} empires live. There must be colonies you know of at {}."
-                         "{} Outposts and fleets do not count. With several people at one computer it never meets.",
-                         c.first_turn, c.interval, c.min_empires, where, why),
-             std::format("Der Rat wählt einen Herrscher der Galaxie. Er tagt frühestens in Spielzug {}, höchstens alle "
-                         "{} Spielzüge und nur, solange mindestens {} Reiche leben. An {} müssen Kolonien liegen, von "
-                         "denen du weißt.{} Außenposten und Flotten zählen nicht. Mit mehreren Leuten an einem "
-                         "Computer tagt er nie.",
-                         c.first_turn, c.interval, c.min_empires, wo, warum),
-             std::move(facts));
-    }
-
-    // Our rule pages.
+    // Our own pages about the rules, under headings of their own (encyclopedia_rules.hpp, #2817).
     void own_rules() {
-        const sim::EconomyRules& e = rules_.economy;
-        // What a breakthrough takes depends on the rules of the game (#706).
-        const bool kept = surplus_kept(session_);
-        rule("Research breakthrough", "Durchbruch in der Forschung",
-             std::format(
-                 "When the collected points reach the cost of a field, it is not finished yet. From then on every turn "
-                 "has a chance of success, and it grows with the points above the cost: a tenth more than the cost "
-                 "gives 10%, twice the cost 100%. {} A new target keeps the points collected so far.",
-                 kept ? "When it succeeds, only the cost is used up: the points above it count for the next "
-                        "field, as the rules of this game say."
-                      : "When it succeeds, the points are used up, also those above the cost."),
-             std::format("Erreichen die gesammelten Punkte die Kosten eines Gebiets, ist es noch nicht fertig. Von da "
-                         "an gibt es in jedem Spielzug eine Chance, und sie wächst mit den Punkten über den Kosten: "
-                         "ein Zehntel mehr als die Kosten gibt 10 %, das Doppelte der Kosten 100 %. {} Bei einem neuen "
-                         "Ziel bleiben die bisher gesammelten Punkte erhalten.",
-                         kept ? "Gelingt es, sind nur die Kosten verbraucht: Die Punkte darüber zählen für das nächste "
-                                "Gebiet, so wollen es die Regeln dieses Spiels."
-                              : "Gelingt es, sind die Punkte verbraucht, auch die überzähligen."));
-        // Whether the other technologies are lost depends on the rules of the game, too (#1692).
-        const bool half = rule_option_on(session_, "opt.research.repeat_each_tech_half");
-        const bool all = half || rule_option_on(session_, "opt.research.repeat_each_tech");
-        rule(all ? "Every technology of a field" : "One technology of a field",
-             all ? "Alle Technologien" : "Eine Technologie je Gebiet",
-             std::format(
-                 "{}{} The last field of each branch can be researched again and again, each time at a higher "
-                 "cost.",
-                 !all   ? ""
-                 : half ? "In this game a field stays open until you have all its technologies, as its rules "
-                          "say. The first one costs the whole price of the field, every further one half of it. "
-                        : "In this game a field stays open until you have all its technologies, as its rules "
-                          "say. Each one costs as much as the whole field. ",
-                 all ? "After every breakthrough you choose anew: the same field or another one. A race that "
-                       "cannot choose gets the next one at random. A race whose ability says so gets all of them "
-                       "at once."
-                     : "A finished field normally gives only the technology that was chosen. The others can "
-                       "then no longer be researched: they come only from trade, spies, conquest, leaders or "
-                       "events. A race whose ability says so gets all of them."),
-             std::format("{}{} Das letzte Gebiet jedes Zweigs lässt sich immer wieder erforschen, jedes Mal teurer.",
-                         !all   ? ""
-                         : half ? "In diesem Spiel bleibt ein Gebiet offen, bis du alle seine Technologien hast, so "
-                                  "wollen es die Regeln. Die erste kostet den ganzen Preis des Gebiets, jede weitere "
-                                  "die Hälfte. "
-                                : "In diesem Spiel bleibt ein Gebiet offen, bis du alle seine Technologien hast, so "
-                                  "wollen es die Regeln. Jede kostet so viel wie das ganze Gebiet. ",
-                         all ? "Nach jedem Durchbruch wählst du neu: dasselbe Gebiet oder ein anderes. Ein Volk, das "
-                               "nicht wählen kann, bekommt die nächste durch das Los. Ein Volk mit der passenden "
-                               "Eigenschaft erhält alle auf einmal."
-                             : "Ein fertiges Gebiet gibt gewöhnlich nur die gewählte Technologie. Die anderen lassen "
-                               "sich dann nicht mehr erforschen: Sie kommen nur durch Handel, Spione, Eroberung, "
-                               "Anführer oder Ereignisse. Ein Volk mit der passenden Eigenschaft erhält alle."));
-        council_rule();
-        std::vector<ui::BookFact> upkeep;
-        for (std::size_t c = 0; c < e.maintenance_percent.size(); ++c) {
-            if (e.maintenance_percent[c] != 0) {
-                upkeep.push_back(
-                    {word(ui::kPlanetClimateWords[c]) + ":", std::format("+{} %", e.maintenance_percent[c])});
+        for (RuleHeading& heading : rule_pages(*rules_book_)) {
+            const int group = add_group(std::move(heading.name));
+            for (RulePage& rule : heading.pages) {
+                BookPage page{.area = BookArea::rules};
+                page.id = std::move(rule.id);
+                page.name = std::move(rule.name);
+                page.text = std::move(rule.text);
+                page.facts = std::move(rule.facts);
+                page.also = std::move(rule.also);
+                page.group = group;
+                add(std::move(page));
             }
         }
-        rule("Upkeep in harsh climates", "Unterhalt in rauen Klimazonen",
-             "Buildings cost more upkeep every turn in these climates.",
-             "Gebäude kosten in diesen Klimazonen in jedem Spielzug mehr Unterhalt.", std::move(upkeep));
-        rule("Largest population", "Größte Bevölkerung",
-             "The largest population of a planet is the base of its size times the percentage of its climate. Some "
-             "abilities, buildings and technologies add to it.",
-             "Die größte Bevölkerung eines Planeten ist die Grundzahl seiner Größe mal dem Prozentsatz seines Klimas. "
-             "Manche Eigenschaften, Gebäude und Technologien erhöhen sie.");
-        rule("Trade goods", "Handelswaren",
-             "A colony that builds trade goods, or nothing, turns the industry it does not need into money: two points "
-             "give 1 BC. A race with the trading ability for it gets 1 BC for every point.",
-             "Eine Kolonie, die Handelswaren oder nichts baut, macht aus der nicht benötigten Industrie Geld: Zwei "
-             "Punkte geben 1 BC. Ein Volk mit der passenden Handelseigenschaft erhält 1 BC für jeden Punkt.");
-        rule("Pay of leaders", "Sold der Anführer",
-             "Every turn a leader in service costs a hundredth of what hiring the same leader would cost now, rounded "
-             "up and at least 1 BC. So the pay rises with the rank. Some leaders take no pay.",
-             "Ein Anführer im Dienst kostet in jedem Spielzug ein Hundertstel dessen, was seine Anheuerung jetzt "
-             "kosten würde, aufgerundet und mindestens 1 BC. Der Sold steigt also mit dem Rang. Manche Anführer "
-             "verlangen keinen Sold.");
+    }
+
+    // What those pages ask of the game and of the data. A technology hidden from the reader has no name (#2418).
+    void open_rules_book() {
+        rules_book_.emplace(RulesBook{
+            .rules = rules_,
+            .language = session_.language,
+            .option_on = [this](std::string_view id) { return rule_option_on(session_, id); },
+            .technology = [this](int app) { return shown_title(app); },
+            .modification = [this](int number) { return modification_name(number); },
+            .title = [this](std::uint16_t record) { return title_of(record); },
+            .word = [this](std::size_t string) { return trimmed(word(string)); },
+            .money = std::string{unit()},
+        });
+        if (session_.save && game_) {
+            const auto state = save::to_research_state(*session_.save);
+            rules_book_->game = RulesBook::Game{.stars = session_.save->star_count,
+                                                .size = session_.save->header.raw[save::kGalaxySizeOffset],
+                                                .empires = state ? state->num_players : 0,
+                                                .civilization = game_->civilization_level,
+                                                .invaders = game_->invader_attacks != 0};
+        }
+    }
+
+    // The title of a technology's page, empty while it is hidden, and the name of a weapon modification.
+    [[nodiscard]] std::string shown_title(int app) {
+        return ui::book_hidden(state_of(session_, rules_.research, own_, app), session_.comforts.book_hide)
+                   ? std::string{}
+                   : title_of(app);
+    }
+    [[nodiscard]] std::string modification_name(int number) const {
+        return trimmed(name_at(kModificationNameBase + static_cast<std::size_t>(number)));
     }
 
     // Every name of another page in a text leads there; the pages of the planets name each other.
@@ -916,6 +833,7 @@ private:
     std::map<int, int> app_group_{};                                // technology -> its category
     int other_ = -1;
     std::set<int> branch_fields_{};  // fields a research branch leads to, filled at the first question
+    std::optional<RulesBook> rules_book_{};
     ui::Book book_{};
 };
 
