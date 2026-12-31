@@ -54,7 +54,8 @@ Mit einem Fehler darin zählt nichts vom Mod.
 ## Welche Sprache ein Spieler liest
 
 Zuerst die Sprache seiner Kopie des Spiels, dann die Standardsprache des Mods, dann den Namen des Spiels. Schreibe also jeden Namen in die Datei der Standardsprache und in die anderen,
-was dort anders ist. Benennen zwei Mods dasselbe, gewinnt der untere in der Liste; was nur der obere benennt, behält dessen Namen.
+was dort anders ist. Benennen zwei Mods dasselbe, gewinnt der untere in der Liste, außer der obere braucht den anderen oder nennt ihn in `after`: Dann zählt der obere später und gewinnt
+([`package.md`](package.md), "Order"); was nur der obere benennt, behält dessen Namen.
 
 ## Wo ein Name steht
 
