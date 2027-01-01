@@ -117,16 +117,7 @@ Expected<std::string, std::string> HostedGame::open(const std::vector<sim::Playe
     if (!place) {
         return place;
     }
-    // A turn without windows (--turns) waits for its questions here.
-    const NetWait wait = [this] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        const net::Millis now = clock_();
-        host_->pump(now);
-        return now;
-    };
-    host_ = std::make_shared<NetHost>(table_, list_of_program(session_, true), wait, clock_, secret_, patience_);
-    mods_listed_ = session_.mods;
-    host_->listen([connector = connector_] { return connector->accept(); });
+    listens(list_of_program(session_, true), *place, gathers);
     const SeatStore::Seats stored = stored_seats();
     // Whoever sat elsewhere in the saved game has a seat, also when he was not named: nobody here is asked for him, and
     // his secret stays.
@@ -140,13 +131,102 @@ Expected<std::string, std::string> HostedGame::open(const std::vector<sim::Playe
         const auto his = stored.find(empire);
         host_->give_away(empire, his != stored.end() ? his->second : SeatSecret{});
     }
-    session_.guests = host_;
     seats_of_ = session_.net_game_id;
-    place_ = *place;
     host_->gather(gathers);
     keep_seats();
     OPENMOO2_LOG_INFO("app", "the game is open for {} people at other computers", all.size());
     return place;
+}
+
+Expected<std::string, std::string> HostedGame::open_for(std::shared_ptr<GameToBe> next) {
+    if (host_ || session_.in_game || !session_.program_is_remake()) {
+        return Unexpected<std::string>{"people gather for a new game out of the main menu of the Remake only"};
+    }
+    auto place = connector_->listen();
+    if (!place) {
+        return place;
+    }
+    session_.forget_game();
+    session_.save.reset();
+    table_.gather_for(next);
+    listens(make_list_of_new_game(session_, session_.mods_on ? session_.mods_on() : std::vector<ListedPart>{}), *place,
+            true);
+    for (const sim::PlayerId seat : next->seats()) {
+        if (seat != 0) {
+            host_->give_away(seat);
+        }
+    }
+    host_->look_anew();
+    OPENMOO2_LOG_INFO("app", "people can gather for a new game");
+    return place;
+}
+
+void HostedGame::listens(GameList list, std::string place, bool gathers) {
+    // A turn without windows (--turns) waits for its questions here.
+    const NetWait wait = [this] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        const net::Millis now = clock_();
+        host_->pump(now);
+        return now;
+    };
+    host_ = std::make_shared<NetHost>(table_, std::move(list), wait, clock_, secret_, patience_);
+    mods_listed_ = session_.mods;
+    host_->listen([connector = connector_] { return connector->accept(); });
+    session_.guests = host_;
+    place_ = std::move(place);
+    host_->gather(gathers, true);
+}
+
+// The room is open until the game is made. Whatever start_new_game() does in between, nobody hears before it is over.
+Expected<std::unique_ptr<ui::Screen>, std::string> HostedGame::make() {
+    if (!host_ || !next_game() || waiting_room().begin != NetRoom::Block::none) {
+        return Unexpected<std::string>{"there is no new game that could begin now"};
+    }
+    making_ = Making{.next = next_game()};
+    auto first = making_->next->make();  // the session tells this one with game_changed()
+    const Making over = *std::exchange(making_, std::nullopt);
+    if (first && over.made) {
+        seats_of_.clear();  // the game gets its number now
+        compare_anew();
+        host_->tell_empires();
+        keep_seats();
+        OPENMOO2_LOG_INFO("app", "the network game is made and begins");
+        return first;
+    }
+    if (over.made) {
+        std::map<sim::PlayerId, sim::PlayerId> back;
+        for (const auto& [seat, empire] : over.next->empires()) {
+            back[empire] = seat;
+        }
+        table_.game_not_made(over.next);
+        host_->renumber(back);
+        host_->gather(true, true);
+    }
+    return first ? Unexpected<std::string>{"the new game did not take the seats along"} : std::move(first);
+}
+
+// The session has the new game: the people of the room are its first empires, and nobody here is called for those who
+// sit elsewhere.
+void HostedGame::empires_get_numbers() {
+    making_->made = true;
+    table_.game_made();
+    host_->renumber(making_->next->empires());
+    host_->gather(false, true);
+}
+
+void HostedGame::add_seat() {
+    if (const auto seat = next_game() ? next_game()->add() : std::nullopt) {
+        host_->give_away(*seat);
+        host_->look_anew();
+    }
+}
+
+void HostedGame::remove_seat(sim::PlayerId seat) {
+    if (next_game() && next_game()->can_remove(seat)) {
+        host_->take_back(seat);
+        next_game()->remove(seat);
+        host_->look_anew();
+    }
 }
 
 void HostedGame::close() {
@@ -197,7 +277,9 @@ void HostedGame::frame() {
 // Whoever joins from now on is compared with this. Those who sit there stay.
 void HostedGame::compare_anew() {
     mods_listed_ = session_.mods;
-    host_->compare_with(list_of_program(session_, true));
+    auto mods = session_.mods_on ? session_.mods_on() : std::vector<ListedPart>{};
+    host_->compare_with(next_game() ? make_list_of_new_game(session_, std::move(mods))
+                                    : make_game_list(session_, std::move(mods), true));
 }
 
 SeatStore::Seats HostedGame::stored_seats() const {
@@ -258,6 +340,17 @@ NetRoom HostedGame::waiting_room() const {
 
 void HostedGame::game_changed() {
     if (!host_) {
+        return;
+    }
+    if (making_) {
+        if (!making_->made) {
+            empires_get_numbers();
+        }
+        return;
+    }
+    if (next_game()) {  // the program has no way to open another game out of the room
+        OPENMOO2_LOG_ERROR("app", "another game was opened while people gather for a new one: the room is closed");
+        close();
         return;
     }
     const std::set<std::uint16_t> of_save = session_.seats_elsewhere;  // of the game that was loaded, if one was
@@ -344,7 +437,7 @@ void HostedGame::settle_seats() {
 void HostedGame::begins_waiting() {
     game_changed();
     if (host_) {
-        host_->look_anew(new_seats_.has_value());
+        host_->look_anew(new_seats_.has_value() || making_.has_value());
     }
     shown_ = session_.far_people;
     shown_next_ = next_here();
@@ -501,7 +594,7 @@ void JoinedGame::frame() {
     if (guest_->here()) {
         gone_.reset();
         asked_ = secret_of_before_ = false;
-        if (store_ && guest_->empire() && guest_->secret() != kept_ && now >= keep_again_) {
+        if (store_ && guest_->secret() != kept_ && now >= keep_again_) {
             if (store_->keep_seat_at(place_, guest_->secret())) {
                 kept_ = guest_->secret();
             } else {

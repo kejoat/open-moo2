@@ -11,12 +11,18 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "../../src/app/src/net_room_flow.hpp"
+#include "../../src/app/src/running_session.hpp"
 #include "../net/bad_line.hpp"
+#include "../new_game_input.hpp"
 #include "../test_tmp.hpp"
+#include "openmoo2/app/game_to_be.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/net_room.hpp"
 #include "openmoo2/app/round_windows.hpp"
@@ -118,15 +124,23 @@ inline fs::path seats_file(const char* name) {
     return folder / "network-seats.txt";
 }
 
+// What the console of this program says about the others.
+inline const ui::OthersView& says(Program& program) {
+    const auto* console = dynamic_cast<const ui::HandOverScreen*>(program.screens->top());
+    REQUIRE(console != nullptr);
+    return console->others();
+}
+
 // A computer that opens a game for others out of its menu, and the programs of those who join it. The room stands on
 // the host's screen, and nobody has joined.
 struct Opened {
+    // `people` of the game that is open; 0 = the program is in its main menu, without a game.
     explicit Opened(const std::string& folder, std::size_t people = 3)
         : data(data_with_room(folder)),
           saves(test::unique_root(folder + "-saves")),
           line(std::make_shared<bad_line::Connector>(now, bad_line::Weather{.least = 1, .most = 5}, 5)),
           store(std::make_shared<app::SeatStore>(seats_file((folder + "-seats").c_str()))),
-          session(program(data, game_of(people))) {
+          session(program(data, people > 0 ? std::optional{game_of(people)} : std::nullopt)) {
         fs::remove_all(saves);
         fs::create_directories(saves);
         dress(*session);
@@ -164,6 +178,44 @@ struct Opened {
         REQUIRE(room.has_value());
         host.screens->push(std::move(*room));
         round();
+    }
+    // START of a new game: two people gather, and whoever sits here has chosen `first` (#2877). The galaxy is made up.
+    void gather(const app::NewGameChoices& first, std::uint8_t players = 5) {
+        auto room = app::gather_in_room(options, *session, to_be(players), first);
+        INFO((room ? std::string{} : room.error()));
+        REQUIRE(room.has_value());
+        host.screens->push(std::move(*room));
+        round();
+    }
+    // What start_new_game() does with the session, with a small galaxy of the tests. `fails`: where it gives up.
+    enum class Fails : std::uint8_t { no, at_once, late };
+    std::shared_ptr<app::GameToBe> to_be(std::uint8_t players = 5) {
+        sim::NewGameSettings settings;
+        settings.players = players;
+        const auto& rules = app::new_game_race_rules(*session);
+        return std::make_shared<app::GameToBe>(
+            settings, app::GameToBe::Measure{.costs = rules, .races = test::plain_picks()},
+            [this](std::span<const app::NewGameChoices> people) -> app::GameToBe::Made {
+                if (fails == Fails::at_once) {
+                    return Unexpected<std::string>{"no room for the empires"};
+                }
+                made.assign(people.begin(), people.end());
+                app::RunningGame before(*session);
+                session->in_game = true;
+                session->save = std::make_shared<const save::SaveFile>(game_of(people.size()));
+                session->forget_game();
+                session->sidecar = save::Sidecar{};
+                session->sidecar->mode = session->game_mode;
+                session->sidecar->options = recommended_rules();
+                session->sidecar->moved_settings = kMovedSettings;
+                session->net_game->game_changed();
+                auto first = app::open_next_player(*session, session->save_name);
+                if (fails == Fails::late || !first) {
+                    std::move(before).restore(*session);
+                    return Unexpected<std::string>{first ? "a file is gone" : first.error()};
+                }
+                return first;
+            });
     }
     // Somebody at another computer joins with the program there. `secret`: of an earlier run.
     Program& joins(const app::SeatSecret& secret = {}) {
@@ -275,6 +327,9 @@ struct Opened {
         std::unique_ptr<app::Session> session{};
         Program program{};
     };
+    Fails fails = Fails::no;
+    std::vector<app::NewGameChoices> made{};  // the people the game was made with last
+    app::Options options{};
     Millis now = 0;
     fs::path data, saves;
     std::shared_ptr<bad_line::Connector> line;

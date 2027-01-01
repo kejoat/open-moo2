@@ -15,12 +15,14 @@
 #include "door_seat.hpp"
 #include "game_inputs.hpp"
 #include "net_room_window.hpp"
+#include "openmoo2/app/game_to_be.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
@@ -62,6 +64,12 @@ std::optional<NetRoom::Seat> seat_of(const Session& session, std::uint16_t empir
     return seat != room.seats.end() ? std::optional{*seat} : std::nullopt;
 }
 
+std::string cannot_listen(Language language) {
+    return language == Language::german
+               ? "Dieser Computer kann gerade kein Spiel für andere öffnen. Die Logdatei nennt den Grund."
+               : "This computer cannot open a game for others now. The log file says why.";
+}
+
 // A box with a title, a text and answers; CLOSE and Escape do nothing. `choose` as in ChoiceBoxScreen.
 ui::Transition ask(Session& session, std::string title, std::string text, const std::vector<std::string>& answers,
                    std::function<ui::Transition(std::size_t)> choose) {
@@ -88,12 +96,18 @@ ui::Transition ask(Session& session, std::string title, std::string text, const 
 // ---- closing the game ----
 
 ui::Transition ask_close(Session& session) {
+    HostedGame* const open = hosted(session);
+    const bool made = open == nullptr || !open->next_game();
     return ask(
         session, words(session, "Close the game", "Spiel schließen"),
-        words(session, "The game is saved, and the others are told that it is closed. You can load it again later.",
-              "Das Spiel wird gespeichert, und die anderen erfahren, dass es geschlossen ist. Du kannst es "
-              "später wieder laden."),
-        {words(session, "Close the game", "Spiel schließen")}, [&session](std::size_t /*option*/) {
+        made ? words(session,
+                     "The game is saved, and the others are told that it is closed. You can load it again later.",
+                     "Das Spiel wird gespeichert, und die anderen erfahren, dass es geschlossen ist. Du kannst es "
+                     "später wieder laden.")
+             : words(session, "The game has not begun, so nothing of it stays. The others are told that it is closed.",
+                     "Das Spiel hat nicht begonnen, darum bleibt nichts davon. Die anderen erfahren, dass es "
+                     "geschlossen ist."),
+        {words(session, "Close the game", "Spiel schließen")}, [&session, made](std::size_t /*option*/) {
             const auto leave = [&session] {
                 if (HostedGame* const game = hosted(session)) {
                     game->close_for_good();
@@ -101,7 +115,7 @@ ui::Transition ask_close(Session& session) {
                 return to_main_menu(session);
             };
             // Saved first, while it still says who sits elsewhere at this moment.
-            return session.leave_saved ? session.leave_saved(leave) : leave();
+            return made && session.leave_saved ? session.leave_saved(leave) : leave();
         });
 }
 
@@ -132,11 +146,48 @@ sim::LeaveGame character_of(const Session& session, std::uint16_t empire) {
             .theme = his.theme};
 }
 
+// The same before the game is made: there is no empire yet and nothing to save. A seat without a person goes at once.
+ui::Transition remove_before_game(Session& session, const NetRoom::Seat& seat) {
+    const auto number = static_cast<sim::PlayerId>(seat.person.empire);
+    HostedGame* const game = hosted(session);
+    if (seat.who == NetRoom::Who::free || seat.who == NetRoom::Who::mine) {
+        game->remove_seat(number);
+        return ui::Transition::stay();
+    }
+    std::vector<std::string> answers{
+        words(session, "The seat waits for somebody new", "Der Platz wartet auf jemand Neuen")};
+    if (game->next_game()->can_remove(number)) {
+        answers.push_back(words(session, "A computer player takes the seat", "Ein Computerspieler bekommt den Platz"));
+    }
+    const std::string who =
+        seat.person.chosen ? seat.person.name : words(session, "Whoever sits there", "Wer dort sitzt");
+    return ask(session, words(session, "Remove a player", "Jemanden entfernen"),
+               who + words(session, " loses the seat. What becomes of it?", " verliert den Platz. Was wird daraus?"),
+               answers, [&session, number](std::size_t option) {
+                   const auto now = seat_of(session, number);
+                   HostedGame* const there = hosted(session);
+                   if (there == nullptr || !there->next_game() || !now || now->buttons.remove != Block::none) {
+                       return ui::Transition::pop();
+                   }
+                   OPENMOO2_LOG_INFO("app", "the person of seat {} is removed; what becomes of it: {}", number, option);
+                   if (option == 0) {
+                       there->host()->take_back(number);
+                       there->host()->give_away(number);
+                   } else {
+                       there->remove_seat(number);
+                   }
+                   return ui::Transition::pop();
+               });
+}
+
 // REMOVE (S206): each time it is asked what becomes of the empire, and the game is saved before.
 ui::Transition ask_remove(Session& session, std::uint16_t empire) {
     const auto seat = seat_of(session, empire);
     if (!seat || seat->buttons.remove != Block::none) {
         return ui::Transition::stay();
+    }
+    if (hosted(session)->next_game()) {
+        return remove_before_game(session, *seat);
     }
     const std::filesystem::path place =
         session.save_dir.empty() ? std::filesystem::path{} : next_kept_file(session.save_dir);
@@ -184,6 +235,52 @@ ui::Transition ask_remove(Session& session, std::uint16_t empire) {
                    game->host()->give_away(who);
                    return ui::Transition::pop();
                });
+}
+
+// ---- the races of a new game ----
+
+ui::Transition back_to_room(Session& session) {
+    auto room = net_room_screen(session, session.save_name);
+    return room ? ui::Transition::replace(std::move(*room)) : cannot_open(session, room.error());
+}
+
+ui::Transition choose_race_here(const Options& options, Session& session, sim::PlayerId seat);
+
+// The person at this computer has chosen for a seat. Somebody else may have taken the race or the banner meanwhile.
+ui::Transition chosen_here(const Options& options, Session& session, sim::PlayerId seat,
+                           const std::shared_ptr<HotseatHumans>& humans, const NewGameChoices& choice) {
+    using Verdict = GameToBe::Verdict;
+    HostedGame* const game = hosted(session);
+    if (game == nullptr || !game->next_game()) {
+        return to_main_menu(session);
+    }
+    const auto now = seat_of(session, seat);
+    const Verdict verdict =
+        now && now->buttons.choose == Block::none ? game->next_game()->choose(seat, choice) : Verdict::no_seat;
+    if (const std::string why = verdict_text(verdict, session.language); !why.empty()) {
+        session.data_notice = render::utf8_to_font_text(why);
+    }
+    if (verdict == Verdict::banner_gone) {
+        humans->chosen = game->next_game()->others(seat);
+        return choose_other_banner(options, session, humans, choice);
+    }
+    return verdict == Verdict::race_gone ? choose_race_here(options, session, seat) : back_to_room(session);
+}
+
+// CHOOSE and MINE: the pages of a new game for a person at this computer, and back to the room. What the others have
+// taken is dark.
+ui::Transition choose_race_here(const Options& options, Session& session, sim::PlayerId seat) {
+    HostedGame* const game = hosted(session);
+    auto humans = std::make_shared<HotseatHumans>();
+    humans->settings = game->next_game()->settings();
+    humans->chosen = game->next_game()->others(seat);
+    humans->network = true;
+    humans->leave = [&session] { return back_to_room(session); };
+    humans->done = [&options, &session, seat, pages = std::weak_ptr{humans}](const NewGameChoices& choice) {
+        const auto own = pages.lock();
+        return own ? chosen_here(options, session, seat, own, choice) : back_to_room(session);
+    };
+    return choose_next_human(options, session, std::move(humans));
 }
 
 // MINE: from now on the seat is played at this computer.
@@ -274,6 +371,44 @@ ui::Transition begin_game(Session& session, const std::string& name) {
     return ui::Transition::restart(std::move(*next)).fading(true, false);
 }
 
+// BEGIN of a new game: now it is made, with the choices of all.
+ui::Transition make_game(Session& session) {
+    auto first = hosted(session)->make();
+    if (!first) {
+        OPENMOO2_LOG_WARN("app", "the network game cannot be made, the room stays: {}", first.error());
+        tell_data_stop(session, DataStop::start, first.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::restart(std::move(*first)).fading(true, false);
+}
+
+// The buttons of a room whose game is not made yet; `options`: those of the program.
+ui::Transition press_before_game(const Options& options, Session& session, ui::NetRoomAction action,
+                                 std::optional<std::uint16_t> empire) {
+    using Action = ui::NetRoomAction;
+    HostedGame* const game = hosted(session);
+    const auto seat = empire ? seat_of(session, *empire) : std::nullopt;
+    switch (action) {
+        case Action::begin:
+            return make_game(session);
+        case Action::add:
+            game->add_seat();
+            return ui::Transition::stay();
+        case Action::mine:
+            if (!seat || seat->buttons.mine != Block::none) {
+                return ui::Transition::stay();
+            }
+            take_here(session, *empire);
+            return choose_race_here(options, session, static_cast<sim::PlayerId>(*empire));
+        case Action::choose:
+            return seat && seat->buttons.choose == Block::none
+                       ? choose_race_here(options, session, static_cast<sim::PlayerId>(*empire))
+                       : ui::Transition::stay();
+        default:
+            return ui::Transition::stay();
+    }
+}
+
 ui::Transition press_room(Session& session, const std::string& name, ui::NetRoomAction action,
                           std::optional<std::uint16_t> empire) {
     using Action = ui::NetRoomAction;
@@ -281,7 +416,16 @@ ui::Transition press_room(Session& session, const std::string& name, ui::NetRoom
     if (game == nullptr) {
         return ui::Transition::pop();
     }
+    if (game->next_game() &&
+        (action == Action::begin || action == Action::add || action == Action::mine || action == Action::choose)) {
+        return session.new_game_options != nullptr
+                   ? press_before_game(*session.new_game_options, session, action, empire)
+                   : ui::Transition::stay();
+    }
     switch (action) {
+        case Action::add:
+        case Action::choose:
+            return ui::Transition::stay();  // only before the game is made
         case Action::begin:
             return game->host()->gathers() ? begin_game(session, name) : ui::Transition::pop();
         case Action::settings:
@@ -300,6 +444,18 @@ ui::Transition press_room(Session& session, const std::string& name, ui::NetRoom
     return ui::Transition::stay();
 }
 
+// The banner of somebody who has chosen while the room is open.
+ui::NetRoomScreen::ArtFor room_art_source(Session& session) {
+    return [&session](const std::vector<ui::NetRoomView::Seat>& seats) -> std::shared_ptr<const ui::NetRoomArt> {
+        auto art = ui::load_net_room_art(*session.assets, seats);
+        if (!art) {
+            OPENMOO2_LOG_WARN("app", "the room shows no new banner: {}", art.error());
+            return nullptr;
+        }
+        return std::move(*art);
+    };
+}
+
 }  // namespace
 
 Expected<std::unique_ptr<ui::Screen>, std::string> net_room_screen(Session& session, const std::string& name) {
@@ -312,10 +468,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> net_room_screen(Session& sess
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::NetRoomScreen>(
+    auto room = std::make_unique<ui::NetRoomScreen>(
         std::move(*art), look, [&session, name](ui::NetRoomAction action, std::optional<std::uint16_t> empire) {
             return press_room(session, name, action, empire);
-        })};
+        });
+    room->set_art_source(room_art_source(session));
+    return std::unique_ptr<ui::Screen>{std::move(room)};
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_net_room(Session& session, const std::string& name) {
@@ -335,10 +493,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_net_room(Session& sessio
     const auto place = game->open(elsewhere, true);
     if (!place) {
         OPENMOO2_LOG_ERROR("app", "the network game cannot be opened: {}", place.error());
-        return Unexpected<std::string>{session.language == Language::german
-                                           ? "Dieser Computer kann gerade kein Spiel für andere öffnen. Die Logdatei "
-                                             "nennt den Grund."
-                                           : "This computer cannot open a game for others now. The log file says why."};
+        return Unexpected<std::string>{cannot_listen(session.language)};
     }
     session.net_game = std::move(game);
     auto screen = net_room_screen(session, name);
@@ -347,6 +502,55 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_net_room(Session& sessio
         session.net_game.reset();
     }
     return screen;
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> gather_in_room(const Options& options, Session& session,
+                                                                  std::shared_ptr<GameToBe> next,
+                                                                  const NewGameChoices& first) {
+    if (!session.new_net_game || !session.assets) {
+        return Unexpected<std::string>{"there is no way to other computers"};
+    }
+    if (const auto verdict = next->choose(0, first); verdict != GameToBe::Verdict::taken) {
+        return Unexpected<std::string>{verdict_text(verdict, session.language)};
+    }
+    auto game = session.new_net_game();
+    if (const auto place = game->open_for(std::move(next)); !place) {
+        OPENMOO2_LOG_ERROR("app", "no room for a new network game: {}", place.error());
+        return Unexpected<std::string>{cannot_listen(session.language)};
+    }
+    session.net_game = std::move(game);
+    session.new_game_options = &options;
+    session.save_name = "network game";
+    auto screen = net_room_screen(session, session.save_name);
+    if (!screen) {
+        OPENMOO2_LOG_ERROR("app", "the room of the network game cannot be shown: {}", screen.error());
+        session.net_game.reset();
+    }
+    return screen;
+}
+
+ui::Transition open_room_for_new_game(const Options& options, Session& session, const sim::NewGameSettings& settings,
+                                      const NewGameChoices& first) {
+    const auto data = content::load_new_game_data(*session.files);
+    if (!data) {
+        return cannot_open(session, data.error());
+    }
+    sim::NewGameSettings chosen = settings;
+    chosen.tactical_combat = false;  // battles between computers are calculated
+    auto next =
+        std::make_shared<GameToBe>(chosen,
+                                   GameToBe::Measure{.costs = new_game_race_rules(session),
+                                                     .limits = sim::race_limits_of(session.new_game_rule_options),
+                                                     .races = data->picks},
+                                   [&options, &session, chosen](std::span<const NewGameChoices> people) {
+                                       return start_new_game(options, session, chosen, people);
+                                   });
+    auto room = gather_in_room(options, session, std::move(next), first);
+    if (!room) {
+        session.data_notice = render::utf8_to_font_text(room.error());
+        return to_main_menu(session);
+    }
+    return ui::Transition::restart(std::move(*room)).fading(true, false);
 }
 
 std::vector<ui::ConsoleButton> console_buttons(const Session& session) {
