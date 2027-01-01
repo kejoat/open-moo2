@@ -12,17 +12,17 @@ namespace openmoo2::ui {
 namespace {
 
 // The dots of the old picture that one dot of the new one covers, along one side, each with its share.
-struct Covered {
+struct SourcePixels {
     std::int32_t first = 0;
     std::vector<double> shares{};
 };
-std::vector<Covered> covered(std::int32_t from, std::int32_t to) {
-    std::vector<Covered> out(static_cast<std::size_t>(to));
+std::vector<SourcePixels> covered(std::int32_t from, std::int32_t to) {
+    std::vector<SourcePixels> out(static_cast<std::size_t>(to));
     const double step = static_cast<double>(from) / to;
     for (std::int32_t i = 0; i < to; ++i) {
         const double begin = i * step;
         const double end = std::min<double>(begin + step, from);
-        Covered& c = out[static_cast<std::size_t>(i)];
+        SourcePixels& c = out[static_cast<std::size_t>(i)];
         c.first = static_cast<std::int32_t>(begin);
         for (std::int32_t at = c.first; at < end; ++at) {
             c.shares.push_back(std::min(end, at + 1.0) - std::max<double>(begin, at));
@@ -96,12 +96,12 @@ PixelImage PictureFit::resized(const PixelImage& image, render::Size to) {
     if (image.empty() || to.w <= 0 || to.h <= 0) {
         return out;
     }
-    const std::vector<Covered> columns = covered(image.size.w, to.w);
-    const std::vector<Covered> rows = covered(image.size.h, to.h);
+    const std::vector<SourcePixels> columns = covered(image.size.w, to.w);
+    const std::vector<SourcePixels> rows = covered(image.size.h, to.h);
     for (std::int32_t y = 0; y < to.h; ++y) {
-        const Covered& down = rows[static_cast<std::size_t>(y)];
+        const SourcePixels& down = rows[static_cast<std::size_t>(y)];
         for (std::int32_t x = 0; x < to.w; ++x) {
-            const Covered& across = columns[static_cast<std::size_t>(x)];
+            const SourcePixels& across = columns[static_cast<std::size_t>(x)];
             Colour sum;
             double all = 0;
             double solid = 0;
