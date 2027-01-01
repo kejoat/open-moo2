@@ -111,10 +111,13 @@
 //     note of a finished one (fix.colony.spy_without_room, #2891).
 //     Without a switch, only in games of a campaign: a ship that came along from an earlier map keeps a better drive
 //     than its empire has, also without a group (#2885).
+//  22 2027-01-01, only in games of a campaign: the war after the player refused their own election comes when the lock
+//     of the treaty ends, and is told (#2326); under a switch which older recordings may hold, a battle that the
+//     attacking guardian survives counts as undecided (fix.combat.guardian_must_fall, #2589).
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 21;
+inline constexpr std::uint32_t kTurnCalculation = 22;
 
 }  // namespace openmoo2::sim
