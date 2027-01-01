@@ -422,7 +422,8 @@ private:
             });
         };
         const auto drop = [&](auto&& self, Condition& condition) -> void {
-            if (condition.kind == sim::ConditionKind::goal && has(gone, condition.ref)) {
+            if ((condition.kind == sim::ConditionKind::goal || condition.kind == sim::ConditionKind::since_goal) &&
+                has(gone, condition.ref)) {
                 condition = Condition{.asks = Asks::never, .line = condition.line};
             }
             for (Condition& part : condition.parts) {
