@@ -75,9 +75,10 @@ ui::CampaignResultPage full_result(Language l, std::size_t goals, bool lost) {
         page.goals.push_back({.state = i % 3 == 0   ? State::reached
                                        : i % 3 == 1 ? State::open
                                                     : State::missed,
-                              .text = i % 2 == 0 ? say("Hold at least 3 star systems for 5 turns, until turn 80",
-                                                       "Halte 5 Spielzüge lang mindestens 3 Sternsysteme, bis Zug 80")
-                                                 : say("Save 500 BC", "Spare 500 BC"),
+                              .text = i % 2 == 0
+                                          ? say("Hold at least 3 star systems for 5 turns, until turn 80",
+                                                "Halte 5 Spielzüge lang mindestens 3 Sternsysteme, bis Spielzug 80")
+                                          : say("Save 500 BC", "Spare 500 BC"),
                               .word = i % 3 == 0   ? say("reached", "erreicht")
                                       : i % 3 == 1 ? say("not reached", "nicht erreicht")
                                                    : say("missed", "verfehlt")});
@@ -143,7 +144,7 @@ ui::CampaignCardPage full_card(Language l, std::size_t maps) {
     page.way.push_back({.sign = say("End", "Ende"), .other = true, .end = true});
     page.rows.push_back({.map = say("Ending", "Ende"), .cells = {"", "", "", "", "", "", "", "150"}});
     page.sums = {.map = say("In all", "Zusammen"), .cells = {"", "363", "6", "9 / 12", "36", "18", "69", "802"}};
-    page.facts = {{.label = say("Turns with failed attempts", "Züge mit Fehlversuchen"), .value = "412"},
+    page.facts = {{.label = say("Turns with failed attempts", "Spielzüge mit Fehlversuchen"), .value = "412"},
                   {.label = say("Battles won, lost", "Kämpfe gewonnen, verloren"), .value = "36, 11"},
                   {.label = say("Ships lost, destroyed", "Schiffe verloren, zerstört"), .value = "18, 69"},
                   {.label = say("Colonies at the end", "Kolonien am Ende"), .value = "9"},
