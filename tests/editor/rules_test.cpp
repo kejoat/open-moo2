@@ -142,8 +142,8 @@ TEST_CASE("rules: the table has every condition and effect of the format this ve
         return out;
     };
     // Of the start of the campaign, or not played yet: these stay as somebody has written them.
-    const std::set<std::string> later{"chosen",         "race_pick",     "fleet_strength", "chance",
-                                      "hand_over_star", "spawn_monster", "game_event"};
+    const std::set<std::string> later{"chosen", "race_pick",      "fleet_strength",
+                                      "chance", "hand_over_star", "spawn_monster"};
     std::set<std::string> conditions, effects;
     for (const Form& f : condition_forms()) {
         CHECK(conditions.insert(std::string{f.name}).second);
@@ -1277,6 +1277,68 @@ TEST_CASE("rules: parts made by hand are shown as such and stay word for word", 
     // A text another part shows, too, stays when the event goes.
     step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
     CHECK_FALSE(work->plan().begin.empty());
+}
+
+TEST_CASE("rules: a raid is a sentence of its own, and its ships follow who comes (#2928)", "[editor][rules]") {
+    for (const bool german : {false, true}) {
+        const auto work = rich_work();
+        const Path ships{std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{1}};
+        const Slot &who = *effect_form("create_ships")->slot("who"),
+                   &design = *effect_form("create_ships")->slot("design");
+        const auto words = [&] {
+            for (const Rule& rule : read_rules(work->document(), kMap, {}, german)) {
+                if (rule.ref.kind == RuleKind::event) {
+                    return said(rule);
+                }
+            }
+            return std::string{};
+        };
+        const auto take = [&](const Slot& slot, std::string_view value) {
+            for (const RuleChoice& c : choices_for(work->document(), kMap, ships, slot, {}, german)) {
+                if (c.value.is_string() && c.value.string == value) {
+                    step(*work, [&](const RuleEdit& e) { return e.choose(ships, slot, c); });
+                    return;
+                }
+            }
+            FAIL(value << " is not offered");
+        };
+        const auto kind_now = [&] {
+            const std::string id = part_at(*work, ships).find("design")->string;
+            for (const JsonValue& d : part_at(*work, {std::string{"designs"}}).items) {
+                if (d.find("id")->string == id) {
+                    const JsonValue* kind = d.find("kind");
+                    return kind != nullptr ? kind->string : std::string{"warship"};
+                }
+            }
+            return std::string{};
+        };
+        const std::string before = words();
+        CHECK(before.find(german ? "Überfall" : "raid") == std::string::npos);
+        CHECK(kind_now() == "warship");
+        for (const auto& [side, kind] : {std::pair{"invaders", "invader"}, std::pair{"monsters", "monster"}}) {
+            take(who, side);
+            playable(work->document());
+            CHECK(kind_now() == kind);
+            INFO(words());
+            CHECK(words().find(german ? "ein Überfall von" : "a raid of") != std::string::npos);
+            CHECK((!german || words().find("von Monster bei") == std::string::npos));
+            // Only the ships of this side are offered, each of them is taken by the game.
+            const auto all = choices_for(work->document(), kMap, ships, design, {}, german);
+            CHECK(all.size() == 5);
+            for (std::size_t i = 0; i < 5; ++i) {
+                const auto now = choices_for(work->document(), kMap, ships, design, {}, german);
+                step(*work, [&](const RuleEdit& e) { return e.choose(ships, design, now.at(i)); });
+                CHECK(kind_now() == kind);
+                playable(work->document());
+            }
+        }
+        take(who, "player");
+        CHECK(kind_now() == "warship");
+        playable(work->document());
+        for (const RuleChoice& c : choices_for(work->document(), kMap, ships, design, {}, german)) {
+            CHECK(c.words.find(german ? "Invasoren" : "invaders") == std::string::npos);
+        }
+    }
 }
 
 TEST_CASE("rules: the samples are read in both languages, and every line of them can be found", "[editor][rules]") {

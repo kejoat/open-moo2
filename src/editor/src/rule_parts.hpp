@@ -39,6 +39,10 @@ namespace openmoo2::editor::rule_parts {
 // A word of a slot as it stands in the file.
 [[nodiscard]] JsonValue value_of(const Slot& slot, std::string_view word);
 
+// Whether `who` is a word for those who send a raid (#2928): "invaders" or "monsters", and no empire of the map.
+[[nodiscard]] bool sends_raid(const JsonValue& map, std::string_view who);
+// Whether a ship of this "kind" can belong to `who`.
+[[nodiscard]] bool ship_fits(const JsonValue& map, std::string_view kind, std::string_view who);
 // A ready ship as a design of the file.
 [[nodiscard]] JsonValue design_of(const ReadyShip& ship, std::string_view id);
 

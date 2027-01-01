@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <variant>
 
+#include "openmoo2/campaign/campaign.hpp"
+
 namespace openmoo2::editor::rule_parts {
 
 using namespace parts;
@@ -66,7 +68,22 @@ JsonValue value_of(const Slot& slot, std::string_view word) {
     return slot.numbered ? number_value(word.front() - '0') : text_value(word);
 }
 
+bool sends_raid(const JsonValue& map, std::string_view who) {
+    return (who == campaign::kInvaders || who == campaign::kMonsters) &&
+           index_of(list_in(map, "empires"), who) == kNoIndex;
+}
+
+bool ship_fits(const JsonValue& map, std::string_view kind, std::string_view who) {
+    return sends_raid(map, who) ? kind == (who == campaign::kInvaders ? "invader" : "monster")
+                                : kind != "invader" && kind != "monster";
+}
+
 JsonValue design_of(const ReadyShip& ship, std::string_view id) {
+    if (ship.raider >= 0) {
+        return object_of({{"id", text_value(id)},
+                          {"kind", text_value(ship.kind)},
+                          {ship.kind == "invader" ? "hull" : "monster", number_value(ship.raider)}});
+    }
     if (ship.hull < 0) {
         return object_of({{"id", text_value(id)}, {"kind", text_value(ship.kind)}});
     }
