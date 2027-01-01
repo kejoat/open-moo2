@@ -48,7 +48,8 @@ Race, technologies and buildings add to these values. Then percentages come in:
 | Blockade | -50 % food and industry |
 | Government | up to +100 % food and industry or +75 % research |
 
-The colony adds everything up and rounds once at the end. Factories, laboratories and farms then add a fixed amount.
+The colony adds everything up and rounds once at the end. Factories, laboratories and farms then add a fixed amount. A
+colonist never makes less than 1, a farmer never less than half a food, except where nothing grows.
 
 > **Example.** 4 workers on a planet with abundant minerals make 4 x 3 = 12 industry. With morale +10 % it is 13.2,
 > rounded 13. On a heavy planet a normal race makes only 6.
@@ -67,6 +68,7 @@ A planet swallows a part of the pollution. Half of what is above that is lost.
 
 - One technology doubles these limits. One building halves the pollution, a better one quarters it, the best removes it.
 - Only what workers and the deep mine produce makes pollution. The fixed amounts of the factories do not.
+- Androids make no pollution, and neither do the people of a race that stands any environment.
 
 > **Example.** Medium planet, 12 industry from workers: 12 - 6 = 6 above the limit, half of it is lost. 9 industry stay.
 
@@ -79,7 +81,7 @@ BC is the money of the game.
 | Income | Amount |
 | --- | --- |
 | Each colonist | about 1 BC a turn, 5 % more or less for each step of morale; natives and androids pay nothing |
-| Tax | the chosen percentage of the industry, 1 BC for each point |
+| Tax | you choose a rate from 0 to 50 %: that share of the industry the people do not need themselves becomes money, 1 BC for each point, and that much less is built |
 | Trade goods, or an empty queue | 1 BC for 2 industry |
 | Food left over | half a BC each |
 | Planet with gold, with gems | +5, +10 BC |
@@ -91,7 +93,7 @@ Traders by race get 1 BC for each point of trade goods and each food.
 
 | Cost | Amount |
 | --- | --- |
-| Buildings | their upkeep; 50 % more on toxic, 25 % more on radiated and desert planets |
+| Buildings | their upkeep; 50 % more on toxic, 25 % more on radiated and desert planets (a planetary shield makes a radiated planet count as barren) |
 | Freighters in use | half a BC each; idle ones cost nothing |
 | Each command point too many | 10 BC |
 | Each spy | 1 BC |
@@ -100,15 +102,22 @@ Traders by race get 1 BC for each point of trade goods and each food.
 > **Example.** 20 industry are left after the colony's own needs, and the tax is 20 %: 4 BC go to the treasury, 16
 > industry build.
 
-**Below zero:** if the treasury would be negative after the income, the empire first scraps ships and sells buildings
-for half their price. If that is not enough, spies leave you, one for each BC that is missing, those
-at home too, and leaders are dismissed. The Remake tells you how many spies have left; the original says nothing. Among the warships the weakest for their size go first; in the
-Remake an outdated shield counts as a weakness, in the original it does not.
+**Below zero:** if your money and the income of the turn together are below zero at the end of a turn, the empire gives things
+up until it is enough, in this order: most buildings with upkeep, then outpost ships, troop ships and warships, then the buildings
+for industry and money, colony ships, spies, leaders who want pay, and at last every building but the capital. If you use more than
+a third above your command points, ships go first.
+
+- The cheapest building and the weakest warship go first; some important buildings are kept longer.
+- A building brings half its price. A ship brings a quarter, but only at one of your colonies, so the ships there go first.
+- One spy leaves for each BC that is missing, also those at home. The Remake tells you how many; the original says nothing.
+- Among the warships the weakest for their size go first. In the Remake an outdated shield counts as a weakness, in the original it does not.
 
 ## Command points
 
 An empire starts with 5 points. Orbital bases add more. A warlord race gets 2 more for each colony, and one government half as many again. A ship needs 1 point for the smallest hull and one more for each
-size, up to 6 for the largest.
+size, up to 6 for the largest. Colony ships, outpost ships and troop ships need 1 each. A new ship counts from the turn
+after it is built. Better communication raises the points of your bases; only the best technology of that kind counts, and
+only the best leader who brings points.
 
 > **Example.** 8 points, and ships that need 11: 3 too many cost 30 BC a turn.
 
@@ -155,9 +164,21 @@ industry of the turn still counts and goes to the next item.
 ## Food and freighters
 
 Each colonist eats 1 food a turn; some races eat half or nothing. Freighters bring food from colonies with a surplus to
-hungry ones, one food each. If they are too few, your own race is fed first.
+hungry ones, one food each, also between planets of one system. If they are too few, the food is shared out among the hungry
+colonies, your own race first. One order in a build queue gives 5 more freighters.
 
 Freighters also carry colonists to other stars: five for each colonist for the whole trip. Inside a star system people
 move at once and need none.
+
+## Blockade
+
+An enemy warship that stays at a star blockades every colony there of an empire it is at war with. Monsters and the
+invaders blockade every colony.
+
+- Farmers and workers make half as much; scientists work on as usual.
+- Freighters bring and fetch no food, and nothing can be bought.
+- Colonists can neither leave nor arrive.
+
+It ends as soon as no such ship is left there.
 
 <PageNotes checked="formulas compared with the original's own calculation, version 1.31, over 15,000 cases (2026-12-14, 2026-12-15); queue, buying and selling in the running original (2026-12-16 to 2026-12-19)." words="economy, food, farming, industry, production, pollution, waste, tax, BC, money, income, trade goods, upkeep, maintenance, freighter, command points, buy, rush, build queue, treasury, deficit" />

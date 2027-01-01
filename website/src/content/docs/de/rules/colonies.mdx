@@ -49,7 +49,7 @@ Volk, Technologien und Gebäude erhöhen diese Werte. Dann kommen Prozente dazu:
 | Regierung | bis zu +100 % Nahrung und Industrie oder +75 % Forschung |
 
 Die Kolonie zählt alles zusammen und rundet einmal am Schluss. Fabriken, Labore und Farmen geben danach einen festen Betrag
-dazu.
+dazu. Ein Kolonist leistet nie weniger als 1, ein Farmer nie weniger als eine halbe Nahrung, außer wo nichts wächst.
 
 > **Beispiel.** 4 Arbeiter auf einem Planeten mit ergiebigen Mineralien schaffen 4 x 3 = 12 Industrie. Mit +10 % Moral sind
 > es 13,2, gerundet 13. Auf einem schweren Planeten schafft ein normales Volk nur 6.
@@ -69,6 +69,7 @@ Ein Planet schluckt einen Teil des Schmutzes. Von allem darüber geht die Hälft
 - Eine Technologie verdoppelt diese Grenzen. Ein Gebäude halbiert den Schmutz, ein besseres viertelt ihn, das beste
   beseitigt ihn.
 - Schmutz macht nur, was die Arbeiter und die tiefe Mine schaffen. Die festen Beträge der Fabriken machen keinen.
+- Androiden verschmutzen nichts, ebenso wenig Leute eines Volks, das jede Umwelt aushält.
 
 > **Beispiel.** Mittlerer Planet, 12 Industrie von Arbeitern: 12 - 6 = 6 über der Grenze, die Hälfte geht verloren. 9
 > Industrie bleiben.
@@ -82,7 +83,7 @@ Das Geld des Spiels heißt MC, in der englischen Fassung BC.
 | Einnahme | Betrag |
 | --- | --- |
 | Jeder Kolonist | etwa 1 MC je Spielzug, 5 % mehr oder weniger je Moralstufe; Eingeborene und Androiden zahlen nichts |
-| Steuer | der gewählte Anteil der Industrie, 1 MC je Punkt |
+| Steuer | du wählst einen Satz von 0 bis 50 %: Dieser Anteil der Industrie, die die Leute nicht selbst brauchen, wird zu Geld, 1 MC je Punkt, und um so viel weniger wird gebaut |
 | Handelswaren oder leere Bauliste | 1 MC für 2 Industrie |
 | Übrige Nahrung | je ein halber MC |
 | Planet mit Gold, mit Edelsteinen | +5, +10 MC |
@@ -94,7 +95,7 @@ Händlervölker bekommen 1 MC für jeden Punkt Handelswaren und jede Nahrung.
 
 | Ausgabe | Betrag |
 | --- | --- |
-| Gebäude | ihr Unterhalt; auf toxischen Planeten 50 % mehr, auf verstrahlten und Wüstenplaneten 25 % mehr |
+| Gebäude | ihr Unterhalt; auf toxischen Planeten 50 % mehr, auf verstrahlten und Wüstenplaneten 25 % mehr (mit einem Planetenschild zählt ein verstrahlter Planet als unfruchtbar) |
 | Frachter im Einsatz | je ein halber MC; freie kosten nichts |
 | Jeder Kommandopunkt zu viel | 10 MC |
 | Jeder Spion | 1 MC |
@@ -103,15 +104,24 @@ Händlervölker bekommen 1 MC für jeden Punkt Handelswaren und jede Nahrung.
 > **Beispiel.** Nach dem Eigenbedarf der Kolonie bleiben 20 Industrie, die Steuer ist 20 %: 4 MC gehen in die Kasse, 16
 > Industrie bauen.
 
-**Unter null:** Wäre die Kasse nach den Einnahmen negativ, verschrottet das Reich zuerst Schiffe und verkauft Gebäude zum
-halben Preis. Reicht das nicht, verlassen dich Spione, einer für jede fehlende MC, auch die zu
-Hause, und Anführer werden entlassen. Das Remake sagt dir, wie viele Spione gegangen sind; das Original schweigt. Von den Kriegsschiffen gehen die für ihre Größe schwächsten zuerst; im
-Remake zählt ein veralteter Schild als Schwäche, im Original nicht.
+**Unter null:** Liegen dein Geld und die Einnahmen des Spielzugs am Ende zusammen unter null, gibt dein Reich eins nach dem
+anderen her, bis es reicht, in dieser Reihenfolge: die meisten Gebäude mit Unterhalt, dann Außenposten-, Truppen- und
+Kriegsschiffe, dann die Gebäude für Industrie und Geld, Kolonieschiffe, Spione, Anführer, die Sold verlangen, und zuletzt jedes
+Gebäude außer der Hauptstadt. Brauchst du mehr als ein Drittel über deine Kommandopunkte hinaus, gehen Schiffe zuerst.
+
+- Das billigste Gebäude und das schwächste Kriegsschiff sind zuerst dran; einige wichtige Gebäude bleiben länger.
+- Ein Gebäude bringt die Hälfte seines Preises. Ein Schiff bringt ein Viertel, aber nur bei einer deiner Kolonien; darum
+  gehen die Schiffe dort zuerst.
+- Für jede fehlende MC geht ein Spion, auch einer zu Hause. Das Remake sagt dir, wie viele; das Original schweigt.
+- Von den Kriegsschiffen gehen die für ihre Größe schwächsten zuerst. Im Remake zählt ein veralteter Schild als Schwäche,
+  im Original nicht.
 
 ## Kommandopunkte
 
 Ein Reich beginnt mit 5 Punkten. Stationen im Orbit geben mehr. Ein Kriegsherrenvolk bekommt je Kolonie 2 dazu, und eine Regierung die Hälfte mehr. Der kleinste Rumpf braucht 1 Punkt, jede Größe darüber
-einen mehr, der größte 6.
+einen mehr, der größte 6. Kolonie-, Außenposten- und Truppenschiffe brauchen je 1. Ein neues Schiff zählt ab dem Spielzug,
+nachdem es gebaut ist. Bessere Nachrichtentechnik erhöht die Punkte deiner Stationen; dabei zählt nur die beste Technologie
+dieser Art, und von den Anführern, die Punkte bringen, nur der beste.
 
 > **Beispiel.** 8 Punkte und Schiffe, die 11 brauchen: 3 zu viel kosten 30 MC je Spielzug.
 
@@ -161,9 +171,21 @@ Spielzugs zählt trotzdem und geht an den nächsten Auftrag.
 ## Nahrung und Frachter
 
 Jeder Kolonist isst 1 Nahrung je Spielzug; manche Völker essen die Hälfte oder nichts. Frachter bringen Nahrung von Kolonien mit
-Überschuss zu hungrigen, je Frachter eine. Reichen sie nicht, wird zuerst dein eigenes Volk versorgt.
+Überschuss zu hungrigen, je Frachter eine, auch zwischen Planeten desselben Systems. Reichen sie nicht, wird die Nahrung auf die
+hungrigen Kolonien verteilt, dein eigenes Volk zuerst. Ein Auftrag in der Bauliste gibt 5 Frachter mehr.
 
 Frachter bringen auch Kolonisten zu anderen Sternen: fünf je Kolonist für die ganze Reise. Innerhalb eines Systems ziehen
 die Leute sofort um und brauchen keine.
+
+## Blockade
+
+Ein feindliches Kriegsschiff, das bei einem Stern bleibt, blockiert dort alle Kolonien der Reiche, mit denen es Krieg führt.
+Monster und die Invasoren blockieren jede Kolonie.
+
+- Farmer und Arbeiter leisten nur halb so viel; Wissenschaftler arbeiten weiter wie sonst.
+- Frachter bringen und holen keine Nahrung, und nichts lässt sich kaufen.
+- Kolonisten kommen weder fort noch an.
+
+Sie endet, sobald dort kein solches Schiff mehr ist.
 
 <PageNotes checked="Formeln mit der Berechnung des Originals in Version 1.31 verglichen, über 15.000 Fälle (2026-12-14, 2026-12-15); Bauliste, Kaufen und Verkaufen im laufenden Original (2026-12-16 bis 2026-12-19)." words="Wirtschaft, Nahrung, Farmen, Industrie, Produktion, Umweltverschmutzung, Abfall, Steuern, MC, BC, Geld, Einkommen, Handelswaren, Handelsgüter, Unterhalt, Frachter, Kommandopunkte, kaufen, Bauliste, Kasse, Schulden" />
