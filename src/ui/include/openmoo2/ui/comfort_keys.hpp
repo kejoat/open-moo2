@@ -50,6 +50,7 @@ enum class ComfortAction : std::uint8_t {
     battle_tab_own,    // the next tab of the own side of a battle's panel (#1015), and of the target's
     battle_tab_target,
     next_track,  // another piece of music (#1882)
+    mod_pages,   // the pages of the mods of this game (#2804)
 };
 
 // True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists

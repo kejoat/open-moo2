@@ -230,9 +230,9 @@ TEST_CASE("the scripts of mods: every box fits the screen (needs MOO2_LBX_DIR)",
         const auto plain = test::read_mod(scripted("local a = 1", "A Loan for Everybody")).mod;
         REQUIRE(plain);
         for (const std::string& question :
-             {app::mod_script_question(s, title), app::mod_load_question(s, mods::scripts_of(std::vector{mod})),
+             {app::mod_script_question(s, title, true), app::mod_load_question(s, mods::scripts_of(std::vector{mod})),
               app::mod_load_question(s, mods::scripts_of(std::vector(8, mod))),
-              app::mod_script_question(s, "A Loan for Everybody"),
+              app::mod_script_question(s, "A Loan for Everybody", false),
               app::mod_load_question(s, mods::scripts_of(std::vector(2, plain)))}) {
             INFO(question);
             render::ParagraphStyle style;

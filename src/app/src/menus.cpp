@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "game_inputs.hpp"
+#include "mod_windows.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/game_menu.hpp"
@@ -46,6 +47,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_options_screen(Session& 
 
 ui::Transition open_menu_page(Session& session, ui::MenuWord page) {
     if (page == ui::MenuWord::mods) {
+        if (has_mod_windows(session)) {  // the scripts of this game first; its third button opens the window Mods
+            return open_game_scripts(session);
+        }
         return session.open_mods ? session.open_mods() : ui::Transition::stay();
     }
     const auto to = ui::menu_page(page);
