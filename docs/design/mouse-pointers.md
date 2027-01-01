@@ -61,7 +61,8 @@ and while the game paints or works a turn out.
 4 at 2160 rows (4.5 exactly), 2 at 1080, which is 64 and 32 pixels for a drawing. The other sizes are worked out from that one, so each of them is really another one (#2615): 32, 48, 64, 80, 96 and 128
 at 2160 rows. Else, and in windows of fewer rows, each pixel is the mean of what lies under it. One place
 works the size out for every kind, in a battle too: `sized` in `PointerLook::follow`.
-The race relations draw their question into the picture itself, with whole dots: 16 of 24 at 100 %, never fewer than 12 (`ui::original_pointer_percent`).
+The race relations draw their question into the picture itself, with whole dots (`ui::original_pointer_percent`).
+**The questions are words**, so they are never smaller than the game's other small letters, a dot of the picture for each of their 24: they are as at 150 % up to there and grow from then on.
 At least 12 pixels (`kFewestPointerSide`): looked at on 2026-12-30, a smaller hand is only a spot. That counts below 720 rows alone: there 50 % looks like 75 %. At most 256, for larger pointers are not safe on every system; so at 4320 rows
 200 % is a little less than twice. A tooltip begins right below the pointer that is shown (`ui::pointer_gap`).
 

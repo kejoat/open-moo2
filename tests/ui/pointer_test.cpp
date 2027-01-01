@@ -267,6 +267,12 @@ TEST_CASE("pointer size: the dot that clicks stays at every size (#2425)", "[ui]
     CHECK_FALSE(ui::draw_pointer(twice, all, 0, {0, 0}, 200, 0));
 }
 
+TEST_CASE("pointer size: a question drawn into the picture stays readable (#2818)", "[ui][pointer]") {
+    for (const auto& [chosen, percent] : {std::pair{50, 100}, {100, 100}, {150, 100}, {200, 134}}) {
+        CHECK(ui::original_pointer_percent(chosen) == percent);
+    }
+}
+
 TEST_CASE("pointer size: our plain arrow has its tip in the corner (#2425)", "[ui][pointer]") {
     for (const std::int32_t side : {8, 24, 48, 96, 256}) {
         INFO(side);

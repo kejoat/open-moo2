@@ -56,6 +56,12 @@ std::optional<PointerLook::News> PointerLook::follow(const Wanted& wanted, Ms no
         then = sized(!wanted.moves ? still(looks.idle) : use->over_ship && looks.over ? looks.over : looks.idle);
     } else {
         then = sized(original(wanted));
+        // The questions are words: never smaller than the game's other small letters, a dot of the picture for each
+        // dot.
+        if (!use && then.film && !then.film->pictures.empty()) {
+            then.side = std::max(then.side, render::pointer_side(then.film->pictures.front().size.w, wanted.rows,
+                                                                 wanted.rows_shown, 100));
+        }
     }
     // The film of a click goes on to its end when the same kind stays, or the wait begins that the click has asked for:
     // the pointer of a battle is the clock from the next picture on. Every other kind says something new at once.
