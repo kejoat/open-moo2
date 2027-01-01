@@ -17,8 +17,10 @@
 
 #include "../../src/app/src/mod_windows.hpp"
 #include "mod_script_game.hpp"
-#include "openmoo2/app/game_list.hpp"
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/core/config_file.hpp"
 
 using namespace openmoo2;
 using namespace mod_script_game;
@@ -241,6 +243,15 @@ TEST_CASE("mod panels: a fault switches off the windows of this mod alone, in th
         CHECK(on.words().find("Read me") == std::string::npos);
         CHECK(on.words().find("A ") != std::string::npos);
     }
+    // Its switches are still there, so the player can be rid of the sentence.
+    CHECK(app::game_script_rows(g.session)[0].panels[0] == true);
+    switch_on(g, 0, 0, false);
+    {
+        OnScreen on(g);
+        on.picture();
+        CHECK(on.beside.panels().blocks().size() == 1);
+        CHECK(on.words().find("test.bad") == std::string::npos);
+    }
     CHECK_FALSE(app::has_mod_page(g.session, 0));  // its page, too
     CHECK(g.session.mod_scripts->at(0).runs());    // and its script runs on
     g.turn();
@@ -270,6 +281,12 @@ TEST_CASE("mod panels: nothing of them in Classic, in a campaign, in a turn, wit
     }
     SECTION("a campaign") {
         g.session.campaign = std::make_shared<app::CampaignGame>();
+        CHECK(silent());
+        CHECK(on.beside.panels().strip() == 0);
+    }
+    SECTION("a game for several people") {
+        g.session.far_people.insert(0);  // the person of this seat plays at another computer
+        REQUIRE(app::played_by_seats(g.session));
         CHECK(silent());
         CHECK(on.beside.panels().strip() == 0);
     }
@@ -326,6 +343,75 @@ TEST_CASE("mod panels: the same game with and without them", "[app][mods][script
     CHECK(play("openmoo2-panel-with", true) == play("openmoo2-panel-never", false));
 }
 
+// A button let go while a scene fades is let go for the panels, too: the next click on the tab counts.
+TEST_CASE("mod panels: a click that ends in a fade takes no click away", "[app][mods][script][window][panel]") {
+    Game g("openmoo2-panel-fade");
+    g.add(with_panel(std::string{kMoney}, "test.one"), "test.one");
+    (void)g.begin();
+    switch_on(g, 0, 0);
+    OnScreen on(g);
+    on.size = {640, 480};
+    on.picture();
+    const auto send = [&on](ui::InputEvent::Type type, render::Point at) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = at;
+        return on.beside.mouse(e, at, at);
+    };
+    CHECK_FALSE(send(ui::InputEvent::Type::mouse_down, {400, 300}));
+    on.stack.request(ui::Transition::replace(std::make_unique<Named>("galaxy-map")).fading(true, true));
+    REQUIRE(on.stack.fading());
+    CHECK_FALSE(send(ui::InputEvent::Type::mouse_up, {400, 300}));
+    for (int n = 0; n < 120 && on.stack.fading(); ++n) {
+        on.stack.tick();
+    }
+    REQUIRE_FALSE(on.stack.fading());
+    on.picture();
+    const render::Rect tab = *on.beside.panels().tab();
+    CHECK(send(ui::InputEvent::Type::mouse_down, {tab.x + 3, tab.y + 9}));
+    CHECK(send(ui::InputEvent::Type::mouse_up, {tab.x + 3, tab.y + 9}));
+    CHECK(on.beside.panels().open());
+}
+
+// A recording holds the orders, not where somebody has clicked: one made with a strip is the one made without, and it
+// plays to the same game where none is switched on.
+TEST_CASE("mod panels: a game recorded beside a strip plays without one", "[app][mods][script][window][panel][saves]") {
+    const auto record = [](const std::string& name, bool looks) {
+        Game g(name);
+        g.session.comforts.replays = true;
+        g.add(with_panel(std::string{kMoney}, "test.one", "on('turn_end', function(e) act.give_money(1, 7) end)"),
+              "test.one");
+        (void)g.begin();
+        if (looks) {
+            switch_on(g, 0, 0);
+        }
+        OnScreen on(g);
+        for (int n = 0; n < 3; ++n) {
+            on.picture();
+            const auto taxed = app::issue_command(
+                g.session, sim::Command{.player = g.session.viewer,
+                                        .order = sim::SetTaxRate{.percent = static_cast<std::uint8_t>(10 * (n + 1))}});
+            INFO(taxed.message);
+            REQUIRE(taxed.ok());
+            on.picture();
+            g.turn();
+        }
+        CHECK((on.beside.runs() > 0) == looks);
+        g.session.options.mod_panels.clear();
+        const app::ReplayBytes image = app::replay_image(*g.session.save);
+        auto player = app::ReplayPlayer::open(g.session);
+        INFO((player ? std::string{} : player.error()));
+        REQUIRE(player.has_value());
+        while ((*player)->step()) {
+        }
+        CHECK((*player)->problem().empty());
+        CHECK((*player)->at_end());
+        CHECK(app::replay_image(*(*player)->session().save) == image);
+        return std::pair{image, (*player)->record().entries.size()};
+    };
+    CHECK(record("openmoo2-panel-record", true) == record("openmoo2-panel-plain", false));
+}
+
 TEST_CASE("mod panels: the setting keeps each name once and not without end", "[app][mods][script][window][panel]") {
     Game g("openmoo2-panel-setting");
     g.add(with_panel(std::string{kMoney}, "test.one"), "test.one");
@@ -343,4 +429,14 @@ TEST_CASE("mod panels: the setting keeps each name once and not without end", "[
     CHECK(all.find("test.one:colony") == all.rfind("test.one:colony"));
     CHECK(app::panel_switched_on(g.session, mod, 1));
     CHECK_FALSE(app::panel_switched_on(g.session, mod, 2));  // not the colonies list by half a name
+    // The longest there can be is read again as it was written.
+    std::string longest;
+    for (int n = 0; n < 100; ++n) {
+        longest += std::format("{}{}.{:03}:colonies", n == 0 ? "" : " ", std::string(package::kLongestId - 4, 'm'), n);
+    }
+    PlayerConfig config;
+    config.comfort.game.mod_panels = longest;
+    const ConfigParse read = parse_config(format_config(config));
+    CHECK(read.mistakes.empty());
+    CHECK(read.config.comfort.game.mod_panels == longest);
 }

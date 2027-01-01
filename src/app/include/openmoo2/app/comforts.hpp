@@ -93,7 +93,10 @@ public:
     // The key of the panels of mods (mod_panels.hpp); `next` says whether the key was theirs.
     void on_mod_panels(std::function<bool()> next) { next_panel_ = std::move(next); }
     // What a panel of a mod says at a point of the picture, which goes before what the screen says there (#2846).
-    void on_panel_tooltip(std::function<std::string(render::Point)> text) { panel_tooltip_ = std::move(text); }
+    // nullopt = no panel is there; an empty text = one is, so nothing under it is explained.
+    void on_panel_tooltip(std::function<std::optional<std::string>(render::Point)> text) {
+        panel_tooltip_ = std::move(text);
+    }
     // One step of the screen clock, after the stack's.
     void tick();
     // Draws the message over the finished picture.
@@ -168,7 +171,7 @@ private:
     int since_input_ = 0;       // ticks without a key or a click: a tip waits for a pause
     std::function<void()> next_track_{};
     std::function<bool()> next_panel_{};
-    std::function<std::string(render::Point)> panel_tooltip_{};
+    std::function<std::optional<std::string>(render::Point)> panel_tooltip_{};
     std::function<void()> tip_told_{};
     std::shared_ptr<const save::SaveFile> colonies_of_{};
     std::optional<sim::ColoniesListView> colonies_{};

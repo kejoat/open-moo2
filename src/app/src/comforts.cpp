@@ -255,8 +255,8 @@ std::string Comforts::tooltip(render::Point at) {
         return {};
     }
     if (panel_tooltip_) {
-        if (std::string panel = panel_tooltip_(at); !panel.empty()) {
-            return panel;
+        if (auto panel = panel_tooltip_(at)) {
+            return std::move(*panel);
         }
     }
     const ui::Screen* top = stack_.top();

@@ -67,7 +67,7 @@ ModPanelBlock mod_panel_block(const ModPage& page, const LookWidth& measure) {
     std::int32_t y = kFirstLine;
     for (ModPageRow& row : mod_page_rows(page, kModPanelText, measure)) {
         if (row.kind == ModPageRow::Kind::gap) {
-            y += out.lines.empty() ? 0 : kPartGap;
+            y = out.lines.empty() ? y : out.height + kPartGap;  // one gap, however many parts have no line
             continue;
         }
         if (out.lines.size() == kModPanelLines) {  // one more than there is room for
@@ -289,7 +289,10 @@ bool ModPanels::mouse(const InputEvent& e, render::Point stage, render::Point pi
     }
     lay_out();
     const auto part = part_at(in_dots(stage, picture));
-    if (e.type != InputEvent::Type::mouse_down) {  // a move or the wheel: nothing below a panel hears of it
+    if (e.type == InputEvent::Type::mouse_wheel) {  // it turns nothing under a panel, and no map from beside it
+        return part.has_value();
+    }
+    if (e.type != InputEvent::Type::mouse_down) {  // a move: nothing below a panel hears of it
         return part.has_value() && strip_ == 0;
     }
     if (part) {
@@ -303,6 +306,25 @@ bool ModPanels::mouse(const InputEvent& e, render::Point stage, render::Point pi
     }
     other_press_ = true;
     return false;
+}
+
+bool ModPanels::covers(render::Point stage, render::Point picture) const noexcept {
+    return on_ && free_ && part_at(in_dots(stage, picture)).has_value();
+}
+
+std::optional<ClickSound> ModPanels::sound(const InputEvent& e, render::Point stage,
+                                           render::Point picture) const noexcept {
+    if (e.type == InputEvent::Type::mouse_up) {
+        return held_ ? std::optional{ClickSound::none} : std::nullopt;
+    }
+    if (e.type != InputEvent::Type::mouse_down || !on_ || !free_ || other_press_) {
+        return std::nullopt;
+    }
+    const auto part = part_at(in_dots(stage, picture));
+    if (!part && (strip_room_ > 0 || !over_)) {
+        return std::nullopt;
+    }
+    return e.button != MouseButton::left || part == Part::body ? ClickSound::none : ClickSound::field;
 }
 
 std::string ModPanels::tooltip(render::Point stage, render::Point picture) const {

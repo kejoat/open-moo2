@@ -120,6 +120,7 @@ end)
 ```
 
 - **Small and quiet:** 190 pixels wide, about 30 letters, in every window. At most 12 lines; of more the last one is `...`. So bars and a table of three columns, no long sentences.
+- **`event.colony` is nil** beside the colony of another empire, which a player can open, too: ask before you use it. `mod check` tries that.
 - **The player decides:** each panel is off until he switches it on in the list "Mods in this game" (X on the map). The game chooses the place.
 - **Limits:** 150,000 instructions for one panel. It is filled again when the game has changed and while it is seen. A mistake puts out the page and the panels of the mod; `mod check` tries every panel that `mod.json` names.
 

@@ -363,7 +363,7 @@ Key mod_panels_key() {
             .example = "my.mod:map my.mod:colony",
             .read =
                 [](PlayerConfig& c, std::string_view text) {
-                    constexpr std::size_t kMost = 8000;
+                    constexpr std::size_t kMost = 10'000;  // 100 names of 80 letters with their screens
                     constexpr std::string_view kSigns = "abcdefghijklmnopqrstuvwxyz0123456789._-: ";
                     if (text.size() > kMost || text.find_first_not_of(kSigns) != std::string_view::npos) {
                         return false;

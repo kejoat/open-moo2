@@ -91,6 +91,11 @@ public:
     // panel's.
     bool mouse(const InputEvent& event, render::Point stage, render::Point picture);
     void press_lost() noexcept;
+    // Whether a panel or its tab lies under this point, so that nothing of the screen does (places as for mouse()).
+    [[nodiscard]] bool covers(render::Point stage, render::Point picture) const noexcept;
+    // The sound of an event that mouse() is about to take; nullopt = it is the screen's.
+    [[nodiscard]] std::optional<ClickSound> sound(const InputEvent& event, render::Point stage,
+                                                  render::Point picture) const noexcept;
 
     // All of a text that was cut, under the pointer (places as for mouse()).
     [[nodiscard]] std::string tooltip(render::Point stage, render::Point picture) const;

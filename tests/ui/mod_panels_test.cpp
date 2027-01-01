@@ -115,6 +115,13 @@ TEST_CASE("panels of a mod: at most twelve lines, and the last one says that the
     }
     CHECK(lines(table).size() == 12);
     CHECK(lines(page_of(1, std::string(20'000, 'w'))).size() == 12);
+    // Parts without a line, tables that name no column, make it no higher than twelve lines and the gaps between.
+    ModPage hollow = page_of(1);
+    hollow.parts.resize(199, {.kind = ModPagePart::Kind::table});
+    hollow.parts.push_back({.kind = ModPagePart::Kind::text, .text = "b"});
+    CHECK(mod_panel_block(hollow, six_wide).lines.size() == 2);
+    CHECK(mod_panel_block(hollow, six_wide).height <= mod_panel_block(page_of(2), six_wide).height);
+    CHECK(mod_panel_block(page_of(12), six_wide).height <= 24 + 12 * kModPagePitch + 11 * 6);
     // Every line stands below the one before it, within the block.
     const ModPanelBlock block = mod_panel_block(page_of(9), six_wide);
     std::int32_t last = kModPagePitch;  // the line that says whose it is
@@ -292,6 +299,50 @@ TEST_CASE("panels of a mod: nothing of them reacts while something lies over the
         CHECK_FALSE(b.panels.wants_pages());
         CHECK_FALSE(b.panels.tab());
         CHECK(b.panels.strip() == mod_panel_strip(stage, 1));  // the screen beside it does not move
+    }
+}
+
+// Nothing under a panel answers: it covers the point, has a sound of its own, and the wheel turns nothing there.
+TEST_CASE("panels of a mod: what lies under one is silent", "[ui][mods][panel]") {
+    const auto event = [](Type type, MouseButton button = MouseButton::left) {
+        InputEvent e;
+        e.type = type;
+        e.button = button;
+        return e;
+    };
+    for (const render::Size stage : {render::Size{640, 480}, {1280, 540}}) {
+        INFO(stage.w);
+        Beside b;
+        b.stage = stage;
+        b.look();
+        b.panels.set_pages({page_of(6)}, 1);
+        if (!b.panels.open()) {
+            const render::Point on_tab = middle(*b.panels.tab());
+            CHECK(b.panels.covers(on_tab, on_tab));
+            CHECK(b.panels.sound(event(Type::mouse_down), on_tab, on_tab) == ClickSound::field);
+            CHECK_FALSE(b.panels.covers({400, 300}, {400, 300}));
+            CHECK_FALSE(b.panels.sound(event(Type::mouse_down), {400, 300}, {400, 300}));
+            CHECK(b.panels.next());
+        }
+        const auto at = [&b](render::Point p) { return render::Point{p.x - b.panels.strip(), p.y}; };
+        const render::Rect body = *b.panels.body();
+        const render::Point inside{body.x + 30, body.y + 50}, fold = middle(b.panels.fold_button());
+        CHECK(b.panels.covers(inside, at(inside)));
+        CHECK(b.panels.sound(event(Type::mouse_down), inside, at(inside)) == ClickSound::none);
+        CHECK(b.panels.sound(event(Type::mouse_down), fold, at(fold)) == ClickSound::field);
+        CHECK(b.panels.sound(event(Type::mouse_down, MouseButton::right), fold, at(fold)) == ClickSound::none);
+        CHECK(b.event(Type::mouse_wheel, inside));
+        CHECK_FALSE(b.event(Type::mouse_wheel, {600, 400}));
+        // A click beside it closes the one over the picture and has the sound of that; beside a strip it is the
+        // screen's.
+        const auto beside = b.panels.sound(event(Type::mouse_down), {600, 400}, at({600, 400}));
+        CHECK(beside == (stage.w == 640 ? std::optional{ClickSound::field} : std::nullopt));
+        CHECK_FALSE(b.panels.covers({600, 400}, at({600, 400})));
+        // Under a box nothing of it is there.
+        b.look(true, false);
+        CHECK_FALSE(b.panels.covers(inside, at(inside)));
+        CHECK_FALSE(b.panels.sound(event(Type::mouse_down), inside, at(inside)));
+        CHECK_FALSE(b.event(Type::mouse_wheel, inside));
     }
 }
 
