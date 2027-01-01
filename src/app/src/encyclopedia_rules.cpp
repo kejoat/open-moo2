@@ -20,6 +20,12 @@ bool RuleWriter::shown(std::initializer_list<int> technologies) const {
     return std::ranges::any_of(technologies, [this](int app) { return !book_.technology(app).empty(); });
 }
 
+bool RuleWriter::torpedoes() const {
+    constexpr int kTorpedo = 2;
+    return std::ranges::any_of(rules().design.weapon,
+                               [this](const auto& row) { return row[0] > 0 && row[1] == kTorpedo && shown({row[0]}); });
+}
+
 // The text with its values and names; nothing when a name in it is hidden.
 std::optional<std::string> RuleWriter::filled(std::string_view text, const Values& values,
                                               std::string_view quote) const {
@@ -48,6 +54,13 @@ std::optional<std::string> RuleWriter::filled(std::string_view text, const Value
         }
         const std::size_t close = text.find('}');
         const char kind = text[1];
+        if (kind == '?') {
+            if (text[2] == 'a' ? androids() : torpedoes()) {
+                out += render::utf8_to_font_text(text.substr(3, close - 3));
+            }
+            text.remove_prefix(close + 1);
+            continue;
+        }
         const bool plain = kind >= '0' && kind <= '9';
         int number = 0;
         std::from_chars(text.data() + (plain ? 1 : 2), text.data() + close, number);
