@@ -660,11 +660,12 @@ std::array<std::uint8_t, kDesignRecord> dsg::campaign_design_record(const Design
             mods |= (w.mods >> bit & 1) != 0 && sd.mod_bit_allowed(w.weapon, bit) ? 1 << bit : 0;
         }
         constexpr int kUsualRack = 5;
+        const bool rack = ShipDesign::ammo_add(w.ammo) != 0;  // one the game has, with its room and price
         p16(t, kTWId + 2 * j, w.weapon);
         p16(t, kTWCount + 2 * j, w.count);
         t.w8(0, kTWArc + j, kind == kKindBeam && w.arc != 0 ? w.arc : kind == kKindBeam ? kArcForward : kArcAllRound);
         p16(t, kTWMods + 2 * j, mods);
-        t.w8(0, kTWAmmo + j, kind == kKindMissile ? (w.ammo != 0 ? w.ammo : kUsualRack) : 0);
+        t.w8(0, kTWAmmo + j, kind == kKindMissile ? (rack ? w.ammo : kUsualRack) : 0);
     }
     for (int j = 0; j < kSlots; ++j) {
         const int id = design.specials[static_cast<std::size_t>(j)];
