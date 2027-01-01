@@ -16,6 +16,7 @@
 #include "openmoo2/sim/design_editor.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
@@ -38,6 +39,8 @@ struct DesignBoxArt {
     std::array<std::array<DesignSprite, 2>, 5> rack_texts{};
     std::array<std::array<DesignSprite, 2>, 18> mods{};              // frames off, on
     std::shared_ptr<const std::vector<std::string>> weapon_notes{};  // by weapon id
+    // Remake (#2989): the ends of the boxes that look like the weapon box, put together from its pictures.
+    PixelImage own_top{}, own_strip{};
 };
 [[nodiscard]] Expected<DesignBoxArt, std::string> load_design_box_art(Assets& assets);
 
@@ -71,6 +74,11 @@ private:
     int committed_ = 0;  // the bar's place when the list last followed it
     int first_ = 0;
 };
+
+// The track of a list's scroll bar in the weapon box and in the boxes that look like it, and in the original's box of
+// the special systems.
+inline constexpr int kDesignWeaponTrack = 120;
+inline constexpr int kDesignSpecialTrack = 140;
 
 // What a point of an open box hits.
 struct DesignBoxHit {
@@ -108,6 +116,7 @@ struct DesignBoxLook {
 
 // The shield or the computer box.
 struct DesignPartBox {
+    bool own = false;  // Remake (#2989): it looks like the weapon box
     bool computer = false;
     int current = 0;  // the design's type (its row is bright)
     std::vector<sim::DesignPartOption> options{};
@@ -124,7 +133,9 @@ inline constexpr int kDesignFillLine = -1;
 
 // The box of the special systems.
 struct DesignSpecialBox {
+    bool own = false;  // Remake (#2989): it looks like the weapon box
     int slot = 0;
+    int current = 0;  // the system of the slot: its line has the marker in the Remake
     std::vector<sim::DesignSpecialOption> options{};
     DesignListScroll scroll{};
 
@@ -134,6 +145,10 @@ struct DesignSpecialBox {
     [[nodiscard]] ScreenHelp help() const;
     void draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts, const ShipDesignTexts& texts,
               const DesignBoxLook& look) const;
+
+private:
+    void draw_own(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts, const ShipDesignTexts& texts,
+                  const DesignBoxLook& look) const;
 };
 
 // One row of the weapon box as it is printed.

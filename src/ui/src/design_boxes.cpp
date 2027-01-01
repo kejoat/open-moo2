@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/design_frame.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
@@ -31,16 +32,21 @@ constexpr std::size_t kHComputerNone = 45, kHWeaponName = 46, kHDamage = 47, kHS
 // The boxes for parts and special systems (DESIGN.LBX 68..71): a top, a middle cut to the rows and a bottom picture.
 constexpr int kSystemX = 3, kSystemWidth = 633, kSystemTop = 55, kSystemBottom = 37;
 constexpr int kPartMiddle = 129, kPartPitch = 14, kPartFirstRow = kSystemTop + 18;
-constexpr int kSpecialPitch = 16, kSpecialFirstRow = 89, kSpecialTrack = 140;
+constexpr int kSpecialPitch = 16, kSpecialFirstRow = 89, kSpecialTrack = kDesignSpecialTrack;
 constexpr int kSpecialArrowX = kSystemX + 602, kSpecialUp = 75, kSpecialDown = 240;
 constexpr render::Size kSystemCancel{87, 33};
 
 // The weapon box (DESIGN.LBX 28..30).
 constexpr int kWeaponX = 2, kWeaponWidth = 636, kWeaponTop = 54, kWeaponBottom = 193;
-constexpr int kWeaponPitch = 14, kWeaponTrack = 120, kWeaponFirstRow = 19;
+constexpr int kWeaponPitch = 14, kWeaponTrack = kDesignWeaponTrack, kWeaponFirstRow = 19;
 constexpr int kListX = kWeaponX + 22;
 constexpr std::array<int, 4> kFilterLeft{102, 204, 326, 429};
 constexpr std::array<int, 4> kFilterRight{197, 319, 422, 527};
+// The boxes of the Remake that look like it (#2989): CANCEL in the strip below the list, and the columns behind the
+// name, counted from the edge of the list: the middle of two columns of figures, and the text.
+constexpr Rect kStripCancel{537, 9, 73, 23};
+constexpr int kOwnNameHeading = 28, kOwnFirst = 226, kOwnSecond = 276, kOwnText = 305;
+constexpr int kPartFirst = 290, kPartSecond = 430;  // the two columns of shields and computers
 
 // The line that fills the rest of the ship (#1053, Remake).
 constexpr Bilingual kFillLine{"Fill the rest of this ship", "Rest des Schiffs füllen"};
@@ -81,6 +87,67 @@ WeaponLayout weapon_layout(int rows) {
     l.list = l.top + kWeaponTop;
     l.low = l.list + middle;
     return l;
+}
+
+// Where the parts of a box without arcs and modifications are: the original's, or in the Remake those of the weapon box
+// with a list of the same length, so that nothing moves from one box to the next.
+struct ListLayout {
+    Rect box{};
+    int list = 0;  // top of the list picture
+    int low = 0;   // top of the lower end
+    Rect cancel{};
+    Rect first_row{};
+    int pitch = 0;
+    Point up{}, down{};
+    Rect track{};  // where the mouse takes the scroll bar
+};
+ListLayout own_layout(int rows) {
+    const WeaponLayout l = weapon_layout(rows);
+    return {.box = {kWeaponX, l.top, kWeaponWidth + 1, l.low + kDesignStripHeight - l.top + 1},
+            .list = l.list,
+            .low = l.low,
+            .cancel = {kWeaponX + kStripCancel.x, l.low + kStripCancel.y, kStripCancel.w, kStripCancel.h},
+            .first_row =
+                from_corners(kWeaponX + 28, l.list + kWeaponFirstRow, kWeaponX + 598, l.list + kWeaponFirstRow + 12),
+            .pitch = kWeaponPitch,
+            .up = {kWeaponX + 604, l.list + 1},
+            .down = {kWeaponX + 604, l.low - 14},
+            .track = {kWeaponX + 605, l.list + 20, 9, kWeaponTrack}};
+}
+ListLayout part_layout(int rows, bool own) {
+    if (own) {
+        return own_layout(rows);
+    }
+    const int height = kSystemTop + kPartMiddle + kSystemBottom;
+    const int top = box_top(height);
+    return {.box = {kSystemX, top, kSystemWidth + 1, height + 1},
+            .list = top + kSystemTop,
+            .low = top + kSystemTop + kPartMiddle,
+            .cancel = system_cancel_at(top, height),
+            .first_row = {kSystemX + 10, top + kPartFirstRow, 591, kPartPitch},
+            .pitch = kPartPitch};
+}
+// The original's box of the special systems grows with its rows, up to the visible limit.
+ListLayout special_layout(int rows, bool own) {
+    if (own) {
+        return own_layout(rows);
+    }
+    const int middle = std::min(rows, DesignListScroll::kVisible) * kSpecialPitch + 53;
+    const int height = kSystemTop + middle + kSystemBottom;
+    const int top = box_top(height);
+    return {.box = {kSystemX, top, kSystemWidth + 1, height + 1},
+            .list = top + kSystemTop,
+            .low = top + kSystemTop + middle,
+            .cancel = system_cancel_at(top, height),
+            .first_row = {kSystemX + 25, top + kSpecialFirstRow, 560, kSpecialPitch},
+            .pitch = kSpecialPitch,
+            .up = {kSpecialArrowX, top + kSpecialUp},
+            .down = {kSpecialArrowX, top + kSpecialDown},
+            .track = {kSpecialArrowX, top + 93, 9, kSpecialTrack}};
+}
+// The line `line` places below the first one in sight.
+Rect row_at(const ListLayout& l, int line) {
+    return {l.first_row.x, l.first_row.y + l.pitch * line, l.first_row.w, l.first_row.h};
 }
 
 // The picture of a modification by its bit; bits 5, 8, 10 and 13 have a second picture for missiles.
@@ -163,9 +230,49 @@ void draw_bar(Surface& surface, const DesignListScroll& scroll, const DesignSpri
     sprite(surface, frame, {x, track_top - 1});
 }
 
+// A picture of ours, put together from the player's.
+void image(Surface& surface, const PixelImage& picture, Point at) {
+    for (std::int32_t y = 0; y < picture.size.h; ++y) {
+        for (std::int32_t x = 0; x < picture.size.w; ++x) {
+            if (const std::int16_t v = picture.at(x, y); v != PixelImage::kClear) {
+                surface.pixels().put({at.x + x, at.y + y}, static_cast<std::uint8_t>(v));
+            }
+        }
+    }
+}
+
 // An arrow button, up or pressed.
 void draw_arrow(Surface& surface, const std::array<DesignSprite, 2>& arrow, bool pressed, Point at) {
     sprite(surface, arrow[pressed ? 1 : 0], at);
+}
+
+// The scroll bar of the weapon box and its two arrows.
+void draw_weapon_scroll(Surface& surface, const DesignBoxArt& art, const DesignListScroll& scroll,
+                        const DesignBoxLook& look, int list, int low) {
+    const int frame_height = art.weapon_bar ? art.weapon_bar->size.h : 0;
+    surface.set_clip({0, 0, 639, list + 19 + frame_height - 2});  // the original leaves out the frame's last row
+    draw_bar(surface, scroll, art.weapon_bar, kWeaponX + 599, list + 20);
+    surface.clear_clip();
+    draw_arrow(surface, art.up, look.pressed.kind == Kind::up, {kWeaponX + 604, list + 1});
+    draw_arrow(surface, art.down, look.pressed.kind == Kind::down, {kWeaponX + 604, low - 14});
+}
+
+// The colours of a line in the weapon box: under the pointer, chosen, one that fits or not.
+render::TextStyle weapon_row_style(bool hovered, bool chosen, bool fits, int pulse) {
+    const int light = hovered ? 88 : chosen ? 92 : fits ? 90 : 87;
+    return design_text_style(2, 85, light, -1, hovered ? pulse : 0);
+}
+render::TextStyle tight_style(render::TextStyle style) {
+    style.hspace = 1;
+    return style;
+}
+
+// A box of the Remake that looks like the weapon box, without its lines.
+void draw_own_box(Surface& surface, const DesignBoxArt& art, const ListLayout& l, const DesignBoxLook& look) {
+    image(surface, art.own_top, {l.box.x, l.box.y});
+    sprite_rows(surface, art.weapon_mid, {l.box.x, l.list}, l.low - l.list);
+    image(surface, art.own_strip, {l.box.x, l.low});
+    sprite(surface, art.weapon_cancel[look.pressed.kind == Kind::cancel ? 1 : 0], {l.cancel.x, l.cancel.y});
 }
 
 // One style for every row: the largest font up to 3 whose widest name, with letters one pixel apart, fits the column.
@@ -247,6 +354,10 @@ Expected<DesignBoxArt, std::string> load_design_box_art(Assets& assets) {
     art.system_mid = load(69);
     art.system_bottom = load(70);
     art.system_cancel = pair(71);
+    if (error.empty()) {
+        art.own_top = make_design_top(*art.weapon_top, *art.system_top);
+        art.own_strip = make_design_strip(*art.weapon_top, *art.weapon_bottom);
+    }
     if (auto notes = assets.weapon_notes()) {
         art.weapon_notes = *notes;
     } else if (error.empty()) {
@@ -377,22 +488,18 @@ DesignBoxHit hit_of(const std::vector<DesignBoxField>& fields, Point at) {
 
 // CANCEL and the lines of the shield or computer box.
 std::vector<DesignBoxField> DesignPartBox::fields() const {
-    const int height = kSystemTop + kPartMiddle + kSystemBottom;
-    const int top = box_top(height);
-    std::vector<DesignBoxField> out{{system_cancel_at(top, height), {.kind = Kind::cancel}}};
-    for (int k = 0; k < static_cast<int>(options.size()); ++k) {
-        const int y = top + kPartFirstRow + kPartPitch * k;
-        out.push_back(
-            {from_corners(kSystemX + 10, y, kSystemX + 600, y + kPartPitch - 1), {.kind = Kind::row, .index = k}});
+    const auto rows = static_cast<int>(options.size());
+    const ListLayout l = part_layout(rows, own);
+    std::vector<DesignBoxField> out{{l.cancel, {.kind = Kind::cancel}}};
+    for (int k = 0; k < rows; ++k) {
+        out.push_back({row_at(l, k), {.kind = Kind::row, .index = k}});
     }
     return out;
 }
 
 // What a point of the shield or computer box hits.
 DesignBoxHit DesignPartBox::hit(Point at) const {
-    const int height = kSystemTop + kPartMiddle + kSystemBottom;
-    const int top = box_top(height);
-    if (!from_corners(kSystemX, top, kSystemX + kSystemWidth, top + height).contains(at)) {
+    if (!part_layout(static_cast<int>(options.size()), own).box.contains(at)) {
         return {.kind = Kind::outside};
     }
     return hit_of(fields(), at);
@@ -400,127 +507,181 @@ DesignBoxHit DesignPartBox::hit(Point at) const {
 
 // The help fields.
 ScreenHelp DesignPartBox::help() const {
-    const int height = kSystemTop + kPartMiddle + kSystemBottom;
-    const int top = box_top(height);
-    const Rect none{kSystemX + 10, top + kPartFirstRow, 591, kPartPitch};
+    const ListLayout l = part_layout(static_cast<int>(options.size()), own);
     const int components = std::max(static_cast<int>(options.size()) - 1, 0);
-    return help::design_part_box(computer, {kSystemX, top, kSystemWidth + 1, height + 1}, system_cancel_at(top, height),
-                                 none, {none.x, none.y + kPartPitch, none.w, kPartPitch * components});
+    Rect below = row_at(l, 1);
+    below.h = l.pitch * components;
+    return help::design_part_box(computer, l.box, l.cancel, l.first_row, below);
 }
 
 // The shield or computer box with its options.
 void DesignPartBox::draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts,
                          const ShipDesignTexts& texts, const DesignBoxLook& look) const {
-    const int height = kSystemTop + kPartMiddle + kSystemBottom;
-    const int top = box_top(height);
-    sprite(surface, art.system_top, {kSystemX, top});
-    sprite_rows(surface, art.system_mid, {kSystemX, top + kSystemTop}, kPartMiddle);
-    sprite(surface, art.system_bottom, {kSystemX, top + kSystemTop + kPartMiddle});
-    sprite(surface, art.system_cancel[look.pressed.kind == Kind::cancel ? 1 : 0],
-           {kSystemX + kSystemWidth - kSystemCancel.w - 35, top + height - kSystemCancel.h - 16});
+    const ListLayout l = part_layout(static_cast<int>(options.size()), own);
+    const std::string first = computer ? texts.computer_heads[0] : texts.h_string(kHShieldType);
+    const std::string second = computer ? texts.computer_heads[1] : texts.shield_heads[0];
+    const std::string third = computer ? texts.computer_heads[2] : texts.shield_heads[1];
+    const auto name_of = [&](const sim::DesignPartOption& o) {
+        const std::size_t base = computer ? kDesignNameComputer : kDesignNameShield;
+        return o.type == 0 ? texts.h_string(computer ? kHComputerNone : kHShieldNone)
+                           : texts.name(base + static_cast<std::size_t>(o.type));
+    };
+    const auto figures_of = [&](const sim::DesignPartOption& o) {
+        return computer
+                   ? std::pair{o.type == 0 ? std::string{"0"} : std::format("+{}", o.attack), std::format("{}", o.cost)}
+                   : std::pair{std::format("{}", o.cost), std::format("{}", o.space)};
+    };
+    if (own) {
+        draw_own_box(surface, art, l, look);
+        const render::TextStyle heading = design_text_style(3, 85, 91);
+        print(surface, fonts, heading, {kListX + kOwnNameHeading, l.list + 3}, first);
+        print_centred(surface, fonts, heading, {kListX + kPartFirst, l.list + 3}, second);
+        print_centred(surface, fonts, heading, {kListX + kPartSecond, l.list + 3}, third);
+        for (std::size_t k = 0; k < options.size(); ++k) {
+            const sim::DesignPartOption& o = options[k];
+            const int y = row_at(l, static_cast<int>(k)).y;
+            const bool hovered = look.hover == DesignBoxHit{.kind = Kind::row, .index = static_cast<int>(k)};
+            const render::TextStyle style = weapon_row_style(hovered, o.type == current, true, look.pulse);
+            if (o.type == current) {
+                sprite(surface, art.marker, {kListX, y + 1});
+            }
+            const auto [one, two] = figures_of(o);
+            print(surface, fonts, tight_style(style), {kListX + 12, y}, name_of(o));
+            print_centred(surface, fonts, style, {kListX + kPartFirst, y}, one);
+            print_centred(surface, fonts, style, {kListX + kPartSecond, y}, two);
+        }
+        return;
+    }
+    sprite(surface, art.system_top, {kSystemX, l.box.y});
+    sprite_rows(surface, art.system_mid, {kSystemX, l.list}, kPartMiddle);
+    sprite(surface, art.system_bottom, {kSystemX, l.low});
+    sprite(surface, art.system_cancel[look.pressed.kind == Kind::cancel ? 1 : 0], {l.cancel.x, l.cancel.y});
 
     const render::TextStyle heading = design_text_style(4, 85, 91);
     const std::array<int, 3> x =
         computer ? std::array<int, 3>{23, 245, 425} : std::array<int, 3>{20, 240, 370};  // of the headings
-    const std::string first = computer ? texts.computer_heads[0] : texts.h_string(kHShieldType);
-    const std::string second = computer ? texts.computer_heads[1] : texts.shield_heads[0];
-    const std::string third = computer ? texts.computer_heads[2] : texts.shield_heads[1];
-    const int y0 = top + kSystemTop;
-    print(surface, fonts, heading, {kSystemX + x[0], y0}, first);
-    print(surface, fonts, heading, {kSystemX + x[1], y0}, second);
-    print(surface, fonts, heading, {kSystemX + x[2], y0}, third);
+    print(surface, fonts, heading, {kSystemX + x[0], l.list}, first);
+    print(surface, fonts, heading, {kSystemX + x[1], l.list}, second);
+    print(surface, fonts, heading, {kSystemX + x[2], l.list}, third);
     // The original centres with the widths of other headings: the first one's, or the two of the shield box exchanged.
     const int c2 = kSystemX + x[1] + render::text_width(fonts, heading, computer ? first : third) / 2;
     const int c3 = kSystemX + x[2] + render::text_width(fonts, heading, computer ? third : second) / 2;
     for (std::size_t k = 0; k < options.size(); ++k) {
         const sim::DesignPartOption& o = options[k];
-        const int y = top + kPartFirstRow + kPartPitch * static_cast<int>(k);
+        const int y = row_at(l, static_cast<int>(k)).y;
         const bool hovered = look.hover == DesignBoxHit{.kind = Kind::row, .index = static_cast<int>(k)};
-        const render::TextStyle style = design_text_style(3, 85,
-                                                          hovered             ? 89
-                                                          : o.type == current ? 91
-                                                                              : 89,
-                                                          -1, hovered ? look.pulse : 0);
-        const std::size_t name =
-            (computer ? kDesignNameComputer : kDesignNameShield) + static_cast<std::size_t>(o.type);
-        print(surface, fonts, style, {kSystemX + 23, y},
-              o.type == 0 ? texts.h_string(computer ? kHComputerNone : kHShieldNone) : texts.name(name));
-        if (computer) {
-            print_centred(surface, fonts, style, {c2, y}, o.type == 0 ? "0" : std::format("+{}", o.attack));
-            print_centred(surface, fonts, style, {c3, y}, std::format("{}", o.cost));
-        } else {
-            print_centred(surface, fonts, style, {c2, y}, std::format("{}", o.cost));
-            print_centred(surface, fonts, style, {c3, y}, std::format("{}", o.space));
-        }
+        const int light = !hovered && o.type == current ? 91 : 89;
+        const render::TextStyle style = design_text_style(3, 85, light, -1, hovered ? look.pulse : 0);
+        const auto [one, two] = figures_of(o);
+        print(surface, fonts, style, {kSystemX + 23, y}, name_of(o));
+        print_centred(surface, fonts, style, {c2, y}, one);
+        print_centred(surface, fonts, style, {c3, y}, two);
     }
 }
 
 // ---- special systems ----
 
-// The special box grows with its rows, up to the visible limit.
-namespace {
-int special_middle(std::size_t rows) {
-    return std::min(static_cast<int>(rows), DesignListScroll::kVisible) * kSpecialPitch + 53;
-}
-}  // namespace
-
 // CANCEL, the arrows and the lines in sight of the special box.
 std::vector<DesignBoxField> DesignSpecialBox::fields() const {
-    const int height = kSystemTop + special_middle(options.size()) + kSystemBottom;
-    const int top = box_top(height);
-    std::vector<DesignBoxField> out{{system_cancel_at(top, height), {.kind = Kind::cancel}}};
+    const auto rows = static_cast<int>(options.size());
+    const ListLayout l = special_layout(rows, own);
+    std::vector<DesignBoxField> out{{l.cancel, {.kind = Kind::cancel}}};
     if (scroll.scrolls()) {
-        out.push_back({{kSpecialArrowX, top + kSpecialUp, 10, 15}, {.kind = Kind::up}});
-        out.push_back({{kSpecialArrowX, top + kSpecialDown, 10, 15}, {.kind = Kind::down}});
+        out.push_back({{l.up.x, l.up.y, 10, 15}, {.kind = Kind::up}});
+        out.push_back({{l.down.x, l.down.y, 10, 15}, {.kind = Kind::down}});
     }
-    for (int k = 0; k < DesignListScroll::kVisible && scroll.first() + k < static_cast<int>(options.size()); ++k) {
-        const int y = top + kSpecialFirstRow + kSpecialPitch * k;
-        out.push_back({from_corners(kSystemX + 25, y, kSystemX + 584, y + kSpecialPitch - 1),
-                       {.kind = Kind::row, .index = scroll.first() + k}});
+    for (int k = 0; k < DesignListScroll::kVisible && scroll.first() + k < rows; ++k) {
+        out.push_back({row_at(l, k), {.kind = Kind::row, .index = scroll.first() + k}});
     }
     return out;
 }
 
 // What a point of the special box hits.
 DesignBoxHit DesignSpecialBox::hit(Point at) const {
-    const int height = kSystemTop + special_middle(options.size()) + kSystemBottom;
-    const int top = box_top(height);
-    if (!from_corners(kSystemX, top, kSystemX + kSystemWidth, top + height).contains(at)) {
+    const ListLayout l = special_layout(static_cast<int>(options.size()), own);
+    if (!l.box.contains(at)) {
         return {.kind = Kind::outside};
     }
     const DesignBoxHit on = hit_of(fields(), at);
-    if (on.kind == Kind::none && scroll.scrolls() && Rect{kSpecialArrowX, top + 93, 9, kSpecialTrack}.contains(at)) {
-        return {.kind = Kind::bar, .index = top + 93 + kSpecialTrack - at.y};
+    if (on.kind == Kind::none && scroll.scrolls() && l.track.contains(at)) {
+        return {.kind = Kind::bar, .index = l.track.y + l.track.h - at.y};
     }
     return on;
 }
 
 // The help fields.
 ScreenHelp DesignSpecialBox::help() const {
-    const int height = kSystemTop + special_middle(options.size()) + kSystemBottom;
-    const int top = box_top(height);
+    const ListLayout l = special_layout(static_cast<int>(options.size()), own);
     std::optional<Rect> none;  // the row without a system, while it is in sight
     if (const int row = fill_line() ? 1 : 0; scroll.first() <= row) {
-        none = Rect{kSystemX + 25, top + kSpecialFirstRow + kSpecialPitch * (row - scroll.first()), 560, kSpecialPitch};
+        none = row_at(l, row - scroll.first());
     }
-    return help::design_special_box({kSystemX, top, kSystemWidth + 1, height + 1}, system_cancel_at(top, height), none);
+    return help::design_special_box(l.box, l.cancel, none);
+}
+
+// The same list in the look of the weapon box.
+void DesignSpecialBox::draw_own(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts,
+                                const ShipDesignTexts& texts, const DesignBoxLook& look) const {
+    const auto rows = static_cast<int>(options.size());
+    const ListLayout l = special_layout(rows, true);
+    draw_own_box(surface, art, l, look);
+    if (scroll.scrolls()) {
+        draw_weapon_scroll(surface, art, scroll, look, l.list, l.low);
+    }
+    const render::TextStyle heading = design_text_style(3, 85, 91);
+    const int y0 = l.list + 3;
+    print(surface, fonts, heading, {kListX + kOwnNameHeading, y0}, texts.h_string(kHSystem));
+    print_centred(surface, fonts, heading, {kListX + kOwnFirst, y0}, texts.h_string(kHSpace));
+    print_centred(surface, fonts, heading, {kListX + kOwnSecond, y0}, texts.h_string(kHCost));
+    print(surface, fonts, heading, {kListX + kOwnText + kOwnNameHeading - 12, y0}, texts.h_string(kHDescription));
+    for (int k = 0; k < DesignListScroll::kVisible && scroll.first() + k < rows; ++k) {
+        const int index = scroll.first() + k;
+        const sim::DesignSpecialOption& o = options[static_cast<std::size_t>(index)];
+        const bool open = o.special <= 0 || (o.fits && !o.taken && o.excluded_by == 0);
+        const bool hovered = look.hover == DesignBoxHit{.kind = Kind::row, .index = index};
+        const bool chosen = o.special == current;
+        const render::TextStyle style = weapon_row_style(hovered, chosen, open, look.pulse);
+        const render::TextStyle tight = tight_style(style);
+        const int y = row_at(l, k).y;
+        if (chosen) {
+            sprite(surface, art.marker, {kListX, y + 1});
+        }
+        if (o.special == kDesignFillLine) {
+            print(surface, fonts, tight, {kListX + 12, y}, fill_words(kFillLine, texts));
+            print(surface, fonts, tight, {kListX + kOwnText, y}, fill_words(kFillAbout, texts));
+            continue;
+        }
+        const auto id = static_cast<std::size_t>(o.special);
+        print(surface, fonts, tight, {kListX + 12, y},
+              o.special == 0 ? texts.h_string(kHSpecialNone) : texts.name(kDesignNameSpecial + id));
+        print_right(surface, fonts, style, {kListX + kOwnFirst + 9, y}, std::format("{}", o.space));
+        print_right(surface, fonts, style, {kListX + kOwnSecond + 9, y}, std::format("{}", o.cost));
+        if (o.special > 0) {
+            surface.set_clip({kListX, l.list, kWeaponX + 598, l.low - 1});  // a long one ends before the scroll bar
+            print(surface, fonts, tight, {kListX + kOwnText, y}, texts.description(id));
+            surface.clear_clip();
+        }
+    }
 }
 
 // The special systems with space, cost and description; taken or unfitting ones dimmed.
 void DesignSpecialBox::draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts,
                             const ShipDesignTexts& texts, const DesignBoxLook& look) const {
-    const int middle = special_middle(options.size());
-    const int height = kSystemTop + middle + kSystemBottom;
-    const int top = box_top(height);
+    if (own) {
+        draw_own(surface, art, fonts, texts, look);
+        return;
+    }
+    const ListLayout l = special_layout(static_cast<int>(options.size()), false);
+    const int middle = l.low - l.list;
+    const int top = l.box.y;
     sprite(surface, art.system_top, {kSystemX, top});
-    sprite_rows(surface, art.system_mid, {kSystemX, top + kSystemTop}, middle);
-    sprite(surface, art.system_bottom, {kSystemX, top + kSystemTop + middle});
-    sprite(surface, art.system_cancel[look.pressed.kind == Kind::cancel ? 1 : 0],
-           {kSystemX + kSystemWidth - kSystemCancel.w - 35, top + height - kSystemCancel.h - 16});
+    sprite_rows(surface, art.system_mid, {kSystemX, l.list}, middle);
+    sprite(surface, art.system_bottom, {kSystemX, l.low});
+    sprite(surface, art.system_cancel[look.pressed.kind == Kind::cancel ? 1 : 0], {l.cancel.x, l.cancel.y});
     if (scroll.scrolls()) {
-        draw_bar(surface, scroll, art.system_bar, kSystemX + 596, top + 93);
-        draw_arrow(surface, art.up, look.pressed.kind == Kind::up, {kSpecialArrowX, top + kSpecialUp});
-        draw_arrow(surface, art.down, look.pressed.kind == Kind::down, {kSpecialArrowX, top + kSpecialDown});
+        draw_bar(surface, scroll, art.system_bar, kSystemX + 596, l.track.y);
+        draw_arrow(surface, art.up, look.pressed.kind == Kind::up, l.up);
+        draw_arrow(surface, art.down, look.pressed.kind == Kind::down, l.down);
     }
     const render::TextStyle heading = design_text_style(4, 85, 92);
     const int y0 = top + 70;
@@ -639,13 +800,7 @@ void DesignWeaponBox::draw(Surface& surface, const DesignBoxArt& art, const rend
     sprite_rows(surface, art.weapon_mid, {kWeaponX, l.list}, l.low - l.list);
     sprite(surface, art.weapon_bottom, {kWeaponX, l.low});
     if (scroll.scrolls()) {
-        const int x = kWeaponX + 604;
-        const int frame_height = art.weapon_bar ? art.weapon_bar->size.h : 0;
-        surface.set_clip({0, 0, 639, l.list + 19 + frame_height - 2});  // the original leaves out the frame's last row
-        draw_bar(surface, scroll, art.weapon_bar, kWeaponX + 599, l.list + 20);
-        surface.clear_clip();
-        draw_arrow(surface, art.up, look.pressed.kind == Kind::up, {x, l.list + 1});
-        draw_arrow(surface, art.down, look.pressed.kind == Kind::down, {x, l.low - 14});
+        draw_weapon_scroll(surface, art, scroll, look, l.list, l.low);
     }
     sprite(surface, art.arc_box, {kWeaponX + 29, l.low + 70});
     if (racks()) {
@@ -687,14 +842,8 @@ void DesignWeaponBox::draw(Surface& surface, const DesignBoxArt& art, const rend
         const DesignWeaponRow& row = rows[static_cast<std::size_t>(index)];
         const bool hovered = look.hover == DesignBoxHit{.kind = Kind::row, .index = index};
         const bool chosen = row.weapon == choice.weapon;
-        const render::TextStyle style = design_text_style(2, 85,
-                                                          hovered    ? 88
-                                                          : chosen   ? 92
-                                                          : row.fits ? 90
-                                                                     : 87,
-                                                          -1, hovered ? look.pulse : 0);
-        render::TextStyle tight = style;
-        tight.hspace = 1;
+        const render::TextStyle style = weapon_row_style(hovered, chosen, row.fits, look.pulse);
+        const render::TextStyle tight = tight_style(style);
         const int y = l.list + kWeaponFirstRow + kWeaponPitch * k;
         if (chosen) {
             sprite(surface, art.marker, {kListX, y + 1});

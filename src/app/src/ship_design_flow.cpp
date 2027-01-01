@@ -60,6 +60,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> make_screen(Session& session,
         std::make_unique<ui::ShipDesignScreen>(std::move(design), std::move(*art), std::move(open), std::move(store));
     screen->keep_alive(std::move(source));
     screen->set_memory(session.design_memory);
+    screen->set_own_boxes(session.program_is_remake());
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
