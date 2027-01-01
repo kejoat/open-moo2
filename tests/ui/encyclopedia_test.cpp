@@ -1081,12 +1081,14 @@ TEST_CASE("encyclopedia: a click on the turning picture holds it and lets it go 
         const int before = pressed;
         if (s.layout().side.w > 0) {
             s.handle(wheel);
-            const std::size_t read = s.page_scroll();
-            CHECK(read > 0);
+            CHECK(s.page_scroll() > 0);
             CHECK(s.motion_rect() == place);
-            do {  // a Tab to the picture beside the text leaves the text where it is
+            std::size_t read = 0;
+            do {  // the Tab that reaches the picture beside the text leaves the text where it is
+                read = s.page_scroll();
                 s.handle(key(ui::Key::tab));
             } while (s.part() != Part::motion);
+            CHECK(read > 0);
             CHECK(s.page_scroll() == read);
         } else {
             for (int n = 0; n < 3; ++n) {

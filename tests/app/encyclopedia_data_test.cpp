@@ -157,6 +157,9 @@ TEST_CASE("encyclopedia: no line of a page begins with a percent sign (needs MOO
     REQUIRE(rules.has_value());
     session.rules = std::make_shared<content::GameRules>(std::move(*rules));
     session.comforts.book_hide = BookHide::nothing;
+    const auto alone = [](std::string_view line) {  // the German data write "%70", too: that sign begins a word
+        return line.starts_with('%') && (line.size() == 1 || line[1] < '0' || line[1] > '9');
+    };
     for (const Language language : {Language::english, Language::german}) {
         session.language = language;
         auto window = app::open_encyclopedia(session, 1);
@@ -174,13 +177,13 @@ TEST_CASE("encyclopedia: no line of a page begins with a percent sign (needs MOO
                 INFO(size.w << "x" << size.h << ", " << screen->book().pages[i].name);
                 for (const std::string& line : screen->text_lines()) {
                     INFO(line);
-                    CHECK_FALSE(line.starts_with('%'));
+                    CHECK_FALSE(alone(line));
                     signs += line.find(" %") != std::string::npos ? 1U : 0U;
                 }
                 for (const auto& value : screen->fact_lines()) {
                     for (const std::string& line : value) {
                         INFO(line);
-                        CHECK_FALSE(line.starts_with('%'));
+                        CHECK_FALSE(alone(line));
                     }
                 }
             }

@@ -25,13 +25,17 @@ struct Cell {
     bool holds = false;     // a blank at which no line ends
 };
 
-// Whether the next character that is seen behind `at` is a "%".
+// Whether the next character that is seen behind `at` is a "%" that belongs to the number before it. Some data write
+// "%70": that one begins a word.
 bool percent_follows(std::string_view text, std::size_t at) noexcept {
     std::size_t next = at + 1;
     while (next < text.size() && (text[next] == kColourCode || text[next] == kAlignCode)) {
         next += 2;
     }
-    return next < text.size() && text[next] == '%';
+    if (next >= text.size() || text[next] != '%') {
+        return false;
+    }
+    return next + 1 == text.size() || text[next + 1] < '0' || text[next + 1] > '9';
 }
 
 // The width of a character without the letter spacing (a style may set the blank's), and the pen move with it.

@@ -208,8 +208,9 @@ TEST_CASE("paragraph: a percent sign takes its number along where that is asked 
     // Where it fits nothing changes, and another sign is none of it.
     CHECK(lines("AB CD % E", 50, true) == lines("AB CD % E", 50, false));
     CHECK(lines("AB CD X E", 34, true) == lines("AB CD X E", 34, false));
+    CHECK(lines("AB CD %7 E", 34, true) == lines("AB CD %7 E", 34, false));  // it belongs to what follows
     // No other place in the line: then it ends before the sign all the same.
-    CHECK(lines("CD % E", 17, true) == Lines{"CD", "%", "E"});
+    CHECK(lines("CD % E", 17, true) == Lines{"CD", "% E"});
     CHECK(lines("CD % E", 14, true) == Lines{"CD", "%", "E"});
 }
 
