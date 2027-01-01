@@ -11,6 +11,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 #if defined(_WIN32)
@@ -22,6 +23,7 @@
 #include "../../src/app/src/campaign_runs.hpp"
 #include "../../src/app/src/campaign_start.hpp"
 #include "../campaign/campaign_support.hpp"
+#include "../held_file.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/open_windows.hpp"
@@ -247,9 +249,59 @@ TEST_CASE("campaign runs: whoever leaves at a choice comes back to it, nothing i
         next.go_on();
         CHECK(next.top() != "choice-box");
         next.read();
+        // Seen once on a busy computer (#2904): which question it was, and what lies there.
+        const auto* asked = dynamic_cast<const ui::ConfirmBoxScreen*>(next.stack.top());
+        std::string there;
+        for (const auto& entry : fs::recursive_directory_iterator(folder.root)) {
+            if (entry.is_regular_file()) {
+                there += content::to_utf8(entry.path().filename()) + " " +
+                         std::to_string(entry.last_write_time().time_since_epoch().count()) + "\n";
+            }
+        }
+        INFO("the question: " << (asked != nullptr ? asked->text() : std::string{"none"}) << "\n" << there);
         CHECK(next.top() == "galaxy-map");
         REQUIRE(next.session.campaign);
         CHECK(next.session.campaign->run == p.session.campaign->run);
+    }
+}
+
+TEST_CASE("campaign runs: Continue waits for a file that is held for a moment (#2904, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-held");
+    {
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());
+        p.read();
+        p.end_map("won", true);
+        p.read();
+        p.choose(1);
+        p.read();
+        REQUIRE(p.top() == "galaxy-map");
+    }
+    const std::vector<fs::path> runs = run_files(folder.saves());
+    REQUIRE(runs.size() == 1);
+    for (const fs::path& file : {folder.saves() / "SAVE10.omsave", runs.front()}) {
+        CAPTURE(content::to_utf8(file.filename()));
+        StoryProgram next{dir, folder.saves()};
+        test::HeldFile held{file};
+        if (std::ifstream{file}) {
+            SKIP("this user reads every file");
+        }
+        std::thread other{[&held] {  // a virus scanner looks at it
+            std::this_thread::sleep_for(std::chrono::milliseconds{150});
+            held.release();
+        }};
+        next.stack.request(app::continue_game(next.options, next.session));
+        other.join();
+        next.read();
+        const auto* asked = dynamic_cast<const ui::ConfirmBoxScreen*>(next.stack.top());
+        INFO("on top: " << next.top() << ", the question: " << (asked != nullptr ? asked->text() : std::string{}));
+        CHECK(next.top() == "galaxy-map");
+        CHECK(next.session.campaign != nullptr);
     }
 }
 
