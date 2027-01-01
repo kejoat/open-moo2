@@ -862,6 +862,20 @@ TEST_CASE("encyclopedia: the links are the names of pages in the texts, with any
             }
         }
         CHECK(in_texts > 900);
+        // The pages about planets hold no help for the columns of a list, only the sentence of ours.
+        for (const ui::BookPage& page : pages) {
+            if (page.area == ui::BookArea::planets) {
+                CHECK(page.text.starts_with(language == Language::german ? "Mehr " : "More "));
+                CHECK(page.links.size() == 3);
+            }
+        }
+        // The first weapon of every empire: all modifications its text names have a page, and all are links.
+        const auto beam = std::ranges::find_if(
+            pages, [](const ui::BookPage& p) { return p.area == ui::BookArea::technologies && p.record == 100; });
+        REQUIRE(beam != pages.end());
+        CHECK(std::ranges::count_if(beam->links, [&pages](const ui::BookLink& link) {
+                  return pages.at(link.page).record >= 229 && pages.at(link.page).record <= 240;
+              }) == 6);
         for (const ui::BookArea area : {ui::BookArea::technologies, ui::BookArea::buildings, ui::BookArea::ship_parts,
                                         ui::BookArea::planets, ui::BookArea::races, ui::BookArea::abilities}) {
             CHECK(from.contains(area));

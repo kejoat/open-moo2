@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <iterator>
 #include <optional>
 #include <utility>
 
@@ -132,21 +133,42 @@ void BookLinker::marks(ui::BookPage& page) const {
     }
 }
 
-// Links page `to` where the text names it, in small or capital letters.
+// Links page `to` where the text names it by its title or another name, in small or capital letters, with or without
+// the blanks: the data writes "autofire" and "Auto Fire".
 bool BookLinker::name(ui::BookPage& page, std::size_t to) const {
-    const std::string title = small(plain(book_.pages[to].name).letters);
     if (linked(page, to)) {
         return true;
     }
-    if (title.empty() || title == small(plain(page.name).letters)) {
-        return false;
-    }
     const Plain text = plain(page.text);
-    const std::string letters = small(text.letters);
-    for (std::size_t at = 0; (at = letters.find(title, at)) != std::string::npos; ++at) {
-        const std::size_t end = at + title.size();
-        if ((at == 0 || !letter(letters[at - 1])) && (end == letters.size() || !letter(letters[end]))) {
-            add(page, {.page = to, .at = text.at[at], .size = text.at[end - 1] + 1 - text.at[at]});
+    std::string letters;  // without blanks
+    std::vector<std::size_t> at_letter;
+    for (std::size_t i = 0; i < text.letters.size(); ++i) {
+        if (text.letters[i] != ' ') {
+            letters += text.letters[i];
+            at_letter.push_back(i);
+        }
+    }
+    letters = small(letters);
+    const auto title_of = [](std::string_view name) {
+        std::string out = small(plain(name).letters);
+        std::erase(out, ' ');
+        return out;
+    };
+    const std::string own = title_of(page.name);
+    std::vector<std::string> titles{title_of(book_.pages[to].name)};
+    std::ranges::transform(book_.pages[to].named, std::back_inserter(titles), title_of);
+    for (const std::string& title : titles) {
+        if (title.empty() || title == own) {
+            continue;
+        }
+        for (std::size_t at = 0; (at = letters.find(title, at)) != std::string::npos; ++at) {
+            const std::size_t first = at_letter[at];
+            const std::size_t last = at_letter[at + title.size() - 1];
+            if ((first > 0 && letter(text.letters[first - 1])) ||
+                (last + 1 < text.letters.size() && letter(text.letters[last + 1]))) {
+                continue;
+            }
+            add(page, {.page = to, .at = text.at[first], .size = text.at[last] + 1 - text.at[first]});
             if (linked(page, to)) {
                 return true;
             }
