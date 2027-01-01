@@ -18,8 +18,9 @@ Setting `pointer`, page Controls, "Mouse pointer" (decided by the owner, S191):
 A file from before knows only the first three words, and they mean the same as then. `--pointer WORD` takes the same words for one run. The row shows the normal pointer of the
 choice beside its name, 16 dots high at most (the arrow half as large) and in the 256 colours of the screen below (the main menu has no violet and no olive), and the pointer itself changes at once in its own colours.
 
-`pointer_size` counts for every kind. `pointer_moves` (on at first) switches the movements of the races' sets off: every kind then shows the first picture of its rest.
-They stand still as well while "Calm pictures" or "Epilepsy friendly" is on ([`accessibility.md`](accessibility.md)), whatever `pointer_moves` says.
+`pointer_size` counts for every kind. `pointer_moves` says when the races' sets move (#2936, `pointers_move`): `auto` (at first) as the other animations, so not while the game's own switch for the animations is off and not with "Calm pictures" or
+"Epilepsy friendly" ([`accessibility.md`](accessibility.md)); `always` also then: a pointer is a small spot, far below what the epilepsy switch limits; `never`. A pointer that stands still shows the first picture of its rest.
+A file from before has `true` or `false`: they count as `auto` and `never`.
 All three settings stop a click in progress immediately, even when the waiting pointer takes over.
 
 ## The kinds

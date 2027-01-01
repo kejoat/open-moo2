@@ -827,10 +827,17 @@ void add_window_keys(std::vector<Key>& t) {
                    "before.",
                    kPointerSizeMin, kPointerSizeMax, 150, [](auto& c) -> auto& { return c.comfort.pointer_size; }));
     t.push_back(
-        flag_key("pointer_moves",
-                 "The pointers of the races move a little: on a click, over a ship and while you wait. No click "
-                 "waits for it.",
-                 [](auto& c) -> auto& { return c.comfort.pointer_moves; }));
+        choice_key("pointer_moves",
+                   "The pointers of the races move a little: on a click, over a ship and while you wait. No click "
+                   "waits for it. auto = as the other animations: they stand still while the animations are off, the "
+                   "pictures are calm or the game is epilepsy friendly. always = also then.",
+                   std::array<std::string_view, 3>{"auto", "always", "never"}, "always",
+                   [](auto& c) -> auto& { return c.comfort.pointer_moves; }));
+    // Until #2936 it was true or false, and true did not count while the pictures were calm.
+    t.back().read = [now = t.back().read](PlayerConfig& c, std::string_view text) {
+        const std::string word = lower(text);
+        return now(c, word == "true" ? "auto" : word == "false" ? "never" : text);
+    };
     t.push_back(
         choice_key("widescreen",
                    "Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more "

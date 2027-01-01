@@ -49,6 +49,10 @@ constexpr std::array<SettingChoice, 5> kRunLimitChoices{
 constexpr std::array<SettingChoice, 3> kWidescreenChoices{{{static_cast<int>(Widescreen::off), {"Off", "Aus"}},
                                                            {static_cast<int>(Widescreen::crisp), {"Crisp", "Scharf"}},
                                                            {static_cast<int>(Widescreen::fill), {"Fill", "Füllend"}}}};
+constexpr std::array<SettingChoice, 3> kPointerMotions{
+    {{static_cast<int>(PointerMotion::as_others), {"As other animations", "Wie die Animationen"}},
+     {static_cast<int>(PointerMotion::always), {"Always", "Immer"}},
+     {static_cast<int>(PointerMotion::never), {"Never", "Nie"}}}};
 constexpr std::array<SettingChoice, 2> kMusicChoices{
     {{static_cast<int>(MusicChoice::original), {"As in the original", "Wie im Original"}},
      {static_cast<int>(MusicChoice::all), {"All, mixed", "Alle, gemischt"}}}};
@@ -393,10 +397,14 @@ std::vector<SettingRow> make_rows() {
         {"How large the mouse pointer is. 100% = its usual size. It still clicks at the same point.",
          "Wie groß der Mauszeiger ist. 100 % = seine übliche Größe. Er klickt weiter an derselben Stelle."},
         kPointerSizes, &ComfortSettings::pointer_size));
-    rows.push_back(switch_row("pointer_moves", {"Moving pointers", "Bewegte Mauszeiger"},
-        {"The pointers of the races move a little: on a click, over a ship and while you wait. A click still counts at once. Off = they stand still.",
-         "Die Mauszeiger der Völker bewegen sich ein wenig: beim Klick, über einem Schiff und beim Warten. Ein Klick zählt trotzdem sofort. Aus = sie stehen still."},
-        &ComfortSettings::pointer_moves));
+    rows.push_back({"pointer_moves", SettingKind::choice, {"Moving pointers", "Bewegte Mauszeiger"},
+        {"The pointers of the races move a little. As other animations = still while those are off, with Calm pictures and with Epilepsy friendly. Always = also then.",
+         "Die Mauszeiger der Völker bewegen sich ein wenig. Wie die Animationen = still, wenn diese aus sind, bei Ruhiger Anzeige und bei Epilepsiefreundlich. Immer = auch dann."},
+        [](const ComfortSettings& v) { return static_cast<int>(v.pointer_moves); },
+        [](ComfortSettings& v, int motion) {
+            v.pointer_moves = static_cast<PointerMotion>(std::clamp(motion, 0, static_cast<int>(kPointerMotions.size()) - 1));
+        },
+        kPointerMotions});
     rows.push_back(switch_row("video_letterbox", {"Enlarge the films", "Filme vergrößern"},
         {"The intro and the endings are as large as the window allows. Off = the size of the original.",
          "Intro und Endfilme sind so groß, wie das Fenster es zulässt. Aus = Größe wie im Original."},
