@@ -544,3 +544,25 @@ TEST_CASE("save links: invader ships of a size class without a design are taken 
         }
     }
 }
+
+TEST_CASE("save links: fewer invader ships than none become none (#2967)", "[save][links]") {
+    for (const bool as_original : {false, true}) {
+        CAPTURE(as_original);
+        for (const std::size_t table : {kInvaderDefenseOffset, kInvaderBuiltOffset, kInvaderDeployedOffset}) {
+            for (std::size_t size = 0; size < 5; ++size) {
+                CAPTURE(table, size);
+                SaveFile s = a_game();
+                const std::size_t at = table + 2 * size - kTailOffset;
+                s.tail.resize(std::max(s.tail.size(), at + 2), 0);
+                for (const std::uint16_t number : {std::uint16_t{0xFFFF}, std::uint16_t{0x8000}}) {
+                    put16(s.tail, at, number);
+                    CHECK(mend_links(s, as_original) == 1);
+                    CHECK(static_cast<int>(s.tail[at]) == 0);
+                    CHECK(static_cast<int>(s.tail[at + 1]) == 0);
+                }
+                put16(s.tail, at, 999);  // the most there may be stays
+                CHECK(mend_links(s, as_original) == 0);
+            }
+        }
+    }
+}
