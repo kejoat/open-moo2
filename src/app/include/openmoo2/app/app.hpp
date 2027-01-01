@@ -167,6 +167,7 @@ struct SeatNews;       // what waits for a person at another computer (app/door.
 class TurnGuests;      // the people at other computers, for a turn that runs here (app/door.hpp)
 class NetGame;         // a network game in the running program (app/net_game.hpp)
 class HostedGame;      // the same at the computer that decides
+struct ListedPart;     // a mod as two programs compare it (game_list.hpp)
 
 // How the turn's thread stands when somebody has waited for it (Session::while_turn_runs).
 enum class TurnStands : std::uint8_t {
@@ -575,6 +576,9 @@ struct Session {
     // The player's choice in the window Mods (ComfortSettings::mods) and who keeps it. Unset in tests.
     std::vector<std::string> mods{};
     std::function<void(const std::vector<std::string>&)> remember_mods{};
+    // Looks which mods are switched on and count, for the comparison before a network game (S51, #2878); set by
+    // NetStart.
+    std::function<std::vector<ListedPart>()> mods_on{};
     // Opens the window Mods; set by run() in the Remake.
     std::function<ui::Transition()> open_mods{};
     // Lays the own names of the switched-on mods over the data (#2490, app/own_names.hpp); open_assets() asks it, set

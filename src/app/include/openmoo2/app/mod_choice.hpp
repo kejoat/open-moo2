@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/app/game_list.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -97,6 +98,9 @@ enum class ModLook : std::uint8_t {
 // about those that do not count, in his language; empty = nothing to tell. Without a switched-on mod the folder is not
 // looked at.
 std::string take_mods(const Options& options, Session& session);
+// The switched-on mods that count, as a network game compares them (#2878): Session::mods_on. Without one the folder is
+// not looked at.
+[[nodiscard]] std::vector<ListedPart> switched_on_mods(const Options& options, const Session& session);
 // "Busy Yards 1.0.0, Other 2.1.0": the mods of the game that is being set up, for the window with its rules.
 [[nodiscard]] std::string new_game_mod_names(const Session& session);
 
