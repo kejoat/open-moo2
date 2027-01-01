@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The parts of a window as window.lua names them (page.hpp). No Lua in here.
+#include "openmoo2/scripting/page.hpp"
+
+#include <format>
+#include <new>
+
+namespace openmoo2::scripting {
+namespace {
+
+// The value of an argument that may be nil.
+PageValue number_or_unknown(const Value& arg) {
+    const auto* number = std::get_if<std::int64_t>(&arg);
+    return number == nullptr ? PageValue{} : PageValue{.kind = PageValue::Kind::number, .number = *number};
+}
+
+}  // namespace
+
+std::string PageBuilder::begin(PagePart part) {
+    if (page_.size() >= kMostPageParts) {
+        return std::format("more than {} parts in one window", kMostPageParts);
+    }
+    page_.push_back(std::move(part));
+    return {};
+}
+
+// A value goes where the script has written last: into the newest row of a table, else into the next place of the text.
+std::string PageBuilder::put(PageValue value) {
+    if (page_.empty()) {
+        return "there is no text or row yet that it could stand in";
+    }
+    PagePart& last = page_.back();
+    if (last.kind != PagePart::Kind::table) {
+        if (last.places.size() >= kMostPagePlaces) {
+            return std::format("more than {} values for one text", kMostPagePlaces);
+        }
+        last.places.push_back(std::move(value));
+        return {};
+    }
+    if (last.rows.empty()) {
+        return "the table has no row yet: page.row() begins one";
+    }
+    if (last.rows.back().size() >= last.columns.size()) {
+        return std::format("the row is full: the table has {} columns", last.columns.size());
+    }
+    last.rows.back().push_back(std::move(value));
+    return {};
+}
+
+std::string PageBuilder::add(Function part, std::span<const Value> args) {
+    using Part = PagePart::Kind;
+    const auto text_name = [&args] { return std::get<std::string>(args[0]); };
+    const auto in_list = [&args](PageValue::Kind kind) {
+        return PageValue{.kind = kind, .number = std::get<std::int64_t>(args[0])};
+    };
+    const bool in_table = !page_.empty() && page_.back().kind == Part::table;
+    switch (part) {
+        case Function::heading:
+            return begin({.kind = Part::heading, .word = text_name()});
+        case Function::text:
+            return begin({.kind = Part::text, .word = text_name()});
+        case Function::table:
+            return begin({.kind = Part::table});
+        case Function::bar:
+            return begin({.kind = Part::bar,
+                          .word = text_name(),
+                          .value = number_or_unknown(args[1]),
+                          .most = std::get<std::int64_t>(args[2])});
+        case Function::column:
+            if (!in_table || !page_.back().rows.empty()) {
+                return "columns are named behind page.table() and before the first row";
+            }
+            if (page_.back().columns.size() >= kMostPageColumns) {
+                return std::format("more than {} columns in one table", kMostPageColumns);
+            }
+            page_.back().columns.push_back(text_name());
+            return {};
+        case Function::row:
+            if (!in_table || page_.back().columns.empty()) {
+                return "a row needs a table with columns before it";
+            }
+            if (rows_ >= kMostPageRows) {
+                return std::format("more than {} rows in one window", kMostPageRows);
+            }
+            ++rows_;
+            page_.back().rows.emplace_back();
+            return {};
+        case Function::number:
+            return put(number_or_unknown(args[0]));
+        case Function::word:
+            return put({.kind = PageValue::Kind::word, .word = text_name()});
+        case Function::empire_name:
+            return put(in_list(PageValue::Kind::empire));
+        case Function::colony_name:
+            return put(in_list(PageValue::Kind::colony));
+        default:
+            return "this is no part of a window";
+    }
+}
+
+FilledPage fill_page(ScriptEngine& engine, std::string_view text, const GameAccess& facts, std::int64_t turn) {
+    FilledPage out;
+    PageBuilder builder;
+    ApiSession session(facts, builder);
+    try {
+        out.result = engine.run(text, {.event = Event::page, .turn = turn}, session, kWindowLimits);
+    } catch (const MachineFault& fault) {
+        out.result = {.fault = Fault::machine, .message = fault.what()};
+    } catch (const std::bad_alloc&) {
+        out.result = {.fault = Fault::machine, .message = "this PC has no memory left"};
+    }
+    out.listens = ((out.result.events >> static_cast<unsigned>(Event::page)) & 1U) != 0;
+    if (out.result.fault == Fault::none) {
+        out.page = builder.take();
+    }
+    return out;
+}
+
+}  // namespace openmoo2::scripting

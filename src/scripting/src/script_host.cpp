@@ -76,7 +76,9 @@ std::optional<ScriptStop> read_stop(std::span<const std::string_view> words) {
     const auto turn = saved_number(words[2]);
     for (std::size_t i = 0; i < kEventCount; ++i) {
         const auto event = static_cast<Event>(i);
-        if (to_string(event) == words[1] && turn && fault != kFaultNames.end() && fault != kFaultNames.begin()) {
+        // The moment of a window is none that a save knows.
+        if (event != Event::page && to_string(event) == words[1] && turn && fault != kFaultNames.end() &&
+            fault != kFaultNames.begin()) {
             return ScriptStop{.fault = static_cast<Fault>(fault - kFaultNames.begin()), .event = event, .turn = *turn};
         }
     }
@@ -104,7 +106,8 @@ std::optional<ScriptState> read_state(std::span<const std::string_view> words) {
 }
 
 ScriptPlace place_of(std::string_view message) noexcept {
-    for (const std::string_view head : {std::string_view{"main.lua:"}, std::string_view{"line "}}) {
+    for (const std::string_view head :
+         {std::string_view{"main.lua:"}, std::string_view{"window.lua:"}, std::string_view{"line "}}) {
         if (!message.starts_with(head)) {
             continue;
         }

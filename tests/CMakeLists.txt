@@ -41,7 +41,8 @@ set(OPENMOO2_ROOM_DIR "${PROJECT_SOURCE_DIR}/src/scripting")
 add_executable(openmoo2_script_refusal_tests scripting/refusal/refused_requests.cpp quiet_crt_dialogs.cpp
                "${OPENMOO2_ROOM_DIR}/src/campaign_api.cpp" "${OPENMOO2_ROOM_DIR}/src/lua_engine.cpp"
                "${OPENMOO2_ROOM_DIR}/src/room.cpp" "${OPENMOO2_ROOM_DIR}/src/room_library.cpp"
-               "${OPENMOO2_ROOM_DIR}/src/script_host.cpp" "${OPENMOO2_ROOM_DIR}/src/script_text.cpp")
+               "${OPENMOO2_ROOM_DIR}/src/script_host.cpp" "${OPENMOO2_ROOM_DIR}/src/script_text.cpp"
+               "${OPENMOO2_ROOM_DIR}/src/page.cpp")
 set_source_files_properties("${OPENMOO2_ROOM_DIR}/src/room.cpp" PROPERTIES COMPILE_OPTIONS
     "$<IF:$<CXX_COMPILER_ID:MSVC>,/FI,-include>;${CMAKE_CURRENT_SOURCE_DIR}/scripting/review/refuse_memory.hpp")
 target_include_directories(openmoo2_script_refusal_tests PRIVATE "${OPENMOO2_ROOM_DIR}/include")
