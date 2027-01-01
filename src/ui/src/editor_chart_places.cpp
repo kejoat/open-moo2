@@ -218,8 +218,11 @@ void put_campaign(Places& out, Stack box, const Rows& rows, std::size_t starts) 
     const std::int32_t button = beside ? 150 : box.w * 44 / 100;
     const std::int32_t height = std::clamp((box.room() - kHeading) / kRows - kBetween, least, most);
     box.top += kLabelRows + std::max(kSocket - 1 - (height - kButtonHeight) / 2, 2);
+    // A partial line cannot show the note. Take a pixel from each gap when that makes a full line (#2926).
+    const std::int32_t note = box.room() - kRows * (height + kBetween) - 4 - kSocket;
+    const std::int32_t between = note < rows.pitch && note + kRows >= rows.pitch ? kBetween - 1 : kBetween;
     for (std::size_t i = 0; i < editor::kStories; ++i) {
-        const render::Rect row = box.down(height, kBetween);
+        const render::Rect row = box.down(height, between);
         out.stories[i] = {row.x + kSocket, row.y + (height - kButtonHeight) / 2, button - 2 * kSocket, kButtonHeight};
         out.story_words[i] = {row.x + button + 4, row.y, row.w - button - 4, height};
     }
