@@ -755,6 +755,11 @@ TEST_CASE("rule pages: what is easily left out stands there in both languages (#
         return c.state.colonies.i16(0, 0xE9);
     };
     CHECK(left(true) > left(false));
+    // The level does change something about colonies: how often conquered people rise.
+    has_not(en, "difficulty", "nothing about your colonies");
+    has_not(de, "difficulty", "nichts an deinen Kolonien");
+    has(en, "difficulty", "Conquered people> of computer empires rise a little more often.");
+    has(de, "difficulty", "Eroberte> aus Computerreichen erheben sich etwas öfter.");
     // Whoever is elected: a refusal brings the others to the other candidate, and war with him.
     has(en, "votes",
         "all other empires join the one elected, or the other candidate if that was you, and he is at war");
