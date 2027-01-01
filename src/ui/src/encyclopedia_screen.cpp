@@ -903,13 +903,13 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
             OPENMOO2_LOG_DEBUG("ui", "encyclopedia closes: escape");
             return Transition::pop();
         case Key::right:
-            if (part_ == BookPart::buttons || part_ == BookPart::chapters) {
+            if (part_ == BookPart::buttons || part_ == BookPart::chapters || part_ == BookPart::links) {
                 (void)step_part(1);
                 return Transition::stay();
             }
             break;
         case Key::left:
-            if (part_ == BookPart::buttons || part_ == BookPart::chapters) {
+            if (part_ == BookPart::buttons || part_ == BookPart::chapters || part_ == BookPart::links) {
                 (void)step_part(-1);
                 return Transition::stay();
             }
