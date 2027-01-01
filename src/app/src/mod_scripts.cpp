@@ -216,6 +216,9 @@ std::optional<ModScriptsTurn> mod_scripts_turn(Session& session, sim::TurnState&
         OPENMOO2_LOG_DEBUG("app", "the scripts of mods wait: several people play this game");
         return std::nullopt;
     }
+    if (mod_question_waits(session)) {  // end_turn() has asked already; no text runs without a yes, whoever calls
+        return ModScriptsTurn{.refusal = mod_question_waits_text(session)};
+    }
     mods::GameScripts scripts = *session.mod_scripts;
     if (std::ranges::none_of(scripts, &mods::GameScript::runs)) {
         return std::nullopt;

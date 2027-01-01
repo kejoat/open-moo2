@@ -279,6 +279,15 @@ TEST_CASE("mod scripts in the program: a save goes on when the mod is gone", "[a
     CHECK(app::end_turn(g.session) == app::mod_question_waits_text(g.session));
     CHECK(g.session.save == before);
     CHECK(g.session.mod_scripts->front().runs());
+    {  // nor does the part of the turn that runs them, whoever calls it
+        auto state = save::to_turn_state(*g.session.save, "s");
+        REQUIRE(state.has_value());
+        const auto turn = app::mod_scripts_turn(g.session, *state, *app::play_rules(g.session));
+        REQUIRE(turn.has_value());
+        CHECK_FALSE(turn->refusal.empty());
+        CHECK_FALSE(turn->after);
+        CHECK(g.count() == count);
+    }
     CHECK(app::behind_mod_question(g.session, std::move(*map))->name() == "campaign-script");  // it does not get lost
     app::allow_script_mark(g.session, mods::script_mark(*g.session.mod_scripts->front().mod), false);
     CHECK_FALSE(app::mod_question_waits(g.session));
