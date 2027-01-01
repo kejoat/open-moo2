@@ -250,6 +250,7 @@ private:
             return;
         }
         mod_->carried = formats::write_stored_zip(files);
+        mod_->mark = sha256_hex(std::span<const std::uint8_t>{mod_->carried});
     }
 
     // A whole number of a variable, or `otherwise` when it is not there or wrong.

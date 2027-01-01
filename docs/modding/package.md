@@ -47,7 +47,7 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 
 - **Moments:** `turn_end` and then `turn_start`, for turn 1 only `turn_start`. Battles and goals are not told.
 - **Empires are numbers,** from 1 to `game.empires()`. `game.person(who)` says whether a person plays it.
-- **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12.
+- **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12. `API_VERSION` is 2 since `act.show`. A game goes on with the version it was begun with; your script is in its save, so there it finds what it was written for.
 - **What has to last** stands in `variables` of `mod.json`: `{ "id": "debt", "type": "counter", "min": 0, "max": 50, "start": 0 }` or `{ "id": "seen", "type": "flag" }`. With `"each_empire": true` there is one for each empire: `"debt_" .. who`.
 - **Limits:** 500,000 instructions for one moment, 1,250,000 for a turn; 64 orders at one moment, 128 in a turn; one message to a person at one moment, two in a turn. `mod.json`, the texts and the script together at most 512 KiB, because every save holds them.
 - **A message is one line** of at most 600 letters, behind the title of your mod; line breaks become blanks. Write `{money}` and `{research}` for the units: the game puts in what the player's data call them (BC and RP, in the German data MC and FP).

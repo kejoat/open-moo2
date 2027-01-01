@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "../new_game_input.hpp"
+#include "../work_time.hpp"
 #include "mod_support.hpp"
 #include "openmoo2/mods/script.hpp"
 #include "openmoo2/mods/window.hpp"
@@ -27,6 +28,15 @@ namespace {
 constexpr std::string_view kShown = R"("shown": ["debt", "left"])";
 constexpr std::string_view kQuiet = "on('turn_end', function() end)";
 
+// The longest text there can be, full of one place.
+std::string places() {
+    std::string out;
+    while (out.size() + 3 <= 3999) {
+        out += "{1}";
+    }
+    return out;
+}
+
 test::ModFiles with_window(const std::string& main, const std::string& window,
                            const std::string& more = std::string{kShown}) {
     test::ModFiles files = test::mod_files("test.window", "", more);
@@ -35,7 +45,8 @@ test::ModFiles with_window(const std::string& main, const std::string& window,
         if (name == "text/en.json") {
             text =
                 R"({"title": "The Loan", "head": "Your debt", "sum": "{1} owes {2} BC, and {9} more.", "name": "Name",
-"lines": "one\ntwo", "braces": "{x} {0} {12} {", "trick": "{1}{2}", "units": "{1} {money}, {research} {Money} {money",  "long": ")" +
+"lines": "one\ntwo", "braces": "{x} {0} {12} {", "trick": "{1}{2}", "units": "{1} {money}, {research} {Money} {money", "places": ")" +
+                places() + R"(", "braces4000": ")" + std::string(3999, '{') + R"(",  "long": ")" +
                 std::string(1500, 'a') + R"("})";
         } else if (name == "text/de.json") {
             text = R"({"title": "Der Kredit", "head": "Deine Schulden"})";
@@ -360,4 +371,59 @@ TEST_CASE("mod window: the trial of the tool fills it with little and with much"
         tried("on('page', function() end)", "on('turn_end', function() act.show(1, 'dept', 1) end)");
     REQUIRE(misspelt.problems.size() == 1);
     CHECK_THAT(misspelt.problems[0].sentence(Language::english), ContainsSubstring("dept"));
+}
+
+// What the limit of instructions does not see: the program's own work on the texts.
+TEST_CASE("mod window: a text full of places costs no more than its letters", "[mods][script][window][security]") {
+    const auto mod = mod_of(with_window(std::string{kQuiet},
+                                        "on('page', function() for i = 1, 200 do page.text('places') "
+                                        "for n = 1, 9 do page.word('braces4000') end end end)"));
+    mods::FilledWindow out;
+    double seconds = 1e9;
+    for (int n = 0; n < 3; ++n) {
+        seconds = std::min(seconds, test::worked_seconds_of([&] { out = mods::fill_window(*mod, {}, facts(), "en"); }));
+    }
+    INFO(seconds << " s, " << out.detail);
+    REQUIRE(out.fault == scripting::Fault::none);
+    CHECK(out.parts.size() >= 15);
+    CHECK(seconds < 0.4);
+}
+
+TEST_CASE("mod window: a number beyond the limit of an answer is the limit and no fault",
+          "[mods][script][window][saves][security]") {
+    mods::WindowFacts rich = facts();
+    rich.treasury = 2'000'000'000;
+    rich.now.income = -2'000'000'000;
+    rich.colonies.front().production = 5'000'000'000;
+    const mods::FilledWindow out = filled(
+        "page.text('trick') page.number(game.own('treasury')) page.number(game.own('income')) "
+        "page.text('trick') page.number(game.colony(1, 'production')) page.number(game.own_at('income', 9))",
+        rich);
+    INFO(out.detail);
+    REQUIRE(out.fault == scripting::Fault::none);
+    CHECK(out.parts.at(0).text == "1000000000-1000000000");
+    CHECK(out.parts.at(1).text == "1000000000-1000000000");
+}
+
+// A game that was begun before act.show was there goes on with the list of functions of then (mod_script_test.cpp); one
+// with a number this program does not know goes on without its script and says so.
+TEST_CASE("mod window: a game with unknown rules of scripts goes on without the script",
+          "[mods][script][window][saves]") {
+    CHECK(mods::kScriptRules == 2);
+    const mods::GameScripts scripts =
+        mods::scripts_of(std::vector{mod_of(with_window(std::string{kQuiet}, "local a = 1"))});
+    const std::vector<std::string> lines = mods::script_lines(scripts);
+    const std::string now = std::format(" {} runs", mods::kScriptRules);
+    const std::size_t at = lines.front().find(now);
+    REQUIRE(at != std::string::npos);
+    for (const int rules : {mods::kOldestRules - 1, mods::kScriptRules + 1, -1}) {
+        INFO(rules);
+        std::vector<std::string> other = lines;
+        other.front().replace(at, now.size(), std::format(" {} runs", rules));
+        const mods::ReadScripts read = again(scripts, other);
+        REQUIRE(read.scripts.size() == 1);
+        CHECK(read.lost == 0);
+        CHECK(read.scripts[0].end == mods::ScriptEnd::other_program);
+        CHECK(read.scripts[0].ended_now);  // the player is told
+    }
 }

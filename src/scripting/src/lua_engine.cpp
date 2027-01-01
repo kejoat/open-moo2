@@ -38,6 +38,7 @@ struct Script {
     ApiSession* session = nullptr;  // only while an event runs
     bool loading = true;            // the text itself runs; only then on() is allowed
     Owner owner = Owner::campaign;
+    int version = 1;  // of the list of functions
     std::array<int, kEventCount> handlers{LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF};
 };
 
@@ -150,7 +151,10 @@ int call_on(lua_State* lua) {
 }
 
 int read_only(lua_State* lua) {
-    return luaL_error(lua, "game, act and page are read-only");
+    return luaL_error(lua, "game and act are read-only");  // as it always was: a script can read these words
+}
+int read_only_window(lua_State* lua) {
+    return luaL_error(lua, "game and page are read-only");
 }
 
 // Makes `game`, `act` or `page`: an empty table that shows the functions through a hidden, locked metatable.
@@ -159,7 +163,7 @@ void push_functions(lua_State* lua, Script& script, std::string_view table) {
     lua_newtable(lua);  // the metatable
     lua_newtable(lua);  // the functions
     for (const FunctionInfo& row : functions()) {
-        if (table_of(row) == table && row.is_for(script.owner)) {
+        if (table_of(row) == table && row.is_for(script.owner, script.version)) {
             lua_pushlightuserdata(lua, &script);
             lua_pushinteger(lua, static_cast<lua_Integer>(row.function));
             lua_pushcclosure(lua, guarded<call_function>, 2);
@@ -167,7 +171,7 @@ void push_functions(lua_State* lua, Script& script, std::string_view table) {
         }
     }
     lua_setfield(lua, -2, "__index");
-    lua_pushcfunction(lua, read_only);
+    lua_pushcfunction(lua, script.owner == Owner::window ? read_only_window : read_only);
     lua_setfield(lua, -2, "__newindex");
     lua_pushboolean(lua, 0);
     lua_setfield(lua, -2, "__metatable");
@@ -184,7 +188,7 @@ void install(lua_State* lua, Script& script) {
     lua_pushlightuserdata(lua, &script);
     lua_pushcclosure(lua, guarded<call_on>, 1);
     lua_setglobal(lua, "on");
-    lua_pushinteger(lua, kApiVersions.at(static_cast<std::size_t>(script.owner)));
+    lua_pushinteger(lua, script.version);
     lua_setglobal(lua, "API_VERSION");
 }
 
@@ -238,7 +242,7 @@ public:
 
 private:
     static EngineResult load_here(std::string_view text, const Limits& limits) {
-        Script script{.owner = limits.owner};
+        Script script{.owner = limits.owner, .version = limits.api_version()};
         Room room(limits);
         EngineResult result = prepare(room, script, text);
         result.events = events_of(script);
@@ -247,7 +251,7 @@ private:
 
     static EngineResult run_here(std::string_view text, const EventInfo& event, ApiSession& session,
                                  const Limits& limits) {
-        Script script{.owner = limits.owner};
+        Script script{.owner = limits.owner, .version = limits.api_version()};
         Room room(limits);
         EngineResult result = prepare(room, script, text);
         const int handler = script.handlers.at(static_cast<std::size_t>(event.event));

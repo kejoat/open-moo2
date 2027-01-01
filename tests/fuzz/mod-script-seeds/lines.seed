@@ -1,4 +1,4 @@
-lscript MARK 1 runs 3 22000 0 1
+lscript MARK 2 runs 3 22000 0 1
 value trust 12
 value debt_2 4
 script MARK 1 stopped 2 500000 1 0

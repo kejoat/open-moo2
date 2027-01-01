@@ -238,6 +238,34 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
     CHECK(game.questions == 0);
 }
 
+// A saved game keeps the version of the list it began with: nothing of a later one is there, and the check of every
+// call holds it, too. Whoever adds a function for mods has to say since when.
+TEST_CASE("script functions: an older version of the list is the list of then", "[scripting][security]") {
+    FakeCampaign game;
+    std::vector<std::string> later;
+    for (const FunctionInfo& row : functions()) {
+        CHECK(row.since >= 1);
+        for (std::size_t o = 0; o < kOwnerCount; ++o) {
+            const auto owner = static_cast<Owner>(o);
+            CHECK(row.is_for(owner) == row.is_for(owner, newest_version(owner)));
+        }
+        if (!row.is_for(Owner::mod) || row.is_for(Owner::mod, 1)) {
+            continue;
+        }
+        later.push_back(called(row));
+        ApiSession old(game, kMaxMessages, kMaxCommands, Owner::mod, 1);
+        const auto answer = old.call(row.function, valid_args(row, Owner::mod));
+        REQUIRE_FALSE(answer);
+        CHECK_THAT(answer.error(), ContainsSubstring("not for such a script"));
+        const auto engine = make_lua_engine();
+        const Limits first{.owner = Owner::mod, .version = 1};
+        CHECK(engine->load("assert(" + called(row) + " == nil and API_VERSION == 1)", first).fault == Fault::none);
+        CHECK(engine->load("assert(" + called(row) + " ~= nil and API_VERSION == 2)", {.owner = Owner::mod}).fault ==
+              Fault::none);
+    }
+    CHECK(later == std::vector<std::string>{"act.show"});
+}
+
 // The room itself: what a script sees in `game`, `act` and `page`, and what on() takes.
 TEST_CASE("script functions: the room shows a script only what is there for its kind", "[scripting][security]") {
     const auto engine = make_lua_engine();

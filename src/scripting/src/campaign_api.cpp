@@ -135,7 +135,7 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::declare_war, "declare_war", true, kYesNo, kWhoWhom, "starts a war"},
     {F::change_relation, "change_relation", true, kYesNo, kRelation, "changes what the two think of each other", kBoth},
     {F::tell, "tell", true, kYesNo, kTell, "shows a text of the mod to the person who plays the empire", kMods},
-    {F::show, "show", true, kYesNo, kShow, "notes a number that window.lua may show to that person", kMods},
+    {F::show, "show", true, kYesNo, kShow, "notes a number that window.lua may show to that person", kMods, false, 2},
     {F::heading, "heading", true, kYesNo, kText, "begins a part: a heading", kWindows, true},
     {F::text, "text", true, kYesNo, kText, "begins a part: some sentences", kWindows, true},
     {F::table, "table", true, kYesNo, {}, "begins a part: a table", kWindows, true},
@@ -343,7 +343,7 @@ void ApiSession::note(const FunctionInfo& row, std::string_view words) {
 Expected<Value, std::string> ApiSession::call(Function function, std::span<const Value> args) {
     refused_.clear();
     const FunctionInfo& row = info(function);
-    if (!row.is_for(owner_)) {  // the room does not even show it
+    if (!row.is_for(owner_, version_)) {  // the room does not even show it
         return Unexpected{std::format("{} is not for such a script", full_name(row))};
     }
     if (args.size() != row.params.size()) {

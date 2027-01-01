@@ -590,11 +590,11 @@ TEST_CASE("mod script: whatever stands in a save, it is read, and the script end
     };
     REQUIRE(read(files, good).scripts[0].runs());
     const std::string mark = mods::script_mark(*p.scripts[0].mod);
-    CHECK(ends(0, std::format("script {} 2 runs 1 2 0 1", mark)));             // other prices and limits
-    CHECK(ends(0, std::format("script {} 1 runs 1 2 0 1", sha256_hex("x"))));  // another text
-    CHECK(ends(0, std::format("script {} 1 walks 1 2 0 1", mark)));
-    CHECK(ends(0, std::format("script {} 1 runs 1 2 0", mark)));
-    CHECK(ends(0, std::format("script {} 1 runs -1 2 0 1", mark)));
+    CHECK(ends(0, std::format("script {} {} runs 1 2 0 1", mark, mods::kScriptRules + 1)));  // other prices and limits
+    CHECK(ends(0, std::format("script {} {} runs 1 2 0 1", sha256_hex("x"), mods::kScriptRules)));  // another text
+    CHECK(ends(0, std::format("script {} {} walks 1 2 0 1", mark, mods::kScriptRules)));
+    CHECK(ends(0, std::format("script {} {} runs 1 2 0", mark, mods::kScriptRules)));
+    CHECK(ends(0, std::format("script {} {} runs -1 2 0 1", mark, mods::kScriptRules)));
     CHECK(ends(0, std::format("script {} 1 stopped 1 2 0 1", mark)));  // without its stop
     CHECK(ends(1, "value count 1001"));                                // outside of its limits
     CHECK(ends(1, "value none 1"));
@@ -680,4 +680,40 @@ TEST_CASE("mod script: the trial of the tool finds what is reached", "[mods][scr
     CHECK(
         tried(on_end("if not game.person(2) and act.tell(2, 'hello') then error('unexpected') end")).problems.empty());
     CHECK(tried(on_end("if not act.tell(1, 'hello') then error('unexpected') end")).problems.empty());
+}
+
+// A game begun with the first version of the scripts of mods (0.169): saved there, played on here. The number of
+// instructions was measured with that program (openmoo2-tool mod check, 3771 for the event): what it asks for, what it
+// reads in an error and what it costs is the same, so the same script ends at the same place.
+TEST_CASE("mod script: a game with the rules of the first version runs on the same", "[mods][script][saves]") {
+    const auto mod = mod_of(R"(on("turn_end", function(event)
+  local names = {}
+  for _, name in ipairs({ "tell", "show", "give_money", "message" }) do names[#names + 1] = name .. tostring(act[name] ~= nil) end
+  local _, why = pcall(function() act.more = 1 end)
+  local text = table.concat(names, ",") .. API_VERSION .. why .. string.rep("x", 500)
+  act.add("count", #text)
+end))",
+                            "test.old", R"("variables": [{"id": "count", "type": "counter", "max": 1000000}])");
+    Played p(std::vector{mod});
+    std::vector<std::string> lines = mods::script_lines(p.scripts);
+    REQUIRE(lines.size() == 1);
+    lines[0] = std::format("script {} 1 runs 0 0 0 0", mods::script_mark(*mod));
+    mods::ReadScripts read = mods::read_scripts(mods::script_files(p.scripts), lines, *test::shipped_rules().numbers,
+                                                test::shipped_limits());
+    REQUIRE(read.scripts.size() == 1);
+    REQUIRE(read.scripts[0].runs());
+    CHECK_FALSE(read.scripts[0].ended_now);
+    p.scripts = std::move(read.scripts);
+    (void)p.turn();
+    CHECK_FALSE(p.stopped());
+    CHECK(p.scripts[0].state.instructions == scripting::kEventCost + 3771);
+    CHECK(p.value("count") == 585);  // "showfalse", version 1, the words of the error
+    // It stays so in the next save, which the older program could load again.
+    CHECK(mods::script_lines(p.scripts)[0].starts_with(std::format("script {} 1 runs ", mods::script_mark(*mod))));
+    // A new game has the new list.
+    Played now(std::vector{mod});
+    (void)now.turn();
+    CHECK(now.value("count") == 584);
+    CHECK(mods::script_lines(now.scripts)[0].starts_with(
+        std::format("script {} {} runs ", mods::script_mark(*mod), mods::kScriptRules)));
 }

@@ -24,7 +24,12 @@ namespace openmoo2::mods {
 
 // The number of the prices, limits and moments a mod's script runs with. It goes up with every change after which the
 // same script could do something else: a saved game goes on without it when the number is another one, and says so.
-inline constexpr int kScriptRules = 1;
+// The older numbers go on as they began, with the list of functions of their time (FunctionInfo::since): a game keeps
+// its number. 2: act.show (#2804). When a price, a limit or a moment changes, kOldestRules becomes the new number.
+inline constexpr int kScriptRules = 2;
+inline constexpr int kOldestRules = 1;
+static_assert(kScriptRules == scripting::newest_version(scripting::Owner::mod),
+              "the rules are the version of the list");
 inline constexpr std::size_t kMostScripts = 8;  // in a game; more do not count, and the player is told
 // Messages to one person at the end of a turn, of all scripts together: each is a box to click away.
 inline constexpr std::ptrdiff_t kMostMessages = 8;
@@ -55,6 +60,7 @@ struct ShownNumber {
 struct GameScript {
     std::shared_ptr<const Mod> mod{};  // of a loaded game: made of what the save holds, never of a file in the folder
     ScriptEnd end = ScriptEnd::none;
+    int rules = kScriptRules;  // what it runs with: of the program in which the game was begun
     scripting::ScriptState state{};
     std::vector<std::int64_t> values{};  // by Mod::variables
     std::vector<ShownNumber> shown{};    // by empire and name, each once
