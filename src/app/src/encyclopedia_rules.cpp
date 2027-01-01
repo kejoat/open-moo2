@@ -188,12 +188,12 @@ RulePage gravity_lines(const RulesBook& book) {
         w.fact(label, label, "%1", "%1", {value});
     }
     w.say(
-         "The table shows how much less farmers, workers and scientists make than their <rule:jobs|basis>. Natives and "
-         "androids do "
-         "not mind gravity, and it changes neither how many people a planet holds nor how fast they multiply.",
+         "The table shows how much less farmers, workers and scientists make than their <rule:jobs|basis>. "
+         "Natives{?a and androids} do not mind gravity, and it changes neither how many people a planet holds nor how "
+         "fast they multiply.",
          "Die Tabelle zeigt, wie viel weniger als ihre <rule:jobs|Grundleistung> Farmer, Arbeiter und Wissenschaftler "
-         "leisten. "
-         "Eingeborenen und Androiden macht die Schwerkraft nichts aus, und sie ändert weder, wie viele Leute auf "
+         "leisten. Eingeborenen{?a und Androiden} macht die Schwerkraft nichts aus, und sie ändert weder, wie viele "
+         "Leute auf "
          "einen Planeten passen, noch wie schnell sie sich vermehren.")
         .say("{131}: nobody in the colony suffers any more.", "{131}: Niemand in der Kolonie leidet mehr darunter.");
     return std::move(std::move(w).finish().front().pages.front());

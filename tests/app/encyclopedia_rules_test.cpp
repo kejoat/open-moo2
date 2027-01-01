@@ -972,7 +972,9 @@ TEST_CASE("rule pages: what was missing or wrong in play (#2909)", "[app][book]"
             }
         }
         hides.hidden.insert({6, 7, 8, 59});
-        for (const auto& [id, page] : hides.pages()) {
+        auto all = hides.pages();
+        all["gravity"] = app::gravity_lines(hides.book());  // a page of the planets, not in the list of rule pages
+        for (const auto& [id, page] : all) {
             INFO(id << ": " << whole(page));
             for (const std::string word : {"ndroid", "orpedo", "M13M", "M14M", "M5M", "?a", "?t"}) {
                 CHECK(whole(page).find(word) == std::string::npos);
@@ -981,6 +983,10 @@ TEST_CASE("rule pages: what was missing or wrong in play (#2909)", "[app][book]"
         hides.hidden.erase(7);
         has(hides.pages(), "morale",
             language == Language::german ? "Eingeborene und Androiden" : "natives and androids");
+        CHECK(app::gravity_lines(hides.book())
+                  .text.find(language == Language::german
+                                 ? "Eingeborenen und Androiden macht die Schwerkraft nichts aus"
+                                 : "Natives and androids do not mind gravity") != std::string::npos);
     }
     has(en, "missiles", "Missiles and torpedoes need no aim");
     has(de, "missiles", "Raketen und Torpedos brauchen kein Zielen");
