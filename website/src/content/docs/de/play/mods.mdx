@@ -8,7 +8,7 @@ sidebar:
 import PageNotes from '../../../../components/PageNotes.astro';
 
 Ein Mod ist eine Datei von einem anderen Spieler, die das Spiel ändert: heute **Zahlen der Regeln**, etwa was ein Gebäude kostet oder wie oft der Rat
-tagt, **Namen** von Gebäuden, Technologien, Schiffen und Völkern und **Musik und Töne**. Mods gehören zum Remake. Classic ist das Original und hat keine.
+tagt, **Namen** von Gebäuden, Technologien, Schiffen und Völkern, **Musik und Töne** und ein kleines **Skript**. Mods gehören zum Remake. Classic ist das Original und hat keine.
 
 ## Einlegen und einschalten
 
@@ -33,7 +33,8 @@ Die Zahlen eines Mods zählen ab dem nächsten neuen Spiel. Das Spiel, das du ge
 
 - Die Zeichen rechts sagen, was in einem Mod steckt: Regeln, Namen, Töne, Bilder, Skript. Bilder zählen noch nicht; ein Mod mit welchen
   funktioniert, aber ohne sie.
-- **Ein Skript** ist ein kleines Programm vom Autor des Mods. Es handelt zwischen den Spielzügen: Es kann dir zum Beispiel Geld geben oder etwas mitteilen. Es gilt ab dem nächsten neuen Spiel, in einem Spiel mit einer Person.
+- **Ein Skript** ist ein kleines Programm vom Autor des Mods. Es handelt zwischen den Spielzügen: Es kann dir Geld oder eine
+  Technologie geben, ändern, wie zwei Reiche zueinander stehen, oder dir etwas mitteilen. [Was du über Skripte wissen solltest](#skripte).
 - **Namen** eines Mods stehen in den Fenstern, in den Nachrichten und auf den Hilfeseiten. Der neue Name eines Volkes ersetzt auf den Hilfeseiten auch die Mehrzahl. Im Lexikon kannst du danach suchen.
   Ein langer Volksname bekommt auf dem Knopf schmalere Buchstaben und am Ende `...`, wenn der Platz immer noch nicht reicht. Kleingeschriebene Namen im Satz bleiben unverändert.
   Kolonie-, Außenposten- und Transportschiffe tragen die Namen des Mods, solange sie noch gebaut werden. Fertige Schiffe behalten ihren Namen, und was du selbst getippt hast, bleibt erhalten.
@@ -53,9 +54,18 @@ Ein Mod kann einen anderen brauchen oder sich mit ihm nicht vertragen. Dann zäh
 nicht, fällt der weg, der das von sich sagt; sagen es beide, bleibt der obere. Auch ein neues Spiel sagt es
 dir, bevor es beginnt.
 
+## Skripte
+
+- Das Fenster fragt dich, **bevor es** einen Mod mit Skript **einschaltet**, und wieder, wenn sich ihr Skript, einer ihrer Texte
+  oder ihre Einstellungen geändert haben.
+- Ein Skript zählt ab dem nächsten neuen Spiel, und nur in einer Partie mit einer Person.
+- Beim **ersten Fehler** endet das Skript für diese Partie, und du liest einen Satz dazu. Der Rest des Mods bleibt.
+- Der Spielstand enthält das Skript, die Partie geht also ohne die Datei weiter. Ältere Versionen von OpenMOO2 können einen
+  solchen Spielstand nicht öffnen.
+
 ## Dein Spiel braucht die Datei nicht
 
-Der Spielstand enthält die geänderten Zahlen selbst. Du kannst einen Mod löschen, ändern oder eine neuere Version nehmen: Ein begonnenes Spiel geht
+Der Spielstand enthält die geänderten Zahlen und das Skript selbst. Du kannst einen Mod löschen, ändern oder eine neuere Version nehmen: Ein begonnenes Spiel geht
 weiter wie bisher, auch auf dem Computer eines Freundes, der den Mod nicht hat. Nur Classic lehnt so ein Spiel ab, denn es kennt keine Mods. In der Ladeliste steht bei so einem Spiel hinter dem Datum das Wort
 „Mods“.
 
