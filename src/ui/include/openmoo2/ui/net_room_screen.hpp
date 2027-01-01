@@ -90,6 +90,10 @@ public:
     using Act = std::function<Transition(NetRoomAction action, std::optional<std::uint16_t> empire)>;
     NetRoomScreen(std::shared_ptr<const NetRoomArt> art, Look look, Act act);
 
+    // The room that the code of a free seat has beside three buttons: for the widest one there can be, so that none is
+    // ever shortened (somebody reads it out).
+    static constexpr std::int32_t kCodeRoom = 124;
+
     // Pictures for other seats, asked for when somebody chooses a banner the room does not have yet; null = it stays
     // without.
     using ArtFor = std::function<std::shared_ptr<const NetRoomArt>(const std::vector<NetRoomView::Seat>& seats)>;

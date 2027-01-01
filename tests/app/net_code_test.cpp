@@ -119,23 +119,22 @@ TEST_CASE("network codes: a wrong code opens nothing, is counted, and the right 
     CHECK(said.find(code) == std::string::npos);
     CHECK(said.find(o.session->save->players[0].leader) == std::string::npos);
     CHECK(said.find(app::own_hello(app::list_of_program(*o.session, true)).version) == std::string::npos);
-    // He types it again in the same program.
-    Opened::line_of(guest).begin_anew(typed(code));
-    dynamic_cast<app::JoinedGame&>(*guest.session->net_game).try_again();
-    o.rounds(60);
-    CHECK(Opened::line_of(guest).here());
+    // The right one: he is in. (That he corrects it on the page is tried in net_join_test.cpp.)
+    ends(o, guest);
+    Program& in = o.joins(typed(code));
+    CHECK(Opened::line_of(in).here());
     CHECK(o.who(1) == Who::here);
     CHECK(o.game().waiting_room().seats.at(1).wrong_codes == 0);
     CHECK(said.find(code) == std::string::npos);
-    CHECK(said.find(test::raw_of(Opened::line_of(guest).secret())) == std::string::npos);
+    CHECK(said.find(test::raw_of(Opened::line_of(in).secret())) == std::string::npos);
     o.line->listener() = {};
     // And a game is played.
     o.press(Action::begin);
     o.host_sits_down();
     o.ends(o.host);
-    o.until("the guest's map", [&] { return guest.shown() == "galaxy-map"; });
+    o.until("the guest's map", [&] { return in.shown() == "galaxy-map"; });
     const auto date = save::full_stardate(*o.session->save);
-    o.ends(guest);
+    o.ends(in);
     o.until("the turn", [&] { return save::full_stardate(*o.session->save) != date; });
 }
 
@@ -291,7 +290,7 @@ TEST_CASE("network codes: NEW CODE works in every state of a seat in which nobod
         ends(o, late);
         Program& fresh = o.joins(typed(code_of(o, 1)));
         CHECK(Opened::line_of(fresh).here());
-        CHECK(o.who(1) == Who::back);
+        CHECK(o.who(1) == Who::here);  // nobody sat at the game for the seat at that moment
         CHECK(Opened::line_of(fresh).played().empty());
     }
 }

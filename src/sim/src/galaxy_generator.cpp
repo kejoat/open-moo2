@@ -580,11 +580,17 @@ std::pair<int, int> step_toward(int x1, int y1, int x2, int y2, int step) {
     return {dx, s16(c_div(static_cast<std::int64_t>(dx) * dy_t, dx_t))};
 }
 
+// The seed as the log names it.
+std::string seed_told(const GalaxySettings& settings) {
+    return settings.draws != nullptr ? "none" : std::to_string(settings.seed);
+}
+
 // One generator run. Stars and planets are kept as byte records in the save's layout.
 class Generator {
 public:
     Generator(const GalaxyRules& rules, const GalaxyInputs& in, const GalaxySettings& cfg)
         : R(rules), in_(in), cfg_(cfg), lay_(layout_for_slots(cfg.players)), rng_(cfg.seed) {
+        rng_.set_draws(cfg.draws);
         dims_ = galaxy_dimensions(rules, cfg.size, cfg.options, cfg.shape_as_high);
         star_total_ = dims_.stars;
         cols_ = dims_.cols;
@@ -681,7 +687,7 @@ public:
         rng_after_ = rng_.seed();
         rng_.set_seed(cfg_.seed);
         OPENMOO2_LOG_TRACE("sim", "galaxy built: seed {}, {} stars, {} bodies, {} colonies, {} wormholes, {} draws",
-                           cfg_.seed, star_total_, bodies_used_, colonies_.size(), wormhole_count_, rng_.calls());
+                           seed_told(cfg_), star_total_, bodies_used_, colonies_.size(), wormhole_count_, rng_.calls());
         return result();
     }
 
@@ -3848,18 +3854,17 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
     try {
         OPENMOO2_LOG_INFO(
             "sim", "galaxy generator: seed {}, size {}, age {}, {} players, difficulty {}, start tech {}, options {}",
-            settings.seed, static_cast<int>(settings.size), static_cast<int>(settings.age), players,
+            seed_told(settings), static_cast<int>(settings.size), static_cast<int>(settings.age), players,
             static_cast<int>(settings.difficulty), static_cast<int>(settings.tech),
             settings.options.any() ? "changed" : "original");
         return Generator(rules, inputs, settings).run();
     } catch (const NoPlaceError& e) {
-        OPENMOO2_LOG_INFO("sim", "galaxy generator: seed {}: {} homes found no place on {} maps", settings.seed,
+        OPENMOO2_LOG_INFO("sim", "galaxy generator: seed {}: {} homes found no place on {} maps", seed_told(settings),
                           players, kMostTries);
         return Unexpected{std::string{e.what()}};
     } catch (const std::exception& e) {
-        OPENMOO2_LOG_TRACE("sim", "galaxy generator failed (seed {}): {}", settings.seed, e.what());
-        return Unexpected{std::string("galaxy generator failed (seed ") + std::to_string(settings.seed) +
-                          "): " + e.what()};
+        OPENMOO2_LOG_TRACE("sim", "galaxy generator failed (seed {}): {}", seed_told(settings), e.what());
+        return Unexpected{std::string("galaxy generator failed (seed ") + seed_told(settings) + "): " + e.what()};
     }
 }
 

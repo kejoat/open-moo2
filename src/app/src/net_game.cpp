@@ -669,8 +669,8 @@ void JoinedGame::frame() {
         return;
     }
     gone_ = gone_.value_or(now);
-    if (!secret_of_before_ && guest_->secret() != SeatKey{}) {
-        // The code has done its work, also when his program was turned away for its mods: the seat is his.
+    if (!guest_->joining() && !secret_of_before_ && guest_->secret() != SeatKey{}) {
+        // His program was turned away, such as for its mods, but the code has done its work: the seat is his.
         keep_seat(now);
     }
     if (guest_->ended() == net::Ended::no_seat && other_secret()) {

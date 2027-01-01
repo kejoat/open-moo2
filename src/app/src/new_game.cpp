@@ -16,6 +16,7 @@
 #include "game_inputs.hpp"
 #include "home_star.hpp"
 #include "mod_scripts.hpp"
+#include "new_game_draws.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
@@ -682,12 +683,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         settings.players = static_cast<std::uint8_t>(options.empires);
         settings.random_players = false;
     }
-    const std::uint32_t seed = options.seed.value_or(clock_seed());
+    // A game for people at several computers has no seed: every draw gets a number of its own (#2595).
+    const std::shared_ptr<sim::DrawSource> draws = draws_of_new_game(options, session);
+    std::uint32_t seed = draws ? 0U : options.seed.value_or(clock_seed());
+    const std::string seed_told = draws ? "none, every draw has its own number" : std::format("{:#x}", seed);
     // A random number of empires (Remake, #705): drawn here and told nowhere. From here on the game is like any other.
     const bool secret = settings.random_players && session.program_is_remake();
     if (secret) {
         const auto least = static_cast<std::uint8_t>(std::max<std::size_t>(sim::kMinPlayers, humans.size()));
-        settings.players = sim::draw_players(seed, least, settings.players);
+        settings.players = sim::draw_players(draws ? draws->next() : seed, least, settings.players);
         OPENMOO2_LOG_DEBUG(
             "app", "new game: the player shall not know it: {} empires were drawn; this detailed log names them",
             settings.players);
@@ -743,10 +747,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
                          .banner = static_cast<std::uint8_t>(human.banner % sim::banner_count(settings.players)),
                          .picks = human.custom_picks});
     }
-    const sim::NewGameStart start = sim::new_game_start(rules->new_game, settings, seats, seed, data->picks);
-    OPENMOO2_LOG_INFO("app", "new game: difficulty {}, galaxy size {} age {}, {} players, {} humans, seed {:#x}",
+    const sim::NewGameStart start =
+        sim::new_game_start(rules->new_game, settings, seats, seed, data->picks, draws.get());
+    OPENMOO2_LOG_INFO("app", "new game: difficulty {}, galaxy size {} age {}, {} players, {} humans, seed {}",
                       static_cast<int>(settings.difficulty), static_cast<int>(settings.galaxy_size),
-                      static_cast<int>(settings.galaxy_age), players_told, humans.size(), seed);
+                      static_cast<int>(settings.galaxy_age), players_told, humans.size(), seed_told);
     std::vector<std::uint8_t> races;
     for (const sim::PlayerSetup& p : start.players) {
         races.push_back(p.race);
@@ -763,6 +768,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     sim::GalaxySettings gs = sim::new_game_galaxy_settings(settings, start, rules->leaders, seed, kinds);
     gs.secret_players = untold;
     gs.options = rules->galaxy_options;
+    gs.draws = draws.get();
     gs.limit_as_before = gs.limit_as_before || session.program_is_classic();
     auto galaxy = sim::generate_galaxy(rules->galaxy, *inputs, gs);
     if (!galaxy && galaxy.error() == sim::kNoPlaceForHomes) {
@@ -789,14 +795,21 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     // The game state of the new game (issue #182): the same records as a loaded save, so the TURN button ends turns on
     // it and --save-to writes it.
+    if (draws) {
+        seed = draws->next();  // where the first turn starts: nothing of the set-up leads there
+    }
     auto state = state_input(session, *data, settings, seed, start, *galaxy, *inputs, humans, *rules);
     if (!state) {
         return Unexpected<std::string>{std::format("new game: {}", state.error())};
     }
+    state->draws = draws.get();
     std::uint32_t setup_end = 0;
     auto built = save::build_new_game_save(*state, "new game", &setup_end);
     if (!built) {
         return Unexpected<std::string>{built.error().message};
+    }
+    if (draws && draws->failed()) {
+        return Unexpected<std::string>{"new game: the operating system gave no random numbers"};
     }
     if (session.options.auto_select_colony) {
         for (std::size_t p = 0; p < humans.size(); ++p) {
@@ -911,7 +924,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         home_names.push_back(r < data->home_star_names.size() ? data->home_star_names[r] : std::string{});
     }
     sim::GalaxyView view = sim::new_game_galaxy_view(*galaxy, inputs->star_names, home_names, seats.front().banner);
-    OPENMOO2_LOG_INFO("app", "new game: seed {:#x}, {} stars, {} nebulae, galaxy {}x{}, {} draws", seed,
+    OPENMOO2_LOG_INFO("app", "new game: seed {}, {} stars, {} nebulae, galaxy {}x{}, {} draws", seed_told,
                       view.stars.size(), view.nebulae.size(), view.width, view.height, galaxy->draws);
     std::string home_name;
     std::size_t own_star = 0;

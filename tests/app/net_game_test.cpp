@@ -33,7 +33,7 @@ namespace {
 
 // Loses, doubles and mixes packets, shortens some and cuts the line now and then.
 constexpr bad_line::Weather kStorm{
-    .lost = 700, .twice = 700, .shortened = 6, .cut = 6, .least = 5, .most = 60, .largest = 1200};
+    .lost = 700, .twice = 700, .shortened = 6, .cut = 40, .least = 5, .most = 60, .largest = 1200};
 
 // The game of `same_game` over this line.
 void same_game_over(const std::string& folder, std::size_t humans, const std::set<std::uint16_t>& elsewhere, int turns,

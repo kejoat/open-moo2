@@ -31,6 +31,21 @@ struct Draw {
     friend bool operator==(const Draw&, const Draw&) = default;
 };
 
+// A number of its own for every draw (Rng::set_draws): then no draw follows from another one. Only the making of a game
+// for people at several computers takes them (#2595); everything else goes on from one state, as the original does.
+// `sim` has no random source itself: the numbers come from the caller, who keeps the object alive.
+class DrawSource {
+public:
+    DrawSource() = default;
+    DrawSource(const DrawSource&) = delete;
+    DrawSource& operator=(const DrawSource&) = delete;
+    virtual ~DrawSource() = default;
+    // Any 32 bits, each as likely.
+    [[nodiscard]] virtual std::uint32_t next() noexcept = 0;
+    // It had to give others: nobody may play what was made with it.
+    [[nodiscard]] virtual bool failed() const noexcept { return false; }
+};
+
 // The original's random generator; one state per game.
 class Rng {
 public:
@@ -55,12 +70,15 @@ public:
     // parity run must never reach it. Otherwise rejection sampling on
     // the whole 32-bit state: steps again while the state is in the biased tail >= (0xFFFFFFFF / n) * n, then the
     // result is state / (0xFFFFFFFF / n) + 1. A division (high bits decide), not a modulo: the weak low bits of the
-    // LCG never show.
+    // LCG never show. With a source of draws the state is a new one first; a rejected one still goes on by steps.
     constexpr std::uint32_t rnd(std::uint32_t n) noexcept {
         if (n == 0U) {
             return 1U;
         }
         ++calls_;
+        if (draws_ != nullptr) {
+            state_ = draws_->next();
+        }
         const std::uint32_t q = 0xFFFFFFFFU / n;
         const std::uint32_t limit = wrap_mul(q, n);  // q * n <= 0xFFFFFFFF, never wraps
         for (;;) {
@@ -90,6 +108,10 @@ public:
     // share the pointer, so a turn loop that lends it to a port state still gets one log.
     constexpr void set_log(std::vector<Draw>* log) noexcept { log_ = log; }
 
+    // Takes the state of every following draw from `draws` (nullptr = one stream, as the original). Copies of the
+    // generator share it, as with the log.
+    constexpr void set_draws(DrawSource* draws) noexcept { draws_ = draws; }
+
     // Galaxy seed of a new game (docs/re/rng.md): the original stores the then-current state as the galaxy seed and
     // reseeds with it, so the galaxy can be rebuilt from this one number. Returns the stored seed.
     constexpr std::uint32_t begin_galaxy() noexcept {
@@ -105,6 +127,7 @@ private:
     std::uint64_t calls_ = 0;
     std::uint64_t steps_ = 0;
     std::vector<Draw>* log_ = nullptr;
+    DrawSource* draws_ = nullptr;
 };
 
 }  // namespace openmoo2::sim
