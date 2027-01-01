@@ -13,6 +13,7 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
+#include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
@@ -382,9 +383,13 @@ std::optional<ModQuestionText> mod_question_text(const Session& session) {
     for (const std::string& key : q.answers) {
         out.answers.push_back(one_line(*script->mod, key, session.language, units, kLongestAnswer));
     }
-    if (q.answers.size() > 1) {  // the program's own words: closing binds as an answer does
-        out.closing = de ? std::format("(Schließt du dieses Fenster, zählt Antwort {}.)", q.closed + 1)
-                         : std::format("(If you close this box, answer {} counts.)", q.closed + 1);
+    // The program's own words, also with one answer: closing binds as an answer does, whatever the mod says about it.
+    out.closing = de ? std::format("(Schließt du dieses Fenster, zählt Antwort {}.)", q.closed + 1)
+                     : std::format("(If you close this box, answer {} counts.)", q.closed + 1);
+    const std::string key = key_of_action("mod_pages", session.keys, session.language, KeyForm::brief);
+    if (session.comforts.screen_keys && !key.empty()) {
+        out.way_out = de ? std::format("(Dieses Skript beenden: {} auf der Karte.)", key)
+                         : std::format("(To end this script: {} on the map.)", key);
     }
     return out;
 }
@@ -400,10 +405,12 @@ ui::Transition mod_question_box(Session& session) {
                                    .order = sim::AnswerMod{.script = static_cast<std::uint8_t>(script),
                                                            .answer = static_cast<std::uint8_t>(option),
                                                            .turn = static_cast<std::uint32_t>(turn)}};
-        const bool there = session.mod_scripts && script < session.mod_scripts->size() &&
-                           session.mod_scripts->at(script).open_question() != nullptr;
+        const mods::AskedQuestion* const open = session.mod_scripts && script < session.mod_scripts->size()
+                                                    ? session.mod_scripts->at(script).open_question()
+                                                    : nullptr;
+        const bool there = open != nullptr && open->turn == turn;
         if (!issue_command(session, command).ok() && there) {
-            // Nothing may ask for ever. The log has the reason.
+            // Nothing may ask for ever, but another question than that of this box stays. The log has the reason.
             note_answer(session, script, session.mod_scripts->at(script).asked->closed);
         }
         return ui::Transition::pop();
@@ -425,6 +432,15 @@ ui::Transition mod_question_box(Session& session) {
     for (const std::string& text : asks->answers) {
         options.push_back({.text = words(text)});
     }
+    std::string note = words(asks->closing);
+    if (const std::string way_out = words(asks->way_out); !way_out.empty()) {
+        render::TextStyle style;
+        style.font = ui::kNoticeFont;
+        style.outline_style = 0;
+        if (render::text_width(**fonts, style, way_out) <= ui::kNoticeTextWidth) {  // one line or nothing
+            note += "\n" + way_out;
+        }
+    }
     constexpr std::int32_t kAir = 7;  // the title is as far from the question as the other parts from each other
     return ui::Transition::push(std::make_unique<ui::ChoiceBoxScreen>(
         art ? *art : ui::plain_notice_box_art(), *fonts,
@@ -432,11 +448,12 @@ ui::Transition mod_question_box(Session& session) {
                                    .text = words(asks->text),
                                    .back = words(de ? "Zurück" : "Back"),
                                    .next = words(de ? "Weiter" : "Next"),
-                                   .note = words(asks->closing),
+                                   .note = std::move(note),
                                    .air = kAir},
-        std::move(options), ui::ChoiceBoxScreen::Hooks{.choose = answer, .leave = [answer, closed = asks->closed] {
-                                                           return answer(closed);
-                                                       }}));
+        std::move(options),
+        ui::ChoiceBoxScreen::Hooks{.choose = answer,
+                                   .leave = [answer, closed = asks->closed] { return answer(closed); },
+                                   .leave_answers = true}));
 }
 
 // ---- save and load ----

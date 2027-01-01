@@ -130,6 +130,42 @@ TEST_CASE("choice box: text and options on as few pages as they need", "[ui][box
     }
 }
 
+// Where closing the box is an answer (#2845), it rests as the answers do: half a second, on every page anew.
+TEST_CASE("choice box: closing that answers needs a rest before it", "[ui][box][mods]") {
+    for (const bool answers : {false, true}) {
+        INFO("closing is an answer: " << answers);
+        int left = 0;
+        ui::ChoiceBoxScreen box(nullptr, std::make_shared<render::FontSet>(test_fonts()),
+                                {.title = "T", .text = words(500), .back = "B", .next = "N"}, kThree,
+                                {.leave =
+                                     [&left] {
+                                         ++left;
+                                         return ui::Transition::stay();
+                                     },
+                                 .leave_answers = answers});
+        REQUIRE(box.pages().size() > 1);
+        ui::InputEvent escape, wheel;
+        escape.type = ui::InputEvent::Type::key_down;
+        escape.key = ui::Key::escape;
+        wheel.type = ui::InputEvent::Type::mouse_wheel;
+        wheel.wheel = -1;
+        for (int page = 1; page <= 2; ++page) {
+            for (int n = 0; n < ui::ChoiceBoxScreen::kLongRestTicks; ++n) {
+                (void)box.handle(escape);
+                (void)box.tick();
+            }
+            CHECK(left == (answers ? 0 : page * ui::ChoiceBoxScreen::kLongRestTicks));
+            (void)box.handle(wheel);
+        }
+        left = 0;
+        for (int n = 0; n < ui::ChoiceBoxScreen::kLongRestTicks; ++n) {
+            (void)box.tick();
+        }
+        (void)box.handle(escape);
+        CHECK(left == 1);
+    }
+}
+
 // What is to say about the options (#2845): below them on a single page, and never on a later page than the first.
 TEST_CASE("choice box: a note about the options stands below them, or on the first page", "[ui][box][mods]") {
     const auto box = [](int count, const std::string& note, std::int32_t air = 0) {
@@ -142,6 +178,8 @@ TEST_CASE("choice box: a note about the options stands below them, or on the fir
     const ui::ChoicePage& page = one.pages().front();
     CHECK(page.back().text == "NOTE");
     CHECK(page.back().option == -1);
+    CHECK(page.back().note);
+    CHECK(std::ranges::count_if(page, &ui::ChoiceLine::note) == 1);
     CHECK(page[page.size() - 2].text.empty());
     CHECK(page[page.size() - 3].option == 2);
     CHECK(box(10, "").pages().front().size() + 2 == page.size());
@@ -155,7 +193,14 @@ TEST_CASE("choice box: a note about the options stands below them, or on the fir
         const auto shown = box(count, "NOTE");
         const auto& pages = shown.pages();
         several = several || pages.size() > 1;
-        CHECK((pages.size() == 1 ? pages.front().back() : pages.front().front()).text == "NOTE");
+        const ui::ChoiceLine& line = pages.size() == 1 ? pages.front().back() : pages.front().front();
+        CHECK(line.text == "NOTE");
+        CHECK(line.note);
+        std::ptrdiff_t notes = 0;
+        for (const ui::ChoicePage& p : pages) {
+            notes += std::ranges::count_if(p, &ui::ChoiceLine::note);
+        }
+        CHECK(notes == 1);
         for (const ui::ChoicePage& p : pages) {
             CHECK(p.size() <= ui::kTitledBoxLines);
         }
