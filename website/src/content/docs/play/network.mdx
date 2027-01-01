@@ -39,7 +39,8 @@ The room shows the address of this computer in the home network. **CHANGE** besi
 - **Another address,** when the computer has more than one, such as by cable and by radio. Take the one of the network in
   which the others are.
 - **People of other homes, too.** This is off in every new game. Only people in your home network can join then; anybody else
-  is turned away. With it on, every computer on the internet can knock, but nobody gets in without a code.
+  is turned away. With it on, every computer on the internet can knock, but nobody gets in without a code. If you switch it
+  off again, whoever has a seat stays until the line ends.
 
 For people in other homes the game has to be reachable from outside. There are two ways:
 
@@ -48,12 +49,16 @@ For people in other homes the game has to be reachable from outside. There are t
   because several homes share one address there.
 - **A private network over the internet** (VPN), which connects your computers as if they were in one home. The address is the
   one this network has given your computer. Addresses that begin with 100.64 to 100.127 are offered only when people of other
-  homes are let in.
+  homes are let in. Is it another private address (10, 172.16 to 172.31 or 192.168), then everybody in that network counts as
+  one of your home and can knock, also with the switch off. Networks with other numbers are not offered.
 
 Before your program calls an address outside of your home network, it asks you each time.
 
-**When the computer gets another address,** the room says so. Read the new one out to the others. Whoever had a seat needs a new
-code then.
+**When the computer gets another address** in the same network, the room says so. Read the new one out to the others. Whoever had
+a seat needs a new code then. If the address is gone and the computer is only in other networks now, nobody can join until you choose
+one with **CHANGE**, or until the old one is back.
+
+**When you leave the game** for the main menu, or when it is over, the network game ends, too. Open it again with NETWORK, LOAD.
 
 ## Playing
 
@@ -96,7 +101,9 @@ code then.
 | What you read | What helps |
 | --- | --- |
 | Nobody answers at this address | Is the room open at the other computer? Is the address the one that stands there now? Did Windows ask there, and was it allowed? Are both in the same network (not one in the guest network of the router)? From another home: is that switched on in the room? |
-| This computer is in no network now | connect it by cable or radio; the room shows the address by itself after a few seconds |
+| This computer is in no network now | connect it by cable or radio, then choose its address with CHANGE |
+| Nobody can join now | the address is gone or cannot be used yet: wait a few seconds, or choose another one with CHANGE |
+| Windows allows private networks, and still nobody gets in | your home network may be a public one for Windows: Settings, Network & internet, your network, *Private network* |
 | The code is not right, or the line broke | type it again, letter by letter. The letters I and O do not occur |
 | Too many tries | wait ten minutes |
 | You have different versions, rules or mods | both are named; update the older program, or switch the mods alike |
