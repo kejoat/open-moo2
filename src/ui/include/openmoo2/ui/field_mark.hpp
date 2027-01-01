@@ -36,7 +36,7 @@ struct LitPart {
     double strong = 1;                 // times the light: more for a small thing on black ground (a star)
     bool only = false;                 // the other way round: the picture alone lights up (a planet before the sky)
     std::optional<MarkLight> light{};  // another light than the window's: grey metal in a green window
-    bool plate = false;                // the area is a painted plate, lit alike up to its edges
+    bool plate = false;  // a painted plate: lit evenly, or with 'only' the mask gives each dot's strength (1..3)
 };
 
 // A group of places of a window (the map: GAME, the stars, the numbers, the bar, TURN). Tab goes from one to the next,

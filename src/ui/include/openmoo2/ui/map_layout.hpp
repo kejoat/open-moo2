@@ -53,6 +53,11 @@ struct MapLayout {
     struct BarShape {
         render::Rect area{};
         std::shared_ptr<const render::Sprite> plate{};
+
+        // The moving face inside this outline, from the two pictures in canvas coordinates. Some presses move
+        // only the letters on a recessed plate. Zero means dark, 1..3 the steps of the soft edge.
+        [[nodiscard]] BarShape moving_face(const render::Framebuffer8& frame, const render::Sprite& pressed,
+                                           render::Point at, bool letters = false) const;
     };
     [[nodiscard]] BarShape bar_shape(std::size_t k) const;
     // For canvas row `y` the original's column every canvas column shows, -1 = nothing (the map window). The rows of a
