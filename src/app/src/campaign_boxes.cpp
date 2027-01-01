@@ -345,6 +345,22 @@ std::string goals_text(const Session& session, const CampaignGame& game, const W
     return out;
 }
 
+// Behind the briefing when the goals stand beside the map: what they do not say there, and where all of it is.
+std::string beside_text(const Session& session, const CampaignGame& game, const Words& words) {
+    std::string out;
+    const std::vector<GoalSection> sections = goal_sections(session, game, words);
+    for (const GoalSection::Line& line : sections.back().lines) {  // the defeats come last
+        out += "\n- " + line.text;
+    }
+    out = "\n\n" + sections.back().head + out + "\n\n" +
+          campaign_words(session, "Your goals stand beside the map.", "Deine Ziele stehen neben der Karte.") + " ";
+    return out +
+           (goals_key_free(session.keys)
+                ? campaign_words(session, "GOALS or the key O shows you all of it again.",
+                                 "ZIELE oder die Taste O zeigt dir alles noch einmal.")
+                : campaign_words(session, "GOALS shows you all of it again.", "ZIELE zeigt dir alles noch einmal."));
+}
+
 // The counters the author lets the player see (#2927), each with its name and number, some with a bar.
 std::vector<ui::ModPagePart> counter_parts(const CampaignGame& game, const Words& words) {
     std::vector<ui::ModPagePart> out;
@@ -953,8 +969,12 @@ std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGa
         box.text += (box.text.empty() || left.empty() ? "" : "\n\n") + left;
         out.push_back(std::move(box));
     }
-    std::ranges::move(briefing_pages(game, words), std::back_inserter(out));
-    if (!guide_speaks(game)) {  // a guide says itself what is to be done
+    std::vector<CampaignBox> pages = briefing_pages(game, words);
+    const bool beside = !pages.empty() && session.goals_in_view && session.goals_in_view();
+    std::ranges::move(pages, std::back_inserter(out));
+    if (beside) {  // the goals are in sight: the last page says the rest, and there is one box less
+        out.back().text += beside_text(session, game, words);
+    } else if (!guide_speaks(game)) {  // a guide says itself what is to be done
         std::string goals = goals_text(session, game, words);
         if (goals_key_free(session.keys)) {
             goals += "\n\n" + std::string{campaign_words(session, "The key O on the map shows this again.",

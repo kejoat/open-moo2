@@ -34,7 +34,12 @@ void switch_panel(Session& session, const mods::Mod& mod, std::size_t screen, bo
 // Joins the panels (ui::ModPanels) with the game and the open screens.
 class PanelsBeside {
 public:
-    PanelsBeside(Session& session, ui::ScreenStack& stack) : session_(session), stack_(stack) {}
+    PanelsBeside(Session& session, ui::ScreenStack& stack);
+    ~PanelsBeside();
+    PanelsBeside(const PanelsBeside&) = delete;
+    PanelsBeside& operator=(const PanelsBeside&) = delete;
+    PanelsBeside(PanelsBeside&&) = delete;
+    PanelsBeside& operator=(PanelsBeside&&) = delete;
 
     // Before every event and every picture: which screen is there, whether something lies over it. `stage`: the whole
     // picture of the window, `factor`: its dots per dot of a box. Costs nothing in a game without a mod's script.
@@ -86,6 +91,8 @@ private:
     Session& session_;
     ui::ScreenStack& stack_;
     ui::ModPanels panels_{};
+    render::Size stage_{};  // of the last look()
+    std::int32_t factor_ = 1;
     const ui::Assets* art_of_ = nullptr;
     std::optional<For> filled_for_{};
     // Keep what `filled_for_` names alive, so that no other game comes to lie at the same address.

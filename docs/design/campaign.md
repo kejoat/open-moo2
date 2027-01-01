@@ -1236,7 +1236,10 @@ so nothing of it is seen at 4:3. The small arrow or Shift + X folds it away. Not
 
 **The window of the goals** (key O) is the metal window of a mod's page with a head of its own and CLOSE in the middle: counters, goals under their headings with how they stand, what loses the map, then the briefing.
 It scrolls, so twelve goals fit at 640 x 480. What is reached stands in green, what is missed or no longer possible in grey. However it closes, the question whether one plays on comes behind it as before. Without the pictures of that
-window the plain boxes come (`goal_boxes`). The briefing at the start of a map keeps its boxes.
+window the plain boxes come (`goal_boxes`).
+
+**At the start of a map** the briefing keeps its boxes. The last one, with the goals, stays away where the strip shows them (`Session::goals_in_view`, asked when the briefing opens): the last page of the briefing then says what loses the map, that the
+goals stand beside it and how all of it is shown again. In a narrow window, with the strip folded away or switched off, and for a map without a page the box comes as before.
 
 **After loading** a game that is not at the start of a map: one box with three lines (`recap_box`), before everything else that waits on the map.
 
