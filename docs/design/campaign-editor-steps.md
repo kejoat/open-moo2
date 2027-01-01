@@ -334,6 +334,8 @@ on every map, also on one made by hand.
 - **Keys:** the arrows walk through the list, Enter goes on to the sentences, Left and Right take the next value, digits write a number, Delete takes out; on the time line Left and Right go from mark to mark, with Shift they move the event. Page Up and
   Page Down change the tabs, F1 lists the keys of this page, F5 plays, F8 goes to the next point.
 - **Not in it:** conditions on the ways between stations (they need the chart), the briefing with several pages, scenes (E8; one that is in the file can be shown by an event), and designs of ships of one's own (nine ready-made kinds are offered).
+- **A count the player sees** (#2927): the fields of a count (its name for the player, its largest number, the bar) stand in the sentence of every condition and effect that names it, and are written into `variables`, not into the map (`Slot::of_count`).
+  A bar brings its largest number along; without a name there is no bar; the name goes with the count.
 
 ### 3.15 What the first half of step E7 has built (#2491)
 

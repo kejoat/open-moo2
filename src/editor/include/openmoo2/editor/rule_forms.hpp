@@ -63,6 +63,7 @@ struct Slot {
     bool numbered = false;          // the values of `words` stand in the file as whole numbers
     std::optional<About> only{};    // SlotKind::empire: the game takes no other side here
     bool raiders = false;           // SlotKind::empire: the invaders and the monsters can stand here, too (#2928)
+    bool of_count = false;          // it belongs to the count the part names and stands there, for every map (#2927)
 };
 
 // The groups in which the parts are offered.

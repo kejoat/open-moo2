@@ -36,6 +36,11 @@ struct ModPagePart {
     std::vector<std::vector<Cell>> rows{};
     std::optional<std::int64_t> value{};  // of a bar; empty = not known: a dash and no bar
     std::int64_t most = 1;                // fills the bar
+    // Of the goals of a campaign (#2927).
+    std::string state{};  // of a text: how it stands, behind it in the green of values, on a line of its own if need be
+    bool pale = false;    // that one in the grey of labels: nothing good
+    bool plain = false;   // of a bar: only its number
+    bool follows = false;  // no empty line before it
 };
 struct ModPage {
     std::string whose{};  // "Mod "The Loan"", the program's words
@@ -71,6 +76,7 @@ struct ModPageRow {
         std::string text{};
         bool right = false;
         bool value = false;      // in the green of values, else in the grey of what is read
+        bool pale = false;       // in the grey of labels
         std::string whole{};     // all of a text that was cut: the hint at the pointer; empty = it is whole
         std::int32_t width = 0;  // of what stands there, for that hint
     };
@@ -95,6 +101,12 @@ struct ModPageRow {
 // Draws a row with its upper left corner at `at`.
 void draw_mod_page_row(NativePainter& painter, const ModPageRow& row, render::Point at);
 
+// The window of the goals of a campaign (key O, #2927) is the same one with another head and CLOSE alone, in the
+// middle.
+struct GoalsWindow {
+    std::function<Transition()> then{};  // what comes when it closes; null = nothing
+};
+
 class ModPageScreen final : public Screen {
 public:
     // `scripts` opens the list of this game's scripts; null = it lies below this window, and the button goes back.
@@ -102,8 +114,9 @@ public:
                   std::function<Transition()> scripts = {});
     // The page again, for another language of the windows, which can be chosen over this one (F10).
     void set_page_source(std::function<ModPage()> source) { source_ = std::move(source); }
+    ModPageScreen(std::shared_ptr<const MetalArt> art, ModPage page, Language language, GoalsWindow goals);
 
-    [[nodiscard]] std::string_view name() const noexcept override { return "mod-page"; }
+    [[nodiscard]] std::string_view name() const noexcept override { return goals_ ? "campaign-goals" : "mod-page"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override;
@@ -133,6 +146,8 @@ private:
     void look_at_language();
     Transition key(const InputEvent& event);
     Transition press(std::size_t button);
+    [[nodiscard]] Transition leave() const;
+    [[nodiscard]] ButtonRow button_row() const;
 
     std::shared_ptr<const MetalArt> art_;
     ModPage page_;
@@ -140,6 +155,7 @@ private:
     Language shown_language_ = language_;  // that of `page_`
     std::function<Transition()> scripts_;
     std::function<ModPage()> source_{};
+    std::optional<GoalsWindow> goals_{};
     ModPageLayout layout_;
     ListScroller scroller_;
     ButtonRow buttons_;

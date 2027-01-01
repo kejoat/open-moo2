@@ -17,6 +17,8 @@ namespace openmoo2::editor {
 // Whether the word of a member is the name of a text (the game's check knows the same ones). Any other word of the
 // file may be the name of a draft, too, and says nothing about it: a kind of station, the id of a place (#2751).
 [[nodiscard]] bool names_text(std::string_view member) noexcept;
+// The same for a member of this part: "show" names one in a count, and is the kind of a step in a sequence (#2927).
+[[nodiscard]] bool names_text(const JsonValue& part, std::string_view member) noexcept;
 // How often campaign.json shows this text. A guide shows the second text of its pages without naming it (#2756).
 [[nodiscard]] std::size_t uses_of_text(const Document& document, std::string_view name);
 // Whether a text of this name stands in the file of any language: a new one would take it, or write over it.

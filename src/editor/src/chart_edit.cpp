@@ -50,7 +50,7 @@ void each_text(const JsonValue& v, F&& use, bool guide = false) {
     for (const JsonMember& m : v.members) {
         if (!m.value.is_string()) {
             each_text(m.value, use, guide || m.key == "guide");
-        } else if (names_text(m.key)) {
+        } else if (names_text(v, m.key)) {
             use(m.value.string, guide);
         }
     }
@@ -168,7 +168,7 @@ void ChartEdit::erase_texts(std::vector<Command>& out, const JsonValue& gone, co
             if (here != at) {
                 if (!m.value.is_string()) {
                     self(self, m.value, here, guide || m.key == "guide");
-                } else if (names_text(m.key)) {
+                } else if (names_text(v, m.key)) {
                     keep(m.value.string, guide);
                 }
             }

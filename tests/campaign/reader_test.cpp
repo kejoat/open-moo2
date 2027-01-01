@@ -1060,3 +1060,39 @@ TEST_CASE("campaign: a long title and an empty one are warnings, the campaign op
     CHECK(warned("   ", Fault::text_empty));
     CHECK_FALSE(warned("First", Fault::text_empty));
 }
+
+TEST_CASE("campaign: a counter the player sees has a name, and a bar needs its full number (#2927)", "[campaign]") {
+    const std::string_view trust = "\"min\": 0, \"max\": 10, \"start\": 5 }";
+    const ReadResult before = read_campaign(small_campaign());
+    REQUIRE(before.campaign);
+    CHECK(before.campaign->variables[1].show.empty());  // a campaign of before shows none
+    CHECK_FALSE(before.campaign->variables[1].bar);
+    const ReadResult r = read_campaign(
+        with(small_campaign(), trust, "\"min\": -3, \"max\": 10, \"start\": 5, \"show\": \"hello\", \"bar\": true }"));
+    INFO(sentences_of(r.problems));
+    REQUIRE(r.campaign);
+    CHECK(r.campaign->variables[1].show == "hello");
+    CHECK(r.campaign->variables[1].bar);
+    CHECK(read_campaign(with(small_campaign(), trust, "\"start\": 5, \"show\": \"hello\" }")).campaign.has_value());
+
+    struct Case {
+        std::string_view to, says;
+    };
+    for (const Case& c : {Case{"\"max\": 10, \"bar\": true }", "has a \"bar\" but no \"show\""},
+                          {"\"start\": 5, \"show\": \"hello\", \"bar\": true }", "needs a \"max\" above 0"},
+                          {"\"min\": -9, \"max\": 0, \"show\": \"hello\", \"bar\": true }", "needs a \"max\" above 0"},
+                          {"\"max\": 10, \"show\": \"two words\" }", "\"show\""},
+                          {"\"max\": 10, \"show\": \"hello\", \"bar\": 1 }", "\"bar\""}}) {
+        const std::string all = told(with(small_campaign(), trust, c.to));
+        INFO(c.to << "\n" << all);
+        CHECK(contains(all, c.says));
+    }
+    // A flag has no number to show.
+    CHECK(contains(told(with(small_campaign(), "\"type\": \"flag\"", "\"type\": \"flag\", \"show\": \"hello\"")),
+                   "does not know \"show\""));
+    // Its name is a text like every other: a missing one is told.
+    const auto package = open_package(small_files(
+        with(small_campaign(), trust, "\"min\": 0, \"max\": 10, \"start\": 5, \"show\": \"count.trust\" }")));
+    REQUIRE_FALSE(package.has_value());
+    CHECK(contains(sentences_of(package.error()), "count.trust"));
+}

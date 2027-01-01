@@ -210,9 +210,10 @@ std::string count_of(const Session& session, const CampaignGame& game, const sim
                  : std::format("{} {} {} {}", words("now", "jetzt"), value, words("of", "von"), amount);
 }
 
-// How far a goal is: "now 1 of 2", "2 of 5 turns in a row", "reached".
-std::string progress_of(const Session& session, const CampaignGame& game, const sim::TurnState* now,
-                        std::size_t index) {
+// How far a goal is: "now 1 of 2", "2 of 5 turns in a row", "reached". `possible`: false when it cannot be reached any
+// more.
+std::string progress_of(const Session& session, const CampaignGame& game, const sim::TurnState* now, std::size_t index,
+                        bool* possible) {
     const sim::MissionGoal& goal = game.mission.goals[index];
     const sim::GoalProgress& progress = game.state.goals[index];
     const auto words = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
@@ -227,6 +228,7 @@ std::string progress_of(const Session& session, const CampaignGame& game, const 
     const bool own = about_player(game.station().map, game.station().map.goals[index].when, game.mission.human);
     if (own && now != nullptr && campaign::only_from_start(game.station().map.goals[index].when) &&
         !sim::holds(*now, game.mission, game.state, goal.when)) {
+        *possible = false;
         return words("no longer possible", "nicht mehr möglich");  // a count never goes back
     }
     if (own) {
@@ -239,18 +241,37 @@ std::string progress_of(const Session& session, const CampaignGame& game, const 
     return out;
 }
 
-// The list of the goals and of what ends in a defeat.
-std::string goals_text(const Session& session, const CampaignGame& game, const Words& words) {
-    const campaign::Map& map = game.station().map;
-    std::unique_ptr<sim::TurnState> now;
+// The game as the goals count it; null = none is open.
+std::unique_ptr<sim::TurnState> counted_game(const Session& session) {
     if (session.save) {
         if (auto state = save::to_turn_state(*session.save, session.save_name)) {
-            now = std::make_unique<sim::TurnState>(std::move(*state));
+            return std::make_unique<sim::TurnState>(std::move(*state));
         }
     }
-    std::string out;
-    const auto head = [&](std::string_view en, std::string_view de) {
-        out += (out.empty() ? "" : "\n\n") + campaign_words(session, en, de);
+    return nullptr;
+}
+
+// The goals under their headings, and what ends in a defeat.
+struct GoalSection {
+    struct Line {
+        std::string text{};
+        std::string state{};  // "now 1 of 3", "reached"; empty = there is nothing to say
+        bool lost = false;    // that is nothing good: missed, no longer possible
+        bool open = true;     // the player can still do something for it
+    };
+    std::string head{};
+    std::vector<Line> lines{};
+    bool goals = false;  // of the author, else the game's own victories and the defeats
+};
+std::vector<GoalSection> goal_sections(const Session& session, const CampaignGame& game, const Words& words) {
+    const campaign::Map& map = game.station().map;
+    const std::unique_ptr<sim::TurnState> now = counted_game(session);
+    std::vector<GoalSection> out;
+    const auto head = [&](std::string_view en, std::string_view de, bool goals = false) {
+        out.push_back({.head = campaign_words(session, en, de), .goals = goals});
+    };
+    const auto line = [&](std::string text, std::string state = {}) {
+        out.back().lines.push_back({.text = std::move(text), .state = std::move(state)});
     };
     const bool usual = game.mission.usual_victory_wins;
     const bool won = game.state.play_on == sim::PlayOn::chosen;
@@ -265,23 +286,24 @@ std::string goals_text(const Session& session, const CampaignGame& game, const W
                 continue;
             }
             if (std::exchange(first, false)) {
-                required ? head("To win:", "Für den Sieg:") : head("If you can:", "Wenn es geht:");
+                required ? head("To win:", "Für den Sieg:", true) : head("If you can:", "Wenn es geht:", true);
             }
-            const std::string progress = progress_of(session, game, now.get(), i);
-            out += "\n- " + campaign::goal_sentence(words.texts, map.goals[i], words.context) +
-                   (progress.empty() ? "" : std::format(" ({})", progress));
+            bool possible = true;
+            line(campaign::goal_sentence(words.texts, map.goals[i], words.context),
+                 progress_of(session, game, now.get(), i, &possible));
+            const sim::GoalState state = game.state.goals[i].state;
+            out.back().lines.back().open = state == sim::GoalState::open && possible;
+            out.back().lines.back().lost = state == sim::GoalState::failed || !possible;
         }
     }
     if (usual || game.script.gone()) {  // the game's own victories, beside the goals of the author
         const bool alone = std::ranges::none_of(map.goals, &campaign::Goal::required);
         alone ? head("The map is won when:", "Die Karte ist gewonnen, wenn:")
               : head("The map is also won when:", "Die Karte ist auch gewonnen, wenn:");
-        out +=
-            "\n- " + campaign_words(session, "All other empires are destroyed", "Alle anderen Reiche sind vernichtet");
-        out += "\n- " + campaign_words(session, "The galactic council elects you", "Der galaktische Rat wählt dich");
+        line(campaign_words(session, "All other empires are destroyed", "Alle anderen Reiche sind vernichtet"));
+        line(campaign_words(session, "The galactic council elects you", "Der galaktische Rat wählt dich"));
         if (map.invaders) {
-            out += "\n- " +
-                   campaign_words(session, "You take the home of the invaders", "Du eroberst die Heimat der Invasoren");
+            line(campaign_words(session, "You take the home of the invaders", "Du eroberst die Heimat der Invasoren"));
         }
     }
     if (won) {
@@ -290,26 +312,73 @@ std::string goals_text(const Session& session, const CampaignGame& game, const W
     head("The map is lost when:", "Die Karte ist verloren, wenn:");
     for (std::size_t i = 0; i < map.failures.size(); ++i) {
         const campaign::Failure& failure = map.failures[i];
-        out += "\n- " + campaign::failure_sentence(words.texts, failure, words.context);
         // How near it is, of what the map counts: "You have lost at least 3 ships (now 1 of 3)".
         const sim::MissionCondition& when = game.mission.failures.at(i).when;
-        const std::string near =
-            sim::counts_from_start(when.kind) && about_player(map, failure.when, game.mission.human)
-                ? count_of(session, game, now.get(), when)
-                : std::string{};
-        out += near.empty() ? near : std::format(" ({})", near);
+        line(campaign::failure_sentence(words.texts, failure, words.context),
+             sim::counts_from_start(when.kind) && about_player(map, failure.when, game.mission.human)
+                 ? count_of(session, game, now.get(), when)
+                 : std::string{});
     }
     if (std::ranges::any_of(
             map.goals, [&](const campaign::Goal& g) { return g.required && g.until_turn.at(game.run.level) > 0; })) {
-        out += "\n- " + campaign_words(session, "A goal for the victory is not reached in time",
-                                       "Ein Ziel für den Sieg ist nicht rechtzeitig erreicht");
+        line(campaign_words(session, "A goal for the victory is not reached in time",
+                            "Ein Ziel für den Sieg ist nicht rechtzeitig erreicht"));
     }
     if (usual) {
-        out += "\n- " + campaign_words(session, "The galactic council elects another empire",
-                                       "Der galaktische Rat wählt ein anderes Reich");
+        line(campaign_words(session, "The galactic council elects another empire",
+                            "Der galaktische Rat wählt ein anderes Reich"));
     }
-    out += "\n- " + campaign_words(session, "Your empire is destroyed", "Dein Reich ist vernichtet");
+    line(campaign_words(session, "Your empire is destroyed", "Dein Reich ist vernichtet"));
     return out;
+}
+
+// The same as the text of a box: behind the briefing.
+std::string goals_text(const Session& session, const CampaignGame& game, const Words& words) {
+    std::string out;
+    for (const GoalSection& section : goal_sections(session, game, words)) {
+        out += (out.empty() ? "" : "\n\n") + section.head;
+        for (const GoalSection::Line& line : section.lines) {
+            out += "\n- " + line.text + (line.state.empty() ? "" : std::format(" ({})", line.state));
+        }
+    }
+    return out;
+}
+
+// The counters the author lets the player see (#2927), each with its name and number, some with a bar.
+std::vector<ui::ModPagePart> counter_parts(const CampaignGame& game, const Words& words) {
+    std::vector<ui::ModPagePart> out;
+    const std::vector<campaign::Variable>& all = game.package->campaign.variables;
+    for (std::size_t i = 0; i < all.size() && i < game.state.variables.size(); ++i) {
+        if (!all[i].show.empty()) {
+            out.push_back({.kind = ui::ModPagePart::Kind::bar,
+                           .text = words.say(all[i].show),
+                           .value = game.state.variables[i],
+                           .most = all[i].max,
+                           .plain = !all[i].bar});
+        }
+    }
+    return out;
+}
+
+// A text with breaks as parts of a page: an empty line stays one.
+void add_lines(std::vector<ui::ModPagePart>& out, std::string_view text) {
+    bool follows = false;
+    while (!text.empty()) {
+        const std::size_t end = std::min(text.find('\n'), text.size());
+        if (const std::string_view line = text.substr(0, end); !line.empty()) {
+            out.push_back({.kind = ui::ModPagePart::Kind::text, .text = std::string{line}, .follows = follows});
+            follows = true;
+        } else {
+            follows = false;
+        }
+        text.remove_prefix(std::min(end + 1, text.size()));
+    }
+}
+
+// "Turn 12", as the player counts them.
+std::int64_t turn_now(const Session& session) {
+    constexpr std::int64_t kStart = 35000;
+    return session.save ? std::max<std::int64_t>(std::int64_t{save::full_stardate(*session.save)} - kStart, 0) + 1 : 1;
 }
 
 // Why the map is lost when no rule of the author says it; empty = one of his does, or an event ended the map.
@@ -911,6 +980,91 @@ std::vector<CampaignBox> goal_boxes(const Session& session, const CampaignGame& 
         out.push_back(std::move(page));
     }
     return out;
+}
+
+ui::ModPage goals_page(const Session& session, const CampaignGame& game) {
+    using Kind = ui::ModPagePart::Kind;
+    const Words words{session, *game.package, game.run, game.state.variables};
+    ui::ModPage out{.whose = words.say(game.station().title),
+                    .when = std::format("{} {}", campaign_words(session, "Turn", "Spielzug"), turn_now(session))};
+    out.parts = counter_parts(game, words);
+    for (const GoalSection& section : goal_sections(session, game, words)) {
+        out.parts.push_back({.kind = Kind::heading, .text = section.head});
+        for (const GoalSection::Line& line : section.lines) {
+            out.parts.push_back({.kind = Kind::text,
+                                 .text = "- " + line.text,
+                                 .state = line.state,
+                                 .pale = line.lost,
+                                 .follows = &line != &section.lines.front()});
+        }
+    }
+    const std::vector<CampaignBox> briefing = briefing_pages(game, words);
+    if (!briefing.empty()) {
+        out.parts.push_back({.kind = Kind::heading, .text = campaign_words(session, "How it began", "Wie es begann")});
+    }
+    for (const CampaignBox& page : briefing) {
+        add_lines(out.parts, page.text);
+    }
+    return out;
+}
+
+ui::ModPage goals_beside(const Session& session, const CampaignGame& game) {
+    using Kind = ui::ModPagePart::Kind;
+    const Words words{session, *game.package, game.run, game.state.variables};
+    ui::ModPage out{.whose = words.say(game.station().title)};
+    out.parts = counter_parts(game, words);
+    const std::vector<GoalSection> sections = goal_sections(session, game, words);
+    const bool author = std::ranges::any_of(sections, &GoalSection::goals);
+    bool any = false;
+    for (const GoalSection& section : sections) {
+        // Without a goal of the author the game's own victories are what there is to do: they come first.
+        if (section.goals != author || (!author && any)) {
+            continue;
+        }
+        bool first = true;
+        for (const GoalSection::Line& line : section.lines) {
+            if (line.open) {
+                if (std::exchange(first, false)) {
+                    out.parts.push_back({.kind = Kind::heading, .text = section.head});
+                }
+                out.parts.push_back({.kind = Kind::text, .text = line.text, .state = line.state});
+                any = true;
+            }
+        }
+    }
+    if (!any) {
+        out.parts.push_back(
+            {.kind = Kind::text, .text = campaign_words(session, "No goal is open.", "Kein Ziel ist offen.")});
+    }
+    return out;
+}
+
+CampaignBox recap_box(const Session& session, const CampaignGame& game) {
+    constexpr std::size_t kLongestTitle = 80;
+    const Words words{session, *game.package, game.run, game.state.variables};
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    std::size_t open = 0;
+    std::string next;
+    for (const GoalSection& section : goal_sections(session, game, words)) {
+        for (const GoalSection::Line& line : section.lines) {
+            if (section.goals && line.open) {
+                ++open;
+                if (next.empty()) {
+                    next =
+                        section.head + " " + line.text + (line.state.empty() ? "" : std::format(" ({})", line.state));
+                }
+            }
+        }
+    }
+    const std::string count = open == 0   ? say("No goal is open.", "Kein Ziel ist offen.")
+                              : open == 1 ? say("One goal is open.", "Ein Ziel ist offen.")
+                                          : std::format("{} {}", open, say("goals are open.", "Ziele sind offen."));
+    std::string text = std::format("{} {}, {} {}: {}\n\n{} {}. {}", say("Campaign", "Kampagne"),
+                                   quoted_title(words.say(game.package->campaign.title), kLongestTitle),
+                                   say("map", "Karte"), game.run.results.size() + 1, words.say(game.station().title),
+                                   say("Turn", "Spielzug"), turn_now(session), count);
+    text += next.empty() ? "" : "\n\n" + next;
+    return {.title = say("Where you are", "Wo du stehst"), .text = std::move(text)};
 }
 
 std::vector<CampaignBox> result_boxes(const Session& session, const CampaignGame& game,

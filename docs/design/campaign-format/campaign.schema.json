@@ -258,7 +258,9 @@
         "type": { "enum": ["flag", "counter"] },
         "min": { "$ref": "#/$defs/int" },
         "max": { "$ref": "#/$defs/int" },
-        "start": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/int" }] }
+        "start": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/int" }] },
+        "show": { "$ref": "#/$defs/textKey", "description": "counter only: the text with its name; the player sees the counter beside the map and with the goals" },
+        "bar": { "type": "boolean", "default": false, "description": "with \"show\" and a \"max\" above 0: a bar beside the number, full at \"max\"" }
       }
     },
     "condition": {

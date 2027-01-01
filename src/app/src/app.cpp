@@ -1698,6 +1698,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> show_loaded_game(Sessi
     auto map = build_galaxy_map(session, name);
     if (map) {
         arm_loaded_reports(session, **map);
+        arm_recap(session, **map);
         arm_campaign_end(session, **map);
         remember_loaded_state(session, load_path);
     }
@@ -1721,6 +1722,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> map_behind_orders(const Optio
         arm_research_prompt(session, **map);
     } else {
         arm_loaded_reports(session, **map);
+        arm_recap(session, **map);
     }
     arm_campaign_end(session, **map);
     return behind_mod_question(session, behind_script_question(session, std::move(*map)));

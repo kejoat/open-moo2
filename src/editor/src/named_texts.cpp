@@ -32,7 +32,7 @@ public:
                 continue;
             }
             at.emplace_back(m.key);
-            if (m.value.is_string() && names_text(m.key)) {
+            if (m.value.is_string() && names_text(value, m.key)) {
                 add(m.value.string, at);
             } else {
                 walk(m.value, at);

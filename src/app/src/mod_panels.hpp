@@ -5,6 +5,7 @@
 // which of them the player has switched on, and what stands in them. They are filled from the same facts as the page of
 // a mod (window_facts), again only when the game, its scripts, the language or the colony on the screen are others, and
 // only while they can be seen. Nothing here changes the game or a save.
+// In a campaign, where mods have none, the same strip has its open goals beside the map (#2927, campaign_boxes.hpp).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +27,9 @@ namespace openmoo2::app {
 void switch_panel(Session& session, const mods::Mod& mod, std::size_t screen, bool on);
 // Whether a running script of this game has any panel, switched on or not.
 [[nodiscard]] bool game_has_panels(const Session& session);
+// Whether the goals of the running campaign stand beside the map, when the window is wide enough: the player has the
+// setting on, and no guide says what is to be done.
+[[nodiscard]] bool goals_beside_map(const Session& session);
 
 // Joins the panels (ui::ModPanels) with the game and the open screens.
 class PanelsBeside {
@@ -40,15 +44,7 @@ public:
     // The key of the panels; false = this screen has none and no mod of the game has one, so the key stays free.
     bool next();
     bool escape(const ui::InputEvent& event) { return !stack_.fading() && panels_.escape(event); }
-    bool mouse(const ui::InputEvent& event, render::Point stage, render::Point picture) {
-        if (stack_.fading()) {  // nothing is clicked now, but a button that is let go is let go
-            if (event.type == ui::InputEvent::Type::mouse_up) {
-                panels_.press_lost();
-            }
-            return false;
-        }
-        return panels_.mouse(event, stage, picture);
-    }
+    bool mouse(const ui::InputEvent& event, render::Point stage, render::Point picture);
     [[nodiscard]] bool covers(render::Point stage, render::Point picture) const noexcept {
         return !stack_.fading() && panels_.covers(stage, picture);
     }
@@ -75,6 +71,7 @@ private:
     struct For {
         const void* game = nullptr;
         const void* scripts = nullptr;
+        const void* campaign = nullptr;
         std::uint16_t viewer = 0;
         Language language = Language::english;
         std::size_t screen = 0;
@@ -93,6 +90,7 @@ private:
     // Keep what `filled_for_` names alive, so that no other game comes to lie at the same address.
     std::shared_ptr<const save::SaveFile> game_{};
     std::shared_ptr<const std::vector<mods::GameScript>> scripts_{};
+    std::shared_ptr<const CampaignGame> campaign_{};
     std::uint64_t number_ = 0;
     std::uint32_t runs_ = 0;
     std::uint64_t work_ = 0;

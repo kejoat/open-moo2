@@ -140,6 +140,7 @@ Zwischen zwei Karten kann die Geschichte ohne Karte weitergehen. Das tun zwei Ar
 | dir etwas merken | `"variables"` oben in der Datei: `{ "id": "beaten", "type": "flag" }` ist ein Schalter, ja oder nein, `{ "id": "trust", "type": "counter", "min": 0, "max": 10, "start": 1 }` ein Zähler |
 | es auf einer Karte ändern | `then` eines Ziels oder Ereignisses: `{ "do": "set_flag", "variable": "beaten", "value": true }` oder `{ "do": "add", "variable": "trust", "value": -2 }` |
 | es zwischen zwei Karten ändern | dasselbe in `then` einer Folge oder einer Möglichkeit. Mehr geht dort nicht; Schiffe und Geld kommen mit `at_start` der nächsten Karte |
+| dass der Spieler eine Zahl sieht | `"show": "count.trust"` im Zähler: der Text mit seinem Namen. Er steht neben der Karte (breites Fenster) und im Fenster der Ziele. Mit `"bar": true` steht ein Balken neben der Zahl, voll bei `max`, das über 0 sein muss; unter 0 geht er nach links |
 | einen Weg, der davon abhängt | `when` eines Weges, mit `flag`, `counter` oder `difficulty`, auch `chosen` und `race_pick`. **Der erste Weg, der passt, zählt, und der letzte hat kein `when`** |
 | eine Seite, die davon abhängt | `when` einer Seite der Einleitung oder des Nachworts, oder eines Schritts |
 | eine Möglichkeit, die nicht immer offen ist | `needs`, und `needs_text` sagt, warum sie verschlossen ist. Sie bleibt zu sehen, blass. Mindestens eine Möglichkeit hat kein `needs` |

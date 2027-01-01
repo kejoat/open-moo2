@@ -1189,6 +1189,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #map_buttons = true
 
+## Window of 16:9 or wider: the open goals of a campaign stand beside the galaxy map. After loading, three
+## lines say where you are.
+## Values: true or false. Default: true. Example: campaign_goals = false
+## Only in the Remake.
+#campaign_goals = true
+
 ## --- Lists and boxes ---
 
 ## Colonies list: population, maximum and growth under every name.

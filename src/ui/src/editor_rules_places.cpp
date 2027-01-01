@@ -457,8 +457,11 @@ std::vector<MapRulesScreen::Extra> MapRulesScreen::extras() const {
     const auto add = [&](const Form& form, const editor::Path& part, bool whole) {
         const JsonValue* v = in_map(part);
         for (const Slot& slot : form.slots) {
-            if (v != nullptr && v->is_object() && slot.optional && !slot.add.en.empty() &&
-                v->find(slot.member) == nullptr && (place_->rules.extended || slot.simple)) {
+            const JsonValue* where =
+                v != nullptr && v->is_object() ? editor::part_of(work().document(), *v, slot) : nullptr;
+            const bool unnamed = slot.member == "bar" && where != nullptr && where->find("show") == nullptr;
+            if (where != nullptr && slot.optional && !slot.add.en.empty() && where->find(slot.member) == nullptr &&
+                !unnamed && (place_->rules.extended || slot.simple)) {
                 out.push_back({&slot, part, whole});
             }
         }

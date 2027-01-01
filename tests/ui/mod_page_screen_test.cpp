@@ -360,3 +360,78 @@ TEST_CASE("page of a mod: endless words are laid out quickly", "[ui][mods][windo
     }
     CHECK(again == umlauts);
 }
+
+// ---- the goals of a campaign (#2927) ----
+
+TEST_CASE("page of the goals: how a goal stands comes behind its text or below it", "[ui][campaign][goals]") {
+    const auto goal = [](std::string text, std::string state, bool pale = false) {
+        return Part{.kind = Part::Kind::text, .text = std::move(text), .state = std::move(state), .pale = pale};
+    };
+    const auto near = rows_of({goal("hold it", "1 of 3")}, 20 * kLetter);
+    REQUIRE(near.size() == 1);
+    REQUIRE(near[0].pieces.size() == 2);
+    CHECK(near[0].pieces[1].text == "1 of 3");
+    CHECK(near[0].pieces[1].value);
+    check_apart(near, 20 * kLetter);
+    const auto below = rows_of({goal("hold all of them", "1 of 3", true)}, 20 * kLetter);
+    REQUIRE(below.size() == 2);
+    CHECK(below[1].pieces.at(0).text == "1 of 3");
+    CHECK(below[1].pieces.at(0).pale);
+    CHECK_FALSE(below[1].pieces.at(0).value);
+    // A long one goes on in the next line and is never lost.
+    const auto narrow = rows_of({goal("a", "no longer possible")}, 10 * kLetter);
+    REQUIRE(narrow.size() == 3);
+    CHECK(narrow[1].pieces.at(0).text == "no longer");
+    check_apart(narrow, 10 * kLetter);
+    // Lines that belong together have no empty one between them.
+    CHECK(rows_of({goal("a", ""), {.kind = Part::Kind::text, .text = "b", .follows = true}}).size() == 2);
+    CHECK(rows_of({goal("a", ""), goal("b", "")}).size() == 3);
+}
+
+TEST_CASE("page of the goals: a counter with a bar and one that is only a number", "[ui][campaign][goals]") {
+    const auto rows = rows_of({{.kind = Part::Kind::bar, .text = "lamps", .value = 5, .most = 10},
+                               {.kind = Part::Kind::bar, .text = "letters", .value = 3, .most = 10, .plain = true},
+                               {.kind = Part::Kind::bar, .text = "trust", .value = -5, .most = 10}});
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[0].full > 0);
+    CHECK(rows[1].bar_width == 0);
+    CHECK(rows[1].zero == 0);
+    CHECK(rows[1].pieces.at(1).text == "3");
+    CHECK(rows[0].pieces.at(1).x == rows[1].pieces.at(1).x);  // the numbers stand below each other
+    CHECK(rows[2].below_zero);
+    check_apart(rows, 600);
+}
+
+TEST_CASE("page of the goals: O closes it, and what follows comes whichever way it closes", "[ui][campaign][goals]") {
+    int followed = 0;
+    const auto made = [&followed](bool then) {
+        return ModPageScreen(nullptr, {.whose = "Dark Harbours"}, Language::english,
+                             GoalsWindow{then ? std::function<Transition()>{[&followed] {
+                                 ++followed;
+                                 return Transition::stay();
+                             }}
+                                              : std::function<Transition()>{}});
+    };
+    ModPageScreen plain = made(false);
+    CHECK(plain.name() == "campaign-goals");
+    CHECK_FALSE(plain.opaque());
+    REQUIRE(plain.held_buttons().size() >= 1);
+    CHECK(plain.handle(pressed(Key::character, 'x')).kind == Kind::stay);  // the key of the mods' pages
+    CHECK(plain.handle(pressed(Key::character, 'm')).kind == Kind::stay);
+    CHECK(plain.handle(pressed(Key::character, 'o')).kind == Kind::pop);
+    ModPageScreen page = made(true);
+    int expected = 0;
+    for (const InputEvent& leaves : {pressed(Key::escape), pressed(Key::enter), pressed(Key::character, 'o')}) {
+        CHECK(page.handle(leaves).kind == Kind::pop);
+        CHECK(followed == ++expected);
+    }
+    InputEvent right;
+    right.type = InputEvent::Type::mouse_down;
+    right.button = MouseButton::right;
+    right.pos = {300, 200};
+    CHECK(page.handle(right).kind == Kind::pop);
+    CHECK(followed == ++expected);
+    InputEvent held = pressed(Key::character, 'o');
+    held.repeat = true;
+    CHECK(page.handle(held).kind == Kind::stay);
+}

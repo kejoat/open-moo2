@@ -70,6 +70,8 @@ struct Variable {
     std::string id{};
     bool counter = false;  // else a flag
     std::int64_t min = 0, max = 1, start = 0;
+    std::string show{};  // of a counter the player sees (#2927): the text with its name; empty = he does not see it
+    bool bar = false;    // and a bar beside the number, full at `max`
     std::uint32_t line = 0;
 };
 struct Goal {
