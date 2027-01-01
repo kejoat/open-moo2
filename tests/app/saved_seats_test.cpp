@@ -16,6 +16,8 @@
 #include <vector>
 
 #include "../../src/app/src/alone_question.hpp"
+#include "../../src/app/src/mod_scripts.hpp"
+#include "../mods/mod_support.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/net_messages.hpp"
 #include "openmoo2/app/net_play.hpp"
@@ -339,6 +341,51 @@ TEST_CASE("saved seats: nothing of a loaded network game is seen before the ques
     }
     // What was answered changes nothing in the file.
     CHECK(std::ranges::count(lines_in(file), "1 elsewhere") == 1);
+}
+
+// The question about the scripts of mods (#2801) is asked before the first screen of a loaded game. Here the game comes
+// back only with the answer about the others, and no turn ends before that question is answered, too.
+TEST_CASE("saved seats: whoever goes on alone is asked about the scripts of the game's mods, too (#2766, #2801)",
+          "[app][net][save][mods][script]") {
+    const fs::path data = data_with_boxes("openmoo2-saved-alone-scripts");
+    const auto part = test::square_picture(1, 3);
+    const auto spot = test::RleFrame(0).run(0, {3}).done();
+    const auto button = test::make_picture(1, 1, {spot, spot});
+    test::write_galaxy_file(data / "CONFIRM.LBX", test::make_lbx({part, button, button}));
+    test::ModFiles files = test::mod_files("test.script", "");
+    std::erase_if(files, [](const auto& item) { return item.first == "rules/numbers.json"; });
+    files.emplace_back("script/main.lua", "on('turn_end', function() end)");
+    const mods::ReadMod mod = test::read_mod(files);
+    REQUIRE(mod.mod);
+    const auto host = program(data, game_of(2));
+    host->viewer = 0;
+    host->seats_elsewhere = {1};
+    host->mod_scripts = std::make_shared<const mods::GameScripts>(mods::scripts_of(std::vector{mod.mod}));
+    const fs::path file = saved(*host, "SCRIPTS");
+
+    const auto session = program(data, std::nullopt);
+    app::Options options;
+    options.data_dir = content::to_utf8(data);
+    options.load = content::to_utf8(file);
+    ui::ScreenStack screens;
+    screens.set_fade_speed(0);
+    auto first = app::open_galaxy_map(options, *session);
+    INFO((first ? std::string{} : first.error()));
+    REQUIRE(first.has_value());
+    screens.push(std::move(*first));
+    const auto passes = [&screens](int ticks) {
+        for (int n = 0; n < ticks && !screens.empty(); ++n) {
+            screens.tick();
+        }
+    };
+    passes(200);
+    const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(screens.top());
+    REQUIRE(box != nullptr);
+    clicks(screens, *box->option_rect(0));
+    passes(60);
+    REQUIRE(session->save);
+    REQUIRE(app::mod_question_waits(*session));
+    CHECK(screens.top()->name() == "confirm-box");  // the question, not yet whoever is next
 }
 
 TEST_CASE("saved seats: a game that cannot be shown after the answer ends in the main menu (S204, #2766)",

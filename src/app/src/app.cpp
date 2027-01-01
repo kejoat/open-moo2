@@ -1674,7 +1674,12 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         }
         return alone_console(session, [&session, load_path, name = options.load] {
             auto shown = show_loaded_game(session, load_path, name);
-            return shown ? ui::Transition::restart(std::move(*shown)) : cannot_open(session, shown.error());
+            if (!shown) {
+                return cannot_open(session, shown.error());
+            }
+            // The game was out of the session until now, so open_galaxy_map() has not asked about its scripts.
+            return ui::Transition::restart(
+                behind_mod_question(session, behind_script_question(session, std::move(*shown))));
         });
     }
     return show_loaded_game(session, load_path, options.load);
