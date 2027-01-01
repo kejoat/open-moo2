@@ -942,6 +942,27 @@ TEST_CASE("rule pages: what was missing or wrong in play (#2909)", "[app][book]"
     has(de, "contact", "ebenso wenig eine Kolonie, zu der die gerade Linie nahe an einem Schwarzen Loch vorbeiführt.");
     has(en, "speed", "That does not work when a black hole lies close to the straight line between them.");
     has(de, "speed", "Das geht nicht, wenn ein Schwarzes Loch nahe der geraden Linie dazwischen liegt.");
+    // The German data have one name for both.
+    has(de, "missile-modifications", "\"M13M\" braucht die Technologie \"T59T\".");
+    for (const Language language : {Language::english, Language::german}) {
+        const Reader same(rules, language);
+        app::RulesBook book = same.book();
+        book.modification = [](int number) {
+            return number == 13 ? std::string{"Guided"} : std::format("M{}M", number);
+        };
+        book.technology = [](int app) { return app == 59 ? std::string{"Guided"} : std::format("T{}T", app); };
+        std::string text;
+        for (const auto& heading : app::rule_pages(book)) {
+            for (const auto& page : heading.pages) {
+                text += page.id == "missile-modifications" ? page.text : std::string{};
+            }
+        }
+        INFO(text);
+        const std::string wanted = language == Language::german
+                                       ? "\"Guided\" braucht eine eigene Technologie, die genauso heißt."
+                                       : "\"Guided\" needs a technology of its own, which has the same name.";
+        CHECK(text.find(render::utf8_to_font_text(wanted)) != std::string::npos);
+    }
     // Androids, torpedoes and the guided missiles: no word of them before one is known.
     for (const Language language : {Language::english, Language::german}) {
         Reader hides(rules, language);
