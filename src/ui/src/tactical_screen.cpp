@@ -1134,17 +1134,25 @@ void TacticalScreen::close_box_sound() {
     }
 }
 
+render::Point TacticalScreen::shown_view() const {
+    const TacticalSetup& s = animating() && player_->front().scene ? player_->front().scene->setup : setup_;
+    return {s.view_x, s.view_y};
+}
+
 // With AUTO the view goes to a ship that shoots, and back to its target after a moment: seen as a flash, and several in
 // a second with fast animations. With "Epilepsy friendly" each place is seen for a third of a second at the least
 // (#2876, #2924); only what comes with another view, or may bring one, waits for it.
-bool TacticalScreen::view_rests() const {
+bool TacticalScreen::view_rests() const noexcept {
     constexpr std::uint32_t kLeast = 20;  // ticks
-    if (!soft_effects() || !frame_view_ || access_clock() - view_came_ >= kLeast) {
-        return false;
+    return soft_effects() && seen_view_ && access_clock() - view_came_ < kLeast;
+}
+
+// After each tick: when the view that is seen has jumped. The first one of a battle counts, too.
+void TacticalScreen::note_view() {
+    if (const render::Point now = shown_view(); !seen_view_ || *seen_view_ != now) {
+        view_came_ = access_clock();
+        seen_view_ = now;
     }
-    const TacticalFrame* next = player_->next();
-    return next == nullptr || !next->scene ||
-           render::Point{next->scene->setup.view_x, next->scene->setup.view_y} != *frame_view_;
 }
 
 // Shows the next frame of the animations when the one on the screen has had its time.
@@ -1153,7 +1161,9 @@ void TacticalScreen::show_next_frame() {
         if (player_->front().modal || (frame_until_ >= 0 && timer_ < frame_until_)) {
             return;  // a box waits for its click (handle)
         }
-        if (view_rests()) {
+        if (const TacticalFrame* next = player_->next();
+            view_rests() && (next == nullptr || !next->scene ||
+                             render::Point{next->scene->setup.view_x, next->scene->setup.view_y} != *seen_view_)) {
             return;
         }
         close_box_sound();
@@ -1174,13 +1184,6 @@ void TacticalScreen::show_next_frame() {
     const TacticalFrame& frame = player_->front();
     frame_shown_ = true;
     frame_until_ = frame.wait > 0 ? timer_ + frame.wait : -1;
-    if (frame.scene) {
-        const render::Point view{frame.scene->setup.view_x, frame.scene->setup.view_y};
-        if (frame_view_ && *frame_view_ != view) {
-            view_came_ = access_clock();
-        }
-        frame_view_ = view;
-    }
     if (frame.modal) {
         box_rest_.begin(ticks_, true);
     }
@@ -1245,6 +1248,9 @@ void TacticalScreen::advance() {
         update();
         return;
     }
+    if (player_ && !fast_ && view_rests()) {
+        return;  // the next ship may take the view along
+    }
     const bool whole_round = auto_on() && (!player_ || fast_);
     if (!fast_ && !player_ && ++wait_ < (whole_round ? kTacticalTicksPerRound : kTacticalTicksPerShip)) {
         return;
@@ -1296,6 +1302,7 @@ Transition TacticalScreen::tick() {
     } else if (playable()) {
         advance();
     }
+    note_view();
     if (ended_ && !animating() && run_ && run_->in_turn && ++since_end_ >= run_->close_after) {
         OPENMOO2_LOG_DEBUG("ui", "battle screen: closes, the turn goes on");
         return Transition::pop();  // the turn goes on
