@@ -3,7 +3,10 @@
 // The layer with messages and tooltips (#234). No game data.
 #include "openmoo2/ui/comfort_layer.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -70,6 +73,67 @@ TEST_CASE("comfort layer: larger messages and tooltips never cover what they are
           ui::HintPlace{ui::hint_rect({90, 11}, {300, 200}, {640, 480}), 1});
     CHECK(ui::message_place({140, 11}, {640, 480}, {}, 1) == ui::HintPlace{{243, 6, 154, 21}, 1});
     CHECK(ui::message_place({140, 11}, {640, 480}, {}, 2) == ui::HintPlace{{166, 6, 308, 42}, 2});
+}
+
+namespace {
+
+// What a message of these words covers on a picture of this size: everything that is no longer empty. Every sign is
+// five dots wide.
+render::Rect message_covers(const std::string& text, render::Size size) {
+    render::FontSet fonts;
+    for (render::FontFace& face : fonts.faces) {
+        face.height = 8;
+        for (std::size_t c = '!'; c <= '~'; ++c) {
+            face.advance[c] = 5;
+            face.glyphs[c] = {{0, 0, 1}, {4, 7, 1}};
+        }
+        face.advance[' '] = 5;
+    }
+    ui::Surface surface;
+    surface.set_size(size);
+    formats::Vga6Palette palette{};
+    for (std::size_t i = 1; i < palette.size(); ++i) {
+        palette[i] = {static_cast<std::uint8_t>(i % 64), static_cast<std::uint8_t>(i % 64),
+                      static_cast<std::uint8_t>(i % 64)};
+    }
+    surface.set_palette(palette);
+    surface.fill(200);
+    ui::draw_message(surface, fonts, text, {}, 1, {});
+    std::int32_t left = size.w, top = size.h, right = -1, bottom = -1;
+    for (std::int32_t y = 0; y < size.h; ++y) {
+        for (std::int32_t x = 0; x < size.w; ++x) {
+            if (surface.pixels().at({x, y}) != 200) {
+                left = std::min(left, x);
+                top = std::min(top, y);
+                right = std::max(right, x);
+                bottom = std::max(bottom, y);
+            }
+        }
+    }
+    return {left, top, right - left + 1, bottom - top + 1};
+}
+
+}  // namespace
+
+TEST_CASE("comfort layer: a folder with a long name without blanks stays in the message's box (#2923)",
+          "[ui][comforts]") {
+    for (const render::Size size : {render::Size{640, 480}, {1280, 540}}) {
+        for (const std::size_t letters : {20U, 90U, 104U, 190U, 299U, 5000U}) {
+            for (const std::string& folder :
+                 {std::string(letters, 'x'), "C:\\games\\" + std::string(letters, 'x'),
+                  "/home/" + std::string(letters / 2, 'x') + "/" + std::string(letters / 2, 'y')}) {
+                CAPTURE(size.w, letters, folder.substr(0, 12));
+                const render::Rect box = message_covers("Picture saved:\nOpenMOO2.png\nin the folder " + folder, size);
+                CHECK(box.x > 0);
+                CHECK(box.x + box.w < size.w);
+                CHECK(box.w <= ui::kHintTextWidth + 2 * 20);
+                CHECK(box.y + box.h < size.h / 2);
+            }
+        }
+    }
+    // What fits is not broken: the box of two lines is as high as ever.
+    const std::int32_t two = message_covers("one\ntwo", {640, 480}).h;
+    CHECK(message_covers("one\nC:\\games\\pictures", {640, 480}).h == two);
 }
 
 TEST_CASE("comfort layer: a tooltip waits for the pointer to rest and leaves with it", "[ui][comforts]") {
