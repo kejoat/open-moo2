@@ -22,11 +22,64 @@ namespace {
 
 thread_local std::size_t worked_out = 0;  // links_worked_out()
 
+// What the answers in the talks of a map can order, with what is known: an answer that nobody of this race can give
+// orders nothing, and a talk that only such an answer, or a goal or an event for somebody else, shows is never heard.
+std::vector<const Effect*> answer_orders(const Campaign& c, const Map& map, const KnownAnswers& known) {
+    std::vector<const Effect*> out;
+    if (map.answer_effects.empty()) {
+        return out;
+    }
+    std::vector<bool> seen(c.scenes.size(), false);
+    std::vector<const Scene*> open;
+    const auto show = [&](std::string_view id) {
+        const auto found = std::ranges::find(c.scenes, id, &Scene::id);
+        if (found != c.scenes.end() && !seen[static_cast<std::size_t>(found - c.scenes.begin())]) {
+            seen[static_cast<std::size_t>(found - c.scenes.begin())] = true;
+            open.push_back(&*found);
+        }
+    };
+    const auto shown_by = [&](const std::vector<Effect>& list) {
+        for (const Effect& e : list) {
+            if (e.kind == sim::CampaignOrderKind::show_scene) {
+                show(e.ref);
+            }
+        }
+    };
+    show(map.first_scene);
+    shown_by(map.at_start);
+    for (const Goal& g : map.goals) {
+        if (truth_of(c, g.only_if, known) != Truth::no) {
+            shown_by(g.then);
+        }
+    }
+    for (const Trigger& t : map.triggers) {
+        if (t.when.asks != Asks::never && truth_of(c, t.only_if, known) != Truth::no) {
+            shown_by(t.then);
+        }
+    }
+    while (!open.empty()) {
+        const Scene& scene = *open.back();
+        open.pop_back();
+        for (const SceneAnswer& a : scene.answers) {
+            if (truth_of(c, a.needs, known) == Truth::no) {
+                continue;
+            }
+            show(a.to);
+            shown_by(a.then);
+            for (const Effect& e : a.then) {
+                out.push_back(&e);
+            }
+        }
+    }
+    return out;
+}
+
 // What can win a map: all required goals that are there, the usual victory, or an order that ends it. "No" = whatever
 // the player does, "unknown" = it hangs on picks or on another answer. What the game decides counts as possible.
 class WaysToWin {
 public:
-    WaysToWin(const Campaign& c, const Map& map, const KnownAnswers& known) : c_(c), map_(map), known_(known) {
+    WaysToWin(const Campaign& c, const Map& map, const KnownAnswers& known)
+        : c_(c), map_(map), known_(known), answers_(answer_orders(c, map, known)) {
         for (const Goal& g : map.goals) {
             if (there(g) == Truth::no) {
                 gone_.insert(g.id);
@@ -45,7 +98,7 @@ public:
         if (map.usual_victory_wins || ends_well(map.at_start)) {
             order = Truth::yes;
         }
-        if (ends_well(map.answer_effects)) {
+        if (std::ranges::any_of(answers_, [](const Effect* e) { return wins(*e); })) {
             or_else(Truth::unknown, Truth::yes);  // whether the player gives that answer nobody knows
         }
         for (const Goal& g : map.goals) {
@@ -142,21 +195,18 @@ private:
     }
     // Whether an order of the map gives the goal as reached.
     [[nodiscard]] bool given(const std::string& goal) const {
-        const auto gives = [&](const std::vector<Effect>& list) {
-            return std::ranges::any_of(list, [&](const Effect& e) {
-                return e.kind == sim::CampaignOrderKind::end_goal && e.state == sim::GoalState::reached &&
-                       e.ref == goal;
-            });
+        const auto reaches = [&](const Effect& e) {
+            return e.kind == sim::CampaignOrderKind::end_goal && e.state == sim::GoalState::reached && e.ref == goal;
         };
+        const auto gives = [&](const std::vector<Effect>& list) { return std::ranges::any_of(list, reaches); };
         const auto then = [&](const auto& e) { return gives(e.then); };
-        return gives(map_.at_start) || gives(map_.answer_effects) || std::ranges::any_of(map_.goals, then) ||
-               std::ranges::any_of(map_.triggers, then);
+        return gives(map_.at_start) || std::ranges::any_of(answers_, [&](const Effect* e) { return reaches(*e); }) ||
+               std::ranges::any_of(map_.goals, then) || std::ranges::any_of(map_.triggers, then);
     }
-    static bool ends_well(const std::vector<Effect>& list) {
-        return std::ranges::any_of(list, [](const Effect& e) {
-            return e.kind == sim::CampaignOrderKind::end_map && e.text != sim::kMissionLost;
-        });
+    static bool wins(const Effect& e) {
+        return e.kind == sim::CampaignOrderKind::end_map && e.text != sim::kMissionLost;
     }
+    static bool ends_well(const std::vector<Effect>& list) { return std::ranges::any_of(list, wins); }
     [[nodiscard]] Truth reached(const Goal& g) const {
         return never_.contains(g.id) ? Truth::no : given(g.id) ? Truth::yes : can(g.when);
     }
@@ -164,6 +214,7 @@ private:
     const Campaign& c_;
     const Map& map_;
     KnownAnswers known_;
+    std::vector<const Effect*> answers_;      // what the answers of its talks can order
     std::set<std::string> gone_{}, never_{};  // goals that are not there; those and the ones that cannot be reached
 };
 
@@ -583,15 +634,16 @@ private:
     // The results the orders of a map give, but for a defeat.
     std::set<std::string> results_of(const Map& m, const KnownAnswers& known) const {
         std::set<std::string> out;
-        const auto look = [&](const std::vector<Effect>& list) {
-            for (const Effect& e : list) {
-                if (e.kind == sim::CampaignOrderKind::end_map && e.text != sim::kMissionLost) {
-                    out.insert(e.text);
-                }
+        const auto take = [&](const Effect& e) {
+            if (e.kind == sim::CampaignOrderKind::end_map && e.text != sim::kMissionLost) {
+                out.insert(e.text);
             }
         };
+        const auto look = [&](const std::vector<Effect>& list) { std::ranges::for_each(list, take); };
         look(m.at_start);
-        look(m.answer_effects);
+        for (const Effect* const e : answer_orders(c_, m, known)) {
+            take(*e);
+        }
         for (const Goal& g : m.goals) {
             if (truth_of(c_, g.only_if, known) != Truth::no) {
                 look(g.then);

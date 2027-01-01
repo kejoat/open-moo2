@@ -103,3 +103,56 @@ TEST_CASE("campaign checks: a goal that waits for a goal of another race can nev
     choices.set(StartOption::race, 5);
     CHECK(lost_map(settled(*r.campaign, choices, Level::normal), Level::normal).empty());
 }
+
+TEST_CASE("campaign checks: an answer that only one race can give wins the map for nobody else", "[campaign]") {
+    const std::string only = "{ \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [5] }";
+    // A talk whose first answer does `then` and asks for `needs`; the second one leads to another talk.
+    const auto talk = [](const std::string& needs, const std::string& then, const std::string& second = {}) {
+        return "\"scenes\": [{ \"id\": \"talk\", \"talk\": [{ \"text\": \"hello\" }], \"answers\": [{ \"id\": \"a\", "
+               "\"text\": \"hello\", " +
+               needs + "\"then\": [" + then + "] }, { \"id\": \"b\", \"text\": \"hello\" }] }" + second +
+               "],\n\"nodes\": [";
+    };
+    const std::string needs = "\"needs\": " + only + ", \"needs_text\": \"hello\", ";
+    const std::string wins = "{ \"do\": \"end_map\", \"outcome\": \"won\" }";
+    const std::string shows = "{ \"do\": \"scene\", \"scene\": \"talk\" }";
+    const std::string_view optional = "\"id\": \"hold\", \"need\": \"optional\"";
+    const std::string_view required = "\"id\": \"hold\", \"need\": \"required\"";
+    const auto map = [&](const std::string& scenes, const std::string& then, const std::string& only_if = {}) {
+        return for_two({{required, optional},
+                        {"\"nodes\": [", scenes},
+                        {"{ \"id\": \"hello\",", "{ \"id\": \"hello\", " + only_if},
+                        {kMessage, then}});
+    };
+    const std::string_view en = "the race 3 has no required goal here", de = "das Volk 3 hat hier kein Ziel";
+    says(map(talk(needs, wins), shows), en, de);
+    opens(map(talk("", wins), shows));
+    // The talk itself comes only for the other race.
+    says(map(talk("", wins), shows, "\"only_if\": " + only + ", "), en, de);
+    // The answer reaches a goal that nothing else reaches.
+    const std::string never = "{ \"all\": [" + only + ", " + std::string{kOwns} + "] }";
+    const auto reaches = [&](const std::string& asks) {
+        return for_two(
+            {{kOwns, never},
+             {"\"nodes\": [", talk(asks, "{ \"do\": \"end_goal\", \"goal\": \"hold\", \"state\": \"reached\" }")},
+             {kMessage, shows}});
+    };
+    says(reaches(needs), "the race 3 can never reach the goal hold", "das Volk 3 kann das Ziel hold nie erreichen");
+    opens(reaches(""));
+    // By way of a second talk that only one race hears.
+    const std::string further =
+        ", { \"id\": \"end\", \"talk\": [{ \"text\": \"hello\" }], \"answers\": [{ \"id\": "
+        "\"c\", \"text\": \"hello\", \"then\": [" +
+        wins + "] }, { \"id\": \"d\", \"text\": \"hello\" }] }";
+    const std::string leads = "{ \"do\": \"scene\", \"scene\": \"end\" }";
+    says(map(talk(needs, leads, further), shows), en, de);
+    opens(map(talk("", leads, further), shows));
+    // With the answers of the start.
+    const ReadResult r = read_campaign(map(talk(needs, wins), shows), "campaign.json", FilesFrom::save);
+    REQUIRE(r.campaign);
+    Choices choices = first_choices(*r.campaign);
+    choices.set(StartOption::race, 3);
+    CHECK(lost_map(settled(*r.campaign, choices, Level::normal), Level::normal) == "first");
+    choices.set(StartOption::race, 5);
+    CHECK(lost_map(settled(*r.campaign, choices, Level::normal), Level::normal).empty());
+}
