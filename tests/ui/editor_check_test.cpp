@@ -977,3 +977,38 @@ TEST_CASE("editor: PLAY IT keeps the own version beside the other one, on every 
         fs::remove_all(t.root);
     }
 }
+
+TEST_CASE("editor, list of mistakes: F8 right after typing goes to the next one (#2684)", "[ui][editor][showme]") {
+    const auto damage = [](editor::Work& work) { return many_mistakes(work, 3); };
+    for (const EditorPage from : {EditorPage::chart, EditorPage::rules}) {
+        INFO("page " << static_cast<int>(from));
+        Hands plain(damage, {1280, 720}, Language::english, from);
+        Hands typed(damage, {1280, 720}, Language::english, from);
+        for (Hands* h : {&plain, &typed}) {
+            h->desk->place.rules.station = "map";
+            // The page was opened without a map: a change lets it read this one.
+            REQUIRE(h->work().type(editor::Work::Text::title, "title", "A name").empty());
+            h->work().finish_typing();
+            h->function(8);
+            h->function(8);
+        }
+        REQUIRE(typed.work().type(editor::Work::Text::title, "title", "Another name").empty());
+        REQUIRE(typed.work().checking());
+        const auto stands = [](Hands& h) {
+            const auto& r = h.desk->place.rules;
+            return std::format("rule {} of kind {}, tab {}, focus {}", r.rule ? static_cast<int>(r.rule->number) : -1,
+                               r.rule ? static_cast<int>(r.rule->kind) : -1, static_cast<int>(r.tab),
+                               h.desk->place.focus);
+        };
+        INFO("before: " << stands(plain) << " / " << stands(typed));
+        CHECK((from != EditorPage::rules || plain.desk->place.rules.rule.has_value()));
+        plain.function(8);
+        typed.function(8);
+        INFO("after: " << stands(plain) << " / " << stands(typed));
+        CHECK_FALSE(typed.work().checking());
+        CHECK(typed.work().points().size() == 3);
+        CHECK(typed.desk->place.page == plain.desk->place.page);
+        CHECK(typed.desk->place.chart.station == plain.desk->place.chart.station);
+        CHECK(typed.desk->place.rules.rule == plain.desk->place.rules.rule);
+    }
+}

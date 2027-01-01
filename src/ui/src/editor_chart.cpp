@@ -776,6 +776,7 @@ void ChartScreen::zoom_cards(int by, std::optional<render::Point> about) {
 }
 
 void ChartScreen::next_point() {
+    desk_->work->finish_typing();  // while typing there is no list
     const std::vector<Point>& all = work().points();
     if (all.empty()) {
         return;
