@@ -239,7 +239,7 @@ void ScriptHost::dispatch(const EventInfo& event, GameAccess& game) {
     bool gone = false;
     const Busy busy(gone_, gone);
     ApiSession session(game, limits_.messages_per_turn - state_.messages, limits_.commands_per_turn - state_.commands,
-                       limits_.owner);
+                       limits_.owner, limits_.version);
     EngineResult result;
     try {
         result = engine_->run(text_, event, session, limits);

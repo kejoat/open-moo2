@@ -62,29 +62,17 @@ public:
     WindowAccess(const Mod& mod, std::span<const ShownNumber> shown, const WindowFacts& facts)
         : mod_(mod), shown_(shown), facts_(facts) {}
 
+    // The game can hold more than a script is told: then it hears the limit, as main.lua does.
     Expected<Value, std::string> ask(Function question, std::span<const Value> args) const override {
-        switch (question) {
-            case Function::turn:
-                return Value{facts_.turn};
-            case Function::shown:
-                return shown(args[0]);
-            case Function::own:
-                return own(std::get<std::string>(args[0]));
-            case Function::own_at:
-                return own_at(std::get<std::string>(args[0]), std::get<std::int64_t>(args[1]));
-            case Function::colony:
-                return colony(entry(facts_.colonies, args[0]), std::get<std::string>(args[1]));
-            case Function::met_empires:
-                return Value{static_cast<std::int64_t>(facts_.empires.size())};
-            case Function::relation:
-                return relation(entry(facts_.empires, args[0]));
-            case Function::dealings:
-                return dealings(entry(facts_.empires, args[0]), std::get<std::string>(args[1]));
-            default:
-                return Unexpected{std::string{"this is no question for a window"}};
+        Expected<Value, std::string> answer = known(question, args);
+        const scripting::Param& row = scripting::info(question).result;
+        if (answer && row.kind == scripting::Kind::integer) {
+            if (auto* number = std::get_if<std::int64_t>(&*answer)) {
+                *number = std::clamp(*number, row.min, row.max);
+            }
         }
+        return answer;
     }
-
     // Whether a part names something that is not there.
     std::string refusal(const scripting::Command& command) const override {
         if (command.args.empty()) {
@@ -108,6 +96,28 @@ public:
     std::string apply(const scripting::Command& /*command*/) override { return "a window gives no orders"; }
 
 private:
+    [[nodiscard]] Expected<Value, std::string> known(Function question, std::span<const Value> args) const {
+        switch (question) {
+            case Function::turn:
+                return Value{facts_.turn};
+            case Function::shown:
+                return shown(args[0]);
+            case Function::own:
+                return own(std::get<std::string>(args[0]));
+            case Function::own_at:
+                return own_at(std::get<std::string>(args[0]), std::get<std::int64_t>(args[1]));
+            case Function::colony:
+                return colony(entry(facts_.colonies, args[0]), std::get<std::string>(args[1]));
+            case Function::met_empires:
+                return Value{static_cast<std::int64_t>(facts_.empires.size())};
+            case Function::relation:
+                return relation(entry(facts_.empires, args[0]));
+            case Function::dealings:
+                return dealings(entry(facts_.empires, args[0]), std::get<std::string>(args[1]));
+            default:
+                return Unexpected{std::string{"this is no question for a window"}};
+        }
+    }
     [[nodiscard]] Expected<Value, std::string> shown(const Value& arg) const {
         const auto name = shown_name(mod_, arg);
         if (!name) {
@@ -168,7 +178,7 @@ public:
     std::vector<WindowPart> parts(const scripting::Page& page) {
         std::vector<WindowPart> out;
         for (const scripting::PagePart& part : page) {
-            if (left_ == 0) {
+            if (left_ < kLeast) {
                 break;
             }
             out.push_back(one(part));
@@ -192,7 +202,7 @@ private:
             std::vector<WindowPart::Cell>& cells = out.rows.emplace_back();
             for (const PageValue& value : row) {
                 cells.push_back(
-                    {.text = taken(written(value), kLongestWindowCell),
+                    {.text = left_ < kLeast ? std::string{} : taken(written(value), kLongestWindowCell),
                      .number = value.kind == PageValue::Kind::number || value.kind == PageValue::Kind::unknown});
             }
             cells.resize(part.columns.size());  // a row that stops early has empty cells behind it
@@ -228,6 +238,10 @@ private:
     // without a value is not known.
     [[nodiscard]] std::string filled(const scripting::PagePart& part) const {
         const std::string text = words(part.word);
+        std::vector<std::string> values;  // a text may name each of them more than a thousand times
+        for (const PageValue& value : part.places) {
+            values.push_back(cut(written(value), kLongestWindowCell));
+        }
         constexpr std::size_t kPlace = 3;  // "{1}"
         std::string out;
         for (std::size_t i = 0; i < text.size();) {
@@ -238,16 +252,14 @@ private:
                 continue;
             }
             const auto n = static_cast<std::size_t>(text[i + 1] - '1');
-            out += n < part.places.size() ? cut(written(part.places[n]), kLongestWindowCell) : std::string{kUnknown};
+            out += n < values.size() ? values[n] : std::string{kUnknown};
             i += kPlace;
         }
         return out;
     }
     // So much of the text as one may be long and the window has room for.
     std::string taken(std::string text, std::size_t most) {
-        constexpr std::size_t kLeast = 20;  // with fewer left the window is full
         if (left_ < kLeast) {
-            left_ = 0;
             return {};
         }
         text = cut(text, std::min(most, left_));
@@ -258,6 +270,7 @@ private:
     const Mod& mod_;
     const WindowFacts& facts_;
     std::string_view language_;
+    static constexpr std::size_t kLeast = 20;  // with fewer letters left the window is full
     std::size_t left_ = kMostWindowLetters;
 };
 

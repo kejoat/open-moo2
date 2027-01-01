@@ -40,7 +40,7 @@ std::vector<std::int64_t> first_values(const Mod& mod) {
 }  // namespace
 
 std::string script_mark(const Mod& mod) {
-    return mod.script.empty() ? std::string{} : sha256_hex(std::span<const std::uint8_t>{mod.carried});
+    return mod.mark;
 }
 
 GameScripts scripts_of(std::span<const std::shared_ptr<const Mod>> mods) {
@@ -167,9 +167,14 @@ std::optional<ShownNumber> read_shown(const Mod& mod, std::span<const std::strin
 bool read_lines(GameScript& script, std::span<const std::string> lines) {
     constexpr std::size_t kWords = 8, kState = 4, kStop = 4, kValue = 3;
     const std::vector<std::string_view> first = words_of(lines.front());
-    if (first.size() != kWords || first[1] != script_mark(*script.mod) || number_in(first[2]) != kScriptRules) {
+    if (first.size() != kWords || first[1] != script_mark(*script.mod)) {
         return false;
     }
+    const auto rules = number_in(first[2]);
+    if (!rules || *rules < kOldestRules || *rules > kScriptRules) {
+        return false;
+    }
+    script.rules = static_cast<int>(*rules);
     const auto end = std::ranges::find(kEnds, first[3]);
     const auto state = scripting::read_state(std::span<const std::string_view>{first}.subspan(kState));
     if (end == kEnds.end() || !state) {
@@ -228,7 +233,7 @@ std::vector<std::uint8_t> script_files(const GameScripts& scripts) {
 std::vector<std::string> script_lines(const GameScripts& scripts) {
     std::vector<std::string> out;
     for (const GameScript& s : scripts) {
-        out.push_back(std::format("{}{} {} {} {}", kFirstWord, script_mark(*s.mod), kScriptRules,
+        out.push_back(std::format("{}{} {} {} {}", kFirstWord, script_mark(*s.mod), s.rules,
                                   kEnds.at(static_cast<std::size_t>(s.end)), scripting::state_words(s.state)));
         if (s.end == ScriptEnd::fault && s.state.stop) {
             out.push_back("stop " + scripting::stop_words(*s.state.stop));
@@ -308,7 +313,9 @@ public:
             map_.variables.push_back(v.limits);
         }
         state_.variables = script.values;
-        const std::string why = host_.start(mode, script.mod->script, engine, scripting::kModLimits);
+        scripting::Limits limits = scripting::kModLimits;
+        limits.version = script.rules;
+        const std::string why = host_.start(mode, script.mod->script, engine, limits);
         if (why.empty()) {
             host_.restore(script.state);
         } else if (host_.start_fault() == scripting::Fault::machine) {

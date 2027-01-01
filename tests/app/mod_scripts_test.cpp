@@ -333,7 +333,10 @@ TEST_CASE("mod scripts in the program: a damaged state never keeps a game from b
     REQUIRE_FALSE(good.mod_files.empty());
     {
         save::Sidecar other = good;
-        other.mod_scripts[0].replace(other.mod_scripts[0].find(" 1 runs"), 7, " 2 runs");
+        const std::string now = std::format(" {} runs", mods::kScriptRules);
+        const std::size_t at = other.mod_scripts[0].find(now);
+        REQUIRE(at != std::string::npos);
+        other.mod_scripts[0].replace(at, now.size(), std::format(" {} runs", mods::kScriptRules + 1));
         const auto loaded = app::take_mod_scripts(g.session, other);
         REQUIRE(loaded.scripts);
         CHECK(loaded.scripts->front().end == mods::ScriptEnd::other_program);

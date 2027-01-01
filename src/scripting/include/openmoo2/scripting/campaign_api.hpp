@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -31,8 +32,12 @@ enum class For : std::uint8_t { nobody = 0, campaigns = 1, mods = 2, both = 3, w
 }
 
 // Version of the list of functions, API_VERSION in a script: each kind has its own. Counts up when functions are
-// added; what exists keeps its meaning.
+// added; what exists keeps its meaning. A saved game goes on with the version its scripts began with: each row says
+// since which one it is there, so an older script finds exactly the list it was written for.
 inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 2, 1};
+[[nodiscard]] constexpr int newest_version(Owner owner) noexcept {
+    return kApiVersions[static_cast<std::size_t>(owner)];
+}
 
 // A plain value on its way between script and game. There is no kind for fractions: the simulation has none.
 using Value = std::variant<std::monostate, bool, std::int64_t, std::string>;
@@ -151,7 +156,11 @@ struct FunctionInfo {
     std::string_view help{};
     For scripts = For::campaigns;
     bool part = false;  // names a part of a window and is no order: `page` instead of `act`
+    int since = 1;      // the version of its list in which it came
     [[nodiscard]] constexpr bool is_for(Owner owner) const noexcept { return includes(scripts, owner); }
+    [[nodiscard]] constexpr bool is_for(Owner owner, int version) const noexcept {
+        return is_for(owner) && since <= version;
+    }
 };
 
 // Where a script finds the function: "game", "act" or "page".
@@ -204,11 +213,21 @@ class ApiSession {
 public:
     // `messages_left` and `commands_left`: what the events before it have left of the turn's number.
     explicit ApiSession(const GameAccess& access, std::size_t messages_left = kMaxMessages,
-                        std::size_t commands_left = kMaxCommands, Owner owner = Owner::campaign)
-        : access_(access), messages_left_(messages_left), commands_left_(commands_left), owner_(owner) {}
+                        std::size_t commands_left = kMaxCommands, Owner owner = Owner::campaign,
+                        std::optional<int> version = std::nullopt)
+        : access_(access),
+          messages_left_(messages_left),
+          commands_left_(commands_left),
+          owner_(owner),
+          version_(version.value_or(newest_version(owner))) {}
     // Of a window: its parts go to `page`, and there is no order at all.
     ApiSession(const GameAccess& access, PageBuilder& page)
-        : access_(access), messages_left_(0), commands_left_(0), owner_(Owner::window), page_(&page) {}
+        : access_(access),
+          messages_left_(0),
+          commands_left_(0),
+          owner_(Owner::window),
+          version_(newest_version(Owner::window)),
+          page_(&page) {}
 
     // One call of the script. A command returns true, or false when the campaign would refuse it now, the turn has had
     // too many or the map ends with an earlier one (`refused` says why). An error is a mistake of the script, as a
@@ -226,6 +245,7 @@ private:
     std::size_t messages_left_;
     std::size_t commands_left_;
     Owner owner_;
+    int version_;  // of the list of functions
     PageBuilder* page_ = nullptr;
     std::vector<Command> commands_;
     std::size_t messages_ = 0;
