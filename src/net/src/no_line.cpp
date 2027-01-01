@@ -51,6 +51,7 @@ bool WordHost::keep(int /*seat*/, const Known& /*his*/) {
     return false;
 }
 void WordHost::take_back(int /*seat*/) {}
+void WordHost::only(Reach /*most*/) {}
 WordHost::Offer WordHost::offer_of(int /*seat*/) const {
     return Offer::none;
 }
@@ -102,6 +103,7 @@ Expected<std::string, std::string> WordGuest::listen() {
 
 struct LibraryPort {};
 
+void LineLibrary::limit(std::optional<Reach> /*most*/) noexcept {}
 LineLibrary::LineLibrary(const LineWeather& /*first*/) {}
 LineLibrary::~LineLibrary() = default;
 bool LineLibrary::started() noexcept {
@@ -119,6 +121,10 @@ Expected<std::string, std::string> LibraryConnector::listen() {
     return Unexpected<std::string>{"network games do not work on macOS yet"};
 }
 void LibraryConnector::stop_listening() {}
+Expected<std::string, std::string> LibraryConnector::open_at(std::uint32_t /*address*/, Reach /*most*/) {
+    return listen();
+}
+void LibraryConnector::let_in(Reach /*most*/) {}
 std::unique_ptr<Connection> LibraryConnector::accept() {
     return nullptr;
 }

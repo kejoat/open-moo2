@@ -47,7 +47,9 @@ private:
 Origin origin_of(std::span<const std::uint8_t, 16> address) {
     constexpr std::array<std::uint8_t, 12> kFour{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF};
     if (std::ranges::equal(address.first<kFour.size()>(), kFour)) {
-        return std::format("{}.{}.{}.{}", address[12], address[13], address[14], address[15]);
+        Origin four(std::format("{}.{}.{}.{}", address[12], address[13], address[14], address[15]));
+        four.reach = reach_of(address);
+        return four;
     }
     const auto hex = [](std::span<const std::uint8_t> bytes) {
         std::string out;
@@ -57,6 +59,7 @@ Origin origin_of(std::span<const std::uint8_t, 16> address) {
         return out;
     };
     Origin out(hex(address.first<8>()));
+    out.reach = reach_of(address);
     // fe80::/10 and fc00::/7: no address of these comes from outside.
     if ((address[0] == 0xFE && (address[1] & 0xC0) == 0x80) || (address[0] & 0xFE) == 0xFC) {
         out.device = hex(address);
@@ -113,6 +116,9 @@ int WordHost::wrong_tries(int seat) const {
 }
 void WordHost::take_back(int seat) {
     seats_.erase(seat);
+}
+void WordHost::only(Reach most) {
+    std::erase_if(visitors_, [most](const auto& visitor) { return !within(visitor->from.reach, most); });
 }
 std::optional<std::string> WordHost::word(int seat) const {
     const auto found = seats_.find(seat);

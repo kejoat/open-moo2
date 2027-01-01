@@ -356,6 +356,56 @@ TEST_CASE("code word: in a home network one device does not lock out the others 
     CHECK(four.device == four.home);
 }
 
+TEST_CASE("code word: where somebody comes from says how far away he is (#2595)", "[net][word]") {
+    CHECK(Origin("home").reach == Reach::others);  // nobody has said it
+    CHECK(origin_of(bytes_of_ipv4(0x7F000001)).reach == Reach::here);
+    CHECK(origin_of(bytes_of_ipv4(0xC0A80114)).reach == Reach::home);
+    CHECK(origin_of(bytes_of_ipv4(0x64400001)).reach == Reach::others);
+    AddressBytes six{0xFE, 0x80};
+    six[15] = 1;
+    CHECK(origin_of(six).reach == Reach::home);
+    six = {0x20, 0x01, 0x0D, 0xB8};
+    CHECK(origin_of(six).reach == Reach::others);
+}
+
+TEST_CASE("code word: no more people of other homes: who has proved nothing goes, who has a seat stays (#2595)",
+          "[net][word]") {
+    Room room;
+    const std::string seated = room.host.offer(1), waiting = room.host.offer(2);
+    const auto comes_from = [&](std::uint32_t ipv4) { room.at = bytes_of_ipv4(ipv4); };
+    const auto silent = [&] {
+        room.out.push_back(room.wire.connect(kPlace));
+        room.look();
+        return room.out.size() - 1;  // room.out moves its lines when it grows, so a number
+    };
+    // One with a word from another home, in on seat 1. Then three who say nothing: another home, this home, and a
+    // network between homes.
+    comes_from(0xCB007107);  // 203.0.113.7, kept for examples
+    Connection* const proven = room.join(room.guest, seated);
+    REQUIRE(room.in.size() == 1);
+    comes_from(0xCB007108);
+    const std::size_t far_away = silent();
+    comes_from(0xC0A80114);
+    const std::size_t close_by = silent();
+    comes_from(0x64400001);
+    const std::size_t between = silent();
+    REQUIRE((room.out[far_away]->open() && room.out[close_by]->open() && room.out[between]->open()));
+
+    room.host.only(Reach::home);
+    room.look();
+    CHECK_FALSE(room.out[far_away]->open());
+    CHECK_FALSE(room.out[between]->open());
+    CHECK(room.out[close_by]->open());
+    CHECK(proven->open());
+    REQUIRE(room.in.size() == 1);
+    CHECK(room.in[0]->open());
+    // At home a word goes on as before.
+    WordGuest other{room.wire, [&room] { return room.now; }};
+    comes_from(0xC0A80115);
+    (void)room.join(other, waiting);
+    CHECK(room.in.size() == 2);
+}
+
 TEST_CASE("code word: wrong words are counted: five from one address, 2000 for a word in all", "[net][word]") {
     Room room;
     const std::string word = room.host.offer(1);

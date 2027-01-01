@@ -10,6 +10,7 @@
 #include <chrono>
 #include <deque>
 #include <map>
+#include <optional>
 #include <span>
 #include <thread>
 #include <utility>
@@ -67,7 +68,16 @@ struct LibraryPort : std::enable_shared_from_this<LibraryPort> {
 
 namespace {
 
-// Called by RunCallbacks() in our own thread: somebody has come.
+std::optional<Reach> most_allowed = Reach::others;  // LineLibrary::limit
+
+AddressBytes bytes_of(const SteamNetworkingIPAddr& address) {
+    AddressBytes out{};
+    std::ranges::copy(address.m_ipv6, out.begin());
+    return out;
+}
+
+// Called by RunCallbacks() in our own thread: somebody has come. Whoever is too far away is sent off before the line is
+// accepted and before anything of this program has looked at it.
 void changed(SteamNetConnectionStatusChangedCallback_t* news) {
     if (news->m_eOldState != k_ESteamNetworkingConnectionState_None ||
         news->m_info.m_eState != k_ESteamNetworkingConnectionState_Connecting) {
@@ -76,6 +86,10 @@ void changed(SteamNetConnectionStatusChangedCallback_t* news) {
     const auto door = LibraryPort::all().find(news->m_info.m_hListenSocket);
     if (door == LibraryPort::all().end()) {
         return;  // a connection of our own
+    }
+    if (!within(reach_of(bytes_of(news->m_info.m_addrRemote)), door->second->way.reach)) {
+        SteamAPI_ISteamNetworkingSockets_CloseConnection(sockets(), news->m_hConn, 0, nullptr, false);
+        return;
     }
     if (!door->second->takes_new || door->second->waiting.size() >= kMostAtTheDoor) {
         SteamAPI_ISteamNetworkingSockets_CloseConnection(sockets(), news->m_hConn, 0, "full", false);
@@ -201,9 +215,7 @@ public:
         if (closed_ || !SteamAPI_ISteamNetworkingSockets_GetConnectionInfo(sockets(), line_, &info)) {
             return {};
         }
-        std::array<std::uint8_t, 16> bytes{};
-        std::ranges::copy(info.m_addrRemote.m_ipv6, bytes.begin());
-        return origin_of(bytes);
+        return origin_of(bytes_of(info.m_addrRemote));
     }
     [[nodiscard]] std::optional<LineFacts> facts() const {
         SteamNetConnectionInfo_t info;
@@ -237,6 +249,10 @@ private:
 };
 
 }  // namespace
+
+void LineLibrary::limit(std::optional<Reach> most) noexcept {
+    most_allowed = most && most_allowed ? std::optional{std::min(*most, *most_allowed)} : std::nullopt;
+}
 
 LineLibrary::LineLibrary(const LineWeather& first) {
     SteamNetworkingErrMsg error{};
@@ -299,21 +315,30 @@ LibraryConnector::~LibraryConnector() {
 }
 
 Expected<std::string, std::string> LibraryConnector::listen() {
-    const std::string place = "127.0.0.1:" + std::to_string(way_.port);
+    const std::string place = text_of_ipv4(way_.address) + ":" + std::to_string(way_.port);
+    if (!most_allowed || (*most_allowed != Reach::others && !within(reach_of(way_.address), *most_allowed))) {
+        return Unexpected{"nothing listens on " + place + ": this program may not open a port there"};
+    }
+    // One address of this computer, never all of them, and none that everybody on the internet reaches.
+    if (!may_listen_on(way_.address, way_.reach)) {
+        return Unexpected{"nothing listens on " + place + ": that is no address at home"};
+    }
     if (door_) {
         return place;
     }
     // The port may still be open for those who came before stop_listening().
     for (const auto& [socket, door] : LibraryPort::all()) {
-        if (door->way.port == way_.port && door->way.first_packets == way_.first_packets && !door->takes_new) {
+        if (door->way.port == way_.port && door->way.address == way_.address &&
+            door->way.first_packets == way_.first_packets && !door->takes_new) {
             door->takes_new = true;
+            door->way.reach = way_.reach;
             door_ = door->shared_from_this();
             return place;
         }
     }
     SteamNetworkingIPAddr here;
     here.Clear();
-    here.SetIPv4(0x7F000001, way_.port);
+    here.SetIPv4(way_.address, way_.port);
     const auto how = settings(way_.first_packets);
     const HSteamListenSocket socket = library_runs ? SteamAPI_ISteamNetworkingSockets_CreateListenSocketIP(
                                                          sockets(), here, static_cast<int>(how.size()), how.data())
@@ -323,6 +348,40 @@ Expected<std::string, std::string> LibraryConnector::listen() {
     }
     door_ = std::make_shared<LibraryPort>(socket, way_);
     return place;
+}
+
+Expected<std::string, std::string> LibraryConnector::open_at(std::uint32_t address, Reach most) {
+    if (door_ && address == way_.address) {
+        let_in(most);
+        return listen();
+    }
+    const std::optional<std::uint32_t> before = door_ ? std::optional{way_.address} : std::nullopt;
+    stop_listening();
+    way_.address = address;
+    way_.reach = most;
+    auto place = listen();
+    if (!place && before) {
+        way_.address = *before;
+        (void)listen();
+    }
+    return place;
+}
+
+void LibraryConnector::let_in(Reach most) {
+    way_.reach = most;
+    if (!door_) {
+        return;
+    }
+    door_->way.reach = most;
+    std::erase_if(door_->waiting, [most](HSteamNetConnection line) {
+        SteamNetConnectionInfo_t info;
+        if (SteamAPI_ISteamNetworkingSockets_GetConnectionInfo(sockets(), line, &info) &&
+            within(reach_of(bytes_of(info.m_addrRemote)), most)) {
+            return false;
+        }
+        SteamAPI_ISteamNetworkingSockets_CloseConnection(sockets(), line, 0, nullptr, false);
+        return true;
+    });
 }
 
 void LibraryConnector::stop_listening() {
@@ -352,8 +411,10 @@ std::unique_ptr<Connection> LibraryConnector::accept() {
 std::unique_ptr<Connection> LibraryConnector::connect(const std::string& place) {
     SteamNetworkingIPAddr there;
     there.Clear();
-    if (!library_runs || !there.ParseString(place.c_str()) || there.m_port == 0 || !there.IsLocalHost()) {
-        return nullptr;  // no place, or another computer: the home network opens with piece 6 (#2595)
+    if (!library_runs || !there.ParseString(place.c_str()) || there.m_port == 0 ||
+        !within(reach_of(bytes_of(there)), way_.reach) || !most_allowed ||
+        !within(reach_of(bytes_of(there)), *most_allowed)) {
+        return nullptr;  // no place, or one that is farther away than this program may call
     }
     LineLibrary::look_after();
     const auto how = settings(way_.first_packets);
