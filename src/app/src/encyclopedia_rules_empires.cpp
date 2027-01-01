@@ -9,6 +9,7 @@
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/espionage.hpp"
 #include "openmoo2/sim/rule_numbers.hpp"
+#include "openmoo2/ui/info_own_pages.hpp"
 #include "rule_writer.hpp"
 
 namespace openmoo2::app {
@@ -235,7 +236,7 @@ void council(RuleWriter& w) {
         "only while at least %3 empires live.",
         "Der Rat wählt einen Herrscher der Galaxie. Er tagt frühestens in Spielzug %1, höchstens alle %2 Spielzüge "
         "und nur, solange mindestens %3 Reiche leben.",
-        {num(c.first_turn), num(c.interval), num(c.min_empires)});
+        {num(ui::shown_turn(c.first_turn)), num(c.interval), num(c.min_empires)});
     if (fewer) {
         w.say(
             "At %1 stars there must be colonies or outposts, of yours or of empires you are in contact with. That is "
