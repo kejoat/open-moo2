@@ -46,6 +46,7 @@ struct LoadGame {
     std::vector<std::string> lines{};
     std::vector<Star> stars{};  // the small map; empty = no picture
     std::size_t saves = 0;
+    bool can_go = false;  // it may be changed: DELETE
 };
 struct LoadGames {
     std::string note{};  // UTF-8, below the list
@@ -112,6 +113,10 @@ public:
     [[nodiscard]] virtual Transition load(std::size_t line) = 0;
     // The question whether the save on this line shall go; the YES deletes it.
     [[nodiscard]] virtual Transition delete_save(std::size_t line) = 0;
+    // The same for a whole playthrough. Its backups may still have to be looked for: then the question comes as due().
+    [[nodiscard]] virtual Transition delete_game(std::size_t game) = 0;
+    // A box that had to wait for a drive; asked with every tick.
+    [[nodiscard]] virtual Transition due() = 0;
     [[nodiscard]] virtual std::vector<LoadPlace> places() = 0;
     // Takes a place; the page that follows.
     [[nodiscard]] virtual LoadPage take_place(std::size_t place) = 0;

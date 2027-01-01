@@ -34,7 +34,7 @@ constexpr std::int32_t kDateRight = 104;
 constexpr std::int32_t kFolderTextLeft = 26;
 // The row of buttons: the widest a button gets, the gap between two, and the room at both ends, from the panel's edge.
 constexpr std::int32_t kButtonWidth = 96, kButtonGap = 14, kButtonEdge = 21;
-constexpr std::array kGamesButtons{LoadButton::load, LoadButton::folder, LoadButton::cancel};
+constexpr std::array kGamesButtons{LoadButton::load, LoadButton::remove, LoadButton::folder, LoadButton::cancel};
 constexpr std::array kSavesButtons{LoadButton::load, LoadButton::remove, LoadButton::folder, LoadButton::cancel};
 constexpr std::array kPlacesButtons{LoadButton::cancel};
 constexpr std::array kFoldersButtons{LoadButton::open, LoadButton::up, LoadButton::cancel};
@@ -209,6 +209,9 @@ void LoadScreen::refresh() {
         case LoadPage::games:
             games_ = host_->games();
             light_taken();
+            if (!owes_taken_ && !games_.games.empty()) {
+                chosen_ = std::min(chosen_, games_.games.size() - 1);  // the last one was deleted
+            }
             break;
         case LoadPage::saves:
             saves_ = host_->saves();
@@ -232,7 +235,8 @@ void LoadScreen::refresh() {
     enable(LoadButton::folder, !deleting_);
     enable(LoadButton::open, folder_.can_take);
     enable(LoadButton::up, folder_.has_parent);
-    const bool any = std::ranges::any_of(saves_.lines, &LoadLine::can_go);
+    const bool any = page_ == LoadPage::games ? chosen_ < games_.games.size() && games_.games[chosen_].can_go
+                                              : std::ranges::any_of(saves_.lines, &LoadLine::can_go);
     enable(LoadButton::remove, any);
     if (deleting_ && !any) {
         choose_to_delete(false);
@@ -306,7 +310,7 @@ Transition LoadScreen::tick() {
     if (host_->changed()) {
         refresh();  // never another page: the player may be about to click. One exception: a lost playthrough (#2095)
     }
-    return Transition::stay();
+    return host_->due();
 }
 
 // ---- input --------------------------------------------------------------------------------------------------------
@@ -351,6 +355,9 @@ Transition LoadScreen::press(LoadButton button) {
             }
             break;
         case LoadButton::remove:
+            if (page_ == LoadPage::games) {
+                return host_->delete_game(chosen_);
+            }
             choose_to_delete(!deleting_);
             break;
         case LoadButton::folder:
@@ -411,6 +418,7 @@ Transition LoadScreen::click_game(std::size_t game, const InputEvent& event) {
     chosen_ = game;
     owes_taken_ = false;  // he has chosen
     clicked_ = game;
+    refresh();  // what the buttons may do with it
     if (again || event.by_mark) {
         open_game();
     }
