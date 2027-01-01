@@ -381,6 +381,73 @@ TEST_CASE("campaign goals: the key O and the button open the same window (needs 
     }
 }
 
+// Who has switched on larger boxes gets larger letters in the strip and in the window, which are no boxes that could be
+// enlarged as a whole; the three lines are one.
+TEST_CASE("campaign goals: larger letters for who has larger boxes (needs MOO2_LBX_DIR)",
+          "[app][campaign][goals][panel][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    struct Back {
+        ~Back() { ui::set_access_look({}); }
+    } back;
+    for (const Language language : {Language::english, Language::german}) {
+        const std::string_view code = language == Language::german ? "de" : "en";
+        const fs::path saves = test::unique_root("campaign-goals-large") / "saves";
+        fs::create_directories(saves);
+        Program p{dir, saves, language};
+        p.start(lamps());
+        p.turn();
+        p.session.pending_reports.clear();
+        REQUIRE(app::save_to_slot(p.session, 4, "later").empty());
+        (void)p.frame();
+        const std::int32_t usual =
+            p.beside.panels().blocks().at(0).lines.at(1).y - p.beside.panels().blocks().at(0).lines.at(0).y;
+        ui::set_access_look({.large_boxes = true}, language);  // while it is seen, as the settings do it
+        for (const render::Size window : {render::Size{854, 480}, {1280, 540}, {1720, 720}}) {
+            CAPTURE(code, window.w, window.h);
+            p.size = window;
+            p.picture(std::format("goals-large-map-{}x{}-{}", window.w, window.h, code));
+            const ui::ModPanels& panels = p.beside.panels();
+            const ui::ModPanelBlock& block = panels.blocks().at(0);
+            CHECK(block.lines.at(1).y - block.lines.at(0).y > usual);
+            CHECK(10 + block.height <= panels.goals_button().y - 4);
+        }
+        p.stack.request(app::open_campaign_goals(p.session, p.stack.top()));
+        for (const render::Size window : {render::Size{640, 480}, {960, 720}, {1280, 540}}) {
+            CAPTURE(code, window.w, window.h);
+            p.size = window;
+            p.picture(std::format("goals-large-window-{}x{}-{}", window.w, window.h, code));
+            REQUIRE(p.goals() != nullptr);
+            CHECK(p.goals()->page().large);
+            CHECK(p.goals()->layout().rows.h % ui::mod_page_pitch(true) == 0);
+            for (const ui::ModPageRow& row : p.goals()->rows()) {
+                CHECK(row.large);
+                for (const ui::ModPageRow::Piece& piece : row.pieces) {
+                    INFO(piece.text);
+                    CHECK(piece.whole.empty());
+                }
+            }
+        }
+        ui::set_access_look({}, language);  // and back, over the open window
+        (void)p.frame();
+        CHECK_FALSE(p.goals()->page().large);
+        ui::set_access_look({.large_boxes = true}, language);
+        Program q{dir, saves, language};
+        q.load("SAVE4");
+        for (int n = 0; n < 5 && q.stack.top()->name() == "galaxy-map"; ++n) {
+            q.stack.tick();
+        }
+        REQUIRE(q.stack.top()->name() == "titled-box");
+        for (const render::Size window : {render::Size{1280, 540}, {1280, 720}, {640, 480}}) {
+            q.size = window;
+            q.picture(std::format("goals-large-recap-{}x{}-{}", window.w, window.h, code));
+        }
+        ui::set_access_look({}, language);
+    }
+}
+
 TEST_CASE("campaign goals: the words stay under a box, and the map does not move (needs MOO2_LBX_DIR)",
           "[app][campaign][goals][panel][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");

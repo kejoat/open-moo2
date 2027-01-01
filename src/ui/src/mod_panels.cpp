@@ -14,10 +14,12 @@ namespace openmoo2::ui {
 namespace {
 
 constexpr std::int32_t kWhoseRoom = 18;  // the button that folds the panel away stands behind the words
-constexpr std::int32_t kRuleDown = kModPagePitch + 2;
-constexpr std::int32_t kFirstLine = kRuleDown + 8;  // from the top of a block
-constexpr std::int32_t kPartGap = 6;                // between two parts; the page has a whole line there
-constexpr std::int32_t kBetween = 20;               // between two panels
+constexpr std::int32_t rule_down(bool large) noexcept {
+    return mod_page_pitch(large) + 2;
+}
+constexpr std::int32_t kBelowRule = 8;  // to the first line of a block
+constexpr std::int32_t kPartGap = 6;    // between two parts; the page has a whole line there
+constexpr std::int32_t kBetween = 20;   // between two panels
 constexpr std::int32_t kTop = 10;
 constexpr std::int32_t kFooter = 20;
 constexpr std::int32_t kOverX = 14;       // the panel over the picture stands beside its tab
@@ -64,9 +66,12 @@ std::int32_t mod_panel_strip(render::Size stage, std::int32_t factor) noexcept {
 }
 
 ModPanelBlock mod_panel_block(const ModPage& page, const LookWidth& measure, std::int32_t height) {
-    ModPanelBlock out{.whose = page.whose, .head = {.kind = ModPageRow::Kind::text}, .height = kFirstLine};
-    out.head.pieces.push_back(text_in_room(page.whose, book_look::kOpen, kModPanelText - kWhoseRoom, measure));
-    std::int32_t y = kFirstLine;
+    const std::int32_t pitch = mod_page_pitch(page.large);
+    std::int32_t y = rule_down(page.large) + kBelowRule;
+    ModPanelBlock out{.whose = page.whose, .head = {.kind = ModPageRow::Kind::text, .large = page.large}, .height = y};
+    TextLook head = book_look::kOpen;
+    head.font = page.large ? std::max<std::size_t>(head.font, 3) : head.font;
+    out.head.pieces.push_back(text_in_room(page.whose, head, kModPanelText - kWhoseRoom, measure));
     for (ModPageRow& row : mod_page_rows(page, kModPanelText, measure)) {
         if (row.kind == ModPageRow::Kind::gap) {
             y = out.lines.empty() ? y : out.height + kPartGap;  // one gap, however many parts have no line
@@ -76,15 +81,15 @@ ModPanelBlock mod_panel_block(const ModPage& page, const LookWidth& measure, std
             out.lines.back().row.kind != ModPageRow::Kind::heading) {
             y += kPartGap;  // the goals under it belong together
         }
-        const bool full = height > 0 ? y + kModPagePitch > height : out.lines.size() == kModPanelLines;
+        const bool full = height > 0 ? y + pitch > height : out.lines.size() == kModPanelLines;
         if (full && !out.lines.empty()) {  // one more than there is room for
-            ModPageRow more{.kind = ModPageRow::Kind::text};
+            ModPageRow more{.kind = ModPageRow::Kind::text, .large = page.large};
             more.pieces.push_back({.x = 0, .text = "..."});
             out.lines.back().row = std::move(more);
             break;
         }
         out.lines.push_back({.y = y, .row = std::move(row)});
-        y += kModPagePitch;
+        y += pitch;
         out.height = y;
     }
     return out;
@@ -406,8 +411,10 @@ void ModPanels::draw_panel(NativePainter& painter, const render::Rect& box, bool
     std::int32_t y = box.y + kTop;
     for (std::size_t i = 0; sheet_ < sheets_.size() && i < sheets_[sheet_].size(); ++i) {
         const ModPanelBlock& block = blocks_[sheets_[sheet_][i]];
-        painter.text(book_look::kOpen, {left, y}, block.head.pieces.at(0).text);
-        s.fill_rect({left, y + kRuleDown, kModPanelText, 1}, painter.colour(kEdgeLight));
+        TextLook head = book_look::kOpen;
+        head.font = block.head.large ? std::max<std::size_t>(head.font, 3) : head.font;
+        painter.text(head, {left, y}, block.head.pieces.at(0).text);
+        s.fill_rect({left, y + rule_down(block.head.large), kModPanelText, 1}, painter.colour(kEdgeLight));
         for (const ModPanelBlock::Line& line : block.lines) {
             draw_mod_page_row(painter, line.row, {left, y + line.y});
         }
