@@ -249,3 +249,22 @@ TEST_CASE("campaign checks: a flag in the place of a counter in a text is told",
     CHECK(contains(told, "{counter:met}"));
     CHECK(contains(told, "text/en.json"));
 }
+
+TEST_CASE("campaign checks: the three dots of an ellipsis count in the name of a ruler or a ship", "[campaign]") {
+    PackageFiles files = small_files(changed(
+        {{kBoth, kEnglishOnly},
+         {"\"goals\":", "\"designs\": [{ \"id\": \"guard\", \"name\": \"guard.name\", \"hull\": 1 }], \"goals\":"},
+         {"\"banner\": 2", "\"banner\": 2, \"ruler\": \"my.ruler\""}}));
+    const std::string plain = files.files[1].second;
+    const auto told_for = [&](std::string_view ruler, std::string_view ship) {
+        files.files[1].second = with(
+            plain, "{ \"title\"",
+            "{ \"my.ruler\": \"" + std::string{ruler} + "\", \"guard.name\": \"" + std::string{ship} + "\", \"title\"");
+        return warnings_of(files);
+    };
+    CHECK(told_for("12345678901\xE2\x80\xA6", "123456789012\xE2\x80\xA6").empty());  // 14 and 15 letters in the game
+    const std::string text = told_for("1234567890123\xE2\x80\xA6", "12345678901234\xE2\x80\xA6");
+    INFO(text);
+    CHECK(contains(text, "\"my.ruler\" is too long: only the first 14"));
+    CHECK(contains(text, "\"guard.name\" is too long: only the first 15"));
+}

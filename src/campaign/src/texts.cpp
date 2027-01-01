@@ -216,6 +216,18 @@ void letters_of(const Texts& texts, const TextUse& use, const std::string& langu
     }
 }
 
+// The letters a text has in the fonts of the game: an ellipsis is three dots there.
+std::size_t shown_length(std::string_view text) {
+    std::size_t out = 0;
+    while (!text.empty()) {
+        const std::size_t length = utf8_sign(text);
+        const auto shown = font_sign(code_point(text, length));
+        out += shown ? shown->size() : std::size_t{1};
+        text.remove_prefix(length);
+    }
+    return out;
+}
+
 // The value of a known placeholder, nothing when it cannot be told here.
 std::optional<std::string> value_of(const Placeholder& p, const TextContext& c) {
     static const NameSource kNobody{};
@@ -448,7 +460,7 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             return;
         }
         for (const std::string& language : campaign.languages) {
-            const std::size_t letters = texts.has(key, language) ? utf8_length(texts.find(key, language)) : 0;
+            const std::size_t letters = texts.has(key, language) ? shown_length(texts.find(key, language)) : 0;
             if (letters > longest) {
                 problem(numbered(Fault::name_cut, {key, std::to_string(letters), std::to_string(longest)},
                                  std::format("text/{}.json", language), texts.line(key, language), std::string{station},
