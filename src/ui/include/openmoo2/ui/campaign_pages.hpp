@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The page after each map of a campaign and the card at its end (#2929, docs/design/campaign.md section 29; Remake
+// The page after each map of a campaign and the card at its end (#2929, docs/design/campaign.md section 30; Remake
 // only), in the look of the original's dialogs (native-look.md). Both are one metal box: a head, then lines below each
 // other, which scroll when there are more than the box holds. What they say comes as finished words; a part without
 // words is not there, so a campaign without medals or points has no place for them.

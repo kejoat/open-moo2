@@ -119,7 +119,16 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
                 out.map_fleet = box.down(kLampRows, 4);
             }
             out.map_leader = box.down(kButtonHeight, 6);
+            // Silver and gold beside each other where their words have room.
+            constexpr std::int32_t kBesideEachOther = 400, kApart = 16;
             out.awards = box.down(kButtonHeight, 4);
+            if (out.awards.w >= kBesideEachOther) {
+                const std::int32_t half = (out.awards.w - kApart) / 2;
+                out.gold = {out.awards.x + out.awards.w - half, out.awards.y, half, out.awards.h};
+                out.awards.w = half;
+            } else {
+                out.gold = box.down(kButtonHeight, 4);
+            }
             out.own_line = box.down(kLampRows, 4);
             if (!s.by_hand) {
                 constexpr std::int32_t kGap = 16;
@@ -148,10 +157,9 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
                 const render::Rect both = box.down(kLampRows, 6);
                 out.results = {{{both.x, both.y, both.w / 2 - 4, both.h},
                                 {both.x + both.w / 2, both.y, both.w - both.w / 2, both.h}}};
-                const render::Rect row = box.down(kButtonHeight, 6);
-                const std::int32_t half = (row.w - 10) / 2;
-                out.awards = {row.x, row.y, half, row.h};
-                out.own_line = {row.x + row.w - half, row.y + (row.h - kLampRows) / 2, half, kLampRows};
+                out.awards = box.down(kButtonHeight, 4);
+                out.own_line = box.down(kLampRows, 4);
+                out.ranks = box.down(kLampRows, 6);
             }
             put_ways(out, box, rows, s.ways.size(), 5 * rows.pitch + kButtonHeight + 2 * kSocket);
             constexpr std::int32_t kPageLines = 9;
@@ -204,10 +212,6 @@ void put_campaign(Places& out, Stack box, const Rows& rows, std::size_t starts) 
     out.guide = box.up(kButtonHeight, kSocket);
     out.guide = {out.guide.x + kSocket, out.guide.y, std::min(out.guide.w - 2 * kSocket, 200), kButtonHeight};
     out.play_on = box.up(kLampRows, kSocket);  // the metal of the button below stays off its words
-    // Beside it, so the stories keep their room in the lowest window.
-    const std::int32_t ranks = out.play_on.w * 36 / 100;
-    out.ranks = {out.play_on.x + out.play_on.w - ranks, out.play_on.y, ranks, out.play_on.h};
-    out.play_on.w -= ranks + 8;
     // The stories move closer together where the beginnings need the room (#2579), and so do these. When even that is
     // not enough, fewer beginnings are shown: all of them can be chosen on the chart.
     const bool beside = box.w >= 400;
@@ -448,10 +452,8 @@ void ChartScreen::station_spots(std::vector<Spot>& out, const Places& at) const 
                        .label = std::format("{} {} {}", say({"Reserve", "Sperren"}), id, name),
                        .on = std::ranges::find(s->reserved_leaders, id) != s->reserved_leaders.end()});
         out.push_back({.id = kLeaderAfter, .rect = {row.x + row.w - kWidth, row.y, kWidth, row.h}, .label = ">"});
-        const render::Rect both = at.awards;
-        const std::int32_t half = (both.w - 10) / 2;
-        award_spots(out, {both.x, both.y, half, both.h}, kSilver, {"Silver", "Silber"}, s->silver_turns);
-        award_spots(out, {both.x + both.w - half, both.y, half, both.h}, kGold, {"Gold", "Gold"}, s->gold_turns);
+        award_spots(out, at.awards, kSilver, {"Silver", "Silber"}, s->silver_turns);
+        award_spots(out, at.gold, kGold, {"Gold", "Gold"}, s->gold_turns);
     }
     if (s->kind == StationKind::ending && at.awards.w > 0) {
         award_spots(out, at.awards, kPoints, {"Points", "Punkte"}, s->points);
@@ -463,6 +465,13 @@ void ChartScreen::station_spots(std::vector<Spot>& out, const Places& at) const 
                        .label = s->kind == StationKind::map ? say({"Own line on its page", "Eigene Zeile danach"})
                                                             : say({"Own line on the card", "Zeile auf der Urkunde"}),
                        .on = s->own_lines != editor::OwnLines::none});
+    }
+    if (at.ranks.w > 0) {  // the same on every ending: they belong to the campaign
+        out.push_back({.id = kRanks,
+                       .kind = Spot::Kind::lamp,
+                       .rect = at.ranks,
+                       .label = say({"Ranks of my own", "Eigene Ränge"}),
+                       .on = chart().ranks});
     }
     if (s->kind == StationKind::ending) {
         constexpr std::array<Bilingual, 2> kNames{{{"victory", "Sieg"}, {"defeat", "Niederlage"}}};
@@ -559,11 +568,6 @@ void ChartScreen::campaign_spots(std::vector<Spot>& out, const Places& at) const
                        .label = say(kNames[i]),
                        .enabled = !by_hand});
     }
-    out.push_back({.id = kRanks,
-                   .kind = Spot::Kind::lamp,
-                   .rect = at.ranks,
-                   .label = say({"Own ranks", "Eigene Ränge"}),
-                   .on = chart().ranks});
     out.push_back(
         {.id = kPlayOn, .kind = Spot::Kind::lamp, .rect = at.play_on, .label = say(kMayStay), .on = chart().play_on});
     out.push_back({.id = kGuide,

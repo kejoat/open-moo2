@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// How long the player has sat at the map of a campaign (#2929, docs/design/campaign.md section 29): measured by the
+// How long the player has sat at the map of a campaign (#2929, docs/design/campaign.md section 30): measured by the
 // main loop, outside of the game; the card shows it, and nothing judges it. Who has gone away does not play: without
 // an input the time stands still after a while, and a long pause between two rounds (the PC slept) counts only so much.
 #include <algorithm>
