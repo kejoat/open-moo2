@@ -18,6 +18,7 @@
 #include "../../src/app/src/alone_question.hpp"
 #include "../../src/app/src/mod_scripts.hpp"
 #include "../test_tmp.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/net_messages.hpp"
 #include "openmoo2/app/net_play.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -426,5 +427,37 @@ TEST_CASE("saved seats: an accepted election always ends the game in its own tur
             meeting.winner = winner;
             CHECK(sim::Council(meeting, rules).end_check() == (winner >= 0));
         }
+    }
+}
+
+TEST_CASE("saved seats: unread news keep the letters of their names with data of another language (#2966)",
+          "[app][net][save]") {
+    NewsUnread g("openmoo2-saved-news-letters");
+    app::Session& host = *g.t.host;
+    auto unread = std::make_shared<app::SeatNews>(*host.far_news.at(1));
+    REQUIRE_FALSE(unread->news.items.empty());
+    unread->news.items[0].names.star = "M#ll";  // in the signs of German data
+    unread->news.items[0].names.subject_race = "M#ll";
+    unread->news.items[0].ranking = {"M#ll"};
+    unread->reports = {std::string{app::kLostPlanetMark} + "0|3|M#ll_Somebody"};
+    REQUIRE(app::is_lost_planet_box(unread->reports.front()));
+    host.far_news[1] = unread;
+    host.names_in = DataLanguage::german;
+    const fs::path file = saved(host, "GERMAN");
+    host.names_in.reset();
+    REQUIRE(save::read_remake_save_file(file)->names_language == DataLanguage::german);
+    // Opened with English data, and saved there before anybody has read them.
+    auto english = started_anew(g.t.data, file);
+    REQUIRE(app::names_language(*english) == DataLanguage::english);
+    for (int k = 0; k < 2; ++k) {
+        INFO("loaded again " << k << " times");
+        REQUIRE(english->far_news.contains(1));
+        const app::SeatNews& news = *english->far_news.at(1);
+        REQUIRE_FALSE(news.news.items.empty());
+        CHECK(news.news.items[0].names.star == "M\xFCll");
+        CHECK(news.news.items[0].names.subject_race == "M\xFCll");
+        CHECK(news.news.items[0].ranking == std::vector<std::string>{"M\xFCll"});
+        CHECK(news.reports == std::vector<std::string>{std::string{app::kLostPlanetMark} + "0|3|M\xFCll_Somebody"});
+        english = started_anew(g.t.data, saved(*english, "ENGLISH"));
     }
 }

@@ -82,7 +82,7 @@ a letter. What is typed goes into these signs, what is drawn, copied and searche
   turn the names over wrongly for ever. So such a game shows the wrong letters with other data and the right ones again with the first. A person at another computer gets it as unknown, too.
 - **The lists of saves** ask only the line, never the recording (reading it for every file would be slow): an older save without the line shows its names there in the signs of the open data,
   although loading turns them over.
-- **Beside the game** the marks of the exploring ships (made of the ship's name), the windows that wait and the recording follow: it begins a new part, whose picture of the game has the
+- **Beside the game** the marks of the exploring ships (made of the ship's name), the windows that wait, the unread news of somebody at another computer and the recording follow: it begins a new part, whose picture of the game has the
   turned names (in Classic the old ones, as the game); the replay turns the names over there, too, before it compares. Two saves are the same game whatever languages they are in: the comparison takes every sign that is a letter somewhere for the same one (`kept_games.cpp`).
 - **A person at another computer** gets the copy with the language of the host's names, turns it over, and sends his orders, his star's name and the marks of his ships back in the host's signs
   (`door_far.cpp`). The journal is ASCII: a star's name with another letter is the order `name-star-signs` ([`commands.md`](commands.md)).

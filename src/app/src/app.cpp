@@ -1616,6 +1616,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     note_news(session, hotseat_game(session) || unheard);
     if (session.sidecar) {
         restore_saved_seats(session, session.sidecar->net_seats);
+        turn_saved_news(session, names_read);
     }
     if (unheard) {
         call_him_first(session);

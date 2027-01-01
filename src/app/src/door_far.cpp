@@ -103,25 +103,6 @@ sim::Command order_in_letters(sim::Command command, DataLanguage from, DataLangu
     return command;
 }
 
-// The news of the computer that decides with their names in the signs of `to` instead of `from`.
-void turn_news(SeatNews& news, DataLanguage from, DataLanguage to) {
-    for (NewsTold& told : news.news.items) {
-        NewsNames& n = told.names;
-        for (auto* name :
-             {&n.subject_race, &n.second_race, &n.leader_of_empire, &n.leader_record, &n.star, &n.colony_star}) {
-            if (*name) {
-                **name = render::turned_name(**name, from, to);
-            }
-        }
-        for (std::string& race : told.ranking) {
-            race = render::turned_name(race, from, to);
-        }
-    }
-    for (std::string& report : news.reports) {
-        report = turned_report(report, from, to);
-    }
-}
-
 // Whether a copy can take the place of the one the open screens were made of: the same empires, stars and tables. The
 // tables of stars and planets may grow (save::give_planets_room).
 bool same_tables(const save::SaveFile& now, const save::SaveFile& next) {

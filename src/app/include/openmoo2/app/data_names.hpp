@@ -22,6 +22,7 @@ struct Run;
 
 namespace openmoo2::app {
 
+struct SeatNews;
 struct Session;
 
 // The language of the open data, in whose signs every name of the running game is stored; English without data.
@@ -53,6 +54,11 @@ void turn_fleet_names(campaign::Bag& bag, DataLanguage from, DataLanguage to);
 void turn_scouts(std::span<Scout> scouts, const save::SaveFile& game, DataLanguage from, DataLanguage to);
 // A box that waits (WaitingWindows::reports), also the line of numbers and names of a lost planet.
 [[nodiscard]] std::string turned_report(const std::string& report, DataLanguage from, DataLanguage to);
+// What waits for a person at another computer, with its names in the signs of `to` instead of `from`.
+void turn_news(SeatNews& news, DataLanguage from, DataLanguage to);
+// The same for all such news that a save has brought (restore_saved_seats). `from`: the language of the save's names;
+// nothing = nobody knows, and then they stay. Like turn_loaded_game() never in Classic.
+void turn_saved_news(Session& session, std::optional<DataLanguage> from);
 // The loaded `game` of the session, whose names are in the signs of Session::names_in, and what the session holds of it
 // beside: into the signs of the open data. Names are never touched in Classic; names_in then stays.
 void turn_loaded_game(Session& session, save::SaveFile& game);
