@@ -60,27 +60,6 @@
 			"why": "It looks like the original and keeps the goal of at most 2 flashes a second with every speed the settings offer. B is only a little livelier, but it misses that goal at 200 percent."
 		},
 		{
-			"id": "Q170",
-			"when": "now",
-			"issue": 2809,
-			"title": "Encyclopedia: how far apart shall the greens of the list be?",
-			"asked": "2027-01-01",
-			"about": "You wished for a clearer difference in the list: what your empire lacks darker, what it has normal, the chosen line brighter and a little greener. Both choices do that; B has larger steps. In both, general pages such as races or rules have the normal green. The technology tree keeps its colours.",
-			"pictures": [
-				{ "title": "The list, twice as large", "note": "The same place in the list. Dark: not researched. The line with the arrow is the open page. The first picture shows the old colours for comparison; the new search box and the button beside it stand above the list.", "images": [
-					{ "file": "q170-1.webp", "label": "Before", "alt": "Part of the list with the old greens, which are close to each other", "width": 388, "height": 840 },
-					{ "file": "q170-2.webp", "label": "A: clear steps", "alt": "The same part: dark green names, normal green names and one bright green name", "width": 388, "height": 840 },
-					{ "file": "q170-3.webp", "label": "B: large steps", "alt": "The same part: very dark green names, normal green names and one strong green name", "width": 388, "height": 840 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "Clear steps", "means": "The dark names are easy to read, and the three greens are told apart at a glance. This is built now." },
-				{ "key": "B", "name": "Large steps", "means": "What you lack stands back much more, and the chosen line has a strong green. The dark names are harder to read, above all on a small screen." }
-			],
-			"recommend": "A",
-			"why": "It is calmer, and the names of what you lack stay readable: those are the ones you look up before you choose what to research."
-		},
-		{
 			"id": "Q165",
 			"when": "now",
 			"issue": 2620,
@@ -121,6 +100,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S212", "issue": 2809, "date": "2027-01-01", "title": "Encyclopedia: clear steps between the three greens of the list", "decision": "A: clear steps, as built.", "effect": "Nothing changes: this is how it is since batch 168." },
 		{ "id": "S211", "issue": 2811, "date": "2027-01-01", "title": "Encyclopedia: the picture of a technology turns a whole turn", "decision": "A: a whole turn, always in the same direction, as built. The part that is a little softer stays.", "effect": "Nothing changes: this is how it is since batch 168." },
 		{ "id": "S210", "issue": 2641, "date": "2026-12-31", "title": "Fewer flashes: the original pictures stay, only their animation gets gentler", "decision": "None of the nine versions. The original artwork and what it shows stay; only the animation of the shield and the burning web becomes gentler, so that it looks nearly the same with much less flicker. The game menu keeps rolling in and out.", "effect": "The nine drawings are dropped. A new version with the switch \"Epilepsy friendly\" is made from the original pictures and shown beside today's before it is built in. The menu no longer appears and goes at once with the switch (#2641)." },
 		{ "id": "S209", "issue": 159, "date": "2026-12-31", "title": "Mods with scripts: not in the middle of a calculation in 1.0", "decision": "A: not in 1.0.", "effect": "Scripts act between two turns. Numbers inside the calculation of a turn are changed by mods with the fixed list, as today (#159)." },

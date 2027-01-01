@@ -38,9 +38,6 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/leaders.webp | leaders screen | rules/leaders |
 | decisions/q155-1.webp | Three technologies: Row 1: the still picture fits. Rows 2 and 3: with A the thing jumps to another side, for question Q155 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
 | decisions/q165-1.webp | The signs over a ship in battle: Before, now at 100 percent, now at 50 percent, for question Q165 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-31 |
-| decisions/q170-1.webp | The list, twice as large: Before, for question Q170 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
-| decisions/q170-2.webp | The list, twice as large: A: clear steps, for question Q170 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
-| decisions/q170-3.webp | The list, twice as large: B: large steps, for question Q170 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
 | decisions/q171-1.webp | 1. Shield of a planet under fire: Original, without the switch, for question Q171 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
 | decisions/q171-2.webp | 1. Shield of a planet under fire: The switch as it is today, for question Q171 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
 | decisions/q171-3.webp | 1. Shield of a planet under fire: A: calm, for question Q171 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
