@@ -127,7 +127,7 @@ bool letter_of_window(std::string_view screen, const KeyChord& key) noexcept {
                                      : screen == "replay"                           ? "+-"
                                      : screen == "mod-page"                         ? "m"
                                      : screen == "campaign-goals"                   ? "o"
-                                     : screen == "game-scripts"                     ? "em1234"
+                                     : screen == "game-scripts"                     ? "em123456"
                                                                                     : "";
     const bool sign = key.code == '+' || key.code == '-';
     return key.kind == KeyChord::Kind::character && (sign || !key.shift) &&

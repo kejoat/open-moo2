@@ -136,6 +136,8 @@ std::string_view undo_what_text(UndoWhat what, bool german) noexcept {
             return german ? "wartende Bauaufträge" : "waiting build items";
         case UndoWhat::exploring:
             return german ? "Erkundung" : "exploring";
+        case UndoWhat::script:
+            return german ? "Befehle eines Mods" : "orders of a mod";
         case UndoWhat::other:
             break;
     }
@@ -210,6 +212,16 @@ void UndoHistory::ordered(const sim::Command& command, bool drew) noexcept {
     } else if (const UndoWhat what = undo_what_of(command); !noted_ || what == UndoWhat::purchase) {
         noted_ = what;  // a BUY that orders its refit first is a purchase
     }
+}
+
+void UndoHistory::name_step(UndoWhat what) noexcept {
+    if (noted_) {
+        noted_ = what;
+    }
+}
+
+bool UndoHistory::last_goes_to(const Point& point) const noexcept {
+    return !steps_.empty() && steps_.back().before.save == point.save && steps_.back().before.journal == point.journal;
 }
 
 void UndoHistory::end_chain(UndoEnd why) noexcept {
@@ -348,7 +360,7 @@ std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
     }
     base_ = point_of(session);
     noted_.reset();
-    research_back_ = research_back_ || step.what == UndoWhat::research;
+    research_back_ = research_back_ || step.what == UndoWhat::research || step.what == UndoWhat::script;
     conquered_back_ = conquered_back_ || step.what == UndoWhat::conquered;
     OPENMOO2_LOG_INFO("app", "order taken back ({}), {} more steps", undo_what_text(step.what, false), steps_.size());
     return step.what;

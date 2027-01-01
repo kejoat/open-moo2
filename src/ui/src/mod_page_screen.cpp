@@ -33,6 +33,10 @@ constexpr std::int32_t kBarHeight = 8;
 constexpr std::int32_t kBarDown = 2;
 constexpr std::string_view kUnknown = "-";
 
+// Buttons of a page stand side by side as long as they have room.
+constexpr std::int32_t kButtonAround = 28, kLeastButton = 72, kMostButton = 300, kButtonGap = 10;
+constexpr formats::Vga6 kChosenEdge{37, 63, 29};
+
 constexpr TextLook kTitle{
     .font = 4, .shade = {30, 30, 33}, .body = {49, 49, 51}, .outline = 1, .outline_colour = {9, 9, 11}};
 // The ground of a bar, its green and the warm colour below 0.
@@ -325,6 +329,25 @@ void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int
     }
 }
 
+// Buttons that follow each other, in as few rows as they need.
+void add_buttons(std::vector<Row>& out, const ModPage& page, std::size_t first, std::size_t end, std::int32_t width,
+                 const LookWidth& measure) {
+    std::int32_t x = 0;
+    for (std::size_t i = first; i < end; ++i) {
+        // The lettering of a button is wider than the text of a page.
+        constexpr std::int32_t kCapitals = 130;  // percent
+        const std::int32_t words = measure(book_look::kText, page.parts[i].text) * kCapitals / 100 + kButtonAround;
+        const std::int32_t w = std::min(std::clamp(words, kLeastButton, kMostButton), width);
+        if (i == first || x + w > width) {
+            out.push_back({.kind = Row::Kind::buttons});
+            out.push_back({.kind = Row::Kind::rest});
+            x = 0;
+        }
+        out[out.size() - 2].buttons.push_back({.x = x, .width = w, .text = page.parts[i].text, .part = i});
+        x += w + kButtonGap;
+    }
+}
+
 }  // namespace
 
 ModPageLayout mod_page_layout(render::Size canvas, bool large) noexcept {
@@ -401,6 +424,12 @@ std::vector<ModPageRow> mod_page_rows(const ModPage& page, std::int32_t width, c
                 }
                 add_bars(out, std::span{page.parts}.subspan(i, next - i), width, measure);
                 break;
+            case ModPagePart::Kind::button:
+                while (next < page.parts.size() && page.parts[next].kind == ModPagePart::Kind::button) {
+                    ++next;
+                }
+                add_buttons(out, page, i, next, width, measure);
+                break;
         }
         i = next;
     }
@@ -466,6 +495,8 @@ void ModPageScreen::look_at_language() {
     shown_language_ = language_;
     if (source_) {
         page_ = source_();
+        held_.reset();  // the buttons of the page are new ones
+        chosen_.reset();
     }
     stale_ = true;
 }
@@ -480,14 +511,68 @@ Transition ModPageScreen::press(std::size_t button) {
     return button == 0 && scripts_ ? scripts_() : leave();
 }
 
-// Arrows and pages move the text, M opens the list of the scripts, Escape and Enter close, and so does the key that has
-// opened the page.
+Transition ModPageScreen::press_part(std::size_t part) {
+    if (!hooks_.press || part >= page_.parts.size() || page_.parts[part].kind != ModPagePart::Kind::button) {
+        return Transition::stay();
+    }
+    const ModPagePart pressed = page_.parts[part];
+    return hooks_.press(pressed.button, pressed.number);
+}
+
+// The game can be another one when the window above is closed.
+Transition ModPageScreen::tick() {
+    if (auto page = hooks_.again ? hooks_.again() : std::nullopt) {
+        page_ = std::move(*page);
+        held_.reset();
+        if (chosen_ && (*chosen_ >= page_.parts.size() || page_.parts[*chosen_].kind != ModPagePart::Kind::button)) {
+            chosen_.reset();
+        }
+        stale_ = true;
+    }
+    return Transition::stay();
+}
+
+// The next button of the page for the keys; its row comes into view.
+void ModPageScreen::choose_button(bool back) {
+    chosen_ = next_mod_page_button(page_, chosen_, back);
+    for (std::size_t r = 0; chosen_ && r < rows_.size(); ++r) {
+        if (std::ranges::find(rows_[r].buttons, *chosen_, &ModPageRow::Button::part) != rows_[r].buttons.end()) {
+            scroller_.show(r);
+            scroller_.show(r + 1);
+        }
+    }
+}
+
+std::optional<std::size_t> ModPageScreen::part_at(render::Point at) const {
+    const render::Rect& field = layout_.rows;
+    if (stale_ ||
+        !render::Rect{field.x, field.y, field.w, field.h + kModPageButtonHeight - kModPagePitch}.contains(at)) {
+        return std::nullopt;
+    }
+    for (std::size_t v = 0; v < layout_.visible && scroller_.first() + v < rows_.size(); ++v) {
+        const std::int32_t top = field.y + static_cast<std::int32_t>(v) * kModPagePitch;
+        if (const auto part = mod_page_button_at(rows_[scroller_.first() + v], {at.x - field.x, at.y - top})) {
+            return part;
+        }
+    }
+    return std::nullopt;
+}
+
+// Tab goes from one button of the page to the next, Enter presses the chosen one. Arrows and pages move the text, M
+// opens the list of the scripts, Escape and Enter close, and so does the key that has opened the page.
 Transition ModPageScreen::key(const InputEvent& e) {
     const auto page = static_cast<std::int32_t>(layout_.visible) - 1;
     const auto all = static_cast<std::int32_t>(rows_.size());
     switch (e.key) {
-        case Key::escape:
+        case Key::tab:
+            choose_button(e.shift);
+            break;
         case Key::enter:
+            if (chosen_) {
+                return e.repeat ? Transition::stay() : press_part(*chosen_);
+            }
+            return leave();
+        case Key::escape:
             return leave();
         case Key::up:
             scroller_.scroll_by(-1);
@@ -527,9 +612,23 @@ Transition ModPageScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
+    if (held_) {  // the press belongs to a button of the page until it is let go
+        if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
+            const std::size_t part = *std::exchange(held_, std::nullopt);
+            return part_at(e.pos) == part ? press_part(part) : Transition::stay();
+        }
+        return Transition::stay();
+    }
     const bool button_held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
         return press(*clicked);
+    }
+    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left && !button_held) {
+        held_ = part_at(e.pos);
+        if (held_) {
+            chosen_.reset();
+            return Transition::stay();
+        }
     }
     if (button_held || buttons_.active() || scroller_.handle(e) || e.type != InputEvent::Type::mouse_down) {
         return Transition::stay();
@@ -541,7 +640,7 @@ Transition ModPageScreen::handle(const InputEvent& e) {
 }
 
 ClickSound ModPageScreen::click_sound(render::Point at) const {
-    if (buttons_.at(at)) {
+    if (buttons_.at(at) || part_at(at)) {
         return ClickSound::button;
     }
     return scroller_.scrolls() && scroller_.bar().contains(at) ? ClickSound::field : ClickSound::none;
@@ -576,9 +675,43 @@ std::string ModPageScreen::tooltip(render::Point at) const {
                               : std::string{};
 }
 
-void draw_mod_page_row(NativePainter& painter, const ModPageRow& row, render::Point at) {
+std::optional<std::size_t> mod_page_button_at(const ModPageRow& row, render::Point at) noexcept {
+    for (const ModPageRow::Button& b : row.buttons) {
+        if (render::Rect{b.x, 0, b.width, kModPageButtonHeight}.contains(at)) {
+            return b.part;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> next_mod_page_button(const ModPage& page, std::optional<std::size_t> from, bool back) {
+    const std::size_t count = page.parts.size();
+    for (std::size_t n = 1; n <= count; ++n) {
+        const std::size_t start = from ? *from : back ? 0 : count - 1;
+        const std::size_t at = back ? (start + count - n) % count : (start + n) % count;
+        if (page.parts[at].kind == ModPagePart::Kind::button) {
+            return at;
+        }
+    }
+    return std::nullopt;
+}
+
+void draw_mod_page_row(NativePainter& painter, const ModPageRow& row, render::Point at, const ModPageButtons& buttons) {
     render::Framebuffer8& s = painter.surface().pixels();
     const std::int32_t more = (mod_page_pitch(row.large) - kModPagePitch) / 2;  // the middle of larger letters
+    for (const ModPageRow::Button& b : row.buttons) {
+        const render::Rect r{at.x + b.x, at.y, b.width, kModPageButtonHeight};
+        if (buttons.art != nullptr) {
+            draw_button(painter, *buttons.art, r, b.text, buttons.held == b.part, buttons.may_press);
+        }
+        if (buttons.chosen == b.part) {
+            const std::uint8_t edge = painter.colour(kChosenEdge);
+            s.fill_rect({r.x - 2, r.y - 2, r.w + 4, 1}, edge);
+            s.fill_rect({r.x - 2, r.y + r.h + 1, r.w + 4, 1}, edge);
+            s.fill_rect({r.x - 2, r.y - 2, 1, r.h + 4}, edge);
+            s.fill_rect({r.x + r.w + 1, r.y - 2, 1, r.h + 4}, edge);
+        }
+    }
     if (row.kind == Row::Kind::bar && row.bar_width > 0) {
         const render::Rect whole{at.x + row.bar_x, at.y + kBarDown + more, row.bar_width, kBarHeight};
         s.fill_rect(whole, painter.colour(kBarGround));
@@ -626,10 +759,11 @@ void ModPageScreen::draw(Surface& surface) {
     const std::int32_t taken = painter.text(when, {right, layout_.whose.y}, page_.when, TextPlace::right) + kBarGap;
     painter.text(whose, layout_.whose, shortened(painter, whose, page_.whose, right - taken - layout_.whose.x));
     draw_metal_rule(painter, art, layout_.panel, layout_.rule_y);
+    const ModPageButtons buttons{.art = &art.button, .may_press = page_.may_press, .held = held_, .chosen = chosen_};
     for (std::size_t v = 0; v < layout_.visible && scroller_.first() + v < rows_.size(); ++v) {
-        draw_mod_page_row(
-            painter, rows_[scroller_.first() + v],
-            {layout_.rows.x, layout_.rows.y + static_cast<std::int32_t>(v) * mod_page_pitch(page_.large)});
+        draw_mod_page_row(painter, rows_[scroller_.first() + v],
+                          {layout_.rows.x, layout_.rows.y + static_cast<std::int32_t>(v) * mod_page_pitch(page_.large)},
+                          buttons);
     }
     if (scroller_.scrolls()) {
         draw_scroll_bar(surface, art.scroll, scroller_);

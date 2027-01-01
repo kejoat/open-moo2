@@ -374,6 +374,28 @@ Key mod_panels_key() {
             .write = [](const PlayerConfig& c) { return Lines{c.comfort.game.mod_panels}; }};
 }
 
+// The mods that may give orders for the player (app/mod_orders.hpp): the check number of the mod and the moment.
+Key mod_orders_key() {
+    return {.name = "mod_orders_on",
+            .meaning =
+                "The mods that may give orders for you, each by the check number of its texts and its script, with "
+                "the moment: press (when you press one of its buttons) or my_turn (by itself at the start of your "
+                "turn). You switch them on in the game, in the list of its mods.",
+            .values = "written by the program, or empty",
+            .example = "0123456789abcdef:press 0123456789abcdef:my_turn",
+            .read =
+                [](PlayerConfig& c, std::string_view text) {
+                    constexpr std::size_t kMost = 10'000;  // 100 numbers of 64 letters with their moments
+                    constexpr std::string_view kSigns = "abcdefghijklmnopqrstuvwxyz0123456789_: ";
+                    if (text.size() > kMost || text.find_first_not_of(kSigns) != std::string_view::npos) {
+                        return false;
+                    }
+                    c.comfort.game.mod_orders = std::string{text};
+                    return true;
+                },
+            .write = [](const PlayerConfig& c) { return Lines{c.comfort.game.mod_orders}; }};
+}
+
 // The keys that need their own reading.
 Key language_key() {
     return {.name = "language",
@@ -1153,6 +1175,7 @@ void add_other_keys(std::vector<Key>& t) {
                            [](auto& c) -> auto& { return c.comfort.game.load_folder; }));
     t.push_back(allowed_scripts_key());
     t.push_back(mod_panels_key());
+    t.push_back(mod_orders_key());
     add_new_game_keys(t);
     // The options panel of a tactical battle, in the order of kBattleSwitchFields.
     constexpr std::array<std::string_view, kBattleSwitchFields.size()> kSwitchMeanings{

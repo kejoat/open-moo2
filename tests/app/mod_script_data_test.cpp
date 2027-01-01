@@ -276,6 +276,17 @@ TEST_CASE("the scripts of mods: every box fits the screen (needs MOO2_LBX_DIR)",
     }
     const auto mod = test::read_mod(files).mod;
     REQUIRE(mod);
+    // The same mod with windows that order something: the questions say that, too (#2847).
+    test::ModFiles with_orders = files;
+    for (auto& [name, text] : with_orders) {
+        if (name == "mod.json") {
+            text.insert(text.find('{') + 1, R"("orders": ["press", "my_turn"], )");
+        }
+    }
+    with_orders.emplace_back("script/window.lua", "on('press', function() end)");
+    const auto orders = test::read_mod(with_orders).mod;
+    REQUIRE(orders);
+    REQUIRE(orders->wants_orders());
     Menu game(dir, save::SidecarMode::modern);
     app::Session& s = game.session;
     mods::GameScripts scripts = mods::scripts_of(std::vector(8, mod));
@@ -306,6 +317,8 @@ TEST_CASE("the scripts of mods: every box fits the screen (needs MOO2_LBX_DIR)",
               app::mod_load_question(s, mods::scripts_of(std::vector(8, mod))),
               app::mod_load_question(s, mods::scripts_of(std::vector(8, paged))),
               app::mod_script_question(s, "A Loan for Everybody", false),
+              app::mod_script_question(s, title, true, true),
+              app::mod_load_question(s, mods::scripts_of(std::vector(8, orders))),
               app::end_script_question(s, mods::scripts_of(std::vector{mod}).front()),
               app::mod_load_question(s, mods::scripts_of(std::vector(2, plain)))}) {
             INFO(question);

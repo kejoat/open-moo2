@@ -16,6 +16,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/mods/mod.hpp"
+#include "openmoo2/mods/window.hpp"
 #include "openmoo2/ui/mod_panels.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -48,13 +49,22 @@ public:
     void fill();
     // The key of the panels; false = this screen has none and no mod of the game has one, so the key stays free.
     bool next();
-    bool escape(const ui::InputEvent& event) { return !stack_.fading() && panels_.escape(event); }
+    bool key(const ui::InputEvent& event) { return !stack_.fading() && panels_.key(event); }
+    // At every tick: the map is open at the start of his turn, so the mods act that may do so by themselves (#2847),
+    // one after the other, and each has its note.
+    void act();
     bool mouse(const ui::InputEvent& event, render::Point stage, render::Point picture);
     [[nodiscard]] bool covers(render::Point stage, render::Point picture) const noexcept {
-        return !stack_.fading() && panels_.covers(stage, picture);
+        return !stack_.fading() && (panels_.covers(stage, picture) || on_sign(picture));
     }
+    // The words at the pointer, where covers() is true.
+    [[nodiscard]] std::string tooltip(render::Point stage, render::Point picture) const;
+    void draw_over_picture(ui::Surface& picture);
     [[nodiscard]] std::optional<ui::ClickSound> sound(const ui::InputEvent& event, render::Point stage,
                                                       render::Point picture) const noexcept {
+        if (!stack_.fading() && on_sign(picture) && event.type == ui::InputEvent::Type::mouse_down) {
+            return ui::ClickSound::field;
+        }
         return stack_.fading() ? std::nullopt : panels_.sound(event, stage, picture);
     }
     // The screen that has a panel switched on, from 1; 0 = none.
@@ -82,11 +92,25 @@ private:
         bool large = false;  // letters of the goals
         std::size_t screen = 0;
         std::optional<std::uint16_t> colony{};
-        std::string switched{};
+        std::string switched{}, allowed{};
         friend bool operator==(const For&, const For&) = default;
     };
     [[nodiscard]] std::string_view base_name() const;  // of the screen that fills the picture, as the panels count it
     [[nodiscard]] std::optional<std::uint16_t> colony_on_screen() const;
+    // A press of a button of a panel: the page it stands on and its part.
+    void press(std::size_t page, std::size_t part);
+    // The sign on the left frame of the map: a mod may act by itself.
+    [[nodiscard]] bool on_sign(render::Point picture) const noexcept;
+    void press_sign();
+    bool sign_ = false;       // it is seen
+    bool sign_free_ = false;  // and nothing lies over the map
+    std::shared_ptr<const ui::MetalArt> art_{};
+    render::Size picture_{ui::kScreenSize};
+    struct Buttons {
+        std::size_t script = 0;
+        std::vector<mods::WindowPart> parts{};
+    };
+    std::vector<Buttons> buttons_{};  // what the pages that are seen were made of, in their order
     [[nodiscard]] std::vector<ui::ModPage> filled(std::size_t screen, std::optional<std::uint16_t> colony);
 
     Session& session_;

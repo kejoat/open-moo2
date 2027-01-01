@@ -60,7 +60,8 @@ const std::set<std::string>& kept_in_classic() {
                                               "game_load_folder",
 
                                               "campaign_scripts_allowed",  // the same
-                                              "mod_panels_on"};            // of the Remake's mods: Classic has none
+                                              "mod_panels_on",             // of the Remake's mods: Classic has none
+                                              "mod_orders_on"};            // the same
     return kNames;
 }
 

@@ -46,6 +46,10 @@ inline constexpr std::int32_t kModPanelText = kModPanelWidth - 2 * kModPanelPad;
 inline constexpr std::size_t kModPanelLines = 12;   // of one panel, without the line that says whose it is
 inline constexpr render::Size kModPanelTab{8, 48};  // as wide as the narrowest left frame (the colonies list)
 
+// The sign that a mod may act by itself (#2847): on the left frame of the map, above the tab, where nothing else is.
+inline constexpr render::Rect kModSign{0, 174, 8, 18};
+void draw_mod_sign(Surface& picture, std::int32_t factor, const MetalArt& art);
+
 // The columns at the left of a window's picture that panels take for themselves, 0 = no room: the screen beside them
 // keeps at least 640 columns and 4:3. `factor`: dots of the picture per dot of a box (BoxScale).
 [[nodiscard]] std::int32_t mod_panel_strip(render::Size stage, std::int32_t factor) noexcept;
@@ -96,8 +100,11 @@ public:
 
     // The key: opens, goes through the sheets, closes. False = this screen has no panel.
     bool next();
-    // Escape closes a panel that lies over the picture.
-    bool escape(const InputEvent& event);
+    // Escape closes a panel that lies over the picture. Shift + Tab goes from one button of the panels to the next, and
+    // Enter presses the one it stands on (#2847); any other key leaves it.
+    bool key(const InputEvent& event);
+    // What a press of a button does: the page it stands on, in the order of set_pages(), and the button's part.
+    void on_press(std::function<void(std::size_t page, std::size_t part)> press) { press_ = std::move(press); }
     // `stage`: the place in the whole picture of the window, `picture`: in that of the screens. True = the event is the
     // panel's.
     bool mouse(const InputEvent& event, render::Point stage, render::Point picture);
@@ -133,8 +140,14 @@ public:
     [[nodiscard]] std::uint32_t drawings() const noexcept { return drawings_; }
 
 private:
-    enum class Part : std::uint8_t { body, fold, next, tab, beside, goals };
+    enum class Part : std::uint8_t { body, fold, next, tab, beside, goals, button };
     [[nodiscard]] bool goals() const noexcept { return !goals_button_.empty(); }
+    struct PageButton {
+        std::size_t page = 0, part = 0;
+        friend bool operator==(const PageButton&, const PageButton&) = default;
+    };
+    [[nodiscard]] std::optional<PageButton> button_at(render::Point at) const noexcept;
+    void choose_button();
     [[nodiscard]] std::optional<Part> part_at(render::Point at) const noexcept;
     // A place as the panels count: in dots of the boxes, of the strip or of the picture.
     [[nodiscard]] render::Point in_dots(render::Point stage, render::Point picture) const noexcept;
@@ -160,9 +173,11 @@ private:
     std::vector<std::vector<std::size_t>> sheets_{};
     bool stale_ = true;           // the blocks are laid out anew
     std::optional<Part> held_{};  // the press was the panel's, on this part
-    bool other_press_ = false;    // a button went down elsewhere: its drag is not disturbed
-    Surface canvas_{};            // the strip in the colours of its own pictures
-    bool dirty_ = true;           // and has to be drawn
+    std::optional<PageButton> held_button_{}, chosen_{};
+    std::function<void(std::size_t page, std::size_t part)> press_{};
+    bool other_press_ = false;  // a button went down elsewhere: its drag is not disturbed
+    Surface canvas_{};          // the strip in the colours of its own pictures
+    bool dirty_ = true;         // and has to be drawn
     std::uint32_t drawings_ = 0;
     std::string goals_button_{};
     bool goals_click_ = false;
