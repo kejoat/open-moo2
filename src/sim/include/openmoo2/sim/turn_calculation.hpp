@@ -111,10 +111,13 @@
 //     note of a finished one (fix.colony.spy_without_room, #2891).
 //     Without a switch, only in games of a campaign: a ship that came along from an earlier map keeps a better drive
 //     than its empire has, also without a group (#2885).
+//  22 2027-01-01, only in games of a campaign: a colony that an event gives is there although no place was kept for it
+//     (#2995), no treaty ends trade and research (#2996), and the weapons of an author's design have a rack
+//     (#2999) and a mount (#3000) of the game.
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 21;
+inline constexpr std::uint32_t kTurnCalculation = 22;
 
 }  // namespace openmoo2::sim
