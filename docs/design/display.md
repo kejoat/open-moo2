@@ -12,7 +12,7 @@ with bars.
 - **The next start is as the game was left:** full screen, window or maximized window, monitor, size and place. The first
   start is full screen on the main monitor, in its own resolution.
 - **F10, page Graphics** (Remake): *Shown as*, *Monitor*, *Resolution* (in a window: its size). They act at once; the page's Cancel puts the window back (`DisplayControl::restore`).
-- The picture takes the shape of the screen by itself ([`widescreen.md`](widescreen.md)), also when that changes.
+- The picture takes the shape of the screen by itself ([`widescreen.md`](widescreen.md)), also when that changes; with Off, 16:9, 21:9 or 32:9 under Widescreen it keeps that one, and *Resolution* offers only such sizes (#2934).
 - The line *Picture size* on the same page (#454): how many pixels each dot of the game gets on the map, in battles and in long lists, automatic or a smaller whole number
   ([`tall-screens.md`](tall-screens.md) "Step 10").
 

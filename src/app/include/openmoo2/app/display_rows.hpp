@@ -23,7 +23,8 @@ public:
     using Chosen = std::function<void(DisplayChoice)>;
     // `start_is_set`: the command line decides over every start; the page then says so. `chosen` is told of every
     // choice after it has acted.
-    explicit DisplayRows(platform::DisplayControl& display, bool start_is_set = false, Chosen chosen = {});
+    explicit DisplayRows(platform::DisplayControl& display, bool start_is_set = false, Chosen chosen = {},
+                         Widescreen setting = Widescreen::fill);
     DisplayRows(const DisplayRows&) = delete;
     DisplayRows& operator=(const DisplayRows&) = delete;
     DisplayRows(DisplayRows&&) = delete;
@@ -36,6 +37,10 @@ public:
     void refresh();
     // Puts the choices of today into a page's copies of these rows.
     void refresh(std::vector<ui::SettingRow>& page);
+    // The setting Widescreen: while it keeps a shape, Resolution offers only sizes of that one (#2934).
+    void set_widescreen(Widescreen setting) noexcept { setting_ = setting; }
+    // A click on it also gives the window or the resolution that shape.
+    void choose_widescreen(Widescreen setting);
     // What to say about a row in place of its explanation; nothing for rows of others.
     [[nodiscard]] std::optional<ui::Bilingual> note(const ui::SettingRow& row) const;
 
@@ -46,6 +51,7 @@ private:
     platform::DisplayControl& display_;
     bool start_is_set_;
     Chosen chosen_;
+    Widescreen setting_;
     std::vector<ui::SettingRow> rows_;
     std::vector<render::Size> sizes_;  // the choices after "automatic"
     std::vector<std::string> texts_;   // what the labels point to

@@ -14,6 +14,7 @@
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/platform/display_control.hpp"
 #include "openmoo2/platform/window.hpp"
+#include "wide_stage.hpp"
 
 namespace openmoo2::app {
 namespace fs = std::filesystem;
@@ -216,8 +217,63 @@ std::function<void(ProgramSettings&)> display_change(const platform::DisplayCont
     return [](ProgramSettings&) {};
 }
 
-render::Size picture_resolution(const Options& options, const platform::Window& window) {
-    return options.presentation == Presentation::classic ? render::Size{} : window.display().resolution();
+render::Size picture_resolution(const Options& options, const platform::Window& window, Widescreen setting) {
+    if (options.presentation == Presentation::classic) {
+        return {};
+    }
+    const render::Size chosen = window.display().resolution();
+    // Off draws the original's picture with bars of its own.
+    if (!keeps_shape(setting) || setting == Widescreen::off || !uses_wide_stage(options, setting) ||
+        options.canvas_width > 0) {
+        return chosen;
+    }
+    const render::Size area = platform::no_size(chosen) ? window.output_size() : chosen;
+    const render::Size part = platform::largest_of_shape(area, shape_of(setting));
+    return part == area ? chosen : part;
+}
+
+render::Size shape_of(Widescreen setting) noexcept {
+    switch (setting) {
+        case Widescreen::off:
+            return {4, 3};
+        case Widescreen::shape_16_9:
+            return {16, 9};
+        case Widescreen::shape_21_9:
+            return {64, 27};
+        case Widescreen::shape_32_9:
+            return {32, 9};
+        case Widescreen::crisp:
+        case Widescreen::fill:
+            break;
+    }
+    return {};
+}
+
+render::Size window_base(const Options& options, Widescreen setting) noexcept {
+    return uses_wide_stage(options, Widescreen::fill) && options.canvas_width == 0 ? base_size_of(setting)
+                                                                                   : render::kClassicSize;
+}
+
+render::Size base_size_of(Widescreen setting) noexcept {
+    switch (setting) {
+        case Widescreen::off:
+            return render::kClassicSize;
+        case Widescreen::shape_21_9:
+            return {1138, 480};
+        case Widescreen::shape_32_9:
+            return {1706, 480};
+        case Widescreen::crisp:
+        case Widescreen::fill:
+        case Widescreen::shape_16_9:
+            break;
+    }
+    return {854, 480};
+}
+
+bool shape_is_over(const Options& options, Widescreen setting, render::Size by_hand) noexcept {
+    // Classic's setting reads off, too, and stays; a run whose picture has a fixed size follows no window.
+    return !platform::no_size(by_hand) && keeps_shape(setting) && options.canvas_width == 0 &&
+           uses_wide_stage(options, Widescreen::fill) && !platform::has_shape(by_hand, shape_of(setting));
 }
 
 DisplayKeeper::DisplayKeeper(const platform::Window& window, DisplayStart start)

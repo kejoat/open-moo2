@@ -78,7 +78,7 @@ struct SettingsHost {
 
 // Every row a page can have: ui::settings_rows(), the window's, the program's and the rules'.
 [[nodiscard]] std::vector<ui::SettingRow> all_setting_rows(const Session& session, const SettingsHost& host,
-                                                           const DisplayRows* display);
+                                                           DisplayRows* display);
 // The settings after a change on a page. Its copy may be older than what the program itself has written down since the
 // page was opened, in values no page has a row for: those of `stored` stay. Cancel goes the same way with the values of
 // the moment the page was opened (SettingsKeeper).

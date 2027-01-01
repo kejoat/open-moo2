@@ -5,6 +5,7 @@
 // player's mouse or a monitor that goes or comes does, and what is remembered. It acts through DisplayDevice: SDL in
 // the program (window.cpp), made-up monitors in the tests.
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/platform/display_plan.hpp"
@@ -49,6 +50,14 @@ public:
     void choose_monitor(std::uint32_t monitor);
     void choose_window_size(render::Size size);  // empty = automatic
     void choose_resolution(render::Size size);   // empty = automatic
+    // What the automatic size of a window is a multiple of from now on.
+    void set_base_size(render::Size base) noexcept { base_size_ = base; }
+    // The picture gets a shape (#2934): a window or a resolution of another one changes to the largest of it on this
+    // monitor; a window behind full screen only when it is shown again. True = something is another one now.
+    bool choose_shape(render::Size shape);
+    // The size the window has got by the player's hand since the last call (dragged, maximized, snapped); empty = none.
+    // What the game or a monitor that comes or goes does is not told.
+    [[nodiscard]] render::Size take_player_size() noexcept { return std::exchange(by_hand_, {}); }
 
     // Once per round of events: takes over where the player moved the window. `now_ms`: any steady clock.
     void look(std::int64_t now_ms);
@@ -77,6 +86,10 @@ private:
     [[nodiscard]] const Monitor* under(const Placement& now) const noexcept;
     void adopt(const Monitor& monitor);
     void move_home(const Monitor& to);
+    // Hands the window to the system and notes that its next changes are the game's own.
+    void place(const render::Rect& window, bool maximized);
+    void fit_shape(const Monitor& monitor);  // the window gets the largest size of shape_
+    void watch_size(const Placement& now, std::int64_t now_ms);
     // The window to this place; while it is minimised not before it comes back, else it would pop up (#1851).
     void put(const render::Rect& window);
 
@@ -93,6 +106,13 @@ private:
     render::Rect away_window_;     // where the window waits
     bool waits_ = false;           // for the player to bring the window back: then it goes to its place
     std::int64_t settled_at_ = 0;  // until then the system moves windows by itself
+    render::Size shape_{};         // chosen behind full screen: the window gets it when it is shown again
+    // The size the window was seen with last, and whose the next change is.
+    render::Size seen_{};
+    bool seen_maximized_ = false;
+    bool placed_ = true;          // the game has given the window a size since the last look
+    std::int64_t own_until_ = 0;  // until then a new size is what the game asked for
+    render::Size by_hand_{};
 };
 
 }  // namespace openmoo2::platform

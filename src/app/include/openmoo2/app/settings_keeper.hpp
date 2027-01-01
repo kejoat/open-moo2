@@ -43,6 +43,9 @@ public:
     void take_program(ProgramChange change);
     // The same for the window's settings.
     void take_window(ProgramChange change);
+    // The player has given the window another shape than the setting Widescreen keeps (#2934): it is "fill" from now
+    // on, at once in the file. Cancel on an open page brings both back.
+    void let_go_of_shape();
     // "Default" has put these keys back: a line that names their default stands behind a '#' again (#1060).
     void release(const std::vector<std::string>& keys);
     // Remembers everything as it is now, when a page opens. The result is what Cancel does.

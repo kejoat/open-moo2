@@ -12,6 +12,8 @@ namespace {
 
 // So long after a monitor came or went the system may still move windows; that is not the player's hand.
 constexpr std::int64_t kSettleMs = 3000;
+// So long the system may need for a size the game has asked for.
+constexpr std::int64_t kPlaceMs = 1000;
 
 const Monitor* with_id(const std::vector<Monitor>& monitors, std::uint32_t id) noexcept {
     const auto at = std::ranges::find(monitors, id, &Monitor::id);
@@ -63,6 +65,53 @@ void DisplayControl::move_home(const Monitor& to) {
     adopt(to);
 }
 
+void DisplayControl::place(const render::Rect& window, bool maximized) {
+    placed_ = true;
+    device_.place(window, maximized);
+}
+
+// The largest usual size; a monitor too small for all of them gets what fits.
+void DisplayControl::fit_shape(const Monitor& monitor) {
+    const std::vector<render::Size> sizes = window_sizes(monitor, shape_);
+    const render::Rect room = fit_window(monitor.bounds, monitor);
+    choose_window_size(sizes.empty() ? largest_of_shape({room.w, room.h}, shape_) : sizes.front());
+}
+
+bool DisplayControl::choose_shape(render::Size shape) {
+    shape_ = {};
+    const Monitor* here = monitor();
+    if (no_size(shape) || here == nullptr) {
+        return false;
+    }
+    bool other = false;
+    if (!no_size(resolution_) && !has_shape(resolution_, shape)) {
+        choose_resolution({});
+        other = true;
+    }
+    if (maximized_ || !has_shape(window_size(), shape)) {
+        shape_ = shape;
+        if (!full_screen_) {
+            fit_shape(*here);
+            shape_ = {};
+            other = true;
+        }
+    }
+    return other;
+}
+
+void DisplayControl::watch_size(const Placement& now, std::int64_t now_ms) {
+    if (std::exchange(placed_, false)) {
+        own_until_ = now_ms + kPlaceMs;
+    }
+    const render::Size size{now.window.w, now.window.h};
+    const bool other = size != seen_ || now.maximized != seen_maximized_;
+    seen_ = size;
+    seen_maximized_ = now.maximized;
+    if (other && now_ms >= own_until_ && now_ms >= settled_at_) {
+        by_hand_ = size;
+    }
+}
+
 void DisplayControl::toggle() {
     set_full_screen(!full_screen_);
 }
@@ -99,7 +148,13 @@ void DisplayControl::set_full_screen(bool on) {
         if (const Monitor* here = monitor(); here != nullptr && !reachable(window_, monitors_)) {
             window_ = fit_window(window_, *here);
         }
-        device_.place(window_, maximized_);
+        full_screen_ = false;
+        if (const Monitor* here = monitor(); here != nullptr && !no_size(shape_)) {
+            fit_shape(*here);
+            shape_ = {};
+        } else {
+            place(window_, maximized_);
+        }
     }
     full_screen_ = on;
     OPENMOO2_LOG_INFO("platform", "{} (monitor {} of {}), window {}x{} at {},{}", on ? "full screen" : "window", on_,
@@ -116,7 +171,7 @@ void DisplayControl::choose_monitor(std::uint32_t id) {
     if (full_screen_) {
         (void)device_.fill_monitor(id);
     } else {
-        device_.place(window_, maximized_);
+        place(window_, maximized_);
     }
 }
 
@@ -143,7 +198,7 @@ void DisplayControl::choose_window_size(render::Size size) {
     maximized_ = false;
     OPENMOO2_LOG_INFO("platform", "window size {}x{} chosen", window_.w, window_.h);
     if (!full_screen_) {
-        device_.place(window_, false);
+        place(window_, false);
     }
 }
 
@@ -164,7 +219,7 @@ void DisplayControl::look(std::int64_t now_ms) {
         return;
     }
     if (std::exchange(waits_, false) && !full_screen_) {
-        device_.place(away_ ? away_window_ : window_, maximized_);
+        place(away_ ? away_window_ : window_, maximized_);
         return;
     }
     const bool settling = now_ms < settled_at_;
@@ -175,6 +230,7 @@ void DisplayControl::look(std::int64_t now_ms) {
         }
         return;
     }
+    watch_size(now, now_ms);
     maximized_ = now.maximized;
     if (away_) {
         if (settling || now.window == away_window_) {
@@ -194,7 +250,7 @@ void DisplayControl::look(std::int64_t now_ms) {
 void DisplayControl::put(const render::Rect& window) {
     waits_ = device_.placement().minimized;
     if (!waits_) {
-        device_.place(window, maximized_);
+        place(window, maximized_);
     }
 }
 
@@ -266,11 +322,13 @@ void DisplayControl::system_switched(bool full_screen) {
     if (full_screen != full_screen_) {
         OPENMOO2_LOG_INFO("platform", "the system switched to {}", full_screen ? "full screen" : "window");
         full_screen_ = full_screen;
+        placed_ = true;
     }
 }
 
 void DisplayControl::restore(const DisplayMemory& earlier) {
     resolution_ = earlier.resolution;
+    shape_ = {};
     const Monitor* home = find_monitor(monitors_, earlier.monitor);
     if (home == nullptr) {  // pulled out meanwhile: only how the picture is shown
         set_full_screen(earlier.fullscreen);
@@ -287,7 +345,7 @@ void DisplayControl::restore(const DisplayMemory& earlier) {
         }
     } else if (!full_screen_ || device_.leave_full_screen()) {
         full_screen_ = false;
-        device_.place(window_, maximized_);
+        place(window_, maximized_);
     }
     OPENMOO2_LOG_INFO("platform", "back to {} on monitor {}, window {}x{} at {},{}",
                       full_screen_ ? "full screen" : "window", on_, window_.w, window_.h, window_.x, window_.y);

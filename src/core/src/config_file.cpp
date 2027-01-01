@@ -869,9 +869,10 @@ void add_window_keys(std::vector<Key>& t) {
         choice_key("widescreen",
                    "Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more "
                    "rows where that is possible, fill = always the original's 480 rows, larger and a little softer, "
-                   "off = 640x480 with bars.",
-                   std::array<std::string_view, 3>{"off", "crisp", "fill"}, "crisp",
-                   [](auto& c) -> auto& { return c.comfort.widescreen; }));
+                   "off = 640x480 with bars. 16:9, 21:9 and 32:9 = as fill, but always in that shape, with bars where "
+                   "the monitor has another one.",
+                   std::array<std::string_view, kWidescreenCount>{"off", "crisp", "fill", "16:9", "21:9", "32:9"},
+                   "crisp", [](auto& c) -> auto& { return c.comfort.widescreen; }));
     t.push_back(picture_size_key());
     t.push_back(
         flag_key("video_letterbox",

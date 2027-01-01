@@ -47,11 +47,22 @@ The setting value `fill` always uses rule 3 (480 rows: larger at 1080p, softer e
 
 ## The setting
 
-`widescreen = off | crisp | fill` in the comfort settings ([`settings.md`](settings.md)), default `fill` for new players (#1055, Q86): with no
+`widescreen = off | crisp | fill | 16:9 | 21:9 | 32:9` in the comfort settings ([`settings.md`](settings.md)), default `fill` for new players (#1055, Q86): with no
 settings file yet. A file from before keeps its value, and one without the line means `crisp`, the default until 2026-12-25 (`silent_file_config`). `off` is
 the 640x480 screen in the middle with black bars, as large as whole pixels allow (as in Classic). Forced to `off` in Classic. It is a view preference: never in a save, never a rule, and it takes effect at once.
 
-With the setting on, the automatic window size is a multiple of 854x480 instead of 640x480.
+With the setting on, the automatic window size is a multiple of 854x480 instead of 640x480 (21:9: 1138x480, 32:9: 1706x480).
+
+### A fixed shape (#2934)
+
+`16:9`, `21:9` and `32:9` enlarge the picture as `fill` does, in the largest part of the window or the monitor that has the shape, with black bars around it (`app::picture_resolution`, so laid out as a smaller resolution in full screen is). *Picture size* works with them. `off` keeps a shape, too, the original's 4:3.
+
+- **Two percent more or less are the same shape** (`platform::has_shape`): 2560x1080, 3440x1440, 3840x1600 and 5120x2160 are all 21:9, 1366x768 is 16:9. Such a monitor is filled to its edges.
+- **Resolution** offers only sizes of the shape: in a window the usual ones that fit, in full screen also those the monitor does not report, since its mode never changes ([`display.md`](display.md)). *Automatic* is the largest part of the monitor that has the shape. With Crisp and Fill the lists are as they were.
+- **Choosing a shape** changes a window of another one to the largest size of it that fits, and a resolution of another one to *Automatic* (`DisplayControl::choose_shape`). Behind full screen the window waits until it is shown again: who only tries the shapes there finds it as it was.
+- **A window dragged, maximized or snapped to another shape** makes the setting Fill, at once in the file (`app::shape_is_over`, `SettingsKeeper::let_go_of_shape`); with its shape kept nothing changes. What the game, full screen or a monitor that comes or goes does to the window does not count (`DisplayControl::take_player_size`). Cancel on an open page brings back both.
+- A window of another shape remembered from before is not touched at the start; the picture then has bars.
+- Classic reads `off` and never comes to any of this: its window can have every shape, as ever.
 
 ## Screens
 

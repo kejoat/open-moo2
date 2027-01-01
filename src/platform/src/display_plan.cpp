@@ -30,6 +30,20 @@ constexpr std::array<render::Size, 14> kWindowSizes{{{3840, 2160},
                                                      {800, 600},
                                                      {640, 480}}};
 
+// The usual sizes of each shape (#2934), largest first; the list above stays as short as it was.
+constexpr std::array<render::Size, 30> kShapedSizes{
+    {{5120, 2160}, {5120, 1440}, {3840, 2160}, {3840, 1600}, {3840, 1080}, {3440, 1440}, {3200, 1800}, {2880, 2160},
+     {2560, 1440}, {2560, 1080}, {2560, 720},  {1920, 1440}, {1920, 1080}, {1920, 810},  {1920, 540},  {1720, 720},
+     {1706, 480},  {1600, 1200}, {1600, 900},  {1366, 768},  {1280, 960},  {1280, 720},  {1280, 540},  {1138, 480},
+     {1024, 768},  {960, 720},   {960, 540},   {854, 480},   {800, 600},   {640, 480}}};
+
+// Widest first, of two as wide the higher one; each once.
+void sort_sizes(std::vector<render::Size>& sizes) {
+    std::ranges::sort(sizes, [](render::Size a, render::Size b) { return a.w != b.w ? a.w > b.w : a.h > b.h; });
+    const auto twice = std::ranges::unique(sizes);
+    sizes.erase(twice.begin(), twice.end());
+}
+
 std::int64_t area(render::Rect r) noexcept {
     return r.empty() ? 0 : std::int64_t{r.w} * r.h;
 }
@@ -255,25 +269,54 @@ StartPlan plan_start(std::span<const Monitor> monitors, const StartWish& wish) {
     return plan;
 }
 
-std::vector<render::Size> full_screen_sizes(const Monitor& monitor) {
+bool has_shape(render::Size size, render::Size shape) noexcept {
+    if (no_size(shape)) {
+        return true;
+    }
+    constexpr std::int64_t kPart = 50;  // a fiftieth, two percent
+    const std::int64_t wanted = std::int64_t{size.h} * shape.w;
+    return size.w > 0 && size.h > 0 && std::abs(std::int64_t{size.w} * shape.h - wanted) * kPart <= wanted;
+}
+
+render::Size largest_of_shape(render::Size area, render::Size shape) noexcept {
+    if (no_size(area) || has_shape(area, shape)) {
+        return area;
+    }
+    const auto wide = static_cast<std::int32_t>(std::int64_t{area.h} * shape.w / shape.h);
+    return wide <= area.w
+               ? render::Size{std::max(wide, 1), area.h}
+               : render::Size{area.w, std::max(static_cast<std::int32_t>(std::int64_t{area.w} * shape.h / shape.w), 1)};
+}
+
+std::vector<render::Size> full_screen_sizes(const Monitor& monitor, render::Size shape) {
     const render::Size own = monitor.pixels;
     std::vector<render::Size> out;
-    for (const render::Size s : monitor.modes) {
-        if (drawn_resolution(s, own) == s && (s.w >= s.h) == (own.w >= own.h)) {
+    const auto take = [&](render::Size s) {
+        if (drawn_resolution(s, own) == s && (s.w >= s.h) == (own.w >= own.h) && has_shape(s, shape)) {
             out.push_back(s);
         }
+    };
+    std::ranges::for_each(monitor.modes, take);
+    if (!no_size(shape)) {
+        std::ranges::for_each(kShapedSizes, take);
     }
-    std::ranges::sort(out, [](render::Size a, render::Size b) { return a.w != b.w ? a.w > b.w : a.h > b.h; });
-    const auto twice = std::ranges::unique(out);
-    out.erase(twice.begin(), twice.end());
+    sort_sizes(out);
     return out;
 }
 
-std::vector<render::Size> window_sizes(const Monitor& monitor) {
+std::vector<render::Size> window_sizes(const Monitor& monitor, render::Size shape) {
     const render::Rect in = inside_area(monitor);
     std::vector<render::Size> out;
-    std::ranges::copy_if(kWindowSizes, std::back_inserter(out),
-                         [&](render::Size s) { return s.w <= in.w && s.h <= in.h; });
+    const auto take = [&](render::Size s) {
+        if (s.w <= in.w && s.h <= in.h && has_shape(s, shape)) {
+            out.push_back(s);
+        }
+    };
+    if (no_size(shape)) {
+        std::ranges::for_each(kWindowSizes, take);
+    } else {
+        std::ranges::for_each(kShapedSizes, take);
+    }
     return out;
 }
 
