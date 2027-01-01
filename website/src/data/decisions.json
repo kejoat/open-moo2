@@ -20,28 +20,10 @@
 			],
 			"recommend": "A",
 			"why": "In a battle the pointer says what a click will do, so it has to be seen at once. One and a half times is enough for that and still lets you see the ship."
-		},
-		{
-			"id": "Q155",
-			"when": "later",
-			"issue": 2499,
-			"title": "Encyclopedia: what shall the picture show when you stop it?",
-			"asked": "2026-12-30",
-			"about": "You wished to stop the picture and let it play again (now with a click on it), and no jump when it stops. All 172 turning pictures were measured. Different size and place can be put right by scaling. But the still pictures of the game show many things from another side: for 81 of the 172 there is no moment of the turning picture that looks the same. You want to try both ways before you decide. So the program gets a row in the settings for the trial, \"Encyclopedia: stop shows\", with both ways; at first it is B. When you have tried them, choose here; the row then goes away again.",
-			"pictures": [
-				{ "title": "Three technologies", "note": "Left while it turns, in the middle A after stop, right B after stop.", "images": [
-					{ "file": "q155-1.webp", "label": "Row 1: the still picture fits. Rows 2 and 3: with A the thing jumps to another side", "alt": "Nine pictures in three rows: turning, still picture, halted picture", "width": 1444, "height": 1152 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "The clear still picture", "means": "Stop shows the game's still picture, scaled to the same size and place. It is brighter and cleaner, but for about half of the pictures the thing jumps to another side." },
-				{ "key": "B", "name": "The turning picture halts", "means": "Stop holds the picture as it stands, like pause in a film. Nothing jumps, for none of the 172. The halted picture is a little darker and has fine lines. The setting \"still pictures\" then shows a halted picture too. The 39 buildings keep their clear picture." }
-			],
-			"recommend": "B",
-			"why": "It is exactly what you asked for: the same thing, the same size, the same place, no jump."
 		}
 	],
 	"solved": [
+		{ "id": "S215", "issue": 2499, "date": "2027-01-01", "title": "Encyclopedia: a stopped picture halts as it stands, and the owner tries both ways", "decision": "B for now: the turning picture halts, nothing jumps. The owner would like to try both ways, to see whether the change to the clear still picture can be made smooth and is worth it.", "effect": "The program stays as it is. A page to try both, with a smooth change as a third way, is made for the owner; after it he decides." },
 		{ "id": "S214", "issue": 2875, "date": "2027-01-01", "title": "Encyclopedia: a page without a picture is the text alone", "decision": "A: the text alone in one calm area, without the line.", "effect": "The pages without a picture follow this look; what is still missing of it comes with the next batches." },
 		{ "id": "S213", "issue": 2641, "date": "2027-01-01", "title": "Epilepsy friendly: shield and burning web flow calmly", "decision": "A: calm, at most two flashes a second.", "effect": "Nothing changes: this is how it is since batch 169; batch 170 also keeps the view of a battle calm." },
 		{ "id": "S212", "issue": 2809, "date": "2027-01-01", "title": "Encyclopedia: clear steps between the three greens of the list", "decision": "A: clear steps, as built.", "effect": "Nothing changes: this is how it is since batch 168." },
