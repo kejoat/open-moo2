@@ -77,9 +77,15 @@ inline constexpr int kHiredMarks = kServiceMarks + kLeaderWords + 1, kGuardianAl
 inline constexpr std::uint32_t kGuardianGift = 2;
 // Reserved for the story on this map, for every empire (#2543).
 inline constexpr int kReservedMarks = kGuardianAlong + 1;
+// The other candidate owes the human a declaration after a refused election (#2326). One entry per
+// candidate, holding the human's empire plus one. The refit marks that follow have their own save lines.
+inline constexpr int kCouncilWars = kReservedMarks + kLeaderWords;
+inline void owe_council_war(RecordTable& players, int candidate, int human) {
+    players.set_mark(kCouncilWars + candidate, static_cast<std::uint32_t>(human + 1));
+}
 // Whose ships can come along (the empire + 1, 0 = nobody's; rebuilt on load), and for each of them in the yard the
 // design it had before the refit: an unfinished one does not count on the next map.
-inline constexpr int kWatchRefits = kReservedMarks + kLeaderWords, kRefitWords = 25;
+inline constexpr int kWatchRefits = kCouncilWars + kLockRow, kRefitWords = 25;
 inline constexpr int refit_mark(int slot) {
     return kWatchRefits + 1 + slot * kRefitWords;
 }

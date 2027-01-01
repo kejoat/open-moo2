@@ -728,6 +728,22 @@ TEST_CASE("campaign ships: a locked treaty stays, whoever wants to change it (#6
     WARN("the alliance that was not locked had ended in " << free_changed << " of 30 galaxies");
 }
 
+TEST_CASE("campaign: an explicit treaty replaces the council war kept by a lock (#2326)", "[save][campaign]") {
+    const sim::Mission m = map_with_ships();
+    sim::MissionState state = sim::start_mission(m, {});
+    auto game = new_game(4242, 3);
+    const auto order = [&](const CampaignOrder& o) {
+        must(sim::apply_campaign_order(*game, m, state, o, nullptr, &all_rules()));
+    };
+    order({.kind = Order::lock_treaty, .who = 0, .whom = 1, .amount = 9});
+    sim::owe_council_war(game->players, 1, 0);
+    order({.kind = Order::lock_treaty, .who = 0, .whom = 1, .amount = 20});
+    CHECK(game->players.mark(sim::kCouncilWars + 1) == 1);
+    order({.kind = Order::set_treaty, .who = 0, .whom = 1, .treaty = sim::TreatyKind::alliance});
+    CHECK(game->players.mark(sim::kCouncilWars + 1) == 0);
+    CHECK(game->players.u8_of(0, kTreaty, 1) == 2);
+}
+
 TEST_CASE("campaign ships: the marks live in the save and the same start gives the same game (#621)",
           "[save][campaign]") {
     const sim::Mission m = map_with_ships();
