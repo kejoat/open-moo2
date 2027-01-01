@@ -7174,16 +7174,17 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // original's picture that clicks, `factor` = ScreenStack::pointer_factor.
     const auto show_set = [&](const ui::PointerSetPtr& looks, int number, bool battle, std::int32_t hot,
                               std::int32_t factor) {
-        const auto news = pointer_look.follow({.looks = looks,
-                                               .number = number,
-                                               .battle = battle,
-                                               .hot = hot,
-                                               .moves = comfort.pointer_moves && !ui::access_look().calm,
-                                               .rows = p.logical.h,
-                                               .rows_shown = p.dest.h * factor,
-                                               .percent = comfort.pointer_size,
-                                               .surface = &surface},
-                                              pointer_time());
+        const auto news = pointer_look.follow(
+            {.looks = looks,
+             .number = number,
+             .battle = battle,
+             .hot = hot,
+             .moves = pointers_move(comfort.pointer_moves, session.options.animations, ui::access_look().calm),
+             .rows = p.logical.h,
+             .rows_shown = p.dest.h * factor,
+             .percent = comfort.pointer_size,
+             .surface = &surface},
+            pointer_time());
         if (news) {
             window.set_system_pointer_visible(news->then.film != nullptr);
             if (news->then.film) {
