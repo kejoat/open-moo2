@@ -36,8 +36,9 @@ std::string title_of(const mods::Mod& mod, Language language, std::size_t longes
     return std::format("\"{}\"", shortened(title, longest));
 }
 
-// "\"A\", \"B\" and 2 more".
-std::string titles_of(const mods::GameScripts& scripts, Language language, const auto& counts) {
+// "\"A\", \"B\" and more: 2".
+std::string titles_of(const mods::GameScripts& scripts, Language language, const auto& counts,
+                      std::size_t most = kMostNamed) {
     const std::size_t longest = std::ranges::count_if(scripts, counts) > 1 ? kLongestOfTwo : kLongestName;
     std::string out;
     std::size_t named = 0, more = 0;
@@ -45,7 +46,7 @@ std::string titles_of(const mods::GameScripts& scripts, Language language, const
         if (!counts(s)) {
             continue;
         }
-        if (named++ < kMostNamed) {
+        if (named++ < most) {
             out += (out.empty() ? "" : ", ") + title_of(*s.mod, language, longest);
         } else {
             ++more;
@@ -113,8 +114,9 @@ std::string mod_script_question(const Session& session, const std::string& title
 }
 
 std::string mod_load_question(const Session& session, const mods::GameScripts& scripts) {
-    const std::string titles =
-        titles_of(scripts, session.language, [&session](const mods::GameScript& s) { return is_unknown(session, s); });
+    const std::string titles = titles_of(
+        scripts, session.language, [&session](const mods::GameScript& s) { return is_unknown(session, s); },
+        1);  // the box with YES and NO has little room
     return session.language == Language::german
                ? std::format(
                      "Dieses Spiel hat Skripte von Mods, die hier neu sind: {}. Ein Skript kann dieses Spiel "
