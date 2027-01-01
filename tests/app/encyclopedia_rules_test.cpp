@@ -760,6 +760,9 @@ TEST_CASE("rule pages: what is easily left out stands there in both languages (#
     has_not(de, "difficulty", "nichts an deinen Kolonien");
     has(en, "difficulty", "Conquered people> of computer empires rise a little more often.");
     has(de, "difficulty", "Eroberte> aus Computerreichen erheben sich etwas öfter.");
+    // A throw of 100 catches every spy (the parity cases of the espionage hold the rule).
+    has(en, "spies", "Here, too, a throw of 100 always succeeds, so even the best spy can be caught.");
+    has(de, "spies", "Auch hier gelingt ein Wurf von 100 immer, also kann es auch den besten Spion treffen.");
     // Whoever is elected: a refusal brings the others to the other candidate, and war with him.
     has(en, "votes",
         "all other empires join the one elected, or the other candidate if that was you, and he is at war");
