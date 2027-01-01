@@ -686,9 +686,10 @@ private:
         if (const auto& ships = m.bring.ships; ships && !ships->reserve.empty()) {
             const int d = index_of(m.designs, ships->reserve);
             if (d < 0) {
-                problem(m.bring.line, Fault::no_such_design, {ships->reserve});
+                problem(ships->reserve_line, Fault::no_such_design, {ships->reserve});
             } else if (m.designs[static_cast<std::size_t>(d)].parts.hull > ships->max_hull) {
-                both(m.bring.line, "the reserve design exceeds max_hull", "Der Reserveentwurf überschreitet max_hull");
+                both(ships->reserve_line, "the reserve design exceeds max_hull",
+                     "Der Reserveentwurf überschreitet max_hull");
             }
         }
         groups_ = ship_groups(m);

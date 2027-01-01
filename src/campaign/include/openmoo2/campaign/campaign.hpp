@@ -232,6 +232,7 @@ struct BringShips {
     int max_hull = 5;
     Number at_least{};
     std::string reserve{}, group{};
+    std::uint32_t reserve_line = 0;  // in the file, for the check
 };
 struct Bring {
     std::optional<BringMoney> money{};

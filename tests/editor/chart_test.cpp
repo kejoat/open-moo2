@@ -681,6 +681,29 @@ TEST_CASE("chart: what comes along into a map is switched on and off, limits by 
         CHECK(work->document().file_text("campaign.json") == before);
     }
 
+    // The limits of the money, the technologies and the leaders come back with their lamp, too (#2871).
+    {
+        const auto limits = parse_json(R"({"money":{"percent":50,"max":300},"leaders":{"choose":2}})").value;
+        REQUIRE(limits.has_value());
+        REQUIRE(work->change_chart("hand", [&](const ChartEdit& e) { return e.set_bring(second, true, &*limits); })
+                    .fault.en.empty());
+        const std::string with_limits = work->document().file_text("campaign.json");
+        CHECK(work->chart().find(second)->brings_part);
+        REQUIRE(work->toggle_bring("off", second).fault.en.empty());
+        CHECK_FALSE(work->chart().find(second)->brings);
+        CHECK(work->document().file_text("campaign.json") == before);
+        REQUIRE(work->toggle_bring("on", second).fault.en.empty());
+        CHECK(work->document().file_text("campaign.json") == with_limits);
+        // Behind another step they are forgotten, as those of the ships.
+        REQUIRE(work->toggle_bring("off", second).fault.en.empty());
+        REQUIRE(work->toggle_fleet("plans", second, true).fault.en.empty());
+        REQUIRE(work->toggle_fleet("plans", second, true).fault.en.empty());
+        REQUIRE(work->toggle_bring("on", second).fault.en.empty());
+        CHECK_FALSE(work->chart().find(second)->brings_part);
+        REQUIRE(work->toggle_bring("off", second).fault.en.empty());
+        CHECK(work->document().file_text("campaign.json") == before);
+    }
+
     // Written by hand: shown as it is, and another change leaves it alone.
     CHECK(set(true).fault.en.empty());
     campaign::PackageFiles files = work->document().files();

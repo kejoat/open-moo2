@@ -135,8 +135,8 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
                 box.bottom -= 2;
             }
             put_ways(out, box, rows, s.ways.size(), rows.pitch);
-            constexpr std::int32_t kFacts = 5;  // lines
-            put_picture(out, box, kFacts * rows.pitch);
+            const std::int32_t facts = s.by_hand ? 7 : 5;  // lines: what a map made by hand can do here has more words
+            put_picture(out, box, facts * rows.pitch);
             out.facts = {box.x, box.top, box.w, std::max(box.room(), 0)};
             break;
         }

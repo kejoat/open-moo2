@@ -62,6 +62,9 @@ EditorPage aim_at(EditorDesk& desk, const editor::Target& target) {
     EditorPlace& place = desk.place;
     place.aim = target;
     place.focus = 0;
+    if (target.where == Where::station && target.member == "reserved_leaders") {
+        place.chart.leader = static_cast<int>(target.number);
+    }
     const auto of_map = [&](EditorPage page) {
         if (!desk.work->show_map(target.station)) {
             place.aim = editor::Target{.where = Where::station, .station = target.station};

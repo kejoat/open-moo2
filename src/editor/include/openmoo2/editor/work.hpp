@@ -105,6 +105,8 @@ public:
     // The switches for ships and designs of a map (#2525). What the author has written about the ships by hand comes
     // back with the switch until something else changes (ChartStation::ships_off); undo brings it back at any time.
     Did toggle_fleet(std::string step, const std::string& station, bool designs);
+    // The same switch for the money, the technologies and the leaders, with their limits (ChartStation::bring_off).
+    Did toggle_bring(std::string step, const std::string& station);
     // A new station inside this way, behind the station, or before it when that is an ending.
     Did add_station(std::string step, StationKind kind, const WayRef& way, std::optional<Cell> cell = std::nullopt);
     Did add_station(std::string step, StationKind kind, std::string_view station);

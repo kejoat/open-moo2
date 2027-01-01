@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <format>
 #include <functional>
 #include <map>
@@ -56,6 +57,8 @@ Words words_of(const Chart& chart, const campaign::Problem& problem) {
             for (std::string& value : p.values) {
                 value = shown_title(chart, value);
             }
+        } else if (p.fault == Fault::leader_earlier && p.values.size() > 1) {  // the leader's number, then the map
+            p.values[1] = shown_title(chart, p.values[1]);
         }
         p = campaign::numbered(p.fault, std::move(p.values), p.file, p.line, shown_title(chart, p.station), p.warning);
     }
@@ -719,6 +722,11 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                        .where = std::move(where),
                        .file = f.problem.file,
                        .line = f.problem.line});
+        if ((f.problem.fault == Fault::leader_earlier || f.problem.fault == Fault::leader_brought) &&
+            !f.problem.values.empty()) {
+            const std::string& number = f.problem.values.front();
+            (void)std::from_chars(number.data(), number.data() + number.size(), out.back().leader);
+        }
         in_rules.tell(out.back());
         if (f.problem.fault == Fault::language_missing && f.problem.warning && !f.problem.values.empty()) {
             out.back().language = f.problem.values.front();  // the main one is no matter of translating

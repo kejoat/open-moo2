@@ -1131,11 +1131,7 @@ Transition ChartScreen::press(int id) {
         after(desk.toggle_fleet(say({"ships and designs", "Schiffe und Entwürfe"}), station, id == kBringDesigns),
               false);
     } else if (id == kMapBring) {
-        const ChartStation* const map = chosen();
-        const bool now = map != nullptr && map->brings;
-        after(desk.change_chart(say({"what comes along", "was mitkommt"}),
-                                [&](const ChartEdit& edit) { return edit.set_bring(station, !now); }),
-              false);
+        after(desk.toggle_bring(say({"what comes along", "was mitkommt"}), station), false);
     } else if (id >= kMapPage && id < kMapPage + static_cast<int>(kMapPages)) {
         return open_map(static_cast<EditorPage>(static_cast<int>(EditorPage::who) + id - kMapPage));
     } else if (id >= kWay && id < kWay + 20) {

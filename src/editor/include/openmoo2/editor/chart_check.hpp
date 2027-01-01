@@ -42,6 +42,7 @@ struct Point {
     // ... and what the reader names: the file, and its line when it is saved; "" = it comes from the editor itself.
     std::string file{};
     std::uint32_t line = 0;
+    int leader = -1;         // it is about the leader with this number (the row for the story)
     std::string language{};  // it is about the texts of this language, which is not the main one ...
     std::string text_key{};  // ... and of these about this one, "" = about all that are missing
     // Of a mistake in the goals and events (rules.hpp): only the file can change it, or the field that is wrong.

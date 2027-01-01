@@ -852,7 +852,7 @@ ChartResult ChartEdit::toggle_leader(std::string_view station, int leader) const
     return out;
 }
 
-ChartResult ChartEdit::set_bring(std::string_view station, bool all) const {
+ChartResult ChartEdit::set_bring(std::string_view station, bool all, const JsonValue* limits) const {
     const ChartStation* s = chart_.find(station);
     if (s == nullptr || s->kind != StationKind::map) {
         return not_there();
@@ -866,7 +866,10 @@ ChartResult ChartEdit::set_bring(std::string_view station, bool all) const {
     JsonValue what = old && old->is_object() ? *old : object_of({});
     if (all) {
         for (const std::string_view name : kComesAlong) {
-            what.members.push_back({std::string{name}, object_of({})});
+            const JsonValue* had = limits != nullptr ? limits->find(name) : nullptr;
+            if (had != nullptr || limits == nullptr) {  // a part the author had left out stays out
+                what.members.push_back({std::string{name}, had != nullptr ? *had : object_of({})});
+            }
         }
     } else {
         std::erase_if(what.members, [](const auto& m) { return m.key != "ships" && m.key != "designs"; });
