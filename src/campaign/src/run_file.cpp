@@ -497,13 +497,18 @@ std::size_t take_entrance(RunFile& file, Entrance entrance) {
         }
         return static_cast<std::size_t>(found - file.entrances.begin());
     }
-    if (file.entrances.size() == kMostEntrances) {  // the oldest one that is on another way than where he stands
-        const auto other =
-            std::ranges::find_if(file.entrances, [&](const Entrance& e) { return !on_the_way(e.run, entrance.run); });
-        const auto goes = other == file.entrances.end() ? file.entrances.begin() : other;
-        file.current -=
-            goes - file.entrances.begin() < static_cast<std::ptrdiff_t>(file.current) ? std::size_t{1} : std::size_t{0};
-        file.entrances.erase(goes);
+    if (file.entrances.size() == kMostEntrances) {
+        // The oldest one that is on another way than the new one goes, never the one where he stands: `current` has to
+        // name the same station afterwards, for not every caller sets it anew.
+        std::size_t goes = file.current == 0 ? 1 : 0;
+        for (std::size_t n = 0; n < file.entrances.size(); ++n) {
+            if (n != file.current && !on_the_way(file.entrances[n].run, entrance.run)) {
+                goes = n;
+                break;
+            }
+        }
+        file.current -= goes < file.current ? std::size_t{1} : std::size_t{0};
+        file.entrances.erase(file.entrances.begin() + static_cast<std::ptrdiff_t>(goes));
     }
     file.entrances.push_back(std::move(entrance));
     return file.entrances.size() - 1;

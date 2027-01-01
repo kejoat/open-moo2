@@ -1090,7 +1090,7 @@ program from before says that a newer one wrote it. The run and each fleet secti
 1000 wait (`kMostWaiting`). Of more, those without an officer, the support ships and the small ones go first, and the
 next report tells how many (`bag given_up`). So a save always has room. A run file that still gets too large forgets its
 oldest stations, no more than needed and never the one it stands at (`write_fitting_run_file()`); the running program
-forgets the same ones, or they would come back as the newest. The places that `at_start` needs are kept free before
+forgets the same ones, or they would come back as the newest. A file also holds at most 1000 stations: for the next one the oldest on another way goes, here too never the one it stands at. The places that `at_start` needs are kept free before
 anything comes along (`arrival_room()`): the most that are taken at one time when its orders run in their order, with
 those of the goals they reach, less what they take away again.
 
