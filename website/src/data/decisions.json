@@ -1,1770 +1,1770 @@
 {
- "_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
- "open": [
-  {
-   "id": "Q174",
-   "when": "later",
-   "issue": 2962,
-   "title": "Mods with scripts: may a mod change the rules for just one empire or colony while a game runs?",
-   "asked": "2027-01-01",
-   "about": "Today a mod can set numbers when you start a game. Should its script also be able to change them between turns? Imagine two neighbours, one at war, the other at peace. A mod wants people to grow 20 percent more slowly only where there is war. Your note was compared with our first draft and two other ways: its idea of values for one empire or colony is better than ours, which changed a number for the whole galaxy. With A or B the mod says beforehand what it may change, the game sets limits, and at most 64 changes count in a turn. The numbers are set before you give orders: if you make peace now, the penalty ends next turn. Forecasts and computer players use the same numbers. With all three no script of a mod runs while a turn or a battle is calculated, as you decided (S209).",
-   "options": [
-    {
-     "key": "A",
-     "name": "For single empires and colonies",
-     "means": "Only the empire at war grows more slowly; a colony can get a bonus of its own. Begins with ten things: morale, food, industry, research, pollution, upkeep, taxes, trade goods, housing and growth. You can point at the growth figure and read which mod changed it, by how much and why; the window Mods lists what applies this turn. Your save keeps the changes. More work: about ten pieces."
-    },
-    {
-     "key": "B",
-     "name": "Only for the whole galaxy",
-     "means": "A mod can change many more kinds of numbers, but a cut in growth would hit the peaceful neighbour, too. Less work."
-    },
-    {
-     "key": "C",
-     "name": "No, the rules of the start stay",
-     "means": "As today: a mod can give a reward after a turn, but it cannot change growth as wars begin and end."
-    }
-   ],
-   "recommend": "A",
-   "why": "It does what authors really want, the peaceful neighbour is spared, and the screen always tells why a number is different. It takes your idea and adds that one change can cover a whole group, for example every empire at war, so it stays fast in the largest games."
-  }
- ],
- "solved": [
-  {
-   "id": "S217",
-   "issue": 2620,
-   "date": "2027-01-01",
-   "title": "Mouse pointers in battle: larger again?",
-   "decision": "No size of its own for battles: every pointer is equally large on all screens. Instead all pointers get larger by default: what was 150 percent becomes the new 100 percent (#2981).",
-   "effect": "Remake only: map, menus and battles show the same pointer, one and a half times as large as before at the default size. Classic is unchanged."
-  },
-  {
-   "id": "S216",
-   "issue": 2499,
-   "date": "2027-01-01",
-   "title": "Encyclopedia: a stopped picture halts as it stands, after the owner has tried all ways",
-   "decision": "B: it halts as it stands.",
-   "effect": "The program stays as it is; the trial setting for the other ways goes out of the code."
-  },
-  {
-   "id": "S215",
-   "issue": 2499,
-   "date": "2027-01-01",
-   "title": "Encyclopedia: a stopped picture halts as it stands, and the owner tries both ways",
-   "decision": "B for now: the turning picture halts, nothing jumps. The owner would like to try both ways, to see whether the change to the clear still picture can be made smooth and is worth it.",
-   "effect": "The program stays as it is. A page to try both, with a smooth change as a third way, is made for the owner; after it he decides."
-  },
-  {
-   "id": "S214",
-   "issue": 2875,
-   "date": "2027-01-01",
-   "title": "Encyclopedia: a page without a picture is the text alone",
-   "decision": "A: the text alone in one calm area, without the line.",
-   "effect": "The pages without a picture follow this look; what is still missing of it comes with the next batches."
-  },
-  {
-   "id": "S213",
-   "issue": 2641,
-   "date": "2027-01-01",
-   "title": "Epilepsy friendly: shield and burning web flow calmly",
-   "decision": "A: calm, at most two flashes a second.",
-   "effect": "Nothing changes: this is how it is since batch 169; batch 170 also keeps the view of a battle calm."
-  },
-  {
-   "id": "S212",
-   "issue": 2809,
-   "date": "2027-01-01",
-   "title": "Encyclopedia: clear steps between the three greens of the list",
-   "decision": "A: clear steps, as built.",
-   "effect": "Nothing changes: this is how it is since batch 168."
-  },
-  {
-   "id": "S211",
-   "issue": 2811,
-   "date": "2027-01-01",
-   "title": "Encyclopedia: the picture of a technology turns a whole turn",
-   "decision": "A: a whole turn, always in the same direction, as built. The part that is a little softer stays.",
-   "effect": "Nothing changes: this is how it is since batch 168."
-  },
-  {
-   "id": "S210",
-   "issue": 2641,
-   "date": "2026-12-31",
-   "title": "Fewer flashes: the original pictures stay, only their animation gets gentler",
-   "decision": "None of the nine versions. The original artwork and what it shows stay; only the animation of the shield and the burning web becomes gentler, so that it looks nearly the same with much less flicker. The game menu keeps rolling in and out.",
-   "effect": "The nine drawings are dropped. A new version with the switch \"Epilepsy friendly\" is made from the original pictures and shown beside today's before it is built in. The menu no longer appears and goes at once with the switch (#2641)."
-  },
-  {
-   "id": "S209",
-   "issue": 159,
-   "date": "2026-12-31",
-   "title": "Mods with scripts: not in the middle of a calculation in 1.0",
-   "decision": "A: not in 1.0.",
-   "effect": "Scripts act between two turns. Numbers inside the calculation of a turn are changed by mods with the fixed list, as today (#159)."
-  },
-  {
-   "id": "S208",
-   "issue": 159,
-   "date": "2026-12-31",
-   "title": "Mods with scripts: windows of their own in 1.0",
-   "decision": "B: everything as planned in December.",
-   "effect": "Besides messages and report pages, scripts of mods may in 1.0 also show panels on the screens of the game and dialogs of their own, and give orders for the player. It takes more work and more safety checks, so 1.0 comes later (#159)."
-  },
-  {
-   "id": "S207",
-   "issue": 2766,
-   "date": "2026-12-31",
-   "title": "Network game: the look of the room where the host waits",
-   "decision": "B: the metal box of the hot-seat set-up, made larger.",
-   "effect": "The room of a network game is drawn as that box; the look of the green console is taken out again (#2766)."
-  },
-  {
-   "id": "S206",
-   "issue": 2766,
-   "date": "2026-12-31",
-   "title": "When the host of a network game removes a player, the host chooses what becomes of the empire",
-   "decision": "The host is asked each time: the seat is free for somebody new, a computer player takes over, or the empire leaves the game.",
-   "effect": "Before that the game is saved, so a mistake can be undone. While a seat is free, the host may play for it after a question."
-  },
-  {
-   "id": "S205",
-   "issue": 2626,
-   "date": "2026-12-31",
-   "title": "The bottom bar gets the lettering B3, \"Deck\"",
-   "decision": "B3, Deck.",
-   "effect": "All nine words of the bar below the map get new letters in the Remake, evenly spaced and with a slant that fits the bar. Classic keeps the original's."
-  },
-  {
-   "id": "S204",
-   "issue": 2766,
-   "date": "2026-12-31",
-   "title": "The host of a network game may go on alone with a saved game",
-   "decision": "Yes, after a question.",
-   "effect": "Before a saved network game opens as a game at one computer, a box says that you will see the other empires, and asks. So a game is not lost when the others have no time any more."
-  },
-  {
-   "id": "S203",
-   "issue": 2583,
-   "date": "2026-12-31",
-   "title": "Computer players keep their plans of revenge, and they declare no war over a planet you lost",
-   "decision": "Both repairs are on in new games of the Remake.",
-   "effect": "If you anger a computer player again and again, it really sends a fleet within 20 turns. A planned war is dropped when the planet has changed hands. Games already begun keep their rules, and Classic stays as the original."
-  },
-  {
-   "id": "S202",
-   "issue": 2633,
-   "date": "2026-12-30",
-   "title": "A battle fought by hand gets a line in the message log, too",
-   "decision": "Yes, the same line as for a battle that is worked out at once.",
-   "effect": "Remake only, one line for each person who took part (#2633)."
-  },
-  {
-   "id": "S201",
-   "issue": 2525,
-   "date": "2026-12-30",
-   "title": "A leader stays on the ship when both come along into the next map; the author decides what comes",
-   "decision": "Yes: a leader who serves on a ship that comes along stays on it. The author of a campaign can set what may be taken into the next map. The author also has to see to it that what comes along and what is to be had on the maps before fit together, for example that a leader who is met for the first time on the second map does not turn up by chance on the first.",
-   "effect": "Built with the ships that come along (#2525), after batch 164. So that an author can keep a leader out of a map until the story brings them, the campaign format gets a lock for leaders and an event that gives one."
-  },
-  {
-   "id": "S200",
-   "issue": 2506,
-   "date": "2026-12-30",
-   "title": "While a turn is calculated: a subtle line under GAME",
-   "decision": "The line stands at the top, centred under GAME.",
-   "effect": "Remake only: the box goes away, the pointer becomes the clock, and the line appears when a turn takes longer than half a second."
-  },
-  {
-   "id": "S199",
-   "issue": 2498,
-   "date": "2026-12-30",
-   "title": "The switch \"Epilepsy friendly\": shield and burning web a little weaker and slower",
-   "decision": "With the switch on, the shield of a planet under fire and the burning web are dimmed a little, less than in the proposal, and their animation runs more slowly, so that nothing flickers. They do not stand still.",
-   "effect": "Remake only, off at first; with the switch off nothing changes. The strength is chosen so that it stays under the guideline's limit. The game menu that is closed and opened again quickly was not commented on; the proposal for it is built with the same switch."
-  },
-  {
-   "id": "S198",
-   "issue": 2463,
-   "date": "2026-12-30",
-   "title": "Tutorial: the ring of light, and a version with it everywhere",
-   "decision": "The ring stays for the star. In addition there is an option that shows the ring of light in the whole tutorial instead of the white corners: round for a star, an almost rectangular frame with rounded corners for everything else.",
-   "effect": "Remake only, an option to switch on and off, off at first. It holds for the tutorial and for the guides of campaigns."
-  },
-  {
-   "id": "S197",
-   "issue": 2480,
-   "date": "2026-12-30",
-   "title": "CODEX beside RETURN in every window",
-   "decision": "The button stands beside RETURN in all windows, 4:3 too, and its word has letters of the same size and width as RETURN.",
-   "effect": "Remake only. On the one page of the 4:3 window where four small buttons are in the way, these make room; nothing is covered."
-  },
-  {
-   "id": "S196",
-   "issue": 2480,
-   "date": "2026-12-30",
-   "title": "CODEX stands beside RETURN on the Information screen",
-   "decision": "The CODEX button stands beside RETURN on the Information screen.",
-   "effect": "Remake only: in every window that is wider than 4:3 there is room for it on all pages, so it is built there. For windows of 4:3, where one page has its own buttons at this place, there is a question of its own."
-  },
-  {
-   "id": "S195",
-   "issue": 292,
-   "date": "2026-12-30",
-   "title": "The two install packages are built and tried",
-   "decision": "Yes, build both and try them. This replaces S40.",
-   "effect": "After batch 162 the Windows setup and the Linux package are built. Nothing is released. The Windows one is tried in Windows Sandbox at a time the owner names."
-  },
-  {
-   "id": "S194",
-   "issue": 23,
-   "date": "2026-12-30",
-   "title": "Network play in 1.0: everything",
-   "decision": "Everything belongs to 1.0: home network, internet, all at the same time, live battles, one turn a day and the server that calculates.",
-   "effect": "Version 1.0 waits for all steps of network play."
-  },
-  {
-   "id": "S193",
-   "issue": 159,
-   "date": "2026-12-30",
-   "title": "Mods may bring scripts in 1.0",
-   "decision": "In 1.0, as decided before.",
-   "effect": "Scripts in mods are built before 1.0, with a security check of their own."
-  },
-  {
-   "id": "S192",
-   "issue": 2488,
-   "date": "2026-12-30",
-   "title": "Campaign: the author decides what research may do",
-   "decision": "The author of a campaign decides: endless research or research up to a certain point; single technologies locked, also locked or unlocked by the course of the campaign; technologies known or unknown at the start of a campaign or a map; and whether the progress of the map before is kept or begins anew.",
-   "effect": "These become settings of a campaign and of each map, in the file and in the editor. What the author does not set goes on as in an ordinary game."
-  },
-  {
-   "id": "S191",
-   "issue": 2426,
-   "date": "2026-12-30",
-   "title": "Mouse pointer: system, original, own race, one fixed race, or own files",
-   "decision": "The option offers: the system pointer; the original pointers of the game; the pointer of your own race (before a game has started, the original ones); each race's set by itself; and own pointers from picture files that a player puts into a folder.",
-   "effect": "Remake only. The chosen race sets are built in as own work. Classic keeps the original pointer."
-  },
-  {
-   "id": "S190",
-   "issue": 2471,
-   "date": "2026-12-30",
-   "title": "Encyclopedia: turning pictures without flicker, and a switch for still ones",
-   "decision": "The 39 buildings that do not turn stand still. Nothing flickers in the encyclopedia. The pictures that turn keep their animation, and a game option that is off at first shows a still picture for these, too.",
-   "effect": "Remake only. The 172 turning pictures go through their clear part and back, without the disturbed part of the original. The scene after a finished research field stays as in the original. Classic does not change."
-  },
-  {
-   "id": "S189",
-   "issue": 2457,
-   "date": "2026-12-30",
-   "title": "Network play: Valve's library with libsodium",
-   "decision": "Valve's GameNetworkingSockets becomes part of the game, with libsodium as its encryption library.",
-   "effect": "Network play sends its messages over Valve's library. libsodium encrypts them, and a code word that the host reads out proves who is at the other end. It becomes part of the game only when the repairs of the security check are done and read once more. Network play needs a processor with AES and AVX; the rest of the game runs everywhere as before."
-  },
-  {
-   "id": "S188",
-   "issue": 2426,
-   "date": "2026-12-29",
-   "title": "Which new boarding figures do you like?",
-   "decision": "Boarding figures: you picked one of the new variants for each of the seven races; the other six stay as reworked.",
-   "effect": "These are the boarding figures of the new pointer sets. They are not in the game yet."
-  },
-  {
-   "id": "S187",
-   "issue": 2455,
-   "date": "2026-12-29",
-   "title": "Network play: the host sees only its own battles",
-   "decision": "A: a battle opens at the computer that opened the game only when a person sitting there takes part.",
-   "effect": "All computers are treated alike; it is built this way in step 5 (#2455)."
-  },
-  {
-   "id": "S186",
-   "issue": 2455,
-   "date": "2026-12-29",
-   "title": "Network play: the host may play for somebody who is gone",
-   "decision": "A: yes, after a question that says that the other empire will be seen.",
-   "effect": "The button appears only when somebody is gone. The one who comes back gets the seat again and reads in which turns somebody played for them (#2455)."
-  },
-  {
-   "id": "S185",
-   "issue": 2470,
-   "date": "2026-12-29",
-   "title": "The encyclopedia gets our own text, facts only",
-   "decision": "A, facts only: numbers from the rules and a few plain sentences of our own for each technology, taken only from facts of the game, its data and official sources for the game itself; nothing assumed, nothing invented, nothing that is not canon.",
-   "effect": "Remake only: technology pages get the numbers of the running rules and short sentences in our own words, each with a fact behind it that can be checked. No text is copied from the manual (#2470)."
-  },
-  {
-   "id": "S184",
-   "issue": 2417,
-   "date": "2026-12-29",
-   "title": "The encyclopedia is soft green",
-   "decision": "D: soft green, with two additions: where technologies are shown that the player does not have yet (#2418), their text is a bit darker, and the technology tree does the same, clearly darker than today.",
-   "effect": "Remake only: the encyclopedia and the technology tree take the green colours, entries not yet available are darker in both (#2417, #2418). Classic does not change."
-  },
-  {
-   "id": "S183",
-   "issue": 2426,
-   "date": "2026-12-29",
-   "title": "Which new mouse pointers shall the Remake get?",
-   "decision": "The new pointers follow your own sample sheet: a set for each of the 13 races with the normal pointer, attack, scan, boarding, ship direction, not possible and waiting. The question pointers come later.",
-   "effect": "These sets are redrawn as pixel art that fits the game, with small animations (issue 2440). The earlier 160 proposals are not used. The question pointers stay as they are for now."
-  },
-  {
-   "id": "S182",
-   "issue": 2416,
-   "date": "2026-12-29",
-   "title": "The Information screen of the Remake gets two new pages: your empire over time, and this game and your wars",
-   "decision": "Your empire over time (curves), and This game and your wars.",
-   "effect": "They take the places of Tech Review and Reference, which move into the encyclopedia. The save notes a few numbers of your own empire each turn; running games start with empty curves. Only what you know anyway is shown. Classic keeps its five pages."
-  },
-  {
-   "id": "S181",
-   "issue": 2281,
-   "date": "2026-12-29",
-   "title": "Gifts and the council: every gift counts, and a rule for whoever wants it otherwise",
-   "decision": "A gameplay option, off at first: worthless technologies are worth less for diplomacy matters.",
-   "effect": "New games of the Remake stay as built: every gift counts, also many small ones. Whoever switches the option on needs gifts that are really worth something to an empire. Classic is not concerned."
-  },
-  {
-   "id": "S180",
-   "issue": 2299,
-   "date": "2026-12-29",
-   "title": "Very strong ships stay with one target until it is destroyed",
-   "decision": "On in new games of the Remake.",
-   "effect": "Very strong ships of all sides, also yours on AUTO, finish one enemy first. By our measurements the computer players get neither stronger nor weaker. Running games keep their rules, Classic keeps the original's way."
-  },
-  {
-   "id": "S179",
-   "issue": 2069,
-   "date": "2026-12-29",
-   "title": "The two repairs that make the computer players weaker late in the game stay recommended",
-   "decision": "Both stay on by default in the Remake. Everything that shifts the difficulty is documented, with its own section on the website; before version 1.0 it is decided whether a rule brings the balance back to the original's.",
-   "effect": "New games of the Remake keep both repairs. Whoever plays with the recommended rules meets computer players that are weaker after about turn 150 than in the original; the website says how much and why. A rule that makes up for it, on by default and possible to switch off, is an open idea for the time before 1.0. Classic is not concerned."
-  },
-  {
-   "id": "S178",
-   "issue": 2116,
-   "date": "2026-12-29",
-   "title": "In very long games the invaders go on attacking",
-   "decision": "On in new games of the Remake.",
-   "effect": "Games beyond about turn 500 to 1,000 get harder for everybody, also for computer players. Shorter games do not change. Classic keeps the original's way; running games keep their rules."
-  },
-  {
-   "id": "S177",
-   "issue": 2281,
-   "date": "2026-12-29",
-   "title": "In the council friendly answers win votes in the Remake",
-   "decision": "A switch, on in new games of the Remake.",
-   "effect": "Whoever says yes to the computer empires and gives them gifts is more likely to get their votes. A victory by votes gets easier for a good diplomat. Classic keeps the original's way; running games keep their rules."
-  },
-  {
-   "id": "S176",
-   "issue": 1682,
-   "date": "2026-12-29",
-   "title": "Our letters on the painted buttons get a little harder",
-   "decision": "Step B for all buttons: two thirds of the way to soft.",
-   "effect": "Race buttons, game menu and options screen get the same step: the same letters and distances, the edges a little clearer. The letter A, whose hole in the middle runs together, is looked at on its own."
-  },
-  {
-   "id": "S175",
-   "issue": 2069,
-   "date": "2026-12-29",
-   "title": "On the two easiest levels the invaders go for the computer empires, as it was probably meant",
-   "decision": "The repair 'Invaders choose who counts less more seldom' stays in the recommended rules.",
-   "effect": "Late in long games the two easiest levels are kinder to a person than in the original (measured: 31 percent more people at turn 300). The page about the difficulty and the details of the switch say so. Classic is not concerned."
-  },
-  {
-   "id": "S174",
-   "issue": 2091,
-   "date": "2026-12-28",
-   "title": "OGG for mods comes now, with small repairs of our own",
-   "decision": "a: OGG now, with small repairs of our own.",
-   "effect": "The makers' newest state comes in with the few repairs proposed there, and a limit of our own refuses files that are made to do harm before anything is built from them. Tests with damaged files run over it, and the makers' list is looked at before every release."
-  },
-  {
-   "id": "S173",
-   "issue": 1897,
-   "date": "2026-12-28",
-   "title": "The website counts its visitors with GoatCounter and Google Analytics",
-   "decision": "Both, GoatCounter and Google Analytics, and the figures come into the owner's Grafana.",
-   "effect": "A box asks first, in English and German; nothing of either service loads before a yes, and visitors who send 'Do Not Track' or 'Global Privacy Control' are neither asked nor counted. The choice can be changed at any time from the foot of every page. The privacy text names both services. The figures are read by a Grafana of the owner's own."
-  },
-  {
-   "id": "S172",
-   "issue": 1970,
-   "date": "2026-12-28",
-   "title": "A battle with the keyboard: a light on the field",
-   "decision": "A: a light on the field.",
-   "effect": "The arrows move a light from cell to cell, Page Down jumps to the next enemy, Home back to the own ship; Enter does there what a click does. Every key always means the same. The mouse works as before, Classic stays as it is."
-  },
-  {
-   "id": "S171",
-   "issue": 1883,
-   "date": "2026-12-28",
-   "title": "Own music and sounds of a mod may be FLAC and OGG",
-   "decision": "FLAC and OGG, beside WAV (answer c).",
-   "effect": "The libraries of the makers of the formats come in, only their readers: libFLAC and, from one fixed newer state of its repository with the repairs of May 2026, libvorbis. Our own limits and tests with damaged files stand before them."
-  },
-  {
-   "id": "S170",
-   "issue": 1892,
-   "date": "2026-12-28",
-   "title": "Two new buttons in the bottom bar of the galaxy map",
-   "decision": "Only DESIGN and CODEX, one on each side of ZOOM; the other new buttons are left out for now, also on wider windows, even if the buttons become larger there.",
-   "effect": "From 16:9 on the bar has COLONIES, PLANETS, FLEETS, DESIGN, ZOOM, LEADERS, RACES, INFO and CODEX, with the same number of buttons on both sides. NEXT COLONY, UNDO, FIND and LOG get no button. The new words are English like the painted ones, as proposed (the answer did not speak of the language). 4:3 and Classic keep the original's six."
-  },
-  {
-   "id": "S169",
-   "issue": 1878,
-   "date": "2026-12-28",
-   "title": "OpenAL Soft may come into the Remake",
-   "decision": "Yes, OpenAL Soft, in steps (answer a).",
-   "effect": "The library comes in as a file of its own that the player can exchange, built without its setting files and head data from folders of the PC. First the same places as today, then headphones, 5.1 and 7.1, then rooms; each step can be listened to. Without its file the places stay. Classic never loads it."
-  },
-  {
-   "id": "S168",
-   "issue": 1801,
-   "date": "2026-12-27",
-   "title": "The arrow keys on the galaxy map",
-   "decision": "Tab goes from area to area: the GAME button, the map with its stars, the column at the right (money, command points, food, freighters, research), the bar at the bottom, and TURN as an area of its own. The arrow keys move inside the area: on the map from star to star, in the right column up and down, in the bar left and right, and up and down for the zoom there.",
-   "effect": "Step 11 of playing without a mouse (Remake only). A controller uses the same way later: its shoulder buttons do what Tab does, its stick does what the arrows do."
-  },
-  {
-   "id": "S167",
-   "issue": 1737,
-   "date": "2026-12-27",
-   "title": "Computer players and the warships they have ordered",
-   "decision": "The computer players go on ordering warships as in the original; counting the ordered ones stays a switch that is off at first.",
-   "effect": "The switch is in the rules (Remake only), off in new games."
-  },
-  {
-   "id": "S166",
-   "issue": 1760,
-   "date": "2026-12-27",
-   "title": "Space monsters: the original's numbers again, more in larger galaxies",
-   "decision": "A normal game of the Remake has about as many space monsters as the original again, and a higher difficulty brings more. The steps from very rare to abundant change that number clearly. Wide galaxies and galaxies with more stars have more monsters in proportion.",
-   "effect": "No repair of the galaxy generator is removed. The third one changes its way: the number is set first, as in the original, and then the monsters are placed as far apart as the map allows, instead of leaving out those that do not keep a fixed distance. Running games stay as they are."
-  },
-  {
-   "id": "S165",
-   "issue": 1759,
-   "date": "2026-12-27",
-   "title": "Ending trade, research or tribute: who is disliked for it",
-   "decision": "Repaired, too, with the same switch as broken alliances: whoever really ends an agreement is disliked for it, by the partner and by the others.",
-   "effect": "On in the Remake, off in Classic. It holds for trade, research and tribute as for alliances, pacts and peace."
-  },
-  {
-   "id": "S164",
-   "issue": 1692,
-   "date": "2026-12-27",
-   "title": "Every technology of a field: two settings for the price",
-   "decision": "Two settings: the full price for every further technology of a field, or half the price for every further one.",
-   "effect": "One row in the rules window: off, full price, half price. Off at first, Remake only. With half the price the first technology of a field costs the whole price and every further one half of it."
-  },
-  {
-   "id": "S163",
-   "issue": 1578,
-   "date": "2026-12-27",
-   "title": "Linux: a title bar for the window through libdecor",
-   "decision": "Use it: the build fetches the header of libdecor (MIT licence, fixed version and check number), so that the window gets a title bar on GNOME.",
-   "effect": "Nothing of it goes into our package; the player's own system brings the helper. Without it everything works as before. One more line in the list of third parties."
-  },
-  {
-   "id": "S162",
-   "issue": 1568,
-   "date": "2026-12-27",
-   "title": "Ending an alliance lowers your reputation",
-   "decision": "Repaired in the Remake, as a switch: whoever breaks an alliance is disliked for it.",
-   "effect": "On in new games of the Remake, off in Classic, and it can be switched off. Running games keep their course until the switch is set."
-  },
-  {
-   "id": "S161",
-   "issue": 1499,
-   "date": "2026-12-27",
-   "title": "The weapon that destroys planets, in the hands of the computer: a setting, off at first",
-   "decision": "An optional setting: the computer's weapon destroys the planet, too, and you see what happened. It is off at first, in the Remake as well.",
-   "effect": "A rule change that is in no recommended set. Without it everything stays as in the original: the colony is gone, the planet stays and can be settled again."
-  },
-  {
-   "id": "S160",
-   "issue": 1430,
-   "date": "2026-12-27",
-   "title": "Galactic Council in galaxies with more stars: a rule to choose",
-   "decision": "A switch in the rules window: the council meets as early as in the original's galaxy of the same size, or when half of all stars are settled.",
-   "effect": "The switch is part of the recommended set of the Remake, so new games have the early council; off means half of all stars. In galaxies with the original's number of stars both are the same. Classic keeps the original's rule."
-  },
-  {
-   "id": "S159",
-   "issue": 1420,
-   "date": "2026-12-27",
-   "title": "Playing with keys: the marked place lights up",
-   "decision": "Only light shows where you are: the marked place lights up in the colour of its window, no frame, no corners, no glow. In a list the whole row lights up, up to its left and right edge.",
-   "effect": "Remake only, seen after the first such key. The row of the save list and every other list lights over its full width. The form with corners that was built first goes."
-  },
-  {
-   "id": "S158",
-   "issue": 158,
-   "date": "2026-12-27",
-   "title": "Licence of our example mods",
-   "decision": "The licence of the project (AGPL), like the rest of the sources.",
-   "effect": "Whoever builds a mod out of one of our examples passes it on under the AGPL. A mod of one's own can have any licence its author likes."
-  },
-  {
-   "id": "S157",
-   "issue": 289,
-   "date": "2026-12-26",
-   "title": "Campaign story: the wording of one sentence",
-   "decision": "Wording B, the clearer one.",
-   "effect": "The sentence and the lines beside it are changed in both languages. What it says is a secret of the story."
-  },
-  {
-   "id": "S156",
-   "issue": 1177,
-   "date": "2026-12-26",
-   "title": "Two faults in the picture library: told to its makers",
-   "decision": "Yes, both reports go out under the owner's GitHub account.",
-   "effect": "The makers of the library know about both weak places. Our own program is safe already; a repair there lets us drop our own way around them later."
-  },
-  {
-   "id": "S155",
-   "issue": 1430,
-   "date": "2026-12-26",
-   "title": "Wide galaxies: fixed shapes with more stars",
-   "decision": "Only 16:9, 21:9 and 32:9 beside the original shape, none that follows the window. A wider galaxy gets more stars, so the typical way between systems stays the same.",
-   "effect": "Wide galaxies feel like the original and are larger games. Whoever wants the original map and number of stars picks the original shape."
-  },
-  {
-   "id": "S154",
-   "issue": 23,
-   "date": "2026-12-26",
-   "title": "Network play, campaign editor and mods may be built",
-   "decision": "Work on them may begin now, with low priority.",
-   "effect": "They are built step by step by their plans, after repairs and Classic."
-  },
-  {
-   "id": "S153",
-   "issue": 1237,
-   "date": "2026-12-26",
-   "title": "Technology tree: what an empire can never get",
-   "decision": "Such technologies get a sign of their own: grey with a stroke, not for your empire.",
-   "effect": "The technology tree of the Remake stays complete and tells the truth about what an empire cannot research itself."
-  },
-  {
-   "id": "S152",
-   "issue": 1382,
-   "date": "2026-12-26",
-   "title": "Large games of the Remake: room for more ships",
-   "decision": "2000 ships and a place for every planet, and the last places go to the empires in turn. It is a rule of the Remake that is on at first.",
-   "effect": "In new large games four times as many ships can fly, and nobody gets the last places first. Who does not want it switches the rule off before a game. Classic and running games stay as they are."
-  },
-  {
-   "id": "S151",
-   "issue": 1284,
-   "date": "2026-12-26",
-   "title": "Random events more than once in a game",
-   "decision": "A kind of event can come again 20 turns after it is over. It is a switch among the gameplay rules, on in new games of the Remake. How much harder a long game gets is measured first.",
-   "effect": "Long games stay alive, and a lucky race gets more out of its pick. Classic stays as it is."
-  },
-  {
-   "id": "S150",
-   "issue": 1094,
-   "date": "2026-12-26",
-   "title": "Rules of a running game: the window",
-   "decision": "Locked rules are dark, and their button still shows whether they are on. Later repairs are marked as new until the player has seen them or saved the rules. The long explanation at the bottom goes: one line at the very bottom is enough. The window looks exactly the same as before a game, with the whole height for the list.",
-   "effect": "Rules that do no harm can be changed in a running game of the Remake, in the same window as before a game, with more lines to see at once."
-  },
-  {
-   "id": "S149",
-   "issue": 1345,
-   "date": "2026-12-26",
-   "title": "Several users of one computer: the first settings of a new user",
-   "decision": "A new user begins with the default settings, also when a settings file lies beside the program.",
-   "effect": "The first start is the same for everybody. The log names the file beside the program."
-  },
-  {
-   "id": "S148",
-   "issue": 1387,
-   "date": "2026-12-26",
-   "title": "Playing the Remake with the keyboard alone",
-   "decision": "Everything shall work with the keyboard, step by step. It is built so that controllers can use the same way later.",
-   "effect": "First every window that stops a game without a mouse, then fleets, stars, colonies and the other orders. Classic keeps the keys of the original."
-  },
-  {
-   "id": "S147",
-   "issue": 731,
-   "date": "2026-12-26",
-   "title": "Distance has more impact on the chance to hit: the numbers",
-   "decision": "The rule goes in as it was built and measured.",
-   "effect": "A rule to choose before a new game of the Remake, off at first. Near ships are hit as before; from far away strong ships miss, too. Classic never has it."
-  },
-  {
-   "id": "S146",
-   "issue": 1060,
-   "date": "2026-12-26",
-   "title": "Two keys that are off at first now, for players who have the game already",
-   "decision": "The keys for running turns and for letting all ships wait stay on for whoever has the game already. Only new players start with both off.",
-   "effect": "Nobody loses a key they use. New players switch the two keys on in the settings, page Gameplay."
-  },
-  {
-   "id": "S145",
-   "issue": 1313,
-   "date": "2026-12-26",
-   "title": "The hall of fame of Classic and the Remake",
-   "decision": "Each mode has a table of its own. A table that exists already is copied once to both.",
-   "effect": "Classic fills its table with the ten made-up names at the first look, exactly like the original. The Remake starts empty and only gets scores of its own games."
-  },
-  {
-   "id": "S144",
-   "issue": 1262,
-   "date": "2026-12-26",
-   "title": "The pictures on the front page on GitHub",
-   "decision": "The galaxy map in the ordinary wide shape stands on top. Below it stand the battle in the red nebula, the city at the lake and the council.",
-   "effect": "The front page of the project shows the program of today with four new pictures."
-  },
-  {
-   "id": "S143",
-   "issue": 698,
-   "date": "2026-12-26",
-   "title": "Areas of the empires on the galaxy map: the styles",
-   "decision": "Soft areas come first in the list. The style with sectors goes; soft areas, hexagons, glow, corridors and dust stay.",
-   "effect": "In the Remake a player can show on the galaxy map which area each known empire holds, in one of five styles. It is off until the player switches it on. Classic never has it."
-  },
-  {
-   "id": "S142",
-   "issue": 1053,
-   "date": "2026-12-25",
-   "title": "Filling in ship design",
-   "decision": "In ship design FILL only fills the ship one is looking at, with sensible weapons and systems for its free space and cost. All free designs are filled from the build screen: while Shift is held, DESIGN becomes FILL, and a small light blue line names it when the pointer rests there.",
-   "effect": "Remake only. The button stands left of CLEAR; in small windows the first line of the weapon and system windows does the same."
-  },
-  {
-   "id": "S141",
-   "issue": 731,
-   "date": "2026-12-25",
-   "title": "Distance has more impact in battles",
-   "decision": "An optional gameplay rule of the Remake, off at first: a strong attack no longer hits surely at every distance.",
-   "effect": "Near fights stay as they are; far away even strong ships miss. The exact numbers are measured, and the owner sees them before the rule goes in."
-  },
-  {
-   "id": "S140",
-   "issue": 756,
-   "date": "2026-12-25",
-   "title": "Two ships that hold each other with black holes",
-   "decision": "A gameplay rule of the Remake with three ways: as in the original (preset: the attacker's ship is lost and the defender's is freed), both are lost, or the defender's ship is lost.",
-   "effect": "Nothing changes unless a player chooses another way. Classic always plays as the original."
-  },
-  {
-   "id": "S139",
-   "issue": 1016,
-   "date": "2026-12-25",
-   "title": "Dearer late technologies",
-   "decision": "An optional gameplay rule of the Remake, off at first: every level of a repeatable late technology costs the number the original's window shows, 10,000 points more.",
-   "effect": "Whoever switches it on gets slower progress at the end of long games, for every empire alike."
-  },
-  {
-   "id": "S138",
-   "issue": 14,
-   "date": "2026-12-25",
-   "title": "Thanks to the makers of the fan patches",
-   "decision": "We name and thank them already now, in the README and on the website. Writing to them still waits until there is a good working version.",
-   "effect": "Everybody sees whose work pointed us to many faults of the original."
-  },
-  {
-   "id": "S137",
-   "issue": 760,
-   "date": "2026-12-25",
-   "title": "Officers and the damage of fighters",
-   "decision": "An optional gameplay rule of the Remake, off at first: an officer's skill for more damage also counts for the fighters of the ship.",
-   "effect": "Aim and defence of fighters gain from officers already, as in the original. It replaces the decision of 2026-12-24 to leave it as it is."
-  },
-  {
-   "id": "S136",
-   "issue": 739,
-   "date": "2026-12-25",
-   "title": "Fighters for the defenders of the invaders' home",
-   "decision": "A bug fix that is off at first, in Classic and in the Remake, because it changes the play.",
-   "effect": "Whoever switches it on gets a harder last battle. It replaces the decision of 2026-12-24 to leave it as it is."
-  },
-  {
-   "id": "S135",
-   "issue": 985,
-   "date": "2026-12-25",
-   "title": "Secret attacks of the computer players",
-   "decision": "A switch that repairs them, on in the Remake (option c, against our recommendation): computer players plan every secret attack right, against every empire.",
-   "effect": "New games of the Remake; Classic stays as the original. Games of several people at one computer are measured before it goes in."
-  },
-  {
-   "id": "S134",
-   "issue": 698,
-   "date": "2026-12-25",
-   "title": "Six styles for the areas of the empires",
-   "decision": "The player chooses between six styles: soft areas, hexagons, a glow round the stars, corridors between the stars of an empire, coloured dust, and a grid of sectors. The three ways of the question are replaced by them.",
-   "effect": "Remake only, off at first. The owner sees real pictures of all six before they go in."
-  },
-  {
-   "id": "S133",
-   "issue": 1177,
-   "date": "2026-12-25",
-   "title": "Wuffs reads the player's own pictures",
-   "decision": "Wuffs comes in now, for all picture formats it can read: JPEG, WebP, PNG, GIF, BMP and TGA. And before every release we look for new versions of all libraries, take them in and test them.",
-   "effect": "We take one fixed state of its preview. The rule for releases has its own issue, 1241."
-  },
-  {
-   "id": "S132",
-   "issue": 1053,
-   "date": "2026-12-25",
-   "title": "Hints for keys that only the Remake has",
-   "decision": "Battle: a quiet blue line above the buttons, and a tip that comes once while the tutorial tips are on; the tips can be reset. Galaxy map: TURN becomes RUN while Shift is held, no line and no boxes with keys. Run turns and All ships wait are off at first and stand in the gameplay settings. Ship design: no button in the bar at the top.",
-   "effect": "Remake only. Where the button of ship design goes instead is asked again with new drawings."
-  },
-  {
-   "id": "S131",
-   "issue": 1059,
-   "date": "2026-12-25",
-   "title": "German texts of the program: four words",
-   "decision": "All four as proposed (option a): Spielzug for a turn (Runde only in a battle), Fenster for a small window, Behoben for what a repair does, Bauvorlage for the player's own lists of buildings.",
-   "effect": "Our own German texts use them everywhere from batch 142 on. The texts of the game itself do not change."
-  },
-  {
-   "id": "S130",
-   "issue": 1094,
-   "date": "2026-12-25",
-   "title": "Changing rules in a running game",
-   "decision": "Harmless changes can be switched in a running game, risky ones are locked (option a, the owner's idea). It counts for bug fixes and gameplay rules. A warning says that changes in the middle of a game can lead to unforeseen problems, and the game keeps a copy of the save from before.",
-   "effect": "Remake only. It replaces S23 (rules only before a game starts). What is not tested in a running game stays locked."
-  },
-  {
-   "id": "S129",
-   "issue": 992,
-   "date": "2026-12-25",
-   "title": "Classic: missing bug fixes of a game",
-   "decision": "One sentence when the game is loaded (option a): the chosen bug fixes of this game are missing, and it goes on without them.",
-   "effect": "It belongs to the bug-fix menu, the only thing Classic has beside the original. Whoever chose no bug fixes never sees it."
-  },
-  {
-   "id": "S128",
-   "issue": 996,
-   "date": "2026-12-25",
-   "title": "A refit in work that is taken out",
-   "decision": "As in the original (option a): the game asks, and after YES the ship is gone.",
-   "effect": "Nothing changes. A refit that was only just ordered and is taken back costs nothing in new games of the Remake."
-  },
-  {
-   "id": "S127",
-   "issue": 1015,
-   "date": "2026-12-25",
-   "title": "The new battle panel",
-   "decision": "The panel is good as it is built (option a).",
-   "effect": "It stays. Only what a tester still finds is repaired."
-  },
-  {
-   "id": "S126",
-   "issue": 1060,
-   "date": "2026-12-25",
-   "title": "The settings file shows what you changed yourself",
-   "decision": "Settings you never changed stand behind a # sign with the default of the present version (option a). The comment at each setting names its default, and whenever the game writes the file, it writes new defaults, new settings and their comments anew. What you changed stays.",
-   "effect": "Better defaults reach everybody who never changed that setting. Whoever has the game already keeps their picture width, as decided before (S122)."
-  },
-  {
-   "id": "S125",
-   "issue": 454,
-   "date": "2026-12-25",
-   "title": "Boxes over a smaller picture",
-   "decision": "The boxes stay as large as possible, while the map shows more (option a).",
-   "effect": "Part of the picture size, issue 454, planned for batch 142."
-  },
-  {
-   "id": "S124",
-   "issue": 1021,
-   "date": "2026-12-25",
-   "title": "Own pictures as JPEG",
-   "decision": "JPEG files work as well as PNG (option b). We choose a small, well-known library, check its licence and safety first, and tell the owner which one before it comes in.",
-   "effect": "A task of its own, issue 1177, after the own pictures for audience, news and invaders are on main."
-  },
-  {
-   "id": "S123",
-   "issue": 1032,
-   "date": "2026-12-25",
-   "title": "Computer players and ships with too many fighters",
-   "decision": "A switch that repairs it, on in the Remake (option C, against our recommendation). Computer players count the larger fighters with their real space, so everybody designs ships by the same rules.",
-   "effect": "New games of the Remake; Classic stays as the original. The computer players' fighter ships become weaker late in long games. In work: issue 1032."
-  },
-  {
-   "id": "S122",
-   "issue": 1055,
-   "date": "2026-12-25",
-   "title": "Galaxy map: Fill is preset for new players, and with Crisp the boxes stand at the top",
-   "decision": "New players start with the setting Fill. Crisp stays an option; there the five boxes at the right stand at the top, and the free space is below them. No metal plates.",
-   "effect": "The picture fills the window from the start. Whoever has the game already keeps their own setting."
-  },
-  {
-   "id": "S121",
-   "issue": 532,
-   "date": "2026-12-25",
-   "title": "Tutorial: the look is right, the home star comes to the middle",
-   "decision": "The tutorial looks right as it is built. The map brings the home star to the middle, where it blinks, and goes back. The same movement shows the target of the fleet later. The offer at the first start of the program leads to this tutorial, and the old first tour goes.",
-   "effect": "After the independent tester and the last repairs it comes into the game."
-  },
-  {
-   "id": "S120",
-   "issue": 1015,
-   "date": "2026-12-24",
-   "title": "Battle panel: built after your own layout, every tile can be set",
-   "decision": "The panel is built as drawn: tiles with tabs in the original's blue, your ship at the left, the target at the right, and a tab for your own ship's systems. The words over the numbers are light blue-grey. In the options every tile can be its own tile, a tab or hidden, and its order can be changed.",
-   "effect": "As it comes, the panel takes the first of your arrangements that fits. Whoever likes to try things out can put it together differently."
-  },
-  {
-   "id": "S119",
-   "issue": 1005,
-   "date": "2026-12-24",
-   "title": "Seamless zoom: a little depth, which can be switched off",
-   "decision": "The zoom starts with the light depth. The option has two values, light and off; the strong kind is not kept.",
-   "effect": "One feels the depth, and one can still see which stars really lie in a nebula. Whoever does not like it switches it off."
-  },
-  {
-   "id": "S118",
-   "issue": 891,
-   "date": "2026-12-24",
-   "title": "Battle panel: tiles with tabs, as many as the window has room for",
-   "decision": "Your ship stands at the far left, the target at the far right. The other windows are tiles; where there is little room, several share one tile and are switched by tabs in its heading. The panel takes the first arrangement of a fixed list that fits, from every window of its own down to the ship and its weapons. All headings get the blue plate of the original. The arrangement can be changed in the options.",
-   "effect": "Nothing is out of reach any more, on a small window as on a wide one, and one arrangement fits every screen by itself."
-  },
-  {
-   "id": "S117",
-   "issue": 454,
-   "date": "2026-12-24",
-   "title": "Picture size: down to the smallest, but only where one sees more by it",
-   "decision": "Players may choose the size of the picture down to the smallest step. It counts for the galaxy map, for battles and for lists that show more then. Screens with a fixed picture, such as the colony, keep their size and fill the window as today.",
-   "effect": "Whoever wants to see more of the map gets it, and no screen stands small in the middle of an empty window."
-  },
-  {
-   "id": "S116",
-   "issue": 759,
-   "date": "2026-12-24",
-   "title": "Minefield round a star system: the real numbers in the help",
-   "decision": "The damage of the minefield stays as it is. The help of the Remake gives the real numbers: the chance by the size of the ship, the damage, and that a shield weakens every blow.",
-   "effect": "Nothing changes in play. Classic keeps the original's text."
-  },
-  {
-   "id": "S115",
-   "issue": 618,
-   "date": "2026-12-24",
-   "title": "Painted scenes without own pictures: the original in a frame, a calm background at the sides",
-   "decision": "Players without own pictures see the original painting whole in the middle, in a frame, and at the left and right a default background from the game. The mirror image goes, and no sides are computed.",
-   "effect": "It looks tidy on every screen without inventing anything. Simple for now; own pictures go before it."
-  },
-  {
-   "id": "S114",
-   "issue": 618,
-   "date": "2026-12-24",
-   "title": "Council hall: a player's own pictures",
-   "decision": "The council hall shows the player's own pictures for 16:9, 21:9 and 32:9 when there are some. The two candidates stand further apart, and at 16:10 the outermost windows are used although a little of them is cut off.",
-   "effect": "On a computer with such pictures the hall fills every screen and seats all voters at once. The other scenes follow; what players without own pictures see is asked on its own."
-  },
-  {
-   "id": "S113",
-   "issue": 166,
-   "date": "2026-12-24",
-   "title": "Eight faults the original may have meant: two gameplay options, one corrected number, four left as they are",
-   "decision": "Point defence: another click on a weapon switches it off completely, also against missiles. Ship initiative counts the whole beam attack. Both are gameplay options and on in the Remake. The window of repeatable technologies shows the real cost. Distance for strong attackers, fighters of the invaders' home world, black holes against each other and officers' skills for fighters stay as in the original for now. The minefield is asked again on its own.",
-   "effect": "You can keep a weapon silent when you want to, and the better ship moves first. What would change the game's rules is kept as a deferred idea."
-  },
-  {
-   "id": "S112",
-   "issue": 996,
-   "date": "2026-12-24",
-   "title": "Refit and then CANCEL: the Remake keeps the ship",
-   "decision": "In the Remake a ship is not lost when its refit is taken back with CANCEL. It is a gameplay option of its own, on in the Remake; Classic keeps the original and can switch it on in the bug-fix menu.",
-   "effect": "CANCEL really takes everything back. Whoever wants the original's way switches the option off."
-  },
-  {
-   "id": "S111",
-   "issue": 287,
-   "date": "2026-12-24",
-   "title": "Campaigns of other people: the same rule as for mods",
-   "decision": "The program judges neither the pictures and sounds of mods nor those of campaigns. The project hosts nothing of others, and its own campaigns contain nothing of the original.",
-   "effect": "One simple rule for both. The safety checks of the files stay."
-  },
-  {
-   "id": "S110",
-   "issue": 532,
-   "date": "2026-12-24",
-   "title": "Tutorial: the 32 steps stay, and a camera move shows the home planet",
-   "decision": "The list of the 32 steps is accepted. When the star map appears for the first time, the map moves in to the home star, the star blinks two or three times, and the map moves out again.",
-   "effect": "The final texts in both languages are written now, then independent testers play the tutorial. The player sees at once where the own planet is on the screen."
-  },
-  {
-   "id": "S109",
-   "issue": 704,
-   "date": "2026-12-24",
-   "title": "Leaders screen: a small sign shows that a leader brings a technology",
-   "decision": "Only a small sign on the portrait shows that a leader on offer brings something new. The names of the technologies follow in the box where one hires.",
-   "effect": "The list stays quiet, close to the original. The line with the names that is built today goes."
-  },
-  {
-   "id": "S108",
-   "issue": 287,
-   "date": "2026-12-24",
-   "title": "First campaign: all 13 peoples at once",
-   "decision": "The first campaign appears complete, with all 13 peoples. Version 1.0 is the version that is good enough for the public in the eyes of the owner; it does not have to come early, and there are no beta tests before it.",
-   "effect": "Everybody can play the whole story with every people from the start. Until then everything is tested inside the project."
-  },
-  {
-   "id": "S107",
-   "issue": 464,
-   "date": "2026-12-24",
-   "title": "Campaign from a link: loading with what the system has",
-   "decision": "The program loads a campaign from a link with the parts that Windows and Linux already have, not with a library of its own.",
-   "effect": "Nothing foreign comes into the program, and security holes are closed by the updates of the system."
-  },
-  {
-   "id": "S106",
-   "issue": 905,
-   "date": "2026-12-24",
-   "title": "Seamless zoom: the stars grow strongly, and a trial with depth follows",
-   "decision": "The stars grow strongly with the zoom. As a trial that can be played, stars grow the most, nebulae less and the small stars of the background only a little, so that zooming gives a feeling of depth. The closest view may go a bit further than today.",
-   "effect": "Coming closer feels like flying into the map. Which kind stays is asked again when both can be tried in the game."
-  },
-  {
-   "id": "S105",
-   "issue": 287,
-   "date": "2026-12-24",
-   "title": "Campaigns: one entry in the list, and the campaign decides what can be chosen at the start",
-   "decision": "One entry for the story, then a page with all peoples. A campaign sets which races can be played, and what happens may depend on the race chosen. After the start the usual windows of a new game open; the campaign decides for each option, for race and picks whether it is fixed, a small choice or free.",
-   "effect": "The list stays short, and campaigns can be as simple or as rich as their authors like, up to everything a normal new game allows."
-  },
-  {
-   "id": "S104",
-   "issue": 158,
-   "date": "2026-12-24",
-   "title": "The window Mods: one list without groups",
-   "decision": "One list with a switch in front of each mod, without dividing it into groups, because a mod often changes both the game and its looks.",
-   "effect": "Small signs on each line say what a mod changes (rules, pictures, sounds). Its text says what counts at once and what counts from the next new game on."
-  },
-  {
-   "id": "S103",
-   "issue": 158,
-   "date": "2026-12-24",
-   "title": "Mods with pictures: the program does not judge them",
-   "decision": "The program does not refuse a mod because of its pictures or sounds, whatever they were made from. What people install or put up elsewhere is their own matter. The project itself hosts no mods of others.",
-   "effect": "No comparison with the pictures of the game and no recipes are built. Safety checks of the files stay, and what the project gives away itself still contains nothing of the original game."
-  },
-  {
-   "id": "S102",
-   "issue": 158,
-   "date": "2026-12-24",
-   "title": "Nexus Mods and Vortex: we make the files, the owner puts them up",
-   "decision": "The project makes the small extension for the mod manager Vortex and a first example mod. The owner puts both up at Nexus Mods when the first good mods exist.",
-   "effect": "Players of common mod managers get mods with a click. Nothing has to be done before there are mods worth showing; both are marked as made with the help of AI."
-  },
-  {
-   "id": "S101",
-   "issue": 288,
-   "date": "2026-12-24",
-   "title": "Campaign editor: the font Inter for long texts",
-   "decision": "Long texts in the campaign editor are read and written in the free font Inter.",
-   "effect": "The font is approved by name, as S54 asks. Capital I and small l get the second form of the letters that the font brings, so that they cannot be mistaken."
-  },
-  {
-   "id": "S100",
-   "issue": 288,
-   "date": "2026-12-24",
-   "title": "Campaign editor: the guide is built first, then the console",
-   "decision": "First comes the guide that leads through making a map step by step, then the large console with the chart.",
-   "effect": "Somebody without any knowledge can make and play a map early, and the words and the order are tried out before the large pages are built with them."
-  },
-  {
-   "id": "S99",
-   "issue": 288,
-   "date": "2026-12-24",
-   "title": "Campaign editor: the frame of the main screen",
-   "decision": "The campaign editor gets the thick frame of the main screen, with the title on a plate at the top and one row of large keys at the bottom.",
-   "effect": "It looks as if it had always belonged to the game. The words on the large keys get brighter than in the draft, so that they are easy to read."
-  },
-  {
-   "id": "S98",
-   "issue": 23,
-   "date": "2026-12-24",
-   "title": "Network play: at once or one after the other, the group chooses",
-   "decision": "Before the game the group chooses whether all give their orders at the same time or one after the other. All at once is preset.",
-   "effect": "Quick games need no waiting, and who wants no races for leaders and planets plays one after the other. The first version for two people has one after the other, because it is almost ready."
-  },
-  {
-   "id": "S97",
-   "issue": 23,
-   "date": "2026-12-24",
-   "title": "Network play: a time for each turn that the group sets, or none",
-   "decision": "The group sets a time before the game, or none. When it is over, the turn runs with the orders given so far. After three such turns in a row the computer plays for that person until they are back; the host can give more time with one click.",
-   "effect": "Nobody can hold up the others for good, and a short break of the connection costs nothing. The computer gives only everyday orders in that time."
-  },
-  {
-   "id": "S96",
-   "issue": 23,
-   "date": "2026-12-24",
-   "title": "Network play: people negotiate by letter",
-   "decision": "Two people in a network game talk about peace, trade and exchange with a letter. The other one answers it when they have time.",
-   "effect": "Nobody has to wait for an answer, and it also works when both do not play at the same time."
-  },
-  {
-   "id": "S95",
-   "issue": 705,
-   "date": "2026-12-24",
-   "title": "New game: a random number shows its limits, and the field between the buttons goes",
-   "decision": "The question mark of stone with the limits below it, for example 2-13 Players. The dark field with a sentence between Cancel and Accept is taken out of this window; the original has none.",
-   "effect": "The window looks like the original again. What the sentence said (how many empires have room, why the number went down) stands in the explanation under the mouse pointer."
-  },
-  {
-   "id": "S94",
-   "issue": 600,
-   "date": "2026-12-24",
-   "title": "Seamless zoom: stars, nebulae and icons grow with the map",
-   "decision": "Tried by the owner: the zoom shall not only widen the space between the stars. Stars, nebulae and everything else on the map grow and shrink evenly with it, names stay readable.",
-   "effect": "It feels like coming closer. Pictures of how strongly things grow come as a new question; the zoom stays a setting that is off at first."
-  },
-  {
-   "id": "S93",
-   "issue": 538,
-   "date": "2026-12-24",
-   "title": "Main menu and game menu of the Remake: they fit as they are built",
-   "decision": "The main menu with Campaign, Options and Mods in a row each and the wider game menu stay as they are built, compared enlarged with the original.",
-   "effect": "The menus come with batch 135. Words and letters can still be changed at any time."
-  },
-  {
-   "id": "S92",
-   "issue": 632,
-   "date": "2026-12-24",
-   "title": "13 empires, score page: one row, side by side where there is room, else like cards",
-   "decision": "Up to twelve beaten empires stand in one row. On a wide window the page is longer and the pictures stand side by side; only where the room does not suffice, as on a 4:3 screen, they overlap like cards.",
-   "effect": "Built that way already: from Full HD on nothing overlaps."
-  },
-  {
-   "id": "S91",
-   "issue": 540,
-   "date": "2026-12-24",
-   "title": "Settings pages: as high as needed, with Accept, Default and Cancel",
-   "decision": "Each page is only as high as its lines need. At the bottom stand three buttons: Accept, Default and Cancel (German: Abbrechen). Cancel leaves the page and keeps nothing that was changed on it. The pages become a little wider if the buttons need it, which also gives the descriptions more room.",
-   "effect": "One can try settings without fear: Cancel brings everything back."
-  },
-  {
-   "id": "S90",
-   "issue": 701,
-   "date": "2026-12-24",
-   "title": "Three new figures: right as built, the chance of a breakthrough moves to the left",
-   "decision": "The tax rate and the sentence about the settlers stay as they are built. In the research box the chance of a breakthrough stands left-aligned at the left edge of the dark area; the research points stay right-aligned at the right edge, as in the original.",
-   "effect": "Chance and points can be told apart at once."
-  },
-  {
-   "id": "S89",
-   "issue": 632,
-   "date": "2026-12-24",
-   "title": "13 empires, new game: a stone number of its own for 9 to 13 players",
-   "decision": "9 to 13 players get a stone number of their own, put together while the program runs from the pictures of the player's copy.",
-   "effect": "Picture and text say the same."
-  },
-  {
-   "id": "S88",
-   "issue": 631,
-   "date": "2026-12-24",
-   "title": "13 empires, history graph: the other curves turn thin and green",
-   "decision": "When one of more than eight curves is chosen, the others turn into the thin green of the page. A second click on the name shows all colours again.",
-   "effect": "The chosen curve is found at once. Games with up to eight empires look as before."
-  },
-  {
-   "id": "S87",
-   "issue": 234,
-   "date": "2026-12-24",
-   "title": "More comforts for the Remake: all ten ideas, each with a setting",
-   "decision": "All ideas are wanted: borders on the map, all ships wait, filling the design slots, the tax rate, settlers on their way, the chance of a breakthrough, the technology of a leader, a random number of opponents, and two rules (research beyond a breakthrough is kept, ships on AUTO may retreat). Each gets a setting to switch it on and off, with a sensible default.",
-   "effect": "What only shows or waits for a key is on at first; what changes the map's look or the rules is off at first. Changes of the look come with pictures. Classic has none of them."
-  },
-  {
-   "id": "S86",
-   "issue": 166,
-   "date": "2026-12-24",
-   "title": "Reported faults of the original: check all, repair what is confirmed",
-   "decision": "Every reported fault is first checked in the running original. A confirmed one gets our own repair as a switch in the bug-fix menu, grouped so that the list stays clear.",
-   "effect": "The Remake's recommended set has the clear faults repaired. Classic stays exactly the original unless the player switches a repair on. The most annoying faults come first."
-  },
-  {
-   "id": "S85",
-   "issue": 538,
-   "date": "2026-12-24",
-   "title": "New menus: the options screen fits, main menu and game menu get changes",
-   "decision": "The options screen looks right. Main menu: Campaign stands between New Game and Multi Player, and the new words, above all Mods, look as fine as the original's, on buttons that look and feel like the original's. Game menu: about a tenth wider with wider buttons. German words: Audio, Spiel and Anzeige instead of Ton, Spielablauf and Oberfläche.",
-   "effect": "New test pictures of the main menu and the game menu come as a new question before they are built. The place of Campaign replaces that part of S81."
-  },
-  {
-   "id": "S84",
-   "issue": 159,
-   "date": "2026-12-24",
-   "title": "Scripts: the build may fetch the source code of Lua 5.5.1",
-   "decision": "Yes. The build fetches Lua 5.5.1 from its official site www.lua.org and checks it against a fixed checksum.",
-   "effect": "The work on scripts goes on. In the game Lua runs only in the closed room, and a separate security check comes before players can use it."
-  },
-  {
-   "id": "S83",
-   "issue": 584,
-   "date": "2026-12-24",
-   "title": "Import: an older copy together with the official patch becomes version 1.31",
-   "decision": "The import uses the whole official patch, so that an older copy, for example from an unpatched CD, becomes version 1.31. The project does not host the patch and has no link to it, because its files belong to the publisher.",
-   "effect": "Players put in their CD, add the patch file and get the version the game is made for. Their own files are never changed. Tested older versions can still be imported without the patch, with a note."
-  },
-  {
-   "id": "S82",
-   "issue": 434,
-   "date": "2026-12-24",
-   "title": "13 empires: as many as fit, also in the smallest galaxy",
-   "decision": "The smallest galaxy with 1.5 times the stars allows all 13 empires, about 2.3 stars for each.",
-   "effect": "Whoever wants a very crowded game can have it; fewer empires can always be chosen. With the original's number of stars the smallest galaxy stays at 8."
-  },
-  {
-   "id": "S81",
-   "issue": 532,
-   "date": "2026-12-24",
-   "title": "The tutorial becomes a small campaign with its own script",
-   "decision": "The tutorial is built as a small campaign. Its script keeps the enemy ship where it is, so that it cannot fly away or flee; a second weak ship may be added. The player's own ship beats both easily in one turn. The main menu gets a button Campaign above New Game.",
-   "effect": "The guided battle always happens. The base for campaigns and scripts is built now, so the tutorial comes later; its editor and the big story stay behind."
-  },
-  {
-   "id": "S80",
-   "issue": 532,
-   "date": "2026-12-24",
-   "title": "Tutorial: SKIP STEP does the step for the player",
-   "decision": "Who skips a step of the tutorial sees the guide do it, and goes on with the next one.",
-   "effect": "Skipping never leads to a dead end: every later step finds what it needs."
-  },
-  {
-   "id": "S79",
-   "issue": 539,
-   "date": "2026-12-24",
-   "title": "Options screen: six buttons and Cancel, Mods moves to the main menu",
-   "decision": "The options screen has six buttons (Graphics, Sound, Gameplay, Controls, Interface, Accessibility) and Cancel at the bottom, as in the original's screen for several players. Mods is no button there; it becomes a button of its own in the list of the main menu. The empty space below the buttons is as small as the one above them.",
-   "effect": "One clear way back and no large empty area. For the options screen this replaces S75; the button Mods in the main menu and in the game menu is dimmed until there are mods. New test pictures come before it is built."
-  },
-  {
-   "id": "S78",
-   "issue": 532,
-   "date": "2026-12-24",
-   "title": "The tutorial game ends with the tutorial: no saving, no score, no playing on",
-   "decision": "When the last step is done, a message says that the tutorial ends here, and the game goes back to the main menu. The tutorial game cannot be saved, gives no score and cannot be continued as an ordinary game. This completes S77.",
-   "effect": "The tutorial never touches a saved game or the hall of fame. Who leaves it early starts it from the beginning the next time."
-  },
-  {
-   "id": "S77",
-   "issue": 532,
-   "date": "2026-12-24",
-   "title": "Tutorial game: no entry in the hall of fame",
-   "decision": "The guided game writes nothing into the hall of fame.",
-   "effect": "The list keeps only real games."
-  },
-  {
-   "id": "S76",
-   "issue": 532,
-   "date": "2026-12-24",
-   "title": "Tutorial: no button to see the other ending",
-   "decision": "At the end of the guided game the player chooses to invade or to bomb, sees that ending, and the tutorial is over. There is no button to see the other one.",
-   "effect": "The ending is simpler; who wants to see the other one plays the tutorial again."
-  },
-  {
-   "id": "S75",
-   "issue": 538,
-   "date": "2026-12-24",
-   "title": "New menus: the button Mods is dimmed until there are mods",
-   "decision": "The button Mods is shown dimmed, the way the original dims buttons, and its help text says that mods come later.",
-   "effect": "Counts for the new game menu and the options screen of the Remake. The button becomes active with mod support (#158)."
-  },
-  {
-   "id": "S74",
-   "issue": 544,
-   "date": "2026-12-24",
-   "title": "Painted scenes: enlarged to the full height, with a drawn continuation at the sides",
-   "decision": "Council, audience, news and the room of the invaders are enlarged with their own proportions until they reach the top and the bottom, like the main menu. The rest at the sides shall not be a mirror image: the program draws a continuation of the background that makes sense.",
-   "effect": "Nothing is seen twice any more. Enlarging is built first, because the full screen height waits for it. For the sides test pictures come first as a new question. Classic keeps the original's scenes."
-  },
-  {
-   "id": "S73",
-   "issue": 538,
-   "date": "2026-12-24",
-   "title": "German game: all words of the new menus are German",
-   "decision": "In the Remake every button of the game menu, the main menu and the options screen is German when the language is German, the old buttons included. Classic keeps the painted English words.",
-   "effect": "Lettering in the style of the original's buttons for the old words too; one language on every menu."
-  },
-  {
-   "id": "S72",
-   "issue": 495,
-   "date": "2026-12-23",
-   "title": "Rule 'Empire economy before colonies': no money from new buildings and spies",
-   "decision": "The fix stays on by default in the Remake, but its side effect goes: a new building or spy brings in no money in its first turn.",
-   "effect": "The money trick stays closed, and new buildings and spies cost and bring nothing in their first turn, as in the original. The Remake differs here from the fans' version 1.40. Classic without the fix is unchanged (#495)."
-  },
-  {
-   "id": "S71",
-   "issue": 463,
-   "date": "2026-12-23",
-   "title": "Colours of the empires 9 to 13: light and clear",
-   "decision": "The five additional empires get cyan, lime, lilac, salmon and cream.",
-   "effect": "The most similar two of the 13 colours are clearly easier to tell apart than the most similar two of the original's eight, also for colour-blind players. A screen without a free place for a colour shows the nearest one it has. Classic does not change (#434, #463)."
-  },
-  {
-   "id": "S70",
-   "issue": 469,
-   "date": "2026-12-23",
-   "title": "Leaders: wider star map with names, and a card where there is room",
-   "decision": "On a wide window the star map uses the whole width and shows the names of your colonies with their leaders; beside the star system stands the list of your colonies: who leads, who is on the way, where nobody is. Where there is enough room, for example on an ultrawide display, a card shows everything about the leader under the pointer.",
-   "effect": "The names on this star map and the card can each be switched off in the settings of the Remake. Full HD shows map and list, a very wide window also the card. Classic and the normal window stay as they are (#469)."
-  },
-  {
-   "id": "S69",
-   "issue": 472,
-   "date": "2026-12-23",
-   "title": "Use of the development PC: automatic, a running game comes first",
-   "decision": "While a game runs, it gets 32 GB of memory, and the development uses only the half of the processor that is not made for games. Otherwise the development may use nearly everything; at least 4 GB of memory always stay free.",
-   "effect": "Nothing in the game changes; building and testing get faster. The switch happens by itself: when a game starts, running work stops and goes on under the small limits."
-  },
-  {
-   "id": "S68",
-   "issue": 468,
-   "date": "2026-12-23",
-   "title": "Space battle: all new windows of the bottom panel, each with its own switch",
-   "decision": "All proposed windows are built, and each can be switched on and off in the settings of the Remake. Own ship, by importance: weapons with numbers, special systems, crew, list of the ships that still have their turn (without bars). Ship under the pointer: systems, weapons, crew.",
-   "effect": "The panel shows as many of the switched-on windows as fit, the most important ones first, so an ultrawide display shows more than Full HD. Nothing new is given away: in the original SCAN and a click already show all of this for every ship in a battle, also foreign ones, without any technology. Cloaked enemy ships are left out. Classic and the normal window stay as they are (#468)."
-  },
-  {
-   "id": "S67",
-   "issue": 438,
-   "date": "2026-12-23",
-   "title": "Main menu: the original picture in the middle, with new space, a planet and a moon",
-   "decision": "The original picture stands in the middle in the full height of the window. The metal frame goes round the whole window, and stars, nebula, a planet and a small moon drawn by the game itself fill the sides. The menu comes in from the right edge as in the original, without longer beams.",
-   "effect": "No strips and no empty middle, on Full HD as on ultrawide. New test pictures with the menu at the right edge come first, then it is built (#438). Classic keeps the original menu."
-  },
-  {
-   "id": "S66",
-   "issue": 23,
-   "date": "2026-12-23",
-   "title": "Network play uses GameNetworkingSockets by Valve",
-   "decision": "The connection between players is made with Valve's open library GameNetworkingSockets (licence BSD-3). It finds the way through home routers, encrypts, and sends lost data again; Steam is not needed.",
-   "effect": "Before it becomes part of the game it is tried out with a fixed version, gets a security check, and you get a report on it and on the two libraries it needs. It stands behind an interface of our own, so it can be replaced."
-  },
-  {
-   "id": "S65",
-   "issue": 164,
-   "date": "2026-12-23",
-   "title": "Wide screens: keep them, use the empty places of two",
-   "decision": "The colonies list, the planets list, ship design, the building screen and ground combat stay as they are on a wide window. The leaders screen and the bottom panel of the space battle shall use their empty places better, also with additional information.",
-   "effect": "For these two you first get test pictures with several choices as a new question (#468, #469). With widescreen switched off, and in Classic, nothing changes."
-  },
-  {
-   "id": "S64",
-   "issue": 436,
-   "date": "2026-12-23",
-   "title": "Colonies list: also sort by the people who live there",
-   "decision": "The list gets one more way to sort: colonies with the same people stand together, your own people first.",
-   "effect": "Useful after conquests; a mixed colony counts for its largest group. Classic keeps the original's list (#466)."
-  },
-  {
-   "id": "S63",
-   "issue": 158,
-   "date": "2026-12-23",
-   "title": "Campaigns and mods of others: players pass them on themselves",
-   "decision": "There are official campaigns, made or chosen by the project. Campaigns of others are not collected or checked by the project: players copy a file into the campaigns folder, or paste a link in the game, which loads the file into the same folder.",
-   "effect": "The campaign browser shows name, description, version and a check number (hash) of each file, so players can compare. In a network game everybody needs exactly the same file; the game checks this before the start. No list, no upload server and no work with files of others (#464, #465)."
-  },
-  {
-   "id": "S62",
-   "issue": 434,
-   "date": "2026-12-23",
-   "title": "13 empires are told apart by new colours only",
-   "decision": "The five additional empires get new colours and no signs of their own. The colours are as far from the existing eight and from each other as possible, easy to see on the dark map, and chosen with colour-blind players in mind.",
-   "effect": "The map stays calm. The distance between the colours is measured, also as seen with the kinds of colour blindness, and you get pictures of all 13. With 13 colours no choice is clear for every eye, so the optional signs are extended to all 13 empires as part of the new colour-blind support for the whole game (#463)."
-  },
-  {
-   "id": "S61",
-   "issue": 287,
-   "date": "2026-12-23",
-   "title": "Campaign: scripts in the campaign editor, in a closed room",
-   "decision": "Campaign authors can write scripts in Lua. A script can use only the functions of the game that are made for it: no files, no network, no other programs, no way to more rights on the computer.",
-   "effect": "Most of a campaign is still built from ready blocks; a script is one more block for what they cannot do. Only readable script text is accepted, time and memory are limited, and the player is told before a campaign with scripts starts for the first time. Before it is released the closed room gets its own security check with automatic attack tests."
-  },
-  {
-   "id": "S60",
-   "issue": 434,
-   "date": "2026-12-23",
-   "title": "Council with more than six voters",
-   "decision": "Two rounds in the chamber: six vote, then the others take the seats, and the count goes on over both rounds.",
-   "effect": "Every race is seen, in the original's look. Only for games with more than eight empires in the Remake."
-  },
-  {
-   "id": "S59",
-   "issue": 434,
-   "date": "2026-12-23",
-   "title": "Number of empires in small galaxies",
-   "decision": "Only as many as fit with a fair distance between the home worlds; the window says why the number ends there.",
-   "effect": "In the Remake the smallest galaxy stays at eight empires; most larger ones take up to 13. Classic stays at eight."
-  },
-  {
-   "id": "S58",
-   "issue": 287,
-   "date": "2026-12-23",
-   "title": "Campaign: sharing",
-   "decision": "Both ways: players pass on a campaign as one file and import it, and the project's server offers campaigns too. The server takes no uploads from players.",
-   "effect": "Campaigns can be shared freely, also without the internet. How strangers find each other's campaigns without uploads is question Q30."
-  },
-  {
-   "id": "S57",
-   "issue": 287,
-   "date": "2026-12-23",
-   "title": "Campaign: who sets the rules",
-   "decision": "The author sets the rules, the player chooses the difficulty.",
-   "effect": "Every map can be won as its author planned it."
-  },
-  {
-   "id": "S56",
-   "issue": 287,
-   "date": "2026-12-23",
-   "title": "Campaign: after a defeat",
-   "decision": "The map starts again without any cost, unless the author made the defeat a part of the story. A campaign can be saved at any time; a save holds the map and the state of the campaign.",
-   "effect": "Nobody gets stuck or loses hours of play."
-  },
-  {
-   "id": "S55",
-   "issue": 287,
-   "date": "2026-12-23",
-   "title": "How much of the campaign belongs in 1.0",
-   "decision": "Playing linked maps, the editor and a first campaign. Galaxies drawn star by star follow afterwards.",
-   "effect": "1.0 becomes more complete and is released later. The original game still has priority, the campaign comes after it."
-  },
-  {
-   "id": "S54",
-   "issue": 288,
-   "date": "2026-12-23",
-   "title": "Higher resolution for the editor, and a choice of the size",
-   "decision": "Yes for the campaign editor: high resolution and a readable free font, which is approved by name first. The game itself may get a higher resolution one day. For game and editors alike the player can choose how large everything is shown.",
-   "effect": "People with very fine or very coarse monitors set a size that they can read well. Classic stays as it is."
-  },
-  {
-   "id": "S53",
-   "issue": 23,
-   "date": "2026-12-23",
-   "title": "Network play: encryption and a hint about addresses",
-   "decision": "Connections are always encrypted, and a short hint appears before a direct game.",
-   "effect": "Nobody on the way can read along, and players know that the other side sees their internet address. The encryption needs a proven library of its own, which is asked about by name before it is used."
-  },
-  {
-   "id": "S52",
-   "issue": 23,
-   "date": "2026-12-23",
-   "title": "Network play: services of Steam and GOG",
-   "decision": "Left out for now, but the network part is built so that such a service can be added later without a rebuild.",
-   "effect": "The game works the same wherever a player bought the original. Friends lists and invitations of a store could follow one day."
-  },
-  {
-   "id": "S51",
-   "issue": 23,
-   "date": "2026-12-23",
-   "title": "Network play: same version and mods",
-   "decision": "Everybody needs exactly the same version, rules and mods.",
-   "effect": "The program compares them at the start and says what differs, so a game does not break in the middle."
-  },
-  {
-   "id": "S50",
-   "issue": 23,
-   "date": "2026-12-23",
-   "title": "Network play: battles between two people",
-   "decision": "The players agree on it before the game starts: battles live, with or without a time limit, or no battles on the battle screen, so all are calculated. It can also be allowed to save or leave during a battle.",
-   "effect": "Every group chooses how long the others may have to wait. An interrupted battle can go on later."
-  },
-  {
-   "id": "S49",
-   "issue": 164,
-   "date": "2026-12-23",
-   "title": "Filling the whole height of the screen",
-   "decision": "Neither strips nor uneven enlargement: every dot stays an exact square, and the frames and backgrounds are continued until the screen is full. Frames grow only at places where a repeating pattern is not noticed; patterns such as the green grid simply go on. Menus and their contents are not stretched.",
-   "effect": "On Full HD, 4K and similar screens the Remake will fill the whole height sharply. Until it is built, the strips stay. Classic stays as it is."
-  },
-  {
-   "id": "S48",
-   "issue": 23,
-   "date": "2026-12-23",
-   "title": "Network play: how two players at home find each other",
-   "decision": "With short codes; the project's server passes the data on when a direct connection does not work.",
-   "effect": "Nearly everybody can play together from home, and most games run without load on the server."
-  },
-  {
-   "id": "S47",
-   "issue": 23,
-   "date": "2026-12-23",
-   "title": "Network play: turns at different times or live",
-   "decision": "Work on both: turns at different times and live games.",
-   "effect": "Neither kind is put off until later. Both use the same base, in which one computer decides."
-  },
-  {
-   "id": "S46",
-   "issue": 23,
-   "date": "2026-12-23",
-   "title": "Network play: who calculates the game",
-   "decision": "One computer decides: a player's computer or the project's server calculates, the others send orders and receive what they may see.",
-   "effect": "Cheating is hard and small differences between computers do no harm. The host must stay online."
-  },
-  {
-   "id": "S45",
-   "issue": 164,
-   "date": "2026-12-23",
-   "title": "Two more comforts for the map and the colonies list",
-   "decision": "Both: scrolling the map at the edge of the window, as a setting that is off at first, and sorting the colonies list by morale, growth, distance and owner as well.",
-   "effect": "Large empires in the Remake are easier to manage. The original's sorting stays. Classic has neither."
-  },
-  {
-   "id": "S44",
-   "issue": 163,
-   "date": "2026-12-23",
-   "title": "Size of a larger galaxy",
-   "decision": "Fixed steps, for example normal, one and a half, double and triple.",
-   "effect": "The Remake's switch for twice the stars becomes a choice of a few sizes, each of them tested. Classic keeps the original's sizes."
-  },
-  {
-   "id": "S43",
-   "issue": 163,
-   "date": "2026-12-23",
-   "title": "Number of empires in a large galaxy",
-   "decision": "As many as there are races: up to 13, and each race plays only once.",
-   "effect": "The Remake allows up to five empires more than the original. A custom race takes the place of the race whose picture it uses. Classic stays at eight."
-  },
-  {
-   "id": "S42",
-   "issue": 173,
-   "date": "2026-12-23",
-   "title": "Protection of the main version",
-   "decision": "Contributions of others need the owner's approval and the contributor agreement; the owner is excepted.",
-   "effect": "No change in the game. Nobody can bring in unchecked code or remove the owner's rights."
-  },
-  {
-   "id": "S41",
-   "issue": 64,
-   "date": "2026-12-23",
-   "title": "Contact in the imprint",
-   "decision": "The project's e-mail address.",
-   "effect": "No change in the game. Visitors of the website can write to the project."
-  },
-  {
-   "id": "S40",
-   "issue": 292,
-   "date": "2026-12-23",
-   "title": "Another Linux package now",
-   "decision": "Not yet.",
-   "effect": "No package run for now. The repair of the Linux package stays unproven until the next run."
-  },
-  {
-   "id": "S39",
-   "issue": 306,
-   "date": "2026-12-23",
-   "title": "Starting the tutorial again",
-   "decision": "Only in the settings (F10).",
-   "effect": "The main menu keeps the original's picture; the Remake still offers the tutorial at the first start."
-  },
-  {
-   "id": "S38",
-   "issue": 163,
-   "date": "2026-12-23",
-   "title": "A wide galaxy for wide screens",
-   "decision": "Yes, as an option for a new game.",
-   "effect": "The Remake will offer a galaxy shape that fills a wide screen. Normal galaxies and Classic stay as they are."
-  },
-  {
-   "id": "S37",
-   "issue": 170,
-   "date": "2026-12-23",
-   "title": "Helpers that speak up unasked",
-   "decision": "Both are on at the start: the question before a turn ends while something is idle, and the short explanations under the pointer.",
-   "effect": "New players of the Remake get help at once; both can be switched off with F10. Classic never has them."
-  },
-  {
-   "id": "S36",
-   "issue": 170,
-   "date": "2026-12-23",
-   "title": "Extra information on the map and in lists at the start",
-   "decision": "Everything is off at first; the player switches on what is wanted.",
-   "effect": "A new game looks like the original. Every layer can be switched on with F10 at any time."
-  },
-  {
-   "id": "S35",
-   "issue": 428,
-   "date": "2026-12-23",
-   "title": "Questions and faults are tracked in fixed places",
-   "decision": "Open and solved questions stand on this page; every fault and every enhancement has its own GitHub issue.",
-   "effect": "No change in the game. Nothing gets lost, and everybody can follow why something was changed."
-  },
-  {
-   "id": "S34",
-   "issue": 318,
-   "date": "2026-12-23",
-   "title": "One settings file",
-   "decision": "All settings stand in one commented file next to the program.",
-   "effect": "Players find every setting with its meaning, its allowed values and an example in openmoo2.ini."
-  },
-  {
-   "id": "S33",
-   "issue": 317,
-   "date": "2026-12-23",
-   "title": "Logging",
-   "decision": "Small log by default, a detailed one on request, files rotate by themselves.",
-   "effect": "Nothing fills the disk, and a fault report can show step by step what happened."
-  },
-  {
-   "id": "S32",
-   "issue": 316,
-   "date": "2026-12-23",
-   "title": "Comments in the code",
-   "decision": "Every part of the code gets a short comment about what it does.",
-   "effect": "No change in the game; reviews are easier."
-  },
-  {
-   "id": "S31",
-   "issue": 290,
-   "date": "2026-12-19",
-   "title": "Campaign: own videos",
-   "decision": "Put off. Campaigns use the scenes and clips the player's copy already has.",
-   "effect": "No own video files and no further video library."
-  },
-  {
-   "id": "S30",
-   "issue": 288,
-   "date": "2026-12-19",
-   "title": "Campaign editor: its look",
-   "decision": "The bridge console design, with the goals shown at the stars of a star chart and a helper that guides through the work.",
-   "effect": "One look for the whole editor."
-  },
-  {
-   "id": "S29",
-   "issue": 287,
-   "date": "2026-12-19",
-   "title": "What comes first",
-   "decision": "The game working like the original, and widescreen, come before the campaign and its editor.",
-   "effect": "The campaign has low priority."
-  },
-  {
-   "id": "S28",
-   "issue": 64,
-   "date": "2026-12-16",
-   "title": "The website",
-   "decision": "GitHub Pages, English and German, the navy design with the star map; only proven facts about the game.",
-   "effect": "Guesses stay in the developer documents and do not reach the player wiki."
-  },
-  {
-   "id": "S27",
-   "issue": 156,
-   "date": "2026-12-15",
-   "title": "Two modes",
-   "decision": "Classic is the original's last official version. Remake has fixes, rule changes and extras, and is what starts by default.",
-   "effect": "Players choose between the old game as it was and an improved one. The idea of a third version was dropped."
-  },
-  {
-   "id": "S26",
-   "issue": 165,
-   "date": "2026-12-15",
-   "title": "Faults of the original in Classic",
-   "decision": "A menu with the presets None, Recommended and All.",
-   "effect": "None is the original with its faults. Recommended, the default, repairs what does not change how the game plays."
-  },
-  {
-   "id": "S25",
-   "issue": 166,
-   "date": "2026-12-15",
-   "title": "How exact is Classic without fixes?",
-   "decision": "Exactly like the original, faults included.",
-   "effect": "The comparison with the original runs with this setting."
-  },
-  {
-   "id": "S24",
-   "issue": 156,
-   "date": "2026-12-15",
-   "title": "The recommended set of the Remake",
-   "decision": "Every fix and every enhancement, except those you take out.",
-   "effect": "A new Remake game starts with the improvements on."
-  },
-  {
-   "id": "S23",
-   "issue": 156,
-   "date": "2026-12-15",
-   "title": "When rules can be changed",
-   "decision": "Only before a game starts.",
-   "effect": "A running game keeps its rules, so results stay clear and saves stay safe."
-  },
-  {
-   "id": "S22",
-   "issue": 156,
-   "date": "2026-12-15",
-   "title": "The changes of the version sold today (1.40)",
-   "decision": "Its repairs become fixes in both modes, its rule changes options of the Remake.",
-   "effect": "Nobody loses the repairs, and Classic keeps the old rules."
-  },
-  {
-   "id": "S21",
-   "issue": 157,
-   "date": "2026-12-15",
-   "title": "Saved games",
-   "decision": "Classic uses the original's saves. The Remake has its own format and also loads original saves and those of the community patch.",
-   "effect": "Old games can be continued; larger galaxies are possible in the Remake."
-  },
-  {
-   "id": "S20",
-   "issue": 163,
-   "date": "2026-12-15",
-   "title": "Larger galaxies and more players",
-   "decision": "Options of the Remake, already in 1.0.",
-   "effect": "Double the stars works today. Up to 13 empires can play (S43)."
-  },
-  {
-   "id": "S19",
-   "issue": 170,
-   "date": "2026-12-15",
-   "title": "Extra information on the screens",
-   "decision": "In 1.0, only in the Remake.",
-   "effect": "Every layer can be switched with F10. At first all of them are off (S36)."
-  },
-  {
-   "id": "S18",
-   "issue": 158,
-   "date": "2026-12-15",
-   "title": "Mods",
-   "decision": "Low priority. Mods as in the sister project, installable with the common mod managers.",
-   "effect": "The game itself comes first."
-  },
-  {
-   "id": "S17",
-   "issue": 159,
-   "date": "2026-12-15",
-   "title": "Scripts of mods",
-   "decision": "Lua scripts see only what the player may see; the server checks them in network play.",
-   "effect": "Mods can do much, but not spy or cheat. Decided on the same day (B3): the part of a script that belongs to the rules works with the whole game, as an event does; what a script shows to a player is only what that player may see."
-  },
-  {
-   "id": "S16",
-   "issue": 23,
-   "date": "2026-12-15",
-   "title": "Network play",
-   "decision": "Part of 1.0 with low priority, with an own central server whose code is not public.",
-   "effect": "Players will find games through the server. The details are the questions Q13 to Q20."
-  },
-  {
-   "id": "S15",
-   "issue": 162,
-   "date": "2026-12-15",
-   "title": "Releases",
-   "decision": "Releases and previews are only made on your word.",
-   "effect": "Nothing is published by itself."
-  },
-  {
-   "id": "S14",
-   "issue": 168,
-   "date": "2026-12-15",
-   "title": "Licence",
-   "decision": "Free under AGPL-3.0, with a commercial licence beside it. Contributors hand their rights to you, and copyright notices are protected.",
-   "effect": "The project stays free, and only you can sell other licences."
-  },
-  {
-   "id": "S13",
-   "issue": 164,
-   "date": "2026-12-15",
-   "title": "A completely new surface in high resolution",
-   "decision": "Put off. The original's pictures are used, with more room on wide screens.",
-   "effect": "The game keeps its look."
-  },
-  {
-   "id": "S12",
-   "issue": null,
-   "date": "2026-12-15",
-   "title": "The community patches 1.50 and 1.51",
-   "decision": "Not taken over for now; their changes stay documented.",
-   "effect": "Single ideas can be chosen later."
-  },
-  {
-   "id": "S11",
-   "issue": 14,
-   "date": "2026-12-15",
-   "title": "Contact with the makers of the community patch",
-   "decision": "Put off. Their documentation is credited where it is used.",
-   "effect": "No change in the game."
-  },
-  {
-   "id": "S10",
-   "issue": null,
-   "date": "2026-12-15",
-   "title": "Relation to the sister project",
-   "decision": "Code may be copied, but neither project depends on the other.",
-   "effect": "Both can be developed and released on their own."
-  },
-  {
-   "id": "S9",
-   "issue": null,
-   "date": "2026-12-15",
-   "title": "Name",
-   "decision": "OpenMOO2; the full title of the original only describes what it is.",
-   "effect": "The program is called openmoo2."
-  },
-  {
-   "id": "S8",
-   "issue": null,
-   "date": "2026-12-13",
-   "title": "Language and technology",
-   "decision": "C++20 with a small own drawing layer, no ready-made game engine.",
-   "effect": "Fast, small, and exact down to the single dot."
-  },
-  {
-   "id": "S7",
-   "issue": 31,
-   "date": "2026-12-13",
-   "title": "Tools for fans",
-   "decision": "Tools to look into the game's files come with the releases.",
-   "effect": "Modders need no foreign programs. The tools never change the player's files."
-  },
-  {
-   "id": "S6",
-   "issue": null,
-   "date": "2026-12-13",
-   "title": "Where the rule values come from",
-   "decision": "From our own published tables, not from the player's program file.",
-   "effect": "The game does not depend on which version the player owns."
-  },
-  {
-   "id": "S5",
-   "issue": 44,
-   "date": "2026-12-13",
-   "title": "Names and texts of the game",
-   "decision": "Always read from the player's own copy, never published.",
-   "effect": "An original copy of the game is needed to play."
-  },
-  {
-   "id": "S4",
-   "issue": 57,
-   "date": "2026-12-13",
-   "title": "Intro and ending videos",
-   "decision": "In 1.0, with an own player for the original's video format.",
-   "effect": "All clips of the player's copy can be seen, without a foreign library."
-  },
-  {
-   "id": "S3",
-   "issue": null,
-   "date": "2026-12-13",
-   "title": "Languages",
-   "decision": "English and German first.",
-   "effect": "Others can follow later."
-  },
-  {
-   "id": "S2",
-   "issue": null,
-   "date": "2026-12-13",
-   "title": "Platforms",
-   "decision": "Packages for Windows and Linux. For macOS it is only checked that the program builds.",
-   "effect": "Mac users have to build it themselves for now."
-  },
-  {
-   "id": "S1",
-   "issue": null,
-   "date": "2026-12-13",
-   "title": "Goal",
-   "decision": "Understand the original completely, then build a remake that runs with the player's own data.",
-   "effect": "The remake contains nothing of the original."
-  }
- ]
+	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
+	"open": [
+		{
+			"id": "Q174",
+			"when": "later",
+			"issue": 2962,
+			"title": "Mods with scripts: may a mod change the rules for just one empire or colony while a game runs?",
+			"asked": "2027-01-01",
+			"about": "Today a mod can set numbers when you start a game. Should its script also be able to change them between turns? Imagine two neighbours, one at war, the other at peace. A mod wants people to grow 20 percent more slowly only where there is war. Your note was compared with our first draft and two other ways: its idea of values for one empire or colony is better than ours, which changed a number for the whole galaxy. With A or B the mod says beforehand what it may change, the game sets limits, and at most 64 changes count in a turn. The numbers are set before you give orders: if you make peace now, the penalty ends next turn. Forecasts and computer players use the same numbers. With all three no script of a mod runs while a turn or a battle is calculated, as you decided (S209).",
+			"options": [
+				{
+					"key": "A",
+					"name": "For single empires and colonies",
+					"means": "Only the empire at war grows more slowly; a colony can get a bonus of its own. Begins with ten things: morale, food, industry, research, pollution, upkeep, taxes, trade goods, housing and growth. You can point at the growth figure and read which mod changed it, by how much and why; the window Mods lists what applies this turn. Your save keeps the changes. More work: about ten pieces."
+				},
+				{
+					"key": "B",
+					"name": "Only for the whole galaxy",
+					"means": "A mod can change many more kinds of numbers, but a cut in growth would hit the peaceful neighbour, too. Less work."
+				},
+				{
+					"key": "C",
+					"name": "No, the rules of the start stay",
+					"means": "As today: a mod can give a reward after a turn, but it cannot change growth as wars begin and end."
+				}
+			],
+			"recommend": "A",
+			"why": "It does what authors really want, the peaceful neighbour is spared, and the screen always tells why a number is different. It takes your idea and adds that one change can cover a whole group, for example every empire at war, so it stays fast in the largest games."
+		}
+	],
+	"solved": [
+		{
+			"id": "S217",
+			"issue": 2620,
+			"date": "2027-01-01",
+			"title": "Mouse pointers in battle: larger again?",
+			"decision": "No size of its own for battles: every pointer is equally large on all screens. Instead all pointers get larger by default: what was 150 percent becomes the new 100 percent (#2981).",
+			"effect": "Remake only: map, menus and battles show the same pointer, one and a half times as large as before at the default size. Classic is unchanged."
+		},
+		{
+			"id": "S216",
+			"issue": 2499,
+			"date": "2027-01-01",
+			"title": "Encyclopedia: a stopped picture halts as it stands, after the owner has tried all ways",
+			"decision": "B: it halts as it stands.",
+			"effect": "The program stays as it is; the trial setting for the other ways goes out of the code."
+		},
+		{
+			"id": "S215",
+			"issue": 2499,
+			"date": "2027-01-01",
+			"title": "Encyclopedia: a stopped picture halts as it stands, and the owner tries both ways",
+			"decision": "B for now: the turning picture halts, nothing jumps. The owner would like to try both ways, to see whether the change to the clear still picture can be made smooth and is worth it.",
+			"effect": "The program stays as it is. A page to try both, with a smooth change as a third way, is made for the owner; after it he decides."
+		},
+		{
+			"id": "S214",
+			"issue": 2875,
+			"date": "2027-01-01",
+			"title": "Encyclopedia: a page without a picture is the text alone",
+			"decision": "A: the text alone in one calm area, without the line.",
+			"effect": "The pages without a picture follow this look; what is still missing of it comes with the next batches."
+		},
+		{
+			"id": "S213",
+			"issue": 2641,
+			"date": "2027-01-01",
+			"title": "Epilepsy friendly: shield and burning web flow calmly",
+			"decision": "A: calm, at most two flashes a second.",
+			"effect": "Nothing changes: this is how it is since batch 169; batch 170 also keeps the view of a battle calm."
+		},
+		{
+			"id": "S212",
+			"issue": 2809,
+			"date": "2027-01-01",
+			"title": "Encyclopedia: clear steps between the three greens of the list",
+			"decision": "A: clear steps, as built.",
+			"effect": "Nothing changes: this is how it is since batch 168."
+		},
+		{
+			"id": "S211",
+			"issue": 2811,
+			"date": "2027-01-01",
+			"title": "Encyclopedia: the picture of a technology turns a whole turn",
+			"decision": "A: a whole turn, always in the same direction, as built. The part that is a little softer stays.",
+			"effect": "Nothing changes: this is how it is since batch 168."
+		},
+		{
+			"id": "S210",
+			"issue": 2641,
+			"date": "2026-12-31",
+			"title": "Fewer flashes: the original pictures stay, only their animation gets gentler",
+			"decision": "None of the nine versions. The original artwork and what it shows stay; only the animation of the shield and the burning web becomes gentler, so that it looks nearly the same with much less flicker. The game menu keeps rolling in and out.",
+			"effect": "The nine drawings are dropped. A new version with the switch \"Epilepsy friendly\" is made from the original pictures and shown beside today's before it is built in. The menu no longer appears and goes at once with the switch (#2641)."
+		},
+		{
+			"id": "S209",
+			"issue": 159,
+			"date": "2026-12-31",
+			"title": "Mods with scripts: not in the middle of a calculation in 1.0",
+			"decision": "A: not in 1.0.",
+			"effect": "Scripts act between two turns. Numbers inside the calculation of a turn are changed by mods with the fixed list, as today (#159)."
+		},
+		{
+			"id": "S208",
+			"issue": 159,
+			"date": "2026-12-31",
+			"title": "Mods with scripts: windows of their own in 1.0",
+			"decision": "B: everything as planned in December.",
+			"effect": "Besides messages and report pages, scripts of mods may in 1.0 also show panels on the screens of the game and dialogs of their own, and give orders for the player. It takes more work and more safety checks, so 1.0 comes later (#159)."
+		},
+		{
+			"id": "S207",
+			"issue": 2766,
+			"date": "2026-12-31",
+			"title": "Network game: the look of the room where the host waits",
+			"decision": "B: the metal box of the hot-seat set-up, made larger.",
+			"effect": "The room of a network game is drawn as that box; the look of the green console is taken out again (#2766)."
+		},
+		{
+			"id": "S206",
+			"issue": 2766,
+			"date": "2026-12-31",
+			"title": "When the host of a network game removes a player, the host chooses what becomes of the empire",
+			"decision": "The host is asked each time: the seat is free for somebody new, a computer player takes over, or the empire leaves the game.",
+			"effect": "Before that the game is saved, so a mistake can be undone. While a seat is free, the host may play for it after a question."
+		},
+		{
+			"id": "S205",
+			"issue": 2626,
+			"date": "2026-12-31",
+			"title": "The bottom bar gets the lettering B3, \"Deck\"",
+			"decision": "B3, Deck.",
+			"effect": "All nine words of the bar below the map get new letters in the Remake, evenly spaced and with a slant that fits the bar. Classic keeps the original's."
+		},
+		{
+			"id": "S204",
+			"issue": 2766,
+			"date": "2026-12-31",
+			"title": "The host of a network game may go on alone with a saved game",
+			"decision": "Yes, after a question.",
+			"effect": "Before a saved network game opens as a game at one computer, a box says that you will see the other empires, and asks. So a game is not lost when the others have no time any more."
+		},
+		{
+			"id": "S203",
+			"issue": 2583,
+			"date": "2026-12-31",
+			"title": "Computer players keep their plans of revenge, and they declare no war over a planet you lost",
+			"decision": "Both repairs are on in new games of the Remake.",
+			"effect": "If you anger a computer player again and again, it really sends a fleet within 20 turns. A planned war is dropped when the planet has changed hands. Games already begun keep their rules, and Classic stays as the original."
+		},
+		{
+			"id": "S202",
+			"issue": 2633,
+			"date": "2026-12-30",
+			"title": "A battle fought by hand gets a line in the message log, too",
+			"decision": "Yes, the same line as for a battle that is worked out at once.",
+			"effect": "Remake only, one line for each person who took part (#2633)."
+		},
+		{
+			"id": "S201",
+			"issue": 2525,
+			"date": "2026-12-30",
+			"title": "A leader stays on the ship when both come along into the next map; the author decides what comes",
+			"decision": "Yes: a leader who serves on a ship that comes along stays on it. The author of a campaign can set what may be taken into the next map. The author also has to see to it that what comes along and what is to be had on the maps before fit together, for example that a leader who is met for the first time on the second map does not turn up by chance on the first.",
+			"effect": "Built with the ships that come along (#2525), after batch 164. So that an author can keep a leader out of a map until the story brings them, the campaign format gets a lock for leaders and an event that gives one."
+		},
+		{
+			"id": "S200",
+			"issue": 2506,
+			"date": "2026-12-30",
+			"title": "While a turn is calculated: a subtle line under GAME",
+			"decision": "The line stands at the top, centred under GAME.",
+			"effect": "Remake only: the box goes away, the pointer becomes the clock, and the line appears when a turn takes longer than half a second."
+		},
+		{
+			"id": "S199",
+			"issue": 2498,
+			"date": "2026-12-30",
+			"title": "The switch \"Epilepsy friendly\": shield and burning web a little weaker and slower",
+			"decision": "With the switch on, the shield of a planet under fire and the burning web are dimmed a little, less than in the proposal, and their animation runs more slowly, so that nothing flickers. They do not stand still.",
+			"effect": "Remake only, off at first; with the switch off nothing changes. The strength is chosen so that it stays under the guideline's limit. The game menu that is closed and opened again quickly was not commented on; the proposal for it is built with the same switch."
+		},
+		{
+			"id": "S198",
+			"issue": 2463,
+			"date": "2026-12-30",
+			"title": "Tutorial: the ring of light, and a version with it everywhere",
+			"decision": "The ring stays for the star. In addition there is an option that shows the ring of light in the whole tutorial instead of the white corners: round for a star, an almost rectangular frame with rounded corners for everything else.",
+			"effect": "Remake only, an option to switch on and off, off at first. It holds for the tutorial and for the guides of campaigns."
+		},
+		{
+			"id": "S197",
+			"issue": 2480,
+			"date": "2026-12-30",
+			"title": "CODEX beside RETURN in every window",
+			"decision": "The button stands beside RETURN in all windows, 4:3 too, and its word has letters of the same size and width as RETURN.",
+			"effect": "Remake only. On the one page of the 4:3 window where four small buttons are in the way, these make room; nothing is covered."
+		},
+		{
+			"id": "S196",
+			"issue": 2480,
+			"date": "2026-12-30",
+			"title": "CODEX stands beside RETURN on the Information screen",
+			"decision": "The CODEX button stands beside RETURN on the Information screen.",
+			"effect": "Remake only: in every window that is wider than 4:3 there is room for it on all pages, so it is built there. For windows of 4:3, where one page has its own buttons at this place, there is a question of its own."
+		},
+		{
+			"id": "S195",
+			"issue": 292,
+			"date": "2026-12-30",
+			"title": "The two install packages are built and tried",
+			"decision": "Yes, build both and try them. This replaces S40.",
+			"effect": "After batch 162 the Windows setup and the Linux package are built. Nothing is released. The Windows one is tried in Windows Sandbox at a time the owner names."
+		},
+		{
+			"id": "S194",
+			"issue": 23,
+			"date": "2026-12-30",
+			"title": "Network play in 1.0: everything",
+			"decision": "Everything belongs to 1.0: home network, internet, all at the same time, live battles, one turn a day and the server that calculates.",
+			"effect": "Version 1.0 waits for all steps of network play."
+		},
+		{
+			"id": "S193",
+			"issue": 159,
+			"date": "2026-12-30",
+			"title": "Mods may bring scripts in 1.0",
+			"decision": "In 1.0, as decided before.",
+			"effect": "Scripts in mods are built before 1.0, with a security check of their own."
+		},
+		{
+			"id": "S192",
+			"issue": 2488,
+			"date": "2026-12-30",
+			"title": "Campaign: the author decides what research may do",
+			"decision": "The author of a campaign decides: endless research or research up to a certain point; single technologies locked, also locked or unlocked by the course of the campaign; technologies known or unknown at the start of a campaign or a map; and whether the progress of the map before is kept or begins anew.",
+			"effect": "These become settings of a campaign and of each map, in the file and in the editor. What the author does not set goes on as in an ordinary game."
+		},
+		{
+			"id": "S191",
+			"issue": 2426,
+			"date": "2026-12-30",
+			"title": "Mouse pointer: system, original, own race, one fixed race, or own files",
+			"decision": "The option offers: the system pointer; the original pointers of the game; the pointer of your own race (before a game has started, the original ones); each race's set by itself; and own pointers from picture files that a player puts into a folder.",
+			"effect": "Remake only. The chosen race sets are built in as own work. Classic keeps the original pointer."
+		},
+		{
+			"id": "S190",
+			"issue": 2471,
+			"date": "2026-12-30",
+			"title": "Encyclopedia: turning pictures without flicker, and a switch for still ones",
+			"decision": "The 39 buildings that do not turn stand still. Nothing flickers in the encyclopedia. The pictures that turn keep their animation, and a game option that is off at first shows a still picture for these, too.",
+			"effect": "Remake only. The 172 turning pictures go through their clear part and back, without the disturbed part of the original. The scene after a finished research field stays as in the original. Classic does not change."
+		},
+		{
+			"id": "S189",
+			"issue": 2457,
+			"date": "2026-12-30",
+			"title": "Network play: Valve's library with libsodium",
+			"decision": "Valve's GameNetworkingSockets becomes part of the game, with libsodium as its encryption library.",
+			"effect": "Network play sends its messages over Valve's library. libsodium encrypts them, and a code word that the host reads out proves who is at the other end. It becomes part of the game only when the repairs of the security check are done and read once more. Network play needs a processor with AES and AVX; the rest of the game runs everywhere as before."
+		},
+		{
+			"id": "S188",
+			"issue": 2426,
+			"date": "2026-12-29",
+			"title": "Which new boarding figures do you like?",
+			"decision": "Boarding figures: you picked one of the new variants for each of the seven races; the other six stay as reworked.",
+			"effect": "These are the boarding figures of the new pointer sets. They are not in the game yet."
+		},
+		{
+			"id": "S187",
+			"issue": 2455,
+			"date": "2026-12-29",
+			"title": "Network play: the host sees only its own battles",
+			"decision": "A: a battle opens at the computer that opened the game only when a person sitting there takes part.",
+			"effect": "All computers are treated alike; it is built this way in step 5 (#2455)."
+		},
+		{
+			"id": "S186",
+			"issue": 2455,
+			"date": "2026-12-29",
+			"title": "Network play: the host may play for somebody who is gone",
+			"decision": "A: yes, after a question that says that the other empire will be seen.",
+			"effect": "The button appears only when somebody is gone. The one who comes back gets the seat again and reads in which turns somebody played for them (#2455)."
+		},
+		{
+			"id": "S185",
+			"issue": 2470,
+			"date": "2026-12-29",
+			"title": "The encyclopedia gets our own text, facts only",
+			"decision": "A, facts only: numbers from the rules and a few plain sentences of our own for each technology, taken only from facts of the game, its data and official sources for the game itself; nothing assumed, nothing invented, nothing that is not canon.",
+			"effect": "Remake only: technology pages get the numbers of the running rules and short sentences in our own words, each with a fact behind it that can be checked. No text is copied from the manual (#2470)."
+		},
+		{
+			"id": "S184",
+			"issue": 2417,
+			"date": "2026-12-29",
+			"title": "The encyclopedia is soft green",
+			"decision": "D: soft green, with two additions: where technologies are shown that the player does not have yet (#2418), their text is a bit darker, and the technology tree does the same, clearly darker than today.",
+			"effect": "Remake only: the encyclopedia and the technology tree take the green colours, entries not yet available are darker in both (#2417, #2418). Classic does not change."
+		},
+		{
+			"id": "S183",
+			"issue": 2426,
+			"date": "2026-12-29",
+			"title": "Which new mouse pointers shall the Remake get?",
+			"decision": "The new pointers follow your own sample sheet: a set for each of the 13 races with the normal pointer, attack, scan, boarding, ship direction, not possible and waiting. The question pointers come later.",
+			"effect": "These sets are redrawn as pixel art that fits the game, with small animations (issue 2440). The earlier 160 proposals are not used. The question pointers stay as they are for now."
+		},
+		{
+			"id": "S182",
+			"issue": 2416,
+			"date": "2026-12-29",
+			"title": "The Information screen of the Remake gets two new pages: your empire over time, and this game and your wars",
+			"decision": "Your empire over time (curves), and This game and your wars.",
+			"effect": "They take the places of Tech Review and Reference, which move into the encyclopedia. The save notes a few numbers of your own empire each turn; running games start with empty curves. Only what you know anyway is shown. Classic keeps its five pages."
+		},
+		{
+			"id": "S181",
+			"issue": 2281,
+			"date": "2026-12-29",
+			"title": "Gifts and the council: every gift counts, and a rule for whoever wants it otherwise",
+			"decision": "A gameplay option, off at first: worthless technologies are worth less for diplomacy matters.",
+			"effect": "New games of the Remake stay as built: every gift counts, also many small ones. Whoever switches the option on needs gifts that are really worth something to an empire. Classic is not concerned."
+		},
+		{
+			"id": "S180",
+			"issue": 2299,
+			"date": "2026-12-29",
+			"title": "Very strong ships stay with one target until it is destroyed",
+			"decision": "On in new games of the Remake.",
+			"effect": "Very strong ships of all sides, also yours on AUTO, finish one enemy first. By our measurements the computer players get neither stronger nor weaker. Running games keep their rules, Classic keeps the original's way."
+		},
+		{
+			"id": "S179",
+			"issue": 2069,
+			"date": "2026-12-29",
+			"title": "The two repairs that make the computer players weaker late in the game stay recommended",
+			"decision": "Both stay on by default in the Remake. Everything that shifts the difficulty is documented, with its own section on the website; before version 1.0 it is decided whether a rule brings the balance back to the original's.",
+			"effect": "New games of the Remake keep both repairs. Whoever plays with the recommended rules meets computer players that are weaker after about turn 150 than in the original; the website says how much and why. A rule that makes up for it, on by default and possible to switch off, is an open idea for the time before 1.0. Classic is not concerned."
+		},
+		{
+			"id": "S178",
+			"issue": 2116,
+			"date": "2026-12-29",
+			"title": "In very long games the invaders go on attacking",
+			"decision": "On in new games of the Remake.",
+			"effect": "Games beyond about turn 500 to 1,000 get harder for everybody, also for computer players. Shorter games do not change. Classic keeps the original's way; running games keep their rules."
+		},
+		{
+			"id": "S177",
+			"issue": 2281,
+			"date": "2026-12-29",
+			"title": "In the council friendly answers win votes in the Remake",
+			"decision": "A switch, on in new games of the Remake.",
+			"effect": "Whoever says yes to the computer empires and gives them gifts is more likely to get their votes. A victory by votes gets easier for a good diplomat. Classic keeps the original's way; running games keep their rules."
+		},
+		{
+			"id": "S176",
+			"issue": 1682,
+			"date": "2026-12-29",
+			"title": "Our letters on the painted buttons get a little harder",
+			"decision": "Step B for all buttons: two thirds of the way to soft.",
+			"effect": "Race buttons, game menu and options screen get the same step: the same letters and distances, the edges a little clearer. The letter A, whose hole in the middle runs together, is looked at on its own."
+		},
+		{
+			"id": "S175",
+			"issue": 2069,
+			"date": "2026-12-29",
+			"title": "On the two easiest levels the invaders go for the computer empires, as it was probably meant",
+			"decision": "The repair 'Invaders choose who counts less more seldom' stays in the recommended rules.",
+			"effect": "Late in long games the two easiest levels are kinder to a person than in the original (measured: 31 percent more people at turn 300). The page about the difficulty and the details of the switch say so. Classic is not concerned."
+		},
+		{
+			"id": "S174",
+			"issue": 2091,
+			"date": "2026-12-28",
+			"title": "OGG for mods comes now, with small repairs of our own",
+			"decision": "a: OGG now, with small repairs of our own.",
+			"effect": "The makers' newest state comes in with the few repairs proposed there, and a limit of our own refuses files that are made to do harm before anything is built from them. Tests with damaged files run over it, and the makers' list is looked at before every release."
+		},
+		{
+			"id": "S173",
+			"issue": 1897,
+			"date": "2026-12-28",
+			"title": "The website counts its visitors with GoatCounter and Google Analytics",
+			"decision": "Both, GoatCounter and Google Analytics, and the figures come into the owner's Grafana.",
+			"effect": "A box asks first, in English and German; nothing of either service loads before a yes, and visitors who send 'Do Not Track' or 'Global Privacy Control' are neither asked nor counted. The choice can be changed at any time from the foot of every page. The privacy text names both services. The figures are read by a Grafana of the owner's own."
+		},
+		{
+			"id": "S172",
+			"issue": 1970,
+			"date": "2026-12-28",
+			"title": "A battle with the keyboard: a light on the field",
+			"decision": "A: a light on the field.",
+			"effect": "The arrows move a light from cell to cell, Page Down jumps to the next enemy, Home back to the own ship; Enter does there what a click does. Every key always means the same. The mouse works as before, Classic stays as it is."
+		},
+		{
+			"id": "S171",
+			"issue": 1883,
+			"date": "2026-12-28",
+			"title": "Own music and sounds of a mod may be FLAC and OGG",
+			"decision": "FLAC and OGG, beside WAV (answer c).",
+			"effect": "The libraries of the makers of the formats come in, only their readers: libFLAC and, from one fixed newer state of its repository with the repairs of May 2026, libvorbis. Our own limits and tests with damaged files stand before them."
+		},
+		{
+			"id": "S170",
+			"issue": 1892,
+			"date": "2026-12-28",
+			"title": "Two new buttons in the bottom bar of the galaxy map",
+			"decision": "Only DESIGN and CODEX, one on each side of ZOOM; the other new buttons are left out for now, also on wider windows, even if the buttons become larger there.",
+			"effect": "From 16:9 on the bar has COLONIES, PLANETS, FLEETS, DESIGN, ZOOM, LEADERS, RACES, INFO and CODEX, with the same number of buttons on both sides. NEXT COLONY, UNDO, FIND and LOG get no button. The new words are English like the painted ones, as proposed (the answer did not speak of the language). 4:3 and Classic keep the original's six."
+		},
+		{
+			"id": "S169",
+			"issue": 1878,
+			"date": "2026-12-28",
+			"title": "OpenAL Soft may come into the Remake",
+			"decision": "Yes, OpenAL Soft, in steps (answer a).",
+			"effect": "The library comes in as a file of its own that the player can exchange, built without its setting files and head data from folders of the PC. First the same places as today, then headphones, 5.1 and 7.1, then rooms; each step can be listened to. Without its file the places stay. Classic never loads it."
+		},
+		{
+			"id": "S168",
+			"issue": 1801,
+			"date": "2026-12-27",
+			"title": "The arrow keys on the galaxy map",
+			"decision": "Tab goes from area to area: the GAME button, the map with its stars, the column at the right (money, command points, food, freighters, research), the bar at the bottom, and TURN as an area of its own. The arrow keys move inside the area: on the map from star to star, in the right column up and down, in the bar left and right, and up and down for the zoom there.",
+			"effect": "Step 11 of playing without a mouse (Remake only). A controller uses the same way later: its shoulder buttons do what Tab does, its stick does what the arrows do."
+		},
+		{
+			"id": "S167",
+			"issue": 1737,
+			"date": "2026-12-27",
+			"title": "Computer players and the warships they have ordered",
+			"decision": "The computer players go on ordering warships as in the original; counting the ordered ones stays a switch that is off at first.",
+			"effect": "The switch is in the rules (Remake only), off in new games."
+		},
+		{
+			"id": "S166",
+			"issue": 1760,
+			"date": "2026-12-27",
+			"title": "Space monsters: the original's numbers again, more in larger galaxies",
+			"decision": "A normal game of the Remake has about as many space monsters as the original again, and a higher difficulty brings more. The steps from very rare to abundant change that number clearly. Wide galaxies and galaxies with more stars have more monsters in proportion.",
+			"effect": "No repair of the galaxy generator is removed. The third one changes its way: the number is set first, as in the original, and then the monsters are placed as far apart as the map allows, instead of leaving out those that do not keep a fixed distance. Running games stay as they are."
+		},
+		{
+			"id": "S165",
+			"issue": 1759,
+			"date": "2026-12-27",
+			"title": "Ending trade, research or tribute: who is disliked for it",
+			"decision": "Repaired, too, with the same switch as broken alliances: whoever really ends an agreement is disliked for it, by the partner and by the others.",
+			"effect": "On in the Remake, off in Classic. It holds for trade, research and tribute as for alliances, pacts and peace."
+		},
+		{
+			"id": "S164",
+			"issue": 1692,
+			"date": "2026-12-27",
+			"title": "Every technology of a field: two settings for the price",
+			"decision": "Two settings: the full price for every further technology of a field, or half the price for every further one.",
+			"effect": "One row in the rules window: off, full price, half price. Off at first, Remake only. With half the price the first technology of a field costs the whole price and every further one half of it."
+		},
+		{
+			"id": "S163",
+			"issue": 1578,
+			"date": "2026-12-27",
+			"title": "Linux: a title bar for the window through libdecor",
+			"decision": "Use it: the build fetches the header of libdecor (MIT licence, fixed version and check number), so that the window gets a title bar on GNOME.",
+			"effect": "Nothing of it goes into our package; the player's own system brings the helper. Without it everything works as before. One more line in the list of third parties."
+		},
+		{
+			"id": "S162",
+			"issue": 1568,
+			"date": "2026-12-27",
+			"title": "Ending an alliance lowers your reputation",
+			"decision": "Repaired in the Remake, as a switch: whoever breaks an alliance is disliked for it.",
+			"effect": "On in new games of the Remake, off in Classic, and it can be switched off. Running games keep their course until the switch is set."
+		},
+		{
+			"id": "S161",
+			"issue": 1499,
+			"date": "2026-12-27",
+			"title": "The weapon that destroys planets, in the hands of the computer: a setting, off at first",
+			"decision": "An optional setting: the computer's weapon destroys the planet, too, and you see what happened. It is off at first, in the Remake as well.",
+			"effect": "A rule change that is in no recommended set. Without it everything stays as in the original: the colony is gone, the planet stays and can be settled again."
+		},
+		{
+			"id": "S160",
+			"issue": 1430,
+			"date": "2026-12-27",
+			"title": "Galactic Council in galaxies with more stars: a rule to choose",
+			"decision": "A switch in the rules window: the council meets as early as in the original's galaxy of the same size, or when half of all stars are settled.",
+			"effect": "The switch is part of the recommended set of the Remake, so new games have the early council; off means half of all stars. In galaxies with the original's number of stars both are the same. Classic keeps the original's rule."
+		},
+		{
+			"id": "S159",
+			"issue": 1420,
+			"date": "2026-12-27",
+			"title": "Playing with keys: the marked place lights up",
+			"decision": "Only light shows where you are: the marked place lights up in the colour of its window, no frame, no corners, no glow. In a list the whole row lights up, up to its left and right edge.",
+			"effect": "Remake only, seen after the first such key. The row of the save list and every other list lights over its full width. The form with corners that was built first goes."
+		},
+		{
+			"id": "S158",
+			"issue": 158,
+			"date": "2026-12-27",
+			"title": "Licence of our example mods",
+			"decision": "The licence of the project (AGPL), like the rest of the sources.",
+			"effect": "Whoever builds a mod out of one of our examples passes it on under the AGPL. A mod of one's own can have any licence its author likes."
+		},
+		{
+			"id": "S157",
+			"issue": 289,
+			"date": "2026-12-26",
+			"title": "Campaign story: the wording of one sentence",
+			"decision": "Wording B, the clearer one.",
+			"effect": "The sentence and the lines beside it are changed in both languages. What it says is a secret of the story."
+		},
+		{
+			"id": "S156",
+			"issue": 1177,
+			"date": "2026-12-26",
+			"title": "Two faults in the picture library: told to its makers",
+			"decision": "Yes, both reports go out under the owner's GitHub account.",
+			"effect": "The makers of the library know about both weak places. Our own program is safe already; a repair there lets us drop our own way around them later."
+		},
+		{
+			"id": "S155",
+			"issue": 1430,
+			"date": "2026-12-26",
+			"title": "Wide galaxies: fixed shapes with more stars",
+			"decision": "Only 16:9, 21:9 and 32:9 beside the original shape, none that follows the window. A wider galaxy gets more stars, so the typical way between systems stays the same.",
+			"effect": "Wide galaxies feel like the original and are larger games. Whoever wants the original map and number of stars picks the original shape."
+		},
+		{
+			"id": "S154",
+			"issue": 23,
+			"date": "2026-12-26",
+			"title": "Network play, campaign editor and mods may be built",
+			"decision": "Work on them may begin now, with low priority.",
+			"effect": "They are built step by step by their plans, after repairs and Classic."
+		},
+		{
+			"id": "S153",
+			"issue": 1237,
+			"date": "2026-12-26",
+			"title": "Technology tree: what an empire can never get",
+			"decision": "Such technologies get a sign of their own: grey with a stroke, not for your empire.",
+			"effect": "The technology tree of the Remake stays complete and tells the truth about what an empire cannot research itself."
+		},
+		{
+			"id": "S152",
+			"issue": 1382,
+			"date": "2026-12-26",
+			"title": "Large games of the Remake: room for more ships",
+			"decision": "2000 ships and a place for every planet, and the last places go to the empires in turn. It is a rule of the Remake that is on at first.",
+			"effect": "In new large games four times as many ships can fly, and nobody gets the last places first. Who does not want it switches the rule off before a game. Classic and running games stay as they are."
+		},
+		{
+			"id": "S151",
+			"issue": 1284,
+			"date": "2026-12-26",
+			"title": "Random events more than once in a game",
+			"decision": "A kind of event can come again 20 turns after it is over. It is a switch among the gameplay rules, on in new games of the Remake. How much harder a long game gets is measured first.",
+			"effect": "Long games stay alive, and a lucky race gets more out of its pick. Classic stays as it is."
+		},
+		{
+			"id": "S150",
+			"issue": 1094,
+			"date": "2026-12-26",
+			"title": "Rules of a running game: the window",
+			"decision": "Locked rules are dark, and their button still shows whether they are on. Later repairs are marked as new until the player has seen them or saved the rules. The long explanation at the bottom goes: one line at the very bottom is enough. The window looks exactly the same as before a game, with the whole height for the list.",
+			"effect": "Rules that do no harm can be changed in a running game of the Remake, in the same window as before a game, with more lines to see at once."
+		},
+		{
+			"id": "S149",
+			"issue": 1345,
+			"date": "2026-12-26",
+			"title": "Several users of one computer: the first settings of a new user",
+			"decision": "A new user begins with the default settings, also when a settings file lies beside the program.",
+			"effect": "The first start is the same for everybody. The log names the file beside the program."
+		},
+		{
+			"id": "S148",
+			"issue": 1387,
+			"date": "2026-12-26",
+			"title": "Playing the Remake with the keyboard alone",
+			"decision": "Everything shall work with the keyboard, step by step. It is built so that controllers can use the same way later.",
+			"effect": "First every window that stops a game without a mouse, then fleets, stars, colonies and the other orders. Classic keeps the keys of the original."
+		},
+		{
+			"id": "S147",
+			"issue": 731,
+			"date": "2026-12-26",
+			"title": "Distance has more impact on the chance to hit: the numbers",
+			"decision": "The rule goes in as it was built and measured.",
+			"effect": "A rule to choose before a new game of the Remake, off at first. Near ships are hit as before; from far away strong ships miss, too. Classic never has it."
+		},
+		{
+			"id": "S146",
+			"issue": 1060,
+			"date": "2026-12-26",
+			"title": "Two keys that are off at first now, for players who have the game already",
+			"decision": "The keys for running turns and for letting all ships wait stay on for whoever has the game already. Only new players start with both off.",
+			"effect": "Nobody loses a key they use. New players switch the two keys on in the settings, page Gameplay."
+		},
+		{
+			"id": "S145",
+			"issue": 1313,
+			"date": "2026-12-26",
+			"title": "The hall of fame of Classic and the Remake",
+			"decision": "Each mode has a table of its own. A table that exists already is copied once to both.",
+			"effect": "Classic fills its table with the ten made-up names at the first look, exactly like the original. The Remake starts empty and only gets scores of its own games."
+		},
+		{
+			"id": "S144",
+			"issue": 1262,
+			"date": "2026-12-26",
+			"title": "The pictures on the front page on GitHub",
+			"decision": "The galaxy map in the ordinary wide shape stands on top. Below it stand the battle in the red nebula, the city at the lake and the council.",
+			"effect": "The front page of the project shows the program of today with four new pictures."
+		},
+		{
+			"id": "S143",
+			"issue": 698,
+			"date": "2026-12-26",
+			"title": "Areas of the empires on the galaxy map: the styles",
+			"decision": "Soft areas come first in the list. The style with sectors goes; soft areas, hexagons, glow, corridors and dust stay.",
+			"effect": "In the Remake a player can show on the galaxy map which area each known empire holds, in one of five styles. It is off until the player switches it on. Classic never has it."
+		},
+		{
+			"id": "S142",
+			"issue": 1053,
+			"date": "2026-12-25",
+			"title": "Filling in ship design",
+			"decision": "In ship design FILL only fills the ship one is looking at, with sensible weapons and systems for its free space and cost. All free designs are filled from the build screen: while Shift is held, DESIGN becomes FILL, and a small light blue line names it when the pointer rests there.",
+			"effect": "Remake only. The button stands left of CLEAR; in small windows the first line of the weapon and system windows does the same."
+		},
+		{
+			"id": "S141",
+			"issue": 731,
+			"date": "2026-12-25",
+			"title": "Distance has more impact in battles",
+			"decision": "An optional gameplay rule of the Remake, off at first: a strong attack no longer hits surely at every distance.",
+			"effect": "Near fights stay as they are; far away even strong ships miss. The exact numbers are measured, and the owner sees them before the rule goes in."
+		},
+		{
+			"id": "S140",
+			"issue": 756,
+			"date": "2026-12-25",
+			"title": "Two ships that hold each other with black holes",
+			"decision": "A gameplay rule of the Remake with three ways: as in the original (preset: the attacker's ship is lost and the defender's is freed), both are lost, or the defender's ship is lost.",
+			"effect": "Nothing changes unless a player chooses another way. Classic always plays as the original."
+		},
+		{
+			"id": "S139",
+			"issue": 1016,
+			"date": "2026-12-25",
+			"title": "Dearer late technologies",
+			"decision": "An optional gameplay rule of the Remake, off at first: every level of a repeatable late technology costs the number the original's window shows, 10,000 points more.",
+			"effect": "Whoever switches it on gets slower progress at the end of long games, for every empire alike."
+		},
+		{
+			"id": "S138",
+			"issue": 14,
+			"date": "2026-12-25",
+			"title": "Thanks to the makers of the fan patches",
+			"decision": "We name and thank them already now, in the README and on the website. Writing to them still waits until there is a good working version.",
+			"effect": "Everybody sees whose work pointed us to many faults of the original."
+		},
+		{
+			"id": "S137",
+			"issue": 760,
+			"date": "2026-12-25",
+			"title": "Officers and the damage of fighters",
+			"decision": "An optional gameplay rule of the Remake, off at first: an officer's skill for more damage also counts for the fighters of the ship.",
+			"effect": "Aim and defence of fighters gain from officers already, as in the original. It replaces the decision of 2026-12-24 to leave it as it is."
+		},
+		{
+			"id": "S136",
+			"issue": 739,
+			"date": "2026-12-25",
+			"title": "Fighters for the defenders of the invaders' home",
+			"decision": "A bug fix that is off at first, in Classic and in the Remake, because it changes the play.",
+			"effect": "Whoever switches it on gets a harder last battle. It replaces the decision of 2026-12-24 to leave it as it is."
+		},
+		{
+			"id": "S135",
+			"issue": 985,
+			"date": "2026-12-25",
+			"title": "Secret attacks of the computer players",
+			"decision": "A switch that repairs them, on in the Remake (option c, against our recommendation): computer players plan every secret attack right, against every empire.",
+			"effect": "New games of the Remake; Classic stays as the original. Games of several people at one computer are measured before it goes in."
+		},
+		{
+			"id": "S134",
+			"issue": 698,
+			"date": "2026-12-25",
+			"title": "Six styles for the areas of the empires",
+			"decision": "The player chooses between six styles: soft areas, hexagons, a glow round the stars, corridors between the stars of an empire, coloured dust, and a grid of sectors. The three ways of the question are replaced by them.",
+			"effect": "Remake only, off at first. The owner sees real pictures of all six before they go in."
+		},
+		{
+			"id": "S133",
+			"issue": 1177,
+			"date": "2026-12-25",
+			"title": "Wuffs reads the player's own pictures",
+			"decision": "Wuffs comes in now, for all picture formats it can read: JPEG, WebP, PNG, GIF, BMP and TGA. And before every release we look for new versions of all libraries, take them in and test them.",
+			"effect": "We take one fixed state of its preview. The rule for releases has its own issue, 1241."
+		},
+		{
+			"id": "S132",
+			"issue": 1053,
+			"date": "2026-12-25",
+			"title": "Hints for keys that only the Remake has",
+			"decision": "Battle: a quiet blue line above the buttons, and a tip that comes once while the tutorial tips are on; the tips can be reset. Galaxy map: TURN becomes RUN while Shift is held, no line and no boxes with keys. Run turns and All ships wait are off at first and stand in the gameplay settings. Ship design: no button in the bar at the top.",
+			"effect": "Remake only. Where the button of ship design goes instead is asked again with new drawings."
+		},
+		{
+			"id": "S131",
+			"issue": 1059,
+			"date": "2026-12-25",
+			"title": "German texts of the program: four words",
+			"decision": "All four as proposed (option a): Spielzug for a turn (Runde only in a battle), Fenster for a small window, Behoben for what a repair does, Bauvorlage for the player's own lists of buildings.",
+			"effect": "Our own German texts use them everywhere from batch 142 on. The texts of the game itself do not change."
+		},
+		{
+			"id": "S130",
+			"issue": 1094,
+			"date": "2026-12-25",
+			"title": "Changing rules in a running game",
+			"decision": "Harmless changes can be switched in a running game, risky ones are locked (option a, the owner's idea). It counts for bug fixes and gameplay rules. A warning says that changes in the middle of a game can lead to unforeseen problems, and the game keeps a copy of the save from before.",
+			"effect": "Remake only. It replaces S23 (rules only before a game starts). What is not tested in a running game stays locked."
+		},
+		{
+			"id": "S129",
+			"issue": 992,
+			"date": "2026-12-25",
+			"title": "Classic: missing bug fixes of a game",
+			"decision": "One sentence when the game is loaded (option a): the chosen bug fixes of this game are missing, and it goes on without them.",
+			"effect": "It belongs to the bug-fix menu, the only thing Classic has beside the original. Whoever chose no bug fixes never sees it."
+		},
+		{
+			"id": "S128",
+			"issue": 996,
+			"date": "2026-12-25",
+			"title": "A refit in work that is taken out",
+			"decision": "As in the original (option a): the game asks, and after YES the ship is gone.",
+			"effect": "Nothing changes. A refit that was only just ordered and is taken back costs nothing in new games of the Remake."
+		},
+		{
+			"id": "S127",
+			"issue": 1015,
+			"date": "2026-12-25",
+			"title": "The new battle panel",
+			"decision": "The panel is good as it is built (option a).",
+			"effect": "It stays. Only what a tester still finds is repaired."
+		},
+		{
+			"id": "S126",
+			"issue": 1060,
+			"date": "2026-12-25",
+			"title": "The settings file shows what you changed yourself",
+			"decision": "Settings you never changed stand behind a # sign with the default of the present version (option a). The comment at each setting names its default, and whenever the game writes the file, it writes new defaults, new settings and their comments anew. What you changed stays.",
+			"effect": "Better defaults reach everybody who never changed that setting. Whoever has the game already keeps their picture width, as decided before (S122)."
+		},
+		{
+			"id": "S125",
+			"issue": 454,
+			"date": "2026-12-25",
+			"title": "Boxes over a smaller picture",
+			"decision": "The boxes stay as large as possible, while the map shows more (option a).",
+			"effect": "Part of the picture size, issue 454, planned for batch 142."
+		},
+		{
+			"id": "S124",
+			"issue": 1021,
+			"date": "2026-12-25",
+			"title": "Own pictures as JPEG",
+			"decision": "JPEG files work as well as PNG (option b). We choose a small, well-known library, check its licence and safety first, and tell the owner which one before it comes in.",
+			"effect": "A task of its own, issue 1177, after the own pictures for audience, news and invaders are on main."
+		},
+		{
+			"id": "S123",
+			"issue": 1032,
+			"date": "2026-12-25",
+			"title": "Computer players and ships with too many fighters",
+			"decision": "A switch that repairs it, on in the Remake (option C, against our recommendation). Computer players count the larger fighters with their real space, so everybody designs ships by the same rules.",
+			"effect": "New games of the Remake; Classic stays as the original. The computer players' fighter ships become weaker late in long games. In work: issue 1032."
+		},
+		{
+			"id": "S122",
+			"issue": 1055,
+			"date": "2026-12-25",
+			"title": "Galaxy map: Fill is preset for new players, and with Crisp the boxes stand at the top",
+			"decision": "New players start with the setting Fill. Crisp stays an option; there the five boxes at the right stand at the top, and the free space is below them. No metal plates.",
+			"effect": "The picture fills the window from the start. Whoever has the game already keeps their own setting."
+		},
+		{
+			"id": "S121",
+			"issue": 532,
+			"date": "2026-12-25",
+			"title": "Tutorial: the look is right, the home star comes to the middle",
+			"decision": "The tutorial looks right as it is built. The map brings the home star to the middle, where it blinks, and goes back. The same movement shows the target of the fleet later. The offer at the first start of the program leads to this tutorial, and the old first tour goes.",
+			"effect": "After the independent tester and the last repairs it comes into the game."
+		},
+		{
+			"id": "S120",
+			"issue": 1015,
+			"date": "2026-12-24",
+			"title": "Battle panel: built after your own layout, every tile can be set",
+			"decision": "The panel is built as drawn: tiles with tabs in the original's blue, your ship at the left, the target at the right, and a tab for your own ship's systems. The words over the numbers are light blue-grey. In the options every tile can be its own tile, a tab or hidden, and its order can be changed.",
+			"effect": "As it comes, the panel takes the first of your arrangements that fits. Whoever likes to try things out can put it together differently."
+		},
+		{
+			"id": "S119",
+			"issue": 1005,
+			"date": "2026-12-24",
+			"title": "Seamless zoom: a little depth, which can be switched off",
+			"decision": "The zoom starts with the light depth. The option has two values, light and off; the strong kind is not kept.",
+			"effect": "One feels the depth, and one can still see which stars really lie in a nebula. Whoever does not like it switches it off."
+		},
+		{
+			"id": "S118",
+			"issue": 891,
+			"date": "2026-12-24",
+			"title": "Battle panel: tiles with tabs, as many as the window has room for",
+			"decision": "Your ship stands at the far left, the target at the far right. The other windows are tiles; where there is little room, several share one tile and are switched by tabs in its heading. The panel takes the first arrangement of a fixed list that fits, from every window of its own down to the ship and its weapons. All headings get the blue plate of the original. The arrangement can be changed in the options.",
+			"effect": "Nothing is out of reach any more, on a small window as on a wide one, and one arrangement fits every screen by itself."
+		},
+		{
+			"id": "S117",
+			"issue": 454,
+			"date": "2026-12-24",
+			"title": "Picture size: down to the smallest, but only where one sees more by it",
+			"decision": "Players may choose the size of the picture down to the smallest step. It counts for the galaxy map, for battles and for lists that show more then. Screens with a fixed picture, such as the colony, keep their size and fill the window as today.",
+			"effect": "Whoever wants to see more of the map gets it, and no screen stands small in the middle of an empty window."
+		},
+		{
+			"id": "S116",
+			"issue": 759,
+			"date": "2026-12-24",
+			"title": "Minefield round a star system: the real numbers in the help",
+			"decision": "The damage of the minefield stays as it is. The help of the Remake gives the real numbers: the chance by the size of the ship, the damage, and that a shield weakens every blow.",
+			"effect": "Nothing changes in play. Classic keeps the original's text."
+		},
+		{
+			"id": "S115",
+			"issue": 618,
+			"date": "2026-12-24",
+			"title": "Painted scenes without own pictures: the original in a frame, a calm background at the sides",
+			"decision": "Players without own pictures see the original painting whole in the middle, in a frame, and at the left and right a default background from the game. The mirror image goes, and no sides are computed.",
+			"effect": "It looks tidy on every screen without inventing anything. Simple for now; own pictures go before it."
+		},
+		{
+			"id": "S114",
+			"issue": 618,
+			"date": "2026-12-24",
+			"title": "Council hall: a player's own pictures",
+			"decision": "The council hall shows the player's own pictures for 16:9, 21:9 and 32:9 when there are some. The two candidates stand further apart, and at 16:10 the outermost windows are used although a little of them is cut off.",
+			"effect": "On a computer with such pictures the hall fills every screen and seats all voters at once. The other scenes follow; what players without own pictures see is asked on its own."
+		},
+		{
+			"id": "S113",
+			"issue": 166,
+			"date": "2026-12-24",
+			"title": "Eight faults the original may have meant: two gameplay options, one corrected number, four left as they are",
+			"decision": "Point defence: another click on a weapon switches it off completely, also against missiles. Ship initiative counts the whole beam attack. Both are gameplay options and on in the Remake. The window of repeatable technologies shows the real cost. Distance for strong attackers, fighters of the invaders' home world, black holes against each other and officers' skills for fighters stay as in the original for now. The minefield is asked again on its own.",
+			"effect": "You can keep a weapon silent when you want to, and the better ship moves first. What would change the game's rules is kept as a deferred idea."
+		},
+		{
+			"id": "S112",
+			"issue": 996,
+			"date": "2026-12-24",
+			"title": "Refit and then CANCEL: the Remake keeps the ship",
+			"decision": "In the Remake a ship is not lost when its refit is taken back with CANCEL. It is a gameplay option of its own, on in the Remake; Classic keeps the original and can switch it on in the bug-fix menu.",
+			"effect": "CANCEL really takes everything back. Whoever wants the original's way switches the option off."
+		},
+		{
+			"id": "S111",
+			"issue": 287,
+			"date": "2026-12-24",
+			"title": "Campaigns of other people: the same rule as for mods",
+			"decision": "The program judges neither the pictures and sounds of mods nor those of campaigns. The project hosts nothing of others, and its own campaigns contain nothing of the original.",
+			"effect": "One simple rule for both. The safety checks of the files stay."
+		},
+		{
+			"id": "S110",
+			"issue": 532,
+			"date": "2026-12-24",
+			"title": "Tutorial: the 32 steps stay, and a camera move shows the home planet",
+			"decision": "The list of the 32 steps is accepted. When the star map appears for the first time, the map moves in to the home star, the star blinks two or three times, and the map moves out again.",
+			"effect": "The final texts in both languages are written now, then independent testers play the tutorial. The player sees at once where the own planet is on the screen."
+		},
+		{
+			"id": "S109",
+			"issue": 704,
+			"date": "2026-12-24",
+			"title": "Leaders screen: a small sign shows that a leader brings a technology",
+			"decision": "Only a small sign on the portrait shows that a leader on offer brings something new. The names of the technologies follow in the box where one hires.",
+			"effect": "The list stays quiet, close to the original. The line with the names that is built today goes."
+		},
+		{
+			"id": "S108",
+			"issue": 287,
+			"date": "2026-12-24",
+			"title": "First campaign: all 13 peoples at once",
+			"decision": "The first campaign appears complete, with all 13 peoples. Version 1.0 is the version that is good enough for the public in the eyes of the owner; it does not have to come early, and there are no beta tests before it.",
+			"effect": "Everybody can play the whole story with every people from the start. Until then everything is tested inside the project."
+		},
+		{
+			"id": "S107",
+			"issue": 464,
+			"date": "2026-12-24",
+			"title": "Campaign from a link: loading with what the system has",
+			"decision": "The program loads a campaign from a link with the parts that Windows and Linux already have, not with a library of its own.",
+			"effect": "Nothing foreign comes into the program, and security holes are closed by the updates of the system."
+		},
+		{
+			"id": "S106",
+			"issue": 905,
+			"date": "2026-12-24",
+			"title": "Seamless zoom: the stars grow strongly, and a trial with depth follows",
+			"decision": "The stars grow strongly with the zoom. As a trial that can be played, stars grow the most, nebulae less and the small stars of the background only a little, so that zooming gives a feeling of depth. The closest view may go a bit further than today.",
+			"effect": "Coming closer feels like flying into the map. Which kind stays is asked again when both can be tried in the game."
+		},
+		{
+			"id": "S105",
+			"issue": 287,
+			"date": "2026-12-24",
+			"title": "Campaigns: one entry in the list, and the campaign decides what can be chosen at the start",
+			"decision": "One entry for the story, then a page with all peoples. A campaign sets which races can be played, and what happens may depend on the race chosen. After the start the usual windows of a new game open; the campaign decides for each option, for race and picks whether it is fixed, a small choice or free.",
+			"effect": "The list stays short, and campaigns can be as simple or as rich as their authors like, up to everything a normal new game allows."
+		},
+		{
+			"id": "S104",
+			"issue": 158,
+			"date": "2026-12-24",
+			"title": "The window Mods: one list without groups",
+			"decision": "One list with a switch in front of each mod, without dividing it into groups, because a mod often changes both the game and its looks.",
+			"effect": "Small signs on each line say what a mod changes (rules, pictures, sounds). Its text says what counts at once and what counts from the next new game on."
+		},
+		{
+			"id": "S103",
+			"issue": 158,
+			"date": "2026-12-24",
+			"title": "Mods with pictures: the program does not judge them",
+			"decision": "The program does not refuse a mod because of its pictures or sounds, whatever they were made from. What people install or put up elsewhere is their own matter. The project itself hosts no mods of others.",
+			"effect": "No comparison with the pictures of the game and no recipes are built. Safety checks of the files stay, and what the project gives away itself still contains nothing of the original game."
+		},
+		{
+			"id": "S102",
+			"issue": 158,
+			"date": "2026-12-24",
+			"title": "Nexus Mods and Vortex: we make the files, the owner puts them up",
+			"decision": "The project makes the small extension for the mod manager Vortex and a first example mod. The owner puts both up at Nexus Mods when the first good mods exist.",
+			"effect": "Players of common mod managers get mods with a click. Nothing has to be done before there are mods worth showing; both are marked as made with the help of AI."
+		},
+		{
+			"id": "S101",
+			"issue": 288,
+			"date": "2026-12-24",
+			"title": "Campaign editor: the font Inter for long texts",
+			"decision": "Long texts in the campaign editor are read and written in the free font Inter.",
+			"effect": "The font is approved by name, as S54 asks. Capital I and small l get the second form of the letters that the font brings, so that they cannot be mistaken."
+		},
+		{
+			"id": "S100",
+			"issue": 288,
+			"date": "2026-12-24",
+			"title": "Campaign editor: the guide is built first, then the console",
+			"decision": "First comes the guide that leads through making a map step by step, then the large console with the chart.",
+			"effect": "Somebody without any knowledge can make and play a map early, and the words and the order are tried out before the large pages are built with them."
+		},
+		{
+			"id": "S99",
+			"issue": 288,
+			"date": "2026-12-24",
+			"title": "Campaign editor: the frame of the main screen",
+			"decision": "The campaign editor gets the thick frame of the main screen, with the title on a plate at the top and one row of large keys at the bottom.",
+			"effect": "It looks as if it had always belonged to the game. The words on the large keys get brighter than in the draft, so that they are easy to read."
+		},
+		{
+			"id": "S98",
+			"issue": 23,
+			"date": "2026-12-24",
+			"title": "Network play: at once or one after the other, the group chooses",
+			"decision": "Before the game the group chooses whether all give their orders at the same time or one after the other. All at once is preset.",
+			"effect": "Quick games need no waiting, and who wants no races for leaders and planets plays one after the other. The first version for two people has one after the other, because it is almost ready."
+		},
+		{
+			"id": "S97",
+			"issue": 23,
+			"date": "2026-12-24",
+			"title": "Network play: a time for each turn that the group sets, or none",
+			"decision": "The group sets a time before the game, or none. When it is over, the turn runs with the orders given so far. After three such turns in a row the computer plays for that person until they are back; the host can give more time with one click.",
+			"effect": "Nobody can hold up the others for good, and a short break of the connection costs nothing. The computer gives only everyday orders in that time."
+		},
+		{
+			"id": "S96",
+			"issue": 23,
+			"date": "2026-12-24",
+			"title": "Network play: people negotiate by letter",
+			"decision": "Two people in a network game talk about peace, trade and exchange with a letter. The other one answers it when they have time.",
+			"effect": "Nobody has to wait for an answer, and it also works when both do not play at the same time."
+		},
+		{
+			"id": "S95",
+			"issue": 705,
+			"date": "2026-12-24",
+			"title": "New game: a random number shows its limits, and the field between the buttons goes",
+			"decision": "The question mark of stone with the limits below it, for example 2-13 Players. The dark field with a sentence between Cancel and Accept is taken out of this window; the original has none.",
+			"effect": "The window looks like the original again. What the sentence said (how many empires have room, why the number went down) stands in the explanation under the mouse pointer."
+		},
+		{
+			"id": "S94",
+			"issue": 600,
+			"date": "2026-12-24",
+			"title": "Seamless zoom: stars, nebulae and icons grow with the map",
+			"decision": "Tried by the owner: the zoom shall not only widen the space between the stars. Stars, nebulae and everything else on the map grow and shrink evenly with it, names stay readable.",
+			"effect": "It feels like coming closer. Pictures of how strongly things grow come as a new question; the zoom stays a setting that is off at first."
+		},
+		{
+			"id": "S93",
+			"issue": 538,
+			"date": "2026-12-24",
+			"title": "Main menu and game menu of the Remake: they fit as they are built",
+			"decision": "The main menu with Campaign, Options and Mods in a row each and the wider game menu stay as they are built, compared enlarged with the original.",
+			"effect": "The menus come with batch 135. Words and letters can still be changed at any time."
+		},
+		{
+			"id": "S92",
+			"issue": 632,
+			"date": "2026-12-24",
+			"title": "13 empires, score page: one row, side by side where there is room, else like cards",
+			"decision": "Up to twelve beaten empires stand in one row. On a wide window the page is longer and the pictures stand side by side; only where the room does not suffice, as on a 4:3 screen, they overlap like cards.",
+			"effect": "Built that way already: from Full HD on nothing overlaps."
+		},
+		{
+			"id": "S91",
+			"issue": 540,
+			"date": "2026-12-24",
+			"title": "Settings pages: as high as needed, with Accept, Default and Cancel",
+			"decision": "Each page is only as high as its lines need. At the bottom stand three buttons: Accept, Default and Cancel (German: Abbrechen). Cancel leaves the page and keeps nothing that was changed on it. The pages become a little wider if the buttons need it, which also gives the descriptions more room.",
+			"effect": "One can try settings without fear: Cancel brings everything back."
+		},
+		{
+			"id": "S90",
+			"issue": 701,
+			"date": "2026-12-24",
+			"title": "Three new figures: right as built, the chance of a breakthrough moves to the left",
+			"decision": "The tax rate and the sentence about the settlers stay as they are built. In the research box the chance of a breakthrough stands left-aligned at the left edge of the dark area; the research points stay right-aligned at the right edge, as in the original.",
+			"effect": "Chance and points can be told apart at once."
+		},
+		{
+			"id": "S89",
+			"issue": 632,
+			"date": "2026-12-24",
+			"title": "13 empires, new game: a stone number of its own for 9 to 13 players",
+			"decision": "9 to 13 players get a stone number of their own, put together while the program runs from the pictures of the player's copy.",
+			"effect": "Picture and text say the same."
+		},
+		{
+			"id": "S88",
+			"issue": 631,
+			"date": "2026-12-24",
+			"title": "13 empires, history graph: the other curves turn thin and green",
+			"decision": "When one of more than eight curves is chosen, the others turn into the thin green of the page. A second click on the name shows all colours again.",
+			"effect": "The chosen curve is found at once. Games with up to eight empires look as before."
+		},
+		{
+			"id": "S87",
+			"issue": 234,
+			"date": "2026-12-24",
+			"title": "More comforts for the Remake: all ten ideas, each with a setting",
+			"decision": "All ideas are wanted: borders on the map, all ships wait, filling the design slots, the tax rate, settlers on their way, the chance of a breakthrough, the technology of a leader, a random number of opponents, and two rules (research beyond a breakthrough is kept, ships on AUTO may retreat). Each gets a setting to switch it on and off, with a sensible default.",
+			"effect": "What only shows or waits for a key is on at first; what changes the map's look or the rules is off at first. Changes of the look come with pictures. Classic has none of them."
+		},
+		{
+			"id": "S86",
+			"issue": 166,
+			"date": "2026-12-24",
+			"title": "Reported faults of the original: check all, repair what is confirmed",
+			"decision": "Every reported fault is first checked in the running original. A confirmed one gets our own repair as a switch in the bug-fix menu, grouped so that the list stays clear.",
+			"effect": "The Remake's recommended set has the clear faults repaired. Classic stays exactly the original unless the player switches a repair on. The most annoying faults come first."
+		},
+		{
+			"id": "S85",
+			"issue": 538,
+			"date": "2026-12-24",
+			"title": "New menus: the options screen fits, main menu and game menu get changes",
+			"decision": "The options screen looks right. Main menu: Campaign stands between New Game and Multi Player, and the new words, above all Mods, look as fine as the original's, on buttons that look and feel like the original's. Game menu: about a tenth wider with wider buttons. German words: Audio, Spiel and Anzeige instead of Ton, Spielablauf and Oberfläche.",
+			"effect": "New test pictures of the main menu and the game menu come as a new question before they are built. The place of Campaign replaces that part of S81."
+		},
+		{
+			"id": "S84",
+			"issue": 159,
+			"date": "2026-12-24",
+			"title": "Scripts: the build may fetch the source code of Lua 5.5.1",
+			"decision": "Yes. The build fetches Lua 5.5.1 from its official site www.lua.org and checks it against a fixed checksum.",
+			"effect": "The work on scripts goes on. In the game Lua runs only in the closed room, and a separate security check comes before players can use it."
+		},
+		{
+			"id": "S83",
+			"issue": 584,
+			"date": "2026-12-24",
+			"title": "Import: an older copy together with the official patch becomes version 1.31",
+			"decision": "The import uses the whole official patch, so that an older copy, for example from an unpatched CD, becomes version 1.31. The project does not host the patch and has no link to it, because its files belong to the publisher.",
+			"effect": "Players put in their CD, add the patch file and get the version the game is made for. Their own files are never changed. Tested older versions can still be imported without the patch, with a note."
+		},
+		{
+			"id": "S82",
+			"issue": 434,
+			"date": "2026-12-24",
+			"title": "13 empires: as many as fit, also in the smallest galaxy",
+			"decision": "The smallest galaxy with 1.5 times the stars allows all 13 empires, about 2.3 stars for each.",
+			"effect": "Whoever wants a very crowded game can have it; fewer empires can always be chosen. With the original's number of stars the smallest galaxy stays at 8."
+		},
+		{
+			"id": "S81",
+			"issue": 532,
+			"date": "2026-12-24",
+			"title": "The tutorial becomes a small campaign with its own script",
+			"decision": "The tutorial is built as a small campaign. Its script keeps the enemy ship where it is, so that it cannot fly away or flee; a second weak ship may be added. The player's own ship beats both easily in one turn. The main menu gets a button Campaign above New Game.",
+			"effect": "The guided battle always happens. The base for campaigns and scripts is built now, so the tutorial comes later; its editor and the big story stay behind."
+		},
+		{
+			"id": "S80",
+			"issue": 532,
+			"date": "2026-12-24",
+			"title": "Tutorial: SKIP STEP does the step for the player",
+			"decision": "Who skips a step of the tutorial sees the guide do it, and goes on with the next one.",
+			"effect": "Skipping never leads to a dead end: every later step finds what it needs."
+		},
+		{
+			"id": "S79",
+			"issue": 539,
+			"date": "2026-12-24",
+			"title": "Options screen: six buttons and Cancel, Mods moves to the main menu",
+			"decision": "The options screen has six buttons (Graphics, Sound, Gameplay, Controls, Interface, Accessibility) and Cancel at the bottom, as in the original's screen for several players. Mods is no button there; it becomes a button of its own in the list of the main menu. The empty space below the buttons is as small as the one above them.",
+			"effect": "One clear way back and no large empty area. For the options screen this replaces S75; the button Mods in the main menu and in the game menu is dimmed until there are mods. New test pictures come before it is built."
+		},
+		{
+			"id": "S78",
+			"issue": 532,
+			"date": "2026-12-24",
+			"title": "The tutorial game ends with the tutorial: no saving, no score, no playing on",
+			"decision": "When the last step is done, a message says that the tutorial ends here, and the game goes back to the main menu. The tutorial game cannot be saved, gives no score and cannot be continued as an ordinary game. This completes S77.",
+			"effect": "The tutorial never touches a saved game or the hall of fame. Who leaves it early starts it from the beginning the next time."
+		},
+		{
+			"id": "S77",
+			"issue": 532,
+			"date": "2026-12-24",
+			"title": "Tutorial game: no entry in the hall of fame",
+			"decision": "The guided game writes nothing into the hall of fame.",
+			"effect": "The list keeps only real games."
+		},
+		{
+			"id": "S76",
+			"issue": 532,
+			"date": "2026-12-24",
+			"title": "Tutorial: no button to see the other ending",
+			"decision": "At the end of the guided game the player chooses to invade or to bomb, sees that ending, and the tutorial is over. There is no button to see the other one.",
+			"effect": "The ending is simpler; who wants to see the other one plays the tutorial again."
+		},
+		{
+			"id": "S75",
+			"issue": 538,
+			"date": "2026-12-24",
+			"title": "New menus: the button Mods is dimmed until there are mods",
+			"decision": "The button Mods is shown dimmed, the way the original dims buttons, and its help text says that mods come later.",
+			"effect": "Counts for the new game menu and the options screen of the Remake. The button becomes active with mod support (#158)."
+		},
+		{
+			"id": "S74",
+			"issue": 544,
+			"date": "2026-12-24",
+			"title": "Painted scenes: enlarged to the full height, with a drawn continuation at the sides",
+			"decision": "Council, audience, news and the room of the invaders are enlarged with their own proportions until they reach the top and the bottom, like the main menu. The rest at the sides shall not be a mirror image: the program draws a continuation of the background that makes sense.",
+			"effect": "Nothing is seen twice any more. Enlarging is built first, because the full screen height waits for it. For the sides test pictures come first as a new question. Classic keeps the original's scenes."
+		},
+		{
+			"id": "S73",
+			"issue": 538,
+			"date": "2026-12-24",
+			"title": "German game: all words of the new menus are German",
+			"decision": "In the Remake every button of the game menu, the main menu and the options screen is German when the language is German, the old buttons included. Classic keeps the painted English words.",
+			"effect": "Lettering in the style of the original's buttons for the old words too; one language on every menu."
+		},
+		{
+			"id": "S72",
+			"issue": 495,
+			"date": "2026-12-23",
+			"title": "Rule 'Empire economy before colonies': no money from new buildings and spies",
+			"decision": "The fix stays on by default in the Remake, but its side effect goes: a new building or spy brings in no money in its first turn.",
+			"effect": "The money trick stays closed, and new buildings and spies cost and bring nothing in their first turn, as in the original. The Remake differs here from the fans' version 1.40. Classic without the fix is unchanged (#495)."
+		},
+		{
+			"id": "S71",
+			"issue": 463,
+			"date": "2026-12-23",
+			"title": "Colours of the empires 9 to 13: light and clear",
+			"decision": "The five additional empires get cyan, lime, lilac, salmon and cream.",
+			"effect": "The most similar two of the 13 colours are clearly easier to tell apart than the most similar two of the original's eight, also for colour-blind players. A screen without a free place for a colour shows the nearest one it has. Classic does not change (#434, #463)."
+		},
+		{
+			"id": "S70",
+			"issue": 469,
+			"date": "2026-12-23",
+			"title": "Leaders: wider star map with names, and a card where there is room",
+			"decision": "On a wide window the star map uses the whole width and shows the names of your colonies with their leaders; beside the star system stands the list of your colonies: who leads, who is on the way, where nobody is. Where there is enough room, for example on an ultrawide display, a card shows everything about the leader under the pointer.",
+			"effect": "The names on this star map and the card can each be switched off in the settings of the Remake. Full HD shows map and list, a very wide window also the card. Classic and the normal window stay as they are (#469)."
+		},
+		{
+			"id": "S69",
+			"issue": 472,
+			"date": "2026-12-23",
+			"title": "Use of the development PC: automatic, a running game comes first",
+			"decision": "While a game runs, it gets 32 GB of memory, and the development uses only the half of the processor that is not made for games. Otherwise the development may use nearly everything; at least 4 GB of memory always stay free.",
+			"effect": "Nothing in the game changes; building and testing get faster. The switch happens by itself: when a game starts, running work stops and goes on under the small limits."
+		},
+		{
+			"id": "S68",
+			"issue": 468,
+			"date": "2026-12-23",
+			"title": "Space battle: all new windows of the bottom panel, each with its own switch",
+			"decision": "All proposed windows are built, and each can be switched on and off in the settings of the Remake. Own ship, by importance: weapons with numbers, special systems, crew, list of the ships that still have their turn (without bars). Ship under the pointer: systems, weapons, crew.",
+			"effect": "The panel shows as many of the switched-on windows as fit, the most important ones first, so an ultrawide display shows more than Full HD. Nothing new is given away: in the original SCAN and a click already show all of this for every ship in a battle, also foreign ones, without any technology. Cloaked enemy ships are left out. Classic and the normal window stay as they are (#468)."
+		},
+		{
+			"id": "S67",
+			"issue": 438,
+			"date": "2026-12-23",
+			"title": "Main menu: the original picture in the middle, with new space, a planet and a moon",
+			"decision": "The original picture stands in the middle in the full height of the window. The metal frame goes round the whole window, and stars, nebula, a planet and a small moon drawn by the game itself fill the sides. The menu comes in from the right edge as in the original, without longer beams.",
+			"effect": "No strips and no empty middle, on Full HD as on ultrawide. New test pictures with the menu at the right edge come first, then it is built (#438). Classic keeps the original menu."
+		},
+		{
+			"id": "S66",
+			"issue": 23,
+			"date": "2026-12-23",
+			"title": "Network play uses GameNetworkingSockets by Valve",
+			"decision": "The connection between players is made with Valve's open library GameNetworkingSockets (licence BSD-3). It finds the way through home routers, encrypts, and sends lost data again; Steam is not needed.",
+			"effect": "Before it becomes part of the game it is tried out with a fixed version, gets a security check, and you get a report on it and on the two libraries it needs. It stands behind an interface of our own, so it can be replaced."
+		},
+		{
+			"id": "S65",
+			"issue": 164,
+			"date": "2026-12-23",
+			"title": "Wide screens: keep them, use the empty places of two",
+			"decision": "The colonies list, the planets list, ship design, the building screen and ground combat stay as they are on a wide window. The leaders screen and the bottom panel of the space battle shall use their empty places better, also with additional information.",
+			"effect": "For these two you first get test pictures with several choices as a new question (#468, #469). With widescreen switched off, and in Classic, nothing changes."
+		},
+		{
+			"id": "S64",
+			"issue": 436,
+			"date": "2026-12-23",
+			"title": "Colonies list: also sort by the people who live there",
+			"decision": "The list gets one more way to sort: colonies with the same people stand together, your own people first.",
+			"effect": "Useful after conquests; a mixed colony counts for its largest group. Classic keeps the original's list (#466)."
+		},
+		{
+			"id": "S63",
+			"issue": 158,
+			"date": "2026-12-23",
+			"title": "Campaigns and mods of others: players pass them on themselves",
+			"decision": "There are official campaigns, made or chosen by the project. Campaigns of others are not collected or checked by the project: players copy a file into the campaigns folder, or paste a link in the game, which loads the file into the same folder.",
+			"effect": "The campaign browser shows name, description, version and a check number (hash) of each file, so players can compare. In a network game everybody needs exactly the same file; the game checks this before the start. No list, no upload server and no work with files of others (#464, #465)."
+		},
+		{
+			"id": "S62",
+			"issue": 434,
+			"date": "2026-12-23",
+			"title": "13 empires are told apart by new colours only",
+			"decision": "The five additional empires get new colours and no signs of their own. The colours are as far from the existing eight and from each other as possible, easy to see on the dark map, and chosen with colour-blind players in mind.",
+			"effect": "The map stays calm. The distance between the colours is measured, also as seen with the kinds of colour blindness, and you get pictures of all 13. With 13 colours no choice is clear for every eye, so the optional signs are extended to all 13 empires as part of the new colour-blind support for the whole game (#463)."
+		},
+		{
+			"id": "S61",
+			"issue": 287,
+			"date": "2026-12-23",
+			"title": "Campaign: scripts in the campaign editor, in a closed room",
+			"decision": "Campaign authors can write scripts in Lua. A script can use only the functions of the game that are made for it: no files, no network, no other programs, no way to more rights on the computer.",
+			"effect": "Most of a campaign is still built from ready blocks; a script is one more block for what they cannot do. Only readable script text is accepted, time and memory are limited, and the player is told before a campaign with scripts starts for the first time. Before it is released the closed room gets its own security check with automatic attack tests."
+		},
+		{
+			"id": "S60",
+			"issue": 434,
+			"date": "2026-12-23",
+			"title": "Council with more than six voters",
+			"decision": "Two rounds in the chamber: six vote, then the others take the seats, and the count goes on over both rounds.",
+			"effect": "Every race is seen, in the original's look. Only for games with more than eight empires in the Remake."
+		},
+		{
+			"id": "S59",
+			"issue": 434,
+			"date": "2026-12-23",
+			"title": "Number of empires in small galaxies",
+			"decision": "Only as many as fit with a fair distance between the home worlds; the window says why the number ends there.",
+			"effect": "In the Remake the smallest galaxy stays at eight empires; most larger ones take up to 13. Classic stays at eight."
+		},
+		{
+			"id": "S58",
+			"issue": 287,
+			"date": "2026-12-23",
+			"title": "Campaign: sharing",
+			"decision": "Both ways: players pass on a campaign as one file and import it, and the project's server offers campaigns too. The server takes no uploads from players.",
+			"effect": "Campaigns can be shared freely, also without the internet. How strangers find each other's campaigns without uploads is question Q30."
+		},
+		{
+			"id": "S57",
+			"issue": 287,
+			"date": "2026-12-23",
+			"title": "Campaign: who sets the rules",
+			"decision": "The author sets the rules, the player chooses the difficulty.",
+			"effect": "Every map can be won as its author planned it."
+		},
+		{
+			"id": "S56",
+			"issue": 287,
+			"date": "2026-12-23",
+			"title": "Campaign: after a defeat",
+			"decision": "The map starts again without any cost, unless the author made the defeat a part of the story. A campaign can be saved at any time; a save holds the map and the state of the campaign.",
+			"effect": "Nobody gets stuck or loses hours of play."
+		},
+		{
+			"id": "S55",
+			"issue": 287,
+			"date": "2026-12-23",
+			"title": "How much of the campaign belongs in 1.0",
+			"decision": "Playing linked maps, the editor and a first campaign. Galaxies drawn star by star follow afterwards.",
+			"effect": "1.0 becomes more complete and is released later. The original game still has priority, the campaign comes after it."
+		},
+		{
+			"id": "S54",
+			"issue": 288,
+			"date": "2026-12-23",
+			"title": "Higher resolution for the editor, and a choice of the size",
+			"decision": "Yes for the campaign editor: high resolution and a readable free font, which is approved by name first. The game itself may get a higher resolution one day. For game and editors alike the player can choose how large everything is shown.",
+			"effect": "People with very fine or very coarse monitors set a size that they can read well. Classic stays as it is."
+		},
+		{
+			"id": "S53",
+			"issue": 23,
+			"date": "2026-12-23",
+			"title": "Network play: encryption and a hint about addresses",
+			"decision": "Connections are always encrypted, and a short hint appears before a direct game.",
+			"effect": "Nobody on the way can read along, and players know that the other side sees their internet address. The encryption needs a proven library of its own, which is asked about by name before it is used."
+		},
+		{
+			"id": "S52",
+			"issue": 23,
+			"date": "2026-12-23",
+			"title": "Network play: services of Steam and GOG",
+			"decision": "Left out for now, but the network part is built so that such a service can be added later without a rebuild.",
+			"effect": "The game works the same wherever a player bought the original. Friends lists and invitations of a store could follow one day."
+		},
+		{
+			"id": "S51",
+			"issue": 23,
+			"date": "2026-12-23",
+			"title": "Network play: same version and mods",
+			"decision": "Everybody needs exactly the same version, rules and mods.",
+			"effect": "The program compares them at the start and says what differs, so a game does not break in the middle."
+		},
+		{
+			"id": "S50",
+			"issue": 23,
+			"date": "2026-12-23",
+			"title": "Network play: battles between two people",
+			"decision": "The players agree on it before the game starts: battles live, with or without a time limit, or no battles on the battle screen, so all are calculated. It can also be allowed to save or leave during a battle.",
+			"effect": "Every group chooses how long the others may have to wait. An interrupted battle can go on later."
+		},
+		{
+			"id": "S49",
+			"issue": 164,
+			"date": "2026-12-23",
+			"title": "Filling the whole height of the screen",
+			"decision": "Neither strips nor uneven enlargement: every dot stays an exact square, and the frames and backgrounds are continued until the screen is full. Frames grow only at places where a repeating pattern is not noticed; patterns such as the green grid simply go on. Menus and their contents are not stretched.",
+			"effect": "On Full HD, 4K and similar screens the Remake will fill the whole height sharply. Until it is built, the strips stay. Classic stays as it is."
+		},
+		{
+			"id": "S48",
+			"issue": 23,
+			"date": "2026-12-23",
+			"title": "Network play: how two players at home find each other",
+			"decision": "With short codes; the project's server passes the data on when a direct connection does not work.",
+			"effect": "Nearly everybody can play together from home, and most games run without load on the server."
+		},
+		{
+			"id": "S47",
+			"issue": 23,
+			"date": "2026-12-23",
+			"title": "Network play: turns at different times or live",
+			"decision": "Work on both: turns at different times and live games.",
+			"effect": "Neither kind is put off until later. Both use the same base, in which one computer decides."
+		},
+		{
+			"id": "S46",
+			"issue": 23,
+			"date": "2026-12-23",
+			"title": "Network play: who calculates the game",
+			"decision": "One computer decides: a player's computer or the project's server calculates, the others send orders and receive what they may see.",
+			"effect": "Cheating is hard and small differences between computers do no harm. The host must stay online."
+		},
+		{
+			"id": "S45",
+			"issue": 164,
+			"date": "2026-12-23",
+			"title": "Two more comforts for the map and the colonies list",
+			"decision": "Both: scrolling the map at the edge of the window, as a setting that is off at first, and sorting the colonies list by morale, growth, distance and owner as well.",
+			"effect": "Large empires in the Remake are easier to manage. The original's sorting stays. Classic has neither."
+		},
+		{
+			"id": "S44",
+			"issue": 163,
+			"date": "2026-12-23",
+			"title": "Size of a larger galaxy",
+			"decision": "Fixed steps, for example normal, one and a half, double and triple.",
+			"effect": "The Remake's switch for twice the stars becomes a choice of a few sizes, each of them tested. Classic keeps the original's sizes."
+		},
+		{
+			"id": "S43",
+			"issue": 163,
+			"date": "2026-12-23",
+			"title": "Number of empires in a large galaxy",
+			"decision": "As many as there are races: up to 13, and each race plays only once.",
+			"effect": "The Remake allows up to five empires more than the original. A custom race takes the place of the race whose picture it uses. Classic stays at eight."
+		},
+		{
+			"id": "S42",
+			"issue": 173,
+			"date": "2026-12-23",
+			"title": "Protection of the main version",
+			"decision": "Contributions of others need the owner's approval and the contributor agreement; the owner is excepted.",
+			"effect": "No change in the game. Nobody can bring in unchecked code or remove the owner's rights."
+		},
+		{
+			"id": "S41",
+			"issue": 64,
+			"date": "2026-12-23",
+			"title": "Contact in the imprint",
+			"decision": "The project's e-mail address.",
+			"effect": "No change in the game. Visitors of the website can write to the project."
+		},
+		{
+			"id": "S40",
+			"issue": 292,
+			"date": "2026-12-23",
+			"title": "Another Linux package now",
+			"decision": "Not yet.",
+			"effect": "No package run for now. The repair of the Linux package stays unproven until the next run."
+		},
+		{
+			"id": "S39",
+			"issue": 306,
+			"date": "2026-12-23",
+			"title": "Starting the tutorial again",
+			"decision": "Only in the settings (F10).",
+			"effect": "The main menu keeps the original's picture; the Remake still offers the tutorial at the first start."
+		},
+		{
+			"id": "S38",
+			"issue": 163,
+			"date": "2026-12-23",
+			"title": "A wide galaxy for wide screens",
+			"decision": "Yes, as an option for a new game.",
+			"effect": "The Remake will offer a galaxy shape that fills a wide screen. Normal galaxies and Classic stay as they are."
+		},
+		{
+			"id": "S37",
+			"issue": 170,
+			"date": "2026-12-23",
+			"title": "Helpers that speak up unasked",
+			"decision": "Both are on at the start: the question before a turn ends while something is idle, and the short explanations under the pointer.",
+			"effect": "New players of the Remake get help at once; both can be switched off with F10. Classic never has them."
+		},
+		{
+			"id": "S36",
+			"issue": 170,
+			"date": "2026-12-23",
+			"title": "Extra information on the map and in lists at the start",
+			"decision": "Everything is off at first; the player switches on what is wanted.",
+			"effect": "A new game looks like the original. Every layer can be switched on with F10 at any time."
+		},
+		{
+			"id": "S35",
+			"issue": 428,
+			"date": "2026-12-23",
+			"title": "Questions and faults are tracked in fixed places",
+			"decision": "Open and solved questions stand on this page; every fault and every enhancement has its own GitHub issue.",
+			"effect": "No change in the game. Nothing gets lost, and everybody can follow why something was changed."
+		},
+		{
+			"id": "S34",
+			"issue": 318,
+			"date": "2026-12-23",
+			"title": "One settings file",
+			"decision": "All settings stand in one commented file next to the program.",
+			"effect": "Players find every setting with its meaning, its allowed values and an example in openmoo2.ini."
+		},
+		{
+			"id": "S33",
+			"issue": 317,
+			"date": "2026-12-23",
+			"title": "Logging",
+			"decision": "Small log by default, a detailed one on request, files rotate by themselves.",
+			"effect": "Nothing fills the disk, and a fault report can show step by step what happened."
+		},
+		{
+			"id": "S32",
+			"issue": 316,
+			"date": "2026-12-23",
+			"title": "Comments in the code",
+			"decision": "Every part of the code gets a short comment about what it does.",
+			"effect": "No change in the game; reviews are easier."
+		},
+		{
+			"id": "S31",
+			"issue": 290,
+			"date": "2026-12-19",
+			"title": "Campaign: own videos",
+			"decision": "Put off. Campaigns use the scenes and clips the player's copy already has.",
+			"effect": "No own video files and no further video library."
+		},
+		{
+			"id": "S30",
+			"issue": 288,
+			"date": "2026-12-19",
+			"title": "Campaign editor: its look",
+			"decision": "The bridge console design, with the goals shown at the stars of a star chart and a helper that guides through the work.",
+			"effect": "One look for the whole editor."
+		},
+		{
+			"id": "S29",
+			"issue": 287,
+			"date": "2026-12-19",
+			"title": "What comes first",
+			"decision": "The game working like the original, and widescreen, come before the campaign and its editor.",
+			"effect": "The campaign has low priority."
+		},
+		{
+			"id": "S28",
+			"issue": 64,
+			"date": "2026-12-16",
+			"title": "The website",
+			"decision": "GitHub Pages, English and German, the navy design with the star map; only proven facts about the game.",
+			"effect": "Guesses stay in the developer documents and do not reach the player wiki."
+		},
+		{
+			"id": "S27",
+			"issue": 156,
+			"date": "2026-12-15",
+			"title": "Two modes",
+			"decision": "Classic is the original's last official version. Remake has fixes, rule changes and extras, and is what starts by default.",
+			"effect": "Players choose between the old game as it was and an improved one. The idea of a third version was dropped."
+		},
+		{
+			"id": "S26",
+			"issue": 165,
+			"date": "2026-12-15",
+			"title": "Faults of the original in Classic",
+			"decision": "A menu with the presets None, Recommended and All.",
+			"effect": "None is the original with its faults. Recommended, the default, repairs what does not change how the game plays."
+		},
+		{
+			"id": "S25",
+			"issue": 166,
+			"date": "2026-12-15",
+			"title": "How exact is Classic without fixes?",
+			"decision": "Exactly like the original, faults included.",
+			"effect": "The comparison with the original runs with this setting."
+		},
+		{
+			"id": "S24",
+			"issue": 156,
+			"date": "2026-12-15",
+			"title": "The recommended set of the Remake",
+			"decision": "Every fix and every enhancement, except those you take out.",
+			"effect": "A new Remake game starts with the improvements on."
+		},
+		{
+			"id": "S23",
+			"issue": 156,
+			"date": "2026-12-15",
+			"title": "When rules can be changed",
+			"decision": "Only before a game starts.",
+			"effect": "A running game keeps its rules, so results stay clear and saves stay safe."
+		},
+		{
+			"id": "S22",
+			"issue": 156,
+			"date": "2026-12-15",
+			"title": "The changes of the version sold today (1.40)",
+			"decision": "Its repairs become fixes in both modes, its rule changes options of the Remake.",
+			"effect": "Nobody loses the repairs, and Classic keeps the old rules."
+		},
+		{
+			"id": "S21",
+			"issue": 157,
+			"date": "2026-12-15",
+			"title": "Saved games",
+			"decision": "Classic uses the original's saves. The Remake has its own format and also loads original saves and those of the community patch.",
+			"effect": "Old games can be continued; larger galaxies are possible in the Remake."
+		},
+		{
+			"id": "S20",
+			"issue": 163,
+			"date": "2026-12-15",
+			"title": "Larger galaxies and more players",
+			"decision": "Options of the Remake, already in 1.0.",
+			"effect": "Double the stars works today. Up to 13 empires can play (S43)."
+		},
+		{
+			"id": "S19",
+			"issue": 170,
+			"date": "2026-12-15",
+			"title": "Extra information on the screens",
+			"decision": "In 1.0, only in the Remake.",
+			"effect": "Every layer can be switched with F10. At first all of them are off (S36)."
+		},
+		{
+			"id": "S18",
+			"issue": 158,
+			"date": "2026-12-15",
+			"title": "Mods",
+			"decision": "Low priority. Mods as in the sister project, installable with the common mod managers.",
+			"effect": "The game itself comes first."
+		},
+		{
+			"id": "S17",
+			"issue": 159,
+			"date": "2026-12-15",
+			"title": "Scripts of mods",
+			"decision": "Lua scripts see only what the player may see; the server checks them in network play.",
+			"effect": "Mods can do much, but not spy or cheat. Decided on the same day (B3): the part of a script that belongs to the rules works with the whole game, as an event does; what a script shows to a player is only what that player may see."
+		},
+		{
+			"id": "S16",
+			"issue": 23,
+			"date": "2026-12-15",
+			"title": "Network play",
+			"decision": "Part of 1.0 with low priority, with an own central server whose code is not public.",
+			"effect": "Players will find games through the server. The details are the questions Q13 to Q20."
+		},
+		{
+			"id": "S15",
+			"issue": 162,
+			"date": "2026-12-15",
+			"title": "Releases",
+			"decision": "Releases and previews are only made on your word.",
+			"effect": "Nothing is published by itself."
+		},
+		{
+			"id": "S14",
+			"issue": 168,
+			"date": "2026-12-15",
+			"title": "Licence",
+			"decision": "Free under AGPL-3.0, with a commercial licence beside it. Contributors hand their rights to you, and copyright notices are protected.",
+			"effect": "The project stays free, and only you can sell other licences."
+		},
+		{
+			"id": "S13",
+			"issue": 164,
+			"date": "2026-12-15",
+			"title": "A completely new surface in high resolution",
+			"decision": "Put off. The original's pictures are used, with more room on wide screens.",
+			"effect": "The game keeps its look."
+		},
+		{
+			"id": "S12",
+			"issue": null,
+			"date": "2026-12-15",
+			"title": "The community patches 1.50 and 1.51",
+			"decision": "Not taken over for now; their changes stay documented.",
+			"effect": "Single ideas can be chosen later."
+		},
+		{
+			"id": "S11",
+			"issue": 14,
+			"date": "2026-12-15",
+			"title": "Contact with the makers of the community patch",
+			"decision": "Put off. Their documentation is credited where it is used.",
+			"effect": "No change in the game."
+		},
+		{
+			"id": "S10",
+			"issue": null,
+			"date": "2026-12-15",
+			"title": "Relation to the sister project",
+			"decision": "Code may be copied, but neither project depends on the other.",
+			"effect": "Both can be developed and released on their own."
+		},
+		{
+			"id": "S9",
+			"issue": null,
+			"date": "2026-12-15",
+			"title": "Name",
+			"decision": "OpenMOO2; the full title of the original only describes what it is.",
+			"effect": "The program is called openmoo2."
+		},
+		{
+			"id": "S8",
+			"issue": null,
+			"date": "2026-12-13",
+			"title": "Language and technology",
+			"decision": "C++20 with a small own drawing layer, no ready-made game engine.",
+			"effect": "Fast, small, and exact down to the single dot."
+		},
+		{
+			"id": "S7",
+			"issue": 31,
+			"date": "2026-12-13",
+			"title": "Tools for fans",
+			"decision": "Tools to look into the game's files come with the releases.",
+			"effect": "Modders need no foreign programs. The tools never change the player's files."
+		},
+		{
+			"id": "S6",
+			"issue": null,
+			"date": "2026-12-13",
+			"title": "Where the rule values come from",
+			"decision": "From our own published tables, not from the player's program file.",
+			"effect": "The game does not depend on which version the player owns."
+		},
+		{
+			"id": "S5",
+			"issue": 44,
+			"date": "2026-12-13",
+			"title": "Names and texts of the game",
+			"decision": "Always read from the player's own copy, never published.",
+			"effect": "An original copy of the game is needed to play."
+		},
+		{
+			"id": "S4",
+			"issue": 57,
+			"date": "2026-12-13",
+			"title": "Intro and ending videos",
+			"decision": "In 1.0, with an own player for the original's video format.",
+			"effect": "All clips of the player's copy can be seen, without a foreign library."
+		},
+		{
+			"id": "S3",
+			"issue": null,
+			"date": "2026-12-13",
+			"title": "Languages",
+			"decision": "English and German first.",
+			"effect": "Others can follow later."
+		},
+		{
+			"id": "S2",
+			"issue": null,
+			"date": "2026-12-13",
+			"title": "Platforms",
+			"decision": "Packages for Windows and Linux. For macOS it is only checked that the program builds.",
+			"effect": "Mac users have to build it themselves for now."
+		},
+		{
+			"id": "S1",
+			"issue": null,
+			"date": "2026-12-13",
+			"title": "Goal",
+			"decision": "Understand the original completely, then build a remake that runs with the player's own data.",
+			"effect": "The remake contains nothing of the original."
+		}
+	]
 }
