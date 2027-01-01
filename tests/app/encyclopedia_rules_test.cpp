@@ -942,6 +942,21 @@ TEST_CASE("rule pages: what was missing or wrong in play (#2909)", "[app][book]"
     has(de, "contact", "ebenso wenig eine Kolonie, zu der die gerade Linie nahe an einem Schwarzen Loch vorbeiführt.");
     has(en, "speed", "That does not work when a black hole lies close to the straight line between them.");
     has(de, "speed", "Das geht nicht, wenn ein Schwarzes Loch nahe der geraden Linie dazwischen liegt.");
+    // A game without events, invaders and a council: nothing of them is promised.
+    has_not(en, "events", "In this game");
+    has(en, "score", "Invaders' home beaten");
+    has(en, "score", "Elected ruler");
+    reader.game = {.stars = 71, .size = 3, .empires = 2, .invaders = false, .events = false};
+    german.game = reader.game;
+    has(reader.pages(), "events", "In this game they are switched off.");
+    has(german.pages(), "events", "In diesem Spiel sind sie ausgeschaltet.");
+    has_not(reader.pages(), "score", "Invaders' home beaten");
+    has_not(reader.pages(), "score", "Elected ruler");
+    has_not(reader.pages(), "ending", "elect");
+    reader.game = {.stars = 71, .size = 3, .empires = rules.council.min_empires, .invaders = true, .events = true};
+    has_not(reader.pages(), "events", "In this game");
+    has(reader.pages(), "score", "Invaders' home beaten");
+    has(reader.pages(), "ending", "elects you");
     has(en, "speed", "If one end of a wormhole is in range and you have been there, the other end is in range, too.");
     has(de, "speed", "Ende eines Wurmlochs in Reichweite und warst du schon dort, gilt das auch für das andere Ende.");
     has(en, "speed", "or of those of an ally. That does not work when");  // not said of the slowest ship

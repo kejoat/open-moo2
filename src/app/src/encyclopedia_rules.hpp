@@ -32,6 +32,7 @@ struct RulesBook {
         int stars = 0, size = 0, empires = 0;
         int civilization = 0;  // the start level, 0..2
         bool invaders = false;
+        bool events = true;
         bool tactical = true;         // battles by hand
         bool several_people = false;  // no council then
     };
