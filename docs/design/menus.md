@@ -294,7 +294,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 5 | filling ship designs (#700, #1053) | `design_fill` | new |
 | Mouse | 6 | the pointer: the system's, the game's, that of a race or own pictures, with a small picture beside the name (#2426) | `pointer` | - |
 |  | 7 | size of the pointer (#2425) | `pointer_size` | new |
-|  | 8 | the races' pointers move a little (#2440) | `pointer_moves` | new |
+|  | 8 | the races' pointers move a little: as the other animations, always or never (#2440, #2936) | `pointer_moves` | new |
 |  | 9 | wheel moves lists | `wheel_lists` | F |
 |  | 10 | map moves at the edge | `edge_scroll` | F |
 |  | 11 | map zooms without steps (#600) | `seamless_zoom` | F |

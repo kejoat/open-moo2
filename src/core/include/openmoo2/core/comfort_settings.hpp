@@ -116,6 +116,12 @@ struct OwnRuleSets {
 // Which music the everyday screens have (#1882), Remake only: the original's three pieces, or every piece of the game
 // in a mixed order. Battles, talks and the other scenes keep theirs.
 enum class MusicChoice : unsigned char { original, all };
+// Whether the peoples' pointers move (#2440, #2936): as the other animations do, or whatever those say.
+enum class PointerMotion : unsigned char { as_others, always, never };
+// `animations`: the game's own switch is on; `calm`: calm pictures or epilepsy friendly.
+[[nodiscard]] constexpr bool pointers_move(PointerMotion motion, bool animations, bool calm) noexcept {
+    return motion == PointerMotion::always || (motion == PointerMotion::as_others && animations && !calm);
+}
 
 // What the player listens with (#1875), Remake only: with headphones the sounds that have a place lie around the head
 // (#1878), with 5.1 and 7.1 around the room (#1879). Automatic = as many speakers as the device has; more than that are
@@ -156,9 +162,9 @@ struct ComfortSettings {
     int fade_speed = 100;
     // Animations and the screen clock (blinking, scrolling, ...), 25 .. 400; videos always play at their own speed.
     int animation_speed = 100;
-    int pointer_size = 100;             // Remake: the mouse pointer in percent of its usual size (#2425)
-    bool pointer_moves = true;          // Remake: the peoples' pointers move a little (#2440)
-    bool skip_intro = false;            // no start-up videos
+    int pointer_size = 100;  // Remake: the mouse pointer in percent of its usual size (#2425)
+    PointerMotion pointer_moves = PointerMotion::as_others;  // Remake: the peoples' pointers move a little (#2440)
+    bool skip_intro = false;                                 // no start-up videos
     bool auto_save_every_turn = false;  // an own auto-save slot before every turn end, on top of the original's cadence
     bool video_letterbox = true;        // Remake: films as large as the window allows (#520)
     OverlaySettings overlays{};         // Modern: information layers on the original screens (off = original look)
