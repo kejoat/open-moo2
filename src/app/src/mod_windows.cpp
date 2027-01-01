@@ -249,10 +249,17 @@ ui::Transition open_page(Session& session, std::size_t script, bool over_list) {
     if (!art) {
         return notice(session, art.error());
     }
-    // From the list its button goes back there, else it opens the list.
+    // From the list its button goes back there, else the list takes the place of the page: the script can be ended
+    // there, and then its page must not come back.
     std::function<ui::Transition()> scripts;
     if (!over_list) {
-        scripts = [&session] { return open_game_scripts(session); };
+        scripts = [&session] {
+            ui::Transition to = open_game_scripts(session);
+            if (dynamic_cast<const ui::GameScriptsScreen*>(to.next.get()) != nullptr) {  // and not a notice
+                to.kind = ui::Transition::Kind::replace;
+            }
+            return to;
+        };
     }
     return ui::Transition::push(std::make_unique<ui::ModPageScreen>(std::move(*art), mod_page(session, script),
                                                                     session.language, std::move(scripts)));
