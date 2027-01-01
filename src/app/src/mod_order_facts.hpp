@@ -4,15 +4,16 @@
 // What a mod that asks for orders may know besides the facts of every window (#2847, docs/design/scripting.md section
 // 13; Remake only): the things its orders can name. All of it comes from the person's own copy of the game.
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
-#include "openmoo2/core/expected.hpp"
 #include "openmoo2/mods/window.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
+#include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::app {
@@ -34,12 +35,18 @@ struct WindowKeys {
 // Whether it stands in orbit of a star and waits for an order of this empire.
 [[nodiscard]] bool waits_in_orbit(const save::Ship& ship, std::size_t empire);
 
-// The facts, and the records behind them. `copy` is what save::copy_for made for `person`, `state` the same as a state
-// of the rules, `colonies` the list of his own from it.
-[[nodiscard]] Expected<mods::OrderFacts, std::string> order_facts(const Session& session, const save::SaveFile& copy,
-                                                                  sim::TurnState& state,
-                                                                  const sim::ColoniesListView& colonies,
-                                                                  const sim::TurnRules& rules, sim::PlayerId person,
-                                                                  const sim::ViewOptions& view, WindowKeys& keys);
+// What the facts are fetched from, list by list, as long as somebody asks: his own copy of the game and what was made
+// of it. Nothing in it is the game itself.
+struct OrderSource {
+    std::shared_ptr<const save::SaveFile> copy{};             // what save::copy_for made for `person`
+    std::shared_ptr<sim::TurnState> state{};                  // the same as a state of the rules
+    std::shared_ptr<const sim::ColoniesListView> colonies{};  // the list of his own from it
+    std::shared_ptr<const sim::TurnRules> rules{};
+    sim::PlayerId person = 0;
+    sim::ViewOptions view{};
+};
+// The facts with the tax rate alone; the lists come at the first question (mods::OrderFacts::need). `keys` gets the
+// records behind each list together with it, so it has to live as long as the facts do, and so has the session.
+[[nodiscard]] mods::OrderFacts order_facts(const Session& session, OrderSource source, WindowKeys& keys);
 
 }  // namespace openmoo2::app

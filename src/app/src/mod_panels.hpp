@@ -33,7 +33,11 @@ class PanelsBeside {
 public:
     PanelsBeside(Session& session, ui::ScreenStack& stack) : session_(session), stack_(stack) {
         panels_.on_press([this](std::size_t page, std::size_t part) { press(page, part); });
+        session_.window_comes = [this] { return window_comes(); };
     }
+    ~PanelsBeside() { session_.window_comes = nullptr; }
+    PanelsBeside(const PanelsBeside&) = delete;
+    PanelsBeside& operator=(const PanelsBeside&) = delete;
 
     // Before every event and every picture: which screen is there, whether something lies over it. `stage`: the whole
     // picture of the window, `factor`: its dots per dot of a box. Costs nothing in a game without a mod's script.
@@ -99,9 +103,12 @@ private:
         std::size_t screen = 0;
         std::optional<std::uint16_t> colony{};
         std::string switched{}, allowed{};
+        std::vector<Scout> scouts{};  // who explores by himself is in no fleet of the lists
         friend bool operator==(const For&, const For&) = default;
     };
     [[nodiscard]] std::optional<std::uint16_t> colony_on_screen() const;
+    // The map below everything has the next window of the turn ready.
+    [[nodiscard]] bool window_comes() const;
     // A press of a button of a panel: the page it stands on and its part.
     void press(std::size_t page, std::size_t part);
     // The sign on the left frame of the map: a mod may act by itself.

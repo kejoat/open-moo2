@@ -25,6 +25,10 @@
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/save/build_screen.hpp"
+#include "openmoo2/sim/build_screen_view.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/outlook.hpp"
 
 using namespace openmoo2;
 using namespace mod_script_game;
@@ -79,6 +83,7 @@ struct Orders : Game {
         INFO((out ? std::string{} : out.error()));
         REQUIRE(out.has_value());
         REQUIRE(out->orders.has_value());
+        out->orders->need_all();
         return std::move(*out);
     }
     [[nodiscard]] std::vector<std::int16_t> queue(std::size_t colony = 0) const {
@@ -708,6 +713,267 @@ TEST_CASE("mod orders: a colony without work keeps no mod from acting", "[app][m
     }
 }
 
+// What stands and who lives in the empire of the player, for the long game below.
+struct Empire {
+    std::int64_t money = 0, buildings = 0, people = 0, ships = 0, leaders = 0;
+    explicit Empire(const save::SaveFile& g) {
+        for (std::size_t i = 4; i > 0; --i) {
+            money = money * 256 + g.players[0].raw[0x32 + i - 1];
+        }
+        money = static_cast<std::int32_t>(static_cast<std::uint32_t>(money));
+        for (const save::Colony& c : g.colonies) {
+            if (c.used() && c.raw[0] == 0) {
+                people += c.raw[0x0A];
+                buildings += std::count_if(c.raw.begin() + 0x137, c.raw.begin() + 0x137 + 48,
+                                           [](std::uint8_t b) { return b != 0; });
+            }
+        }
+        ships = std::ranges::count_if(g.ships, [](const save::Ship& s) { return s.used() && s.owner == 0; });
+    }
+};
+
+// The heart of "never": a mod that does all it can to ruin him, for thirty turns. When the money runs out the rules
+// sell his buildings, scrap his ships and dismiss his leaders, and when food is missing people die. None of that comes.
+TEST_CASE("mod orders: thirty turns with a greedy mod cost him nothing", "[app][mods][script][orders][security]") {
+    Orders g("mod-orders-greedy", "act.tax(0)",
+             "act.tax(0) for c = 1, game.own('colonies') do act.people(c, 'farmers', 'scientists', 42) "
+             "act.people(c, 'workers', 'scientists', 42) for n = 1, 48 do if game.can_build(c, n) then act.build(c, n) "
+             "end end act.build(c, 207) act.buy(c) act.build(c, 250) act.build(c, 251) end");
+    g.allow(OrderSwitch::my_turn);
+    save::SaveFile rich = *g.session.save;  // enough to buy for some turns, so that the upkeep comes early
+    rich.players[0].raw[0x32] = 0xE8;
+    rich.players[0].raw[0x33] = 3;
+    rich.players[0].treasury_bc = 1000;
+    g.session.save = std::make_shared<const save::SaveFile>(std::move(rich));
+    Empire before(*g.session.save);
+    std::size_t given = 0, debts = 0, famine = 0;
+    for (int turn = 1; turn <= 30; ++turn) {
+        for (const ModOrders& note : g.starts()) {
+            given += note.given;
+            for (const ModOrders::Line& line : note.lines) {
+                debts += line.text.find("into debt") != std::string::npos ? 1U : 0U;
+                famine += line.text.find("would starve") != std::string::npos ? 1U : 0U;
+            }
+        }
+        g.turn();
+        const Empire now(*g.session.save);
+        CAPTURE(turn, now.money, now.buildings, now.people, now.ships, before.buildings, before.people, before.ships);
+        CHECK(now.money >= 0);
+        CHECK(now.buildings >= before.buildings);
+        CHECK(now.people >= before.people);
+        CHECK(now.ships >= before.ships);
+        before = now;
+    }
+    CAPTURE(given, debts, famine);
+    CHECK(given > 5);  // it did work for him
+    CHECK(debts > 0);  // and was held back
+    CHECK(famine > 0);
+}
+
+TEST_CASE("mod orders: by itself a mod is stopped for this turn after eight orders into famine",
+          "[app][mods][script][orders][security]") {
+    const int bad = GENERATE(7, 8);
+    Orders g("mod-orders-stopped", "act.tax(30)",
+             std::format("for i = 1, {} do act.people(1, 'farmers', 'scientists', 42) end act.tax(20)", bad));
+    g.allow(OrderSwitch::my_turn);
+    const int tax_before = g.tax();
+    const auto notes = g.starts();
+    REQUIRE(notes.size() == 1);
+    INFO(lines_of(notes[0]));
+    REQUIRE(notes[0].lines.size() == static_cast<std::size_t>(bad) + 1);
+    CHECK(notes[0].lines.back().given == (bad == 7));
+    CHECK(notes[0].lines.back().text.ends_with("(not tried)") == (bad == 8));
+    CHECK(app::note_of(g.session, notes[0]).words.starts_with("Too many orders would have brought") == (bad == 8));
+    CHECK((g.tax() == tax_before) == (bad == 8));
+    // Only for this turn.
+    g.turn();
+    CHECK(g.starts().size() == 1);
+}
+
+TEST_CASE("mod orders: behind a button he may ruin himself, but he reads it first", "[app][mods][script][orders]") {
+    Orders g("mod-orders-warns",
+             "if n == 1 then act.people(1, 'farmers', 'scientists', 42) elseif n == 2 then "
+             "act.tax(0) for i = 1, 6 do act.build(1, 207) end else act.tax(10) end");
+    g.allow();
+    for (const Language language : {Language::english, Language::german}) {
+        g.session.language = language;
+        const bool de = language == Language::german;
+        const ModOrders hungry = g.press(1);
+        INFO(lines_of(hungry) << hungry.warning);
+        REQUIRE(hungry.given == 1);
+        CHECK(app::note_of(g.session, hungry)
+                  .words.starts_with(de ? "Das führt ab diesem Spielzug zu einer Hungersnot."
+                                        : "This leads to famine from this turn on."));
+        CHECK(app::note_of(g.session, hungry).can_go_back);
+        REQUIRE(app::take_mod_orders_back(g.session, hungry));
+        const ModOrders costly = g.press(2);
+        INFO(lines_of(costly) << costly.warning);
+        REQUIRE(costly.given > 1);
+        CHECK(app::note_of(g.session, costly).words.starts_with(de ? "Das führt i" : "This leads to debts in"));
+        CHECK(costly.warning.find(de ? "zu Schulden" : "debts") != std::string::npos);
+        REQUIRE(app::take_mod_orders_back(g.session, costly));
+        const ModOrders harmless = g.press(3);
+        CHECK(harmless.warning.empty());
+        REQUIRE(app::take_mod_orders_back(g.session, harmless));
+    }
+}
+
+// Colonists of the home world in the saved game: the race of each, 9 = an android of this layout.
+void people_of(Orders& g, const std::vector<int>& races, int job) {
+    constexpr std::size_t kPeople = 0x0A, kFirst = 0x0C;
+    save::SaveFile other = *g.session.save;
+    app::WindowKeys keys;
+    (void)g.facts(keys);
+    save::Colony& c = other.colonies.at(keys.colonies.at(0));
+    const int android = sim::layout_for_slots(other.players.size()).android();
+    c.population = c.raw[kPeople] = static_cast<std::uint8_t>(races.size());
+    for (std::size_t i = 0; i < races.size(); ++i) {
+        std::uint32_t word = c.raw[kFirst + 4 * i] | static_cast<std::uint32_t>(c.raw[kFirst + 4 * i + 1]) << 8U |
+                             static_cast<std::uint32_t>(c.raw[kFirst + 4 * i + 2]) << 16U |
+                             static_cast<std::uint32_t>(c.raw[kFirst + 4 * i + 3]) << 24U;
+        if (i > 0) {  // like the first one in everything but its people
+            word = c.raw[kFirst] | static_cast<std::uint32_t>(c.raw[kFirst + 1]) << 8U |
+                   static_cast<std::uint32_t>(c.raw[kFirst + 2]) << 16U |
+                   static_cast<std::uint32_t>(c.raw[kFirst + 3]) << 24U;
+        }
+        word = (word & ~0xFU & ~(3U << 7U)) | static_cast<std::uint32_t>(races[i] == 9 ? android : races[i]) |
+               static_cast<std::uint32_t>(job) << 7U;
+        for (std::size_t b = 0; b < 4; ++b) {
+            c.raw[kFirst + 4 * i + b] = static_cast<std::uint8_t>(word >> (8 * b));
+        }
+        c.pop_job.at(i) = word;  // a save has them twice: as bytes and as numbers, which the orders work with
+    }
+    g.session.save = std::make_shared<const save::SaveFile>(std::move(other));
+}
+
+TEST_CASE("mod orders: the number of colonists in the note is the true one, and androids stop nobody",
+          "[app][mods][script][orders]") {
+    Orders g("mod-orders-people", "act.people(1, 'workers', 'scientists', n)");
+    g.allow();
+    SECTION("fewer than were wanted") {
+        people_of(g, {0, 0, 0, 0, 0}, 1);
+        const ModOrders out = g.press(42);
+        REQUIRE(out.given == 1);
+        CHECK(out.lines[0].text.ends_with(": 5 from workers to scientists"));
+    }
+    SECTION("androids keep their work, the others go") {
+        people_of(g, {0, 0, 9, 9, 9, 9}, 1);
+        const ModOrders out = g.press(4);
+        INFO(lines_of(out));
+        REQUIRE(out.given == 1);
+        CHECK(out.lines[0].text.ends_with(": 2 from workers to scientists"));
+    }
+}
+
+TEST_CASE("mod orders: 64 orders of the game are the most, however many one of the script is",
+          "[app][mods][script][orders][security]") {
+    Orders g(
+        "mod-orders-most",
+        "for i = 1, 32 do act.people(1, 'workers', 'scientists', 42) act.people(1, 'scientists', 'workers', 42) end");
+    g.allow();
+    people_of(g, {0, 1, 2, 0, 1, 2}, 1);  // three peoples: each order of the script is three of the game
+    const std::size_t before = g.session.journal.size();
+    const ModOrders out = g.press();
+    CHECK(out.given < 64);
+    CHECK(out.lines.back().text.ends_with("(not given: more than 64 orders at once)"));
+    CHECK(g.session.journal.size() == before + 64 + 1);
+    CHECK(g.session.journal.back().ends_with("mod-orders test.orders 64 press"));
+    CHECK(app::take_mod_orders_back(g.session, out));
+}
+
+TEST_CASE("mod orders: the same thing ordered again and again is one line in the log", "[app][mods][script][orders]") {
+    Orders g("mod-orders-log", "for i = 1, 32 do act.tax(10) act.tax(20) end act.build(1, 203) act.build(1, 207)");
+    g.allow();
+    const std::size_t before = g.session.log.size();
+    const ModOrders out = g.press();
+    CHECK(out.given == 64);
+    CHECK(out.lines.size() >= 64);  // the note has all of them
+    CHECK(g.session.log.size() == before + 1);
+    CHECK(last_log(g).ends_with("tax rate 20% instead of 10%"));
+}
+
+TEST_CASE("mod orders: no page and no order while the map is about to open a window of the turn",
+          "[app][mods][script][orders]") {
+    Orders g("mod-orders-comes", "act.tax(30)", "act.tax(20)");
+    g.allow(OrderSwitch::press);
+    g.allow(OrderSwitch::my_turn);
+    REQUIRE(app::has_mod_windows(g.session));
+    bool comes = true;
+    g.session.window_comes = [&comes] { return comes; };
+    CHECK_FALSE(app::has_mod_windows(g.session));
+    CHECK(app::open_mod_windows(g.session).kind == ui::Transition::Kind::stay);
+    CHECK_FALSE(app::mod_orders_open(g.session));
+    CHECK(g.press().given == 0);
+    CHECK_FALSE(app::next_orders_of_turn(g.session).has_value());
+    comes = false;
+    CHECK(g.press().given == 1);
+    CHECK(g.starts().size() == 1);
+}
+
+// Who begins or ends to explore by himself leaves or joins the fleets of the lists, and no save is another one for
+// that.
+TEST_CASE("mod orders: a page knows the fleets of now also when only an explorer was stopped",
+          "[app][mods][script][orders]") {
+    Game g("mod-orders-scouts");
+    test::ModFiles files = orders_mod("act.tax(30)");
+    for (auto& [name, text] : files) {
+        if (name == "script/window.lua") {
+            text =
+                "on('page', function() page.text('a') page.number(game.fleet(1, 'ships')) end)\n"
+                "on('press', function() end)";
+        }
+    }
+    g.add(files, "test.orders");
+    (void)g.begin();
+    const std::string all = app::mod_page(g.session, 0).parts.at(0).text;
+    const auto ship =
+        std::ranges::find_if(g.session.save->ships, [](const save::Ship& s) { return app::waits_in_orbit(s, 0); });
+    REQUIRE(ship != g.session.save->ships.end());
+    g.session.scouts.push_back({.empire = 0, .ship = static_cast<std::uint16_t>(ship - g.session.save->ships.begin())});
+    CHECK(app::mod_page(g.session, 0).parts.at(0).text != all);
+    g.session.scouts.clear();
+    CHECK(app::mod_page(g.session, 0).parts.at(0).text == all);
+}
+
+// Two short cuts past what the build screen does for a colony: they have to say the same.
+TEST_CASE("mod orders: the price and the list of a colony are those of its screens", "[app][mods][script][orders]") {
+    Orders g("mod-orders-same", "act.build(1, n)");
+    g.allow();
+    const auto rules = app::play_rules(g.session);
+    for (const std::int64_t item : {1, 7, 203, 207, 250}) {
+        const ModOrders out = g.press(item);
+        for (const std::int32_t money : {0, 40, 400, 30'000}) {
+            save::SaveFile other = *g.session.save;
+            for (std::size_t i = 0; i < 4; ++i) {
+                other.players[0].raw[0x32 + i] =
+                    static_cast<std::uint8_t>(static_cast<std::uint32_t>(money) >> (8 * i));
+            }
+            other.players[0].treasury_bc = static_cast<std::uint32_t>(money);
+            auto state = save::to_turn_state(other, "s");
+            REQUIRE(state.has_value());
+            for (std::uint16_t c = 0; c < other.colonies.size(); ++c) {
+                const auto asked = save::preview_buy(other, *rules, 0, c);
+                const auto price = sim::price_to_buy(*state, *rules, 0, c);
+                CAPTURE(item, money, c);
+                REQUIRE(asked.has_value());
+                CHECK(price == (asked->ok() ? std::optional{asked->bc} : std::nullopt));
+                const auto whole = sim::build_screen_view(*state, *rules, 0, c);
+                const auto lists = sim::build_screen_view(*state, *rules, 0, c, true, sim::BuildParts::lists);
+                REQUIRE(whole.has_value() == lists.has_value());
+                if (whole) {
+                    CHECK(whole->building_ids == lists->building_ids);
+                    CHECK(whole->ships == lists->ships);
+                    CHECK(whole->queue == lists->queue);
+                    CHECK(whole->building11_listed == lists->building11_listed);
+                }
+            }
+        }
+        if (out.given > 0) {
+            CHECK(app::take_mod_orders_back(g.session, out));
+        }
+    }
+}
+
 // ---- other mods, saves, recordings ----
 
 TEST_CASE("mod orders: each mod acts by itself, sees what the one before did, and has its own note",
@@ -792,6 +1058,41 @@ TEST_CASE("mod orders: the note and the questions in both languages", "[app][mod
         CHECK(question.find(de ? "zu Beginn deiner Spielzüge" : "at the start of your turns") != std::string::npos);
         CHECK(question.find("\n\n") != std::string::npos);
     }
+}
+
+// In a large game all lists together take longer than a page may: each is fetched when somebody asks about it, and what
+// a colony can build for that colony alone. What is fetched is the same as all at once.
+TEST_CASE("mod orders: only what a script asks for is fetched", "[app][mods][script][orders]") {
+    Orders g("mod-orders-lazy", "act.tax(30)");
+    app::WindowKeys all_keys;
+    const mods::WindowFacts all = g.facts(all_keys);
+    const auto after = [&g](const std::string& body, app::WindowKeys& keys) {
+        auto facts = app::window_facts(g.session, {}, &keys);
+        REQUIRE(facts.has_value());
+        const auto mod = test::read_mod(orders_mod(body)).mod;
+        REQUIRE(mod);
+        const mods::WindowOrders asked = mods::ask_orders(*mod, {}, *facts, {.button = "go"});
+        INFO(asked.detail);
+        REQUIRE(asked.fault == scripting::Fault::none);
+        return std::move(*facts);
+    };
+    app::WindowKeys keys;
+    const mods::WindowFacts none = after("act.tax(game.tax() + 10)", keys);
+    CHECK(none.orders->there == std::array<bool, mods::kOrderParts>{});
+    CHECK(keys.colonies.empty());
+    app::WindowKeys one_keys;
+    const mods::WindowFacts one = after("local a = game.price(1)", one_keys);
+    CHECK(one.orders->stars.empty());
+    CHECK(one.orders->leaders.empty());
+    CHECK(one.orders->colonies.at(0).offered);
+    CHECK(one.orders->colonies[0].can_build == all.orders->colonies.at(0).can_build);
+    CHECK(one.orders->colonies[0].list == all.orders->colonies[0].list);
+    CHECK(one_keys.lists == all_keys.lists);
+    app::WindowKeys star_keys;
+    const mods::WindowFacts stars = after("local a = game.fleet(1, 'ships')", star_keys);
+    CHECK(stars.orders->colonies.empty());
+    CHECK(star_keys.stars == all_keys.stars);
+    CHECK(star_keys.fleets == all_keys.fleets);
 }
 
 // ---- time ----

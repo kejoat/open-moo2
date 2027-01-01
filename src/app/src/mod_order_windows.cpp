@@ -69,7 +69,7 @@ ui::ModOrdersNote note_of(const Session& session, const ModOrders& orders) {
         out.words = orders.instead;
         return out;
     }
-    out.words = counted(session, orders);
+    out.words = orders.warning + (orders.warning.empty() ? "" : "\n") + counted(session, orders);
     if (orders.by_itself) {
         out.words += de ? " Der Mod hat sie zu Beginn deines Spielzugs von selbst gegeben."
                         : " The mod gave them by itself at the start of your turn.";

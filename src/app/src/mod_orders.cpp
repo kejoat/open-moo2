@@ -27,7 +27,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
-#include "openmoo2/sim/mission.hpp"
+#include "openmoo2/sim/outlook.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -154,7 +154,10 @@ enum class Why : std::uint8_t {
     nothing,       // it would change nothing: not given, not counted
     not_possible,  // the rules say no, or what it names is gone since
     own,           // he has ordered something for it himself
-    debt,          // the store would be empty, or the next turn would make debts
+    debt,          // it would bring debts, and then the rules sell, scrap and dismiss
+    famine,        // people would starve
+    stopped,       // too many before it would have brought debts or famine: not tried
+    limit,         // more orders of the game than one press may give
     guard,         // the last armed ship of a colony stays
 };
 
@@ -173,7 +176,7 @@ public:
 
     // Gives one; `text` gets what it does, in words.
     Why give(const WindowOrder& order, std::string& text) {
-        text = words(order);
+        text = words(order);  // fetches the lists that the order is about, too
         switch (order.kind) {
             case Kind::tax:
                 return tax(order);
@@ -188,7 +191,7 @@ public:
             case Kind::buy:
                 return buy(order, text);
             case Kind::people:
-                return people(order);
+                return people(order, text);
             case Kind::send:
                 return send(order, text);
             case Kind::post:
@@ -209,6 +212,7 @@ public:
 
     // What it does, as the log, the note and the question say it: names of the game and words of the program.
     [[nodiscard]] std::string words(const WindowOrder& order) const {
+        need_for(order.kind);
         const bool de = session_.language == Language::german;
         const auto at = [&](std::size_t place) { return facts_.colonies.at(place - 1).name; };
         const auto item = [&](std::int64_t number) {
@@ -266,6 +270,35 @@ public:
     }
 
 private:
+    // At his yes to an order the facts are new ones, and nobody has asked for a list of them yet.
+    void need_for(Kind kind) const {
+        using Part = mods::OrderPart;
+        switch (kind) {
+            case Kind::tax:
+            case Kind::war:
+                break;
+            case Kind::research:
+                o_.need(Part::choices);
+                break;
+            case Kind::build:
+            case Kind::unbuild:
+            case Kind::buy:
+            case Kind::people:
+            case Kind::sell:
+                o_.need(Part::colonies);
+                o_.need(Part::items);
+                break;
+            case Kind::send:
+            case Kind::scrap:
+                o_.need(Part::stars);
+                break;
+            case Kind::post:
+            case Kind::dismiss:
+                o_.need(Part::colonies);
+                o_.need(Part::leaders);
+                break;
+        }
+    }
     [[nodiscard]] std::uint16_t colony(std::size_t place) const { return keys_.colonies.at(place - 1); }
     [[nodiscard]] std::string star(std::size_t place) const { return o_.stars.at(place - 1).name; }
     [[nodiscard]] std::string leader(std::size_t place) const { return o_.leaders.at(place - 1).name; }
@@ -299,12 +332,100 @@ private:
         return static_cast<std::int16_t>(raw[save::kPlayerIncomeOffset] |
                                          static_cast<unsigned>(raw[save::kPlayerIncomeOffset + 1]) << 8U);
     }
+    [[nodiscard]] std::int64_t player_word(std::size_t at) const {
+        const auto& raw = game().players.at(session_.viewer).raw;
+        return static_cast<std::int16_t>(raw[at] | static_cast<unsigned>(raw[at + 1]) << 8U);
+    }
+
+public:
+    // What lies ahead of his empire, by the numbers that every order works out anew.
+    struct Outlook {
+        std::int64_t income = 0;  // a turn, as if everything in his building lists stood and had its upkeep already
+        std::int64_t food = 0;    // what is left over, or missing
+        std::optional<std::int64_t> starving{};  // how many people the turn costs; asked only where it can change
+    };
+    [[nodiscard]] Outlook outlook(bool people) const {
+        Outlook out{.income = income() - upkeep_ahead(), .food = player_word(save::kPlayerFoodOffset)};
+        if (people) {
+            if (auto state = save::to_turn_state(game(), session_.save_name)) {
+                state->movement_shell.nebulae_asked = true;  // nobody reads the trips of this copy
+                out.starving =
+                    sim::starvation_ahead(*state, *play_rules(session_), static_cast<sim::PlayerId>(session_.viewer));
+            }
+        }
+        return out;
+    }
+    // Debts: each turn costs more than it brings, and more than before. A store that is full only puts them off.
+    [[nodiscard]] static bool to_debts(const Outlook& before, const Outlook& after) {
+        return after.income < 0 && after.income < before.income;
+    }
+    [[nodiscard]] static bool to_famine(const Outlook& before, const Outlook& after) {
+        return (after.food < 0 && after.food < before.food) ||
+               (before.starving && after.starving && *after.starving > *before.starving);
+    }
+
+private:
+    // BC a turn that his building lists will cost when they are done: buildings with their planet's surcharge, spies,
+    // and ships beyond his command points.
+    [[nodiscard]] std::int64_t upkeep_ahead() const {
+        constexpr std::size_t kOwner = 0, kOutpost = 6, kQueue = 0x115, kPlanetType = 0xE2;
+        constexpr std::size_t kShipHull = 0x10, kShipOwner = 0x63, kShipMode = 0x64, kShipNew = 0x80;
+        constexpr std::size_t kPoints = 0x3A, kPointsUsed = 0x3C;
+        constexpr std::uint8_t kInService = 2, kFree = 5;
+        constexpr std::int64_t kPointPrice = 10, kPercent = 100;
+        const auto rules = play_rules(session_);
+        const auto& upkeep = rules->economy.building_upkeep;
+        const auto& surcharge = rules->economy.maintenance_percent;
+        std::int64_t out = 0;
+        for (const save::Colony& c : game().colonies) {
+            if (!c.used() || c.raw[kOwner] != session_.viewer || c.raw[kOutpost] != 0) {
+                continue;
+            }
+            std::int64_t buildings = 0;
+            for (std::size_t i = 0; i < sim::kQueueSlots; ++i) {
+                const auto code = static_cast<std::int16_t>(c.raw[kQueue + 2 * i] |
+                                                            static_cast<unsigned>(c.raw[kQueue + 2 * i + 1]) << 8U);
+                if (code > 0 && static_cast<std::size_t>(code) < upkeep.size()) {
+                    buildings += upkeep.at(static_cast<std::size_t>(code));
+                } else if (code == sim::kQueueSpy) {
+                    ++out;
+                }
+            }
+            const std::size_t type = c.raw[kPlanetType];
+            const std::int64_t more = type < surcharge.size() ? surcharge.at(type) : 0;
+            out += (buildings * (kPercent + more) + kPercent - 1) / kPercent;
+        }
+        std::int64_t coming = 0;  // points of ships that are built or refitted, and of new ones nobody has counted yet
+        for (const save::Ship& s : game().ships) {
+            if (s.used() && s.raw[kShipOwner] == session_.viewer &&
+                (s.raw[kShipMode] > kInService || s.raw[kShipNew] != 0) && s.raw[kShipMode] != kFree) {
+                coming += s.raw[kShipHull] + 1;
+            }
+        }
+        const std::int64_t points = player_word(kPoints), used = player_word(kPointsUsed);
+        const auto missing = [points](std::int64_t n) { return std::max<std::int64_t>(n - points, 0); };
+        return out + kPointPrice * (missing(used + coming) - missing(used));
+    }
+
     // Whether it is his colony still, and he has not ordered anything for it himself.
     [[nodiscard]] Why colony_free(std::uint16_t c) const { return own_.colonies.contains(c) ? Why::own : Why::given; }
 
     // The one way into the game. An order that leaves everything as it was counts as not given: no line in the
     // journal, none in the log.
+    // By itself a mod never makes the income or the food of his empire worse when that leads to debts or famine: the
+    // rules would then sell, scrap and dismiss for it. Such an order goes back at once.
     Why issue(decltype(sim::Command::order) order, sim::CommandResult* answer = nullptr) {
+        if (commands >= scripting::kMaxCommands) {
+            return Why::limit;
+        }
+        // Only these can take food or industry away from people.
+        const bool people =
+            by_itself_ &&
+            (std::holds_alternative<sim::MoveColonists>(order) || std::holds_alternative<sim::SetTaxRate>(order) ||
+             std::holds_alternative<sim::LeaderOrders>(order) || std::holds_alternative<sim::SetBuildQueue>(order));
+        if (by_itself_ && (!ahead_ || (people && !ahead_->starving))) {
+            ahead_ = outlook(people);
+        }
         const UndoHistory::Point point = UndoHistory::point_of(session_);
         const auto destination = session_.last_destination;  // the key "to the last destination" means his own
         const sim::CommandResult result = issue_command(
@@ -319,6 +440,15 @@ private:
         if (*session_.save == *point.save) {
             UndoHistory::go_to(session_, point);
             return Why::nothing;
+        }
+        if (by_itself_) {
+            const Outlook after = outlook(people);
+            const bool debts = to_debts(*ahead_, after);
+            if (debts || to_famine(*ahead_, after)) {
+                UndoHistory::go_to(session_, point);  // and what lay ahead before it does so again
+                return debts ? Why::debt : Why::famine;
+            }
+            ahead_ = after;
         }
         ++commands;
         return Why::given;
@@ -407,7 +537,8 @@ private:
         if (const Why why = colony_free(c); why != Why::given) {
             return why;
         }
-        if (by_itself_ && treasury() - price->bc + std::min<std::int64_t>(income(), 0) < 0) {
+        // What is bought has its upkeep from the next turn on, and that stands in the outlook already.
+        if (by_itself_ && (outlook(false).income < 0 || treasury() - price->bc < 0)) {
             return Why::debt;
         }
         sim::CommandResult paid;
@@ -425,7 +556,7 @@ private:
 
     // Colonists change their work in groups that are alike, from one of them on: the group is chosen so that no more
     // than the wanted number go.
-    Why people(const WindowOrder& order) {
+    Why people(const WindowOrder& order, std::string& text) {
         const std::uint16_t c = colony(order.thing);
         if (const Why why = colony_free(c); why != Why::given) {
             return why;
@@ -434,21 +565,37 @@ private:
             return Why::nothing;
         }
         constexpr int kMostGroups = 8;
-        std::int64_t left = order.amount;
-        bool moved = false;
-        for (int group = 0; group < kMostGroups && left > 0; ++group) {
-            const auto first = group_of(c, static_cast<std::uint8_t>(order.from), static_cast<std::size_t>(left));
+        const std::int64_t before = workers_of(c, order.from);
+        Why last = Why::not_possible;
+        for (int group = 0; group < kMostGroups; ++group) {
+            const std::int64_t left = order.amount - (before - workers_of(c, order.from));
+            const auto first = left > 0
+                                   ? group_of(c, static_cast<std::uint8_t>(order.from), static_cast<std::size_t>(left))
+                                   : std::nullopt;
             if (!first) {
                 break;
             }
-            if (issue(sim::MoveColonists{
-                    .colony = c, .pop = first->first, .job = static_cast<std::uint8_t>(order.to)}) != Why::given) {
+            last =
+                issue(sim::MoveColonists{.colony = c, .pop = first->first, .job = static_cast<std::uint8_t>(order.to)});
+            if (last != Why::given) {
                 break;
             }
-            moved = true;
-            left -= static_cast<std::int64_t>(first->second);
         }
-        return moved ? Why::given : Why::not_possible;
+        // As many as have really changed: the rules can stop a group halfway, and there can be fewer than wanted.
+        WindowOrder done = order;
+        done.amount = before - workers_of(c, order.from);
+        if (done.amount <= 0) {
+            return last;
+        }
+        text = words(done);
+        return Why::given;
+    }
+    [[nodiscard]] std::int64_t workers_of(std::uint16_t c, std::size_t job) const {
+        const auto view = save::to_colony_view(game(), c, static_cast<sim::PlayerId>(session_.viewer),
+                                               session_view_options(session_));
+        return !view ? 0 : std::ranges::count_if(view->pops, [job](const sim::PopSight& p) {
+            return p.employed && p.job == job;
+        });
     }
     // The first colonist of the largest such group with at most `most` in it, and how many they are.
     [[nodiscard]] std::optional<std::pair<std::uint8_t, std::size_t>> group_of(std::uint16_t c, std::uint8_t job,
@@ -458,7 +605,8 @@ private:
         std::optional<std::pair<std::uint8_t, std::size_t>> best;
         for (std::size_t p = 0; view && p < view->pops.size(); ++p) {
             const sim::PopSight& pop = view->pops[p];
-            if (!pop.employed || pop.job != job || pop.kind == sim::PopKind::native) {
+            if (!pop.employed || pop.job != job || pop.kind == sim::PopKind::native ||
+                pop.kind == sim::PopKind::android) {  // neither can change its work
                 continue;
             }
             const auto& raw = game().colonies.at(c).raw;
@@ -544,9 +692,10 @@ private:
 
     Session& session_;
     const mods::WindowFacts& facts_;
-    const mods::OrderFacts& o_;
+    mods::OrderFacts& o_;
     const WindowKeys& keys_;
     bool by_itself_;
+    std::optional<Outlook> ahead_{};  // as the game stands now; only by itself
     OwnOrders own_{};
 };
 
@@ -558,6 +707,12 @@ std::string_view reason(Why why, bool de) {
             return de ? "nicht gegeben: das hast du selbst befohlen" : "not given: you ordered that yourself";
         case Why::debt:
             return de ? "nicht gegeben: es brächte dich in Schulden" : "not given: it would put you into debt";
+        case Why::famine:
+            return de ? "nicht gegeben: Leute würden verhungern" : "not given: people would starve";
+        case Why::stopped:
+            return de ? "nicht versucht" : "not tried";
+        case Why::limit:
+            return de ? "nicht gegeben: mehr als 64 Befehle auf einmal" : "not given: more than 64 orders at once";
         case Why::guard:
             return de ? "nicht gegeben: das letzte bewaffnete Schiff bleibt" : "not given: the last armed ship stays";
         default:
@@ -621,6 +776,24 @@ std::string binding_question(const Session& session, Kind kind, std::string_view
               : std::format("The mod {} wants to give this order: {}.\n\n{}\n\nDo you want that?", title, what, means);
 }
 
+// What he reads first behind a press that leads to debts or famine: he may do that, but he shall know it.
+std::string warning_of(const Giver& giver, const Giver::Outlook& before, bool de) {
+    const Giver::Outlook after = giver.outlook(true);
+    std::string out;
+    if (Giver::to_debts(before, after)) {
+        const std::int64_t turns = std::max<std::int64_t>(giver.treasury_now(), 0) / -after.income + 1;
+        out = turns == 1 ? std::string{de ? "Das führt im nächsten Spielzug zu Schulden."
+                                          : "This leads to debts in the next turn."}
+                         : std::format("{} {} {}", de ? "Das führt in" : "This leads to debts in", turns,
+                                       de ? "Spielzügen zu Schulden." : "turns.");
+    }
+    if (Giver::to_famine(before, after)) {
+        out += out.empty() ? "" : " ";
+        out += de ? "Das führt ab diesem Spielzug zu einer Hungersnot." : "This leads to famine from this turn on.";
+    }
+    return out;
+}
+
 // Gives the orders and notes what became of them: the log, the journal, one step for the undo.
 void give_all(Session& session, const mods::WindowFacts& facts, const std::vector<WindowOrder>& orders, ModOrders& out,
               std::string_view how) {
@@ -630,9 +803,25 @@ void give_all(Session& session, const mods::WindowFacts& facts, const std::vecto
     session.undo.observe(session);  // what stands since the last event is a step of its own
     out.before = UndoHistory::point_of(session);
     Giver giver(session, facts, out.keys, out.by_itself);
+    const Giver::Outlook before = giver.outlook(true);
+    // One line in the log for the same thing ordered again and again: the last word about it.
+    struct Logged {
+        WindowOrder order{};
+        std::string text{};
+    };
+    std::vector<Logged> log;
+    // By itself: after so many that would have brought debts or famine the rest is not tried in this turn. Each of them
+    // costs a look ahead, and a mod that means well never gets there.
+    constexpr int kMostBad = 8;
+    int bad = 0;
     for (const WindowOrder& order : orders) {
         std::string text;
-        const Why why = giver.give(order, text);
+        const bool stopped = bad >= kMostBad;
+        const Why why = stopped ? Why::stopped : giver.give(order, text);
+        if (stopped) {
+            text = giver.words(order);
+        }
+        bad += out.by_itself && (why == Why::debt || why == Why::famine) ? 1 : 0;
         if (why == Why::nothing) {
             continue;
         }
@@ -644,9 +833,24 @@ void give_all(Session& session, const mods::WindowFacts& facts, const std::vecto
                           static_cast<int>(order.kind), given ? "given" : reason(why, false));
         out.given += given ? std::size_t{1} : std::size_t{0};
         if (given) {
-            add_to_log(session, log_kind(order.kind), std::format("{}: {}", title, text));
+            const auto same = std::ranges::find_if(log, [&order](const Logged& l) {
+                const bool lists = order.kind == Kind::build || order.kind == Kind::unbuild;
+                return l.order.kind == order.kind && l.order.thing == order.thing &&
+                       (!lists || l.order.amount == order.amount);
+            });
+            (same == log.end() ? log.emplace_back(Logged{.order = order}) : *same).text = text;
         }
         out.lines.push_back({.text = std::move(text), .given = given});
+    }
+    for (const Logged& line : log) {
+        add_to_log(session, log_kind(line.order.kind), std::format("{}: {}", title, line.text));
+    }
+    if (!out.by_itself && out.given > 0) {
+        out.warning = warning_of(giver, before, de);
+    }
+    if (bad >= kMostBad) {
+        out.warning = de ? "Zu viele Befehle hätten Schulden oder Hunger gebracht. Der Rest wurde nicht versucht."
+                         : "Too many orders would have brought debts or famine. The rest was not tried.";
     }
     out.spent = giver.spent;
     out.left = giver.treasury_now();
@@ -714,8 +918,9 @@ bool mod_acts_by_itself(const Session& session) {
 // Not asked: whether the rules count the reports of the turn as read. They do not as long as a colony builds nothing,
 // and that is what many mods are there for. Whether a window still comes is known to the map (PanelsBeside).
 bool mod_orders_open(const Session& session) {
-    return mod_windows_open(session) && !session.door && !session.run.active && !session.game_end &&
-           !waiting_windows(session) && !session.windows_held && !session.map_owed;
+    return mod_windows_open(session) && !(session.window_comes && session.window_comes()) && !session.door &&
+           !session.run.active && !session.game_end && !waiting_windows(session) && !session.windows_held &&
+           !session.map_owed;
 }
 
 ModOrders press_mod_button(Session& session, std::size_t script, const mods::WindowPress& press) {

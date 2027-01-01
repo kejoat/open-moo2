@@ -46,7 +46,7 @@ constexpr int kTechDone = 3;
 
 // The whole view; the state is only lent to the routines, every byte they touch is put back.
 Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const TurnRules& rules, PlayerId viewer,
-                                                         std::uint16_t colony, bool tactical_off) {
+                                                         std::uint16_t colony, bool tactical_off, BuildParts parts) {
     EconomyLoan loan(state);
     EconomyState& st = state.economy_shell;
     const EmpireLayout& lay = layout_of(st.players);
@@ -225,6 +225,9 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
         constexpr std::array<std::pair<int, int>, 3> kSupportKinds{
             {{kQueueColonyShip, 1}, {kQueueTransport, 2}, {kQueueOutpostShip, 4}}};
         for (const auto& [code, kind] : kSupportKinds) {
+            if (parts == BuildParts::lists) {
+                break;
+            }
             ai.load_support_design(owner, kind);
             keep(code, kLargestDesignSlot);
         }
@@ -233,6 +236,10 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
             st.players.w8(owner, kPlayerDesignBase + kDesignRecordBytes * kLargestDesignSlot + i,
                           before[static_cast<std::size_t>(i)]);
         }
+    }
+
+    if (parts == BuildParts::lists) {
+        return v;
     }
 
     // The REFIT popups: the ships waiting at the star and the design slots they can take.

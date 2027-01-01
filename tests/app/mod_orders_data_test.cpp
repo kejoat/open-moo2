@@ -17,7 +17,9 @@
 #include "../../src/app/src/wide_stage.hpp"
 #include "../../src/ui/src/book_look.hpp"
 #include "mod_window_walk.hpp"
+#include "openmoo2/core/game_options.hpp"
 #include "openmoo2/ui/choice_box.hpp"
+#include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/mod_orders_screen.hpp"
 #include "openmoo2/ui/mod_page_screen.hpp"
 
@@ -220,6 +222,8 @@ TEST_CASE("orders of a mod: page, note, switches, questions, sign, in both langu
             REQUIRE(on.top() == "mod-page");
             // What binds asks first; NO leaves everything.
             window.type(ui::Key::tab);
+            window.type(ui::Key::tab);
+            window.type(ui::Key::tab);
             window.type(ui::Key::enter);
             REQUIRE(on.top() == "confirm-box");
             window.picture_of_all(name("question-scrap"));
@@ -296,6 +300,15 @@ TEST_CASE("orders of a mod: by itself when the map opens, and not one pixel with
     press(on.game.stack, ui::Key::escape);
     window.beside.act();
     CHECK(on.top() == "galaxy-map");
+    // The map has a window of the turn ready: no page opens with X, and no panel gives an order.
+    auto* map = dynamic_cast<ui::GalaxyMapScreen*>(on.game.stack.top());
+    REQUIRE(map != nullptr);
+    map->set_start_prompt([](ui::GalaxyMapScreen& /*self*/) { return ui::Transition::stay(); });
+    CHECK(on.s.window_comes());
+    on.letter('x');
+    CHECK(on.top() == "galaxy-map");
+    map->set_start_prompt({});
+    CHECK_FALSE(on.s.window_comes());
     // A click on the sign leads to the list with its switch.
     window.lay_out();
     const render::Point sign{ui::kModSign.x + 3, ui::kModSign.y + 8};
@@ -306,6 +319,40 @@ TEST_CASE("orders of a mod: by itself when the map opens, and not one pixel with
     e.pos = sign;
     CHECK(window.beside.mouse(e, sign, sign));
     CHECK(on.top() == "game-scripts");
+}
+
+// The menu hands on a copy of the settings as they were when it opened: what it does not show has to stay as it is now.
+TEST_CASE("orders of a mod: a setting changed in the game menu leaves the switches alone (needs MOO2_LBX_DIR)",
+          "[app][mods][script][orders][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    OnMap on(dir, {steward()}, 5);
+    on.s.program_mode = save::SidecarMode::classic;  // only the original's own menu has this page
+    const ui::Transition opened = on.s.game_menu();
+    auto* menu = dynamic_cast<ui::GameMenuScreen*>(opened.next.get());
+    REQUIRE(menu != nullptr);
+    on.s.options.mod_orders = "0123456789abcdef:press";
+    on.s.options.mod_panels = "0123456789abcdef:map";
+    for (int n = 0; n < 40; ++n) {
+        (void)menu->tick();
+    }
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::character;
+    e.character = 'o';
+    (void)menu->handle(e);
+    REQUIRE(menu->state().page == ui::GameMenuPage::settings);
+    const auto value = kGameOptionFields[0].field;
+    const bool before = on.s.options.*value;
+    e.key = ui::Key::function;
+    e.number = 1;
+    e.alt = true;
+    (void)menu->handle(e);
+    CHECK(on.s.options.*value == !before);
+    CHECK(on.s.options.mod_orders == "0123456789abcdef:press");
+    CHECK(on.s.options.mod_panels == "0123456789abcdef:map");
 }
 
 // The words of the note go through the wrapping of lines, which gives the signs of the fonts: an umlaut once came out

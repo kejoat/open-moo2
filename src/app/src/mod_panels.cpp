@@ -150,7 +150,8 @@ void PanelsBeside::fill() {
             .screen = screen,
             .colony = colony,
             .switched = session_.options.mod_panels,
-            .allowed = session_.options.mod_orders};
+            .allowed = session_.options.mod_orders,
+            .scouts = session_.scouts};
     if (filled_for_ == now) {
         return;
     }
@@ -168,6 +169,7 @@ std::vector<ui::ModPage> PanelsBeside::filled(std::size_t screen, std::optional<
     std::vector<ui::ModPage> out;
     buttons_.clear();
     work_ = 0;
+    WindowKeys keys;  // as long as the facts
     std::optional<mods::WindowFacts> facts;
     for (std::size_t s = 0; s < session_.mod_scripts->size(); ++s) {
         const mods::GameScript& script = (*session_.mod_scripts)[s];
@@ -185,7 +187,6 @@ std::vector<ui::ModPage> PanelsBeside::filled(std::size_t screen, std::optional<
                 return script_has_panel(one, screen) && one.mod->wants_orders() &&
                        panel_switched_on(session_, *one.mod, screen);
             });
-            WindowKeys keys;
             auto known = window_facts(session_, colony, orders ? &keys : nullptr);
             if (!known) {
                 OPENMOO2_LOG_ERROR("app", "no panel of a mod: {}", known.error());
@@ -224,15 +225,17 @@ std::vector<ui::ModPage> PanelsBeside::filled(std::size_t screen, std::optional<
     return out;
 }
 
+bool PanelsBeside::window_comes() const {
+    const auto* const map = stack_.empty() ? nullptr : dynamic_cast<const ui::GalaxyMapScreen*>(stack_.base());
+    return map != nullptr && map->has_start_prompt();
+}
+
 // The last look may be older than what lies over the screen now: asked here once more.
 void PanelsBeside::press(std::size_t page, std::size_t part) {
     if (page >= buttons_.size() || part >= buttons_[page].parts.size() || stack_.fading() ||
-        stack_.top() != stack_.base() || !filled_for_ || filled_for_->game != session_.save.get()) {
+        stack_.top() != stack_.base() || !filled_for_ || filled_for_->game != session_.save.get() ||
+        filled_for_->scouts != session_.scouts || window_comes()) {
         return;
-    }
-    const auto* const map = dynamic_cast<const ui::GalaxyMapScreen*>(stack_.top());
-    if (map != nullptr && map->has_start_prompt()) {
-        return;  // the next window of the turn is about to come
     }
     // Colonists in the hand are not put down anywhere yet: nothing changes under them.
     const auto* const colony = dynamic_cast<const ui::ColonyScreen*>(stack_.top());

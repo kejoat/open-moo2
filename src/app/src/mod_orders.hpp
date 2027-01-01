@@ -51,7 +51,8 @@ struct ModOrders {
     std::vector<Line> lines{};  // without those that would have changed nothing
     std::size_t given = 0;
     std::int64_t spent = 0, left = 0;  // BC for purchases, and what is in store now
-    std::string instead{};             // a sentence of the program: the script had a mistake, or this PC cannot run it
+    std::string warning{};  // what he reads first: a press leads to debts or famine, or a mod was stopped for that
+    std::string instead{};  // a sentence of the program: the script had a mistake, or this PC cannot run it
     // One that binds waits for his yes: nothing is given yet.
     std::optional<mods::WindowOrder> waits{};
     std::string question{};

@@ -149,6 +149,7 @@ mods::FilledWindow page_about(const save::SaveFile& game, const std::vector<std:
     INFO((facts ? std::string{} : facts.error()));
     REQUIRE(facts.has_value());
     REQUIRE(facts->orders.has_value());
+    REQUIRE(facts->orders->fetch);
     const mods::ReadMod read = test::read_mod(with_window(std::string{kQuiet}, window));
     REQUIRE(read.mod);
     mods::FilledWindow out = mods::fill_window(*read.mod, {}, *facts, "en");

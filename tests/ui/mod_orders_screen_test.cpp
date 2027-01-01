@@ -180,15 +180,20 @@ TEST_CASE("orders of a mod, the page: a button by mouse and by Tab and Enter", "
     screen.draw(surface);  // the rows are laid out now
     (void)screen.handle(hit(Key::tab));
     (void)screen.handle(hit(Key::enter));
+    // The Enter that follows is meant to close the note or the page: it presses nothing again.
+    CHECK(screen.handle(hit(Key::enter)).kind == Transition::Kind::pop);
+    (void)screen.handle(hit(Key::tab));
     (void)screen.handle(hit(Key::tab));
     (void)screen.handle(hit(Key::enter));
+    (void)screen.handle(hit(Key::tab));
+    (void)screen.handle(hit(Key::tab));
     (void)screen.handle(hit(Key::tab, 0, true));
-    (void)screen.handle(hit(Key::enter));
-    CHECK(pressed == std::vector<std::string>{"go 4", "stay -1", "go 4"});
     InputEvent held = hit(Key::enter);
     held.repeat = true;
     (void)screen.handle(held);
-    CHECK(pressed.size() == 3);  // a key that is held down is one press
+    CHECK(pressed.size() == 2);  // a key that is held down is no press
+    (void)screen.handle(hit(Key::enter));
+    CHECK(pressed == std::vector<std::string>{"go 4", "stay -1", "go 4"});
     // The mouse: both halves of the click on the button.
     const auto& rows = screen.rows();
     const auto row = std::ranges::find_if(rows, [](const ModPageRow& r) { return !r.buttons.empty(); });
@@ -233,9 +238,17 @@ TEST_CASE("orders of a mod, a panel: a button by mouse and by Shift + Tab and En
     CHECK_FALSE(panels.key(hit(Key::enter)));  // no button is chosen: the key is the map's
     CHECK(panels.key(hit(Key::tab, 0, true)));
     CHECK(panels.key(hit(Key::enter)));
+    CHECK_FALSE(panels.key(hit(Key::enter)));  // one press, one time
+    CHECK(panels.key(hit(Key::tab, 0, true)));
     CHECK(panels.key(hit(Key::tab, 0, true)));
     CHECK(panels.key(hit(Key::enter)));
     CHECK(pressed == std::vector<std::size_t>{1, 21});
+    // He turns to the map with the mouse: a later Enter is meant for it.
+    CHECK(panels.key(hit(Key::tab, 0, true)));
+    CHECK_FALSE(panels.mouse(at(Type::mouse_down, {900, 300}), {900, 300}, {686, 300}));
+    CHECK_FALSE(panels.mouse(at(Type::mouse_up, {900, 300}), {900, 300}, {686, 300}));
+    CHECK_FALSE(panels.key(hit(Key::enter)));
+    CHECK(pressed.size() == 2);
     CHECK_FALSE(panels.key(hit(Key::character, 't')));  // another key is the map's, and the button is left
     CHECK_FALSE(panels.key(hit(Key::enter)));
     // The mouse, on the button of the first panel.

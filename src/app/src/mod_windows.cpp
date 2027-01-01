@@ -144,12 +144,12 @@ Expected<mods::WindowFacts, std::string> window_facts(const Session& session, st
     const auto person = static_cast<sim::PlayerId>(session.viewer);
     const sim::ViewOptions view = session_view_options(session);
     // From here on only the copy: `session.save` is not looked at again.
-    const auto copy = save::copy_for(*session.save, person, view, session.journal);
+    auto copy = save::copy_for(*session.save, person, view, session.journal);
     if (!copy) {
         return Unexpected<std::string>{copy.error().message};
     }
     auto state = save::to_turn_state(*copy, "<copy>");
-    const auto colonies = save::to_colonies_list_view(*copy, person, rules->economy, "<copy>", view);
+    auto colonies = save::to_colonies_list_view(*copy, person, rules->economy, "<copy>", view);
     const auto races = save::to_races_view(*copy, person, rules->economy, rules->research, rules->diplomacy,
                                            rules->espionage, "<copy>");
     if (!state || !colonies || !races) {
@@ -181,11 +181,14 @@ Expected<mods::WindowFacts, std::string> window_facts(const Session& session, st
         out.turns = session.records->at(person).turns;
     }
     if (keys != nullptr) {
-        auto orders = order_facts(session, *copy, *state, *colonies, *rules, person, view, *keys);
-        if (!orders) {
-            return Unexpected<std::string>{orders.error()};
-        }
-        out.orders = std::move(*orders);
+        out.orders = order_facts(session,
+                                 {.copy = std::make_shared<const save::SaveFile>(std::move(*copy)),
+                                  .state = std::make_shared<sim::TurnState>(std::move(*state)),
+                                  .colonies = std::make_shared<const sim::ColoniesListView>(std::move(*colonies)),
+                                  .rules = rules,
+                                  .person = person,
+                                  .view = view},
+                                 *keys);
     }
     return out;
 }
@@ -247,17 +250,21 @@ ui::ModPage mod_page(Session& session, std::size_t script) {
     ModPages::One& kept = page_of(session, one);
     const bool current = kept.filled && kept.game.lock() == session.save &&
                          kept.scripts.lock() == session.mod_scripts && kept.viewer == session.viewer &&
-                         kept.language == session.language;
-    WindowKeys keys;  // not used: a page only names what it shows
-    const auto facts = window_facts(session, {}, one.mod->wants_orders() ? &keys : nullptr);
-    if (!facts) {
-        OPENMOO2_LOG_ERROR("app", "no page of a mod: {}", facts.error());
-        out.instead = own(session, "This page cannot be opened now.", "Diese Seite lässt sich jetzt nicht öffnen.");
-        return out;
-    }
-    out.when = session.language == Language::german ? std::format("Spielzug {}", facts->turn)
-                                                    : std::format("Turn {}", facts->turn);
-    if (!current) {
+                         kept.language == session.language && kept.scouts == session.scouts;
+    const auto when = [&session](std::int64_t turn) {
+        return std::format("{} {}", session.language == Language::german ? "Spielzug" : "Turn", turn);
+    };
+    out.when = when(kept.turn);
+    if (!current) {       // what is kept costs nothing when it is opened again
+        WindowKeys keys;  // not used: a page only names what it shows
+        const auto facts = window_facts(session, {}, one.mod->wants_orders() ? &keys : nullptr);
+        if (!facts) {
+            OPENMOO2_LOG_ERROR("app", "no page of a mod: {}", facts.error());
+            out.when.clear();
+            out.instead = own(session, "This page cannot be opened now.", "Diese Seite lässt sich jetzt nicht öffnen.");
+            return out;
+        }
+        out.when = when(facts->turn);
         ++session.mod_pages->runs;
         mods::FilledWindow filled = mods::fill_window(*one.mod, one.shown, *facts, code_of(session.language));
         if (filled.fault == scripting::Fault::machine) {
@@ -277,6 +284,8 @@ ui::ModPage mod_page(Session& session, std::size_t script) {
                 .scripts = session.mod_scripts,
                 .viewer = session.viewer,
                 .language = session.language,
+                .scouts = session.scouts,
+                .turn = facts->turn,
                 .parts = std::move(filled.parts),
                 .filled = true};
         kept.silent = !filled.listens;
@@ -302,6 +311,7 @@ struct Seen {
     std::shared_ptr<const save::SaveFile> game{};
     std::shared_ptr<const std::vector<mods::GameScript>> scripts{};
     std::string allowed{};
+    std::vector<Scout> scouts{};
     friend bool operator==(const Seen&, const Seen&) = default;
 };
 
@@ -330,7 +340,10 @@ ui::Transition open_page(Session& session, std::size_t script, bool over_list) {
     page->set_page_source([&session, script] { return mod_page(session, script); });
     // The page is filled again when orders, the undo or the two switches have changed something since.
     const auto now = [&session] {
-        return Seen{.game = session.save, .scripts = session.mod_scripts, .allowed = session.options.mod_orders};
+        return Seen{.game = session.save,
+                    .scripts = session.mod_scripts,
+                    .allowed = session.options.mod_orders,
+                    .scouts = session.scouts};
     };
     page->set_hooks(
         {.press = [&session, script](const std::string& button,
@@ -470,7 +483,8 @@ ui::Transition open_game_scripts(Session& session) {
 }
 
 bool has_mod_windows(const Session& session) {
-    return mod_windows_open(session) && !session.mod_scripts->empty();
+    return mod_windows_open(session) && !session.mod_scripts->empty() &&
+           !(session.window_comes && session.window_comes());
 }
 
 ui::Transition open_mod_windows(Session& session) {

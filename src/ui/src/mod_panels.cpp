@@ -253,7 +253,9 @@ bool ModPanels::key(const InputEvent& e) {
     }
     if (chosen_ && open() && e.key == Key::enter) {
         if (!e.repeat && press_) {
-            press_(chosen_->page, chosen_->part);
+            const PageButton pressed = *std::exchange(chosen_, std::nullopt);
+            dirty_ = true;
+            press_(pressed.page, pressed.part);
         }
         return true;
     }
@@ -397,6 +399,8 @@ bool ModPanels::mouse(const InputEvent& e, render::Point stage, render::Point pi
         held_ = Part::beside;
         return true;
     }
+    dirty_ = dirty_ || chosen_;
+    chosen_.reset();  // he has turned to the map: a later Enter is meant for it
     other_press_ = true;
     return false;
 }
