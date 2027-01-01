@@ -79,7 +79,8 @@ std::optional<std::size_t> room_for(std::uint8_t kind, std::initializer_list<Net
 }  // namespace
 
 bool is_final(Ended why) noexcept {
-    return why == Ended::other_version || why == Ended::other_parts || why == Ended::no_seat || why == Ended::replaced;
+    return why == Ended::other_version || why == Ended::other_parts || why == Ended::no_seat ||
+           why == Ended::other_game || why == Ended::replaced;
 }
 
 // ---- the computer that decides ----
@@ -163,6 +164,11 @@ bool NetHost::offer_anew(sim::PlayerId empire) {
         return false;
     }
     OPENMOO2_LOG_INFO("app", "the seat of empire {} is offered anew: the old secret does not count any more", empire);
+    for (const auto& line : lines_) {
+        if (line->empire == empire) {
+            line->seat_word = 0;  // it says nothing about the seat any more
+        }
+    }
     const bool person = it->second.person;
     it->second = {};
     it->second.person = person;
@@ -179,6 +185,14 @@ std::map<sim::PlayerId, SeatSecret> NetHost::secrets() const {
     return out;
 }
 
+void NetHost::chairs_again() {
+    for (const auto& [empire, seat] : seats_) {
+        if (!seat.stand_in && table_.has_person(empire) && !table_.far(empire)) {
+            give_to_line(empire);
+        }
+    }
+}
+
 // The table asks this host for him from now on.
 void NetHost::give_to_line(sim::PlayerId empire) {
     // The table may live longer than this host.
@@ -188,11 +202,11 @@ void NetHost::give_to_line(sim::PlayerId empire) {
     });
 }
 
-void NetHost::take_back(sim::PlayerId empire) {
+void NetHost::take_back(sim::PlayerId empire, Ended why) {
     for (const auto& line : lines_) {
         if (line->empire == empire) {
-            line->channel->end(Ended::no_seat);  // one that has ended keeps its reason
-            line->seat_word = 0;                 // the next one on this seat is somebody else
+            line->channel->end(why);  // one that has ended keeps its reason
+            line->seat_word = 0;      // the next one on this seat is somebody else
         }
     }
     seats_.erase(empire);
@@ -323,9 +337,9 @@ void NetHost::pump(Millis now) {
     }
 }
 
-void NetHost::look_anew() {
+void NetHost::look_anew(bool only_here) {
     if (!running_) {
-        tell_stand(now_);
+        tell_stand(now_, only_here);
     }
 }
 
@@ -375,10 +389,16 @@ void NetHost::look_after(Line& line, Millis now) {
     note_seat(line);
     if (line.stage == Line::Stage::hello && now - line.since >= patience_.hello) {
         line.channel->end(Ended::silent, "no first word within the time");
-    } else if (line.stage != Line::Stage::playing && now - line.since >= patience_.join) {
+    } else if (now - line.since >= patience_.join && !has_seat(line)) {
         line.channel->end(Ended::silent, "no seat within the time");
     }
     answer_held(line, now);
+}
+
+// Whether this line has come to its end at the door: somebody sits there, and has shown that the seat has arrived.
+bool NetHost::has_seat(const Line& line) const {
+    const auto seat = line.empire ? seats_.find(*line.empire) : seats_.end();
+    return line.stage == Line::Stage::playing && seat != seats_.end() && seat->second.taken;
 }
 
 // The seat is his as soon as his secret has arrived, also when he has not asked for anything yet, and when his line has
@@ -544,14 +564,15 @@ std::uint32_t NetHost::number_of_game() const {
 
 // Where the game stands goes to all who sit there as soon as it is another than before. During a turn it is the state
 // from before: the game is the turn's then.
-void NetHost::tell_stand(Millis now) {
+// `only_here`: the lines hear nothing yet and nobody's seat changes, because a load may still fail.
+void NetHost::tell_stand(Millis now, bool only_here) {
     TurnWord word = word_;
     if (!running_) {
         HostTable::Stand stand = table_.stand();
         for (auto& [empire, seat] : seats_) {
             seat.person = table_.has_person(empire);  // while a turn runs nobody may look into the game
         }
-        if (games_ != table_.games()) {
+        if (!only_here && games_ != table_.games()) {
             games_ = table_.games();  // what waits to be read belongs to the game before
             windows_.clear();
             in_turn_.clear();
@@ -570,7 +591,7 @@ void NetHost::tell_stand(Millis now) {
         word.playing = gathers_ ? std::nullopt : stand.playing;  // the last person of a game always plays
         word.over = stand.over;
         for (auto& [empire, seat] : seats_) {
-            if (!seat.stand_in) {
+            if (!seat.stand_in || only_here) {
                 continue;
             }
             // Whoever plays for him finishes that turn; the last person of a game gets his seat when it runs.
@@ -599,7 +620,9 @@ void NetHost::tell_stand(Millis now) {
     }
     word_ = std::move(word);
     for (const auto& line : lines_) {
-        tell(*line, now);
+        if (!only_here) {
+            tell(*line, now);
+        }
     }
 }
 

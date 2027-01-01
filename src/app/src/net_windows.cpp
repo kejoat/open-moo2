@@ -275,6 +275,11 @@ std::string why_gone(const Session& session, const NetGuest& guest) {
                           : "The game was closed at the other computer.";
         case net::Ended::no_seat:
             return german ? "In diesem Spiel ist kein Platz für dich." : "There is no seat for you in this game.";
+        case net::Ended::other_game:
+            return german ? "Am anderen Computer wurde ein anderes Spiel geladen. Darin hast du keinen Platz: Du "
+                            "brauchst einen neuen Code."
+                          : "Another game was loaded at the other computer. You have no seat in it: you need a new "
+                            "code.";
         case net::Ended::replaced:
             return german ? "Dein Platz wird jetzt an einem anderen Computer gespielt."
                           : "Your seat is now played at another computer.";
@@ -347,7 +352,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> way_on_box(Session& session, 
 Expected<std::unique_ptr<ui::Screen>, std::string> no_connection_box(Session& session, const NetGuest& guest) {
     WayOn way{.title_en = "No connection", .title_de = "Keine Verbindung", .text = why_gone(session, guest)};
     // His seat may only be missing in the game that is open there now: it waits for him.
-    if (!guest.final() || (guest.ended() == net::Ended::no_seat && guest.empire())) {
+    const bool waits = guest.ended() == net::Ended::no_seat || guest.ended() == net::Ended::other_game;
+    if (!guest.final() || (waits && guest.empire())) {
         way.stay_en = "Try again";
         way.stay_de = "Noch einmal versuchen";
         way.stays = [](JoinedGame& joined) {

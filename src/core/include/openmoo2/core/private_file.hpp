@@ -17,7 +17,7 @@ namespace openmoo2 {
 [[nodiscard]] std::optional<FileProblem> replace_private_file(const std::filesystem::path& file,
                                                               std::span<const std::uint8_t> bytes);
 
-// Whether nobody but this account may open the file, as far as its rights say. For tests and for the log.
+// Whether nobody but this account may open the file, as far as its rights say. Only then its content counts.
 [[nodiscard]] bool only_ours(const std::filesystem::path& file);
 
 }  // namespace openmoo2

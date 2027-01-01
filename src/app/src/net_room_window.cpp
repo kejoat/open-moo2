@@ -60,6 +60,49 @@ Known known(const NetRoom::Seat& seat, net::Millis now, bool german) {
     return {"", "", {}};
 }
 
+// Whether a program is named as every one of ours: a version of digits and points and the number of a build.
+bool plain_program(std::string_view words) {
+    constexpr std::string_view kBetween = " build ";
+    const std::size_t at = words.find(kBetween);
+    const auto only = [](std::string_view part, std::string_view signs) {
+        return !part.empty() && part.find_first_not_of(signs) == std::string_view::npos;
+    };
+    return at != std::string_view::npos && only(words.substr(0, at), "0123456789.") &&
+           only(words.substr(at + kBetween.size()), "0123456789abcdef");
+}
+
+// A difference as the host reads it: it names what the host has, and of the guest's program only version and build.
+std::string for_the_host(const ListDifference& d, Language language) {
+    using What = ListDifference::What;
+    const bool german = language == Language::german;
+    switch (d.what) {
+        case What::program:
+            return plain_program(d.guest) ? difference_text(d, language)
+                   : german ? std::format("Ihr habt verschiedene Versionen von OpenMOO2: Der Gastgeber hat {}.", d.host)
+                            : std::format("You have different versions of OpenMOO2: the host has {}.", d.host);
+        case What::rules:
+            return german ? std::format("Ihr habt verschiedene Regeltabellen: Der Gastgeber hat {}.", d.host)
+                          : std::format("You have different rule tables: the host has {}.", d.host);
+        case What::mod_extra:
+            return german ? "Der Gast hat einen Mod an, den der Gastgeber nicht hat."
+                          : "The guest has a mod on that the host has not.";
+        case What::mod_other:
+            return german ? std::format("Der Gast hat eine andere Fassung des Mods {}: Der Gastgeber hat {}.", d.id,
+                                        d.host)
+                          : std::format("The guest has another version of the mod {}: the host has {}.", d.id, d.host);
+        case What::campaign:
+            if (d.host.empty()) {
+                return german ? "Der Gast hat eine Kampagne an, der Gastgeber nicht."
+                              : "The guest has a campaign on, the host has not.";
+            }
+            return german
+                       ? std::format("Der Gast hat die Kampagne {} nicht wie der Gastgeber ({}).", d.id, d.host)
+                       : std::format("The guest does not have the campaign {} as the host has it ({}).", d.id, d.host);
+        default:
+            return difference_text(d, language);  // names what the host has, or nothing
+    }
+}
+
 }  // namespace
 
 std::array<std::string, ui::kConsoleButtons> console_words(Language language) {
@@ -76,7 +119,7 @@ std::string refusal_text(const NetRoom::Refusal& refusal, Language language) {
         case net::Ended::other_version:
         case net::Ended::other_parts:
             for (const ListDifference& difference : refusal.differences) {
-                why += (why.empty() ? "" : " ") + difference_text(difference, language);
+                why += (why.empty() ? "" : " ") + for_the_host(difference, language);
             }
             break;
         case net::Ended::no_seat:
@@ -127,10 +170,12 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
                       ? words("1 computer player", "1 Computerspieler")
                       : std::to_string(room.computers) + words(" computer players", " Computerspieler");
     // What the people have to know goes before what is only good to know.
-    out.battles = room.unkept ? words("Seats not remembered: after a new start everybody needs a new code.",
-                                      "Plätze nicht gemerkt: Nach einem Neustart braucht jeder einen neuen Code.")
-                              : words("Battles with players at other computers are calculated.",
-                                      "Kämpfe mit Spielern an anderen Computern werden berechnet.");
+    out.battles = room.may_return ? words("Seats not remembered: whoever you removed may be back after a new start.",
+                                          "Plätze nicht gemerkt: Entfernte können nach einem Neustart wieder da sein.")
+                  : room.unkept   ? words("Seats not remembered: after a new start everybody needs a new code.",
+                                          "Plätze nicht gemerkt: Nach einem Neustart braucht jeder einen neuen Code.")
+                                  : words("Battles with players at other computers are calculated.",
+                                          "Kämpfe mit Spielern an anderen Computern werden berechnet.");
     for (const NetRoom::Refusal& refusal : room.refused) {  // the newest one that says something
         out.refused = refusal_text(refusal, language);
         if (!out.refused.empty()) {

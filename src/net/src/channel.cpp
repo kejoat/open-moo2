@@ -92,6 +92,8 @@ std::string_view to_string(Ended why) noexcept {
             return "came back over another connection";
         case Ended::full:
             return "too many connections";
+        case Ended::other_game:
+            return "another game was loaded";
     }
     return "unknown";
 }

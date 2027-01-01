@@ -149,6 +149,9 @@ TEST_CASE("network room window: seats that cannot be remembered are named (#2766
     room.unkept = true;
     CHECK(app::net_room_view(room, kPlace, kNow, Language::english).battles.starts_with("Seats not remembered"));
     CHECK(app::net_room_view(room, kPlace, kNow, Language::german).battles.starts_with("Plätze nicht gemerkt"));
+    room.may_return = true;
+    CHECK(app::net_room_view(room, kPlace, kNow, Language::english).battles.find("removed") != std::string::npos);
+    CHECK(app::net_room_view(room, kPlace, kNow, Language::german).battles.find("Entfernte") != std::string::npos);
 }
 
 TEST_CASE("network room window: the last refusal that says something, by our sentences alone (#2766)", "[app][net]") {
@@ -163,6 +166,56 @@ TEST_CASE("network room window: the last refusal that says something, by our sen
     room.refused.insert(room.refused.begin(), {.why = net::Ended::no_seat});
     CHECK(app::net_room_view(room, kPlace, kNow, Language::german).refused ==
           "Jemand kam nicht herein. Es ist kein Platz frei.");
+}
+
+TEST_CASE("network room window: a refusal names what the host has, and of the guest only a plain version (#2766)",
+          "[app][net]") {
+    const std::string made_up = "a-name.made-up";
+    app::GameList host, guest;
+    host.version = guest.version = "0.168.0";
+    host.build = guest.build = "3f2a91c04d";
+    host.ruleset = "classic-1.31";
+    host.rules_hash = std::string(64, 'a');
+    host.mods = {{.id = "own.mod", .version = "1.2", .sha256 = std::string(64, 'b')},
+                 {.id = "second", .version = "3", .sha256 = std::string(64, 'c')}};
+    host.campaign = app::ListedPart{.id = "story", .version = "2", .sha256 = std::string(64, 'd')};
+    guest.version = made_up;
+    guest.build = made_up;
+    guest.ruleset = made_up;
+    guest.rules_hash = std::string(64, 'e');
+    guest.mods = {{.id = "own.mod", .version = made_up, .sha256 = std::string(64, 'f')},
+                  {.id = made_up, .version = made_up, .sha256 = std::string(64, 'f')}};
+    guest.campaign = app::ListedPart{.id = made_up, .version = made_up, .sha256 = std::string(64, 'f')};
+    const auto told = [&](Language language) {
+        std::vector<std::string> out;
+        for (const app::ListDifference& d : app::compare_lists(host, guest)) {
+            out.push_back(app::refusal_text({.why = net::Ended::other_parts, .differences = {d}}, language));
+        }
+        return out;
+    };
+    std::string all;
+    for (const Language language : {Language::english, Language::german}) {
+        for (const std::string& text : told(language)) {
+            INFO(text);
+            CHECK_FALSE(text.empty());
+            CHECK(text.find(made_up) == std::string::npos);
+            CHECK(text.find("eeeeeeee") == std::string::npos);
+            all += text + "\n";
+        }
+    }
+    for (const char* own : {"0.168.0", "classic-1.31", "own.mod", "1.2", "second", "story"}) {
+        CAPTURE(own);
+        CHECK(all.find(own) != std::string::npos);
+    }
+    // A campaign only the guest has.
+    host.campaign.reset();
+    for (const std::string& text : told(Language::english)) {
+        CHECK(text.find(made_up) == std::string::npos);
+    }
+    // Two programs of ours: both are named, as before.
+    const app::ListDifference ours = app::program_difference("0.168.0 build 3f2a91c04d", "0.166.2 build 77b0e4a1c9");
+    CHECK(app::refusal_text({.why = net::Ended::other_version, .differences = {ours}}, Language::english)
+              .find("0.166.2 build 77b0e4a1c9") != std::string::npos);
 }
 
 TEST_CASE("network room window: each state offers its buttons, dark while a turn runs (#2766)", "[app][net]") {
@@ -370,6 +423,7 @@ TEST_CASE("network room window: the metal box with the player's data (#2766, nee
             CHECK(lines[0] + " " + lines[1] == render::utf8_to_font_text(view.refused));
             Room told = shown;
             told.unkept = true;
+            told.may_return = shown.seats.size() > 4;  // either sentence has room in one line
             CHECK(ui::net_room_lines(*(*art)->base.fonts, app::net_room_view(told, kPlace, kNow, language).battles)
                       .size() == 1);
             return std::make_unique<ui::NetRoomScreen>(
