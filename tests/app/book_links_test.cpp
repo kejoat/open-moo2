@@ -118,6 +118,15 @@ TEST_CASE("encyclopedia links: what a text does not name stands in a sentence be
     linker.page(5, Sentences{{"", ".", {1, 2}}});
     CHECK(book.pages[5].text == "Goes with a clever one.");
     CHECK(links_of(book.pages[5]) == Links{"clever>1"});
+    // Another name of the page, and one that is written with or without a blank, but never a part of a word.
+    book.pages[3].named = {"No Small World"};
+    book.pages[3].links.clear();
+    book.pages[5].links.clear();
+    book.pages[5].text = "With be am, beams, nosmall world, rich er.";
+    app::BookLinker again(book, DataLanguage::english, nothing_hidden, " and ");
+    book.pages[5].name = "Part";
+    again.page(5, Sentences{{"", ".", {2, 3, 4}}});
+    CHECK(links_of(book.pages[5]) == Links{"be am>4", "nosmall world>3", "rich>2"});
     // Without a text the sentence is the text.
     linker.page(6, Sentences{{"Traits: ", ".", {2}}});
     CHECK(book.pages[6].text == "Traits: Rich.");

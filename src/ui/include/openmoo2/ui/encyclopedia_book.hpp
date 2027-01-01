@@ -66,6 +66,7 @@ struct BookPage {
     std::uint16_t record = 0;                       // the help record it shows, 0 = none
     std::string id{};                               // of a page of our own, for links to it (#2816); empty = none
     std::string also{};                             // UTF-8, another spelling of the name, searched too (#1051)
+    std::vector<std::string> named{};               // other names texts of the data have for it, for links (#2816)
     BookState state = BookState::general;
     BookShows shows = BookShows::nothing;
     std::size_t race = 0;              // whose portrait

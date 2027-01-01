@@ -63,6 +63,9 @@ constexpr std::size_t kListRecord = 84, kListTitle = 80, kTableHeader = 4;
 constexpr std::size_t kAppNameBase = 83;
 constexpr std::size_t kModificationNameBase = 466;  // + weapon modification 1..14, the long names
 constexpr std::size_t kBranchNameMessage = 64;      // BILLTEXT.LBX: + the branch 1..8, as the research box's lists
+// The modification each of the help records from kModFirst on is about; 0 = the list of names does not have it. Its
+// texts call one or the other name.
+constexpr std::array<std::size_t, 12> kModificationOfRecord{1, 0, 2, 7, 3, 6, 4, 5, 8, 11, 12, 0};
 constexpr int kKnownFromStart = 0;
 // Buildings that cost less in place of a smaller one, and the one that costs more each time it is built on a planet
 // (Economy::product_cost).
@@ -567,6 +570,9 @@ private:
             if (record_page(page, record)) {
                 page.facts.push_back({tr("Kind:", "Art:"), tr("weapon modification", "Waffenumbau")});
                 page.group = modifications;
+                if (const std::size_t number = kModificationOfRecord.at(std::size_t{record} - kModFirst); number > 0) {
+                    page.named.push_back(trimmed(name_at(kModificationNameBase + number)));
+                }
                 changes.push_back(add(std::move(page)));
             }
         }
@@ -600,6 +606,7 @@ private:
             if (!record_page(page, record)) {
                 continue;
             }
+            page.text.clear();  // it explains a column of the planets list; the page has the numbers themselves
             if (record == kClimateRecord) {
                 for (std::size_t c = 0; c < e.climate_food.size(); ++c) {
                     page.facts.push_back({word(ui::kPlanetClimateWords[c]) + ":",
