@@ -24,6 +24,7 @@
 #include "mod_script_game.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/last_save.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
@@ -837,7 +838,14 @@ TEST_CASE("mod orders: a mod that works longer by itself gets the sign of a long
         g->session.test_turn_time = std::chrono::milliseconds{g == &slow ? 900 : 0};
         g->session.while_turn_runs = [&](const std::function<app::TurnStands()>& until_it_stands) {
             ++signs;
-            over = until_it_stands() == app::TurnStands::happened;
+            // Windows shuts down at this moment: the game that is saved has the orders, whole, and its turn is settled.
+            app::LastSave last(g->session, {});
+            const app::TurnStands stands = until_it_stands();
+            over = stands == app::TurnStands::happened;
+            last.take_for_closing(stands);
+            CHECK(g->tax() == 20);
+            CHECK(g->session.mod_scripts->at(0).settled == 1);
+            CHECK(g->session.journal.back().ends_with("mod-orders test.orders 1 my_turn"));
         };
         const auto orders = app::next_orders_with_sign(g->session);
         REQUIRE(orders.has_value());
