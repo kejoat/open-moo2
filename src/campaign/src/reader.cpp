@@ -663,7 +663,9 @@ private:
             out.amount = number(*share, "of_start", 1, kMostPercent);
         } else if (!form->amount.empty() && !(form->amount_optional && v.find(form->amount) == nullptr)) {
             if (const JsonValue* m = need(v, form->amount, what)) {
-                const std::int64_t low = form->amount == "at_least" ? -kMaxNumber : 1;
+                // Money and counters can be below 0, people cannot; a save keeps what it has.
+                const bool below = form->amount == "at_least" && (saved_ || form->kind != ConditionKind::population);
+                const std::int64_t low = below ? -kMaxNumber : 1;
                 out.amount = number(*m, form->amount, low, kMaxNumber);
             }
         }
