@@ -1189,7 +1189,7 @@ void ChartScreen::press_award(const std::string& station, int id) {
                       : gold ? (s->silver_turns > 0 ? std::max(s->silver_turns * 2 / 3, 1) : kUsualSilver * 2 / 3)
                              : kUsualSilver;
     const int value = part == 0 ? (now == 0 ? usual : 0) : std::max(now + (part == 1 ? -step : step), 1);
-    after(desk_->change_chart(
+    after(desk_->work->change_chart(
               points ? say({"the points of the ending", "die Punkte für das Ende"}) : say({"a medal", "eine Medaille"}),
               [&](const ChartEdit& edit) {
                   // One for each difficulty is not taken away by a slip.
