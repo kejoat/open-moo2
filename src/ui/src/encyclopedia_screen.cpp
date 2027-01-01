@@ -580,7 +580,7 @@ bool EncyclopediaScreen::trial_on() const {
     return trial_ && trial_() && turning_ && page_ && book_->pages[*page_].picture && book_->pages[*page_].palette;
 }
 
-// Its frames in the size of the room, made when the picture or the room has changed.
+// Another picture or another room: its frames are made anew, each when it is shown.
 void EncyclopediaScreen::fit_turning() {
     const render::Size room{layout_.room.w, layout_.room.h};
     if (fitted_of_ == turning_ && fitted_for_ == room) {
@@ -588,16 +588,28 @@ void EncyclopediaScreen::fit_turning() {
     }
     fitted_of_ = turning_;
     fitted_for_ = room;
-    fitted_ = turning_ && !turning_->frames.empty()
-                  ? resized(*turning_, fitted(turning_->frames.front().size, largest_picture(room)))
-                  : nullptr;
+    fitted_.clear();
+    trial_picture_.reset();
+    if (turning_ && !turning_->frames.empty()) {
+        fitted_.resize(turning_->frames.size());
+        fitted_size_ = fitted(turning_->frames.front().size, largest_picture(room));
+        fit_ = std::make_shared<PictureFit>(turning_->palette);
+    }
+}
+
+const PixelImage& EncyclopediaScreen::fitted_frame(std::size_t frame) {
+    PixelImage& out = fitted_.at(frame);
+    if (out.empty()) {
+        out = fit_->resized(turning_->frames.at(frame), fitted_size_);
+    }
+    return out;
 }
 
 StopPicture& EncyclopediaScreen::trial_picture() {
     fit_turning();
-    if (!trial_picture_ || trial_picture_->turning() != fitted_.get()) {
+    if (!trial_picture_) {
         const BookPage& page = book_->pages[*page_];
-        trial_picture_.emplace(fitted_, to_pixels(*page.picture), *page.palette, 1);
+        trial_picture_.emplace(resized(*turning_, fitted_size_), to_pixels(*page.picture), *page.palette, 1);
     }
     return *trial_picture_;
 }
@@ -1124,7 +1136,7 @@ void EncyclopediaScreen::layout_picture(const NativePainter& painter, const Book
     picture_ = {};
     if (turning_) {
         fit_turning();
-        picture_.image = fitted_ ? fitted_->frames.front() : PixelImage{};  // the frame is chosen when it is drawn
+        picture_.image = fitted_.empty() ? PixelImage{} : fitted_frame(0);  // the frame is chosen when it is drawn
     } else if (shows_ && shows_->parts.size() > 1) {
         layout_several(painter);
     } else if (shows_ && !shows_->parts.empty()) {
@@ -1441,11 +1453,7 @@ void EncyclopediaScreen::draw_room(NativePainter& painter) const {
 }
 
 // On the page the picture moves with the rows; what leaves the page is cut off.
-void EncyclopediaScreen::draw_picture(Surface& surface, const StopPicture::Shown* shown) const {
-    const auto frame = turning_frame();
-    const PixelImage& image = shown != nullptr   ? shown->image
-                              : frame && fitted_ ? fitted_->frames.at(*frame)
-                                                 : picture_.image;
+void EncyclopediaScreen::draw_picture(Surface& surface, const PixelImage& image) const {
     const std::int32_t up = picture_up();
     render::Framebuffer8& s = surface.pixels();
     const std::span<std::uint8_t> out = s.pixels();
@@ -1635,7 +1643,10 @@ void EncyclopediaScreen::draw(Surface& surface) {
     draw_scroll_bar(surface, art.scroll, list_scroll_);
 
     draw_room(painter);
-    draw_picture(surface, shown);
+    const auto frame = turning_frame();
+    draw_picture(surface, shown != nullptr                   ? shown->image
+                          : frame && *frame < fitted_.size() ? fitted_frame(*frame)
+                                                             : picture_.image);
     for (const PictureName& name : picture_.names) {
         const std::int32_t y = name.at.y - picture_up();
         if (beside() || (y >= layout_.page.y && y + name.at.h <= layout_.page.y + layout_.page.h)) {
