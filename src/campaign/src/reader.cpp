@@ -1151,6 +1151,16 @@ private:
             out.arc = static_cast<std::uint8_t>(word_in<int>(
                 w, "arc", {{"front", 1}, {"front_wide", 2}, {"back_wide", 4}, {"back", 8}, {"all", 16}}, 1));
             out.mods = static_cast<std::uint16_t>(whole_in(w, "mods", kAllMods, 0));
+            constexpr int kHeavyMount = 2, kPointDefence = 4, kBothMounts = kHeavyMount | kPointDefence;
+            if ((out.mods & kBothMounts) == kBothMounts) {
+                both(
+                    w.find("mods")->line,
+                    "\"mods\" has the heavy mount (2) and the point defence (4): a weapon is only one of them, it gets "
+                    "the heavy mount",
+                    "\"mods\" hat die schwere Ausführung (2) und die Raketenabwehr (4): Eine Waffe ist nur eines "
+                    "davon, sie bekommt die schwere Ausführung",
+                    true);
+            }
             out.ammo = static_cast<std::uint8_t>(whole_in(w, "ammo", kMostAmmo, 0));
         }
         slot = 0;
