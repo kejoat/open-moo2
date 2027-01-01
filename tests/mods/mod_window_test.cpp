@@ -46,8 +46,8 @@ test::ModFiles with_window(const std::string& main, const std::string& window,
             text =
                 R"({"title": "The Loan", "head": "Your debt", "sum": "{1} owes {2} BC, and {9} more.", "name": "Name",
 "lines": "one\ntwo", "braces": "{x} {0} {12} {", "trick": "{1}{2}", "units": "{1} {money}, {research} {Money} {money", "places": ")" +
-                places() + R"(", "braces4000": ")" + std::string(3999, '{') + R"(",  "long": ")" +
-                std::string(1500, 'a') + R"("})";
+                places() + R"(", "plain4000": ")" + std::string(3999, 'a') + R"(", "braces4000": ")" +
+                std::string(3999, '{') + R"(",  "long": ")" + std::string(1500, 'a') + R"("})";
         } else if (name == "text/de.json") {
             text = R"({"title": "Der Kredit", "head": "Deine Schulden"})";
         }
@@ -373,20 +373,25 @@ TEST_CASE("mod window: the trial of the tool fills it with little and with much"
     CHECK_THAT(misspelt.problems[0].sentence(Language::english), ContainsSubstring("dept"));
 }
 
-// What the limit of instructions does not see: the program's own work on the texts.
+// What the limit of instructions does not see: the program's own work on the texts. Measured against the same page with
+// a text without places, so a slow machine and a build with memory checks change both.
 TEST_CASE("mod window: a text full of places costs no more than its letters", "[mods][script][window][security]") {
-    const auto mod = mod_of(with_window(std::string{kQuiet},
-                                        "on('page', function() for i = 1, 200 do page.text('places') "
-                                        "for n = 1, 9 do page.word('braces4000') end end end)"));
-    mods::FilledWindow out;
-    double seconds = 1e9;
+    const auto page_of = [](const std::string& text) {
+        return mod_of(with_window(std::string{kQuiet}, "on('page', function() for i = 1, 200 do page.text('" + text +
+                                                           "') for n = 1, 9 do page.word('braces4000') end end end)"));
+    };
+    const auto places = page_of("places"), plain = page_of("plain4000");
+    mods::FilledWindow with, without;
+    double more = 1e9, less = 1e9;
     for (int n = 0; n < 3; ++n) {
-        seconds = std::min(seconds, test::worked_seconds_of([&] { out = mods::fill_window(*mod, {}, facts(), "en"); }));
+        less = std::min(less, test::worked_seconds_of([&] { without = mods::fill_window(*plain, {}, facts(), "en"); }));
+        more = std::min(more, test::worked_seconds_of([&] { with = mods::fill_window(*places, {}, facts(), "en"); }));
     }
-    INFO(seconds << " s, " << out.detail);
-    REQUIRE(out.fault == scripting::Fault::none);
-    CHECK(out.parts.size() >= 15);
-    CHECK(seconds < 0.4);
+    INFO(more << " s with places, " << less << " s without, " << with.detail);
+    REQUIRE(with.fault == scripting::Fault::none);
+    REQUIRE(without.fault == scripting::Fault::none);
+    CHECK(with.parts.size() == without.parts.size());  // as long as each other, when they are cut
+    CHECK(more < 10 * less + 0.05);                    // each value worked out at every place: some hundred times
 }
 
 TEST_CASE("mod window: a number beyond the limit of an answer is the limit and no fault",
