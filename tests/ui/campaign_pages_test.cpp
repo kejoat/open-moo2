@@ -92,8 +92,8 @@ ui::CampaignResultPage full_result(Language l, std::size_t goals, bool lost) {
                   {.label = say("Technologies", "Technologien"), .value = "44"},
                   {.label = say("Playing time", "Spielzeit"), .value = "3 h 12 min"}};
     if (!lost) {
-        page.along = say("Can come along: 340 BC, 44 technologies, 3 leaders, 12 ships.",
-                         "Kann mitkommen: 340 BC, 44 Technologien, 3 Anführer, 12 Schiffe.");
+        page.along = say("Can come along: 340 BC, your technologies, 3 leaders, 12 ships.",
+                         "Kann mitkommen: 340 BC, deine Technologien, 3 Anführer, 12 Schiffe.");
         page.lines = {say("The lamps along the quay are lit again. Nobody asks tonight who paid for the oil.",
                           "Die Lampen am Kai brennen wieder. Heute fragt niemand, wer das Öl bezahlt hat.")};
     }
