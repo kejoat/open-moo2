@@ -222,6 +222,20 @@ TEST_CASE("encyclopedia: Back after a search leads to the page before it (#2918)
     CHECK(open() == "abc");
     CHECK(back() == Kind::stay);
     CHECK(open() == "zzz");
+    // So does the one that Enter has chosen while it was open already.
+    while (!s.query().empty()) {
+        s.handle(key(ui::Key::backspace));
+    }
+    REQUIRE(open() == "zzz");
+    type("a");
+    REQUIRE(open() == "abc");
+    s.handle(key(ui::Key::enter));
+    type("x");
+    CHECK(open() == "axx");
+    CHECK(back() == Kind::stay);
+    CHECK(open() == "abc");
+    CHECK(back() == Kind::stay);
+    CHECK(open() == "zzz");
 }
 
 // A chosen link: the four arrows go round the links of the page, and nothing leaves it (#2916).
