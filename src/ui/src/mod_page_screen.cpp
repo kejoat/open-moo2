@@ -26,6 +26,7 @@ constexpr std::int32_t kRule = 3;    // the line of the frame below the first li
 constexpr std::int32_t kLeastGap = 8, kMostGap = 36;
 constexpr std::int32_t kBarGap = 12;
 constexpr std::int32_t kMostBar = 280;
+constexpr std::int32_t kMostWords = 55;  // percent of the width that the words before bars may take
 constexpr std::int32_t kBarHeight = 8;
 constexpr std::int32_t kBarDown = 2;
 constexpr std::string_view kUnknown = "-";
@@ -71,6 +72,16 @@ std::string fitted(std::string text, const TextLook& look, std::int32_t width, c
         return text;
     }
     return text.substr(0, fitting(text, "...", look, width, measure)) + "...";
+}
+
+// A piece of text in a room; what is cut keeps all of it for the hint at the pointer.
+ModPageRow::Piece in_room(ModPageRow::Piece piece, const TextLook& look, std::int32_t width, const LookWidth& measure) {
+    std::string shown = fitted(piece.text, look, width, measure);
+    if (shown != piece.text) {
+        piece.whole = std::exchange(piece.text, std::move(shown));
+        piece.width = measure(look, piece.text);
+    }
+    return piece;
 }
 
 // Whether the two words belong together: a number and its unit, "25 BC".
@@ -209,10 +220,14 @@ void add_table(std::vector<Row>& out, const ModPagePart& part, std::int32_t widt
     }
     const auto piece = [&](std::size_t c, const std::string& text, const TextLook& look, bool right, bool value) {
         const bool whole = !value || wide(look, text) <= at.width[c];
-        return Row::Piece{.x = right ? at.x[c] + at.width[c] : at.x[c],
-                          .text = whole ? fitted(text, look, at.width[c], wide) : std::string{"..."},
-                          .right = right,
-                          .value = value};
+        Row::Piece out_piece{
+            .x = right ? at.x[c] + at.width[c] : at.x[c], .text = text, .right = right, .value = value};
+        if (!whole) {  // a number is never cut in the middle
+            out_piece.whole = std::exchange(out_piece.text, "...");
+            out_piece.width = wide(look, out_piece.text);
+            return out_piece;
+        }
+        return in_room(std::move(out_piece), look, at.width[c], wide);
     };
     Row head{.kind = Row::Kind::columns, .small = tight};
     for (std::size_t c = 0; c < part.columns.size(); ++c) {
@@ -240,7 +255,7 @@ void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int
         words = std::max(words, measure(book_look::kText, bar.text));
         numbers = std::max(numbers, measure(book_look::kValue, number(bar)));
     }
-    words = std::min(words, width * 45 / 100);
+    words = std::min(words, width * kMostWords / 100);
     const std::int32_t right = words + kBarGap + numbers;
     const std::int32_t bar_x = right + kBarGap;
     const std::int32_t bar_width = std::clamp(width - bar_x, 0, kMostBar);
@@ -261,7 +276,7 @@ void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int
                    : std::max(static_cast<std::int32_t>(bar_width * below / (kWhole + below)), std::min(2, bar_width));
     for (const ModPagePart& bar : bars) {
         Row row{.kind = Row::Kind::bar, .bar_x = bar_x, .bar_width = bar_width, .zero = zero};
-        row.pieces.push_back({.x = 0, .text = fitted(bar.text, book_look::kText, words, measure)});
+        row.pieces.push_back(in_room({.x = 0, .text = bar.text}, book_look::kText, words, measure));
         row.pieces.push_back({.x = right, .text = number(bar), .right = true, .value = true});
         if (bar.value) {
             const std::int64_t part = part_of(bar);
@@ -452,7 +467,36 @@ ClickSound ModPageScreen::click_sound(render::Point at) const {
     return scroller_.scrolls() && scroller_.bar().contains(at) ? ClickSound::field : ClickSound::none;
 }
 
-void ModPageScreen::draw_row(NativePainter& painter, const ModPageRow& row, render::Point at) const {
+ModPageRow::Piece text_in_room(std::string text, const TextLook& look, std::int32_t width, const LookWidth& measure) {
+    return in_room({.text = std::move(text)}, look, width, measure);
+}
+
+std::string_view whole_text_at(const ModPageRow& row, render::Point at) noexcept {
+    if (at.y < 0 || at.y >= kModPagePitch) {
+        return {};
+    }
+    for (const Row::Piece& piece : row.pieces) {
+        const std::int32_t left = piece.right ? piece.x - piece.width : piece.x;
+        if (!piece.whole.empty() && at.x >= left && at.x < left + piece.width) {
+            return piece.whole;
+        }
+    }
+    return {};
+}
+
+std::string ModPageScreen::tooltip(render::Point at) const {
+    const render::Rect& field = layout_.rows;
+    if (stale_ || !field.contains(at)) {
+        return {};
+    }
+    const std::int32_t line = (at.y - field.y) / kModPagePitch;
+    const std::size_t row = scroller_.first() + static_cast<std::size_t>(line);
+    return row < rows_.size()
+               ? std::string{whole_text_at(rows_[row], {at.x - field.x, at.y - field.y - line * kModPagePitch})}
+               : std::string{};
+}
+
+void draw_mod_page_row(NativePainter& painter, const ModPageRow& row, render::Point at) {
     render::Framebuffer8& s = painter.surface().pixels();
     if (row.kind == Row::Kind::bar && row.bar_width > 0) {
         const render::Rect whole{at.x + row.bar_x, at.y + kBarDown, row.bar_width, kBarHeight};
@@ -497,8 +541,8 @@ void ModPageScreen::draw(Surface& surface) {
                  shortened(painter, book_look::kOpen, page_.whose, right - taken - layout_.whose.x));
     draw_metal_rule(painter, art, layout_.panel, layout_.rule_y);
     for (std::size_t v = 0; v < layout_.visible && scroller_.first() + v < rows_.size(); ++v) {
-        draw_row(painter, rows_[scroller_.first() + v],
-                 {layout_.rows.x, layout_.rows.y + static_cast<std::int32_t>(v) * kModPagePitch});
+        draw_mod_page_row(painter, rows_[scroller_.first() + v],
+                          {layout_.rows.x, layout_.rows.y + static_cast<std::int32_t>(v) * kModPagePitch});
     }
     if (scroller_.scrolls()) {
         draw_scroll_bar(surface, art.scroll, scroller_);

@@ -68,7 +68,9 @@ struct ModPageRow {
         std::int32_t x = 0;  // its left edge, or its right one
         std::string text{};
         bool right = false;
-        bool value = false;  // in the green of values, else in the grey of what is read
+        bool value = false;      // in the green of values, else in the grey of what is read
+        std::string whole{};     // all of a text that was cut: the hint at the pointer; empty = it is whole
+        std::int32_t width = 0;  // of what stands there, for that hint
     };
     Kind kind = Kind::gap;
     std::vector<Piece> pieces{};
@@ -82,6 +84,14 @@ struct ModPageRow {
 // another one of it: a table of too many long ones gets small letters, and where even they are too wide, "..." stands
 // in the place of the whole number.
 [[nodiscard]] std::vector<ModPageRow> mod_page_rows(const ModPage& page, std::int32_t width, const LookWidth& measure);
+
+// A text at the left of its row in a room of so many pixels: cut with dots when it is longer.
+[[nodiscard]] ModPageRow::Piece text_in_room(std::string text, const TextLook& look, std::int32_t width,
+                                             const LookWidth& measure);
+// All of the cut text under a point, which counts from the upper left corner of the row; empty = nothing is cut there.
+[[nodiscard]] std::string_view whole_text_at(const ModPageRow& row, render::Point at) noexcept;
+// Draws a row with its upper left corner at `at`.
+void draw_mod_page_row(NativePainter& painter, const ModPageRow& row, render::Point at);
 
 class ModPageScreen final : public Screen {
 public:
@@ -108,6 +118,8 @@ public:
     [[nodiscard]] const ModPage& page() const noexcept { return page_; }
     [[nodiscard]] const ModPageLayout& layout() const noexcept { return layout_; }
     [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
+    // All of a text that was cut, under a point of the picture.
+    [[nodiscard]] std::string tooltip(render::Point at) const;
     // The rows as they were drawn last.
     [[nodiscard]] const std::vector<ModPageRow>& rows() const noexcept { return rows_; }
 
@@ -116,7 +128,6 @@ private:
     void place_parts();
     Transition key(const InputEvent& event);
     Transition press(std::size_t button);
-    void draw_row(NativePainter& painter, const ModPageRow& row, render::Point at) const;
 
     std::shared_ptr<const MetalArt> art_;
     ModPage page_;

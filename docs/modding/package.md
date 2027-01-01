@@ -13,7 +13,7 @@ busy-yards.ommod
 ├── readme.txt, licence.txt      for people; the game does not read them
 ├── pictures/any/name.png        for later versions of the game: left out with a note; PNG only, each in a folder of its own below pictures/, never directly in it
 ├── script/main.lua              a script, at most one ("Script" below)
-└── script/window.lua            fills the page of the mod ("A page of your own" below)
+└── script/window.lua            fills the page and the panels of the mod ("A page of your own", "Panels" below)
 ```
 
 Anything else in the archive is a mistake, not passed over. In a folder other files are left alone, and `mod check`, `mod pack`
@@ -38,6 +38,7 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 | `after` | | list of at most 50 ids (`needs_mods` and `not_with` too): a hint, these come before this one |
 | `variables` | only with a script | list of at most 64 flags and counters in which the script remembers something ("Script" below) |
 | `shown` | only with `script/window.lua` | list of at most 32 names of numbers that `act.show` passes on to the page ("A page of your own" below) |
+| `panels` | only with `script/window.lua` | the screens it fills a panel beside: `"map"`, `"colony"`, `"colonies"` (the list), `"fleets"` ("Panels" below) |
 | `not_with` | | list of `{ "id", "why" }`: does not go together with these; `why` is the name of a text of one line and at most 200 characters; a full stop at its end is not needed |
 
 ## Script
@@ -102,6 +103,25 @@ end)
 - **Bars** that follow each other begin below each other. With a number below 0 among them they get a common zero line, and it goes to the left.
 - **Limits:** 500,000 instructions for one page, 200 parts, 8 columns, 500 rows of all tables together, 9 places `{1}` to `{9}` in a text. A text has one line of at most 1,000 letters, a cell 60; line breaks become blanks.
 - **The first mistake puts the page out** until the game is loaded again; `main.lua` runs on. `openmoo2-tool mod check` fills the page with a new empire and with a large one.
+
+## Panels
+
+A panel stands beside a screen of the game, as long as the player has switched it on. `mod.json` says where: `"panels": ["map", "colony"]`. `script/window.lua` fills it with the same parts as the page.
+
+```lua
+on("panel", function(event)
+  if event.screen == "map" then
+    page.bar("debt.bar", game.shown("debt"), 200)
+  elseif event.colony then                       -- one of his own colonies is on the screen
+    page.text("here") page.colony_name(event.colony)
+    page.bar("people", game.colony(event.colony, "population"), game.colony(event.colony, "most_population"))
+  end
+end)
+```
+
+- **Small and quiet:** 190 pixels wide, about 30 letters, in every window. At most 12 lines; of more the last one is `...`. So bars and a table of three columns, no long sentences.
+- **The player decides:** each panel is off until he switches it on in the list "Mods in this game" (X on the map). The game chooses the place.
+- **Limits:** 150,000 instructions for one panel. It is filled again when the game has changed and while it is seen. A mistake puts out the page and the panels of the mod; `mod check` tries every panel that `mod.json` names.
 
 ## Names
 

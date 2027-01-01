@@ -6,6 +6,7 @@
 #include <array>
 
 #include "openmoo2/ui/comfort_keys.hpp"
+#include "openmoo2/ui/mod_panels.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -125,7 +126,7 @@ bool letter_of_window(std::string_view screen, const KeyChord& key) noexcept {
                                      : screen == "notes" || screen == "build-lists" ? "en"
                                      : screen == "replay"                           ? "+-"
                                      : screen == "mod-page"                         ? "m"
-                                     : screen == "game-scripts"                     ? "em"
+                                     : screen == "game-scripts"                     ? "em1234"
                                                                                     : "";
     const bool sign = key.code == '+' || key.code == '-';
     return key.kind == KeyChord::Kind::character && (sign || !key.shift) &&
@@ -170,6 +171,8 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
             return screen == "build";
         case KeyScope::music:
             return is_main_screen(screen) || screen == "tactical";
+        case KeyScope::panels:
+            return mod_panel_screen(screen).has_value();
     }
     return false;
 }

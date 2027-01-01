@@ -211,6 +211,11 @@ private:
                     std::format("\"shown\" is for the windows of a mod, and there is no {}", kWindowFile),
                     std::format("\"shown\" ist für die Fenster eines Mods, und es gibt keine Datei {}", kWindowFile));
         }
+        if (std::ranges::find(mod_->panels, true) != mod_->panels.end() && !window) {
+            mistake(std::string{mod_format().main_file}, 0,
+                    std::format("\"panels\" are filled by {}, and there is none", kWindowFile),
+                    std::format("\"panels\" werden von {} gefüllt, und es gibt diese Datei nicht", kWindowFile));
+        }
         if (!archive_.has(kScriptFile)) {
             if (!mod_->variables.empty()) {
                 mistake(std::string{mod_format().main_file}, 0,
@@ -308,6 +313,25 @@ private:
             }
         }
     }
+    // "panels": ["map", "colony"]: the screens that window.lua fills a panel beside.
+    void panels(const JsonValue& v, const Fields& fields) {
+        for (const JsonValue& e : fields.list(v, "panels", 0, kPanelScreens.size())) {
+            const auto at = e.is_string() ? std::ranges::find(kPanelScreens, e.string) : kPanelScreens.end();
+            if (at == kPanelScreens.end()) {
+                fields.mistake(e.line,
+                               std::format("a screen in \"panels\" must be \"map\", \"colony\", \"colonies\" or "
+                                           "\"fleets\", not {}",
+                                           json_excerpt(e)),
+                               std::format("ein Bildschirm in \"panels\" muss \"map\", \"colony\", \"colonies\" "
+                                           "oder \"fleets\" sein, nicht {}",
+                                           json_excerpt(e)));
+            } else if (bool& has = mod_->panels.at(static_cast<std::size_t>(at - kPanelScreens.begin()));
+                       std::exchange(has, true)) {
+                fields.mistake(e.line, std::format("\"{}\" stands twice in \"panels\"", e.string),
+                               std::format("\"{}\" steht zweimal in \"panels\"", e.string));
+            }
+        }
+    }
     void variable(const JsonValue& e, const Fields& fields) {
         constexpr std::array<std::string_view, 6> kParts{"id", "type", "min", "max", "start", "each_empire"};
         fields.only(e, "variables", kParts);
@@ -371,8 +395,8 @@ private:
     }
 
     void whole_file(const JsonValue& v, const Fields& fields) {
-        constexpr std::array<std::string_view, 8> kKnown{"$schema", "format",   "format_version", "package",
-                                                         "after",   "not_with", "variables",      "shown"};
+        constexpr std::array<std::string_view, 9> kKnown{"$schema",  "format",    "format_version", "package", "after",
+                                                         "not_with", "variables", "shown",          "panels"};
         fields.only(v, {}, kKnown);
         mod_->head = package::read_head(v, fields);
         const package::Head& head = mod_->head;
@@ -407,6 +431,7 @@ private:
         }
         variables(v, fields);
         shown(v, fields);
+        panels(v, fields);
     }
     // The id of another mod.
     std::string other_mod(const JsonValue& v, const Fields& fields) const {

@@ -34,7 +34,7 @@ enum class For : std::uint8_t { nobody = 0, campaigns = 1, mods = 2, both = 3, w
 // Version of the list of functions, API_VERSION in a script: each kind has its own. Counts up when functions are
 // added; what exists keeps its meaning. A saved game goes on with the version its scripts began with: each row says
 // since which one it is there, so an older script finds exactly the list it was written for.
-inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 2, 1};
+inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 2, 2};
 [[nodiscard]] constexpr int newest_version(Owner owner) noexcept {
     return kApiVersions[static_cast<std::size_t>(owner)];
 }
@@ -43,11 +43,11 @@ inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 2, 1};
 using Value = std::variant<std::monostate, bool, std::int64_t, std::string>;
 
 // Moments a script can react to.
-enum class Event : std::uint8_t { turn_start, turn_end, battle_start, battle_round, goal_reached, page };
-inline constexpr std::size_t kEventCount = 6;
+enum class Event : std::uint8_t { turn_start, turn_end, battle_start, battle_round, goal_reached, page, panel };
+inline constexpr std::size_t kEventCount = 7;
 [[nodiscard]] std::string_view to_string(Event event) noexcept;
 // Whether such a script can listen to the moment: a mod only to the start and the end of a turn, a window only to
-// being filled.
+// being filled, as a page or as a panel.
 [[nodiscard]] bool has_event(Owner owner, Event event) noexcept;
 
 // What the script is told about a moment; fields that do not belong to the event stay empty and are not passed on.
@@ -57,8 +57,10 @@ struct EventInfo {
     std::string place{};     // battles: id of the place, "" if the campaign has no name for it
     std::string attacker{};  // battles: id of the empire, "" for others (monsters)
     std::string defender{};
-    std::int64_t round = 0;  // battle_round, from 1
-    std::string goal{};      // goal_reached
+    std::int64_t round = 0;   // battle_round, from 1
+    std::string goal{};       // goal_reached
+    std::string screen{};     // panel: the screen it stands beside
+    std::int64_t colony = 0;  // panel: the colony on that screen, its place in the list of his own; 0 = none of his
 };
 
 // Every function of the list. Questions first, then commands (from message on), then the parts of a window (from

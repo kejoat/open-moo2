@@ -61,6 +61,10 @@ public:
         return at == screens_.end() ? nullptr : at->get();
     }
     [[nodiscard]] Screen* top() noexcept { return screens_.empty() ? nullptr : screens_.back().get(); }
+    // The screen that fills the picture, below every box; null when none is open.
+    [[nodiscard]] const Screen* base() const noexcept {
+        return screens_.empty() ? nullptr : screens_[visible_base()].get();
+    }
     // The screen right under the top one, null when there is none.
     [[nodiscard]] Screen* under() noexcept {
         return screens_.size() < 2 ? nullptr : screens_[screens_.size() - 2].get();

@@ -235,6 +235,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"remembered", "", "game_declined_states"},
     {"remembered", "", "game_load_folder"},
     {"remembered", "", "campaign_scripts_allowed"},
+    {"remembered", "", "mod_panels_on"},
     {"remembered", "", "new_game_difficulty"},
     {"remembered", "", "new_game_galaxy_size"},
     {"remembered", "", "new_game_galaxy_age"},

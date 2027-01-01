@@ -8,7 +8,8 @@
 //   'l': the lines of a save about two scripts. Whatever they say, they are read; what runs on has values inside its
 //       limits, and what is written again is read as the same.
 //   'f': the archive of a save with the scripts in it.
-//   'w': window.lua of a mod (#2804), filled with the facts of a small and of a large empire. Twice the same page
+//   'w': window.lua of a mod (#2804, #2846), its page and two panels, filled with the facts of a small and of a large
+//   empire. Twice the same page
 //       comes out, inside of every limit, and the same when only something changes that the player may not know.
 // Seeds: small texts of our own (tests/fuzz/mod-script-seeds).
 #include <algorithm>
@@ -16,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <initializer_list>
 #include <memory>
 #include <span>
 #include <string>
@@ -226,10 +228,12 @@ void fill(std::string_view window) {
     const std::vector<mods::ShownNumber> with_others{{.empire = 0, .name = 0, .number = 666},
                                                      {.empire = 0, .name = 1, .number = 666},
                                                      {.empire = 1, .name = 0, .number = 7}};
-    for (const bool large : {false, true}) {
-        const mods::WindowFacts facts = facts_of(large);
-        const mods::FilledWindow page = mods::fill_window(*mod, his, facts, "en");
-        const mods::FilledWindow again = mods::fill_window(*mod, with_others, facts, "en");
+    for (const auto& [large, panel] : std::initializer_list<std::pair<bool, std::string_view>>{
+             {false, {}}, {true, {}}, {false, "map"}, {true, "colony"}}) {
+        mods::WindowFacts facts = facts_of(large);
+        facts.colony_on_screen = panel == "colony" ? 400 : 0;
+        const mods::FilledWindow page = mods::fill_window(*mod, his, facts, "en", panel);
+        const mods::FilledWindow again = mods::fill_window(*mod, with_others, facts, "en", panel);
         if (page.parts != again.parts || page.fault != again.fault || page.detail != again.detail ||
             page.instructions != again.instructions) {
             wrong();  // the numbers of another person are not his

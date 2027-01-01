@@ -51,6 +51,7 @@ enum class ComfortAction : std::uint8_t {
     battle_tab_target,
     next_track,  // another piece of music (#1882)
     mod_pages,   // the pages of the mods of this game (#2804)
+    mod_panels,  // their panels beside the open screen (#2846)
 };
 
 // True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists

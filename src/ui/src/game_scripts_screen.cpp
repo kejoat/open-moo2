@@ -18,6 +18,12 @@ constexpr std::int32_t kRuleDown = kMetalFirstRow + static_cast<std::int32_t>(kG
 constexpr std::int32_t kAboutDown = kRuleDown + 11, kLinePitch = 14;
 constexpr std::size_t kLines = 7;
 constexpr std::int32_t kStateRoom = 150;
+// The switches of the panels stand below the text, which then has three lines.
+constexpr std::size_t kLinesBesideSwitches = 3;
+constexpr std::int32_t kPanelsDown = kAboutDown + 3 * kLinePitch + 4;
+constexpr std::int32_t kPanelsX = 88, kPanelPitch = 90, kPanelWidth = 84;
+constexpr std::array<Bilingual, kModPanelScreens.size()> kPanelWords{
+    {{"1 Map", "1 Karte"}, {"2 Colony", "2 Kolonie"}, {"3 Colonies", "3 Kolonien"}, {"4 Fleets", "4 Flotten"}}};
 
 constexpr std::array<Bilingual, kGameScriptsButtons> kButtonWords{
     {{"Page", "Seite"}, {"End script", "Beenden"}, {"All mods", "Alle Mods"}, {"Back", "Zurück"}}};
@@ -33,6 +39,11 @@ render::Rect game_script_row_rect(std::size_t row) noexcept {
 render::Rect game_scripts_button_rect(GameScriptsButton button) noexcept {
     constexpr std::int32_t kFirst = 88, kPitch = 113, kWidth = 104;
     return kGameScriptsPanel.button(kFirst + static_cast<std::int32_t>(button) * kPitch, kWidth);
+}
+
+render::Rect game_scripts_panel_rect(std::size_t screen) noexcept {
+    return {kGameScriptsPanel.at.x + kLeft + kPanelsX + static_cast<std::int32_t>(screen) * kPanelPitch,
+            kGameScriptsPanel.at.y + kPanelsDown, kPanelWidth, kMetalRowPitch};
 }
 
 GameScriptsScreen::GameScriptsScreen(std::shared_ptr<const MetalArt> art, Language language, Actions actions)
@@ -64,6 +75,14 @@ Transition GameScriptsScreen::tick() {
     return Transition::stay();
 }
 
+void GameScriptsScreen::switch_panel(std::size_t screen) {
+    look();
+    if (!rows_.empty() && actions_.panel && rows_[chosen_].panels.at(screen)) {
+        actions_.panel(chosen_, screen);
+        look();
+    }
+}
+
 Transition GameScriptsScreen::press(GameScriptsButton button) {
     look();
     if (!buttons_.enabled(static_cast<std::size_t>(button))) {
@@ -82,8 +101,8 @@ Transition GameScriptsScreen::press(GameScriptsButton button) {
     return Transition::pop();
 }
 
-// Arrows choose, Enter opens the page, E ends the script, M opens the window Mods, Escape and the key of the pages go
-// back.
+// Arrows choose, Enter opens the page, 1 to 4 switch the panels, E ends the script, M opens the window Mods, Escape and
+// the key of the pages go back.
 Transition GameScriptsScreen::key(const InputEvent& e) {
     switch (e.key) {
         case Key::escape:
@@ -102,6 +121,9 @@ Transition GameScriptsScreen::key(const InputEvent& e) {
         case Key::character:
             if (e.character == 'x' && !e.repeat) {
                 return Transition::pop();
+            }
+            if (e.character >= '1' && e.character <= '4' && !e.repeat) {
+                switch_panel(static_cast<std::size_t>(e.character - '1'));
             }
             if (e.character == 'e') {
                 return press(GameScriptsButton::end);
@@ -136,6 +158,11 @@ Transition GameScriptsScreen::handle(const InputEvent& e) {
             look();
         }
     }
+    for (std::size_t p = 0; e.button == MouseButton::left && p < kModPanelScreens.size(); ++p) {
+        if (game_scripts_panel_rect(p).contains(e.pos)) {
+            switch_panel(p);
+        }
+    }
     return Transition::stay();
 }
 
@@ -145,6 +172,11 @@ ClickSound GameScriptsScreen::click_sound(render::Point at) const {
     }
     for (std::size_t i = 0; i < rows_.size(); ++i) {
         if (game_script_row_rect(i).contains(at)) {
+            return ClickSound::field;
+        }
+    }
+    for (std::size_t p = 0; !rows_.empty() && p < kModPanelScreens.size(); ++p) {
+        if (rows_[chosen_].panels[p] && game_scripts_panel_rect(p).contains(at)) {
             return ClickSound::field;
         }
     }
@@ -187,10 +219,24 @@ void GameScriptsScreen::draw(Surface& surface) {
     if (!rows_.empty()) {
         std::vector<std::string> lines =
             wrap_paragraphs(painter, metal_list::kLabel, rows_[chosen_].about, right - left);
-        lines.resize(std::min(lines.size(), kLines));
+        const bool panels = rows_[chosen_].has_panels();
+        lines.resize(std::min(lines.size(), panels ? kLinesBesideSwitches : kLines));
         for (std::size_t i = 0; i < lines.size(); ++i) {
             painter.line(metal_list::kLabel,
                          {left, panel.at.y + kAboutDown + static_cast<std::int32_t>(i) * kLinePitch}, lines[i]);
+        }
+        if (panels) {
+            constexpr Bilingual kPanels{"Panels beside:", "Tafeln neben:"};
+            painter.text(metal_list::kLabel, {left, panel.at.y + kPanelsDown + kTextDown}, kPanels.in(language_));
+        }
+        for (std::size_t p = 0; panels && p < kModPanelScreens.size(); ++p) {
+            const std::optional<bool>& on = rows_[chosen_].panels[p];
+            const render::Rect r = game_scripts_panel_rect(p);
+            painter.lamp(art.switches[on.value_or(false) ? 1 : 0], {r.x, r.y + 1});
+            painter.text(!on   ? metal_list::kDim
+                         : *on ? metal_list::kLit
+                               : metal_list::kLabel,
+                         {r.x + art.switches[0].size.w + 6, r.y + kTextDown}, kPanelWords[p].in(language_));
         }
     }
     for (std::size_t i = 0; i < kGameScriptsButtons; ++i) {

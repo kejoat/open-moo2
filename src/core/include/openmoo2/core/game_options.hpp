@@ -107,6 +107,7 @@ struct GameOptions {
     std::string declined_states{};  // nor this: the further states "Continue" is not to offer again (#1122)
     std::string load_folder{};      // the folder chosen last on the page LOAD, UTF-8 (#1800, Remake)
     std::string allowed_scripts{};  // nor this: the scripts of campaigns the player has said yes to (#159)
+    std::string mod_panels{};       // nor this: the panels of mods he has switched on (#2846, app/mod_panels.hpp)
 
     friend bool operator==(const GameOptions&, const GameOptions&) = default;
 };

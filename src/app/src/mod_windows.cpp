@@ -10,6 +10,7 @@
 
 #include "campaign_script.hpp"
 #include "game_inputs.hpp"
+#include "mod_panels.hpp"
 #include "mod_scripts.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -76,13 +77,11 @@ ModPages::One& page_of(Session& session, const mods::GameScript& script) {
     return at != all.end() ? *at : all.emplace_back(ModPages::One{.mark = mark});
 }
 
-bool page_failed(const Session& session, const mods::GameScript& script) {
-    if (!session.mod_pages) {
-        return false;
-    }
-    const std::string mark = mods::script_mark(*script.mod);
-    return std::ranges::any_of(session.mod_pages->all,
-                               [&mark](const ModPages::One& p) { return p.fault && p.mark == mark; });
+// Whether its text was run and has no function for a page: then it has panels only.
+bool has_no_page(const Session& session, const mods::GameScript& script) {
+    return session.mod_pages && std::ranges::any_of(session.mod_pages->all, [&script](const ModPages::One& p) {
+               return p.silent && p.mark == mods::script_mark(*script.mod);
+           });
 }
 
 ui::ModPagePart drawn(const mods::WindowPart& part) {
@@ -113,7 +112,7 @@ ui::Transition notice(Session& session, const std::string& error) {
 
 // ---- the seam ----
 
-Expected<mods::WindowFacts, std::string> window_facts(const Session& session) {
+Expected<mods::WindowFacts, std::string> window_facts(const Session& session, std::optional<std::uint16_t> colony) {
     const auto rules = play_rules(session);
     if (!session.save || !rules) {
         return Unexpected<std::string>{"no game is running"};
@@ -142,6 +141,9 @@ Expected<mods::WindowFacts, std::string> window_facts(const Session& session) {
     out.now = sim::turn_numbers(*state, static_cast<int>(person));
     out.treasury = colonies->empire.reserve;
     for (const sim::ColoniesListRow& row : colonies->rows) {
+        if (row.colony == colony) {
+            out.colony_on_screen = out.colonies.size() + 1;
+        }
         out.colonies.push_back({.name = data_name(session, row.planet_name),
                                 .population = row.population,
                                 .most_population = row.max_population,
@@ -159,6 +161,27 @@ Expected<mods::WindowFacts, std::string> window_facts(const Session& session) {
 
 // ---- the pages ----
 
+bool window_failed(const Session& session, const mods::GameScript& script) {
+    return session.mod_pages && std::ranges::any_of(session.mod_pages->all, [&script](const ModPages::One& p) {
+               return p.fault && p.mark == mods::script_mark(*script.mod);
+           });
+}
+
+void note_window_fault(Session& session, const mods::GameScript& script, const mods::FilledWindow& window) {
+    OPENMOO2_LOG_ERROR("app", "the windows of the mod {} are off until the game is loaded again: {}: {}",
+                       log::untrusted(script.mod->head.id), scripting::to_string(window.fault), window.detail);
+    ModPages::One& kept = page_of(session, script);
+    kept = {.mark = std::move(kept.mark), .fault = true};
+}
+
+std::vector<ui::ModPagePart> drawn_parts(std::span<const mods::WindowPart> parts) {
+    std::vector<ui::ModPagePart> out;
+    for (const mods::WindowPart& part : parts) {
+        out.push_back(drawn(part));
+    }
+    return out;
+}
+
 bool mod_windows_open(const Session& session) {
     return session.in_game && session.program_is_remake() && !session.campaign && session.save && session.mod_scripts &&
            !session.turn && !played_by_seats(session) && !mod_question_waits(session);
@@ -169,7 +192,7 @@ bool has_mod_page(const Session& session, std::size_t script) {
         return false;
     }
     const mods::GameScript& one = (*session.mod_scripts)[script];
-    return one.runs() && !one.mod->window.empty() && !page_failed(session, one);
+    return one.runs() && !one.mod->window.empty() && !window_failed(session, one) && !has_no_page(session, one);
 }
 
 ui::ModPage mod_page(Session& session, std::size_t script) {
@@ -204,9 +227,7 @@ ui::ModPage mod_page(Session& session, std::size_t script) {
             return out;
         }
         if (filled.fault != scripting::Fault::none) {
-            OPENMOO2_LOG_ERROR("app", "the page of the mod {} is off until the game is loaded again: {}: {}",
-                               log::untrusted(one.mod->head.id), scripting::to_string(filled.fault), filled.detail);
-            kept = {.mark = std::move(kept.mark), .fault = true};
+            note_window_fault(session, one, filled);
             out.instead = session.language == Language::german
                               ? std::format(
                                     "In der Seite des Mods {} ist ein Fehler. Sie bleibt aus, bis du das Spiel "
@@ -227,11 +248,14 @@ ui::ModPage mod_page(Session& session, std::size_t script) {
                 .language = session.language,
                 .parts = std::move(filled.parts),
                 .filled = true};
+        kept.silent = !filled.listens;
     }
-    for (const mods::WindowPart& part : kept.parts) {
-        out.parts.push_back(drawn(part));
-    }
-    if (out.parts.empty()) {
+    out.parts = drawn_parts(kept.parts);
+    if (kept.silent) {
+        out.instead =
+            own(session, "This mod has no page of its own. Its panels are switched on in the list of the mods.",
+                "Dieser Mod hat keine eigene Seite. Seine Tafeln schaltest du in der Liste der Mods ein.");
+    } else if (out.parts.empty()) {
         out.instead = own(session, "The mod shows nothing at the moment.", "Der Mod zeigt im Moment nichts.");
     }
     return out;
@@ -295,7 +319,10 @@ std::vector<ui::GameScriptRow> game_script_rows(const Session& session) {
         ui::GameScriptRow row{.title = quoted_mod_title(*s.mod, session.language),
                               .page = has_mod_page(session, i),
                               .runs = s.runs() && mod_windows_open(session)};
-        const bool faulty_page = s.runs() && !s.mod->window.empty() && page_failed(session, s);
+        const bool faulty_page = s.runs() && !s.mod->window.empty() && window_failed(session, s);
+        for (std::size_t p = 0; row.runs && !faulty_page && !s.mod->window.empty() && p < row.panels.size(); ++p) {
+            row.panels[p] = s.mod->panels[p] ? std::optional{panel_switched_on(session, *s.mod, p)} : std::nullopt;
+        }
         row.state = row.page   ? words("runs, has a page", "läuft, hat eine Seite")
                     : row.runs ? words("runs", "läuft")
                                : words("ended", "beendet");
@@ -304,10 +331,10 @@ std::vector<ui::GameScriptRow> game_script_rows(const Session& session) {
                 row.about = words("The script of this mod runs at the end of every turn.",
                                   "Das Skript dieses Mods läuft am Ende jedes Spielzugs.");
                 row.about += faulty_page ? words(
-                                               " There is a mistake in its page: it stays off until you load the game "
-                                               "again.",
-                                               " In seiner Seite ist ein Fehler: Sie bleibt aus, bis du das Spiel neu "
-                                               "lädst.")
+                                               " There is a mistake in its windows: they stay off until you load the "
+                                               "game again.",
+                                               " In seinen Fenstern ist ein Fehler: Sie bleiben aus, bis du das Spiel "
+                                               "neu lädst.")
                              : row.page ? words(" Its page shows you what it has to say.",
                                                 " Auf seiner Seite steht, was es dir zeigen will.")
                                         : std::string{};
@@ -358,6 +385,12 @@ ui::Transition open_game_scripts(Session& session) {
                                           return ui::Transition::stay();
                                       });
         return question ? std::move(*question) : notice(session, question.error());
+    };
+    actions.panel = [&session](std::size_t script, std::size_t screen) {
+        if (session.mod_scripts && script < session.mod_scripts->size()) {
+            const mods::Mod& mod = *(*session.mod_scripts)[script].mod;
+            switch_panel(session, mod, screen, !panel_switched_on(session, mod, screen));
+        }
     };
     if (session.open_mods) {
         actions.mods = [&session] { return session.open_mods(); };

@@ -54,6 +54,7 @@
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
+#include "openmoo2/ui/mod_page_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/research_help.hpp"
@@ -253,6 +254,11 @@ std::string Comforts::tooltip(render::Point at) {
     if (!settings_.comforts.tooltips || stack_.finished() || stack_.empty() || stack_.fading()) {
         return {};
     }
+    if (panel_tooltip_) {
+        if (std::string panel = panel_tooltip_(at); !panel.empty()) {
+            return panel;
+        }
+    }
     const ui::Screen* top = stack_.top();
     at = top->in_frame(at);  // the pointer is in pixels of the whole picture, a 640x480 screen has its own
     if (const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(top)) {
@@ -270,6 +276,9 @@ std::string Comforts::tooltip(render::Point at) {
     }
     if (const auto* log = dynamic_cast<const ui::MessageLogScreen*>(top)) {
         return log->tooltip(at);
+    }
+    if (const auto* page = dynamic_cast<const ui::ModPageScreen*>(top)) {
+        return page->tooltip(at);
     }
     if (const auto* book = dynamic_cast<const ui::EncyclopediaScreen*>(top)) {
         if (const auto known = book->mine_rect(); known && known->contains(at)) {
@@ -425,6 +434,9 @@ bool Comforts::take_key(const ui::InputEvent& event) {
     if (*action == ui::ComfortAction::mod_pages && !has_mod_windows(session_)) {
         return false;  // a game without scripts of mods leaves the key free
     }
+    if (*action == ui::ComfortAction::mod_panels) {
+        return next_panel_ && next_panel_();
+    }
     if (*action == ui::ComfortAction::design_fill) {
         return press_fill_ship();
     }
@@ -553,6 +565,8 @@ void Comforts::run(ui::ComfortAction action) {
         case ui::ComfortAction::mod_pages:
             stack_.request(open_mod_windows(session_));
             return;
+        case ui::ComfortAction::mod_panels:
+            return;  // key() has done it
         case ui::ComfortAction::next_track:
             if (next_track_) {
                 next_track_();

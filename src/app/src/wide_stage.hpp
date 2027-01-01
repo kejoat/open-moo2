@@ -17,8 +17,9 @@
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
+class ModPanels;
 class ScreenStack;
-}
+}  // namespace openmoo2::ui
 
 namespace openmoo2::app {
 
@@ -93,8 +94,9 @@ private:
 [[nodiscard]] bool pointer_has_moved(const render::Presentation& before, const render::Presentation& now,
                                      bool other_window, bool wide) noexcept;
 
-// Top-left corner of a picture in the middle of a stage.
-[[nodiscard]] render::Point picture_origin(render::Size stage, render::Size picture) noexcept;
+// Top-left corner of a picture in the middle of a stage, or of what the panels of mods leave of it: they have the first
+// `strip` columns (ui::ModPanels).
+[[nodiscard]] render::Point picture_origin(render::Size stage, render::Size picture, std::int32_t strip = 0) noexcept;
 
 // Puts together the picture of a widescreen window.
 class WideStage {
@@ -108,10 +110,11 @@ public:
         std::int32_t hot = 0;     // the point that clicks (ui::Screen::pointer_hot)
     };
     // `fade_level` 0..10 as ScreenStack::fade_level(); `backdrop` null = black around the screen; `framed`: the screen
-    // is a painted scene and stands in a frame (ui::Screen::framed).
+    // is a painted scene and stands in a frame (ui::Screen::framed). `panels`: beside the screen, null = none.
     [[nodiscard]] const render::Rgba32Image& compose(const ui::Surface& surface, render::Size stage,
                                                      ui::Backdrop* backdrop, std::int32_t fade_level,
-                                                     const std::optional<Pointer>& pointer, bool framed = false);
+                                                     const std::optional<Pointer>& pointer, bool framed = false,
+                                                     ui::ModPanels* panels = nullptr);
 
 private:
     render::Framebuffer8 canvas_;
