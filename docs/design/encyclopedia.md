@@ -33,7 +33,7 @@ on those of their buildings and ship parts). Facts only: each rests on the code 
 - **No numbers of the rules** (a test): mods and switches change them, and the facts above show those of the running game. A sentence that rests on a value of the rule tables is marked and left out as soon as the
   game has changed numbers; one that a rule option makes untrue names it and is left out while it is on. Who changes a rule looks for the sentences about it.
 - `{n}` in a sentence becomes the title of technology n's page in the player's own data (the list of names often writes it otherwise, #2678), and `{mN}` the name of weapon modification N (#2677), so no name of the game's tables is in the repository. A sentence that names a technology hidden by `encyclopedia_hides` is left out;
-  the book is made anew when that choice changes, also while the window is open. Where a sentence says "the text above" it corrects the data's text.
+  the book is made anew when that choice changes, also while the window is open. As on the rule pages, `{?a...}` and `{?t...}` keep a phrase or sentence about androids or torpedoes hidden until at least one of that kind is visible (#2930). Each sentence has at most one such part, ending at its last closing brace. Where a sentence says "the text above" it corrects the data's text.
 
 **Links in the text (#2816):** another page is named in the running text, and its name is a green word that opens it. Who writes a sentence of ours has two ways:
 - **Plain name:** the title of a technology, a building, a ship part or a race becomes a link by itself wherever it stands as whole words with the same letters, of pages with the same title the one of the same area, else the technology. That holds for the texts of the data, for `{n}` in

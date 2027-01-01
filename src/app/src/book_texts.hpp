@@ -21,6 +21,8 @@ struct OwnSentence {
     std::string_view untrue_with;  // the rule option that makes it untrue while it is on; empty = none
     bool of_tables =
         false;  // it rests on a value of the rule tables: not said with changed numbers or tables of the player's own
+    // The visible part, before the names of technologies and modifications are filled in.
+    [[nodiscard]] std::string words(Language language, bool androids, bool torpedoes) const;
 };
 
 // All of them, and those of one technology in the order of its page (at most four).
@@ -33,6 +35,8 @@ struct OwnTextGame {
     bool changed_numbers = false;
     std::function<std::string(int app)> name{};             // of a technology, in the codes of the fonts
     std::function<std::string(int number)> modification{};  // of the weapons, from 1, the same
+    bool androids = false;
+    bool torpedoes = false;
 };
 // The sentences of a technology that are true in this game, one after the other, in the codes of the fonts; empty when
 // there is nothing to add. One that names a technology without a name is left out.
