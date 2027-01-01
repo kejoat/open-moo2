@@ -15,6 +15,8 @@ namespace openmoo2 {
 
 // The longest text of the answers at Continue that the settings file takes (also in versions before #2305).
 inline constexpr std::size_t kMostDeclinedText = 30000;
+// The same of the mods that may give orders (about 135 of them); a longer text counts as none.
+inline constexpr std::size_t kMostModOrders = 10'000;
 
 // The five switches of a battle's options panel. The original keeps them with the player's settings: each battle starts
 // with what the one before left, a load does not change them (docs/re/tactical-combat-screen.md "Options panel").

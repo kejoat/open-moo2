@@ -214,7 +214,8 @@ ui::Transition press_order_switch(Session& session, std::size_t script, OrderSwi
             .title = ui::fitting_box_title(**fonts, words(quoted_mod_title(*mod, session.language))),
             .text = words(own_turn_question(session)),
             .back = words(de ? "Zurück" : "Back"),
-            .next = words(de ? "Weiter" : "Next")},
+            .next = words(de ? "Weiter" : "Next"),
+            .air = 7},
         std::vector<ui::ChoiceOption>{{.text = words(de ? "Nein" : "No")}, {.text = words(de ? "Ja" : "Yes")}},
         std::move(hooks), ui::BoxPlace::screen));
 }

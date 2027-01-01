@@ -152,6 +152,9 @@ public:
 
     // ---- the turn step (docs/re/economy.md "Applying the turn") ----
     void apply_colony_changes(int c, bool production = true, bool spy_added = false);
+    // The first item of the building list is finished now, whatever is still missing, by the same step as in a turn.
+    // For a look ahead on a copy (outlook.hpp). False: nothing stands there that is ever finished.
+    bool finish_first_item(int c);
     // Every colony with an owner and +6 clear, lowest slot first.
     void apply_all_colony_changes(bool spy_added = false);
     // With the routine on (the turn loop), a finished spy joins the empire's pool; without it, `spy_added` decides (the
