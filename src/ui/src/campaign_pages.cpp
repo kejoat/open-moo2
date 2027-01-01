@@ -589,7 +589,14 @@ void CampaignCardScreen::draw(Surface& surface) {
     draw_star_sky(sky, all_->stars, {0, 0, surface.width(), surface.height()});
     NativePainter painter(surface, art_->palette, art_->fonts.get());
     const std::int32_t most = (surface.width() - 2 * kAround - kMetalPanelSize.w) / kMetalPieceWidth;
-    arrange(painter, std::min(most, kMostPieces), kCardHead + kWayRows);
+    // As wide as its columns need: with a few of them a name and its numbers must not stand too far apart.
+    constexpr std::int32_t kWithoutColumns = 4, kFewest = 5;
+    constexpr std::size_t kLongWay = 12;
+    const std::int32_t wanted =
+        page_.way.size() > kLongWay
+            ? kMostPieces
+            : std::clamp(kWithoutColumns + static_cast<std::int32_t>(page_.columns.size()), kFewest, kMostPieces);
+    arrange(painter, std::min(most, wanted), kCardHead + kWayRows);
     draw_box(painter, surface, page_.title);
     draw_head(painter);
 }
