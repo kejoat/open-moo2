@@ -265,10 +265,13 @@ act.set_flag('seen', true))"));
 
 TEST_CASE("mod script: the orders do what they say, and the journal has them", "[mods][script]") {
     Played p(on_end(R"(
-act.give_money(1, 50) act.give_money(2, -30) act.give_technology(2, 40)
+act.give_money(1, 50) act.give_money(2, -30) act.give_technology(2, 44)
 act.change_relation(1, 2, 20) act.set_flag('seen', true) act.add('count', 2000) act.tell(1, 'hello'))"));
     p.set_money(0, 100);
     p.set_money(1, 100);
+    Played before(on_end("act.set_flag('seen', game.has_technology(2, 44))"));
+    (void)before.turn();
+    REQUIRE(before.value("seen") == 0);
     const std::uint32_t seed = p.game.rng.seed();
     const mods::ScriptsStep step = p.turn();
     CHECK_FALSE(p.stopped());
@@ -280,7 +283,7 @@ act.change_relation(1, 2, 20) act.set_flag('seen', true) act.add('count', 2000) 
     CHECK(step.journal.size() == 4);
     CHECK(step.news == std::vector<mods::ScriptNews>{{.script = 0, .empire = 0, .text = "hello"}});
     CHECK(p.game.rng.seed() == seed);  // none draws from the random numbers of the game
-    Played q(on_end("act.set_flag('seen', game.has_technology(2, 40))"));
+    Played q(on_end("act.set_flag('seen', game.has_technology(2, 44))"));
     q.game = p.game;
     (void)q.turn();
     CHECK(q.value("seen") == 1);
