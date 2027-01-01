@@ -119,6 +119,8 @@ std::int64_t count_technologies(const TurnState& game, int empire) {
     return n;
 }
 
+}  // namespace
+
 // A monster or the guardian is in orbit of the star.
 bool guarded(const TurnState& game, int star) {
     const EmpireLayout& lay = layout_of(game.players);
@@ -131,6 +133,8 @@ bool guarded(const TurnState& game, int star) {
     }
     return false;
 }
+
+namespace {
 
 // Ships in orbit of the condition's star, of the whole map, or between two stars.
 std::int64_t count_ships(const TurnState& game, const MissionCondition& c) {

@@ -15,4 +15,11 @@ namespace openmoo2::sim {
 // Why such an order would be refused, as far as looking tells; both functions ask it. Changes nothing.
 [[nodiscard]] std::string game_order_fault(const TurnState& game, const CampaignOrder& order);
 
+// Whether a monster or the guardian is at the star (mission.cpp).
+[[nodiscard]] bool guarded(const TurnState& game, int star);
+
+// The orders only scripts of mods give (script_orders.cpp): the same two questions for them.
+[[nodiscard]] std::string script_order_fault(const TurnState& game, const CampaignOrder& order);
+[[nodiscard]] std::string apply_script_order(TurnState& game, const TurnRules& rules, const CampaignOrder& order);
+
 }  // namespace openmoo2::sim
