@@ -390,6 +390,98 @@ TEST_CASE("network join: a new game from the menu to the first turns of both (#2
     fs::remove_all(folder);
 }
 
+// The boxes about the address and about other homes, at both computers and in both languages: each has room on one
+// page.
+TEST_CASE("network join: who may join, and a game in another home (#2595, needs MOO2_LBX_DIR)", "[app][net][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-net-join-homes");
+    for (const Language language : {Language::english, Language::german}) {
+        const std::string end = language == Language::german ? "de" : "en";
+        CAPTURE(end);
+        fs::remove_all(folder);
+        Millis now = 0;
+        const auto line = std::make_shared<bad_line::Connector>(now, bad_line::Weather{}, 5);
+        Computer host(data, language, folder / "host", now, line, [] {});
+        // Three cards and a network between homes: as many answers as the box ever has.
+        host.session.new_net_game = [&host, &now, line] {
+            auto game = std::make_shared<app::HostedGame>(host.session, line, [&now] { return now; }, counted);
+            game->find_addresses(
+                {.addresses =
+                     [](net::Reach most) {
+                         return net::own_addresses({{.address = 0xC0A8B214, .gateway = true},
+                                                    {.address = 0xC0A8BD01},
+                                                    {.address = 0xAC1FFFFE},
+                                                    {.address = 0x647FFFFE}},
+                                                   most);
+                     },
+                 .open_at = [](std::uint32_t address, net::Reach /*most*/) -> Expected<std::string, std::string> {
+                     return net::text_of_ipv4(address) + ":47624";
+                 }});
+            return game;
+        };
+        const auto box = [](Computer& one) {
+            const auto* const shown = dynamic_cast<const ui::ChoiceBoxScreen*>(one.stack->top());
+            REQUIRE(shown != nullptr);
+            CHECK(shown->pages().size() == 1);
+            return shown;
+        };
+        const auto answer = [&box](Computer& one, std::size_t option) {
+            for (int n = 0; n < 60; ++n) {  // an answer that comes at once counts for nothing
+                one.stack->tick();
+            }
+            const auto place = box(one)->option_rect(option);
+            REQUIRE(place.has_value());
+            one.click(*place);
+        };
+        const auto rounds = [&now](Computer& one, int count) {
+            for (int n = 0; n < count; ++n) {
+                now += 16;
+                one.round();
+            }
+        };
+        host.chooses_network(ui::MultiplayerButton::start);
+        host.reads_hint("hint-homes-" + end);
+        host.click(render::Point{480, 403});
+        rounds(host, 60);
+        host.enter();
+        host.clicks_race(4);
+        host.enter();
+        host.clicks_banner(2);
+        REQUIRE(host.shown() == "net-room");
+        rounds(host, 3);
+        host.press(Action::who);
+        CHECK(box(host)->options().size() == 3);
+        host.keep("who-home-" + end);
+        answer(host, 2);
+        (void)box(host);
+        host.keep("who-question-" + end);
+        answer(host, 0);
+        rounds(host, 3);
+        REQUIRE(host.shown() == "net-room");
+        host.keep("who-room-others-" + end);
+        host.press(Action::who);
+        CHECK(box(host)->options().size() == 4);
+        host.keep("who-others-" + end);
+
+        Computer guest(data, language, folder / "guest", now, line, [] {});
+        guest.session.join_reach = net::Reach::others;
+        guest.chooses_network(ui::MultiplayerButton::join);
+        guest.reads_hint("hint-homes-guest-" + end);
+        auto* const page = dynamic_cast<ui::NetJoinScreen*>(guest.stack->top());
+        REQUIRE(page != nullptr);
+        page->type("203.0.113.7");
+        page->type_code("ABCDEFGH");
+        guest.click(ui::NetJoinScreen::join_rect());
+        (void)box(guest);
+        CHECK_FALSE(guest.session.net_game);
+        guest.keep("join-other-home-" + end);
+    }
+    fs::remove_all(folder);
+}
+
 // Where there is no way to other computers, as on macOS, a player gets the notice: no page, no hint, no room, no line.
 TEST_CASE("network join: NETWORK says that it is no part of this version yet (#2595, needs MOO2_LBX_DIR)",
           "[app][net][data]") {
