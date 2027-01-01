@@ -741,6 +741,25 @@ private:
         return {};
     }
 
+    // Keeps one more free place in the table of the colonies for the empire. A turn keeps them only for the colony
+    // ships that are where they can settle: none without ships, and a present must not take the place of a settler. The
+    // next turn hands all of them out anew. False = the empire has none, and every place is taken or kept for others.
+    bool keep_place(int who) {
+        constexpr int kNobody = -1;
+        bool kept = false;
+        int spare = -1;
+        for (int c = 0; c < g_.colonies.count(); ++c) {
+            const int reserved = g_.colonies.i8(c, kColonyReserved);
+            const bool empty = c >= g_.num_colonies || g_.colonies.i16(c, kColonyPlanet) < 0;
+            kept = kept || reserved == who;
+            spare = spare < 0 && empty && reserved == kNobody ? c : spare;
+        }
+        if (spare >= 0) {
+            g_.colonies.w8(spare, kColonyReserved, who);
+        }
+        return kept || spare >= 0;
+    }
+
     std::string create_colony(const CampaignOrder& o) {
         if (std::string why = empire_and_star(o); !why.empty()) {
             return why;
@@ -755,10 +774,6 @@ private:
             const int c = g_.planets.i16(planet, kPlanetColony);
             return c < 0 || (g_.colonies.i8(c, kColonyOwner) == o.who && g_.colonies.u8(c, kColonyOutpost) != 0);
         };
-        bool slot = false;
-        for (int c = 0; c < g_.colonies.count(); ++c) {
-            slot = slot || g_.colonies.i8(c, kColonyReserved) == o.who;
-        }
         int planet = o.orbit >= 0 ? planet_at(o.star, o.orbit) : -1;
         int room = -1;
         std::string error = run_ai_routine(g_, r_, [&](Ai& ai) {
@@ -781,8 +796,8 @@ private:
         if (!free(planet)) {
             return std::format("star {} has no free planet for a colony (orbit {})", o.star, o.orbit);
         }
-        if (!slot) {
-            return std::format("no colony slot is reserved for empire {}", o.who);
+        if (g_.planets.i16(planet, kPlanetColony) < 0 && !keep_place(o.who)) {
+            return std::format("the game has no room for one more colony of empire {}", o.who);
         }
         const int people = static_cast<int>(std::min<std::int64_t>(o.amount, std::clamp(room, 1, econ::kPopPlaces)));
         const bool human = is_human(g_, o.who);
