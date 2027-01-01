@@ -339,9 +339,9 @@ private:
         }
         hooks.tactical_play = [this](sim::TurnState& ts, sim::TacticalSetup& setup) { return play(ts, setup); };
         hooks.tactical_report = [this](sim::EconomyState& st, const sim::CombatState& combat, int star, int result,
-                                       int unseen) {
+                                       int unseen, bool fought) {
             if (report_due()) {
-                log_tactical_battle(session_, st, combat, star, result, unseen, report_again_);
+                log_tactical_battle(session_, st, combat, star, result, unseen, report_again_, fought);
             }
         };
         hooks.fallback_report = [this](sim::EconomyState& st, const sim::CombatSummary& summary) {

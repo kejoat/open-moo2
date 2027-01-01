@@ -20,8 +20,9 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
 
 // The same report without a window, once the turn has settled the losses of a battle played on screen.
 // `unseen`: ships of the attacker that were lost before the defender saw the battle; the defender is not told of them.
+// `fought` false: there was no battle behind the mines, so only the owner of those ships gets a line.
 void log_tactical_battle(Session& session, sim::EconomyState& tables, const sim::CombatState& combat, int star,
-                         int result, int unseen = 0, bool once = false);
+                         int result, int unseen = 0, bool once = false, bool fought = true);
 // A calculated battle without a report window here, including one that could not be finished by hand.
 void log_computed_battle(Session& session, sim::EconomyState& tables, const sim::CombatSummary& summary,
                          bool once = false);
