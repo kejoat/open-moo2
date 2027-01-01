@@ -390,7 +390,7 @@ TEST_CASE("network join: a new game from the menu to the first turns of both (#2
     fs::remove_all(folder);
 }
 
-// Without the hidden start option a player gets today's notice: no page, no hint, no room, no line (#2595).
+// Where there is no way to other computers, as on macOS, a player gets the notice: no page, no hint, no room, no line.
 TEST_CASE("network join: NETWORK says that it is no part of this version yet (#2595, needs MOO2_LBX_DIR)",
           "[app][net][data]") {
     const std::string data = content::environment_variable("MOO2_LBX_DIR");

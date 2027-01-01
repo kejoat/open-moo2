@@ -195,7 +195,7 @@ TEST_CASE("older files: line ends, a byte order mark and files made by hand", "[
     const std::string by_hand = put_in_order("# mine\n\nmusic_volume = 7\nmode = classic");
     CHECK(has(by_hand, "\n\n# mine\n\n[graphics]\n"));
     CHECK(has(by_hand, "\nmusic_volume = 7\n"));
-    CHECK(by_hand.ends_with("tutorial_offered = false\n"));
+    CHECK(by_hand.ends_with("network_hint_read = false\n"));
     // Two signs were the player's until now; from now on they are the program's.
     CHECK(has(put_in_order("## mine\nmusic_volume = 7\n"), "\n# ## mine\nmusic_volume = 7\n"));
 
