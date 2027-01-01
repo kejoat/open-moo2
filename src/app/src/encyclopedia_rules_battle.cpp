@@ -75,10 +75,13 @@ void hitting(RuleWriter& w) {
         .say("{53}: of 100 shots that would hit, about 30 miss all the same.",
              "{53}: Von 100 Schüssen, die treffen würden, gehen etwa 30 trotzdem daneben.")
         .part()
-        .say("{m1}: only half of the distance counts, and the damage is half as large again.",
-             "{m1}: Nur die halbe Entfernung zählt, und der Schaden ist anderthalbmal so groß.")
-        .say("{m2}: 25 points easier to hit, but twice the distance counts and the damage is half.",
-             "{m2}: trifft um 25 Punkte leichter, aber die Entfernung zählt doppelt und der Schaden halb.")
+        .say("{m1}: only half of the distance counts, and the damage in the table is 50 higher.",
+             "{m1}: Nur die halbe Entfernung zählt, und der Schaden in der Tabelle ist um 50 höher.")
+        .say(
+            "{m2}: 25 points easier to hit, but twice the distance counts, and the damage in the table is 50 lower. So "
+            "it does next to nothing far away.",
+            "{m2}: trifft um 25 Punkte leichter, aber die Entfernung zählt doppelt, und der Schaden in der Tabelle ist "
+            "um 50 niedriger. In der Ferne richtet sie also fast nichts aus.")
         .say("{m7}: three shots, each 20 points harder to hit.",
              "{m7}: drei Schüsse, jeder trifft um 20 Punkte "
              "schwerer.");
