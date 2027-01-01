@@ -21,12 +21,11 @@ while a message is at the upper edge above ZOOM. In a picture without the map (a
 Where a pause of the turn shows nothing the picture with the line stays, and the waiting pointer comes again.
 
 - **Nothing can be clicked meanwhile**, neither GAME nor anything else: the screens get no input until the turn is over or asks something. So no place keeps the hand.
-- **The pointer:** where the game draws the original's pointer it becomes the original's clock ([`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The clock"), one step further
-  each time the sign comes (more than once in a turn with questions or battles). Its picture is laid before the turn's thread goes on (`Session::before_turn_runs`), because afterwards no screen may be asked. The system's pointer becomes the
+- **The pointer:** the original's becomes the original's clock ([`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The clock"), one step further
+  each time the sign comes (more than once in a turn with questions or battles). The system's pointer becomes the
   system's own waiting pointer (`Window::show_wait_pointer`), in the system's size, and is back with the next round of the main loop. The pointers of a race and the player's own pictures
-  ([`mouse-pointers.md`](mouse-pointers.md)) show the waiting picture of their set, which goes on moving: the window plays its film by itself, so the system's pointer must not lie over it. Over a scene in the player's own picture the
-  game's own pointer stays the hand, and so it does where the pointer set of a screen has no clock (palette 2) and after a
-  battle that stood at another size than the map (a size of the picture chosen by the player).
+  ([`mouse-pointers.md`](mouse-pointers.md)) show the waiting picture of their set, which goes on moving: the window plays its film by itself, so the system's pointer must not lie over it. The original's stays
+  the hand where the pointer set of a screen has no clock (palette 2).
 - The screen thread waits for the turn as before, only in steps: every 50 ms `Session::while_turn_runs` (set by `run()`) lets the system hear of the
   program, so it is never called hanging. The calculation, its random numbers and its result know nothing of it.
 - **No screen is asked meanwhile**, for the turn may be writing what it reads: the line is laid over a copy of the finished picture.

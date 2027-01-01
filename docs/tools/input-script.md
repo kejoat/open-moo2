@@ -16,8 +16,8 @@ openmoo2 --headless --mute --skip-intro --load SAVE1.GAM --data DIR \
 - `--snap-pointer` (with `--snap` / `--snap-at`, #107): the pictures also show the original's mouse pointer, drawn at
   the last mouse position (scripted `click` / `move`, or a real mouse) with the cursor image the screen picks, exactly
   as the Classic pointer is drawn on the presented frame. Without it the pictures stay pointer-free, since the original
-  keeps the pointer out of the screen picture. With `--pointer own_race` and the other sets of the Remake (#2426) they
-  show the picture of the set, and so does `--window-shot`, there in its real size. It needs the screen to have pointer images (a screen with the player's
+  keeps the pointer out of the screen picture. In the Remake they show the pointer that `--pointer` names, in the
+  size it has there (#2818), and so does `--window-shot`; without `--pointer` that is the system's own arrow, which is never in them (#2855). It needs the screen to have pointer images (a screen with the player's
   palette data; the data-free test picture has none) and no pointer is drawn before the first mouse event. It works in
   Modern too (the picture is the 640x480 screen either way).
 - `--canvas-width N` (#164, Modern only; even, 640 or more): the picture is N columns wide, as in a widescreen window

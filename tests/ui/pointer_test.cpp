@@ -5,6 +5,7 @@
 #include "openmoo2/ui/pointer.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <memory>
@@ -21,6 +22,7 @@
 #include "openmoo2/ui/news_screen.hpp"
 #include "openmoo2/ui/plain_arrow.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
+#include "openmoo2/ui/pointer_set.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/research_advisor.hpp"
 #include "openmoo2/ui/science_screen.hpp"
@@ -236,35 +238,67 @@ TEST_CASE("pointer: every screen shows the steel blue one in its own colours (#1
     CHECK(apart(**map, *(*advisor)->pointer_images, surface.palette()) <= 30);
 }
 
+namespace {
+
+// The original's picture as the window shows it, `side` pixels wide, and the pixel of it that clicks.
+struct InWindow {
+    render::Rgba32Image picture{};
+    render::Point hot{};
+    [[nodiscard]] std::array<int, 4> at(render::Point p) const {
+        const std::size_t i = static_cast<std::size_t>(p.y) * picture.pitch() + static_cast<std::size_t>(p.x) * 4;
+        return {picture.bytes[i], picture.bytes[i + 1], picture.bytes[i + 2], picture.bytes[i + 3]};
+    }
+};
+InWindow in_window(const formats::PaletteEntry& images, const formats::Palette& palette, int number, std::int32_t hot,
+                   std::int32_t side) {
+    const auto film = ui::original_pointer_film(images, palette, number, hot);
+    REQUIRE(film);
+    return {render::pointer_in_size(film->pictures.front(), side),
+            render::pointer_hot_in_size(film->hot, static_cast<std::int32_t>(formats::kCursorSize), side)};
+}
+
+}  // namespace
+
 TEST_CASE("pointer size: the dot that clicks stays at every size (#2425)", "[ui][pointer]") {
     // One dot at the corner and one in the middle, as the two points that click.
     formats::PaletteEntry images{};
     images.cursors[0][0] = 7;
     images.cursors[0][12 * formats::kCursorSize + 12] = 9;
-    const render::Point at{100, 100};
-    for (const int percent : {50, 75, 100, 125, 150, 200, 300, 400}) {
-        INFO(percent);
-        render::Framebuffer8 corner({320, 320}, 0);
-        REQUIRE(ui::draw_pointer(corner, images, 1, at, percent, 0));
-        CHECK(corner.at(at) == 7);
-        CHECK(corner.at({99, 99}) == 0);
-        render::Framebuffer8 middle({320, 320}, 0);
-        REQUIRE(ui::draw_pointer(middle, images, 1, at, percent, ui::kBattlePointerHot));
-        CHECK(middle.at({112, 112}) == 9);
+    formats::Palette palette{};
+    palette.colors[7] = {250, 10, 10};
+    palette.colors[9] = {10, 250, 10};
+    for (const std::int32_t side : {12, 16, 24, 32, 48, 64, 96, 128, 256}) {
+        INFO(side);
+        const InWindow corner = in_window(images, palette, 1, 0, side);
+        CHECK(corner.at({0, 0})[0] > corner.at({0, 0})[1]);
+        CHECK(corner.at({0, 0})[3] > 0);
+        CHECK(corner.hot.x < std::max(side / 24, 1));
+        CHECK(corner.hot.y < std::max(side / 24, 1));
+        const InWindow middle = in_window(images, palette, 1, ui::kBattlePointerHot, side);
+        CHECK(middle.at(middle.hot)[1] > middle.at(middle.hot)[0]);
+        CHECK(middle.at(middle.hot)[3] > 0);
     }
-    // 100 is the picture as ever, twice the size has every dot four times.
+}
+
+TEST_CASE("pointer size: a question drawn into the picture is larger in whole pixels (#2425)", "[ui][pointer]") {
     const formats::PaletteEntry all = synthetic_images();
     render::Framebuffer8 plain({96, 96}, 3), same({96, 96}, 3), twice({96, 96}, 3);
     REQUIRE(ui::draw_pointer(plain, all, 1, {5, 6}));
-    REQUIRE(ui::draw_pointer(same, all, 1, {5, 6}, 100, ui::kBattlePointerHot));
+    REQUIRE(ui::draw_pointer(same, all, 1, {5, 6}, 100));
     CHECK(std::ranges::equal(plain.pixels(), same.pixels()));
-    REQUIRE(ui::draw_pointer(twice, all, 1, {5, 6}, 200, 0));
+    REQUIRE(ui::draw_pointer(twice, all, 1, {5, 6}, 200));
     for (std::int32_t y = 0; y < 48; ++y) {
         for (std::int32_t x = 0; x < 48; ++x) {
             CHECK(twice.at({5 + x, 6 + y}) == plain.at({5 + x / 2, 6 + y / 2}));
         }
     }
-    CHECK_FALSE(ui::draw_pointer(twice, all, 0, {0, 0}, 200, 0));
+    for (const int percent : {134, 200, 400}) {  // the corner is where it was
+        render::Framebuffer8 corner({128, 128}, 3);
+        REQUIRE(ui::draw_pointer(corner, all, 1, {10, 10}, percent));
+        CHECK(corner.at({10, 10}) == 11);
+        CHECK(corner.at({9, 9}) == 3);
+    }
+    CHECK_FALSE(ui::draw_pointer(twice, all, 0, {0, 0}, 200));
 }
 
 TEST_CASE("pointer size: a question drawn into the picture stays readable (#2818)", "[ui][pointer]") {
@@ -302,7 +336,7 @@ TEST_CASE("pointer size: on every screen but the battle the corner clicks (#2425
     CHECK(stack.pointer_hot(17) == 0);
 }
 
-// A clock made up here: a frame, and on it hands of one dot that lie between the steps of half the size.
+// A clock made up here: a frame, and on it hands of one dot.
 TEST_CASE("pointer size: a small clock keeps its thin hands (#2602)", "[ui][pointer]") {
     constexpr auto kSide = static_cast<std::int32_t>(formats::kCursorSize);
     constexpr std::uint8_t kFace = 2, kFrame = 4, kHand = 9;
@@ -319,32 +353,28 @@ TEST_CASE("pointer size: a small clock keeps its thin hands (#2602)", "[ui][poin
         dot(11, i) = kHand;
         dot(i, 11) = kHand;
     }
-    for (const int percent : {50, 55, 60, 75}) {
-        CAPTURE(percent);
-        render::Framebuffer8 seen({kSide, kSide}, 0);
-        REQUIRE(ui::draw_pointer(seen, images, 7, {0, 0}, percent, 0, true));
-        // One whole row and one whole column of the picture hold the hands.
+    formats::Palette palette{};
+    palette.colors[kFace] = {40, 40, 40};
+    palette.colors[kFrame] = {40, 40, 200};
+    palette.colors[kHand] = {240, 40, 40};
+    for (const std::int32_t side : {12, 13, 14, 16, 18}) {
+        CAPTURE(side);
+        const InWindow seen = in_window(images, palette, 7, 0, side);
+        // The hands can be seen along a whole row and a whole column: clearly redder than the face.
+        const auto red = [&](std::int32_t x, std::int32_t y) { return seen.at({x, y})[0] >= 80 ? 1 : 0; };
         std::int32_t rows = 0;
         std::int32_t columns = 0;
-        std::int32_t frame = 0;
-        for (std::int32_t i = 0; i < kSide; ++i) {
+        for (std::int32_t i = 0; i < side; ++i) {
             std::int32_t across = 0;
             std::int32_t down = 0;
-            for (std::int32_t k = 0; k < kSide; ++k) {
-                across += seen.at({k, i}) == kHand ? 1 : 0;
-                down += seen.at({i, k}) == kHand ? 1 : 0;
-                frame += seen.at({k, i}) == kFrame ? 1 : 0;
+            for (std::int32_t k = 0; k < side; ++k) {
+                across += red(k, i);
+                down += red(i, k);
             }
             rows += across >= 3 ? 1 : 0;
             columns += down >= 3 ? 1 : 0;
         }
-        CHECK(rows == 1);
-        CHECK(columns == 1);
-        CHECK(frame > 0);
+        CHECK(rows >= 1);
+        CHECK(columns >= 1);
     }
-    // From 100 on the clock stays as it was.
-    render::Framebuffer8 plain({kSide, kSide}, 0), asked({kSide, kSide}, 0);
-    REQUIRE(ui::draw_pointer(plain, images, 7, {0, 0}));
-    REQUIRE(ui::draw_pointer(asked, images, 7, {0, 0}, 100, 0, true));
-    CHECK(std::ranges::equal(plain.pixels(), asked.pixels()));
 }

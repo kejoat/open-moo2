@@ -8,40 +8,9 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
-#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
-#include "sharp_layer.hpp"
 
 namespace openmoo2::app {
-namespace {
-
-// The pointer pictures are indexed; their pixels are found by drawing them on an empty (index 0) patch.
-void draw_pointer_rgba(render::Rgba32Image& picture, const WideStage::Pointer& pointer,
-                       const formats::Palette& palette) {
-    constexpr auto kSide = static_cast<std::int32_t>(formats::kCursorSize);
-    render::Framebuffer8 patch({kSide, kSide}, 0);
-    ui::draw_pointer(patch, *pointer.images, pointer.number, {0, 0});
-    for (std::int32_t y = 0; y < kSide; ++y) {
-        for (std::int32_t x = 0; x < kSide; ++x) {
-            const std::uint8_t index = patch.at({x, y});
-            for (std::int32_t n = 0; index != 0 && n < pointer.factor * pointer.factor; ++n) {
-                const render::Point to{pointer.at.x + x * pointer.factor + n % pointer.factor,
-                                       pointer.at.y + y * pointer.factor + n / pointer.factor};
-                if (to.x < 0 || to.y < 0 || to.x >= picture.size.w || to.y >= picture.size.h) {
-                    continue;
-                }
-                const std::size_t at =
-                    static_cast<std::size_t>(to.y) * picture.pitch() + static_cast<std::size_t>(to.x) * 4;
-                picture.bytes[at] = palette.colors[index].r;
-                picture.bytes[at + 1] = palette.colors[index].g;
-                picture.bytes[at + 2] = palette.colors[index].b;
-            }
-        }
-    }
-}
-
-}  // namespace
-
 // Whether this run draws a widescreen stage: never in Classic, and in scripted runs only with a given width.
 bool uses_wide_stage(const Options& options, Widescreen setting) noexcept {
     if (options.presentation == Presentation::classic) {
@@ -192,10 +161,9 @@ render::Point picture_origin(render::Size stage, render::Size picture) noexcept 
     return {(stage.w - picture.w) / 2, (stage.h - picture.h) / 2};
 }
 
-// Builds the stage: the picture, what is around it, and the pointer on top.
+// Builds the stage: the picture and what is around it.
 const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render::Size stage, ui::Backdrop* backdrop,
-                                              std::int32_t fade_level, const std::optional<Pointer>& pointer,
-                                              bool framed) {
+                                              std::int32_t fade_level, bool framed) {
     const render::Point at = picture_origin(stage, surface.pixels().size());
     const render::Rect hole{at.x, at.y, surface.width(), surface.height()};
     const formats::Palette palette = surface.rgb_palette(fade_level);
@@ -211,13 +179,6 @@ const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render
             render::draw_surround(picture_, around, hole, fade_level);
         } else {
             render::draw_surround(picture_, picture_, hole, 0);  // black
-        }
-    }
-    if (pointer && pointer->images != nullptr) {
-        if (pointer->percent == 100) {
-            draw_pointer_rgba(picture_, *pointer, palette);
-        } else {
-            lay_pointer(picture_, *pointer, palette, 0, 0, 1);
         }
     }
     return picture_;
