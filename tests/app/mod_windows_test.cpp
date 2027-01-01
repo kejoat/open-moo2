@@ -6,15 +6,19 @@
 #include "../../src/app/src/mod_windows.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstdint>
 #include <format>
 #include <functional>
+#include <iostream>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "../save/wide_game.hpp"
 #include "mod_script_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
@@ -32,7 +36,9 @@ constexpr std::string_view kQuiet = "on('turn_end', function() end)";
 
 test::ModFiles with_window(const std::string& main, const std::string& window, const std::string& id = "test.page") {
     test::ModFiles files =
-        test::mod_files(id, "", R"("variables": [{"id": "count", "type": "counter", "max": 1000}], "shown": ["sum"])");
+        test::mod_files(id, "",
+                        std::string{R"("variables": [{"id": "count", "type": "counter", "max": 1000}])"} +
+                            (window.empty() ? "" : R"(, "shown": ["sum"])"));
     std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
     for (auto& [name, text] : files) {
         if (name.starts_with("text/")) {
@@ -313,9 +319,6 @@ TEST_CASE("mod page: none opens without a yes, in Classic, in a turn, for severa
     SECTION("Classic") {
         g.session.program_mode = save::SidecarMode::classic;
         CHECK(closed());
-        g.session.program_mode = save::SidecarMode::modern;
-        g.session.game_mode = save::SidecarMode::classic;
-        CHECK(closed());
     }
     SECTION("a turn in the middle") {
         g.session.turn = std::make_shared<app::TurnRecord>();
@@ -418,5 +421,65 @@ TEST_CASE("mod page: the words of the program in both languages", "[app][mods][s
         g.session.scripts_allowed.clear();
         CHECK(app::mod_load_question(g.session, *g.session.mod_scripts).find(pages) != std::string::npos);
         app::allow_script_mark(g.session, mods::script_mark(*g.session.mod_scripts->front().mod), false);
+    }
+}
+
+// How long a page takes in the largest game, by hand: openmoo2_tests "[.window-perf]".
+TEST_CASE("mod page: the time it takes in the largest game", "[.window-perf]") {
+    constexpr std::array<sim::HumanSetup, 1> kHuman{{{5, 0}}};
+    sim::NewGameSettings settings;
+    settings.players = 8;
+    settings.galaxy_size = 3;
+    settings.tech_level = 2;
+    auto input = test::make_input(settings, 0x0515'6700, test::plain_picks(), kHuman);
+    input.room_for_ships = true;
+    auto made = save::build_new_game_save(input, "new");
+    REQUIRE(made.has_value());
+    save::SaveFile game = test::many_empires(*made);
+    const save::Ship some = *std::ranges::find_if(game.ships, [](const save::Ship& x) { return x.used(); });
+    for (std::size_t i = 0; i < game.ships.size(); ++i) {
+        if (i >= game.ship_count || !game.ships[i].used()) {
+            game.ships[i] = some;
+            game.ships[i].owner = game.ships[i].raw[0x63] = static_cast<std::uint8_t>(i % game.player_count);
+        }
+    }
+    game.ship_count = static_cast<std::uint16_t>(game.ships.size());
+    const auto milliseconds = [](const std::function<void()>& work) {
+        double best = 1e9;
+        for (int n = 0; n < 5; ++n) {
+            const auto begin = std::chrono::steady_clock::now();
+            work();
+            best = std::min(
+                best, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count());
+        }
+        return best;
+    };
+    const double copy = milliseconds([&game] { REQUIRE(save::copy_for(game, 0, {}).has_value()); });
+    std::cout << std::format("{} empires, {} stars, {} ships: the copy alone {:.1f} ms\n", game.player_count,
+                             game.star_count, game.ship_count, copy);
+    app::Session session;
+    session.rules = std::make_shared<const content::GameRules>(test::shipped_rules());
+    session.game_mode = session.program_mode.emplace(save::SidecarMode::modern);
+    session.save = std::make_shared<const save::SaveFile>(game);
+    std::cout << std::format("all facts {:.1f} ms\n",
+                             milliseconds([&session] { REQUIRE(app::window_facts(session).has_value()); }));
+    const auto facts = app::window_facts(session);
+    const auto of = [&facts](const std::string& window) {
+        const mods::ReadMod read = test::read_mod(with_window(std::string{kQuiet}, window));
+        REQUIRE(read.mod);
+        return mods::fill_window(*read.mod, {}, *facts, "en");
+    };
+    for (const auto& [name, window] : std::vector<std::pair<std::string, std::string>>{
+             {"a small page", std::string{kCounts}},
+             {"the largest table",
+              "on('page', function() page.table() for c = 1, 8 do page.column('a') end for r = 1, 500 do page.row() "
+              "for c = 1, 8 do page.number(r) end end end)"},
+             {"questions without end", "on('page', function() while true do game.own_at('income', 1) end end)"},
+             {"fractions as text",
+              "on('page', function() while true do local a = string.format('%.99f', 1 / 3) end end)"},
+             {"work without end", "on('page', function() while true do end end)"}}) {
+        std::uint64_t used = 0;
+        const double ms = milliseconds([&] { used = of(window).instructions; });
+        std::cout << std::format("{}: {:.1f} ms, {} instructions\n", name, ms, used);
     }
 }

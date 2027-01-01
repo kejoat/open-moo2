@@ -9,10 +9,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "lost_press.hpp"
 #include "openmoo2/ui/game_scripts_screen.hpp"
 
 using namespace openmoo2;
@@ -248,4 +250,29 @@ TEST_CASE("scripts of a game: the list by keyboard and mouse", "[ui][mods][windo
         CHECK(r.x + r.w < panel.x + panel.w - 8);
         CHECK((b == 0 || r.x >= game_scripts_button_rect(static_cast<GameScriptsButton>(b - 1)).x + r.w + 4));
     }
+}
+
+TEST_CASE("lost press: page of a mod and the scripts of a game (#1507)", "[ui][mods][window][lost-press]") {
+    int acts = 0;
+    const auto act = [&acts](std::size_t /*script*/) {
+        ++acts;
+        return Transition::stay();
+    };
+    lost_press::check<ui::ModPageScreen>(
+        [&] {
+            return std::make_unique<ModPageScreen>(nullptr, ModPage{.whose = "Mod \"A\""}, Language::english,
+                                                   [&act] { return act(0); });
+        },
+        {.acts = [&acts] { return acts; }});
+    lost_press::check<ui::GameScriptsScreen>(
+        [&] {
+            return std::make_unique<GameScriptsScreen>(
+                nullptr, Language::english,
+                GameScriptsScreen::Actions{
+                    .rows = [] { return std::vector<GameScriptRow>{{.title = "A", .page = true, .runs = true}}; },
+                    .open = act,
+                    .end = act,
+                    .mods = [&act] { return act(0); }});
+        },
+        {.acts = [&acts] { return acts; }});
 }

@@ -78,7 +78,7 @@ end)
 )";
 
 test::ModFiles sample(const std::string& id, const std::string& window) {
-    test::ModFiles files = test::mod_files(id, "", R"("shown": ["owed", "loan"])");
+    test::ModFiles files = test::mod_files(id, "", window.empty() ? "" : R"("shown": ["owed", "loan"])");
     std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
     for (auto& [name, text] : files) {
         if (name == "text/en.json") {
@@ -96,7 +96,7 @@ test::ModFiles sample(const std::string& id, const std::string& window) {
 "colony": "Kolonie", "people": "Bewohner"})";
         }
     }
-    files.emplace_back("script/main.lua", std::string{kMain});
+    files.emplace_back("script/main.lua", window.empty() ? "on('turn_end', function() end)" : std::string{kMain});
     if (!window.empty()) {
         files.emplace_back("script/window.lua", window);
     }
@@ -275,7 +275,7 @@ TEST_CASE("page of a mod: by key and from the game menu, both languages, every s
             // From the game menu: the scripts of this game, then the page, and back step by step.
             on.letter('g');
             REQUIRE(on.top() == "game-menu");
-            on.letter('d');
+            on.letter('m');
             REQUIRE(on.top() == "game-scripts");
             check_edges(stack, canvas, map);
             picture(stack, canvas, std::format("mod-scripts-{}x{}-{}", canvas.w, canvas.h, code));

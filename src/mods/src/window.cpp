@@ -27,6 +27,12 @@ std::size_t letters(std::string_view text) {
         std::ranges::count_if(text, [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U; }));
 }
 
+// At most so many letters, the dots of a cut text included.
+std::string cut(const std::string& text, std::size_t most) {
+    constexpr std::size_t kDots = 5;  // " ... "
+    return letters(text) <= most ? text : shortened(text, most - std::min(most, kDots));
+}
+
 Value or_nil(const std::optional<std::int64_t>& number) {
     return number ? Value{*number} : Value{};
 }
@@ -232,8 +238,7 @@ private:
                 continue;
             }
             const auto n = static_cast<std::size_t>(text[i + 1] - '1');
-            out +=
-                n < part.places.size() ? shortened(written(part.places[n]), kLongestWindowCell) : std::string{kUnknown};
+            out += n < part.places.size() ? cut(written(part.places[n]), kLongestWindowCell) : std::string{kUnknown};
             i += kPlace;
         }
         return out;
@@ -245,7 +250,7 @@ private:
             left_ = 0;
             return {};
         }
-        text = shortened(text, std::min(most, left_));
+        text = cut(text, std::min(most, left_));
         left_ -= std::min(left_, letters(text));
         return text;
     }

@@ -1040,6 +1040,9 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Watch the game again. Default: V, none.
 #key_replay = V, none
 
+## Pages of the mods. Default: X, none.
+#key_mod_pages = X, none
+
 ## Encyclopedia. Default: H, none.
 #key_encyclopedia = H, none
 
