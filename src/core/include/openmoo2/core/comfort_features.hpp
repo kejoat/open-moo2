@@ -67,6 +67,7 @@ struct ComfortFeatures {
     // Figures the original leaves out (S87); on by default.
     bool tax_rate = true;         // the galaxy map shows the tax rate beside the money (#701)
     bool map_buttons = true;      // DESIGN and CODEX in the bar of the map, from 16:9 on (#1892)
+    bool campaign_goals = true;   // a campaign's open goals beside the map, and where one is after loading (#2927)
     bool settlers = true;         // the turn summary lists the colonists under way with their arrival (#702)
     bool research_chance = true;  // the research screen shows the chance of a breakthrough beside the points (#703)
     bool own_pictures = true;     // scenes from pictures of the player's own, if there are any (#904)
@@ -128,6 +129,7 @@ struct ComfortFeatures {
                 .leader_gifts = false,
                 .tax_rate = false,
                 .map_buttons = false,
+                .campaign_goals = false,
                 .settlers = false,
                 .research_chance = false,
                 .own_pictures = false,
@@ -314,6 +316,11 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "encyclopedia.",
      "Fenster ab 16:9: DESIGN (Schiffsentwurf) und CODEX (Enzyklopädie) in der Leiste der Sternenkarte. Nur mit "
      "Enzyklopädie."},
+    {"campaign_goals", &ComfortFeatures::campaign_goals, "Campaign: goals in view", "Kampagne: Ziele im Blick",
+     "Window of 16:9 or wider: the open goals of a campaign stand beside the galaxy map. After loading, three lines "
+     "say where you are.",
+     "Fenster ab 16:9: Die offenen Ziele einer Kampagne stehen neben der Sternenkarte. Nach dem Laden sagen drei "
+     "Zeilen, wo du bist."},
     {"summary_settlers", &ComfortFeatures::settlers, "Settlers in the summary", "Siedler in der Übersicht",
      "The turn summary also lists your colonists on their way and the turn they arrive.",
      "Die Übersicht des Spielzugs nennt auch deine Kolonisten unterwegs und den Spielzug ihrer Ankunft."},

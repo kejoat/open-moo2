@@ -62,6 +62,7 @@ struct Slot {
     std::vector<SlotWord> words{};  // SlotKind::word, truth; the first counts where the file says nothing
     bool numbered = false;          // the values of `words` stand in the file as whole numbers
     std::optional<About> only{};    // SlotKind::empire: the game takes no other side here
+    bool of_count = false;          // it belongs to the count the part names and stands there, for every map (#2927)
 };
 
 // The groups in which the parts are offered.

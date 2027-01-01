@@ -12,6 +12,7 @@
 #include "book_look.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/book_buttons.hpp"
+#include "openmoo2/ui/titled_box.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -245,6 +246,24 @@ void add_table(std::vector<Row>& out, const ModPagePart& part, std::int32_t widt
     }
 }
 
+// How a goal stands, behind the last line of its text or below it.
+void add_state(std::vector<Row>& out, const ModPagePart& part, std::int32_t width, const LookWidth& measure) {
+    const TextLook& look = part.pale ? book_look::kLabel : book_look::kValue;
+    std::vector<std::string> lines = lines_of(part.state, look, width, measure);
+    const bool any = !out.empty() && out.back().kind == Row::Kind::text && !out.back().pieces.empty();
+    const std::int32_t behind = any ? measure(book_look::kText, out.back().pieces.back().text) + kLeastGap : 0;
+    if (any && lines.size() == 1 && behind + measure(look, lines.front()) <= width) {
+        out.back().pieces.push_back(
+            {.x = behind, .text = std::move(lines.front()), .value = !part.pale, .pale = part.pale});
+        return;
+    }
+    for (std::string& line : lines) {
+        Row row{.kind = Row::Kind::text};
+        row.pieces.push_back({.x = 0, .text = std::move(line), .value = !part.pale, .pale = part.pale});
+        out.push_back(std::move(row));
+    }
+}
+
 // Bars that follow each other have their words, numbers and beginnings below each other.
 void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int32_t width, const LookWidth& measure) {
     const auto number = [](const ModPagePart& bar) {
@@ -278,7 +297,7 @@ void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int
         Row row{.kind = Row::Kind::bar, .bar_x = bar_x, .bar_width = bar_width, .zero = zero};
         row.pieces.push_back(in_room({.x = 0, .text = bar.text}, book_look::kText, words, measure));
         row.pieces.push_back({.x = right, .text = number(bar), .right = true, .value = true});
-        if (bar.value) {
+        if (bar.value && !bar.plain) {
             const std::int64_t part = part_of(bar);
             row.below_zero = *bar.value < 0;
             const std::int32_t room = row.below_zero ? zero : bar_width - zero;
@@ -286,7 +305,8 @@ void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int
                 static_cast<std::int32_t>(part * (bar_width - zero) / std::max<std::int64_t>(bar.most, 1)), room);
             row.full = part > 0 ? std::max(row.full, std::min(1, room)) : 0;  // a little is not nothing
         } else {
-            row.bar_width = 0;  // not known: an empty bar would say 0
+            row.bar_width = 0;  // not known: an empty bar would say 0; or its number is enough
+            row.zero = 0;
         }
         out.push_back(std::move(row));
     }
@@ -331,7 +351,7 @@ std::vector<ModPageRow> mod_page_rows(const ModPage& page, std::int32_t width, c
     }
     for (std::size_t i = 0; i < page.parts.size();) {
         const ModPagePart& part = page.parts[i];
-        if (!out.empty()) {
+        if (!out.empty() && !part.follows) {
             out.push_back({});
         }
         std::size_t next = i + 1;
@@ -341,6 +361,9 @@ std::vector<ModPageRow> mod_page_rows(const ModPage& page, std::int32_t width, c
                 break;
             case ModPagePart::Kind::text:
                 text(part.text, book_look::kText, Row::Kind::text);
+                if (!part.state.empty()) {
+                    add_state(out, part, width, measure);
+                }
                 break;
             case ModPagePart::Kind::table:
                 if (!part.columns.empty()) {
@@ -371,6 +394,21 @@ ModPageScreen::ModPageScreen(std::shared_ptr<const MetalArt> art, ModPage page, 
     OPENMOO2_LOG_DEBUG("ui", "page of a mod: {} parts", page_.parts.size());
 }
 
+ModPageScreen::ModPageScreen(std::shared_ptr<const MetalArt> art, ModPage page, Language language, GoalsWindow goals)
+    : ModPageScreen(std::move(art), std::move(page), language) {
+    goals_ = std::move(goals);
+    buttons_ = button_row();
+}
+
+// The goals have one button, in the middle.
+ButtonRow ModPageScreen::button_row() const {
+    return goals_ ? ButtonRow{{book_buttons(layout_.panel).centre}} : ButtonRow{{layout_.scripts, layout_.close}};
+}
+
+Transition ModPageScreen::leave() const {
+    return goals_ && goals_->then ? in_my_place(goals_->then()) : Transition::pop();
+}
+
 render::Size ModPageScreen::largest_canvas() const noexcept {
     constexpr render::Size kLargest{1720, 720};
     return kLargest;
@@ -384,7 +422,7 @@ void ModPageScreen::canvas_changed() {
 void ModPageScreen::place_parts() {
     layout_ = mod_page_layout(frame_size());
     const std::size_t first = scroller_.first();
-    buttons_ = ButtonRow{{layout_.scripts, layout_.close}};
+    buttons_ = button_row();
     scroller_ = ListScroller{layout_.bar, layout_.visible};
     scroller_.set_total(first + layout_.visible);
     scroller_.scroll_to(first);
@@ -410,7 +448,7 @@ std::int32_t ModPageScreen::scroll_list(std::int32_t lines) {
 }
 
 Transition ModPageScreen::press(std::size_t button) {
-    return button == 0 && scripts_ ? scripts_() : Transition::pop();
+    return button == 0 && scripts_ ? scripts_() : leave();
 }
 
 // Arrows and pages move the text, M opens the list of the scripts, Escape and Enter close, and so does the key that has
@@ -421,7 +459,7 @@ Transition ModPageScreen::key(const InputEvent& e) {
     switch (e.key) {
         case Key::escape:
         case Key::enter:
-            return Transition::pop();
+            return leave();
         case Key::up:
             scroller_.scroll_by(-1);
             break;
@@ -442,10 +480,10 @@ Transition ModPageScreen::key(const InputEvent& e) {
             scroller_.scroll_by(all);
             break;
         case Key::character:
-            if (e.character == 'x' && !e.repeat) {
-                return Transition::pop();
+            if (e.character == (goals_ ? 'o' : 'x') && !e.repeat) {
+                return leave();
             }
-            if (e.character == 'm') {
+            if (e.character == 'm' && !goals_) {
                 return press(0);
             }
             break;
@@ -470,7 +508,7 @@ Transition ModPageScreen::handle(const InputEvent& e) {
     // A right click leaves, and so does a click beside the window, as with the other dialogs.
     const bool leaves =
         e.button == MouseButton::right || (e.button == MouseButton::left && !layout_.panel.rect().contains(e.pos));
-    return leaves ? Transition::pop() : Transition::stay();
+    return leaves ? leave() : Transition::stay();
 }
 
 ClickSound ModPageScreen::click_sound(render::Point at) const {
@@ -524,6 +562,7 @@ void draw_mod_page_row(NativePainter& painter, const ModPageRow& row, render::Po
         const TextLook& look = row.kind == Row::Kind::heading   ? kTitle
                                : row.kind == Row::Kind::columns ? book_look::kLabel
                                : piece.value                    ? book_look::kValue
+                               : piece.pale                     ? book_look::kLabel
                                                                 : book_look::kText;
         painter.text(row.small ? small_look(look) : look, {at.x + piece.x, at.y}, piece.text,
                      piece.right ? TextPlace::right : TextPlace::left);
@@ -547,7 +586,8 @@ void ModPageScreen::draw(Surface& surface) {
         scroller_.scroll_to(first);
     }
     constexpr Bilingual kHead{"Page of a mod", "Seite eines Mods"};
-    draw_metal_panel(painter, art, layout_.panel, kHead.in(language_), 0);
+    constexpr Bilingual kGoals{"Goals", "Ziele"};
+    draw_metal_panel(painter, art, layout_.panel, (goals_ ? kGoals : kHead).in(language_), 0);
     const std::int32_t right = layout_.rows.x + layout_.rows.w;
     const std::int32_t taken =
         painter.text(book_look::kLabel, {right, layout_.whose.y}, page_.when, TextPlace::right) + kBarGap;
@@ -562,9 +602,11 @@ void ModPageScreen::draw(Surface& surface) {
         draw_scroll_bar(surface, art.scroll, scroller_);
     }
     constexpr std::array<Bilingual, kModPageButtons> kButtons{{{"Mods", "Mods"}, {"Close", "Schließen"}}};
-    for (std::size_t b = 0; b < kButtons.size(); ++b) {
-        draw_socket(painter, art, buttons_.rect(b));
-        draw_button(painter, art.button, buttons_.rect(b), kButtons[b].in(language_), buttons_.held() == b, true);
+    for (std::size_t b = goals_ ? 1 : 0; b < kButtons.size(); ++b) {
+        const std::size_t place = goals_ ? 0 : b;
+        draw_socket(painter, art, buttons_.rect(place));
+        draw_button(painter, art.button, buttons_.rect(place), kButtons[b].in(language_), buttons_.held() == place,
+                    true);
     }
 }
 

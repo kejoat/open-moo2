@@ -28,7 +28,7 @@ std::size_t count_text(const JsonValue& v, std::string_view text, std::string_vi
     for (const JsonMember& m : v.members) {
         if (m.value.is_string()) {
             const bool shows = m.value.string == text || (guide && !first.empty() && m.value.string == first);
-            out += names_text(m.key) && shows ? std::size_t{1} : std::size_t{0};
+            out += shows && names_text(v, m.key) ? std::size_t{1} : std::size_t{0};
         } else {
             out += count_text(m.value, text, first, guide || m.key == "guide");
         }
@@ -41,6 +41,10 @@ std::size_t count_text(const JsonValue& v, std::string_view text, std::string_vi
 bool names_text(std::string_view member) noexcept {
     constexpr std::array<std::string_view, 6> kTexts{"title", "summary", "ruler", "text", "name", "needs_text"};
     return std::ranges::find(kTexts, member) != kTexts.end();
+}
+
+bool names_text(const JsonValue& part, std::string_view member) noexcept {
+    return names_text(member) || (member == "show" && part.find("type") != nullptr);
 }
 
 std::string words_file_of(const Document& document) {

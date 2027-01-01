@@ -173,6 +173,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"interface", "Galaxy map", "game_relocation_lines"},
     {"interface", "Galaxy map", "map_tax_rate"},
     {"interface", "Galaxy map", "map_buttons"},
+    {"interface", "Galaxy map", "campaign_goals"},
 
     {"interface", "Lists and boxes", "overlay_list_growth"},
     {"interface", "Lists and boxes", "overlay_list_net"},

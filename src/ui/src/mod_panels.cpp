@@ -23,6 +23,8 @@ constexpr std::int32_t kFooter = 20;
 constexpr std::int32_t kOverX = 14;       // the panel over the picture stands beside its tab
 constexpr std::int32_t kOverMargin = 24;  // and so far from the upper and lower edge at least
 constexpr render::Size kButton{16, 16};
+constexpr render::Size kGoalsButton{130, kMetalButtonHeight};
+constexpr std::int32_t kGoalsFooter = 44;  // the button with its socket, and air above it
 
 // Ground and edges, as the field of the metal dialogs.
 constexpr formats::Vga6 kGround{6, 6, 8}, kEdgeLight{31, 31, 34}, kEdgeDark{13, 13, 16}, kArrow{34, 50, 24};
@@ -61,7 +63,7 @@ std::int32_t mod_panel_strip(render::Size stage, std::int32_t factor) noexcept {
     return rest >= kScreenSize.w && rest * 3 >= stage.h * 4 ? strip : 0;
 }
 
-ModPanelBlock mod_panel_block(const ModPage& page, const LookWidth& measure) {
+ModPanelBlock mod_panel_block(const ModPage& page, const LookWidth& measure, std::int32_t height) {
     ModPanelBlock out{.whose = page.whose, .head = {.kind = ModPageRow::Kind::text}, .height = kFirstLine};
     out.head.pieces.push_back(text_in_room(page.whose, book_look::kOpen, kModPanelText - kWhoseRoom, measure));
     std::int32_t y = kFirstLine;
@@ -70,7 +72,8 @@ ModPanelBlock mod_panel_block(const ModPage& page, const LookWidth& measure) {
             y = out.lines.empty() ? y : out.height + kPartGap;  // one gap, however many parts have no line
             continue;
         }
-        if (out.lines.size() == kModPanelLines) {  // one more than there is room for
+        const bool full = height > 0 ? y + kModPagePitch > height : out.lines.size() == kModPanelLines;
+        if (full && !out.lines.empty()) {  // one more than there is room for
             ModPageRow more{.kind = ModPageRow::Kind::text};
             more.pieces.push_back({.x = 0, .text = "..."});
             out.lines.back().row = std::move(more);
@@ -112,9 +115,18 @@ void ModPanels::close() noexcept {
     dirty_ = true;
 }
 
+void ModPanels::set_goals(std::string button) {
+    if (button != goals_button_) {
+        goals_button_ = std::move(button);
+        held_.reset();
+        goals_click_ = false;
+        stale_ = dirty_ = true;
+    }
+}
+
 void ModPanels::look(std::string_view screen, bool on, bool free, render::Size stage, std::int32_t factor) {
     const auto place = mod_panel_screen(screen);
-    on = on && place.has_value() && art_ != nullptr;
+    on = on && place.has_value() && art_ != nullptr && (!goals() || mod_panel_strip(stage, factor) > 0);
     if (screen != screen_) {  // another screen begins without a panel over its picture
         screen_ = screen;
         over_ = false;
@@ -166,8 +178,9 @@ void ModPanels::lay_out() {
         return painter.width(look, text);
     };
     blocks_.clear();
+    const std::int32_t height = goals() ? stage_.h / factor_ - 2 * kTop - kGoalsFooter : 0;
     for (const ModPage& page : pages_) {
-        blocks_.push_back(mod_panel_block(page, measure));
+        blocks_.push_back(mod_panel_block(page, measure, height));
     }
     const std::int32_t room = stage_.h / factor_ - 2 * kTop - (strip_room_ > 0 ? 0 : 2 * kOverMargin);
     sheets_ = mod_panel_sheets(blocks_, room);
@@ -242,7 +255,17 @@ render::Rect ModPanels::more_button() const noexcept {
                : render::Rect{};
 }
 
+render::Rect ModPanels::goals_button() const noexcept {
+    const auto box = goals() && strip_ > 0 ? body() : std::nullopt;
+    return box ? render::Rect{box->x + (box->w - kGoalsButton.w) / 2, box->y + box->h - kTop - 4 - kGoalsButton.h,
+                              kGoalsButton.w, kGoalsButton.h}
+               : render::Rect{};
+}
+
 std::optional<ModPanels::Part> ModPanels::part_at(render::Point at) const noexcept {
+    if (goals_button().contains(at)) {
+        return Part::goals;
+    }
     if (fold_button().contains(at)) {
         return Part::fold;
     }
@@ -267,7 +290,9 @@ bool ModPanels::mouse(const InputEvent& e, render::Point stage, render::Point pi
     if (e.type == InputEvent::Type::mouse_up && held_) {  // the release belongs to whom the press belonged
         const Part pressed = *std::exchange(held_, std::nullopt);
         const auto now = part_at(in_dots(stage, picture));
+        dirty_ = dirty_ || pressed == Part::goals;
         if (on_ && free_ && now == pressed && e.button == MouseButton::left) {
+            goals_click_ = goals_click_ || pressed == Part::goals;
             if (pressed == Part::fold || (pressed == Part::tab && over_)) {
                 close();
             } else if (pressed == Part::next) {
@@ -297,6 +322,7 @@ bool ModPanels::mouse(const InputEvent& e, render::Point stage, render::Point pi
     }
     if (part) {
         held_ = *part;
+        dirty_ = dirty_ || (part == Part::goals && e.button == MouseButton::left);
         return true;
     }
     if (strip_room_ == 0 && over_) {  // a click beside it closes it, as with a box
@@ -324,7 +350,9 @@ std::optional<ClickSound> ModPanels::sound(const InputEvent& e, render::Point st
     if (!part && (strip_room_ > 0 || !over_)) {
         return std::nullopt;
     }
-    return e.button != MouseButton::left || part == Part::body ? ClickSound::none : ClickSound::field;
+    return e.button != MouseButton::left || part == Part::body ? ClickSound::none
+           : part == Part::goals                               ? ClickSound::button
+                                                               : ClickSound::field;
 }
 
 std::string ModPanels::tooltip(render::Point stage, render::Point picture) const {
@@ -350,6 +378,7 @@ std::string ModPanels::tooltip(render::Point stage, render::Point picture) const
 }
 
 void ModPanels::press_lost() noexcept {
+    dirty_ = dirty_ || held_ == Part::goals;
     held_.reset();
     other_press_ = false;
 }
@@ -380,6 +409,10 @@ void ModPanels::draw_panel(NativePainter& painter, const render::Rect& box, bool
         }
         y += block.height + kBetween;
     }
+    if (const render::Rect button = goals_button(); !button.empty()) {
+        draw_socket(painter, *art_, button);
+        draw_button(painter, art_->button, button, goals_button_, held_ == Part::goals, true);
+    }
     const render::Rect fold = fold_button();
     draw_arrow(painter, {fold.x + fold.w / 2, fold.y + fold.h / 2}, false);
     if (const render::Rect next = more_button(); !next.empty()) {
@@ -401,7 +434,7 @@ void ModPanels::draw_strip(render::Rgba32Image& stage, std::int32_t fade_level) 
         canvas_.set_palette(art_->palette);
         canvas_.clear_clip();
         NativePainter painter(canvas_, art_->palette, art_->fonts.get());
-        draw_panel(painter, {0, 0, kModPanelWidth, height}, free_);
+        draw_panel(painter, {0, 0, kModPanelWidth, height}, free_ || goals());
     }
     const formats::Palette palette = canvas_.rgb_palette(fade_level);
     for (std::int32_t y = 0; y < stage_.h; ++y) {

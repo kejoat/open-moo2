@@ -3,6 +3,8 @@
   "summary": "A small example for authors: a script lends you money and wants it back. How it is made: docs/modding/scripts.md.",
   "loan.title": "The Loan",
   "loan.briefing": "The bank has lent you 200 BC, and it keeps its books well.\n\nEvery tenth turn it takes a tenth of what your treasury holds, at least 10 BC. Whoever cannot pay is noted. After three notes the bank takes everything.",
+  "count.debt": "Debt in BC",
+  "count.missed": "Notes",
   "goal.paid": "Pay back everything you owe the bank",
   "goal.punctual": "Never miss a payment",
   "loan.here": "The 200 BC are in your treasury. The first payment is due at the end of turn 10.",

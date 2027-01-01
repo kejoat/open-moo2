@@ -1,6 +1,6 @@
 # The next steps of the campaign (issues #287, #464, #465)
 
-Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778), step 1b (#994), step 2 (#2103), step 3 (#1937), step 4 (#2101), step 5 (#2488, #2524, #2525) and step 6 (#1814).** Everything not marked "decided" is a proposal until the
+Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778), step 1b (#994), step 2 (#2103), step 3 (#1937), step 4 (#2101), step 5 (#2488, #2524, #2525), step 6 (#1814) and step 7 (#2927).** Everything not marked "decided" is a proposal until the
 owner has said yes. **Decided 2026-12-24:** the entry in the list, the page of the peoples and the start (S105; step 1b, step 13); all thirteen peoples at once (S108; step 13);
 loading from a link with what the system has (S107; section 6.4). It goes on where [`campaign.md`](campaign.md) stops: that document stays the reference of the model, this one says in which
 order the rest is built, what the format still lacks, and what can go wrong. Starting point: the code of batch 135 (#620, #621, #807), read together with
@@ -174,7 +174,7 @@ also an optional `place`; `building` takes a list of numbers ("this one or bette
 | `change_planet`, `place_guard` (only `at_start`) | size, climate, minerals and find of a planet; the monster at a star |
 | `home` of an empire | who sits at which home star, so several peoples can play on the same star map ([`campaign-start.md`](campaign-start.md) section 5) |
 | `council` of a map | turn of the meeting, two candidates, extra votes by condition |
-| `"show"` of a counter (a text key), `"bar": true` | the player sees the counter with its name in the goals window and the tracker |
+| `"show"` of a counter (a text key), `"bar": true` (built, #2927) | the player sees the counter with its name in the goals window and the tracker |
 
 ### 3.5 The head of the file
 
@@ -363,6 +363,7 @@ the check warns of a "not" that is true from the first turn on.
 - **Player:** the box, the goals and the way of `campaign.md` section 2 in the look of the game; beside the map (wide windows) a small list of open goals and shown counters, with
   a switch in the settings; after loading, three lines on where we are. **Author:** `show` of a counter. No other field.
 - **Tests:** no text leaves its box at 640 x 480 in both languages with 12 goals; the key O and the button do the same; the native look is checked against the game's own boxes.
+- **How it came out:** [`campaign.md`](campaign.md) section 29. The three lines are the campaign with its map, the turn with the number of open goals, and the first of them; there is no journal yet.
 
 ### Step 8. One file, and the list
 

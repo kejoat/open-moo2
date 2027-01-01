@@ -3,6 +3,8 @@
   "summary": "Ein kleines Beispiel für Autoren: Ein Skript leiht dir Geld und will es zurück. Wie es gemacht ist: docs/modding/scripts.de.md.",
   "loan.title": "Der Kredit",
   "loan.briefing": "Die Bank hat dir 200 MC geliehen, und sie führt ihre Bücher genau.\n\nAlle zehn Spielzüge holt sie sich ein Zehntel dessen, was in deiner Kasse liegt, mindestens 10 MC. Wer nicht zahlen kann, bekommt einen Vermerk. Nach drei Vermerken nimmt die Bank alles.",
+  "count.debt": "Schulden in MC",
+  "count.missed": "Vermerke",
   "goal.paid": "Zahle der Bank alles zurück, was du ihr schuldest",
   "goal.punctual": "Versäume keine Zahlung",
   "loan.here": "Die 200 MC liegen in deiner Kasse. Die erste Zahlung ist am Ende von Spielzug 10 fällig.",

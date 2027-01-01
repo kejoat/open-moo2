@@ -26,6 +26,7 @@
 #include "../../src/app/src/campaign_runs.hpp"
 #include "../../src/app/src/campaign_start.hpp"
 #include "../../src/app/src/campaign_talk.hpp"
+#include "../../src/app/src/mod_panels.hpp"
 #include "../campaign/campaign_support.hpp"
 #include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
@@ -2430,4 +2431,112 @@ TEST_CASE("campaign game: the author decides whether the player is asked to stay
         REQUIRE(g.session.campaign);
         CHECK(asked() == allowed);
     }
+}
+
+// ---- the goals beside the map and their window (#2927) ----
+
+namespace {
+
+std::string words_of(const ui::ModPage& page) {
+    std::string out = page.whose + "|" + page.when + "\n";
+    for (const ui::ModPagePart& p : page.parts) {
+        out += p.text + (p.value ? std::format(" {}", *p.value) : std::string{}) +
+               (p.state.empty() ? "" : " [" + p.state + "]") + "\n";
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("campaign goals: the strip has what is open, the window everything (#2927)", "[app][campaign][goals]") {
+    Game g = running_game("campaign-goals-page", save::SidecarMode::modern);
+    std::string json = test::with(patient(), "\"start\": 5 }", "\"start\": 5, \"show\": \"hello\", \"bar\": true }");
+    json = test::with(json, "{ \"id\": \"rich\"",
+                      R"({ "id": "secret", "need": "optional", "hidden": true, "text": "bad.title",)"
+                      R"( "when": { "is": "turn_reached", "turn": 90 } }, { "id": "rich")");
+    put_campaign(g.session, json);
+    const auto beside = [&] { return words_of(app::goals_beside(g.session, *g.session.campaign)); };
+    const auto window = [&] { return words_of(app::goals_page(g.session, *g.session.campaign)); };
+    for (const auto& text : {beside(), window()}) {
+        INFO(text);
+        CHECK(contains(text, "First|"));
+        CHECK(contains(text, "To win:\n"));
+        CHECK(contains(text, "If you can:\n"));
+        CHECK(contains(text, " of 3]"));
+        CHECK(contains(text, " 5\n"));          // the counter
+        CHECK_FALSE(contains(text, "Bad"));     // hidden
+        CHECK_FALSE(contains(text, "met"));     // no flag, no id
+        CHECK_FALSE(contains(text, "{place"));  // the names are filled in
+    }
+    CHECK_FALSE(contains(beside(), "The map is lost when:"));
+    CHECK(contains(window(), "The map is lost when:"));
+    CHECK(contains(window(), "|Turn 1\n"));
+    // One goal is reached, the other one missed.
+    const auto with_states = [&](sim::GoalState hold, sim::GoalState rich) {
+        auto game = std::make_shared<app::CampaignGame>(*g.session.campaign);
+        game->state.goals[0].state = hold;
+        game->state.goals[2].state = rich;
+        game->state.variables[1] = 9;
+        g.session.campaign = game;
+    };
+    with_states(sim::GoalState::open, sim::GoalState::reached);
+    CHECK(contains(beside(), "To win:"));
+    CHECK_FALSE(contains(beside(), "If you can:"));
+    CHECK(contains(beside(), " 9\n"));
+    CHECK(contains(window(), "[reached]"));
+    with_states(sim::GoalState::failed, sim::GoalState::reached);
+    CHECK(contains(beside(), "No goal is open."));
+    CHECK(contains(window(), "[missed]"));
+    const ui::ModPage page = app::goals_page(g.session, *g.session.campaign);
+    CHECK(std::ranges::count_if(page.parts, &ui::ModPagePart::pale) == 1);
+}
+
+TEST_CASE("campaign goals: what another empire has stands neither beside the map nor in the window (#2927)",
+          "[app][campaign][goals]") {
+    Game g = running_game("campaign-goals-strangers", save::SidecarMode::modern);
+    put_campaign(g.session, test::with(patient(), "\"is\": \"treasury\", \"who\": \"player\"",
+                                       "\"is\": \"treasury\", \"who\": \"rival\""));
+    for (const auto& page :
+         {app::goals_beside(g.session, *g.session.campaign), app::goals_page(g.session, *g.session.campaign)}) {
+        const std::string text = words_of(page);
+        INFO(text);
+        CHECK(contains(text, "500"));
+        CHECK_FALSE(contains(text, " of 500"));
+        CHECK(contains(text, " of 3]"));
+    }
+}
+
+TEST_CASE("campaign goals: three lines on where the player is (#2927)", "[app][campaign][goals]") {
+    Game g = running_game("campaign-goals-recap", save::SidecarMode::modern);
+    put_campaign(g.session, patient());
+    const auto text = [&] { return app::recap_box(g.session, *g.session.campaign).text; };
+    INFO(text());
+    CHECK(text().starts_with("Campaign \"Small\", map 1: First\n\nTurn 1. 2 goals are open.\n\nTo win: "));
+    CHECK(contains(text(), " of 3)"));
+    auto game = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    game->state.goals[0].state = sim::GoalState::reached;
+    g.session.campaign = game;
+    CHECK(contains(text(), "Turn 1. One goal is open.\n\nIf you can: "));
+    game = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    game->state.goals[1].state = sim::GoalState::failed;
+    g.session.campaign = game;
+    CHECK(text().ends_with("Turn 1. No goal is open."));
+}
+
+TEST_CASE("campaign goals: no strip without a campaign, in Classic, switched off or while a guide speaks (#2927)",
+          "[app][campaign][goals]") {
+    Game g = running_game("campaign-goals-when", save::SidecarMode::modern);
+    g.session.in_game = true;
+    CHECK_FALSE(app::goals_beside_map(g.session));
+    put_campaign(g.session, patient());
+    CHECK(app::goals_beside_map(g.session));
+    g.session.comforts.campaign_goals = false;
+    CHECK_FALSE(app::goals_beside_map(g.session));
+    g.session.comforts.campaign_goals = true;
+    g.session.program_mode = save::SidecarMode::classic;
+    CHECK_FALSE(app::goals_beside_map(g.session));
+    CHECK_FALSE(ComfortFeatures::none().campaign_goals);
+    g.session.program_mode = save::SidecarMode::modern;
+    g.session.in_game = false;
+    CHECK_FALSE(app::goals_beside_map(g.session));
 }

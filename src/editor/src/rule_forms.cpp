@@ -112,6 +112,33 @@ Slot at_least(Slot slot, std::int64_t least, std::int64_t step) {
     slot.step = step;
     return slot;
 }
+// What belongs to a count itself (#2927): its name for the player, its largest number, and whether a bar shows it.
+Slot count_shown() {
+    return {.member = "show",
+            .kind = SlotKind::text,
+            .ask = {"What is the count called for the player?", "Wie heißt die Zahl für den Spieler?"},
+            .optional = true,
+            .add = {"the player sees the count", "der Spieler sieht die Zahl"},
+            .of_count = true};
+}
+Slot count_most() {
+    return {.member = "max",
+            .kind = SlotKind::whole,
+            .ask = {"How large can it get at most?", "Wie groß kann sie höchstens werden?"},
+            .optional = true,
+            .add = {"a largest number", "eine höchste Zahl"},
+            .usual = 10,
+            .of_count = true};
+}
+Slot count_bar() {
+    return {.member = "bar",
+            .kind = SlotKind::truth,
+            .ask = {"With a bar beside the number?", "Mit einem Balken neben der Zahl?"},
+            .optional = true,
+            .add = {"with a bar", "mit einem Balken"},
+            .words = {{"true", {"with a bar", "mit einem Balken"}}, {"false", {"as a number", "als Zahl"}}},
+            .of_count = true};
+}
 
 std::vector<Form> make_conditions() {
     std::vector<Form> out;
@@ -386,9 +413,13 @@ std::vector<Form> make_conditions() {
     add({.name = "counter",
          .group = story,
          .title = {"A count of the story", "Eine Zahl der Geschichte"},
-         .sentence = {"{variable} is {at_least} or more", "{variable} ist {at_least} oder mehr"},
+         .sentence = {"{variable} is {at_least} or more[, at most {max}][, shown as {show}][ {bar}]",
+                      "{variable} ist {at_least} oder mehr[, höchstens {max}][, zu sehen als {show}][ {bar}]"},
          .slots = {{.member = "variable", .kind = SlotKind::counter, .ask = {"Which count?", "Welche Zahl?"}},
-                   at_least(amount("at_least", {}, {}, 3), -kFar, 1)}});
+                   at_least(amount("at_least", {}, {}, 3), -kFar, 1),
+                   count_shown(),
+                   count_most(),
+                   count_bar()}});
     add({.name = "goal",
          .group = story,
          .title = {"A goal is reached", "Ein Ziel ist erreicht"},
@@ -474,12 +505,16 @@ std::vector<Form> make_effects() {
     add({.name = "add",
          .group = story,
          .title = {"The story counts", "Die Geschichte zählt"},
-         .sentence = {"{variable} changes by {value}", "{variable} ändert sich um {value}"},
+         .sentence = {"{variable} changes by {value}[, at most {max}][, shown as {show}][ {bar}]",
+                      "{variable} ändert sich um {value}[, höchstens {max}][, zu sehen als {show}][ {bar}]"},
          .slots = {{.member = "variable", .kind = SlotKind::counter, .ask = {"Which count?", "Welche Zahl?"}},
                    {.member = "value",
                     .kind = SlotKind::whole,
                     .ask = {"By how much? Less than 0 takes away.", "Um wie viel? Unter 0 nimmt weg."},
-                    .least = -kFar}}});
+                    .least = -kFar},
+                   count_shown(),
+                   count_most(),
+                   count_bar()}});
     add({.name = "give_money",
          .group = empires,
          .title = {"Somebody gets money", "Jemand bekommt Geld"},

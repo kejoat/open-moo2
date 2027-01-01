@@ -108,7 +108,13 @@ public:
     }
 
     // What a field shows; `missing` = nothing fits.
-    [[nodiscard]] std::string field_text(const JsonValue& part, const Slot& slot, bool& missing) const {
+    [[nodiscard]] std::string field_text(const JsonValue& in, const Slot& slot, bool& missing) const {
+        missing = true;
+        const JsonValue* const where = part_of(document_, in, slot);
+        if (where == nullptr) {
+            return "?";
+        }
+        const JsonValue& part = *where;
         const std::string_view member = member_in(part, slot);
         const JsonValue* v = part.find(member);
         missing = true;
@@ -534,7 +540,10 @@ private:
                     add_field(r, line, v, *form.slot(within.substr(0, mark)), as);
                 } else {
                     const std::size_t from = within.find('{') + 1;
-                    if (v.find(within.substr(from, within.find_first_of(":}", from) - from)) != nullptr) {
+                    const std::string_view member = within.substr(from, within.find_first_of(":}", from) - from);
+                    const Slot* const slot = form.slot(member);
+                    const JsonValue* const where = slot != nullptr ? part_of(document_, v, *slot) : &v;
+                    if (where != nullptr && where->find(member) != nullptr) {
                         self(self, within);
                     }
                 }
@@ -565,8 +574,8 @@ private:
             }
         }
         const RuleNumber n = slot.kind == SlotKind::amount ? number_in(v, slot) : RuleNumber{};
-        r.simple =
-            r.simple && (!slot.optional || slot.simple || v.find(slot.member) == nullptr) && !n.levels && !n.share;
+        r.simple = r.simple && (!slot.optional || slot.simple || slot.of_count || v.find(slot.member) == nullptr) &&
+                   !n.levels && !n.share;
     }
 
     [[nodiscard]] std::string number_text(const JsonValue& part, const Slot& slot, bool& missing) const {
@@ -770,6 +779,21 @@ std::string_view member_in(const JsonValue& part, const Slot& slot) noexcept {
     return slot.member;
 }
 
+Path count_path(const Document& document, const JsonValue& part) {
+    const Path list{std::string{kMain}, std::string{"variables"}};
+    const JsonValue* all = document.find(list);
+    const std::size_t at = all != nullptr ? index_of(all->items, text_in(part, "variable")) : kNoIndex;
+    return at == kNoIndex || text_in(all->items[at], "type") != "counter" ? Path{} : longer(list, {at});
+}
+
+const JsonValue* part_of(const Document& document, const JsonValue& part, const Slot& slot) {
+    if (!slot.of_count) {
+        return &part;
+    }
+    const Path at = count_path(document, part);
+    return at.empty() ? nullptr : document.find(at);
+}
+
 RuleNumber number_in(const JsonValue& part, const Slot& slot) {
     RuleNumber out;
     // What counts when the file says nothing: once, one turn; else what a new field begins with.
@@ -798,6 +822,7 @@ std::vector<RuleChoice> choices_for(const Document& document, std::string_view s
     std::vector<RuleChoice> out;
     const auto [node, map] = map_of(document, station);
     const JsonValue* here = map != nullptr ? inside(*map, part) : nullptr;
+    here = here != nullptr ? part_of(document, *here, slot) : nullptr;
     const JsonValue* file = document.find({std::string{kMain}});
     if (here == nullptr || file == nullptr) {
         return out;
@@ -807,7 +832,9 @@ std::vector<RuleChoice> choices_for(const Document& document, std::string_view s
     // A value with the words its field has.
     const auto add = [&](const JsonValue& value) {
         bool missing = false;
-        std::string words = read.field_text(object_of({{slot.member, value}}), slot, missing);
+        Slot plain = slot;  // the value alone, without the count it belongs to
+        plain.of_count = false;
+        std::string words = read.field_text(object_of({{slot.member, value}}), plain, missing);
         out.push_back({value, std::move(words), now != nullptr && same_json(*now, value)});
     };
     const auto ids_in = [&](const JsonValue& where, std::string_view list, std::string_view type = {}) {

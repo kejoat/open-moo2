@@ -15,6 +15,7 @@
 #include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/choice_box.hpp"
+#include "openmoo2/ui/mod_page_screen.hpp"
 
 namespace openmoo2::app {
 
@@ -58,8 +59,15 @@ struct CampaignBox {
 
 // Briefing of the map, its goals and the messages of the start.
 [[nodiscard]] std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGame& game);
-// The goals as they stand, then the briefing.
+// The same as plain boxes: the goals, then the briefing. Where the pictures of the window of the goals are missing.
 [[nodiscard]] std::vector<CampaignBox> goal_boxes(const Session& session, const CampaignGame& game);
+// The window of the goals (key O, #2927): the counters the author shows, the goals as they stand, what ends in a
+// defeat, then the briefing.
+[[nodiscard]] ui::ModPage goals_page(const Session& session, const CampaignGame& game);
+// Beside the map: the same counters, and of the goals those that are still open.
+[[nodiscard]] ui::ModPage goals_beside(const Session& session, const CampaignGame& game);
+// After loading: the campaign and its map; the turn and how many goals are open; the first of them.
+[[nodiscard]] CampaignBox recap_box(const Session& session, const CampaignGame& game);
 // The map has ended.
 [[nodiscard]] std::vector<CampaignBox> result_boxes(const Session& session, const CampaignGame& game,
                                                     const campaign::MapResult& result);

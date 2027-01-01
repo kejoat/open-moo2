@@ -112,7 +112,7 @@ bool fits(const JsonValue& part, const Form& form, std::string_view name) {
             });
             return slot != nullptr && count == 1;
         }
-        return slot != nullptr && !(slot->kind == SlotKind::building && value.is_array());
+        return slot != nullptr && !slot->of_count && !(slot->kind == SlotKind::building && value.is_array());
     });
 }
 

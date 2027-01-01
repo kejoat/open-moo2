@@ -16,6 +16,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../../src/editor/src/own_text.hpp"
 #include "../../src/editor/src/rule_parts.hpp"
 #include "../test_tmp.hpp"
 #include "kept_copies.hpp"
@@ -234,6 +235,9 @@ TEST_CASE("rules: every condition is taken by the game, with every field at its 
                 if (slot.optional) {
                     step(*work, [&](const RuleEdit& e) { return e.add_field(part, slot); });
                     playable(work->document());
+                }
+                if (slot.kind == SlotKind::text) {
+                    continue;  // its words are typed
                 }
                 if (slot.kind == SlotKind::amount || slot.kind == SlotKind::whole) {
                     for (const std::int64_t value : {slot.least, slot.most, slot.least - 1, slot.most + 1}) {
@@ -1573,4 +1577,70 @@ TEST_CASE("rules: the words of a map that is not shown follow when its goal is r
     CHECK(work->plan().end == own_end(work->plan()));
     REQUIRE(work->undo());
     CHECK(bytes(work->document()) == before);
+}
+
+TEST_CASE("rules: a count gets a name the player sees, a largest number and a bar (#2927)", "[editor][rules]") {
+    for (const std::string_view name : {"counter", "add"}) {
+        INFO(name);
+        const auto work = rich_work();
+        const bool asks = name == "counter";
+        const Form& form = asks ? *condition_form(name) : *effect_form(name);
+        const std::string before = bytes(work->document());
+        const auto did = step(*work, [&](const RuleEdit& e) { return asks ? e.add_goal(form) : e.add_event(form); });
+        const Path part = asks ? Path{did.chosen[0], did.chosen[1], std::string{"when"}}
+                               : Path{did.chosen[0], did.chosen[1], std::string{"then"}, std::size_t{0}};
+        const Slot &show = *form.slot("show"), &most = *form.slot("max"), &bar = *form.slot("bar");
+        const auto count = [&] {
+            const JsonValue* v = work->document().find({std::string{"campaign.json"}, std::string{"variables"}});
+            REQUIRE(v != nullptr);
+            REQUIRE(v->items.size() == 1);
+            return v->items[0];
+        };
+        const auto sentence = [&](bool german = false) { return said(rules(*work, german)[asks ? 1 : 2]); };
+        CHECK(sentence().find("shown") == std::string::npos);
+        step(*work, [&](const RuleEdit& e) { return e.add_field(part, show); });
+        REQUIRE(count().find("show") != nullptr);
+        const std::string text = count().find("show")->string;
+        const JsonValue* words = work->document().find({std::string{"text/en.json"}, text});
+        REQUIRE(words != nullptr);
+        CHECK(words->string == "count");  // as the author calls it, until he types something else
+        CHECK(sentence().find(", shown as \"count\"") != std::string::npos);
+        CHECK(sentence(true).find("zu sehen als") != std::string::npos);
+        playable(work->document());
+        // A bar is full somewhere, so a largest number comes with it and goes only together with it.
+        step(*work, [&](const RuleEdit& e) { return e.add_field(part, bar); });
+        CHECK(same_json(*count().find("bar"), json("true")));
+        CHECK(same_json(*count().find("max"), json("10")));
+        CHECK(sentence().find("with a bar") != std::string::npos);
+        playable(work->document());
+        step(*work, [&](const RuleEdit& e) { return e.set_number(part, most, {}, -5); });
+        CHECK(same_json(*count().find("max"), json("1")));
+        step(*work, [&](const RuleEdit& e) { return e.remove_field(part, most); });
+        CHECK(count().find("bar") == nullptr);
+        playable(work->document());
+        step(*work, [&](const RuleEdit& e) { return e.add_field(part, bar); });
+        step(*work, [&](const RuleEdit& e) { return e.remove_field(part, show); });
+        CHECK(count().find("bar") == nullptr);                                         // nobody would see it
+        CHECK(work->document().find({std::string{"text/en.json"}, text}) == nullptr);  // and its name is gone
+        playable(work->document());
+        // With the last one that names the count everything of it goes.
+        step(*work, [&](const RuleEdit& e) { return e.add_field(part, show); });
+        step(*work, [&](const RuleEdit& e) { return e.remove(asks ? Path{did.chosen[0], did.chosen[1]} : part); });
+        CHECK(bytes(work->document()).find("count.") == std::string::npos);
+        while (work->document().steps() > 0 && bytes(work->document()) != before) {
+            REQUIRE(work->undo());
+        }
+        CHECK(bytes(work->document()) == before);
+    }
+    // A count that is asked for more than ten gets as far.
+    const auto work = rich_work();
+    const Form& form = *condition_form("counter");
+    const auto did = step(*work, [&](const RuleEdit& e) { return e.add_goal(form); });
+    const Path part{did.chosen[0], did.chosen[1], std::string{"when"}};
+    step(*work, [&](const RuleEdit& e) { return e.set_number(part, *form.slot("at_least"), {}, 50); });
+    step(*work, [&](const RuleEdit& e) { return e.add_field(part, *form.slot("max")); });
+    CHECK(bytes(work->document()).find("\"max\": 50") != std::string::npos);
+    // The word "show" of a step in a sequence is no name of a text.
+    CHECK_FALSE(names_text(json(R"({ "show": "text", "text": "a" })"), "show"));
+    CHECK(names_text(json(R"({ "id": "a", "type": "counter", "show": "b" })"), "show"));
 }

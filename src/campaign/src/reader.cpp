@@ -2412,7 +2412,7 @@ private:
             }
             const JsonValue* start = e.find("start");
             if (var.counter) {
-                only(e, kCounter, {"id", "type", "min", "max", "start"});
+                only(e, kCounter, {"id", "type", "min", "max", "start", "show", "bar"});
                 var.min = e.find("min") != nullptr ? whole(*e.find("min"), "min", -kMaxNumber, kMaxNumber) : 0;
                 var.max = e.find("max") != nullptr ? whole(*e.find("max"), "max", -kMaxNumber, kMaxNumber) : kMaxNumber;
                 if (var.min > var.max) {
@@ -2425,6 +2425,21 @@ private:
                 }
                 var.start = start != nullptr ? whole(*start, "start", var.min, var.max)
                                              : std::clamp<std::int64_t>(0, var.min, var.max);
+                var.show = key_in(e, "show");
+                var.bar = truth_in(e, "bar", false);
+                if (var.bar && var.show.empty()) {
+                    both(
+                        e.line,
+                        std::format("the counter {} has a \"bar\" but no \"show\": only a counter with a name is shown",
+                                    var.id),
+                        std::format("der Zähler {} hat \"bar\", aber kein \"show\": Nur ein Zähler mit Namen wird "
+                                    "gezeigt",
+                                    var.id));
+                } else if (var.bar && (e.find("max") == nullptr || var.max < 1)) {
+                    both(e.line,
+                         std::format("the bar of the counter {} needs a \"max\" above 0: there it is full", var.id),
+                         std::format("der Balken des Zählers {} braucht ein \"max\" über 0: Dort ist er voll", var.id));
+                }
             } else {
                 only(e, kFlag, {"id", "type", "start"});
                 var.start = start != nullptr && truth(*start, "start") ? 1 : 0;

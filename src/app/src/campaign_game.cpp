@@ -1881,7 +1881,27 @@ ui::Transition open_campaign_goals(Session& session, ui::Screen* map) {
         auto* const under = dynamic_cast<ui::GalaxyMapScreen*>(map);
         then = [&session, under] { return ask_to_play_on(session, nullptr, under); };
     }
-    return show_campaign_boxes(session, goal_boxes(session, *session.campaign), std::move(then));
+    auto art = session.assets ? ui::load_metal_art(*session.assets)
+                              : Unexpected<std::string>{std::string{"no data folder is open"}};
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "campaign: the goals come as plain boxes: {}", art.error());
+        return show_campaign_boxes(session, goal_boxes(session, *session.campaign), std::move(then));
+    }
+    return ui::Transition::push(std::make_unique<ui::ModPageScreen>(
+        std::move(*art), goals_page(session, *session.campaign), session.language, ui::GoalsWindow{std::move(then)}));
+}
+
+void arm_recap(Session& session, ui::Screen& map) {
+    auto* const galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
+    // At the start of a map the briefing comes again, and a guide says itself what is to be done.
+    if (galaxy == nullptr || !session.campaign || !session.comforts.campaign_goals || campaign_map_ended(session) ||
+        guide_speaks(*session.campaign) || !session.save || save::full_stardate(*session.save) <= kStartStardate) {
+        return;
+    }
+    galaxy->set_start_prompt([&session, next = galaxy->start_prompt()](ui::GalaxyMapScreen& self) {
+        self.set_start_prompt(next);  // what else waits comes behind it
+        return show_campaign_boxes(session, {recap_box(session, *session.campaign)}, {});
+    });
 }
 
 // ---- saving ----

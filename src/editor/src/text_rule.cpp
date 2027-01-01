@@ -34,7 +34,7 @@ void collect(const JsonValue& v, std::set<std::string, std::less<>>& out) {
     for (const JsonMember& m : v.members) {
         if (!m.value.is_string()) {
             collect(m.value, out);
-        } else if (names_text(m.key)) {
+        } else if (names_text(v, m.key)) {
             out.insert(m.value.string);
         }
     }

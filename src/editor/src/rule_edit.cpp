@@ -321,6 +321,30 @@ public:
             object_of({{"id", text_value(id)}, {"type", text_value(counter ? "counter" : "flag")}}));
         return id;
     }
+    // Where a field of this part stands: in the part, or in the count it names; null = there is none.
+    [[nodiscard]] JsonValue* place_of(JsonValue& part, const Slot& slot) {
+        if (!slot.of_count) {
+            return &part;
+        }
+        const std::size_t at = index_of(variables_.items, text_in(part, "variable"));
+        return at == kNoIndex || text_in(variables_.items[at], "type") != "counter" ? nullptr : &variables_.items[at];
+    }
+    // A bar is full at a largest number above 0, and only a count with a name is shown.
+    static void settle_count(JsonValue& count, std::string_view member) {
+        constexpr std::int64_t kUsualMost = 10;
+        const auto least =
+            std::max({whole_in(count, "start").value_or(0), whole_in(count, "min").value_or(0), std::int64_t{1}});
+        const JsonValue* bar = count.find("bar");
+        if (bar != nullptr && bar->is_bool() && bar->boolean && whole_in(count, "max").value_or(0) < 1) {
+            member == "max" ? take(count, "bar") : put(count, "max", number_value(std::max(kUsualMost, least)));
+        }
+        if (count.find("show") == nullptr) {
+            take(count, "bar");
+        }
+        if (const auto most = whole_in(count, "max"); member == "max" && most && *most < least) {
+            put(count, "max", number_value(least));
+        }
+    }
     [[nodiscard]] std::string any_variable(bool counter) {
         for (const JsonValue& v : variables_.items) {
             if ((text_in(v, "type") == "counter") == counter && !text_in(v, "id").empty()) {
@@ -721,6 +745,7 @@ private:
         for (const std::string& id : gone_from({"variable"})) {
             forget(id);
         }
+        forget_names();
         const std::vector<std::string> shown = all_texts(map);
         for (const std::string& name : gone_from({"text", "name"})) {
             if (std::ranges::find(shown, name) != shown.end()) {
@@ -756,8 +781,21 @@ private:
             }
         }
         if (uses == 0 && !named_elsewhere("counter", id)) {
-            std::erase_if(variables_.items,
-                          [&](const JsonValue& v) { return text_in(v, "id") == id && only(v, {"id", "type"}); });
+            std::erase_if(variables_.items, [&](const JsonValue& v) {
+                return text_in(v, "id") == id && only(v, {"id", "type", "max", "show", "bar"});
+            });
+        }
+    }
+    // The names of counts that nobody is shown any more.
+    void forget_names() {
+        const JsonValue* before = document_.find({std::string{kMain}, std::string{"variables"}});
+        for (std::size_t i = 0; before != nullptr && i < before->items.size(); ++i) {
+            const std::string name = text_in(before->items[i], "show");
+            const bool stays =
+                std::ranges::any_of(variables_.items, [&](const JsonValue& v) { return text_in(v, "show") == name; });
+            if (!name.empty() && !stays && uses_of_text(document_, name) == 1) {
+                erase_text(document_, name, gone_);
+            }
         }
     }
 
@@ -1219,7 +1257,8 @@ RuleResult RuleEdit::group(const Path& outer) const {
 RuleResult RuleEdit::add_field(const Path& part, const Slot& slot, std::string_view words) const {
     Draft step(*this);
     JsonValue* v = step.there() ? inside(step.map, part) : nullptr;
-    if (v == nullptr || !v->is_object()) {
+    v = v != nullptr && v->is_object() ? step.place_of(*v, slot) : nullptr;
+    if (v == nullptr) {
         return not_there();
     }
     if (v->find(slot.member) != nullptr) {
@@ -1230,7 +1269,10 @@ RuleResult RuleEdit::add_field(const Path& part, const Slot& slot, std::string_v
         if (!step.has_words()) {
             return refuse("The texts of this campaign are missing.", "Die Texte dieser Kampagne fehlen.");
         }
-        const std::string base = std::format("{}.{}", station_, text_in(*v, "id").empty() ? "text" : text_in(*v, "id"));
+        const std::string id = text_in(*v, "id");
+        const std::string base = std::format("{}.{}", slot.of_count ? "count" : station_, id.empty() ? "text" : id);
+        const std::string own = shown_id(id);
+        words = words.empty() && slot.of_count ? std::string_view{own} : words;
         value = text_value(
             step.new_text(base, words.empty() ? (step.german ? "Das ist zu tun." : "This is to be done.") : words));
     } else if (slot.kind == SlotKind::group) {
@@ -1248,8 +1290,22 @@ RuleResult RuleEdit::add_field(const Path& part, const Slot& slot, std::string_v
         }
         value = std::move(*first);
     }
-    v = inside(step.map, part);
-    put(*v, slot.member, std::move(value));
+    // A count that is asked for 50 can get as far.
+    const JsonValue& asks = *inside(step.map, part);
+    const Form* const form = slot.of_count ? condition_form(text_in(asks, "is")) : nullptr;
+    const Slot* const least = form != nullptr ? form->slot("at_least") : nullptr;
+    const std::int64_t asked = least != nullptr ? std::ranges::max(number_in(asks, *least).values) : 0;
+    v = step.place_of(*inside(step.map, part), slot);
+    if ((slot.member == "max" || slot.member == "bar") && slot.of_count && v->find("max") == nullptr) {
+        constexpr std::int64_t kUsualMost = 10;
+        put(*v, "max", number_value(std::max(kUsualMost, asked)));
+    }
+    if (slot.member != "max" || !slot.of_count) {
+        put(*v, slot.member, std::move(value));
+    }
+    if (slot.of_count) {
+        Draft::settle_count(*v, slot.member);
+    }
     if (slot.member == "hold") {  // the order that frees them names them, and only a computer player's can stay
         if (text_in(*v, "group").empty()) {
             put(*v, "group", text_value(step.new_group()));
@@ -1264,10 +1320,15 @@ RuleResult RuleEdit::add_field(const Path& part, const Slot& slot, std::string_v
 RuleResult RuleEdit::remove_field(const Path& part, const Slot& slot) const {
     Draft step(*this);
     JsonValue* v = step.there() ? inside(step.map, part) : nullptr;
+    v = v != nullptr ? step.place_of(*v, slot) : nullptr;
     if (v == nullptr) {
         return not_there();
     }
     take(*v, slot.member);
+    if (slot.of_count) {
+        Draft::settle_count(*v, slot.member);
+        return step.done(part);
+    }
     if (slot.member == "group" && v->find("do") != nullptr) {
         take(*v, "hold");  // without a name nobody could free them
     }
@@ -1278,6 +1339,7 @@ RuleResult RuleEdit::set_number(const Path& part, const Slot& slot, std::optiona
                                 std::int64_t value) const {
     Draft step(*this);
     JsonValue* v = step.there() ? inside(step.map, part) : nullptr;
+    v = v != nullptr ? step.place_of(*v, slot) : nullptr;
     if (v == nullptr) {
         return not_there();
     }
@@ -1297,6 +1359,9 @@ RuleResult RuleEdit::set_number(const Path& part, const Slot& slot, std::optiona
         put(*member_of(*v, member), kNames[*level], number_value(value));
     } else {
         put(*v, member, number_value(value));
+    }
+    if (slot.of_count) {
+        Draft::settle_count(*v, slot.member);
     }
     return step.done(part, std::string{slot.member});
 }
@@ -1338,10 +1403,16 @@ RuleResult RuleEdit::set_share(const Path& part, const Slot& slot, bool share) c
 RuleResult RuleEdit::choose(const Path& part, const Slot& slot, const RuleChoice& choice) const {
     Draft step(*this);
     JsonValue* v = step.there() ? inside(step.map, part) : nullptr;
+    v = v != nullptr ? step.place_of(*v, slot) : nullptr;
     if (v == nullptr) {
         return not_there();
     }
     const auto chosen = [&] { return step.done(part, std::string{slot.member}); };
+    if (slot.of_count) {
+        put(*v, slot.member, choice.value);
+        Draft::settle_count(*v, slot.member);
+        return chosen();
+    }
     // How the conditions of a group are joined: the name of its list.
     if (slot.member.starts_with('+')) {
         const std::string_view name = group_name(*v), to = choice.value.string;
