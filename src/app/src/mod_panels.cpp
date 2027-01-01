@@ -14,6 +14,7 @@
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 
 namespace openmoo2::app {
@@ -152,6 +153,7 @@ void PanelsBeside::fill() {
             .campaign = session_.campaign.get(),
             .viewer = session_.viewer,
             .language = session_.language,
+            .large = session_.campaign && ui::access_look().large_boxes,
             .screen = screen,
             .colony = colony,
             .switched = session_.options.mod_panels};

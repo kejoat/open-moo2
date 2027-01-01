@@ -48,12 +48,17 @@ struct ModPage {
     std::string when{};   // "Turn 51", at the right of the same line
     std::vector<ModPagePart> parts{};
     std::string instead{};  // a sentence of the program in place of the parts
+    bool large = false;     // of the goals: larger letters, for players who have switched on larger boxes (#2927)
 };
 
 // How wide a text is in a look, in pixels.
 using LookWidth = std::function<std::int32_t(const TextLook& look, std::string_view utf8)>;
 
 inline constexpr std::int32_t kModPagePitch = 14;  // from one row to the next
+[[nodiscard]] constexpr std::int32_t mod_page_pitch(bool large) noexcept {
+    constexpr std::int32_t kLargePitch = 18;
+    return large ? kLargePitch : kModPagePitch;
+}
 inline constexpr std::size_t kModPageButtons = 2;  // the scripts of this game, close
 
 // Where the parts of the window stand on a canvas.
@@ -67,7 +72,7 @@ struct ModPageLayout {
     render::Rect scripts{};   // the buttons
     render::Rect close{};
 };
-[[nodiscard]] ModPageLayout mod_page_layout(render::Size canvas) noexcept;
+[[nodiscard]] ModPageLayout mod_page_layout(render::Size canvas, bool large = false) noexcept;
 
 // A row as it is drawn; places count from the left edge of ModPageLayout::rows.
 struct ModPageRow {
@@ -88,6 +93,7 @@ struct ModPageRow {
     std::int32_t bar_x = 0, bar_width = 0, zero = 0, full = 0;
     bool below_zero = false;
     bool small = false;  // of a table too wide for the usual letters
+    bool large = false;  // ModPage::large
 };
 // The page as rows of this width. A text that finds no room ends with "...". A number is never cut, which would make
 // another one of it: a table of too many long ones gets small letters, and where even they are too wide, "..." stands

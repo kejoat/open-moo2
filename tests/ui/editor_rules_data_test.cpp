@@ -7,7 +7,9 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <string>
@@ -17,6 +19,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/editor/rule_edit.hpp"
+#include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/editor_rules.hpp"
@@ -44,6 +47,14 @@ void step(editor::Work& work, const std::function<editor::RuleResult(const RuleE
     const auto did = work.change_rules("step", "map", make);
     INFO(did.fault.en);
     REQUIRE(did.fault.en.empty());
+}
+// Of the last effect at the start, which changes a count: the player sees it, with a bar.
+void show_count(editor::Work& work, const editor::Form& form) {
+    const auto all = editor::read_rules(work.document(), "map", {}, false);
+    const editor::Path part = all.back().lines.back().part;
+    for (const char* const member : {"show", "bar"}) {
+        step(work, [&](const RuleEdit& e) { return e.add_field(part, *form.slot(member)); });
+    }
 }
 // One of everything: all ready-made events, every condition as a goal or a defeat, every effect at the start.
 void fill(editor::Work& work) {
@@ -74,6 +85,9 @@ void fill(editor::Work& work) {
     for (const editor::Form& form : editor::effect_forms()) {
         if (RuleEdit{work.document(), "map", &work.galaxy()}.why_not(form).en.empty()) {
             step(work, [&](const RuleEdit& e) { return e.add_at_start(form); });
+        }
+        if (form.name == "add") {  // the count is shown to the player, with a bar (#2927)
+            show_count(work, form);
         }
     }
 }
@@ -304,5 +318,66 @@ TEST_CASE("editor, goals and events: time with many events (needs MOO2_LBX_DIR)"
                  REQUIRE(now.has_value());
                  id = *now;
              }) << " ms for a letter in the name of ships");
+    }
+}
+
+// What an author sees of a count that is shown to the player (#2927). OPENMOO2_SCREEN_DUMP: a folder for the pictures.
+TEST_CASE("editor, goals and events: the picture of a count that is shown (needs MOO2_LBX_DIR)",
+          "[ui][editor][rules][goals][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    REQUIRE(files.error().empty());
+    Assets assets(files);
+    auto art = load_editor_art(assets);
+    REQUIRE(art.has_value());
+    const std::string folder = content::environment_variable("OPENMOO2_SCREEN_DUMP");
+    for (const bool german : {false, true}) {
+        const auto desk = new_desk(german);
+        editor::Work& work = *desk->work;
+        const editor::Form& form = *editor::effect_form("add");
+        step(work, [&](const RuleEdit& e) { return e.add_event(form); });
+        const auto all = editor::read_rules(work.document(), "map", {}, german);
+        const editor::RuleLine line = all.back().lines.back();
+        for (const char* const member : {"show", "bar"}) {
+            step(work, [&](const RuleEdit& e) { return e.add_field(line.part, *form.slot(member)); });
+        }
+        RulesPlace& place = desk->place.rules;
+        place.extended = true;
+        place.rule = all.back().ref;
+        place.tab = RulesPlace::Tab::sentence;
+        place.line = line.outer;
+        place.part = line.part;
+        place.member = "show";
+        for (const render::Size canvas : {render::Size{640, 480}, {1280, 540}, {1280, 720}}) {
+            MapRulesScreen screen(*art, std::make_shared<EditorNames>(), desk,
+                                  german ? Language::german : Language::english, {});
+            screen.set_canvas(canvas);
+            place.tab = RulesPlace::Tab::sentence;  // a narrow window opens with the list
+            Surface surface;
+            surface.set_size(canvas);
+            screen.draw(surface);
+            const auto spots = screen.spots();
+            CHECK(std::ranges::any_of(spots, [](const auto& s) { return s.id == kTextField; }));
+            CHECK(std::ranges::any_of(spots, [&](const auto& s) {
+                return s.id >= kRuleField && s.label == (german ? "mit einem Balken" : "with a bar");
+            }));
+            if (folder.empty()) {
+                continue;
+            }
+            const formats::Palette palette = surface.rgb_palette();
+            std::vector<std::uint8_t> rgb;
+            for (const std::uint8_t i : surface.pixels().pixels()) {
+                rgb.insert(rgb.end(), {palette.colors[i].r, palette.colors[i].g, palette.colors[i].b});
+            }
+            const auto png = formats::encode_png_rgb(static_cast<std::uint32_t>(canvas.w),
+                                                     static_cast<std::uint32_t>(canvas.h), rgb);
+            std::ofstream(std::filesystem::path{folder} /
+                              std::format("goals-editor-{}x{}-{}.png", canvas.w, canvas.h, german ? "de" : "en"),
+                          std::ios::binary)
+                .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+        }
     }
 }

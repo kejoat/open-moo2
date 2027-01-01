@@ -74,6 +74,7 @@ private:
         const void* campaign = nullptr;
         std::uint16_t viewer = 0;
         Language language = Language::english;
+        bool large = false;  // letters of the goals
         std::size_t screen = 0;
         std::optional<std::uint16_t> colony{};
         std::string switched{};
