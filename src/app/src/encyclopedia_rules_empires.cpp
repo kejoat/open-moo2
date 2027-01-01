@@ -356,6 +356,12 @@ void speed(RuleWriter& w) {
 }
 
 void obstacles(RuleWriter& w) {
+    std::string gates;  // those the reader knows
+    for (const int app : {99, 170}) {
+        if (w.shown({app})) {
+            gates += (gates.empty() ? "" : ", ") + technology_mark(app);
+        }
+    }
     constexpr int kUnits = 30;  // of the map in a parsec
     const sim::MovementRules& m = w.rules().movement;
     w.page("obstacles", "Obstacles between the stars", "Hindernisse zwischen den Sternen",
@@ -373,10 +379,14 @@ void obstacles(RuleWriter& w) {
             "Flotten fliegen geradeaus. Liegt ein Nebel auf dem Weg, kriechen sie hindurch; liegt ein Schwarzes Loch "
             "zu nahe daran, geht dieser Weg gar nicht, und sie müssen über einen anderen Stern. Ein Offizier, der "
             "navigieren kann, führt seine Flotte durch beides.")
-        .say("{197}: fleets of others who fly to this star make only 1 parsec a turn on the last %1 parsecs.",
-             "{197}: Flotten anderer, die zu diesem Stern fliegen, schaffen auf den letzten %1 Parsec nur 1 je "
-             "Spielzug.",
-             {num(sim::int_sqrt(m.zone_radius_sq) / kUnits)})
+        .say("A wormhole leads past a black hole, too.", "Auch ein Wurmloch führt an einem Schwarzen Loch vorbei.");
+    if (!gates.empty()) {
+        w.say("Between your own stars so does " + gates + ".", "Zwischen deinen Sternen kann das auch " + gates + ".");
+    }
+    w.say("{197}: fleets of others who fly to this star make only 1 parsec a turn on the last %1 parsecs.",
+          "{197}: Flotten anderer, die zu diesem Stern fliegen, schaffen auf den letzten %1 Parsec nur 1 je "
+          "Spielzug.",
+          {num(sim::int_sqrt(m.zone_radius_sq) / kUnits)})
         .part()
         .say(
             "While hyperspace is disturbed, an <rule:events|event>, no fleet can set out, except with the trait "

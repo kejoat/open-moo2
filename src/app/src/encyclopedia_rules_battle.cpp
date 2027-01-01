@@ -327,17 +327,26 @@ void boarding(RuleWriter& w) {
         .say(
             "You choose what they do. A raid destroys devices and weapons; most of the marines come back. A capture is "
             "a fight to the end: in each round both sides throw 1 to 100 and add their strength, and the lower one "
-            "loses a marine, on a tie both. If yours are left, the ship is yours, provided you win the battle.",
+            "is hit, on a tie both. If yours are left, the ship is yours, provided you win the battle.",
             "Du wählst, was sie tun. Ein Überfall zerstört Geräte und Waffen; die meisten Marines kommen zurück. Eine "
             "Eroberung geht bis zum Ende: In jeder Runde würfeln beide Seiten 1 bis 100 und zählen ihre Stärke dazu, "
-            "und wer weniger hat, verliert einen Marine, bei Gleichstand beide. Bleiben deine übrig, gehört das Schiff "
+            "und wer weniger hat, wird getroffen, bei Gleichstand beide. Bleiben deine übrig, gehört das Schiff "
             "dir, wenn du den Kampf gewinnst.")
         .say("{150} on the target: in half of the cases it blows itself up instead.",
              "{150} auf dem Ziel: In der Hälfte der Fälle sprengt es sich stattdessen selbst.")
         .say("The strength is that of <rule:ground|ground troops>.",
              "Die Stärke ist die von "
-             "<rule:ground|Bodentruppen>.")
-        .say("{159}: the defenders get +20.", "{159}: Die Verteidiger bekommen +20.");
+             "<rule:ground|Bodentruppen>.");
+    const std::string crew = signed_num(w.rules().crew.back()[3]);  // of the best crew
+    if (w.on("fix.combat.capture_crew")) {
+        w.say("<rule:crews|Experienced crews> add up to %1.", "<rule:crews|Erfahrene Mannschaften> bringen bis zu %1.",
+              {crew});
+    } else {
+        w.say("In a raid <rule:crews|experienced crews> add up to %1, in a capture nothing.",
+              "Bei einem Überfall bringen <rule:crews|erfahrene Mannschaften> bis zu %1, bei einer Eroberung nichts.",
+              {crew});
+    }
+    w.say("{159}: the defenders get +20.", "{159}: Die Verteidiger bekommen +20.");
     if (w.on("fix.combat.captured_ship_rests") || w.on(sim::kShipInitiativeRule)) {
         w.say("A captured ship rests until the battle is over; only with the trait {r468} can you use it at once.",
               "Ein erobertes Schiff ruht, bis der Kampf vorbei ist; nur mit der Eigenschaft {r468} kannst du es sofort "
@@ -381,12 +390,14 @@ void bombing(RuleWriter& w) {
     }
     if (w.shown({48, 28})) {
         w.say(
-            "Biological weapons kill only inhabitants and troops, no buildings and no androids. They can leave a "
-            "colony with buildings and nobody in it. Computer empires "
-            "resent it, also those you do not attack.",
-            "Biologische Waffen töten nur Einwohner und Truppen, keine Gebäude und keine Androiden. Es kann eine "
-            "Kolonie zurückbleiben, in der Gebäude stehen, aber niemand mehr lebt. Computerreiche "
-            "nehmen das übel, auch die, die du nicht angreifst.");
+             "Biological weapons kill only inhabitants and troops, no buildings and no androids. They can leave a "
+             "colony with buildings and nobody in it. Computer empires "
+             "resent it, also those you do not attack.",
+             "Biologische Waffen töten nur Einwohner und Truppen, keine Gebäude und keine Androiden. Es kann eine "
+             "Kolonie zurückbleiben, in der Gebäude stehen, aber niemand mehr lebt. Computerreiche "
+             "nehmen das übel, auch die, die du nicht angreifst.")
+            .say("Without tactical combat these weapons do nothing.",
+                 "Ohne taktische Kämpfe wirken diese Waffen nicht.");
     }
     w.say("{107}: biological weapons work only half as often.", "{107}: Biologische Waffen wirken nur halb so oft.");
     if (w.shown({107})) {
@@ -524,6 +535,7 @@ void events(RuleWriter& w) {
             "largest one never gets any. On the easiest level nothing bad happens at all.",
             "Schlechte Ereignisse suchen sich große Reiche; das kleinste bleibt verschont. Gute suchen sich kleine; "
             "das größte bekommt nie eines. Auf der leichtesten Stufe geschieht gar nichts Schlechtes.")
+        .say("Only an exploding star can strike anybody.", "Nur ein explodierender Stern kann jeden treffen.")
         .say(
             "The trait {r469} keeps nearly all bad ones away and brings good ones of its own, even when random events "
             "are "
@@ -580,12 +592,16 @@ void invaders(RuleWriter& w) {
             "zählen, "
             "hängt von der <rule:difficulty|Stufe> ab: auf der leichtesten %1 %, auf der mittleren %2 %, auf der "
             "schwersten %3 %.",
-            {num(r.human_weight_pct[0]), num(r.human_weight_pct[2]), num(r.human_weight_pct[4])})
-        .say(
-            "{52}: with it your fleet can attack their home. Whoever destroys the defenders there has "
-            "<rule:ending|won the game>.",
-            "{52}: Damit kann deine Flotte ihre Heimat angreifen. Wer dort die Verteidiger zerstört, hat "
-            "<rule:ending|das Spiel gewonnen>.");
+            {num(r.human_weight_pct[0]), num(r.human_weight_pct[2]), num(r.human_weight_pct[4])});
+    if (r.lucky_divisor > 1) {
+        w.say("With the trait {r469} that is divided by %1.", "Mit der Eigenschaft {r469} wird das durch %1 geteilt.",
+              {num(r.lucky_divisor)});
+    }
+    w.say(
+        "{52}: with it your fleet can attack their home. Whoever destroys the defenders there has "
+        "<rule:ending|won the game>.",
+        "{52}: Damit kann deine Flotte ihre Heimat angreifen. Wer dort die Verteidiger zerstört, hat "
+        "<rule:ending|das Spiel gewonnen>.");
 }
 
 void difficulty(RuleWriter& w) {
@@ -693,8 +709,8 @@ void score(RuleWriter& w) {
             "hast. Der Schwierigkeitsgrad zählt nicht.",
             {num(e.pick_unit)});
     if (e.pick_flat != 100) {
-        w.say("In this game the sum counts only as %1% before that.",
-              "In diesem Spiel zählt die Summe davor nur als %1 %.", {num(e.pick_flat)});
+        w.say("In this game the sum counts as %1% before that.", "In diesem Spiel zählt die Summe davor als %1 %.",
+              {num(e.pick_flat)});
     }
 }
 
