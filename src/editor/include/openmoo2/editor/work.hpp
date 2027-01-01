@@ -309,6 +309,7 @@ private:
     Lamp lamp_ = Lamp::untouched;
     Words why_{};
     Words beside_{};
+    void add_note(const Words& said);                 // behind what the page has to say already
     int waited_ = 0;                                  // milliseconds since the last change
     int unsaved_ = 0;                                 // and since the first one that is not saved
     std::pair<std::string, FieldKind> same_field_{};  // the goal and the field the last step has set
