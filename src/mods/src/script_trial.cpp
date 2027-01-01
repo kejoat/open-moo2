@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // A mod's script tried without a game, for its author (try_script in script.hpp).
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <exception>
 #include <format>
@@ -24,6 +25,7 @@ using scripting::Value;
 constexpr int kEmpires = 4;                       // of the made-up game; a person plays the first one
 constexpr std::int64_t kTurns = 100;              // each is tried with small and with large answers
 constexpr std::uint64_t kMostWork = 100'000'000;  // instructions of the whole trial, a second or two
+constexpr std::size_t kLeastTries = 10;           // of each moment, whatever those before it have taken
 
 // Answers without a game: everything small, or everything large. Names that the mod does not have are noted.
 class Trial final : public scripting::GameAccess {
@@ -263,6 +265,7 @@ public:
             }
         }
         answers(((first.events >> static_cast<unsigned>(Event::answered)) & 1U) != 0);
+        look_at_a_turn(first.events);
     }
 
 private:
@@ -279,13 +282,38 @@ private:
         out_.instructions = std::max(out_.instructions, used);
     }
 
+    // What may come together in one turn: start, end and an answer. Each was tried alone with all its work, a game
+    // counts them together. A warning and no mistake: the turns in which they work most need not be the same one.
+    void look_at_a_turn(std::uint32_t events) {
+        bool listens = false;  // to what happens, which has a part of the work of its own (ScriptHost::start)
+        for (std::size_t e = 0; e < scripting::kEventCount; ++e) {
+            listens = listens || (((events >> e) & 1U) != 0 && scripting::is_happening(static_cast<Event>(e)));
+        }
+        const std::uint64_t room = scripting::kModLimits.instructions_per_turn -
+                                   (listens ? scripting::kHappeningsInstructions : std::uint64_t{0});
+        const std::uint64_t all = most_together_[0] + most_together_[1] + most_together_[2];
+        if (all <= room) {
+            return;
+        }
+        package::Problem problem = problem_of({}, 0, true);
+        problem.text = {
+            std::format(
+                "its moments turn_start, turn_end and answered need up to {} instructions in one turn together. "
+                "The game allows {}{} and stops a script that needs more",
+                all, room, listens ? ", because it also listens to what happens," : ""),
+            std::format("seine Momente turn_start, turn_end und answered brauchen in einem Spielzug zusammen bis zu {} "
+                        "Anweisungen. Das Spiel erlaubt {}{} und hält ein Skript an, das mehr braucht",
+                        all, room, listens ? ", weil es auch hört, was geschieht," : "")};
+        tell(std::move(problem));
+    }
+
     // One function in all turns. A fault that comes with every answer is a mistake; one that needs certain answers may
     // never happen.
     void moment(Event event) {
         Faults faults;
         std::size_t tried = 0;
         for (std::int64_t n = 0; n < 2 * kTurns; ++n) {
-            if (work_ > kMostWork) {
+            if (work_ > kMostWork && tried >= kLeastTries) {
                 out_.cut_short = true;
                 break;
             }
@@ -313,7 +341,7 @@ private:
         for (std::size_t i = 0; i < asked_.size(); ++i) {  // it grows on the way
             const AskedQuestion q = asked_[i];
             for (std::size_t n = 0; n < 2 * q.answers.size(); ++n) {
-                if (work_ > kMostWork) {
+                if (work_ > kMostWork && tried >= kLeastTries) {
                     out_.cut_short = true;
                     break;
                 }
@@ -360,6 +388,11 @@ private:
         scripting::ApiSession session(trial, limits.messages_per_turn, limits.commands_per_turn, limits.owner);
         const scripting::EngineResult result = engine_->run(mod_.script, event, session, limits);
         count(result);
+        constexpr std::array<Event, 3> kTogether{Event::turn_start, Event::turn_end, Event::answered};
+        if (const auto at = std::ranges::find(kTogether, event.event); at != kTogether.end()) {
+            std::uint64_t& most = most_together_.at(static_cast<std::size_t>(at - kTogether.begin()));
+            most = std::max(most, std::min(result.instructions, limits.instructions) + scripting::kEventCost);
+        }
         for (const AskedQuestion& q : trial.asked) {
             if (std::ranges::find(asked_, q) == asked_.end()) {
                 asked_.push_back(q);
@@ -386,6 +419,7 @@ private:
     const Mod& mod_;
     ScriptReport& out_;
     std::uint64_t work_ = 0;
+    std::array<std::uint64_t, 3> most_together_{};  // the most that each moment of look_at_a_turn() took, room included
     std::vector<AskedQuestion> asked_{};
     std::unique_ptr<scripting::ScriptEngine> engine_ = scripting::make_lua_engine();
 };
