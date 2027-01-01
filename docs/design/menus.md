@@ -377,7 +377,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `log_detailed`, `log_level`, `log_modules`, `log_size`, `log_files`, `log_small_size`, `log_small_files` | for bug reports, explained in [`../logging.md`](../logging.md) |
 | `game_enemy_moves` | without effect, in the original too |
 | `build_list` | the player's lists, changed with their own window |
-| `game_last_slot`, `game_declined_states`, `game_load_folder`, `campaign_scripts_allowed`, `mod_panels_on`, `new_game_*`, `last_rules_classic`, `moved_settings`, `tip_wait_all_told`, `tutorial_offered` | the program's memory |
+| `game_last_slot`, `game_declined_states`, `game_load_folder`, `campaign_scripts_allowed`, `mod_panels_on`, `new_game_*`, `last_rules_classic`, `moved_settings`, `tip_wait_all_told`, `tutorial_offered`, `network_hint_read` | the program's memory |
 | `ship_initiative` | a rule of each game in the Remake (#940), in the row "rule changes" |
 | `battle_panel_own`, `battle_panel_target` | on the page that the row of the battle panel opens |
 | `tutorial`, `tutorial_step`, `battle_specials`, `battle_crew`, `battle_ships_to_move`, `battle_target_systems`, `battle_target_weapons`, `battle_target_crew`, `battle_window_order` | of older versions, only read |

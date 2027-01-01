@@ -221,7 +221,7 @@ TEST_CASE("rule pages: both languages, links that lead somewhere, nothing left o
         return out;
     };
     const std::vector<std::string> order = ids_of(Language::english);
-    CHECK(order.size() == 45);
+    CHECK(order.size() == 46);
     CHECK(ids_of(Language::german) == order);  // an open page stays when the language changes
     const Switches ids(order.begin(), order.end());
     for (const Language language : {Language::english, Language::german}) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The start options of a network game (net_start.hpp).
+// The ways to a network game (net_start.hpp).
 #include "net_start.hpp"
 
 #include <chrono>
@@ -14,6 +14,7 @@
 
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/mod_choice.hpp"
+#include "openmoo2/app/net_address.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/seat_store.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -41,6 +42,7 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& /*stack*/, std::f
                ? "network games do not work on macOS yet"
                : "";
 }
+void NetStart::offer_network(Session& /*session*/, const std::function<void()>& /*system*/) {}
 void NetStart::frame(const Session& /*session*/) {}
 #else
 
@@ -49,6 +51,9 @@ struct NetStart::Library {
 };
 
 NetStart::NetStart(const Options& options) : options_(options) {
+    if (run_by_machine(options)) {
+        net::LineLibrary::limit(net::Reach::here);  // it runs beside somebody, who would get the firewall's question
+    }
     if (options.net_port != 0 || options.network_port != 0 || !options.net_place.empty()) {
         library_ = std::make_unique<Library>();
     }
@@ -62,25 +67,29 @@ NetStart::~NetStart() {
     }
 }
 
-namespace {
-// This computer's end of a game that others can join at `port` of 127.0.0.1. Nothing listens yet.
-std::shared_ptr<HostedGame> game_at(Session& session, std::uint16_t port) {
+std::shared_ptr<HostedGame> game_at(Session& session, std::uint16_t port, bool at_home) {
     // Before the proof the library itself ends a line with a packet that is larger than any of it.
-    auto game = std::make_shared<HostedGame>(
-        session, std::make_shared<net::LibraryConnector>(
-                     net::LibraryWay{.port = port, .first_packets = static_cast<int>(net::kLargestProof)}));
+    const auto line = std::make_shared<net::LibraryConnector>(
+        net::LibraryWay{.port = port, .first_packets = static_cast<int>(net::kLargestProof)});
+    auto game = std::make_shared<HostedGame>(session, line);
+    if (at_home) {
+        game->find_addresses(
+            {.addresses = [](net::Reach most) { return net::own_addresses(net::cards_of_this_computer(), most); },
+             .open_at = [line](std::uint32_t address, net::Reach most) { return line->open_at(address, most); }});
+    }
     game->know_lines({.address = net::address_of, .grow = net::take_large});
     if (!session.seats_file.empty()) {
         game->keep_seats_in(std::make_shared<SeatStore>(session.seats_file));
     }
     return game;
 }
-// This computer's end of a game at `place`. Nobody is called yet.
-std::shared_ptr<JoinedGame> joined_at(Session& session, const std::string& place, const SeatKey& key,
+
+std::shared_ptr<JoinedGame> joined_at(Session& session, const std::string& place, const SeatKey& key, net::Reach most,
                                       const std::function<void()>& system) {
     return std::make_shared<JoinedGame>(
         session,
-        std::make_shared<net::LibraryConnector>(net::LibraryWay{.first_packets = static_cast<int>(net::kLargestProof)}),
+        std::make_shared<net::LibraryConnector>(
+            net::LibraryWay{.first_packets = static_cast<int>(net::kLargestProof), .reach = most}),
         place,
         [system] {
             system();
@@ -88,26 +97,48 @@ std::shared_ptr<JoinedGame> joined_at(Session& session, const std::string& place
         },
         steady_millis, key, NetPatience{}, net::take_large);
 }
-}  // namespace
+
+// What a player has: games at home, and others after a question. The library starts with the first of them; when it
+// does not start, nothing listens and nobody is called, and the log says why.
+void NetStart::offer_network(Session& session, const std::function<void()>& system) {
+    if (scripted_run(options_) || library_) {
+        return;
+    }
+    const auto start = [this] {
+        if (!library_) {
+            library_ = std::make_unique<Library>();
+        }
+    };
+    session.join_reach = net::Reach::others;
+    session.new_net_game = [&session, start] {
+        start();
+        return game_at(session, kUsualPort, true);
+    };
+    session.join_net_game = [&session, start, system](const std::string& place, const SeatKey& key) {
+        start();
+        return joined_at(session, place, key, net::Reach::others, system);
+    };
+}
 
 std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::function<void()> system) {
     name_mods(session);
     if (!library_) {
         return {};
     }
+    // The options never open another address than 127.0.0.1: they are for tests, which run on people's computers.
     if (!net::LineLibrary::started()) {
         return "the library for network games does not start on this computer";
     }
     if (options_.network_port != 0) {
-        session.new_net_game = [&session, port = options_.network_port] { return game_at(session, port); };
+        session.new_net_game = [&session, port = options_.network_port] { return game_at(session, port, false); };
         session.join_net_game = [&session, system](const std::string& place, const SeatKey& key) {
-            return joined_at(session, place, key, system);
+            return joined_at(session, place, key, net::Reach::here, system);
         };
         return {};
     }
     const std::string name = "network game";
     if (options_.net_port != 0) {
-        auto game = game_at(session, options_.net_port);
+        auto game = game_at(session, options_.net_port, false);
         const std::vector<sim::PlayerId> seats(options_.net_seats.begin(), options_.net_seats.end());
         const auto place = game->open(seats);
         if (!place) {
@@ -124,7 +155,7 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::funct
     if (!code && !known) {
         return "--join needs the code of a seat (--code), or a seat of before in the file beside the settings";
     }
-    auto game = joined_at(session, options_.net_place, code ? *code : *known, system);
+    auto game = joined_at(session, options_.net_place, code ? *code : *known, net::Reach::here, system);
     game->keep_seat_in(store, known.has_value());
     if (!game->fault().empty()) {
         return game->fault();

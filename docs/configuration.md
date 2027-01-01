@@ -1519,4 +1519,9 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Values: true or false. Default: false. Example: tutorial_offered = true
 ## Only in the Remake.
 #tutorial_offered = false
+
+## Whether the hint before the first game over a network was read.
+## Values: true or false. Default: false. Example: network_hint_read = true
+## Only in the Remake.
+#network_hint_read = false
 ```
