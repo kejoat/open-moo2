@@ -590,6 +590,8 @@ TEST_CASE("rule pages: the text of a race pick loses the prices of the data (#28
     CHECK(without_pick_prices("Cost[8]:  They know (2 things) more.") == "They know (2 things) more.");
     CHECK(without_pick_prices("Kosten (-5): Leicht. Sie wiegen 3.") == "Leicht. Sie wiegen 3.");
     CHECK(without_pick_prices("Co|t(10):une race.") == "une race.");
+    CHECK(without_pick_prices("(Costo: 6) Le razze.") == "Le razze.");
+    CHECK(without_pick_prices("(Costo: -5) Le razze (2).") == "Le razze (2).");
     CHECK(without_pick_prices("They grow. Never below 1. Steps are -0.5 a [-4], +1 b [3].  ") ==
           "They grow. Never below 1.");
     CHECK(without_pick_prices("Sie wachsen.\nStufen: -10 (-2), 10 (2).") == "Sie wachsen.");

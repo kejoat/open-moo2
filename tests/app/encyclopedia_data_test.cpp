@@ -629,6 +629,7 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
             CHECK(b.pages[i].text == app::without_pick_prices(b.pages[i].text));
             CHECK(b.pages[i].text.find("]:") == std::string::npos);
             CHECK(b.pages[i].text.find("):") == std::string::npos);
+            CHECK(b.pages[i].text.find_first_of("[(") != 0);
         }
         const auto gravity = b.page_of_record(340);
         REQUIRE(gravity);

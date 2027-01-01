@@ -46,7 +46,7 @@ void hitting(RuleWriter& w) {
               "Regeln.");
     }
     w.say("The better the aim, the more of its possible damage a shot does.",
-          "Je besser gezielt ist, desto mehr von seinem möglichen Schaden richtet ein Schuss an.")
+          "Je besser gezielt wird, desto mehr von seinem möglichen Schaden richtet ein Schuss an.")
         .part()
         .say(
             "Attack comes from the computer, the crew, the trait {r449} and officers. Defence is 5 points for each "
@@ -232,6 +232,10 @@ void bombing(RuleWriter& w) {
         .say("An outpost is destroyed at once when the battle for it is lost.",
              "Ein Außenposten ist sofort zerstört, wenn der Kampf um ihn verloren ist.")
         .part();
+    if (w.shown({134, 129, 130})) {
+        w.say("Planetary shields weaken hits only while tactical combat is on.",
+              "Planetenschilde schwächen Treffer nur, wenn taktische Kämpfe an sind.");
+    }
     if (w.shown({48, 28})) {
         w.say(
             "Biological weapons kill only inhabitants and troops, no buildings and no androids. They can leave a "
@@ -241,13 +245,9 @@ void bombing(RuleWriter& w) {
             "Kolonie zurückbleiben, in der Gebäude stehen, aber niemand mehr lebt. Computerreiche "
             "nehmen das übel, auch die, die du nicht angreifst.");
     }
-    if (w.shown({134, 129, 130})) {
-        w.say("Planetary shields weaken hits only while tactical combat is on.",
-              "Planetenschilde schwächen Treffer nur, wenn taktische Kämpfe an sind.");
-    }
     w.say("{107}: biological weapons kill only half as many.", "{107}: Biologische Waffen töten nur halb so viele.")
-        .say("{193}: they kill only a quarter.", "{193}: Sie töten nur ein Viertel.")
-        .say("{129} stops them completely.", "{129} hält sie ganz ab.");
+        .say("{193}: biological weapons kill only a quarter.", "{193}: Biologische Waffen töten nur ein Viertel.")
+        .say("{129} stops biological weapons completely.", "{129} hält biologische Waffen ganz ab.");
 }
 
 void ground(RuleWriter& w) {

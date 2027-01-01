@@ -468,7 +468,7 @@ void command(RuleWriter& w) {
              {num(kRate)})
         .part()
         .say(
-            "Most points come from orbital bases, one for each colony. Better communication raises the "
+            "Most points come from orbital bases; each colony can have one. Better communication raises the "
             "points of all bases, and only the best technology of that kind counts. Some leaders bring points, too; "
             "only the best of them counts.",
             "Die meisten Punkte kommen von Orbitalbasen, einer je Kolonie. Bessere Nachrichtentechnik erhöht die "
