@@ -22,7 +22,17 @@ struct Cell {
     char ch = 0;
     std::uint8_t set = 0;
     std::int32_t stop = 0;  // of a tab: where the next character goes
+    bool holds = false;     // a blank at which no line ends
 };
+
+// Whether the next character that is seen behind `at` is a "%".
+bool percent_follows(std::string_view text, std::size_t at) noexcept {
+    std::size_t next = at + 1;
+    while (next < text.size() && (text[next] == kColourCode || text[next] == kAlignCode)) {
+        next += 2;
+    }
+    return next < text.size() && text[next] == '%';
+}
 
 // The width of a character without the letter spacing (a style may set the blank's), and the pen move with it.
 std::int32_t glyph_of(const FontFace& face, std::optional<std::int32_t> blank, char c) noexcept {
@@ -139,9 +149,13 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
             continue;
         }
         const std::int32_t glyph = glyph_of(face, blank, c);
+        const bool holds = style.whole_percent && c == ' ' && percent_follows(text, i);
         if (cur + glyph > width) {
+            // A blank that holds still ends a line that has no other place for it.
+            const bool other_place = std::ranges::any_of(
+                left, [](const Cell& k) { return k.ch == kSoftHyphen || (k.ch == ' ' && !k.holds); });
             // Break at the last space of the line when there is one; a space that does not fit only ends the line.
-            if (c == ' ') {
+            if (c == ' ' && (!holds || !other_place)) {
                 finish_line();
                 continue;
             }
@@ -149,7 +163,7 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
             bool hyphen = false;
             for (std::size_t k = left.size(); k > 0 && left[k - 1].ch != kTab; --k) {
                 hyphen = left[k - 1].ch == kSoftHyphen;
-                if (hyphen || left[k - 1].ch == ' ') {
+                if (hyphen || (left[k - 1].ch == ' ' && (!left[k - 1].holds || !other_place))) {
                     carry.assign(left.begin() + static_cast<std::ptrdiff_t>(k), left.end());
                     left.resize(k - 1);
                     if (hyphen) {
@@ -170,7 +184,7 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
                 cur += advance_of(face, hsp, blank, k.ch);
             }
         }
-        left.push_back({.ch = c, .set = set});
+        left.push_back({.ch = c, .set = set, .holds = holds});
         cur += advance_of(face, hsp, blank, c);
     }
     if (!left.empty() || !right.empty() || out.lines.empty()) {

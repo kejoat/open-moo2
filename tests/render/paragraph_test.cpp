@@ -189,6 +189,30 @@ TEST_CASE("paragraph: a soft hyphen shows only where the word breaks", "[render]
                                             24)) == std::vector<std::string>{"AB", "CDEF"});
 }
 
+// #2859: German writes a blank before the sign.
+TEST_CASE("paragraph: a percent sign takes its number along where that is asked for", "[render][paragraph]") {
+    using Lines = std::vector<std::string>;
+    auto fonts = test_fonts();
+    fonts.faces[2].advance['%'] = 4;
+    const auto lines = [&fonts](std::string_view text, std::int32_t width, bool whole) {
+        render::ParagraphStyle s = style();
+        s.whole_percent = whole;
+        return texts_of(render::layout_paragraph(fonts, s, text, width));
+    };
+    // The sign has no room; at 31 pixels not even the blank before it.
+    CHECK(lines("AB CD % E", 34, false) == Lines{"AB CD", "% E"});  // as the original breaks it
+    CHECK(lines("AB CD % E", 34, true) == Lines{"AB", "CD % E"});
+    CHECK(lines("AB CD % E", 31, false) == Lines{"AB CD", "% E"});
+    CHECK(lines("AB CD % E", 31, true) == Lines{"AB", "CD %", "E"});
+    CHECK(lines("AB CD\x1b\x31 % E", 34, true) == Lines{"AB", "CD % E"});  // a colour between them
+    // Where it fits nothing changes, and another sign is none of it.
+    CHECK(lines("AB CD % E", 50, true) == lines("AB CD % E", 50, false));
+    CHECK(lines("AB CD X E", 34, true) == lines("AB CD X E", 34, false));
+    // No other place in the line: then it ends before the sign all the same.
+    CHECK(lines("CD % E", 17, true) == Lines{"CD", "%", "E"});
+    CHECK(lines("CD % E", 14, true) == Lines{"CD", "%", "E"});
+}
+
 TEST_CASE("paragraph: a tab goes to the next stop right of the pen", "[render][paragraph]") {
     const auto fonts = test_fonts();
     render::ParagraphStyle st = style();

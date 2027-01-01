@@ -35,6 +35,9 @@ struct ParagraphStyle {
     std::optional<std::int32_t> hspace{};       // replaces the font's horizontal spacing
     std::optional<std::int32_t> space_width{};  // replaces the width of the blank
     std::vector<std::int32_t> tabs{};           // the tab stops, from the left edge
+    // Remake: no line begins with a "%" that stands behind a blank; it takes its number along (#2859). Off, lines break
+    // as in the original.
+    bool whole_percent = false;
 };
 
 // One piece of a line in one colour set; `right` pieces end at the right edge of the box, `x` is the offset from the

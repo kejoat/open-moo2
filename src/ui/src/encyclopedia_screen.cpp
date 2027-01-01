@@ -1268,6 +1268,7 @@ void EncyclopediaScreen::layout_text(const NativePainter& painter, const BookPag
     render::ParagraphStyle style;
     style.font = book_look::kText.font;
     style.outline_style = 0;
+    style.whole_percent = true;
     std::size_t link = 0;
     std::size_t seen = 0;  // letters of this link so far: it may go on in the next line
     for (const render::ParagraphLine& line :

@@ -102,6 +102,7 @@ to 1; the signs stay. There the line under the pointer keeps its soft band, beca
 | Rules | own short texts (English, German), see below | nearly all: see below |
 
 A word that no line can hold and that has no mark of the data is divided at a joint with a linking s, else at a syllable, with at least three letters on each side (`ui/src/word_division`, #2601).
+A number never parts from the `%` behind it: in the values (#2810) and in the text, where the sign takes its number along into the next line (`ParagraphStyle::whole_percent`, #2859). No other window asks for that.
 Numbers are those of the running game's rule set, so fixes and options are included. Ship values are the base values
 before miniaturisation. Buildings and ship parts cost industry, not
 money; the few buildings whose price changes (in place of a smaller one, or built again) say so in words. A technology no research branch leads to

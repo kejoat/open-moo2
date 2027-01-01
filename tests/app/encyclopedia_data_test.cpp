@@ -143,6 +143,52 @@ TEST_CASE("encyclopedia: search finds every renamed race in each data language (
     }
 }
 
+// German writes "25 %", and the sign never stands alone at the beginning of a line (#2859). Every page of the whole
+// book, in the sizes that have the narrowest and the widest columns.
+TEST_CASE("encyclopedia: no line of a page begins with a percent sign (needs MOO2_LBX_DIR)", "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.comforts.book_hide = BookHide::nothing;
+    for (const Language language : {Language::english, Language::german}) {
+        session.language = language;
+        auto window = app::open_encyclopedia(session, 1);
+        REQUIRE(window);
+        auto* const screen = dynamic_cast<ui::EncyclopediaScreen*>(window->get());
+        REQUIRE(screen != nullptr);
+        std::size_t signs = 0;
+        for (const render::Size size : {render::Size{640, 480}, {960, 720}, {1280, 540}}) {
+            screen->set_canvas(size);
+            ui::Surface surface;
+            surface.set_size(size);
+            for (std::size_t i = 0; i < screen->book().pages.size(); ++i) {
+                screen->open(i);
+                screen->draw(surface);
+                INFO(size.w << "x" << size.h << ", " << screen->book().pages[i].name);
+                for (const std::string& line : screen->text_lines()) {
+                    INFO(line);
+                    CHECK_FALSE(line.starts_with('%'));
+                    signs += line.find(" %") != std::string::npos ? 1U : 0U;
+                }
+                for (const auto& value : screen->fact_lines()) {
+                    for (const std::string& line : value) {
+                        INFO(line);
+                        CHECK_FALSE(line.starts_with('%'));
+                    }
+                }
+            }
+        }
+        CHECK((language == Language::english || signs > 20));
+    }
+}
+
 // Our page about the breakthrough says what the rules of the running game do with the points above the cost (#706).
 TEST_CASE("encyclopedia: the page about the breakthrough follows the rule for surplus research", "[app][book][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
