@@ -31,6 +31,7 @@
 #include "openmoo2/app/errand.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/kept_games.hpp"
+#include "openmoo2/app/playthrough_names.hpp"
 #include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -1381,4 +1382,113 @@ TEST_CASE("playthroughs: the running game goes on when its saves are deleted, an
     CHECK_FALSE(app::nothing_played(g.session));
     REQUIRE(app::write_auto_save(g.session).empty());
     CHECK(fs::exists(g.root / "SAVE10.omsave"));
+}
+
+// ---- names (#2974) ----
+
+TEST_CASE("playthroughs: a name stays after a restart, for later saves of the game and for its backups (#2974)",
+          "[app][load-page][names]") {
+    Game g = quiet_game("openmoo2-name-game");
+    put(g.root / "SAVE1.GAM", 21, 35001, 4);
+    put(g.root / "SAVE2.GAM", 22, 35001, 5);
+    put(g.root / "KEPT1.GAM", 21, 35001, 6);
+    const auto before = state_of_folder(g.root);
+    {
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        REQUIRE(host->games().games.size() == 2);
+        CHECK(host->rename_game(0, "Die große Partie").kind == ui::Transition::Kind::stay);
+        CHECK(host->games().games[0].name == "Die große Partie");
+    }
+    // No save was touched: the file with the names is all that is new.
+    auto after = state_of_folder(g.root);
+    CHECK(after.erase(std::string{app::kNamesFile}) == 1);
+    CHECK(after == before);
+    // Another program later, and the game has gone on.
+    put(g.root / "SAVE3.GAM", 21, 35090, 1);
+    Game later = quiet_game("openmoo2-name-later");
+    later.session.save_dir = g.root;
+    const auto host = app::make_load_host(later.options, later.session, false, true);
+    const auto games = host->games().games;
+    REQUIRE(games.size() == 2);
+    CHECK(games[0].name == "Die große Partie");
+    CHECK(games[0].saves == 2);
+    CHECK(games[1].name != "Die große Partie");
+    host->take_game(0);
+    CHECK(host->saves().note == "Die große Partie");
+    (void)host->take_place(place_named(*host, "Backups"));
+    CHECK(host->games().games.at(0).name == "Die große Partie");
+    CHECK_FALSE(host->games().games[0].can_go);
+    CHECK(host->rename_game(0, "no").kind == ui::Transition::Kind::stay);
+    CHECK(host->games().games[0].name == "Die große Partie");
+}
+
+TEST_CASE("playthroughs: the ruler is the first line, the race stands before the empires met (#2974)",
+          "[app][load-page][names]") {
+    Game g = quiet_game("openmoo2-name-lines");
+    auto game = synthetic_game(21, 35001);
+    game.players[0].leader = "Rulername";
+    game.players[0].race = "Racename";
+    for (std::size_t i = 0; i < 2; ++i) {
+        game.players[i].raw[save::kSeatEliminatedOffset] = 0;
+        game.players[i].raw[save::kSeatControlOffset] = i == 0 ? save::kHumanControl : 0;
+    }
+    REQUIRE(save::write_original_save_file(g.root / "SAVE1.GAM", game).has_value());
+    for (const Language language : {Language::english, Language::german}) {
+        g.session.language = language;
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        REQUIRE(host->games().games.size() == 1);
+        ui::LoadGame entry = host->games().games[0];
+        CHECK(entry.title == "Rulername");
+        CHECK(entry.lines.at(1).starts_with("Racename, "));
+        // The name given by the player takes the ruler's place alone; without one it is the ruler's again.
+        (void)host->rename_game(0, "My first one");
+        CHECK(host->games().games[0].title == "My first one");
+        CHECK(host->games().games[0].lines == entry.lines);
+        (void)host->rename_game(0, "  ");
+        CHECK(host->games().games[0].title == "Rulername");
+    }
+}
+
+TEST_CASE("playthrough names: two programs, a held file and a strange one lose nothing (#2974)", "[app][names]") {
+    const fs::path dir = test::unique_root("openmoo2-names");
+    fs::create_directories(dir);
+    const auto game = [](std::uint16_t n) { return app::GameIdentity{.stars = {{n, n}}}; };
+    const auto name_of = [&](std::uint16_t n) {
+        const auto names = app::read_playthrough_names(dir);
+        const auto at = names.find(app::game_mark(game(n)));
+        return at == names.end() ? std::string{} : at->second;
+    };
+    CHECK(name_of(1).empty());
+    REQUIRE_FALSE(app::name_playthrough(dir, game(1), "one\nline\tonly"));
+    REQUIRE_FALSE(app::name_playthrough(dir, game(2), "two"));
+    REQUIRE_FALSE(app::name_playthrough(dir, game(1), std::string(50, 'x')));
+    CHECK(name_of(1) == std::string(app::kNameLetters, 'x'));
+    CHECK(name_of(2) == "two");
+    SECTION("held") {
+        const std::string before = bytes_of(dir / app::kNamesFile);
+        {
+            const test::HeldFile held(dir / app::kNamesFile);
+            if (!held.holds()) {
+                SKIP("this login reads every file");
+            }
+            const InsteadOfWaiting never([] { return false; });
+            CHECK(app::name_playthrough(dir, game(2), "other") == FileProblem::held);
+        }
+        CHECK(bytes_of(dir / app::kNamesFile) == before);
+    }
+    SECTION("a full disk") {
+        const std::string before = bytes_of(dir / app::kNamesFile);
+        {
+            const DiskFullAfter disk(10);
+            CHECK(app::name_playthrough(dir, game(2), "other"));
+        }
+        CHECK(bytes_of(dir / app::kNamesFile) == before);
+    }
+    SECTION("what somebody else has written into it is kept beside it") {
+        std::ofstream(dir / app::kNamesFile, std::ios::app) << "a shopping list\n";
+        REQUIRE_FALSE(app::name_playthrough(dir, game(3), "three"));
+        CHECK(name_of(2) == "two");
+        CHECK(name_of(3) == "three");
+        CHECK(bytes_of(dir / "playthroughs-old.txt").find("a shopping list") != std::string::npos);
+    }
 }

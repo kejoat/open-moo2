@@ -52,6 +52,8 @@ void use_natural_names(Session& session);
 [[nodiscard]] std::string shown_people(const Session& session, std::size_t race);
 // "Ruler, race" of a save in a list, in the codes of the fonts: only the race is called as a mod or the option has it.
 [[nodiscard]] std::string shown_owner(const Session& session, const SaveSlot& slot);
+// The race alone, the same way; of a save without a ruler empty.
+[[nodiscard]] std::string shown_people_of(const Session& session, const SaveSlot& slot);
 // The race choice with the peoples' German names on its buttons (#1439): German data and the Remake only, else
 // unchanged.
 [[nodiscard]] std::shared_ptr<const ui::RaceSelectArt> shown_race_buttons(Session& session,

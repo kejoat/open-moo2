@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The Remake's page LOAD (#1800, #1802, docs/design/load-page.md): connects ui::LoadScreen with the saves of
 // save_shelf.hpp. A chosen save goes the way of every load (load_chosen). Saves change only by a YES of the player:
-// deleting (deleted_saves.hpp), in his own folder alone.
+// deleting (deleted_saves.hpp), in his own folder alone. The name he gives a playthrough stands in no save
+// (playthrough_names.hpp).
 #include "openmoo2/app/load_page.hpp"
 
 #include <algorithm>
@@ -19,6 +20,7 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/deleted_saves.hpp"
 #include "openmoo2/app/kept_games.hpp"
+#include "openmoo2/app/playthrough_names.hpp"
 #include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/content/computer_places.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -92,6 +94,10 @@ public:
         for (const Playthrough& game : games_) {
             out.games.push_back(game_entry(game));
             out.games.back().can_go = may_change();
+            out.games.back().name = data_name(session_, out.games.back().title);
+            if (const auto typed = names_.find(game_mark(game.game)); typed != names_.end()) {
+                out.games.back().name = typed->second;
+            }
         }
         if (done_ && !others_.empty()) {  // last, and not before the last game has its place
             ui::LoadGame& rest = out.games.emplace_back();
@@ -128,6 +134,30 @@ public:
         settle(backups_);
         renewed_ = true;  // the line below the list
         return due();
+    }
+
+    [[nodiscard]] ui::Transition rename_game(std::size_t game, const std::string& name) override {
+        if (game >= games_.size() || !may_change()) {
+            return ui::Transition::stay();
+        }
+        const GameIdentity& of = games_[game].game;
+        const auto problem = name_playthrough(session_.save_dir, of, name);
+        names_ = read_playthrough_names(session_.save_dir);  // another program may have named others
+        if (!problem) {
+            return ui::Transition::stay();
+        }
+        return save_notice(
+            session_,
+            codes(
+                *problem == FileProblem::held
+                    ? words(
+                          "The name could not be kept: another program has the file with the names open. Try again in "
+                          "a moment.",
+                          "Der Name konnte nicht gespeichert werden: Ein anderes Programm hat die Datei mit den "
+                          "Namen offen. Versuche es gleich noch einmal.")
+                    : words("The name could not be kept. Perhaps the disk is full or write-protected.",
+                            "Der Name konnte nicht gespeichert werden. Vielleicht ist der Datenträger voll oder "
+                            "schreibgeschützt.")));
     }
 
     // The question about a playthrough, as soon as its backups are known.
@@ -549,6 +579,7 @@ private:
             for (std::size_t i = found_.size(); i < s.saves.size(); ++i) {
                 found_.push_back(s.saves[i]);
             }
+            names_ = s.names;
             files_ = s.files;
             left_out_ = s.left_out;
             too_long_ = s.too_long;
@@ -628,28 +659,39 @@ private:
         const bool several = of_several(save);
         ui::LoadGame out;
         out.saves = game.saves.size();
-        const std::string owner = shown_owner(session_, save.slot);
+        const auto typed = names_.find(game_mark(game.game));
+        const bool named = typed != names_.end();
         const std::string stars = std::format("{} {}", head.stars.size(), words("stars", "Sterne"));
         std::string date = row.stardate;
         if (save.slot.campaign) {
-            out.title = codes(head.campaign.at(language));
-            if (out.title.empty()) {
-                out.title = codes(words("Campaign", "Kampagne"));
+            std::string campaign = head.campaign.at(language);
+            if (campaign.empty()) {
+                campaign = words("Campaign", "Kampagne");
             }
-            out.lines = {codes(words("Campaign", "Kampagne") + ", " + save.map_words.at(language)),
-                         several ? people_words(save) : owner};
+            out.title = codes(campaign);
+            // With a name of its own the title of the campaign stands in the line below.
+            out.lines = {codes((named ? campaign : words("Campaign", "Kampagne")) + ", " + save.map_words.at(language)),
+                         several ? people_words(save) : shown_owner(session_, save.slot)};
         } else if (several) {
             out.title = people_words(save);
             out.lines = {codes(save.slot.game_mode > 1 ? words("Over a network", "Über ein Netzwerk")
                                                        : words("At one computer", "An einem Computer")),
                          codes(stars)};
+            if (named) {
+                out.lines[0] += codes(", ") + people_words(save);
+            }
         } else {
-            out.title = owner;
+            out.title = save.slot.ruler;
+            const std::string met = head.met == 0
+                                        ? words("no empire met yet", "noch kein Reich getroffen")
+                                        : std::format("{} {}", head.met,
+                                                      head.met == 1 ? words("empire met", "Reich getroffen")
+                                                                    : words("empires met", "Reiche getroffen"));
             out.lines = {codes(words("Single game", "Einzelspiel") + ", " + stars),
-                         codes(head.met == 0 ? words("No empire met yet", "Noch kein Reich getroffen")
-                                             : std::format("{} {}", head.met,
-                                                           head.met == 1 ? words("empire met", "Reich getroffen")
-                                                                         : words("empires met", "Reiche getroffen")))};
+                         shown_people_of(session_, save.slot) + codes(", " + met)};
+        }
+        if (named) {
+            out.title = codes(typed->second);
         }
         if (const std::string level = level_word(head.difficulty); !save.slot.campaign && !level.empty()) {
             date += ", " + level;
@@ -843,6 +885,7 @@ private:
     std::vector<ReadSave> found_{};      // the newest first
     std::vector<ui::LoadLine> lines_{};  // the same, as they are shown
     std::vector<Playthrough> games_{};
+    PlaythroughNames names_{};           // given by the player
     std::vector<std::size_t> others_{};  // no game: damaged, held, of another version
     Filter filter_ = Filter::none;       // which of them the list shows
     GameIdentity chosen_game_{};

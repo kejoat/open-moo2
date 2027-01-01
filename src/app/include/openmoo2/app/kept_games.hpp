@@ -36,6 +36,8 @@ inline constexpr std::string_view kBackupSuffix = ".backup";
 // What tells the game of a save from another one, and how far it is.
 [[nodiscard]] GameIdentity game_identity(const save::SaveFile& save, const save::Sidecar* sidecar);
 [[nodiscard]] GameProgress game_progress(const save::SaveFile& save, const save::Sidecar* sidecar);
+// The start of a hash of it: what stands for the game where no name of it may stand.
+[[nodiscard]] std::string game_mark(const GameIdentity& game);
 // Of a save the session writes; in a campaign the run of the session tells.
 [[nodiscard]] GameIdentity game_of(const Session& session, const save::SaveFile& written);
 [[nodiscard]] GameProgress running_progress(const Session& session, const save::SaveFile& written);

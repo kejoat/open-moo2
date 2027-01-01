@@ -41,9 +41,15 @@ public:
     explicit Host(Told& told) : told_(told) {}
     bool changed() override { return std::exchange(told_.more, false); }
     LoadPage first_page() override { return told_.games > 1 || told_.reading ? LoadPage::games : LoadPage::saves; }
-    LoadGames games() override { return {.games = std::vector<LoadGame>(told_.games, {.can_go = told_.can_go})}; }
+    LoadGames games() override {
+        return {.games = std::vector<LoadGame>(told_.games, {.can_go = told_.can_go, .name = "Ruler"})};
+    }
     Transition delete_game(std::size_t game) override {
         told_.calls.push_back("delete game " + std::to_string(game));
+        return Transition::stay();
+    }
+    Transition rename_game(std::size_t game, const std::string& name) override {
+        told_.calls.push_back("rename " + std::to_string(game) + " " + name);
         return Transition::stay();
     }
     Transition due() override { return told_.due ? Transition::quit() : Transition::stay(); }
@@ -535,4 +541,103 @@ TEST_CASE("playthroughs: a question that had to wait for a drive comes by itself
     CHECK(page->tick().kind == Transition::Kind::stay);
     told.due = true;
     CHECK(page->tick().kind == Transition::Kind::quit);
+}
+
+TEST_CASE("playthroughs: RENAME makes a field of the first line, Enter keeps the name, Escape does not (#2974)",
+          "[ui][load-page][text-edit]") {
+    Told told{.games = 4};
+    const auto page = make(told);
+    const render::Rect rename = load_button_rect(LoadPage::games, LoadButton::rename);
+    click(*page, load_row_rect(LoadPage::games, 1));
+    click(*page, rename);
+    REQUIRE(page->naming() == "Ruler");
+    CHECK(page->takes_text());
+    page->handle(key(Key::character, 'l'));  // letters go into the field, no button hears them
+    page->handle(key(Key::character, 'd'));
+    CHECK(page->naming() == "Rulerld");
+    CHECK(page->page() == LoadPage::games);
+    CHECK(told.calls.empty());
+    SECTION("Enter") {
+        page->handle(key(Key::enter));
+        CHECK(told.calls == std::vector<std::string>{"rename 1 Rulerld"});
+    }
+    SECTION("the button, which says so now") {
+        click(*page, rename);
+        CHECK(told.calls == std::vector<std::string>{"rename 1 Rulerld"});
+    }
+    SECTION("a click beside the field, and nothing else happens") {
+        click(*page, load_row_rect(LoadPage::games, 2));
+        CHECK(told.calls == std::vector<std::string>{"rename 1 Rulerld"});
+        CHECK(page->chosen_game() == 1);
+    }
+    SECTION("Escape") {
+        CHECK(page->handle(key(Key::escape)).kind == Transition::Kind::stay);
+        CHECK(told.calls.empty());
+    }
+    SECTION("CANCEL") {
+        CHECK(click(*page, button(*page, 2)).kind == Transition::Kind::stay);
+        CHECK(told.calls.empty());
+    }
+    SECTION("LOAD, DELETE and FOLDER wait") {
+        for (const LoadButton b : {LoadButton::load, LoadButton::remove, LoadButton::folder}) {
+            const render::Rect at = load_button_rect(LoadPage::games, b);
+            CHECK(page->click_sound({at.x + 5, at.y + 5}) == ClickSound::none);
+        }
+        page->handle(key(Key::escape));
+    }
+    CHECK_FALSE(page->naming());
+    CHECK(page->page() == LoadPage::games);
+}
+
+TEST_CASE("playthroughs: the same name is no change, an empty one is (#2974)", "[ui][load-page][text-edit]") {
+    Told told{.games = 2};
+    const auto page = make(told);
+    page->handle(key(Key::character, 'r'));
+    REQUIRE(page->naming());
+    page->handle(key(Key::enter));
+    CHECK(told.calls.empty());
+    page->handle(key(Key::character, 'r'));
+    for (int n = 0; n < 5; ++n) {
+        page->handle(key(Key::backspace));
+    }
+    page->handle(key(Key::enter));
+    CHECK(told.calls == std::vector<std::string>{"rename 0 "});
+}
+
+TEST_CASE("playthroughs: a name has 40 letters at most, and the list stands still meanwhile (#2974)",
+          "[ui][load-page][text-edit]") {
+    Told told{.games = 9};
+    const auto page = make(told);
+    page->handle(key(Key::character, 'r'));
+    for (int n = 0; n < 60; ++n) {
+        page->handle(key(Key::character, 'x'));
+    }
+    REQUIRE(page->naming());
+    CHECK(page->naming()->size() == kLoadNameLetters);
+    InputEvent wheel;
+    wheel.type = InputEvent::Type::mouse_wheel;
+    wheel.wheel = -1;
+    wheel.pos = {300, 200};
+    page->handle(wheel);
+    CHECK(page->scroll_list(3) == 0);
+    CHECK(page->first_line() == 0);
+}
+
+TEST_CASE("playthroughs: where nothing may be changed there is no RENAME (#2974)", "[ui][load-page]") {
+    Told told{.games = 2, .can_go = false};
+    const auto page = make(told);
+    click(*page, load_button_rect(LoadPage::games, LoadButton::rename));
+    page->handle(key(Key::character, 'r'));
+    CHECK_FALSE(page->naming());
+}
+
+TEST_CASE("lost press: the name of a playthrough (#1507, #2974)", "[ui][lost-press]") {
+    Told told{.games = 3};
+    lost_press::check<LoadScreen>(
+        [&told] {
+            auto page = make(told);
+            page->handle(key(Key::character, 'r'));
+            return page;
+        },
+        {.acts = [&told] { return static_cast<int>(told.calls.size()); }});
 }

@@ -200,6 +200,10 @@ std::string shown_people(const Session& session, std::size_t race) {
     return name ? data_name(session, race_shown(session, std::string{*name}, race)) : std::string{};
 }
 
+std::string shown_people_of(const Session& session, const SaveSlot& slot) {
+    return slot.owner.empty() ? std::string{} : race_shown(session, slot.race, slot.race_picture);
+}
+
 std::string shown_owner(const Session& session, const SaveSlot& slot) {
     return slot.owner.empty() ? std::string{}
                               : std::format("{}, {}", slot.ruler, race_shown(session, slot.race, slot.race_picture));
