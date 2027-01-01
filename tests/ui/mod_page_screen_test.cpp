@@ -304,3 +304,34 @@ TEST_CASE("lost press: page of a mod and the scripts of a game (#1507)", "[ui][m
         },
         {.acts = [&acts] { return acts; }});
 }
+
+// The window is laid out anew at every step of a resize: how many letters are measured for it must not grow with the
+// square of a word.
+TEST_CASE("page of a mod: endless words are laid out quickly", "[ui][mods][window]") {
+    std::size_t letters = 0;
+    const LookWidth counted = [&letters](const TextLook& look, std::string_view text) {
+        letters += text.size();
+        return six_wide(look, text);
+    };
+    std::vector<Part> parts(20, {.kind = Part::Kind::heading, .text = std::string(1000, 'W')});
+    parts.push_back({.kind = Part::Kind::bar, .text = std::string(1000, 'W'), .value = 1});
+    parts.push_back({.kind = Part::Kind::table, .columns = {std::string(1000, 'W')}});
+    const auto rows = mod_page_rows({.parts = parts}, 529, counted);
+    CHECK(rows.size() > 20 * 11);
+    CHECK(letters < 500'000);  // one letter dropped at a time: many millions
+    // Nothing is lost or cut in the middle of a letter, and every line is as full as it can be.
+    std::string umlauts;
+    for (int i = 0; i < 300; ++i) {
+        umlauts += "\xC3\xA4";
+    }
+    std::string again;
+    const auto lines = rows_of({{.kind = Part::Kind::text, .text = umlauts}}, 101);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const std::string& line = lines[i].pieces[0].text;
+        CHECK(line.size() % 2 == 0);
+        CHECK(six_wide({}, line) <= 101);
+        CHECK((i + 1 == lines.size() || six_wide({}, line) + 2 * kLetter > 101));
+        again += line;
+    }
+    CHECK(again == umlauts);
+}

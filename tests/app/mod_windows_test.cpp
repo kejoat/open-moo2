@@ -19,9 +19,12 @@
 #include <vector>
 
 #include "../save/wide_game.hpp"
+#include "../work_time.hpp"
 #include "mod_script_game.hpp"
+#include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/core/sha256.hpp"
 #include "openmoo2/save/player_copy.hpp"
 #include "openmoo2/scripting/campaign_api.hpp"
 #include "openmoo2/sim/economy.hpp"
@@ -241,6 +244,32 @@ TEST_CASE("mod page: an empire he sees but has not met has no numbers, not even 
     CHECK(unknown >= 1);
 }
 
+// Everybody knows who is gone, so he is in the list, as on the screen of the races, also when they never met. Whom he
+// has lost the contact with is not.
+TEST_CASE("mod page: who is gone is in the list, who was lost is not", "[app][mods][script][window]") {
+    constexpr std::size_t kEliminated = 0x24;
+    save::SaveFile game = two_people();
+    secrets::prepare(game);
+    const std::string each =
+        "on('page', function() page.table() page.column('a') for i = 1, game.met_empires() do page.row() "
+        "page.word('r_' .. (game.relation(i) or 'none')) page.row() page.number(game.dealings(i, 'spies')) end end)";
+    const auto count = [&each](const save::SaveFile& g, std::string_view word) {
+        const mods::FilledWindow page = page_about(g, {}, each);
+        return std::ranges::count_if(page.parts.at(0).rows,
+                                     [word](const auto& row) { return row.front().text == word; });
+    };
+    REQUIRE(count(game, "is gone") == 0);
+    save::SaveFile gone = game;
+    gone.players[secrets::kStranger].raw[kEliminated] = 1;
+    CHECK(count(gone, "is gone") == 1);
+    const mods::FilledWindow with = page_about(gone, {}, each), before = page_about(game, {}, each);
+    CHECK(with.parts.at(0).rows.size() == before.parts.at(0).rows.size() + 2);
+    CHECK(with.parts.at(0).rows.back().front().text == "-");  // gone: no dealings
+    save::SaveFile lost = game;
+    lost.players[0].raw[secrets::kMet + 1] = lost.players[1].raw[secrets::kMet] = 0;
+    CHECK(page_about(lost, {}, each).parts.at(0).rows.size() == before.parts.at(0).rows.size() - 2);
+}
+
 // ---- in a game ----
 
 TEST_CASE("mod page: looking at it changes nothing", "[app][mods][script][window]") {
@@ -293,10 +322,50 @@ TEST_CASE("mod page: it is filled once for each change of the game", "[app][mods
     CHECK(text() == "A 1");
     CHECK(text() == "A 1");
     CHECK(g.session.mod_pages->runs == 2);
+    // An order is taken back: the game is the one of before, and so is the page.
+    const auto now = g.session.save;
+    save::SaveFile richer = *now;
+    richer.players[0].treasury_bc += 1;
+    g.session.save = std::make_shared<const save::SaveFile>(std::move(richer));
+    (void)text();
+    CHECK(g.session.mod_pages->runs == 3);
+    g.session.save = now;
+    (void)text();
+    CHECK(g.session.mod_pages->runs == 4);
     // The language of the windows is another one.
     g.session.language = Language::german;
     CHECK(app::mod_page(g.session, 0).when == "Spielzug 2");
-    CHECK(g.session.mod_pages->runs == 3);
+    CHECK(g.session.mod_pages->runs == 5);
+}
+
+// The list looks at its scripts sixty times a second, and each of them can have half a megabyte.
+TEST_CASE("mod page: the list of scripts stays quick with the largest mods", "[app][mods][script][window]") {
+    test::ModFiles files = with_window(std::string{kQuiet}, std::string{kCounts});
+    for (auto& [name, text] : files) {
+        if (name == "text/en.json") {
+            text.pop_back();
+            for (int i = 0; i < 120; ++i) {
+                text += std::format(", \"w{}\": \"{}\"", i, std::string(3900, 'w'));
+            }
+            text += "}";
+        }
+    }
+    const mods::ReadMod read = test::read_mod(files);
+    REQUIRE(read.mod);
+    REQUIRE(read.mod->carried.size() > 450'000);
+    CHECK(mods::script_mark(*read.mod) == sha256_hex(std::span<const std::uint8_t>{read.mod->carried}));
+    Game g("openmoo2-mod-page-large");
+    g.session.mod_scripts = std::make_shared<const mods::GameScripts>(mods::scripts_of(std::vector(8, read.mod)));
+    app::allow_script_mark(g.session, mods::script_mark(*read.mod), false);
+    REQUIRE(app::game_script_rows(g.session).size() == 8);
+    CHECK(app::game_script_rows(g.session).front().page);
+    const double seconds = test::worked_seconds_of([&g] {
+        for (int n = 0; n < 60; ++n) {
+            (void)app::game_script_rows(g.session);
+        }
+    });
+    INFO(seconds << " s for a second of the list");
+    CHECK(seconds < 0.2);
 }
 
 TEST_CASE("mod page: none opens without a yes, in Classic, in a turn, for several people",
@@ -329,6 +398,19 @@ TEST_CASE("mod page: none opens without a yes, in Classic, in a turn, for severa
     SECTION("a campaign") {
         g.session.campaign = std::make_shared<app::CampaignGame>();
         CHECK(closed());
+    }
+    SECTION("the game was left for the main menu") {
+        int opened = 0;
+        g.session.open_mods = [&opened] {
+            ++opened;
+            return ui::Transition::stay();
+        };
+        g.session.in_game = false;
+        CHECK(closed());
+        app::end_mod_script(g.session, 0);  // what nobody would save
+        CHECK((*g.session.mod_scripts)[0].runs());
+        (void)app::open_menu_page(g.session, ui::MenuWord::mods);
+        CHECK(opened == 1);  // MODS there is the window Mods
     }
     SECTION("its script has ended") {
         app::end_mod_script(g.session, 0);
@@ -413,7 +495,9 @@ TEST_CASE("mod page: the words of the program in both languages", "[app][mods][s
         g.session.language = language;
         const bool de = language == Language::german;
         const std::string title = de ? "\"Title of test.page\"" : "\"Title of test.page\"";
-        CHECK(app::end_script_question(g.session, g.session.mod_scripts->front()).find(title) != std::string::npos);
+        const std::string question = app::end_script_question(g.session, g.session.mod_scripts->front());
+        CHECK(question.find(title) != std::string::npos);
+        CHECK(question.find(de ? "älterer Spielstand" : "older save") != std::string::npos);
         CHECK(app::mod_page(g.session, 0).instead.find(de ? "zeigt im Moment nichts" : "nothing at the moment") !=
               std::string::npos);
         // The yes names the pages, and only of a mod that has some.

@@ -868,3 +868,31 @@ TEST_CASE("keys: the cell that waits for its key stays in sight", "[ui][keys]") 
     (void)page.handle(wheel);
     CHECK(page.scroller().first() == 0);
 }
+
+// X became a key of the program when players had keys of their own already (#2804).
+TEST_CASE("keys: who uses X for something else keeps it, and the pages of the mods can get another key", "[ui][keys]") {
+    const auto at = [](std::string_view id) {
+        return static_cast<std::size_t>(std::ranges::find(kKeyActions, id, &KeyAction::id) - kKeyActions.begin());
+    };
+    const auto pressed = [](std::string_view screen, char c, const KeyBindings& keys) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = ui::Key::character;
+        e.character = c;
+        return ui::apply_key_bindings(screen, e, keys);
+    };
+    KeyBindings keys;
+    CHECK(pressed("galaxy-map", 'x', keys)->character == 'x');
+    keys.keys[at("colonies")][0] = key_of('x');
+    CHECK(pressed("galaxy-map", 'x', keys)->character == 'c');
+    CHECK(ui::key_conflicts(keys, at("colonies"), 0) == std::vector<std::size_t>{at("mod_pages")});  // and he is told
+    keys.keys[at("mod_pages")][0] = key_of('y');
+    CHECK(pressed("galaxy-map", 'y', keys)->character == 'x');
+    CHECK(ui::key_conflicts(keys, at("colonies"), 0).empty());
+    // His key closes what it has opened; the window's own letters stay.
+    for (const std::string_view window : {"mod-page", "game-scripts"}) {
+        CHECK(pressed(window, 'y', keys)->character == 'x');
+        CHECK(pressed(window, 'm', keys)->character == 'm');
+    }
+    CHECK(pressed("game-scripts", 'e', keys)->character == 'e');
+}
