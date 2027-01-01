@@ -10,6 +10,7 @@
 
 #include "mod_scripts.hpp"
 #include "mod_windows.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 
@@ -94,6 +95,7 @@ std::size_t PanelsBeside::beside() const {
     const auto screen = base != nullptr ? ui::mod_panel_screen(base->name()) : std::nullopt;
     // While a turn runs the strip stays, and only its words go: the map beside it does not move.
     const bool has = screen && session_.in_game && session_.program_is_remake() && !session_.campaign &&
+                     !played_by_seats(session_) &&
                      std::ranges::any_of(*session_.mod_scripts, [&](const mods::GameScript& s) {
                          return script_has_panel(s, *screen) && panel_switched_on(session_, *s.mod, *screen);
                      });

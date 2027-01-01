@@ -6891,6 +6891,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return false;
         }
         (void)comforts.mouse(ev);
+        if (ev.type == ui::InputEvent::Type::mouse_move) {
+            stack.pointer_left();  // nothing below the panel stays lit
+        }
         return true;
     };
     WindowPictures window_pictures;  // F12 (#2819)
@@ -7064,9 +7067,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         const render::Point o = origin();
         return render::Point{canvas_pixel.x - o.x, canvas_pixel.y - o.y};
     };
-    comforts.on_panel_tooltip([&](render::Point at) {
+    comforts.on_panel_tooltip([&](render::Point at) -> std::optional<std::string> {
         const render::Point o = origin();
-        return mod_panels.panels().tooltip({at.x + o.x, at.y + o.y}, at);
+        const render::Point stage{at.x + o.x, at.y + o.y};
+        return mod_panels.covers(stage, at) ? std::optional{mod_panels.panels().tooltip(stage, at)} : std::nullopt;
     });
     // Snapshots and scripted positions are those of the whole canvas with --canvas-width, else of the screen picture.
     const bool whole_canvas = options.canvas_width > 0 || options.canvas_from_window;
@@ -7153,9 +7157,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // the one of a wait that begins now.
     int laid_clock = 0;
     const auto pointer_number = [&] {
-        return laid_clock != 0         ? laid_clock
-               : session.clock.shown() ? session.clock.number()
-                                       : stack.pointer_cursor(on_picture(*mouse));
+        return laid_clock != 0                                 ? laid_clock
+               : session.clock.shown()                         ? session.clock.number()
+               : mod_panels.covers(*mouse, on_picture(*mouse)) ? ui::kPointerNormal
+                                                               : stack.pointer_cursor(on_picture(*mouse));
     };
     // Hands the picture of a set over to the window, when there is another one to show. `hot` = the dot of the
     // original's picture that clicks, `factor` = ScreenStack::pointer_factor.
@@ -7687,7 +7692,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                         pointer_look.press(m.button);
                     }
                     log_input(m, stack);
-                    click_sound(m, guide.covers(m.pos) || test_bar.covers(m.pos));
+                    if (const auto panel = mod_panels.sound(m, *mouse, m.pos)) {
+                        play_click(*panel);
+                    } else {
+                        click_sound(m, guide.covers(m.pos) || test_bar.covers(m.pos));
+                    }
                     if (!guide.mouse(m) && !tutorial.mouse(m) && !test_bar.mouse(m) && !panel_takes(m, *mouse) &&
                         !comforts.mouse(m)) {
                         stack.handle(m);
@@ -7813,7 +7822,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     pointer_look.press(scripted.button);
                 }
                 log_input(scripted, stack);
-                click_sound(scripted, guide.covers(scripted.pos) || test_bar.covers(scripted.pos));
+                if (const auto panel = mod_panels.sound(scripted, *mouse, scripted.pos)) {
+                    play_click(*panel);
+                } else {
+                    click_sound(scripted, guide.covers(scripted.pos) || test_bar.covers(scripted.pos));
+                }
                 if (!guide.mouse(scripted) && !tutorial.mouse(scripted) && !test_bar.mouse(scripted) &&
                     !panel_takes(scripted, *mouse) && !comforts.mouse(scripted)) {
                     stack.handle(scripted);

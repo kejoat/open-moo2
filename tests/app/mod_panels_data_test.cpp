@@ -22,6 +22,7 @@
 #include "../../src/app/src/mod_panels.hpp"
 #include "../../src/app/src/wide_stage.hpp"
 #include "mod_window_walk.hpp"
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/core/config_file.hpp"
@@ -47,6 +48,7 @@ on("panel", function(event)
     end
   elseif event.screen == "colony" then
     local here = event.colony
+    if not here then page.text("colony") return end
     page.text("here") page.colony_name(here)
     page.bar("people", game.colony(here, "population"), game.colony(here, "most_population"))
     page.bar("production", game.colony(here, "production"), 20)
@@ -614,4 +616,38 @@ TEST_CASE("panels of a mod: the clicks of the whole program (needs MOO2_LBX_DIR)
     CHECK(none.at(95) < 40);
     std::error_code gone;
     fs::remove_all(root, gone);
+}
+
+// The tutorial is a campaign of its own: its map has the whole window, and no strip moves what its marks point at, also
+// when it is begun from a game with panels (the boxes and marks are laid out in the picture of the screens).
+TEST_CASE("panels of a mod: none beside the tutorial (needs MOO2_LBX_DIR)",
+          "[app][mods][script][window][panel][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    OnMap on(dir, {with_panels("test.loan")}, 52);
+    switch_all(on.s);
+    Window window{.on = on};
+    (void)window.frame();
+    REQUIRE(window.beside.panels().strip() > 0);
+    on.game.options.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    on.game.options.campaign_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns");
+    on.game.stack.request(app::open_tutorial(on.game.options, on.s));
+    settle(on.game.stack);
+    REQUIRE(on.top() == "new-game-options");
+    // Through the windows of a new game to its map: nowhere a strip.
+    for (int n = 0; n < 15; ++n) {
+        INFO(n << " " << on.top());
+        window.lay_out();
+        CHECK(window.beside.beside() == 0);
+        CHECK(window.beside.panels().strip() == 0);
+        CHECK_FALSE(window.beside.panels().tab());
+        if (on.top() == "galaxy-map") {
+            break;
+        }
+        press(on.game.stack, ui::Key::enter);
+    }
+    REQUIRE(on.s.campaign != nullptr);
+    REQUIRE(on.game.stack.base()->name() == "galaxy-map");
 }

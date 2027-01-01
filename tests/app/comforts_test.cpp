@@ -675,6 +675,18 @@ TEST_CASE("app: over the box of a star or a fleet a letter of the map closes the
             int got = 0;
             turns = 0;
             stack.push(std::make_unique<Box>(name, got));
+            // The key of the panels of mods does nothing over a box: it stays, in a game without mods, too (#2846).
+            int panels = 0;
+            comforts.on_mod_panels([&panels] { return ++panels > 0; });
+            ui::InputEvent x;
+            x.key = ui::Key::character;
+            x.character = 'x';
+            x.shift = true;
+            const auto asked = ui::apply_key_bindings(name, x, KeyBindings{});
+            REQUIRE(asked.has_value());
+            CHECK_FALSE(comforts.key(*asked));
+            CHECK(panels == 0);
+            CHECK(stack.size() == 2);
             ui::InputEvent t;
             t.key = ui::Key::character;
             t.character = 't';
