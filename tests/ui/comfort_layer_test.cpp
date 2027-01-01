@@ -11,8 +11,12 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/wrapped_text.hpp"
 
 using namespace openmoo2;
 
@@ -77,18 +81,24 @@ TEST_CASE("comfort layer: larger messages and tooltips never cover what they are
 
 namespace {
 
-// What a message of these words covers on a picture of this size: everything that is no longer empty. Every sign is
-// five dots wide.
-render::Rect message_covers(const std::string& text, render::Size size) {
+// Letters five dots wide with a gap of two between them, as in the font of the hints.
+render::FontSet spaced_fonts() {
     render::FontSet fonts;
     for (render::FontFace& face : fonts.faces) {
         face.height = 8;
+        face.hspace = 2;
         for (std::size_t c = '!'; c <= '~'; ++c) {
             face.advance[c] = 5;
             face.glyphs[c] = {{0, 0, 1}, {4, 7, 1}};
         }
         face.advance[' '] = 5;
     }
+    return fonts;
+}
+
+// What a message of these words covers on a picture of this size: everything that is no longer empty.
+render::Rect message_covers(const std::string& text, render::Size size) {
+    const render::FontSet fonts = spaced_fonts();
     ui::Surface surface;
     surface.set_size(size);
     formats::Vga6Palette palette{};
@@ -113,7 +123,79 @@ render::Rect message_covers(const std::string& text, render::Size size) {
     return {left, top, right - left + 1, bottom - top + 1};
 }
 
+// An ordinary text has the lines that wrap_text() gives, and no word of it is broken. Texts of every length, so that
+// lines of every width are among them.
+void check_whole_words(const render::FontSet& fonts, const std::vector<std::string>& words) {
+    render::TextStyle style;
+    style.font = 2;
+    std::size_t full = 0;
+    for (std::size_t first = 0; first < words.size(); ++first) {
+        std::string text;
+        for (std::size_t k = first; k < words.size(); ++k) {
+            text += (text.empty() ? "" : " ") + words[k];
+        }
+        CAPTURE(text);
+        const auto wanted = ui::wrap_text(fonts, style, render::utf8_to_font_text(text), ui::kHintTextWidth);
+        const std::vector<std::string> lines = ui::hint_lines(fonts, text);
+        REQUIRE(lines.size() == wanted.size());
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            std::string joined;
+            for (const std::string& word : wanted[i].words) {
+                joined += (joined.empty() ? "" : " ") + word;
+            }
+            CHECK(lines[i] == joined);
+            full += render::text_width(fonts, style, lines[i]) > ui::kHintTextWidth ? std::size_t{1} : std::size_t{0};
+        }
+    }
+    CHECK(full > 0);  // such lines are among them: they fit, though they measure more with the gaps of the blanks
+}
+const std::vector<std::string> kEnglishWords{
+    "A",    "ship",   "that",  "stands", "on",   "the",  "edge", "of",   "a",   "nebula", "is",    "seen",
+    "one",  "turn",   "later", "and/or", "not",  "at",   "all;", "so",   "it",  "is",     "best",  "to",
+    "keep", "scouts", "near",  "it",     "for",  "as",   "long", "as",   "the", "fleet",  "is",    "under",
+    "way.", "Click",  "here",  "to",     "see",  "how",  "far",  "each", "of",  "your",   "ships", "can",
+    "go",   "in",     "a",     "turn",   "with", "fuel", "for",  "the",  "way", "back",   "home",  "again."};
+const std::vector<std::string> kGermanWords{
+    "Ein",     "Schiff", "am",     "Rand",    "eines",    "Nebels", "wird",    "erst",     "einen",      "Zug",
+    "später",  "oder",   "gar",    "nicht",   "und/oder", "zu",     "spät",    "gesehen;", "es",         "lohnt",
+    "sich",    "also,",  "dort",   "einen",   "Späher",   "zu",     "lassen,", "bis",      "die",        "Flotte",
+    "vorüber", "ist.",   "Ein",    "Klick",   "zeigt,",   "wie",    "weit",    "jedes",    "deiner",     "Schiffe",
+    "in",      "einem",  "Zug",    "fliegen", "kann,",    "ohne",   "dass",    "der",      "Treibstoff", "für",
+    "den",     "Weg",    "zurück", "nicht",   "mehr",     "reicht."};
+
 }  // namespace
+
+TEST_CASE("comfort layer: an ordinary hint is broken at its blanks only (#2923)", "[ui][comforts]") {
+    check_whole_words(spaced_fonts(), kEnglishWords);
+}
+
+TEST_CASE(
+    "comfort layer: hints with the fonts of every language are broken at their blanks (#2923, needs MOO2_LBX_DIR)",
+    "[ui][comforts][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto languages = content::DataFiles(content::from_utf8(dir)).languages();
+    REQUIRE_FALSE(languages.empty());
+    for (const DataLanguage data : languages) {
+        INFO(data_language_word(data).code);
+        content::DataFiles files{content::from_utf8(dir)};
+        files.choose_language(data);
+        ui::Assets assets(files);
+        const auto fonts = assets.fonts();
+        REQUIRE(fonts);
+        check_whole_words(**fonts, kEnglishWords);
+        check_whole_words(**fonts, kGermanWords);
+        // A path is broken, and each part stays in the box.
+        render::TextStyle style;
+        style.font = 2;
+        for (const std::string& line :
+             ui::hint_lines(**fonts, "C:\\" + std::string(150, 'm') + "\\" + std::string(90, 'i'))) {
+            CHECK(render::text_width(**fonts, style, line) <= ui::kHintTextWidth + 4);
+        }
+    }
+}
 
 TEST_CASE("comfort layer: a folder with a long name without blanks stays in the message's box (#2923)",
           "[ui][comforts]") {
