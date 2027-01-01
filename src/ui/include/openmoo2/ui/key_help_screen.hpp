@@ -20,8 +20,10 @@
 
 namespace openmoo2::ui {
 
-// The lines that apply: those whose comfort is switched on, and in a campaign its own.
-[[nodiscard]] std::vector<KeyHelp> active_key_help(const ComfortFeatures& on, bool campaign = false);
+// The lines that apply: those whose comfort is switched on, in a campaign its own, and in a game with scripts of mods
+// (`mod_pages`) the key of their pages.
+[[nodiscard]] std::vector<KeyHelp> active_key_help(const ComfortFeatures& on, bool campaign = false,
+                                                   bool mod_pages = false);
 
 // Where the second column starts, from the first one.
 inline constexpr std::int32_t kKeyHelpMeaningX = 112;
@@ -44,7 +46,8 @@ class KeyHelpScreen final : public Screen {
 public:
     // `fonts` with composed umlauts (render::with_composed_umlauts).
     KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                  const ComfortFeatures& on, Language language, const KeyBindings& keys = {}, bool campaign = false);
+                  const ComfortFeatures& on, Language language, const KeyBindings& keys = {}, bool campaign = false,
+                  bool mod_pages = false);
     // The same for a screen with keys of its own (editor_keys.hpp).
     KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
                   std::vector<KeyHelp> lines, Language language, const KeyBindings& keys = {});
