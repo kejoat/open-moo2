@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <cstdint>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -77,19 +78,20 @@ ApiSession session_for(const FunctionInfo& row, const GameAccess& game) {
 }  // namespace
 
 TEST_CASE("script functions: the list is complete and its names are unique", "[scripting]") {
-    std::set<std::string> names;
-    bool commands = false;
+    std::set<std::string> names;  // each kind of script has its own list
     for (const FunctionInfo& row : functions()) {
-        CHECK(names.insert(std::string(row.name)).second);
+        for (std::size_t o = 0; o < kOwnerCount; ++o) {
+            if (row.is_for(static_cast<Owner>(o))) {
+                CHECK(names.insert(std::format("{} {}", o, called(row))).second);
+            }
+        }
         CHECK_FALSE(row.help.empty());
-        CHECK(row.command >= commands);  // questions first
-        commands = row.command;
         for (const Param& param : row.params) {
             CHECK((param.kind != Kind::integer || param.min < param.max));
             CHECK((param.kind != Kind::choice || !param.choices.empty()));
         }
     }
-    CHECK(names.size() == kFunctionCount);
+    CHECK(functions().size() == kFunctionCount);
 }
 
 TEST_CASE("script functions: every argument of every function is checked", "[scripting][security]") {
@@ -151,7 +153,8 @@ TEST_CASE("script functions: every argument of every function is checked", "[scr
         }
         CHECK(campaign.questions == 0);  // the campaign never saw one of these
         // And the valid call reaches it.
-        if (row.command && !row.part) {
+        // A window needs its moment for an order: window_orders_test.cpp.
+        if (row.command && !row.part && !row.is_for(Owner::window)) {
             CHECK(session.call(row.function, valid_args(row)));
             CHECK(session.commands().size() == 1);
         }
@@ -203,10 +206,17 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
                                "act.declare_war"};
     const Names only_mods{"game.empires",      "game.person",    "act.tell",        "act.show", "game.random",
                           "act.give_research", "act.add_people", "act.set_special", "act.ask"};
-    const Names only_windows{"game.shown",       "game.own",        "game.own_at",  "game.colony", "game.met_empires",
-                             "game.relation",    "game.dealings",   "page.heading", "page.text",   "page.table",
-                             "page.column",      "page.row",        "page.bar",     "page.number", "page.word",
-                             "page.empire_name", "page.colony_name"};
+    const Names only_windows{
+        "game.shown",       "game.own",         "game.own_at",       "game.colony",  "game.met_empires",
+        "game.relation",    "game.dealings",    "page.heading",      "page.text",    "page.table",
+        "page.column",      "page.row",         "page.bar",          "page.number",  "page.word",
+        "page.empire_name", "page.colony_name", "game.tax",          "game.choices", "game.choice",
+        "game.item",        "game.can_build",   "game.has_building", "game.price",   "game.people",
+        "game.fleets",      "game.fleet",       "game.stars",        "game.star",    "game.leaders",
+        "game.leader",      "act.tax",          "act.research",      "act.build",    "act.unbuild",
+        "act.buy",          "act.people",       "act.send",          "act.post",     "act.declare_war",
+        "act.scrap",        "act.sell",         "act.dismiss",       "page.button",  "page.choice_name",
+        "page.item_name",   "page.star_name",   "page.leader_name"};
     const auto sorted = [](Names a, const Names& b) {
         a.insert(a.end(), b.begin(), b.end());
         std::ranges::sort(a);
@@ -216,7 +226,7 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
         {sorted(both, only_campaigns), {"turn_start", "turn_end", "battle_start", "battle_round", "goal_reached"}},
         {sorted(both, only_mods),
          {"turn_start", "turn_end", "answered", "colony_founded", "colony_lost", "technology_known", "battle_fought"}},
-        {sorted(all, only_windows), {"page", "panel"}}};
+        {sorted(all, only_windows), {"page", "panel", "press", "my_turn"}}};
     REQUIRE(expected.size() == kOwnerCount);
     FakeCampaign game;
     for (std::size_t o = 0; o < kOwnerCount; ++o) {
@@ -301,8 +311,12 @@ TEST_CASE("script functions: the room shows a script only what is there for its 
         for (const FunctionInfo& row : functions()) {
             // A kind of script without any function of a table does not even have the table.
             const std::string table{table_of(row)};
-            const std::string text = "assert((" + table + " ~= nil and " + called(row) +
-                                     " ~= nil) == " + (row.is_for(owner) ? "true" : "false") + ")";
+            // Two kinds can have a function of the same name, each its own (declaring a war).
+            const bool has = std::ranges::any_of(functions(), [&](const FunctionInfo& other) {
+                return other.is_for(owner) && called(other) == called(row);
+            });
+            const std::string text =
+                "assert((" + table + " ~= nil and " + called(row) + " ~= nil) == " + (has ? "true" : "false") + ")";
             INFO(o << ": " << text);
             CHECK(engine->load(text, limits).fault == Fault::none);
         }

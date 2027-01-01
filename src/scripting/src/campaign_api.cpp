@@ -31,6 +31,12 @@ constexpr std::array<std::string_view, 6> kColonyNumbers{"population", "most_pop
 constexpr std::array<std::string_view, 8> kRelations{"none", "non_aggression", "alliance", "peace", "limited_war",
                                                      "war",  "total_war",      "gone"};
 constexpr std::array<std::string_view, 3> kDealings{"trade", "research", "spies"};
+// What a window may ask of the things that its orders name (#2847).
+constexpr std::array<std::string_view, 3> kJobs{"farmers", "workers", "scientists"};
+constexpr std::array<std::string_view, 3> kChoiceNumbers{"technology", "cost", "chosen"};
+constexpr std::array<std::string_view, 5> kFleetNumbers{"star", "ships", "armed", "settlers", "transports"};
+constexpr std::array<std::string_view, 4> kStarNumbers{"colonies", "armed", "explored", "open"};
+constexpr std::array<std::string_view, 3> kLeaderNumbers{"level", "governs", "colony"};
 
 // Short names for the rows of the table.
 constexpr Param id(std::string_view name) {
@@ -68,6 +74,26 @@ constexpr std::array<Param, 1> kShownNumber{or_nil(number("number", -kMaxNumber,
 constexpr std::array<Param, 1> kOwnOrMet{number("number", 0, kMaxGameNumber)};
 constexpr std::array<Param, 3> kBar{Param{.name = "text", .kind = Kind::text_key},
                                     or_nil(number("value", -kMaxNumber, kMaxNumber)), number("most", 1, kMaxNumber)};
+constexpr Param kListedColony = number("colony", 1, kMaxGameNumber);
+constexpr Param kItem = number("item", 1, kMaxGameNumber);
+constexpr Param kPlace = number("place", 1, 7);  // of a building list
+constexpr std::array<Param, 1> kOneColony{kListedColony};
+constexpr std::array<Param, 2> kColonyItem{kListedColony, kItem};
+constexpr std::array<Param, 2> kColonyBuilding{kListedColony, number("building", 1, kMaxGameNumber)};
+constexpr std::array<Param, 2> kColonyPlace{kListedColony, kPlace};
+constexpr std::array<Param, 2> kColonyJob{kListedColony, one_of("job", kJobs)};
+constexpr std::array<Param, 2> kAskChoice{kListed, one_of("what", kChoiceNumbers)};
+constexpr std::array<Param, 2> kAskFleet{kListed, one_of("what", kFleetNumbers)};
+constexpr std::array<Param, 2> kAskStar{kListed, one_of("what", kStarNumbers)};
+constexpr std::array<Param, 2> kAskLeader{kListed, one_of("what", kLeaderNumbers)};
+constexpr std::array<Param, 1> kPercent{number("percent", 0, 50)};
+constexpr std::array<Param, 4> kPeople{kListedColony, one_of("from", kJobs), one_of("to", kJobs),
+                                       number("count", 1, 42)};
+constexpr std::array<Param, 2> kSend{number("fleet", 1, kMaxGameNumber), number("star", 1, kMaxGameNumber)};
+constexpr std::array<Param, 2> kPost{number("leader", 1, kMaxGameNumber), number("colony", 0, kMaxGameNumber)};
+constexpr std::array<Param, 1> kOneItem{kItem};
+constexpr std::array<Param, 3> kButton{Param{.name = "text", .kind = Kind::text_key}, id("name"),
+                                       number("number", -kMaxNumber, kMaxNumber)};
 constexpr std::array<Param, 1> kVariable{id("variable")};
 constexpr std::array<Param, 1> kGoal{id("goal")};
 constexpr std::array<Param, 1> kWho{empire("who")};
@@ -166,6 +192,45 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::empire_name, "empire_name", true, kYesNo, kOwnOrMet, "the name of an empire there, 0 = his own", kWindows,
      true},
     {F::colony_name, "colony_name", true, kYesNo, kInList, "the name of one of his colonies there", kWindows, true},
+    {F::tax_now, "tax", false, kCount, {}, "his tax rate in percent", kWindows, false, 3},
+    {F::choices, "choices", false, kCount, {}, "how many lines his list of research targets has", kWindows, false, 3},
+    {F::choice, "choice", false, kMaybe, kAskChoice, "of a line of that list; chosen: 1 = the target now", kWindows,
+     false, 3},
+    {F::item, "item", false, kMaybe, kColonyPlace, "what stands in the building list of a colony", kWindows, false, 3},
+    {F::can_build, "can_build", false, kYesNo, kColonyItem, "the colony can build it now", kWindows, false, 3},
+    {F::has_building, "has_building", false, kYesNo, kColonyBuilding, "the building stands there", kWindows, false, 3},
+    {F::price, "price", false, kMaybe, kOneColony, "BC to buy the first item; nil = it cannot be bought now", kWindows,
+     false, 3},
+    {F::people_at, "people", false, kMaybe, kColonyJob, "how many colonists do this work", kWindows, false, 3},
+    {F::fleets, "fleets", false, kCount, {}, "how many fleets of his are in orbit of a star", kWindows, false, 3},
+    {F::fleet, "fleet", false, kMaybe, kAskFleet, "of one of them", kWindows, false, 3},
+    {F::stars, "stars", false, kCount, {}, "how many stars he knows by name", kWindows, false, 3},
+    {F::star, "star", false, kMaybe, kAskStar,
+     "his colonies and armed ships there; explored, and open for act.send: 1 = yes", kWindows, false, 3},
+    {F::leaders, "leaders", false, kCount, {}, "how many leaders serve him", kWindows, false, 3},
+    {F::leader, "leader", false, kMaybe, kAskLeader,
+     "of one of them; governs: 1 = colonies, 0 = ships; colony: where he governs, 0 = in the pool", kWindows, false, 3},
+    {F::tax, "tax", true, kYesNo, kPercent, "sets the tax rate, in tens", kWindows, false, 3},
+    {F::research, "research", true, kYesNo, kInList, "the next research target, a line of game.choices", kWindows,
+     false, 3},
+    {F::build, "build", true, kYesNo, kColonyItem, "puts an item at the end of a building list", kWindows, false, 3},
+    {F::unbuild, "unbuild", true, kYesNo, kColonyPlace, "takes an item out of a building list", kWindows, false, 3},
+    {F::buy, "buy", true, kYesNo, kOneColony, "buys the first item of a building list", kWindows, false, 3},
+    {F::people, "people", true, kYesNo, kPeople, "gives colonists another work in their colony", kWindows, false, 3},
+    {F::send, "send", true, kYesNo, kSend, "sends a fleet to a star that is open for it", kWindows, false, 3},
+    {F::post, "post", true, kYesNo, kPost, "gives a colony leader a colony, 0 = the pool", kWindows, false, 3},
+    {F::war, "declare_war", true, kYesNo, kInList, "declares war on an empire he knows", kWindows, false, 3, true},
+    {F::scrap, "scrap", true, kYesNo, kInList, "scraps all ships of a fleet", kWindows, false, 3, true},
+    {F::sell, "sell", true, kYesNo, kColonyBuilding, "sells a building", kWindows, false, 3, true},
+    {F::dismiss, "dismiss", true, kYesNo, kInList, "dismisses a leader", kWindows, false, 3, true},
+    {F::button, "button", true, kYesNo, kButton, "begins a part: a button; a press of it is the moment press", kWindows,
+     true, 3},
+    {F::choice_name, "choice_name", true, kYesNo, kInList, "the name of a line of game.choices there", kWindows, true,
+     3},
+    {F::item_name, "item_name", true, kYesNo, kOneItem, "the name of an item of a building list there", kWindows, true,
+     3},
+    {F::star_name, "star_name", true, kYesNo, kInList, "the name of a star there", kWindows, true, 3},
+    {F::leader_name, "leader_name", true, kYesNo, kInList, "the name of a leader there", kWindows, true, 3},
 }};
 
 // The table must stand in the order of the enumeration, because info() uses the number as the place.
@@ -178,7 +243,7 @@ constexpr bool table_in_order() {
     return true;
 }
 static_assert(table_in_order(), "kFunctions must be in the order of Function");
-static_assert(static_cast<std::size_t>(Function::colony_name) + 1 == kFunctionCount);
+static_assert(static_cast<std::size_t>(Function::leader_name) + 1 == kFunctionCount);
 
 constexpr bool is_lower(char c) {
     return c >= 'a' && c <= 'z';
@@ -367,6 +432,10 @@ std::string_view to_string(Event event) noexcept {
             return "technology_known";
         case Event::battle_fought:
             return "battle_fought";
+        case Event::press:
+            return "press";
+        case Event::my_turn:
+            return "my_turn";
     }
     return "?";
 }
@@ -387,6 +456,8 @@ bool has_event(Owner owner, Event event, int version) noexcept {
             return includes(For::campaigns, owner);
         case Event::page:
         case Event::panel:
+        case Event::press:
+        case Event::my_turn:
             return includes(For::windows, owner);
         case Event::answered:
             return includes(For::mods, owner) && version >= info(Function::ask).since;
@@ -411,6 +482,19 @@ void ApiSession::note(const FunctionInfo& row, std::string_view words) {
     if (!std::exchange(noted_, true)) {
         OPENMOO2_LOG_INFO("scripting", "{}: the game says: {}", full_name(row), log::untrusted(words, 300));
     }
+}
+
+std::string_view ApiSession::order_out_of_place(const FunctionInfo& row) const noexcept {
+    if (commands_.size() >= kMaxCommands) {
+        return "too many orders at once";
+    }
+    if (!commands_.empty() && info(commands_.front().function).binds) {
+        return "an order that binds stands alone";
+    }
+    if (row.binds && orders_ != OrderMoment::press) {
+        return "an order that binds needs a press";
+    }
+    return row.binds && !commands_.empty() ? "an order that binds stands alone" : std::string_view{};
 }
 
 Expected<Value, std::string> ApiSession::call(Function function, std::span<const Value> args) {
@@ -460,6 +544,17 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
         }
         return why.empty() ? Expected<Value, std::string>{Value{true}}
                            : Unexpected{std::format("{}: {}", full_name(row), why)};
+    }
+
+    if (owner_ == Owner::window) {
+        if (!orders_) {  // while it is filled: looking changes nothing
+            return Unexpected{
+                std::format("{}: orders are given only in the moments press and my_turn", full_name(row))};
+        }
+        if (const std::string_view why = order_out_of_place(row); !why.empty()) {
+            refused_ = why;
+            return Value{false};
+        }
     }
 
     // Before the limits: an order after the end of the map is no error, whatever came before it.

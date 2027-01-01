@@ -206,7 +206,7 @@ int read_only(lua_State* lua) {
     return luaL_error(lua, "game and act are read-only");  // as it always was: a script can read these words
 }
 int read_only_window(lua_State* lua) {
-    return luaL_error(lua, "game and page are read-only");
+    return luaL_error(lua, "game, page and act are read-only");
 }
 
 // Makes `game`, `act` or `page`: an empty table that shows the functions through a hidden, locked metatable.
@@ -233,10 +233,12 @@ void push_functions(lua_State* lua, Script& script, std::string_view table) {
 void install(lua_State* lua, Script& script) {
     push_functions(lua, script, "game");
     lua_setglobal(lua, "game");
-    // A window gives no orders, and the others have no parts: then there is not even the name.
-    const char* const second = script.owner == Owner::window ? "page" : "act";
-    push_functions(lua, script, second);
-    lua_setglobal(lua, second);
+    push_functions(lua, script, "act");
+    lua_setglobal(lua, "act");
+    if (script.owner == Owner::window) {  // the others have no parts: then there is not even the name
+        push_functions(lua, script, "page");
+        lua_setglobal(lua, "page");
+    }
     lua_pushlightuserdata(lua, &script);
     lua_pushcclosure(lua, guarded<call_on>, 1);
     lua_setglobal(lua, "on");
@@ -301,6 +303,10 @@ void push_event(lua_State* lua, const EventInfo& event) {
         number("attacker", event.attacks);
         number("defender", event.defends);
         number("winner", event.winner);
+    }
+    if (event.event == Event::press) {
+        text("button", event.button);
+        number("number", event.number);
     }
 }
 
