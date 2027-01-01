@@ -390,7 +390,10 @@ TEST_CASE("campaign goals: the words stay under a box, and the map does not move
     };
     const auto before = strip();
     REQUIRE(p.beside.panels().strip() == ui::kModPanelWidth);
-    p.press(ui::Key::character, 'c');  // the list of the colonies fills the window: there the strip is gone
+    ComfortSettings settings{};
+    app::Comforts comforts(p.options, p.session, p.stack, settings);
+    // The list of the colonies fills the window: there the strip is gone.
+    REQUIRE(comforts.key({.type = ui::InputEvent::Type::key_down, .key = ui::Key::character, .character = 'c'}));
     REQUIRE(p.stack.top()->name() == "colonies-list");
     (void)p.frame();
     CHECK(p.beside.panels().strip() == 0);

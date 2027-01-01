@@ -405,11 +405,12 @@ TEST_CASE("page of the goals: a counter with a bar and one that is only a number
 // In the narrow strip the name of a counter is read before its bar is long; the bars of mods stay as they were.
 TEST_CASE("page of the goals: the name of a counter has room before its bar", "[ui][campaign][goals]") {
     const auto row = [](bool named) {
-        return rows_of({{.kind = Part::Kind::bar, .text = "burning lamps", .value = 5, .most = 10, .named = named}},
-                       190)
+        return rows_of(
+                   {{.kind = Part::Kind::bar, .text = "burning lamps here", .value = 5, .most = 10, .named = named}},
+                   190)
             .at(0);
     };
-    CHECK(row(true).pieces.at(0).text == "burning lamps");
+    CHECK(row(true).pieces.at(0).text == "burning lamps here");
     CHECK(row(true).bar_width >= 40);
     CHECK(row(false).pieces.at(0).text.ends_with("..."));
     const auto endless =
