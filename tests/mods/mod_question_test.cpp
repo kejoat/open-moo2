@@ -471,6 +471,37 @@ TEST_CASE("mod question: the trial of the tool tries every answer", "[mods][scri
               "if event.answer == 'yes' then act.ask(1, 'ask.more', { 'later', closed = 'later' }) end end)");
     REQUIRE(deep.problems.size() == 1);
     CHECK_THAT(deep.problems[0].text.en, ContainsSubstring("deep"));
+    // A mod that answers every answer with a new question, out of 200 texts: some ten thousand there are. The trial
+    // ends soon, because every room it makes is work.
+    test::ModFiles files =
+        test::mod_files("test.many", "", R"("variables": [{"id": "count", "type": "counter", "max": 9}])");
+    std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
+    for (auto& [name, text] : files) {
+        if (name == "text/en.json") {
+            text = R"({"title": "Many")";
+            for (int n = 0; n < 200; ++n) {
+                text += std::format(R"(, "t{}": "T")", n);
+            }
+            text += "}";
+        }
+    }
+    files.emplace_back("script/main.lua", R"(
+local function ask(i, j)
+  local b, keys = (i * 7 + j * 3) % 200, {}
+  for n = 0, 3 do keys[n + 1] = "t" .. (b + 50 * n) % 200 end
+  keys.closed = keys[1]
+  act.ask(1, "t" .. (i * 31 + j * 17 + 1) % 200, keys)
+end
+on("turn_start", function() ask(1, 2) end)
+on("answered", function(event)
+  ask(math.tointeger(tonumber(event.question:sub(2))), math.tointeger(tonumber(event.answer:sub(2))))
+end))");
+    const mods::ReadMod many = test::read_mod(files);
+    REQUIRE(many.mod);
+    const mods::ScriptReport long_one = mods::try_script(*many.mod);
+    CHECK(long_one.cut_short);
+    CHECK(long_one.runs > 400);
+    CHECK(long_one.runs < 6000);
     // Names the mod does not have, and a question whose answer nobody hears.
     const mods::ScriptReport unknown = tried(
         "on('turn_start', function() act.ask(1, 'ask', { 'yes', 'maybe', closed = 'yes' }) end) "

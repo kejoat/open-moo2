@@ -63,7 +63,8 @@ struct ModQuestionText {
     std::string text{};
     std::vector<std::string> answers{};
     std::size_t closed = 0;  // the answer that counts when he closes the box
-    std::string closing{};   // says so, in the program's words, below the answers; "" with one
+    std::string closing{};   // says so, in the program's words, below the answers
+    std::string way_out{};   // how he gets rid of the script: his key; "" when he has none for it
 };
 [[nodiscard]] std::optional<ModQuestionText> mod_question_text(const Session& session);
 // Its box. Closing it is an answer, too. Where no box can be shown that answer counts at once.

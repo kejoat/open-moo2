@@ -20,7 +20,6 @@
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
-#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -528,10 +527,8 @@ CollectedTurn collect_turn_events(Session& session) {
                  tr(session, "Somebody speaks to you.", "Jemand spricht zu dir."), StopCause::notice);
     }
     if (const auto asks = mod_question_text(session)) {
-        sink.add(
-            EventKind::event, EventPlace::none, 0,
-            render::utf8_to_font_text(fmt(tr(session, "{} asks you something.", "{} fragt dich etwas."), asks->title)),
-            StopCause::question);
+        sink.add(EventKind::event, EventPlace::none, 0,
+                 fmt(tr(session, "{} asks you something.", "{} fragt dich etwas."), asks->title), StopCause::question);
     }
     if (session.game_end) {
         sink.add(EventKind::event, EventPlace::none, 0, tr(session, "The game is over.", "Das Spiel ist zu Ende."),

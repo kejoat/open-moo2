@@ -119,6 +119,26 @@ std::size_t touched_edges(const ui::Surface& with, const ui::Surface& without, r
     return out;
 }
 
+// The letters of the program's own word in the colours that are on the screen: without a colour, and far from the dark
+// box as well as from the green letters of the mod.
+template <class Game>
+void check_note_letters(Game& on, render::Size canvas) {
+    const auto art = ui::load_notice_box_art(*on.s.assets);
+    REQUIRE(art.has_value());
+    const ui::Surface surface = shown(on.stack, canvas);
+    const ui::LetterRamp text = ui::notice_text_ramp(**art, surface, ui::kNoticeTextBaseMap);
+    const ui::LetterRamp note = ui::note_letters(surface, text);
+    int brightest = 0;
+    for (std::size_t i = 0; i < note.size(); ++i) {
+        const formats::Vga6 n = surface.palette()[note[i]], t = surface.palette()[text[i]];
+        CAPTURE(i, int{n.r}, int{n.g}, int{n.b}, int{t.r}, int{t.g}, int{t.b});
+        CHECK(std::max({n.r, n.g, n.b}) - std::min({n.r, n.g, n.b}) <= 6);
+        CHECK(n.r + n.g + n.b >= t.r + t.g + t.b);
+        brightest = std::max(brightest, int{std::min({n.r, n.g, n.b})});
+    }
+    CHECK(brightest >= 36);
+}
+
 // A new game with the mod, on the screens of the program.
 struct OnMap {
     fs::path root = test::unique_root("openmoo2-mod-question");
@@ -133,6 +153,7 @@ struct OnMap {
             s.mods.push_back(f.id() + ":" + f.digits());
             app::allow_script_mark(s, mods::script_mark(*f.read.mod), false);
         }
+        s.comforts.screen_keys = true;  // as in a real game of the Remake
         press(stack, ui::Key::character, 'n');
         click(stack, {480, 403});
         REQUIRE(stack.top()->name() == "rules");
@@ -262,11 +283,16 @@ TEST_CASE("question of a mod: its box on every screen, in both languages (needs 
                 // What closing means: below the answers, with several pages on the first one, which can be closed, too.
                 const std::string closing =
                     language == Language::german ? "dieses Fenster, z" : "(If you close this box, answer";
-                CHECK(std::ranges::any_of(box->pages().front(), [&closing](const ui::ChoiceLine& l) {
-                    return l.text.find(closing) != std::string::npos;
-                }));
                 const ui::ChoicePage& first = box->pages().front();
-                CHECK((longest ? first.front() : first.back()).text.find(closing) != std::string::npos);
+                REQUIRE(first.size() > 4);
+                const std::size_t at = longest ? 0 : first.size() - 2;
+                CHECK(first[at].text.find(closing) != std::string::npos);
+                CHECK(first[at + 1].text.find(language == Language::german ? ": X auf der Karte.)"
+                                                                           : ": X on the map.)") != std::string::npos);
+                CHECK(std::ranges::count_if(first, &ui::ChoiceLine::note) == 2);
+                CHECK(first[at].note);
+                CHECK(first[at + 1].note);
+                check_note_letters(on, canvas);
                 for (std::size_t page = 0; page < box->pages().size(); ++page) {
                     CHECK(touched_edges(shown(on.stack, canvas), map, canvas) == 0);
                     picture(on.stack, canvas, name + (page > 0 ? std::format("-{}", page + 1) : std::string{}));
