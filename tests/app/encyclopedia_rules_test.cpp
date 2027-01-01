@@ -22,6 +22,7 @@
 #include "../sim/economy_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/colony_breakdown.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/espionage.hpp"
@@ -402,8 +403,26 @@ TEST_CASE("rule pages: the numbers of colonies and money are those of the rules 
             has(en, "conquered", std::format("R{}R: one in {} turns", 474 + government / 2, turns));
         }
         // Morale in steps of 5 %, the surcharge of climates.
-        has(en, "morale", std::format("R475R: {}%", e.government_morale[2] * 5));
-        has(en, "morale", std::format("Barracks, R475R: +{}%", e.barracks_morale[2] * 5));
+        // Every government that changes it, as a colony of its own feels it without and with a barracks.
+        constexpr std::array<std::string_view, 6> kLabels{"R474R", "T42T", "R475R", "T92T", "R476R", "T65T"};
+        for (int government = 0; government < 6; ++government) {
+            CAPTURE(government);
+            Colony c(e);
+            c.people(1);
+            c.state.players.w8(0, 0x89F, government);
+            const int bare = sim::Economy(c.state, c.rules).morale_breakdown(0).government;
+            c.state.colonies.w8(0, 0x136 + 22, 1);
+            const int help = sim::Economy(c.state, c.rules).morale_breakdown(0).building22;
+            const std::string_view label = kLabels[static_cast<std::size_t>(government)];
+            if (help != 0) {
+                has(en, "morale", std::format("{}: {:+}%, barracks {:+}%", label, bare * 5, help * 5));
+                has(de, "morale", std::format("{}: {:+} %, Kaserne {:+} %", label, bare * 5, help * 5));
+            } else if (bare != 0) {
+                has(en, "morale", std::format("{}: {:+}%", label, bare * 5));
+            } else {
+                has_not(en, "morale", std::format("{}: ", label));
+            }
+        }
         has(en, "morale",
             std::format("Capital lost: {}% to {}%", e.no_capital_morale[2] * 5, e.no_capital_morale[0] * 5));
         has(en, "climate-upkeep", std::format("W539W: +{}%", e.maintenance_percent[0]));
@@ -758,8 +777,15 @@ TEST_CASE("rule pages: odd numbers of a mod make no sentence false (#2817)", "[a
     has(en, "conquered", "R474R: never");
     has_not(en, "buying", "it pays to wait");
     has(en, "difficulty", "W280W: -0.05 industry");
-    has(en, "morale", "Barracks, R474R: +0%");
-    has(en, "morale", "Barracks, R475R: +20%");
+    has(en, "morale", "R474R: -20%\n");
+    has(en, "morale", "R475R: -20%, barracks +20%");
+    // A mod whose governments change nothing: no promise of a table, no "below zero".
+    app::PlayRules even = rules;
+    even.economy.government_morale = {};
+    has(Reader(even).pages(), "morale", "R475R: +0%, barracks +20%");
+    has_not(Reader(even).pages(), "morale", "below zero");
+    even.economy.barracks_morale = {};
+    has_not(Reader(even).pages(), "morale", "barracks");
     has(en, "score", "the sum counts only as 50%");
     has(en, "trade", "Trade, T42T: 80% of the value");
     // No more people than a colony has places, as the game counts.

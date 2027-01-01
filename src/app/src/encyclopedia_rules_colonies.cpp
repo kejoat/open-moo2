@@ -200,12 +200,18 @@ void jobs(RuleWriter& w) {
 void morale(RuleWriter& w) {
     const sim::EconomyRules& e = w.rules().economy;
     w.page("morale", "Morale", "Moral", "happiness mood unrest barracks capital",
-           "Stimmung Zufriedenheit Unruhe Kaserne Hauptstadt")
-        .fact("{t474}", "{t474}", "%1%", "%1 %", {percent_of(e.government_morale[0])})
-        .fact("{t475}", "{t475}", "%1%", "%1 %", {percent_of(e.government_morale[2])})
-        .fact("Barracks, {t474}", "Kaserne, {t474}", "%1%", "%1 %", {percent_of(e.barracks_morale[0])})
-        .fact("Barracks, {t475}", "Kaserne, {t475}", "%1%", "%1 %", {percent_of(e.barracks_morale[2])})
-        .fact("Several races", "Mehrere Völker", "-20%", "-20 %")
+           "Stimmung Zufriedenheit Unruhe Kaserne Hauptstadt");
+    bool barracks = false;                 // help under one of the governments
+    for (std::size_t g = 0; g < 6; ++g) {  // the last two have no morale
+        const RuleWriter::Values values{percent_of(e.government_morale[g]), percent_of(e.barracks_morale[g])};
+        if (e.barracks_morale[g] != 0) {
+            barracks = true;
+            w.fact(kForms[g], kForms[g], "%1%, barracks %2%", "%1 %, Kaserne %2 %", values);
+        } else if (e.government_morale[g] != 0) {
+            w.fact(kForms[g], kForms[g], "%1%", "%1 %", values);
+        }
+    }
+    w.fact("Several races", "Mehrere Völker", "-20%", "-20 %")
         .fact("{86}", "{86}", "+20%", "+20 %")
         .fact("{141}", "{141}", "+30%", "+30 %")
         .fact("{195}", "{195}", "+20% everywhere", "+20 % überall")
@@ -219,14 +225,16 @@ void morale(RuleWriter& w) {
             "adds 20% of the basis, -20% takes 20% off.",
             "Die Moral verändert, was Farmer, Arbeiter und Wissenschaftler leisten und was die Einwohner an Steuern "
             "zahlen: +20 % Moral geben 20 % der Grundleistung dazu, -20 % ziehen 20 % ab.")
-        .part()
-        .say(
-            "Under {r474} and {r475} every colony begins below zero. A barracks for infantry or tanks helps against "
-            "that; both together do not count twice. Under {r476} they do nothing for the morale.",
-            "Unter {r474} und {r475} beginnt jede Kolonie unter null. Eine Kaserne für Infanterie oder Panzer hilft "
-            "dagegen; beide zusammen zählen nicht doppelt. Unter {r476} bringen sie keine Moral.")
-        .say("If people of several races live in a colony, morale falls; natives and androids do not count.",
-             "Leben Leute mehrerer Völker in einer Kolonie, sinkt die Moral; Eingeborene und Androiden zählen nicht.")
+        .part();
+    if (barracks) {
+        w.say(
+            "Where it begins depends on your <rule:governments|government>, see the table. So does what a barracks for "
+            "infantry or tanks adds; both together do not count twice.",
+            "Wo sie beginnt, hängt von deiner <rule:governments|Regierungsform> ab, siehe Tabelle, ebenso, was eine "
+            "Kaserne für Infanterie oder Panzer dazugibt; beide zusammen zählen nicht doppelt.");
+    }
+    w.say("If people of several races live in a colony, morale falls; natives and androids do not count.",
+          "Leben Leute mehrerer Völker in einer Kolonie, sinkt die Moral; Eingeborene und Androiden zählen nicht.")
         .say("{5}: this penalty is gone.", "{5}: Dieser Abzug entfällt.")
         .say("{147}: +10% under {r474} and {r475}, also in their better forms.",
              "{147}: +10 % unter {r474} und {r475}, auch in deren besserer Form.")
