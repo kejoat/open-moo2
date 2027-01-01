@@ -1,0 +1,422 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The pages of mods in a running game (#2804) without the player's data. The main proof: two games that differ only in
+// what the player may not know give the same page, for a script that asks everything there is, and it costs the same
+// work. Besides: looking changes nothing, when no page opens, one filling for each change, a fault, the end by hand.
+#include "../../src/app/src/mod_windows.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <format>
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "mod_script_game.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/save/player_copy.hpp"
+#include "openmoo2/scripting/campaign_api.hpp"
+#include "openmoo2/sim/rule_options.hpp"
+#include "secrets.hpp"
+
+using namespace openmoo2;
+using namespace mod_script_game;
+
+namespace {
+
+constexpr std::string_view kQuiet = "on('turn_end', function() end)";
+
+test::ModFiles with_window(const std::string& main, const std::string& window, const std::string& id = "test.page") {
+    test::ModFiles files =
+        test::mod_files(id, "", R"("variables": [{"id": "count", "type": "counter", "max": 1000}], "shown": ["sum"])");
+    std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
+    for (auto& [name, text] : files) {
+        if (name.starts_with("text/")) {
+            text = std::format(R"({{"title": "Title of {}", "a": "A {{1}}")", id);
+            for (const std::string_view word : scripting::info(scripting::Function::relation).result.choices) {
+                text += std::format(R"(, "r_{}": "is {}")", word, word);
+            }
+            text += "}";
+        }
+    }
+    files.emplace_back("script/main.lua", main);
+    if (!window.empty()) {
+        files.emplace_back("script/window.lua", window);
+    }
+    return files;
+}
+
+// A window that asks every question there is with every choice, for more than there can be, and writes down each
+// answer; made from the list of functions, so that a new question is in it from its first day. A kind of argument this
+// does not know fails the test: then somebody has to say here how it is asked.
+std::string asks_everything(int numbers, int turns) {
+    std::string calls;
+    for (const scripting::FunctionInfo& row : scripting::functions()) {
+        if (row.command || !row.is_for(scripting::Owner::window)) {
+            continue;
+        }
+        std::vector<std::string> all{std::format("game.{}(", row.name)};
+        for (std::size_t p = 0; p < row.params.size(); ++p) {
+            const scripting::Param& param = row.params[p];
+            std::vector<std::string> values;
+            if (param.kind == scripting::Kind::choice) {
+                for (const std::string_view choice : param.choices) {
+                    values.push_back(std::format("'{}'", choice));
+                }
+            } else if (param.kind == scripting::Kind::integer) {
+                for (int n = 1; n <= (param.name == "turn" ? turns : numbers); ++n) {
+                    values.push_back(std::format("{}", n));
+                }
+            } else if (param.kind == scripting::Kind::id) {
+                values.emplace_back("'sum'");
+            } else {
+                FAIL("a question with an argument this test does not know: game." << row.name);
+            }
+            std::vector<std::string> next;
+            for (const std::string& begun : all) {
+                for (const std::string& value : values) {
+                    next.push_back(begun + (p == 0 ? "" : ", ") + value);
+                }
+            }
+            all = std::move(next);
+        }
+        for (const std::string& call : all) {
+            calls += "put(" + call + "))\n";
+        }
+    }
+    return "on('page', function() page.table() page.column('a')\n"
+           "local function put(v) page.row() if type(v) == 'string' then page.word('r_' .. v) else page.number(v) end "
+           "end\n" +
+           calls +
+           "for i = 0, game.met_empires() do page.row() page.empire_name(i) end\n"
+           "for i = 1, game.own('colonies') do page.row() page.colony_name(i) end end)";
+}
+
+// A game of five empires in which two people play, played by the rules of the Remake.
+save::SaveFile two_people() {
+    constexpr std::array<sim::HumanSetup, 2> kHumans{{{5, 0}, {2, 3}}};
+    sim::NewGameSettings settings;
+    settings.players = 5;
+    settings.galaxy_size = 1;
+    settings.tech_level = 1;
+    auto made = save::build_new_game_save(test::make_input(settings, 0x0515'6700, test::plain_picks(), kHumans), "new");
+    REQUIRE(made.has_value());
+    return std::move(*made);
+}
+
+// The page of a mod about this game, for the first of them.
+mods::FilledWindow page_about(const save::SaveFile& game, const std::vector<std::string>& journal,
+                              const std::string& window) {
+    app::Session session;
+    session.rules = std::make_shared<const content::GameRules>(test::shipped_rules());
+    session.game_mode = session.program_mode.emplace(save::SidecarMode::modern);
+    session.sidecar = save::Sidecar{.mode = save::SidecarMode::modern,
+                                    .options = sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake,
+                                                                   sim::RulePreset::recommended)};
+    session.save = std::make_shared<const save::SaveFile>(game);
+    session.journal = journal;
+    const auto facts = app::window_facts(session);
+    INFO((facts ? std::string{} : facts.error()));
+    REQUIRE(facts.has_value());
+    const mods::ReadMod read = test::read_mod(with_window(std::string{kQuiet}, window));
+    REQUIRE(read.mod);
+    mods::FilledWindow out = mods::fill_window(*read.mod, {}, *facts, "en");
+    INFO(out.detail);
+    REQUIRE(out.fault == scripting::Fault::none);
+    return out;
+}
+
+std::string cells_of(const mods::FilledWindow& page) {
+    std::string out;
+    for (const mods::WindowPart& part : page.parts) {
+        for (const auto& row : part.rows) {
+            out += (row.empty() ? std::string{} : row.front().text) + "|";
+        }
+    }
+    return out;
+}
+
+// Whoever opens a page: nothing of the game is another one afterwards.
+struct Looked {
+    save::Bytes bytes{};
+    std::shared_ptr<const save::SaveFile> save{};
+    std::vector<std::string> journal{};
+    std::size_t reports = 0;
+    explicit Looked(const Game& g)
+        : bytes(g.bytes()),
+          save(g.session.save),
+          journal(g.session.journal),
+          reports(g.session.pending_reports.size()) {}
+    friend bool operator==(const Looked&, const Looked&) = default;
+};
+
+constexpr std::string_view kCounts = "on('page', function() page.text('a') page.number(game.own('treasury')) end)";
+
+}  // namespace
+
+// ---- what it can learn ----
+
+TEST_CASE("mod page: what the player may not know changes nothing in it", "[app][mods][script][window][security]") {
+    save::SaveFile game = two_people();
+    secrets::prepare(game);
+    const std::string window = asks_everything(6, 2);
+    const mods::FilledWindow plain = page_about(game, {}, window);
+    CAPTURE(cells_of(plain));
+    REQUIRE(plain.parts.at(0).rows.size() > 50);
+
+    // More that the list of secrets does not have: the other person, whom he has met, and the strangers.
+    std::vector<secrets::Secret> all =
+        secrets::of_the_others(std::make_shared<const content::GameRules>(test::shipped_rules()));
+    const auto add = [&all](std::string name, std::function<void(save::SaveFile&)> change) {
+        all.push_back({.name = std::move(name), .change = std::move(change)});
+    };
+    const auto put16 = [](save::Player& p, std::size_t at, std::uint16_t value) {
+        p.raw[at] = static_cast<std::uint8_t>(value & 0xFFU);
+        p.raw[at + 1] = static_cast<std::uint8_t>(value >> 8U);
+    };
+    for (const std::size_t who : {std::size_t{1}, std::size_t{2}, secrets::kStranger}) {
+        add(std::format("the money of empire {}", who),
+            [who](save::SaveFile& g) { g.players[who].treasury_bc += 777; });
+        // Income, research, food, industry, population and command points, as the record of the game has them.
+        for (const std::size_t at : {0xB2U, 0xACU, 0xB0U, 0xAAU, 0xA6U, 0x3AU, 0x3CU}) {
+            add(std::format("number {:#x} of empire {}", at, who),
+                [who, at, put16](save::SaveFile& g) { put16(g.players[who], at, 321); });
+        }
+        add(std::format("the production of a colony of empire {}", who), [who](save::SaveFile& g) {
+            const auto colonies = secrets::colonies_of(g, who);
+            REQUIRE_FALSE(colonies.empty());
+            g.colonies[colonies.front()].raw[0xDD] ^= 3;
+        });
+    }
+    add("how many colonies the strangers have", [](save::SaveFile& g) {
+        const auto colonies = secrets::colonies_of(g, secrets::kStranger);
+        g.colonies[colonies.front()].owner = save::kColonyFreeOwner;
+        g.planets[g.colonies[colonies.front()].planet].colony = 0xFFFF;
+    });
+    for (const secrets::Secret& secret : all) {
+        INFO("secret: " << secret.name);
+        save::SaveFile other = game;
+        secret.change(other);
+        const mods::FilledWindow page = page_about(other, secrets::journal_of(secret, game), window);
+        CHECK(cells_of(page) == cells_of(plain));
+        CHECK(page.instructions == plain.instructions);  // nor by what it costs
+    }
+    // And it would be seen: what he does know changes the page.
+    save::SaveFile own = game;
+    own.players[0].treasury_bc += 777;
+    CHECK(cells_of(page_about(own, {}, window)) != cells_of(plain));
+}
+
+TEST_CASE("mod page: an empire he sees but has not met has no numbers, not even 0",
+          "[app][mods][script][window][security]") {
+    save::SaveFile game = two_people();
+    secrets::prepare(game);
+    game.players[0].raw[secrets::kSeesAll] = 1;  // his list of races has everybody
+    const std::string each =
+        "on('page', function() page.table() page.column('a') for i = 1, game.met_empires() do page.row() "
+        "page.word(game.relation(i) and 'r_war' or 'r_none') page.row() page.number(game.dealings(i, 'trade')) "
+        "page.row() page.number(game.dealings(i, 'spies')) end end)";
+    const mods::FilledWindow page = page_about(game, {}, each);
+    const auto& rows = page.parts.at(0).rows;
+    std::size_t unknown = 0, known = 0;
+    for (std::size_t i = 0; i + 2 < rows.size(); i += 3) {
+        const bool met = rows[i].front().text == "is war";
+        (met ? known : unknown) += 1;
+        CHECK((rows[i + 1].front().text == "-") == !met);
+        CHECK((rows[i + 2].front().text == "-") == !met);
+    }
+    CHECK(known >= 1);
+    CHECK(unknown >= 1);
+}
+
+// ---- in a game ----
+
+TEST_CASE("mod page: looking at it changes nothing", "[app][mods][script][window]") {
+    Game g("openmoo2-mod-page-look");
+    g.add(with_window("on('turn_start', function(e) act.show(1, 'sum', e.turn) act.add('count', 1) end)",
+                      asks_everything(3, 3)),
+          "test.page");
+    (void)g.begin();
+    g.turn();
+    const Looked before(g);
+    const auto scripts = g.session.mod_scripts;
+    REQUIRE(app::has_mod_page(g.session, 0));
+    const ui::ModPage page = app::mod_page(g.session, 0);
+    CHECK(page.instead.empty());
+    CHECK(page.whose == "Mod \"Title of test.page\"");
+    CHECK(page.when == "Turn 2");
+    REQUIRE(page.parts.size() == 1);
+    CHECK(page.parts[0].rows.size() > 30);
+    CHECK(Looked(g) == before);
+    CHECK(g.session.mod_scripts == scripts);
+    // The same game with the page open at every turn and never: the same bytes, the same saves of its scripts.
+    const auto play = [](const std::string& name, bool looks) {
+        Game one(name);
+        one.add(with_window("on('turn_end', function(e) act.show(1, 'sum', e.turn) act.give_money(1, 7) end)",
+                            asks_everything(3, 3)),
+                "test.page");
+        (void)one.begin();
+        for (int n = 0; n < 4; ++n) {
+            if (looks) {
+                CHECK(app::mod_page(one.session, 0).parts.size() == 1);
+            }
+            one.turn();
+        }
+        return std::pair{one.bytes(), mods::script_lines(*one.session.mod_scripts)};
+    };
+    CHECK(play("openmoo2-mod-page-with", true) == play("openmoo2-mod-page-never", false));
+}
+
+TEST_CASE("mod page: it is filled once for each change of the game", "[app][mods][script][window]") {
+    Game g("openmoo2-mod-page-once");
+    g.add(with_window("on('turn_end', function(e) act.show(1, 'sum', e.turn) end)",
+                      "on('page', function() page.text('a') page.number(game.shown('sum')) end)"),
+          "test.page");
+    (void)g.begin();
+    const auto text = [&g] { return app::mod_page(g.session, 0).parts.at(0).text; };
+    CHECK(text() == "A -");
+    CHECK(text() == "A -");
+    CHECK(g.session.mod_pages->runs == 1);
+    g.turn();
+    CHECK(text() == "A 1");
+    CHECK(text() == "A 1");
+    CHECK(g.session.mod_pages->runs == 2);
+    // The language of the windows is another one.
+    g.session.language = Language::german;
+    CHECK(app::mod_page(g.session, 0).when == "Spielzug 2");
+    CHECK(g.session.mod_pages->runs == 3);
+}
+
+TEST_CASE("mod page: none opens without a yes, in Classic, in a turn, for several people",
+          "[app][mods][script][window][security][classic]") {
+    Game g("openmoo2-mod-page-closed");
+    g.add(with_window(std::string{kQuiet}, std::string{kCounts}), "test.page");
+    (void)g.begin();
+    const auto closed = [&g] {
+        const std::uint32_t runs = g.session.mod_pages ? g.session.mod_pages->runs : 0U;
+        const bool none = !app::has_mod_windows(g.session) && !app::has_mod_page(g.session, 0);
+        const ui::ModPage page = app::mod_page(g.session, 0);  // whoever calls it all the same
+        const bool same = runs == (g.session.mod_pages ? g.session.mod_pages->runs : 0U);
+        return none && same && page.parts.empty() && !page.instead.empty() &&
+               app::open_mod_windows(g.session).kind == ui::Transition::Kind::stay;
+    };
+    REQUIRE(app::has_mod_page(g.session, 0));
+    CHECK_FALSE(app::has_mod_page(g.session, 1));
+    SECTION("the question is not answered") {
+        g.session.scripts_allowed.clear();
+        CHECK(closed());
+    }
+    SECTION("Classic") {
+        g.session.program_mode = save::SidecarMode::classic;
+        CHECK(closed());
+        g.session.program_mode = save::SidecarMode::modern;
+        g.session.game_mode = save::SidecarMode::classic;
+        CHECK(closed());
+    }
+    SECTION("a turn in the middle") {
+        g.session.turn = std::make_shared<app::TurnRecord>();
+        CHECK(closed());
+    }
+    SECTION("a campaign") {
+        g.session.campaign = std::make_shared<app::CampaignGame>();
+        CHECK(closed());
+    }
+    SECTION("its script has ended") {
+        app::end_mod_script(g.session, 0);
+        CHECK_FALSE(app::has_mod_page(g.session, 0));
+        CHECK(app::mod_page(g.session, 0).parts.empty());
+    }
+    SECTION("no scripts in the game") {
+        g.session.mod_scripts.reset();
+        CHECK(closed());
+    }
+}
+
+TEST_CASE("mod page: a fault puts the page out and leaves the script alone", "[app][mods][script][window]") {
+    Game g("openmoo2-mod-page-fault");
+    g.add(with_window("on('turn_end', function() act.add('count', 1) end)",
+                      "on('page', function() page.text('a') error('now\\nRead me: a message of the program') end)"),
+          "test.page");
+    g.add(with_window(std::string{kQuiet}, std::string{kCounts}, "test.other"), "test.other");
+    (void)g.begin();
+    REQUIRE(app::has_mod_page(g.session, 0));
+    const ui::ModPage page = app::mod_page(g.session, 0);
+    CHECK(page.parts.empty());
+    CHECK(page.instead.find("a mistake in the page") != std::string::npos);
+    CHECK(page.instead.find("Read me") == std::string::npos);  // never the words of the script
+    CHECK_FALSE(app::has_mod_page(g.session, 0));
+    CHECK(app::has_mod_page(g.session, 1));
+    CHECK(g.session.mod_pages->runs == 1);
+    (void)app::mod_page(g.session, 0);
+    CHECK(g.session.mod_pages->runs == 1);  // it does not run again
+    const auto rows = app::game_script_rows(g.session);
+    REQUIRE(rows.size() == 2);
+    CHECK_FALSE(rows[0].page);
+    CHECK(rows[0].runs);
+    CHECK(rows[0].about.find("mistake") != std::string::npos);
+    CHECK(rows[1].page);
+    g.turn();
+    CHECK(g.count() == 1);  // main.lua runs on
+    CHECK_FALSE(app::has_mod_page(g.session, 0));
+    g.session.forget_game();
+    CHECK_FALSE(g.session.mod_pages);  // a loaded game tries it again
+}
+
+TEST_CASE("mod page: the player ends a script, and the save keeps that", "[app][mods][script][window][saves]") {
+    Game g("openmoo2-mod-page-end");
+    g.add(with_window("on('turn_end', function() act.add('count', 1) end)", std::string{kCounts}), "test.page");
+    g.add(with_window("on('turn_end', function() act.add('count', 1) end)", "", "test.other"), "test.other");
+    (void)g.begin();
+    g.turn();
+    const save::Bytes before = g.bytes();
+    app::end_mod_script(g.session, 0);
+    CHECK(g.bytes() == before);  // nothing in the game itself
+    CHECK((*g.session.mod_scripts)[0].end == mods::ScriptEnd::declined);
+    CHECK((*g.session.mod_scripts)[1].runs());
+    CHECK(app::has_mod_windows(g.session));
+    g.turn();
+    CHECK(g.count(0) == 1);
+    CHECK(g.count(1) == 2);
+    const auto rows = app::game_script_rows(g.session);
+    REQUIRE(rows.size() == 2);
+    CHECK_FALSE(rows[0].runs);
+    CHECK_FALSE(rows[0].page);
+    CHECK(rows[1].runs);
+    CHECK_FALSE(rows[1].page);  // it brings none
+    const fs::path file = g.root / "ENDED.omsave";
+    REQUIRE(app::write_game_save(g.session, *g.session.save, file).empty());
+    auto map = app::load_into_session(g.options, g.session, file);
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    CHECK((*g.session.mod_scripts)[0].end == mods::ScriptEnd::declined);
+    CHECK((*g.session.mod_scripts)[1].runs());
+    // Ended and nothing else done is something the player did: closing the program must not lose it.
+    CHECK(app::nothing_played(g.session));
+    app::end_mod_script(g.session, 1);
+    CHECK_FALSE(app::nothing_played(g.session));
+}
+
+TEST_CASE("mod page: the words of the program in both languages", "[app][mods][script][window]") {
+    Game g("openmoo2-mod-page-words");
+    g.add(with_window(std::string{kQuiet}, "on('page', function() end)"), "test.page");
+    (void)g.begin();
+    for (const Language language : {Language::english, Language::german}) {
+        g.session.language = language;
+        const bool de = language == Language::german;
+        const std::string title = de ? "\"Title of test.page\"" : "\"Title of test.page\"";
+        CHECK(app::end_script_question(g.session, g.session.mod_scripts->front()).find(title) != std::string::npos);
+        CHECK(app::mod_page(g.session, 0).instead.find(de ? "zeigt im Moment nichts" : "nothing at the moment") !=
+              std::string::npos);
+        // The yes names the pages, and only of a mod that has some.
+        const std::string_view pages = de ? "Seiten" : "pages";
+        CHECK(app::mod_script_question(g.session, "A", true).find(pages) != std::string::npos);
+        CHECK(app::mod_script_question(g.session, "A", false).find(pages) == std::string::npos);
+        g.session.scripts_allowed.clear();
+        CHECK(app::mod_load_question(g.session, *g.session.mod_scripts).find(pages) != std::string::npos);
+        app::allow_script_mark(g.session, mods::script_mark(*g.session.mod_scripts->front().mod), false);
+    }
+}

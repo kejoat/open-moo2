@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The page of a mod in a running game (#2804, docs/design/scripting.md section 13; Remake only): headings, sentences,
+// tables and bars, one below the other, in the metal frame and the soft greens of the encyclopedia. It gets finished
+// parts and places them itself: whoever fills them names no place and no colour. The frame, its title and the line that
+// says whose page it is are the program's and never scroll away. Knows neither scripts nor the game.
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// One part of the page (UTF-8, each text one line).
+struct ModPagePart {
+    enum class Kind : std::uint8_t { heading, text, table, bar };
+    struct Cell {
+        std::string text{};
+        bool number = false;  // right in its column
+    };
+    Kind kind = Kind::heading;
+    std::string text{};
+    std::vector<std::string> columns{};
+    std::vector<std::vector<Cell>> rows{};
+    std::optional<std::int64_t> value{};  // of a bar; empty = not known: a dash and no bar
+    std::int64_t most = 1;                // fills the bar
+};
+struct ModPage {
+    std::string whose{};  // "Mod "The Loan"", the program's words
+    std::string when{};   // "Turn 51", at the right of the same line
+    std::vector<ModPagePart> parts{};
+    std::string instead{};  // a sentence of the program in place of the parts
+};
+
+// How wide a text is in a look, in pixels.
+using LookWidth = std::function<std::int32_t(const TextLook& look, std::string_view utf8)>;
+
+inline constexpr std::int32_t kModPagePitch = 14;  // from one row to the next
+inline constexpr std::size_t kModPageButtons = 2;  // the scripts of this game, close
+
+// Where the parts of the window stand on a canvas.
+struct ModPageLayout {
+    MetalPanel panel{};
+    render::Point whose{};    // the line that says whose page it is; `when` ends at the right edge of `rows`
+    std::int32_t rule_y = 0;  // below it
+    render::Rect rows{};      // what scrolls
+    std::size_t visible = 0;  // rows of it
+    render::Rect bar{};       // the scroll bar beside it
+    render::Rect scripts{};   // the buttons
+    render::Rect close{};
+};
+[[nodiscard]] ModPageLayout mod_page_layout(render::Size canvas) noexcept;
+
+// A row as it is drawn; places count from the left edge of ModPageLayout::rows.
+struct ModPageRow {
+    enum class Kind : std::uint8_t { gap, heading, text, columns, cells, bar };
+    struct Piece {
+        std::int32_t x = 0;  // its left edge, or its right one
+        std::string text{};
+        bool right = false;
+        bool value = false;  // in the green of values, else in the grey of what is read
+    };
+    Kind kind = Kind::gap;
+    std::vector<Piece> pieces{};
+    // A bar: the whole of it and how much is full; below 0 in another colour, and the number beside it says so, too.
+    std::int32_t bar_x = 0, bar_width = 0, full = 0;
+    bool below_zero = false;
+};
+// The page as rows of this width. A number is never cut, a text that finds no room ends with "...".
+[[nodiscard]] std::vector<ModPageRow> mod_page_rows(const ModPage& page, std::int32_t width, const LookWidth& measure);
+
+class ModPageScreen final : public Screen {
+public:
+    // `scripts` opens the list of this game's scripts; null = it lies below this window, and the button goes back.
+    ModPageScreen(std::shared_ptr<const MetalArt> art, ModPage page, Language language,
+                  std::function<Transition()> scripts = {});
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "mod-page"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override;
+    Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        scroller_.let_go();
+        buttons_.let_go();
+    }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
+    [[nodiscard]] bool left_by_right_click(render::Point /*at*/) const override { return true; }
+    [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
+    std::int32_t scroll_list(std::int32_t lines) override;
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] const ModPage& page() const noexcept { return page_; }
+    [[nodiscard]] const ModPageLayout& layout() const noexcept { return layout_; }
+    [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
+    // The rows as they were drawn last.
+    [[nodiscard]] const std::vector<ModPageRow>& rows() const noexcept { return rows_; }
+
+private:
+    void canvas_changed() override;
+    void place_parts();
+    Transition key(const InputEvent& event);
+    Transition press(std::size_t button);
+    void draw_row(NativePainter& painter, const ModPageRow& row, render::Point at) const;
+
+    std::shared_ptr<const MetalArt> art_;
+    ModPage page_;
+    Language language_;
+    std::function<Transition()> scripts_;
+    ModPageLayout layout_;
+    ListScroller scroller_;
+    ButtonRow buttons_;
+    std::vector<ModPageRow> rows_{};
+    bool stale_ = true;  // the rows are laid out at the next drawing, when the letters are known
+};
+
+}  // namespace openmoo2::ui

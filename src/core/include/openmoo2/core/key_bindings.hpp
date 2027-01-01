@@ -127,6 +127,7 @@ inline constexpr auto kKeyActions = std::to_array<KeyAction>({
      {KeyScope::build, KeyScope::build}},
     {"undo", "Take back an order", "Befehl zurücknehmen", {key_of('u'), {}}, {KeyScope::orders, KeyScope::orders}},
     {"replay", "Watch the game again", "Spiel noch einmal ansehen", {key_of('v'), {}}, {KeyScope::map, KeyScope::map}},
+    {"mod_pages", "Pages of the mods", "Seiten der Mods", {key_of('x'), {}}, {KeyScope::map, KeyScope::map}},
     {"encyclopedia", "Encyclopedia", "Enzyklopädie", {key_of('h'), {}}, {KeyScope::book, KeyScope::book}},
     {"next_track",
      "Next piece of music",

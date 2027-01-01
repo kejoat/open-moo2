@@ -11,6 +11,7 @@
 
 #include "fleet_handlers.hpp"
 #include "game_inputs.hpp"
+#include "mod_windows.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
@@ -421,6 +422,9 @@ bool Comforts::take_key(const ui::InputEvent& event) {
         stack_.request(open_campaign_goals(session_, stack_.top()));
         return true;
     }
+    if (*action == ui::ComfortAction::mod_pages && !has_mod_windows(session_)) {
+        return false;  // a game without scripts of mods leaves the key free
+    }
     if (*action == ui::ComfortAction::design_fill) {
         return press_fill_ship();
     }
@@ -545,6 +549,9 @@ void Comforts::run(ui::ComfortAction action) {
             return;
         case ui::ComfortAction::battle_wait_all:
             all_ships_wait();
+            return;
+        case ui::ComfortAction::mod_pages:
+            stack_.request(open_mod_windows(session_));
             return;
         case ui::ComfortAction::next_track:
             if (next_track_) {
