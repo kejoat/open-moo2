@@ -2523,8 +2523,32 @@ TEST_CASE("campaign goals: three lines on where the player is (#2927)", "[app][c
     CHECK(text().ends_with("Turn 1. No goal is open."));
 }
 
-TEST_CASE("campaign goals: no strip without a campaign, in Classic, switched off or while a guide speaks (#2927)",
+// The guide says itself what is to be done: the strip comes when it is over.
+TEST_CASE("campaign goals: no strip and no lines after loading as long as a guide speaks (#2927)",
           "[app][campaign][goals]") {
+    Game g = running_game("campaign-goals-guide", save::SidecarMode::modern);
+    g.session.in_game = true;
+    g.session.comforts = ComfortFeatures{};
+    put_campaign(g.session, test::with(patient(), "\"goals\": [", R"("guide": { "steps": [
+{ "id": "one", "pages": [{ "text": "hello" }], "way": [{ "on": "galaxy-map" }] },
+{ "id": "two", "pages": [{ "text": "hello" }], "way": [{ "on": "galaxy-map" }] }] },
+"goals": [)"));
+    auto later = std::make_shared<save::SaveFile>(*g.session.save);
+    later->header.stardate_x10 = 35004;
+    g.session.save = later;
+    for (const int step : {0, 1, 2}) {
+        INFO("step " << step);
+        auto at = std::make_shared<app::CampaignGame>(*g.session.campaign);
+        at->guide_step = step;
+        g.session.campaign = at;
+        CHECK(app::goals_beside_map(g.session) == (step == 2));
+        ui::GalaxyMapScreen map(sim::GalaxyView{}, ui::MapViewport::whole_galaxy(15, 1), nullptr);
+        app::arm_recap(g.session, map);
+        CHECK(map.has_start_prompt() == (step == 2));
+    }
+}
+
+TEST_CASE("campaign goals: no strip without a campaign, in Classic or switched off (#2927)", "[app][campaign][goals]") {
     Game g = running_game("campaign-goals-when", save::SidecarMode::modern);
     g.session.in_game = true;
     g.session.comforts = ComfortFeatures{};
