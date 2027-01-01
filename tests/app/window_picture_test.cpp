@@ -12,9 +12,11 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -24,12 +26,14 @@
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/comforts.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -126,6 +130,18 @@ Pictures play(const Run& how) {
     return out;
 }
 
+// A screen without a picture: a film or something else, by its name.
+class Named : public ui::Screen {
+public:
+    explicit Named(std::string_view name) : name_(name) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+    ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+    void draw(ui::Surface&) override {}
+
+private:
+    std::string_view name_;
+};
+
 // The smallest rectangle with everything that differs.
 render::Rect differs(const formats::RgbImage& a, const formats::RgbImage& b) {
     REQUIRE(a.width == b.width);
@@ -206,6 +222,45 @@ TEST_CASE("F12 tells where the picture is, and Classic knows no such key (#2819)
     const Pictures classic = play({.classic = true});
     CHECK(classic.files.empty());
     CHECK((classic.later.rgb == play({.classic = true, .key = false}).later.rgb));
+}
+
+TEST_CASE("F12 in a film: what it has to say comes when the film is over (#2856)", "[app][pointer]") {
+    for (const char* film : {"video", "event-clip"}) {
+        INFO(film);
+        app::Session session;
+        ui::ScreenStack stack;
+        stack.push(std::make_unique<Named>("another"));
+        const ComfortSettings settings;
+        const app::Options options;
+        app::Comforts comforts(options, session, stack, settings);
+        const auto said = [&] { return comforts.layer().shown_message(); };
+        comforts.tell_window_picture("folder/first.png", false);  // beside a film it is said at once
+        CHECK(said().find("first.png") != std::string::npos);
+        stack.push(std::make_unique<Named>(film));
+        comforts.tell_window_picture("folder/second.png", false);
+        for (int tick = 0; tick < 2000; ++tick) {  // longer than any message stands
+            comforts.tick();
+        }
+        CHECK(said().empty());
+        stack.request(ui::Transition::pop());
+        comforts.tick();
+        CHECK(said().find("second.png") != std::string::npos);
+        // The folder that cannot be written is told, too, and a film right after the film is waited for.
+        stack.push(std::make_unique<Named>(film));
+        comforts.tell_window_picture({}, false);
+        stack.request(ui::Transition::replace(std::make_unique<Named>(film)));
+        for (int tick = 0; tick < 2000; ++tick) {
+            comforts.tick();
+        }
+        CHECK(said().empty());
+        stack.request(ui::Transition::pop());
+        comforts.tick();
+        CHECK(said() == "The picture could not be saved.");
+        for (int tick = 0; tick < 2000; ++tick) {  // once
+            comforts.tick();
+        }
+        CHECK(said().empty());
+    }
 }
 
 TEST_CASE("the picture of the window: names, folders and what cannot be written (#2819)", "[app][pointer]") {

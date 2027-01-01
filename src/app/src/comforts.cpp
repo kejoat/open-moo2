@@ -351,7 +351,20 @@ void Comforts::message(std::string_view what, std::string_view english, std::str
     layer_.message(std::string{text}, message_places(star));
 }
 
+void Comforts::show_kept_picture() {
+    if (!kept_picture_ || stack_.empty() || stack_.fading() || ui::is_film(stack_.top()->name())) {
+        return;
+    }
+    const KeptPicture kept = *std::exchange(kept_picture_, std::nullopt);
+    tell_window_picture(kept.file, kept.in_pictures);
+}
+
 void Comforts::tell_window_picture(const std::filesystem::path& file, bool in_pictures) {
+    if (!stack_.empty() && ui::is_film(stack_.top()->name())) {
+        kept_picture_ = KeptPicture{.file = file, .in_pictures = in_pictures};
+        return;
+    }
+    kept_picture_.reset();  // the newer one counts
     if (file.empty()) {
         message("picture of the window not saved", "The picture could not be saved.",
                 "Das Bild konnte nicht gespeichert werden.");
@@ -978,6 +991,7 @@ void Comforts::tick() {
     look_who_plays();
     refresh_star_marks();
     show_run_note();
+    show_kept_picture();
     ++since_input_;
     show_tip();
     if (const ui::Screen* top = stack_.finished() || stack_.empty() ? nullptr : stack_.top(); top != last_top_) {
