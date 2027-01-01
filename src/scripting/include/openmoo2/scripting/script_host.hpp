@@ -33,6 +33,8 @@ struct Limits {
     std::uint32_t print_lines = 32;  // into the log, per event
     std::uint32_t print_lines_per_turn = 128;
     Owner owner = Owner::campaign;  // which functions and moments there are
+    std::optional<int> version{};   // of the list of functions; empty = the newest
+    [[nodiscard]] int api_version() const noexcept { return version.value_or(newest_version(owner)); }
 };
 // Those of one mod. At most eight of them are in a game (mods/script.hpp), so all together do no more work in a turn
 // than one campaign may, and the share of a mod does not hang on how many others there are.
