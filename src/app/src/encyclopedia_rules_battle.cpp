@@ -599,10 +599,10 @@ void difficulty(RuleWriter& w) {
                {(bonus > 0 ? "+" : "") + decimal(bonus, 100, w.book().language)});
     }
     w.say(
-         "The level changes nothing about your colonies, ships and prices. It changes what computer empires get: the "
+         "The level changes nothing about your output, ships and prices. It changes what computer empires get: the "
          "table shows what each of their workers and scientists makes more than yours; farmers get half of that in "
          "food.",
-         "Die Stufe ändert nichts an deinen Kolonien, Schiffen und Preisen. Sie ändert, was Computerreiche bekommen: "
+         "Die Stufe ändert nichts an deinen Erträgen, Schiffen und Preisen. Sie ändert, was Computerreiche bekommen: "
          "Die Tabelle zeigt, wie viel jeder ihrer Arbeiter und Wissenschaftler mehr leistet als deine; Farmer "
          "bekommen die Hälfte davon als Nahrung.")
         .say(
@@ -612,7 +612,9 @@ void difficulty(RuleWriter& w) {
             "<rule:command|Kommandopunkte> hinaus, spionieren dich besser aus und stimmen seltener für dich.")
         .part()
         .say("<rule:events|Events> and <rule:invaders|invaders> become harder, too.",
-             "Auch <rule:events|Ereignisse> und <rule:invaders|Invasoren> werden härter.");
+             "Auch <rule:events|Ereignisse> und <rule:invaders|Invasoren> werden härter.")
+        .say("<rule:conquered|Conquered people> of computer empires rise a little more often.",
+             "<rule:conquered|Eroberte> aus Computerreichen erheben sich etwas öfter.");
 }
 
 void ending(RuleWriter& w) {
