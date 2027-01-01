@@ -62,6 +62,7 @@ struct Slot {
     std::vector<SlotWord> words{};  // SlotKind::word, truth; the first counts where the file says nothing
     bool numbered = false;          // the values of `words` stand in the file as whole numbers
     std::optional<About> only{};    // SlotKind::empire: the game takes no other side here
+    bool raiders = false;           // SlotKind::empire: the invaders and the monsters can stand here, too (#2928)
 };
 
 // The groups in which the parts are offered.
@@ -73,6 +74,7 @@ struct Form {
     Said title{};  // in the list of what can be taken
     // The sentence: "{who} holds {count}[ at {place}]". What stands in brackets is there only with its field.
     Said sentence{};
+    Said raid{};  // the sentence when a raid comes instead of the ships of an empire (#2928)
     std::vector<Slot> slots{};
     About about = About::player;
     bool simple = false;  // the simple view can change it
@@ -90,12 +92,14 @@ struct Form {
 [[nodiscard]] const Form* effect_form(std::string_view name);
 
 // Ships the author need not design: a warship gets the best parts its empire knows and early guns, about as many as
-// its hull holds; the other kinds are designed by the game itself (`hull` -1).
+// its hull holds; the other kinds are designed by the game itself (`hull` -1), those of a raid with the number
+// `raider`.
 struct ReadyShip {
     std::string_view id{}, kind{};
     int hull = -1;
     int guns = 0;
     Said said{};
+    int raider = -1;  // the size of an invader, or which monster
 };
 [[nodiscard]] const std::vector<ReadyShip>& ready_ships();
 

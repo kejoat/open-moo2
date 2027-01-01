@@ -376,6 +376,25 @@ public:
         designs->items.push_back(design_of(ship, id));
         return id;
     }
+    // The ships of a part that `who` cannot have become the first ready ones that fit (#2928).
+    bool fitting_ship(const Path& part) {
+        const JsonValue* v = inside(map, part);
+        const std::string who = text_in(*v, "who");
+        const std::vector<JsonValue>& designs = list_in(map, "designs");
+        const std::size_t at = index_of(designs, text_in(*v, "design"));
+        if (at == kNoIndex || ship_fits(map, text_in(designs[at], "kind"), who)) {
+            return true;
+        }
+        std::size_t ready = 0;
+        while (ready + 1 < ready_ships().size() && !ship_fits(map, ready_ships()[ready].kind, who)) {
+            ++ready;
+        }
+        const std::string id = ready_ship(ready);
+        if (!id.empty()) {
+            put(*inside(map, part), "design", text_value(id));
+        }
+        return !id.empty();
+    }
     std::string new_group() {
         const std::set<std::string> now = groups_of(map);
         return now.size() >= campaign::kMaxGroups ? std::string{}
@@ -1403,6 +1422,10 @@ RuleResult RuleEdit::choose(const Path& part, const Slot& slot, const RuleChoice
         if (!other.empty() && !before.empty() && before != value.string && text_in(*v, other) == value.string) {
             put(*v, other, text_value(before));
         }
+        if (slot.raiders && !step.fitting_ship(part)) {
+            return refuse("There are too many of these already.", "Davon gibt es schon zu viele.");
+        }
+        v = inside(step.map, part);
         // Only the ships of a computer player can be told to stay.
         if (slot.member == "who" && value.string == step.human()) {
             take(*v, "hold");

@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "json_parts.hpp"
+#include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/core/json_write.hpp"
 #include "openmoo2/editor/ids.hpp"
 #include "own_text.hpp"
@@ -137,7 +138,7 @@ public:
         if (slot.kind == SlotKind::past) {
             return past(member, id, missing);
         }
-        missing = !there(slot.kind, id);
+        missing = !there(slot.kind, id) && !(slot.raiders && sends_raid(map_, id));
         switch (slot.kind) {
             case SlotKind::empire:
                 return empire(id);
@@ -168,6 +169,10 @@ private:
     [[nodiscard]] std::string empire(const std::string& id) const {
         const std::vector<JsonValue>& all = list_in(map_, "empires");
         const std::size_t at = index_of(all, id);
+        if (sends_raid(map_, id)) {
+            return id == campaign::kInvaders ? pick(german_, {"invaders", "Invasoren"})
+                                             : pick(german_, {"monsters", "Monster"});
+        }
         if (at != kNoIndex && text_in(all[at], "control") == "human") {
             return german_ ? "der Spieler" : "the player";
         }
@@ -541,7 +546,8 @@ private:
                 part.remove_prefix(end + 1);
             }
         };
-        run(run, german_ ? form.sentence.de : form.sentence.en);
+        const Said& said = !form.raid.en.empty() && sends_raid(map_, text_in(v, "who")) ? form.raid : form.sentence;
+        run(run, german_ ? said.de : said.en);
         for (std::size_t i = first; i < line.pieces.size(); ++i) {
             if (line.pieces[i].slot == nullptr) {
                 line.pieces[i].text = without_blanks(line.pieces[i].text);
@@ -556,6 +562,9 @@ private:
         // Only the player's word has an article, which follows the case of the sentence.
         if (german_ && as != '\0' && slot.kind == SlotKind::empire && text == "der Spieler") {
             text = as == 'd' ? "dem Spieler" : "den Spieler";
+        }
+        if (german_ && as == 'd' && slot.raiders && text == "Monster") {
+            text = "Monstern";
         }
         line.pieces.push_back({std::move(text), &slot, missing});
         if (slot.kind == SlotKind::place) {
@@ -839,6 +848,11 @@ std::vector<RuleChoice> choices_for(const Document& document, std::string_view s
                     add(text_value(id));
                 }
             }
+            for (const std::string_view who : {campaign::kInvaders, campaign::kMonsters}) {
+                if (slot.raiders && sends_raid(*map, who)) {
+                    add(text_value(who));
+                }
+            }
             break;
         case SlotKind::past: {
             // Everything of this map but the part that waits; of the scenes those it shows, with a script all of them.
@@ -919,12 +933,18 @@ std::vector<RuleChoice> choices_for(const Document& document, std::string_view s
             break;
         }
         case SlotKind::design: {
-            // Those of this map, then the ready ones that are not among them.
-            ids_in(*map, "designs");
+            // Those of this map that fit to who gets them, then the ready ones that are not among them.
+            const std::string who = text_in(*here, "who");
+            for (const JsonValue& d : list_in(*map, "designs")) {
+                if (const std::string id = text_in(d, "id"); !id.empty() && ship_fits(*map, text_in(d, "kind"), who)) {
+                    add(text_value(id));
+                }
+            }
             std::set<std::string> taken;
             std::ranges::transform(out, std::inserter(taken, taken.end()), &RuleChoice::words);
             for (std::size_t i = 0; i < ready_ships().size(); ++i) {
-                if (std::string words = read.ready_words(ready_ships()[i]); !taken.contains(words)) {
+                if (std::string words = read.ready_words(ready_ships()[i]);
+                    !taken.contains(words) && ship_fits(*map, ready_ships()[i].kind, who)) {
                     out.push_back({{}, std::move(words), false, static_cast<int>(i)});
                 }
             }
