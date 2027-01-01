@@ -13,7 +13,8 @@
   "watch.briefing.1": "{ruler}, the settlers of {place:colony} send their greetings. They also send bad news: a ship of {empire:rival} lies at {place:gate}. It does not answer, and it does not leave.",
   "watch.briefing.2": "{empire:neighbour} stay out of it, that is agreed. Two escorts are on their way to {place:gate}. Hold out until they are there.",
   "goal.ready": "Wait for the escorts",
-  "watch.escort": "The escorts have reached {place:gate}. The watchers have called for help as well: a second ship is there. Attack when the game asks you.",
+  "watch.beast": "Something large has come out of the dark. It lies at {place:gate}, beside the ship that does not answer, and it does nothing at all. Our people would like to know what it is waiting for.",
+  "watch.escort": "The escorts have reached {place:gate}. The watchers have called for help as well: one more ship is there. The beast is gone, nobody saw it leave. Attack when the game asks you. A storm has closed the roads between the stars, so for three turns nobody gets away.",
   "open.title": "The way is free",
   "open.text": "The first freighter passes {place:gate} without slowing down. Nobody on board looks out of the window."
 }

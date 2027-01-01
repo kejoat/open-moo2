@@ -13,7 +13,8 @@
   "watch.briefing.1": "{ruler}, die Siedler von {place:colony} lassen grüßen. Und sie melden Schlechtes: Bei {place:gate} liegt ein Schiff, Volk {empire:rival}. Es antwortet nicht, und es fliegt nicht weg.",
   "watch.briefing.2": "Das Volk {empire:neighbour} hält sich heraus, das ist vereinbart. Zwei Geleitschiffe sind unterwegs nach {place:gate}. Halte aus, bis sie dort sind.",
   "goal.ready": "Auf das Geleit warten",
-  "watch.escort": "Das Geleit hat {place:gate} erreicht. Auch die Wache hat Hilfe gerufen: Ein zweites Schiff ist da. Greif an, wenn das Spiel dich fragt.",
+  "watch.beast": "Etwas Großes ist aus dem Dunkel gekommen. Es liegt bei {place:gate} neben dem Schiff, das nicht antwortet, und tut überhaupt nichts. Unsere Leute wüssten gern, worauf es wartet.",
+  "watch.escort": "Das Geleit hat {place:gate} erreicht. Auch die Wache hat Hilfe gerufen: Noch ein Schiff ist da. Das Untier ist fort, niemand hat es gehen sehen. Greif an, wenn das Spiel dich fragt. Ein Sturm hat die Wege zwischen den Sternen geschlossen, drei Spielzüge lang kommt niemand weg.",
   "open.title": "Der Weg ist frei",
   "open.text": "Der erste Frachter fliegt an {place:gate} vorbei, ohne langsamer zu werden. Niemand an Bord sieht aus dem Fenster."
 }
