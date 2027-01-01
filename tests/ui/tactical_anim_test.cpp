@@ -430,12 +430,14 @@ struct Played {
     std::size_t places = 0;   // of them with a place in the picture
     std::size_t strange = 0;  // a spot without a place, or far outside of any battlefield
     bool animated = false;
+    std::vector<int> stood{};  // how long the view was seen at each place, from its first jump to its last, in calls
 };
 
-// The computer fights an invented battle for both sides on the screen.
+// The computer fights an invented battle for both sides on the screen. `twice`: animations twice as fast, and a call
+// is one of the 60 ticks a second.
 enum class Pace : std::uint8_t { normal, half, fast };
 Played play(std::string_view battle, bool animations, bool skip, std::int32_t canvas = 640, Pace pace = Pace::normal,
-            bool independent = false) {
+            bool independent = false, bool twice = false) {
     const auto file = sim::parse_tactical_state(battle);
     REQUIRE(file.has_value());
     auto run = std::make_unique<ui::TacticalRun>();
@@ -477,8 +479,21 @@ Played play(std::string_view battle, bool animations, bool skip, std::int32_t ca
     };
     type('a');  // starts the battle
     constexpr std::int64_t kLongest = 4'000'000;
+    render::Point seen = screen.shown_view();
+    std::int64_t came = -1;
     for (; (!screen.ended() || screen.animating()) && out.ticks < kLongest; ++out.ticks) {
+        ui::tick_access_clock();
         screen.tick();
+        if (twice && screen.animating() && !screen.box_waiting()) {
+            screen.tick();
+        }
+        if (const render::Point now = screen.shown_view(); now != seen) {
+            if (came >= 0) {
+                out.stood.push_back(static_cast<int>(out.ticks - came));
+            }
+            seen = now;
+            came = out.ticks;
+        }
         if (screen.box_waiting()) {  // the box after a boarding waits for the player
             ui::InputEvent click;
             click.type = ui::InputEvent::Type::mouse_down;
@@ -778,6 +793,33 @@ TEST_CASE("tactical screen: when the beams' colours start black (#252)", "[ui][t
         CHECK(black());
         c.colony_slot = 0;
     }
+}
+
+// On AUTO the view goes to a ship that shoots and back after a moment: as in the original without the switch, and for a
+// third of a second at the least with it (#2876, #2924). The battle itself is the same, and only jumps cost time.
+TEST_CASE("tactical screen: with \"Epilepsy friendly\" the view stays at each place for a moment (#2924)",
+          "[ui][tactical][access]") {
+    constexpr int kLeast = 20;
+    std::size_t jumps = 0, short_ones = 0;
+    for (const auto& battle : sim::tactical_cases::kBattles) {
+        const auto played = [&](bool epilepsy) {
+            ui::set_access_look({.epilepsy = epilepsy});
+            Played out = play(battle.state, true, false, 640, Pace::normal, false, true);
+            ui::set_access_look({});
+            return out;
+        };
+        const Played plain = played(false), calm = played(true);
+        CHECK(plain.state == calm.state);
+        jumps += calm.stood.size();
+        short_ones += static_cast<std::size_t>(std::ranges::count_if(plain.stood, [](int n) { return n < kLeast; }));
+        for (const int n : calm.stood) {
+            CHECK(n >= kLeast);
+        }
+        CHECK(calm.ticks >= plain.ticks);
+        CHECK(calm.ticks <= plain.ticks + (kLeast + 1) * static_cast<std::int64_t>(calm.stood.size() + 2));
+    }
+    CHECK(jumps > 0);
+    CHECK(short_ones > 0);  // or the switch has nothing to do here
 }
 
 // While the computer plays a ship it has no ring, and the battle tells the pictures between its shots.
