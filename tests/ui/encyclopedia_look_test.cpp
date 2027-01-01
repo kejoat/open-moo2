@@ -570,6 +570,96 @@ TEST_CASE("encyclopedia: pictures of every shape have about the same size in the
     }
 }
 
+TEST_CASE("encyclopedia: a page without a picture has no empty column, and nothing beside the page moves (#2875)",
+          "[ui][book]") {
+    constexpr std::uint8_t kRule = 88;
+    auto art = letter_art();
+    art->rule = ui::PixelImage({3, 3}, kRule);
+    art->palette[kRule] = {63, 1, 33};
+    for (const render::Size canvas :
+         {render::Size{640, 480}, {854, 480}, {960, 720}, {1138, 480}, {1280, 540}, {1280, 720}}) {
+        CAPTURE(canvas.w, canvas.h);
+        auto book = std::make_shared<ui::Book>();
+        book->pages = {page_named("Alpha"), page_named("Beta", ui::BookState::reachable), page_named("Gone")};
+        book->pages[0].picture = still_picture({60, 50});
+        book->pages[2].shows = ui::BookShows::race;  // its picture cannot be read
+        for (ui::BookPage& page : book->pages) {
+            for (int n = 0; n < 400; ++n) {
+                page.text += "word ";
+            }
+        }
+        ui::EncyclopediaScreen s(art, book, Language::english, 0);
+        s.set_pictures([](const ui::BookPage&) { return std::shared_ptr<const ui::BookPicture>{}; });
+        s.set_canvas(canvas);
+        ui::Surface surface;
+        surface.set_size(canvas);
+        s.draw(surface);
+        const ui::EncyclopediaLayout with = s.layout();
+        // Columns that have a line from the areas down to the end, each three dots wide.
+        const auto lines = [&] {
+            const render::Rect field = with.panel.list();
+            std::int32_t out = 0;
+            for (std::int32_t x = field.x; x < field.x + field.w; ++x) {
+                bool whole = true;
+                for (std::int32_t y = with.page.y; y < with.page.y + with.page.h && whole; ++y) {
+                    whole = surface.pixels().at({x, y}) == kRule;
+                }
+                out += whole ? 1 : 0;
+            }
+            return out / 3;
+        };
+        CHECK(lines() == (with.side.w > 0 ? 2 : 1));
+        for (const std::size_t page : {std::size_t{1}, std::size_t{2}}) {
+            CAPTURE(page);
+            s.open(page);
+            s.draw(surface);
+            const ui::EncyclopediaLayout without = s.layout();
+            CHECK(lines() == 1);  // only the one beside the list
+            CHECK(without.side.w == 0);
+            CHECK(s.room_rect().w == 0);
+            CHECK(without.areas == with.areas);
+            CHECK(without.search == with.search);
+            CHECK(without.known == with.known);
+            CHECK(without.list == with.list);
+            CHECK(without.entry_bar == with.entry_bar);
+            CHECK(without.back == with.back);
+            CHECK(without.tree == with.tree);
+            CHECK(without.close == with.close);
+            CHECK(without.page.x == with.page.x);  // the name of the page begins at the same dot
+            CHECK(without.page.y == with.page.y);
+            CHECK(without.page_rows == with.page_rows);
+            // The text has more room, up to the longest line that is easy to read; its bar is at the edge of the field.
+            CHECK(without.page.w >= with.page.w);
+            CHECK(without.page.w <= 560);
+            const render::Rect field = without.panel.list();
+            CHECK(without.page_bar.x + without.page_bar.w + 4 == field.x + field.w);
+            CHECK((without.page.w == 560 || without.page_bar.x - without.page.x - without.page.w == 8));
+            for (const std::string& line : s.text_lines()) {
+                CHECK(static_cast<std::int32_t>(line.size()) * 6 <= without.page.w + 6);
+            }
+            // The bar works at its new place, and the page back with its picture has the old one.
+            ui::InputEvent press_bar = pointer(ui::InputEvent::Type::mouse_down,
+                                               {without.page_bar.x + 5, without.page_bar.y + without.page_bar.h - 5});
+            const std::size_t before = s.page_scroll();
+            s.handle(press_bar);
+            press_bar.type = ui::InputEvent::Type::mouse_up;
+            s.handle(press_bar);
+            CHECK((s.page_scroll() > before || s.text_lines().size() + 2 <= without.page_rows));
+            s.open(0);
+            s.draw(surface);
+            CHECK(s.layout().page == with.page);
+            CHECK(s.layout().page_bar == with.page_bar);
+            CHECK(s.layout().room == with.room);
+            CHECK(lines() == (with.side.w > 0 ? 2 : 1));
+        }
+        // Another size of the window while such a page is open.
+        s.open(1);
+        s.set_canvas({1280, 540});
+        CHECK(s.layout().side.w == 0);
+        CHECK(s.layout().page.w == 560);
+    }
+}
+
 TEST_CASE("encyclopedia: the squares of the room keep their shape in every size (#2810)", "[ui][book]") {
     // The distance of the lines that cross the lowest row, as a part of the width: the same squares, only larger.
     const auto distance = [](render::Size size) {

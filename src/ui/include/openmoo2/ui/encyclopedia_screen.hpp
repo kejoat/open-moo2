@@ -62,7 +62,10 @@ struct EncyclopediaLayout {
     std::size_t list_rows = 0;
     std::size_t page_rows = 0;
 };
-[[nodiscard]] EncyclopediaLayout encyclopedia_layout(render::Size canvas, const BookMeasures& words = {}) noexcept;
+// `picture`: false = the open page has none. Then there is no third column, and only the page and its scroll bar stand
+// otherwise (#2875).
+[[nodiscard]] EncyclopediaLayout encyclopedia_layout(render::Size canvas, const BookMeasures& words = {},
+                                                     bool picture = true) noexcept;
 inline constexpr std::int32_t kBookRow = 15;   // a row of the lists
 inline constexpr std::int32_t kBookLine = 13;  // a line of a page
 
@@ -249,6 +252,7 @@ private:
     void measure();                                             // what the words of the book need
     void place_parts();                                         // every part anew, the lists stay where they are
     void layout_rows(const NativePainter& painter);
+    void look_at_room();  // whether the open page needs one
     void fit_turning();
     const PixelImage& fitted_frame(std::size_t frame);
     void layout_picture(const NativePainter& painter, const BookPage& page);
@@ -319,6 +323,7 @@ private:
     BookHide hide_ = BookHide::nothing;  // at the last look
     std::vector<Row> rows_{};
     Picture picture_{};
+    bool with_picture_ = true;  // the layout has a place for one
     render::Size room_size_{};
     std::vector<std::uint8_t> room_lines_{};  // of the room, made when its size changes
     TurningSource turning_source_{};

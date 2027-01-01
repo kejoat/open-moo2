@@ -20,7 +20,7 @@ One arrangement for every size, made for wide windows:
 | Areas | a row over the whole width; the chosen one is lit and has a line below its word. Words that need more room go on in a second row |
 | Search and list | at the left over the whole height. On top a black box with a frame of metal to type into, with the grey word for it while it is empty (#2807), beside it the button `known` (#2808); a line parts them from the list. The scroll bar stands at the right of the list, beside the page (#2468). The list is as wide as the longest name of **all** areas, so nothing moves when another area is chosen; a longer one (mods) ends in dots |
 | Page | name, numbers, text; lines of at most 560 pixels (about 90 letters), its scroll bar at its right |
-| Third column | the room with the picture, from wall to wall (#2810). At 640 columns there is no place for it: the room stands on the page, below the name and right of the numbers |
+| Third column | the room with the picture, from wall to wall (#2810). A page without a picture has none and no line for it (#2875): its text may be 560 pixels wide then, its scroll bar stands at the edge of the field, and everything beside the page stays where it is (`look_at_room`). At 640 columns there is no place for it: the room stands on the page, below the name and right of the numbers |
 
 **Categories (#2469):** technologies and buildings stand below the 14 categories the original's own reference has (their names are the data's), ship parts below
 headings of ours by kind; what belongs to none stands below "Other". A search shows what it finds without headings. An arrow leads from the heading to the open page and to the
