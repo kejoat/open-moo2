@@ -417,9 +417,11 @@ private:
 
     // Names other pages below the text of `page`, unless the text does it already (#2816). Without words of its own it
     // only links those that the text names.
-    void sentence(std::size_t page, std::string_view english, std::string_view german, std::vector<std::size_t> to) {
+    void sentence(std::size_t page, std::string_view english, std::string_view german, std::vector<std::size_t> to,
+                  std::vector<std::string> notes = {}) {
         if (!to.empty()) {
-            sentences_[page].push_back({.before = tr(english, german), .after = ".", .pages = std::move(to)});
+            sentences_[page].push_back(
+                {.before = tr(english, german), .after = ".", .pages = std::move(to), .notes = std::move(notes)});
         }
     }
 
@@ -667,11 +669,31 @@ private:
         return std::format("{} ", cost) + tr("picks", "Punkte");
     }
 
+    // What option 1 to 3 of a pick group gives, with its sign: "+5", "-0.5" with the data's own separator, as a date
+    // has it; empty for another option.
+    [[nodiscard]] std::string pick_amount(std::size_t group, int option) const {
+        if (option < 1 || option > 3) {
+            return {};
+        }
+        const auto& row = race_rules(session_).stat_amount[group];
+        const std::int32_t a = row[static_cast<std::size_t>(option)];
+        if (row[0] == 0) {
+            return std::format("{:+}", a);
+        }
+        std::string amount = std::format("{:+.1f}", a / 10.0);
+        std::ranges::replace(amount, '.', ui::stardate_separator(assets_.language()));
+        return amount;
+    }
+
     // Pick pages with their costs, then race pages linked to the picks each race starts with.
     void races_and_abilities() {
         const sim::RaceRules& r = race_rules(session_);
-        std::map<std::uint16_t, std::size_t> picks;                  // help record -> page
-        std::map<std::size_t, std::vector<std::size_t>> races_with;  // page of a trait -> pages of races
+        std::map<std::uint16_t, std::size_t> picks;  // help record -> page
+        struct Races {
+            std::vector<std::size_t> pages{};
+            std::vector<std::string> amounts{};  // what each has of it, empty where there is only one kind
+        };
+        std::map<std::size_t, Races> races_with;  // page of a trait -> the races
         for (std::uint16_t record = kStatFirst; record <= kPickLast; ++record) {
             BookPage page{.area = BookArea::abilities};
             if (!record_page(page, record)) {
@@ -680,15 +702,9 @@ private:
             page.text = without_pick_prices(std::move(page.text));  // the facts name those of the running rules
             if (record < kAbilityFirst) {
                 const auto g = static_cast<std::size_t>(record - kStatFirst);
-                const bool tenths = r.stat_amount[g][0] != 0;
                 for (std::size_t v = 0; v < 3; ++v) {
-                    const std::int32_t a = r.stat_amount[g][v + 1];
-                    std::string amount = std::format("{:+}", a);
-                    if (tenths) {  // with the data's own separator, as a date has it
-                        amount = std::format("{:+.1f}", a / 10.0);
-                        std::ranges::replace(amount, '.', ui::stardate_separator(assets_.language()));
-                    }
-                    page.facts.push_back({amount + ":", cost_in_picks(r.stat_cost[g][v])});
+                    page.facts.push_back(
+                        {pick_amount(g, static_cast<int>(v) + 1) + ":", cost_in_picks(r.stat_cost[g][v])});
                 }
             } else if (record < kGovernmentFirst) {
                 page.facts.push_back({tr("Cost:", "Kosten:"), cost_in_picks(r.ability_cost[record - kAbilityFirst])});
@@ -717,15 +733,18 @@ private:
             // What the race starts with (the race selection screen shows the same).
             const sim::PickBlock& block = data->picks[race];
             std::vector<std::size_t> traits;
-            const auto has = [&](std::uint16_t wanted) {
+            std::vector<std::string> amounts;
+            const auto has = [&](std::uint16_t wanted, const std::string& amount = {}) {
                 if (const auto found = picks.find(wanted); found != picks.end()) {
                     traits.push_back(found->second);
-                    races_with[found->second].push_back(at);
+                    amounts.push_back(amount);
+                    races_with[found->second].pages.push_back(at);
+                    races_with[found->second].amounts.push_back(amount);
                 }
             };
             for (std::size_t k = 1; k < block.size() && k <= 9; ++k) {
                 if (block[k] != 0) {
-                    has(static_cast<std::uint16_t>(kStatFirst + k - 1));
+                    has(static_cast<std::uint16_t>(kStatFirst + k - 1), pick_amount(k - 1, block[k]));
                 }
             }
             for (std::size_t k = 10; k < block.size() && k < 31; ++k) {
@@ -737,10 +756,12 @@ private:
                 has(static_cast<std::uint16_t>(kAbilityFirst + k - 10 + skip));
             }
             has(static_cast<std::uint16_t>(kGovernmentFirst + static_cast<std::uint8_t>(block[0]) / 2));
-            sentence(at, "Traits of this race: ", "Eigenschaften dieses Volks: ", std::move(traits));
+            sentence(at, "Traits of this race: ", "Eigenschaften dieses Volks: ", std::move(traits),
+                     std::move(amounts));
         }
         for (auto& [trait, races] : races_with) {
-            sentence(trait, "Races with this trait: ", "Völker mit dieser Eigenschaft: ", std::move(races));
+            sentence(trait, "Races with this trait: ", "Völker mit dieser Eigenschaft: ", std::move(races.pages),
+                     std::move(races.amounts));
         }
     }
 

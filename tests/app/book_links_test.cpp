@@ -107,6 +107,20 @@ TEST_CASE("encyclopedia links: words lead to a rule page while it is there, and 
     CHECK(book.pages[0].text == text);
 }
 
+// More and less of a trait are one page: the amount stands behind each name, outside of the link (#2917).
+TEST_CASE("encyclopedia links: a sentence can say how much each page has (#2917)", "[app][book]") {
+    ui::Book book;
+    book.pages = {page_of(Area::abilities, "Growth", "More children."), page_of(Area::races, "Uno"),
+                  page_of(Area::races, "Due"), page_of(Area::races, "Tre"), page_of(Area::races, "Quattro")};
+    const std::vector<app::LinkSentence> sentences{
+        {.before = "Races: ", .after = ".", .pages = {1, 2, 3, 4}, .notes = {"+50", "+100", "-50", ""}}};
+    app::BookLinker(
+        book, DataLanguage::english, [](std::size_t page) { return page == 2; }, " and ")
+        .page(0, sentences);
+    CHECK(book.pages[0].text == "More children.\n\nRaces: Uno (+50), Tre (-50) and Quattro.");
+    CHECK(links_of(book.pages[0]) == Links{"Uno>1", "Tre>3", "Quattro>4"});
+}
+
 TEST_CASE("encyclopedia links: what a text does not name stands in a sentence below it (#2816)", "[app][book]") {
     ui::Book book;
     book.pages = {page_of(Area::races, "Zeta", "A CLEVER race, never cleverly poor."),
