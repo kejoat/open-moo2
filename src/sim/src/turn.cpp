@@ -3599,6 +3599,13 @@ void person_leaves(TurnState& ts, const TurnRules& rules, int empire, const Leav
     } else {
         constexpr int kLastAttacker = 0x204, kNobody = 0xFF, kNewsSlot = 29;
         ts.players.w8(empire, kLastAttacker, kNobody);  // nobody has beaten it
+        // The original's end of an empire takes only its outposts away: whoever is beaten has no colony left.
+        for (int colony = ts.num_colonies - 1; colony >= 0; --colony) {
+            constexpr int kOwner = 0, kOutpost = 6;
+            if (ts.colonies.i8(colony, kOwner) == empire && ts.colonies.u8(colony, kOutpost) == 0) {
+                council_colony_routines(c, colony, -1, true);
+            }
+        }
         with_endgame(c, [empire](Endgame& body) { body.empire_eliminate(empire); });
         ts.events.w8(kNewsSlot, 0, empire);
         ts.events.w8(kNewsSlot, 1, ev_new);

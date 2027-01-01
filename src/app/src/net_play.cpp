@@ -205,9 +205,9 @@ void NetHost::take_back(sim::PlayerId empire) {
     table_.no_seat(empire);
 }
 
-bool NetHost::play_here(sim::PlayerId empire) {
+bool NetHost::play_here(sim::PlayerId empire, bool free) {
     const auto it = seats_.find(empire);
-    if (it == seats_.end() || line_of(empire) != nullptr || !it->second.person) {
+    if (it == seats_.end() || (!it->second.taken && !free) || line_of(empire) != nullptr || !it->second.person) {
         return false;
     }
     if (it->second.stand_in) {

@@ -229,7 +229,7 @@ ui::Transition ask_play_for(Session& session, const NetRoom::Seat& seat) {
                [&session, empire = seat.person.empire](std::size_t /*option*/) {
                    const auto now = seat_of(session, empire);
                    if (now && now->buttons.play_for == Block::none) {
-                       (void)hosted(session)->host()->play_here(empire);
+                       (void)hosted(session)->host()->play_here(empire, true);
                    }
                    return ui::Transition::pop();
                });
