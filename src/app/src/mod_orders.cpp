@@ -6,8 +6,11 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <functional>
+#include <future>
 #include <iterator>
 #include <set>
+#include <thread>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -17,6 +20,7 @@
 #include "mod_windows.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
+#include "openmoo2/core/covered_thread.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/save/build_screen.hpp"
@@ -28,6 +32,7 @@
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/outlook.hpp"
+#include "turn_run.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -330,13 +335,13 @@ private:
 
 public:
     // What lies ahead of his empire when everything in his building lists is done, worked out by the rules on a copy.
+    // Nothing: it cannot be worked out, and then a mod orders nothing by itself.
     using Outlook = sim::EmpireAhead;
-    [[nodiscard]] Outlook outlook() const {
+    [[nodiscard]] std::optional<Outlook> outlook() const {
         auto state = save::to_turn_state(game(), session_.save_name);
         if (!state) {  // cannot be: the last order was given on it
             OPENMOO2_LOG_ERROR("app", "no look ahead for the orders of a mod: {}", state.error().message);
-            constexpr std::int64_t kWorst = -1'000'000;  // what nobody has worked out is not allowed
-            return {.income = kWorst, .food = kWorst, .starving = -kWorst};
+            return std::nullopt;
         }
         state->movement_shell.nebulae_asked = true;  // nobody reads the trips of this copy
         return sim::empire_ahead(*state, *play_rules(session_), static_cast<sim::PlayerId>(session_.viewer));
@@ -351,11 +356,11 @@ public:
 
 private:
     // The same as the game stands now, kept until an order changes it. Only by itself.
-    [[nodiscard]] const Outlook& ahead() {
+    [[nodiscard]] const std::optional<Outlook>& ahead() {
         if (!ahead_) {
             ahead_ = outlook();
         }
-        return *ahead_;
+        return ahead_;
     }
 
     // Whether it is his colony still, and he has not ordered anything for it himself.
@@ -369,7 +374,10 @@ private:
         if (commands >= scripting::kMaxCommands) {
             return Why::limit;
         }
-        const Outlook before = by_itself_ ? ahead() : Outlook{};
+        if (by_itself_ && !ahead()) {
+            return Why::not_possible;
+        }
+        const Outlook before = ahead_.value_or(Outlook{});
         const UndoHistory::Point point = UndoHistory::point_of(session_);
         const auto destination = session_.last_destination;  // the key "to the last destination" means his own
         const sim::CommandResult result = issue_command(
@@ -386,11 +394,11 @@ private:
             return Why::nothing;
         }
         if (by_itself_) {
-            const Outlook after = outlook();
-            const bool debts = to_debts(before, after);
-            if (debts || to_famine(before, after)) {
+            const std::optional<Outlook> after = outlook();
+            const bool debts = after && to_debts(before, *after);
+            if (!after || debts || to_famine(before, *after)) {
                 UndoHistory::go_to(session_, point);  // and what lay ahead before it does so again
-                return debts ? Why::debt : Why::famine;
+                return !after ? Why::not_possible : debts ? Why::debt : Why::famine;
             }
             ahead_ = after;
         }
@@ -482,7 +490,7 @@ private:
             return why;
         }
         // What is bought stands in the list, so its upkeep is in the look ahead already.
-        if (by_itself_ && (ahead().income < 0 || treasury() - price->bc < 0)) {
+        if (by_itself_ && (!ahead() || ahead()->income < 0 || treasury() - price->bc < 0)) {
             return Why::debt;
         }
         sim::CommandResult paid;
@@ -721,17 +729,20 @@ std::string binding_question(const Session& session, Kind kind, std::string_view
 }
 
 // What he reads first behind a press that leads to debts or famine: he may do that, but he shall know it.
-std::string warning_of(const Giver& giver, const Giver::Outlook& before, bool de) {
-    const Giver::Outlook after = giver.outlook();
+std::string warning_of(const Giver& giver, const std::optional<Giver::Outlook>& before, bool de) {
+    const std::optional<Giver::Outlook> after = giver.outlook();
     std::string out;
-    if (Giver::to_debts(before, after)) {
-        const std::int64_t turns = std::max<std::int64_t>(giver.treasury_now(), 0) / -after.income + 1;
+    if (!before || !after) {
+        return out;
+    }
+    if (Giver::to_debts(*before, *after)) {
+        const std::int64_t turns = std::max<std::int64_t>(giver.treasury_now(), 0) / -after->income + 1;
         out = turns == 1 ? std::string{de ? "Das führt im nächsten Spielzug zu Schulden."
                                           : "This leads to debts in the next turn."}
                          : std::format("{} {} {}", de ? "Das führt in" : "This leads to debts in", turns,
                                        de ? "Spielzügen zu Schulden." : "turns.");
     }
-    if (Giver::to_famine(before, after)) {
+    if (Giver::to_famine(*before, *after)) {
         out += out.empty() ? "" : " ";
         out += de ? "Das führt zu einer Hungersnot." : "This leads to famine.";
     }
@@ -748,7 +759,7 @@ void give_all(Session& session, const mods::WindowFacts& facts, const std::vecto
     out.before = UndoHistory::point_of(session);
     Giver giver(session, facts, out.keys, out.by_itself);
     // By itself each order looks ahead from the one before it.
-    const Giver::Outlook before = out.by_itself ? Giver::Outlook{} : giver.outlook();
+    const std::optional<Giver::Outlook> before = out.by_itself ? std::nullopt : giver.outlook();
     // One line in the log for the same thing ordered again and again: the last word about it.
     struct Logged {
         WindowOrder order{};
@@ -920,14 +931,49 @@ ModOrders give_agreed_order(Session& session, ModOrders asked) {
     return out;
 }
 
+namespace {
+
+// The number of his turn, from 1, as `settled` of a script counts.
+std::int64_t turn_now(const Session& session) {
+    constexpr std::int64_t kFirstStardate = 35'000;
+    return std::max<std::int64_t>(std::int64_t{save::full_stardate(*session.save)} - kFirstStardate, 0) + 1;
+}
+
+}  // namespace
+
+// On a thread of its own, as a turn: only this one touches the session until it is done, and the screen's thread shows
+// the sign after the same moment. Most of the time no mod has anything to do, and then there is no thread.
+std::optional<ModOrders> next_orders_with_sign(Session& session) {
+    if (!session.mod_scripts || !session.while_turn_runs || !mod_acts_by_itself(session) || !mod_orders_open(session) ||
+        std::ranges::none_of(*session.mod_scripts, [turn = turn_now(session)](const mods::GameScript& s) {
+            return s.runs() && s.mod->orders[1] && s.settled < turn;
+        })) {
+        return next_orders_of_turn(session);
+    }
+    const auto meanwhile = session.while_turn_runs;  // read before the other thread works on the session
+    auto work = covered_async([&session] {
+        std::this_thread::sleep_for(session.test_turn_time);  // none outside of tests
+        return next_orders_of_turn(session);
+    });
+    const std::function<TurnStands()> until_it_stands = [&work] {
+        work.wait();
+        return TurnStands::happened;
+    };
+    bool longer = false;
+    for (auto step = kBusySignAfter; work.wait_for(step) != std::future_status::ready; step = kBusyStep) {
+        longer = true;
+        meanwhile(until_it_stands);
+    }
+    session.stood_still = session.stood_still || longer;  // what was pressed meanwhile was meant for the picture before
+    return work.get();
+}
+
 std::optional<ModOrders> next_orders_of_turn(Session& session) {
     // The first question is all that a game without mods is asked.
     if (!session.mod_scripts || !mod_orders_open(session)) {
         return std::nullopt;
     }
-    const auto state = std::int64_t{save::full_stardate(*session.save)};
-    constexpr std::int64_t kFirstStardate = 35'000;
-    const std::int64_t turn = std::max<std::int64_t>(state - kFirstStardate, 0) + 1;
+    const std::int64_t turn = turn_now(session);
     for (std::size_t i = 0; i < session.mod_scripts->size(); ++i) {
         const mods::GameScript one = session.mod_scripts->at(i);
         if (!one.runs() || !one.mod->orders[1] || one.settled >= turn) {

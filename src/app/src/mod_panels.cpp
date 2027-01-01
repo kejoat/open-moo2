@@ -260,7 +260,7 @@ void PanelsBeside::act() {
         !session_.run.note_english.empty()) {
         return;
     }
-    while (const auto orders = next_orders_of_turn(session_)) {  // each of them settles one script
+    while (const auto orders = next_orders_with_sign(session_)) {  // each of them settles one script
         if (auto note = orders_note(session_, *orders)) {
             stack_.request(std::move(*note));
             return;  // the next one when this is closed
