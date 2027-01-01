@@ -107,6 +107,22 @@ TEST_CASE("encyclopedia links: words lead to a rule page while it is there, and 
     CHECK(book.pages[0].text == text);
 }
 
+// Some names of the German data are cut short with a full stop: the sentence ends with that one (#2919).
+TEST_CASE("encyclopedia links: a name with a full stop at its end gets no second one (#2919)", "[app][book]") {
+    for (const bool last : {true, false}) {
+        ui::Book book;
+        book.pages = {page_of(Area::technologies, "Gate", "Opens."), page_of(Area::technologies, "Long Comm."),
+                      page_of(Area::technologies, "Short")};
+        const std::vector<app::LinkSentence> sentences{
+            {.before = "See ",
+             .after = ".",
+             .pages = last ? std::vector<std::size_t>{2, 1} : std::vector<std::size_t>{1, 2}}};
+        app::BookLinker(book, DataLanguage::german, nothing_hidden, " und ").page(0, sentences);
+        CHECK(book.pages[0].text ==
+              (last ? "Opens.\n\nSee Short und Long Comm." : "Opens.\n\nSee Long Comm. und Short."));
+    }
+}
+
 // More and less of a trait are one page: the amount stands behind each name, outside of the link (#2917).
 TEST_CASE("encyclopedia links: a sentence can say how much each page has (#2917)", "[app][book]") {
     ui::Book book;
