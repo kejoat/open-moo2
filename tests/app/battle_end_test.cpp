@@ -958,7 +958,7 @@ TEST_CASE("bombing: left before the first bomb falls it leaves no line in the me
     }
 }
 
-TEST_CASE("waiting turn: an answer that no window gives is no error, the game goes on before the turn",
+TEST_CASE("waiting turn: an answer that no window gives is no error, the game goes on before the turn (#2983)",
           "[app][turn][battle-save]") {
     const fs::path data = battle_data("openmoo2-odd-answer");
     const fs::path folder = save_folder("openmoo2-odd-answer");
@@ -987,7 +987,7 @@ TEST_CASE("waiting turn: an answer that no window gives is no error, the game go
     REQUIRE(lines.back().starts_with("check "));
     const auto choice = std::ranges::find_if(lines, [](const std::string& l) { return l.starts_with("answer 1 "); });
     REQUIRE(choice != lines.end());
-    for (const std::string answer : {"answer 1 1 -1", "answer 1 4 -1", "answer 1 77 -1"}) {
+    for (const std::string answer : {"answer 1 1 -1", "answer 1 3 -1", "answer 1 4 -1", "answer 1 77 -1"}) {
         INFO(answer);
         *choice = answer;
         stays(with_lines(file, folder / "ODD.omsave", lines));
