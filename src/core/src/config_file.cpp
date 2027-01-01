@@ -385,9 +385,8 @@ Key mod_orders_key() {
             .example = "0123456789abcdef:press 0123456789abcdef:my_turn",
             .read =
                 [](PlayerConfig& c, std::string_view text) {
-                    constexpr std::size_t kMost = 10'000;  // 100 numbers of 64 letters with their moments
                     constexpr std::string_view kSigns = "abcdefghijklmnopqrstuvwxyz0123456789_: ";
-                    if (text.size() > kMost || text.find_first_not_of(kSigns) != std::string_view::npos) {
+                    if (text.size() > kMostModOrders || text.find_first_not_of(kSigns) != std::string_view::npos) {
                         return false;
                     }
                     c.comfort.game.mod_orders = std::string{text};

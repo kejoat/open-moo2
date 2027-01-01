@@ -82,7 +82,7 @@ Points 1 to 3 are solved (#936, #158); 4 in part (step 3); 5 to 8 still hold.
 | **Sounds and music** | WAV, FLAC or OGG in place of a sound or a track of the game | at once | 5 |
 | **Pictures** | own PNG in the size and colours of the picture it replaces | at once | 6 |
 | **Values of races and leaders** | traits of a premade race, skills and price of a leader | next new game | 8 |
-| **Scripts** | a small event, a present, a message; windows are planned | next new game; fixed for that game | 12 |
+| **Scripts** | a small event, a present, a message, a question, pages and panels, orders for the player | next new game; fixed for that game | 12 |
 
 A campaign is no part of a mod; it is a file of its own that may **name** the mods it needs (section 9).
 
