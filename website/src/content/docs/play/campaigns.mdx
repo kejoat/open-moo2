@@ -15,8 +15,8 @@ game and has none.
 
 Choose **Campaign** in the main menu. The list shows every campaign with its author and what it is about.
 
-- Those that come with the program stand first. **Drop a file ending in `.omcampaign` on the Remake window.**
-  Check its name, author, version, description, languages and check number before you agree to copy it.
+- Those that come with the program stand first.
+- **To add one, drop a file ending in `.omcampaign` on the Remake window.** Check its name, author, version, description, languages and check number before you agree to copy it.
   If it still ends in `.zip`, change that ending to `.omcampaign` without unpacking it.
   During a battle, a network game or an import, also the one at the first start, the question waits until that is over. Drop one file at a time.
   If the file is damaged, the program says so in plain words; the exact reason stands in its log file.
@@ -70,17 +70,7 @@ What you choose here counts for this campaign only. Your next normal game begins
   makes a mistake, the game says so and goes on without it, and the map can then also be won like a normal game. Put a campaign of
   somebody else into the folder `campaigns`. Starting a folder with `--campaign` on the command line counts as your yes.
   With `--campaign FILE.omcampaign` the question opens over the main menu. Press **N** to stay there.
-- **What you have may come along** into the next map: money, technologies with the progress of your research, leaders, ships and designs. The author decides what and how much; a page before the briefing says what has
-  come. Leaders keep their experience. If not all of them may come, because the author sets a limit or there are only four places of each kind, you choose before the briefing. You can compare their kind, level, skills and upkeep.
-  The most experienced are marked at the start, up to four ship officers and four colony leaders. Click a leader or use **Up/Down** and **Space** to change the marks. **Left/Right** turns pages. **Start** or **Enter** accepts the marks, **Escape** asks whether to leave.
-  You mark ships on the same page; at the start the ships of the marked officers come first, and behind them the largest warships with the best crews. One mark takes a ship and its officer together. If one of them has to wait, both wait.
-  Ships arrive repaired at your home star with their names, designs and crew experience. An unfinished refit leaves the old equipment aboard. Captured ships stay captured. Unknown parts give no research. Your plans wait on maps without tactical combat.
-  A page before the briefing says what has come, what waits for a later map and why, and what a fleet above your command points costs each turn. If you cannot pay for it, the game takes ships away, as always. **D** or a right click shows each ship by name, **Escape** goes straight to the briefing.
-  Whoever is not marked waits for a later map. When you try a map again, you choose anew. Loading a first-turn save keeps your choice.
-  The page includes a minimum grant even on the first map and new technologies from leaders. Money that cannot fit in your treasury waits for a later map.
-  A waiting leader leaves the campaign if you hire them again and they die in your service or you dismiss them. Refusing their offer or a rival losing them leaves them available.
-  If the Guardian's officer came along or joined through the story, the winner gets the ship without that officer, even after dismissal or death.
-  The fortress of the invaders fights without its officer while the story reserves that officer or an empire employs them.
+- **What you have may come along** into the next map: [what comes along](#what-comes-along-into-the-next-map).
 - **Research can have limits.** A campaign may end the endless levels, stop at a certain cost, or lock single technologies until something happens in the story. That holds for
   every empire of the map. In the tree of technologies a star (`*`) stands before what is locked, and before the "..." of a branch
   that goes no further because of it.
@@ -90,6 +80,35 @@ What you choose here counts for this campaign only. Your next normal game begins
 - **After a defeat** you may try the map again from its start, as often as you like, with the same choices.
 - **Another way through a campaign, or a new try,** does not write over your earlier one: that save is
   [kept](/open-moo2/play/saving/#kept-games). A medal and points for speed are only for a map you have won.
+
+## What comes along into the next map
+
+Money, technologies with the progress of your research, leaders, ships and designs can go with you. The author decides what
+and how much.
+
+- **Leaders** keep their experience. An officer who is still on the way to a ship when the map ends arrives with it.
+- **Ships** arrive repaired at your home star with their names, designs and crew experience. The guardian's prize ship, ships
+  you captured from the invaders and the designs you began with can come along, too, and stay whole, even after turns at home.
+  An unfinished refit leaves the old equipment aboard. Captured ships stay captured. Unknown parts give no research. Your own
+  designs wait on maps without tactical combat.
+- **You choose** on a page before the briefing when not all may come, because the author sets a limit or there are only four
+  places of each kind. You see kind, level, skills and upkeep. The most experienced are marked at the start, up to four ship
+  officers and four colony leaders. Click, or use **Up/Down** and **Space**, to change the marks. **Left/Right** or
+  **Page Up/Down** turns the pages. **Start** or **Enter** accepts, **Escape** asks whether to leave.
+- **Ships** are marked on the same page. At the start the ships of the marked officers come first, behind them the largest
+  warships with the best crews. One mark takes a ship and its officer together; if one of them has to wait, both wait.
+- **A page then says** what has come, what waits for a later map, what stays behind for good and why, and what a fleet above
+  your command points costs each turn. If you cannot pay for it, the game takes ships away, as always. **D** or a right click
+  shows each ship by name, **Escape** goes straight to the briefing.
+- **Whoever is not marked** waits for a later map. When you try a map again, you choose anew. Loading a first-turn save keeps
+  your choice.
+- The page also shows a minimum grant, even on the first map, and new technologies from leaders. Money that does not fit in
+  your treasury waits for a later map.
+- A waiting leader leaves the campaign if you hire them again and they die in your service or you dismiss them. Refusing their
+  offer or a rival losing them leaves them available.
+- If the guardian's officer came along or joined through the story, the winner gets the prize ship without that officer, even
+  after dismissal or death.
+- The fortress of the invaders fights without its officer while the story reserves that officer or an empire employs them.
 
 ## When the story asks you
 
@@ -160,6 +179,10 @@ Everything is filled in from the start, so you can play at once and change only 
 - **Undo** takes back every step. Everything is saved by itself, in the folder `campaigns/work`; **Done** on the last page
   keeps the campaign even if you changed nothing. A field you have just emptied keeps its old words in the file until you leave it,
   so nothing is lost if the program ends by accident.
+- **Another version in the folder?** If another program, or an older version of OpenMOO2, has changed the files of your
+  campaign, the editor asks which one counts: **Keep the version of the editor** or **Take the version of the folder**. You
+  see when each was saved and how much they differ. The other one is kept whole as a copy in `campaigns/copies`; nothing is
+  mixed.
 - **Keys alone** are enough: Tab and Enter go everywhere, Page Up and Page Down turn the pages. A right click explains things.
 
 Your campaigns stand at the end of the list; **Change** opens them again.

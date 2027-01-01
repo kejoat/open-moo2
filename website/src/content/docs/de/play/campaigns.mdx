@@ -15,8 +15,8 @@ Original und hat keine.
 
 Wähle im Hauptmenü **Kampagne**. Die Liste zeigt jede Kampagne mit ihrem Autor und worum es geht.
 
-- Die mitgelieferten stehen zuerst. **Zieh eine Datei mit der Endung `.omcampaign` ins Fenster des Remakes.**
-  Prüfe Name, Autor, Version, Beschreibung, Sprachen und Prüfzahl, bevor du dem Kopieren zustimmst.
+- Die mitgelieferten stehen zuerst.
+- **Willst du eine hinzufügen, zieh eine Datei mit der Endung `.omcampaign` ins Fenster des Remakes.** Prüfe Name, Autor, Version, Beschreibung, Sprachen und Prüfzahl, bevor du dem Kopieren zustimmst.
   Endet die Datei noch auf `.zip`, ändere die Endung in `.omcampaign`, ohne sie zu entpacken.
   Während eines Kampfes, eines Netzwerkspiels oder eines Imports, auch beim ersten Start, wartet die Frage, bis das vorbei ist. Zieh immer nur eine Datei ins Fenster.
   Ist die Datei beschädigt, sagt das Programm das in einfachen Worten; der genaue Grund steht in seiner Protokolldatei.
@@ -72,17 +72,7 @@ Was du hier wählst, gilt nur für diese Kampagne. Dein nächstes normales Spiel
   lässt sich dann auch wie ein normales Spiel gewinnen. Lege die Kampagne von jemand anderem in den Ordner `campaigns`: Startest du einen Ordner mit
   `--campaign` auf der Befehlszeile, gilt das als dein Ja. Bei `--campaign DATEI.omcampaign` erscheint die Frage über dem Hauptmenü.
   Mit **N** bleibst du im Hauptmenü.
-- **Was du hast, kann mitkommen** in die nächste Karte: Geld, Technologien samt dem Fortschritt deiner Forschung, Anführer, Schiffe und Entwürfe. Was und wie viel, bestimmt der Autor; eine Seite vor der Einleitung sagt dir, was
-  mitgekommen ist. Anführer behalten ihre Erfahrung. Können nicht alle mit, weil der Autor eine Grenze setzt oder weil es nur vier Plätze jeder Art gibt, wählst du vor der Einleitung aus. Du siehst Art, Stufe, Fähigkeiten und Unterhalt.
-  Die Erfahrensten sind markiert, bis zu vier Schiffsoffiziere und vier Kolonieführer. Mit einem Klick oder mit **Auf/Ab** und **Leertaste** änderst du die Auswahl. **Links/Rechts** blättert. **Start** oder **Enter** bestätigt, **Escape** fragt, ob du aufhören willst.
-  Schiffe wählst du auf derselben Seite; am Anfang kommen zuerst die Schiffe der markierten Offiziere, dahinter die größten Kriegsschiffe mit den besten Besatzungen. Eine Markierung gilt für das Schiff und seinen Offizier zusammen. Muss einer von beiden warten, warten beide.
-  Die Schiffe kommen repariert am Heimatstern an. Name, Entwurf und Erfahrung der Besatzung bleiben erhalten. Bei einem unfertigen Umbau bleibt die alte Ausrüstung an Bord. Gekaperte Schiffe bleiben gekapert. Bauteile, die du nicht kennst, bringen kein Forschungswissen. Eigene Entwürfe warten auf Karten ohne taktischen Kampf.
-  Eine Seite vor der Einleitung sagt dir, was mitgekommen ist, was auf eine spätere Karte wartet und warum, und was eine Flotte über deinen Kommandopunkten je Spielzug kostet. Kannst du sie nicht bezahlen, nimmt dir das Spiel wie immer Schiffe weg. **D** oder ein Rechtsklick zeigt jedes Schiff mit Namen, **Escape** führt direkt zur Einleitung.
-  Wer nicht markiert ist, wartet auf eine spätere Karte. Versuchst du eine Karte noch einmal, wählst du neu. Ein Spielstand aus dem ersten Spielzug behält deine Auswahl.
-  Die Seite zeigt auch einen Mindestbetrag auf der ersten Karte und neue Technologien von Anführern. Was nicht mehr in die Staatskasse passt, wartet auf eine spätere Karte.
-  Stellst du einen zurückgebliebenen Anführer erneut ein, scheidet er bei Tod oder Entlassung aus. Lehnst du sein Angebot ab oder stirbt er im Dienst eines Gegners, wartet er weiter.
-  Kam der Offizier des Wächters mit oder trat er durch die Geschichte in Dienst, erhält der Sieger das Schiff ohne ihn, auch nach Entlassung oder Tod.
-  Die Festung der Invasoren kämpft ohne ihren Offizier, solange er für die Geschichte gesperrt ist oder einem Reich dient.
+- **Was du hast, kann mitkommen** in die nächste Karte: [was mitkommt](#was-in-die-nächste-karte-mitkommt).
 - **Die Forschung kann Grenzen haben.** Eine Kampagne darf die endlosen Stufen weglassen, bei bestimmten Kosten aufhören oder einzelne Technologien sperren, bis in der Geschichte etwas geschieht. Das gilt für
   jedes Reich der Karte. Im Baum der Technologien steht ein Stern (`*`) vor dem, was gesperrt ist, und vor dem "..." eines Zweiges,
   der deshalb nicht weitergeht.
@@ -93,6 +83,39 @@ Was du hier wählst, gilt nur für diese Kampagne. Dein nächstes normales Spiel
 - **Ein anderer Weg durch eine Kampagne oder ein neuer Versuch** überschreibt deinen früheren nicht: Dieser Spielstand wird
   [aufgehoben](/open-moo2/de/play/saving/#aufgehobene-partien). Eine Medaille und Punkte für Schnelligkeit gibt es nur für eine
   gewonnene Karte.
+
+## Was in die nächste Karte mitkommt
+
+Geld, Technologien samt dem Fortschritt deiner Forschung, Anführer, Schiffe und Entwürfe können mitkommen. Was und wie viel,
+bestimmt der Autor.
+
+- **Anführer** behalten ihre Erfahrung. Ein Offizier, der am Ende der Karte noch zu einem Schiff unterwegs ist, kommt mit ihm
+  an.
+- **Schiffe** kommen repariert am Heimatstern an. Name, Entwurf und Erfahrung der Besatzung bleiben erhalten. Auch das
+  Beuteschiff des Wächters, von den Invasoren gekaperte Schiffe und deine Anfangsentwürfe können mitkommen und bleiben ganz,
+  auch nach Spielzügen daheim. Bei einem unfertigen Umbau bleibt die alte Ausrüstung an Bord. Gekaperte Schiffe bleiben
+  gekapert. Bauteile, die du nicht kennst, bringen kein Forschungswissen. Eigene Entwürfe warten auf Karten ohne taktischen
+  Kampf.
+- **Du wählst** auf einer Seite vor der Einleitung, wenn nicht alle mitkönnen, weil der Autor eine Grenze setzt oder weil es
+  nur vier Plätze jeder Art gibt. Du siehst Art, Stufe, Fähigkeiten und Unterhalt. Die Erfahrensten sind am Anfang markiert,
+  bis zu vier Schiffsoffiziere und vier Kolonieführer. Mit einem Klick oder mit **Auf/Ab** und **Leertaste** änderst du die
+  Auswahl. **Links/Rechts** oder **Bild auf/ab** blättert. **Start** oder **Enter** bestätigt, **Escape** fragt, ob du
+  aufhören willst.
+- **Schiffe** wählst du auf derselben Seite. Am Anfang kommen zuerst die Schiffe der markierten Offiziere, dahinter die größten
+  Kriegsschiffe mit den besten Besatzungen. Eine Markierung gilt für das Schiff und seinen Offizier zusammen; muss einer von
+  beiden warten, warten beide.
+- **Eine Seite sagt dann,** was mitgekommen ist, was auf eine spätere Karte wartet, was für immer zurückbleibt und warum, und
+  was eine Flotte über deinen Kommandopunkten je Spielzug kostet. Kannst du sie nicht bezahlen, nimmt dir das Spiel wie immer
+  Schiffe weg. **D** oder ein Rechtsklick zeigt jedes Schiff mit Namen, **Escape** führt direkt zur Einleitung.
+- **Wer nicht markiert ist,** wartet auf eine spätere Karte. Versuchst du eine Karte noch einmal, wählst du neu. Ein Spielstand
+  aus dem ersten Spielzug behält deine Auswahl.
+- Die Seite zeigt auch einen Mindestbetrag, schon auf der ersten Karte, und neue Technologien von Anführern. Was nicht mehr in
+  die Staatskasse passt, wartet auf eine spätere Karte.
+- Stellst du einen zurückgebliebenen Anführer erneut ein, scheidet er bei Tod oder Entlassung aus. Lehnst du sein Angebot ab
+  oder stirbt er im Dienst eines Gegners, wartet er weiter.
+- Kam der Offizier des Wächters mit oder trat er durch die Geschichte in Dienst, erhält der Sieger das Beuteschiff ohne ihn,
+  auch nach Entlassung oder Tod.
+- Die Festung der Invasoren kämpft ohne ihren Offizier, solange er für die Geschichte gesperrt ist oder einem Reich dient.
 
 ## Wenn die Geschichte dich fragt
 
@@ -166,6 +189,10 @@ ist, der Text. Von Anfang an ist alles ausgefüllt. Du kannst also sofort spiele
 - **Rückgängig** nimmt jeden Schritt zurück. Alles speichert sich selbst, im Ordner `campaigns/work`; **Fertig** auf der
   letzten Seite behält die Kampagne auch dann, wenn du nichts geändert hast. Ein Feld, das du gerade geleert hast, behält in der Datei seine alten Worte, bis du es verlässt.
   So geht nichts verloren, wenn das Programm unerwartet endet.
+- **Eine andere Fassung im Ordner?** Hat ein anderes Programm oder eine ältere Version von OpenMOO2 die Dateien deiner
+  Kampagne geändert, fragt der Editor, welche gilt: **Die Fassung des Editors behalten** oder **Die Fassung des Ordners
+  nehmen**. Du siehst, wann jede gespeichert wurde und wie sehr sie sich unterscheiden. Die andere bleibt ganz als Kopie in
+  `campaigns/copies` erhalten; gemischt wird nichts.
 - **Die Tastatur allein** genügt: Tab und Enter kommen überall hin, Bild auf und Bild ab blättern. Ein Rechtsklick erklärt die Dinge.
 
 Deine Kampagnen stehen am Ende der Liste; **Ändern** öffnet sie wieder.
