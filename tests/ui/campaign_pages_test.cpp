@@ -193,11 +193,14 @@ TEST_CASE("campaign pages: one button reads on, two ask", "[ui][campaign][card]"
     (void)won.handle(pressed(ui::Key::down));
     CHECK(one.did == "gggg");
 
+    CHECK(won.reads_on());  // Enter waits no longer than in the boxes of the story
+
     Pressed two;
     ui::CampaignResultScreen lost{nullptr, full_result(Language::english, 2, true), two.hooks()};
     for (int n = 0; n < ui::kMarkRestTicks; ++n) {
         (void)lost.tick();
     }
+    CHECK_FALSE(lost.reads_on());
     (void)lost.handle(click({5, 5}));  // a click beside the buttons decides nothing
     CHECK(two.did.empty());
     (void)lost.handle(pressed(ui::Key::enter));
