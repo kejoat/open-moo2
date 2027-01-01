@@ -2012,6 +2012,26 @@ For a player:
 - Provoking a computer empire is safer than it looks: it plans a secret attack at once but mostly forgets it a turn later (*oracle*).
 - Whoever loses a colony with a plague or a comet is spared by other disasters until that event is over (*oracle*).
 
+### What batches 167 to 169 added (2026-12-31 and 2027-01-01, English 1.31)
+
+*verified* = seen in the running original, *oracle* = made by its own routines, *read* = read in the program, its data or our port of it.
+
+- **Keys while a window closes** (#2603, *verified*, each trial once): none is lost, each counts for the window that stands afterwards ([`docs/re/input-fields.md`](../docs/re/input-fields.md)).
+- **Technology pictures** (#2811, *read*): of the 30 frames of a turn only 0 to 8 are disturbed ([`docs/re/breakthrough-scene.md`](../docs/re/breakthrough-scene.md)).
+- **Planet globes, race portraits, double colours** (#2809 to #2814, *read*): [`docs/re/formats/lbx-images.md`](../docs/re/formats/lbx-images.md), [`lbx-palettes.md`](../docs/re/formats/lbx-palettes.md).
+- **Planet shield and burning web** (#2641, *read* in the pictures): how their light moves from picture to picture ([`docs/re/tactical-animations.md`](../docs/re/tactical-animations.md)).
+- **ZOOM words of the map** (#2626, *read*): part of the frame picture only ([`docs/re/galaxy-map.md`](../docs/re/galaxy-map.md)).
+- **Outposts** count for the council's half of the stars like colonies (#2817, *read*; [`docs/re/council.md`](../docs/re/council.md) section 2).
+- **A declared total war** does not close the talks for ever: the views still recover each turn (#2817, *read*, [`docs/re/diplomacy.md`](../docs/re/diplomacy.md)).
+- **After a battle** (#2817, *read*): the loser's ships stay only with a colony or outpost left; officers of lost ships escape with technology 179 ([`docs/re/combat.md`](../docs/re/combat.md) 8 and 9).
+- **Contact** is tested like supply, so a black hole cuts it off (#227, *read*; [`docs/re/fleet-movement.md`](../docs/re/fleet-movement.md)).
+
+For a player:
+
+- The original remembers what you type while a window closes: GAME, RETURN and a quick P open the planets list, a quick T ends the turn (*verified*).
+- Outposts bring the council earlier (*read*).
+- In a total war on the two hardest levels the empire never offers peace; after at most eleven turns you can ask for it yourself (*read*).
+
 ### What batch 156 added (2026-12-28, English 1.31)
 
 *verified* = seen in the running original; *read* = read in the program only.

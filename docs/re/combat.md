@@ -188,6 +188,7 @@ One call fires all shots of one weapon slot (`combat_beam_fire`):
   weapon 14: -10, 15: +15, 16: +40, 17: +70; fighters (kind 4): + best pilot skill + racial defence.
 - **Hit points of one unit:** weapons 14..17: 4, 8, 12, 16; 18..20 and 40: 5; fighters (best armour bonus + 100) x k / 200
   with k = 6, 10, 8, 4 for 28..31; modifier 0x800 doubles.
+  The help text of that modification names other hit numbers than the code, which doubles the unit's points (*read*, 2027-01-01).
 - **Beam hits on a stack:** one shot destroys at most one unit; damage below a unit's points stays as partial damage and
   adds to the next shot. (A unit with 0 hit points would hang this loop; not reachable with armour.) The units hit leave
   the stack in the **animation** of the beams, so only with the combat effects on ([`tactical-ai.md`](tactical-ai.md) 14,
@@ -712,6 +713,8 @@ Not ported: network games (they send messages instead of the screens).
   retreat option on and no blocker. Before a battle (0xe6caa) a side with ships at a star may withdraw them (mode 9); a
   space-flux event kills withdrawing ships of a side without the fast-ship trait. A computer player may only retreat when
   it owns another colony (0xe7303).
+- After a lost battle (*read* in our port of the battle search, which is compared with the original): the loser's ships stay when it still has a colony or outpost at the star, and after a battle over
+  a colony only when it has a second one. Else they withdraw, or are lost in a space flux.
 
 ## 9. Auto-resolve: Tactical Combat off (oracle-verified volleys, loader and round loop)
 
@@ -729,6 +732,8 @@ missile defence, beam defence, beam attack, beam and missile damage bonus percen
   rnd(100) >= missile defence - scanner (as tactical, but **70** for non-player sides), a roll above 95 always hits.
 - **Special volley:** hull table +20 shots (weapon 0x25: half, 0x26: a quarter, rounded up), uniform damage.
 - **Bombs:** hull table +22 bombs on the colony slot from round 4, attacker side only.
+- **Officers of lost ships** (*read* in our port, 2027-01-01): an owner who knows technology 179 saves them. An officer moves to a surviving ship of the side without one, waits in the pool when all
+  have one, and is lost when no ship survives; without the technology the officer dies with the ship.
 - **Round loop** (0x40148, oracle-verified 2026-12-15 for the part from the counter set-up to the result): up to 50 rounds; each record not yet counted dead, in slot order, picks one target
   at the start of its turn (a ship destroyed earlier in the same round still fires: it is counted dead only after the
   round); rounds 1..3 (bases and the colony always) fire missiles (side 8 fires beams instead), from round 3 specials

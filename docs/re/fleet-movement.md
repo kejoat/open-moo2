@@ -172,6 +172,8 @@ the lane flags): the old statement "ships are never stopped for range" holds onl
 * **Contact**: not an arrival effect. The pair contact and the "known" markers are recomputed every turn from the colonies and their
   ranges (0xeb192, `contact_recalc`; diplomacy.md); fleets meeting at a star do not create contact (*verified (oracle)*
   2026-12-24, #920: all 15 ships of five empires put at one star changed no contact).
+  The test is the supply test (`supply_range_ok`, 0xff5f8) with one and a half times the range: a black hole near the line cuts contact off, a visited wormhole and an ally's colonies count
+  (*read* in our port, 2027-01-01; in our program a black hole did cut it off).
 * **Combat trigger**: the battle search 0xe9d62 builds per star the presence of every empire (ships in orbit with a flag per ship kind,
   colonies, ships arriving this turn), keeps the stars where more than one empire is present, shuffles them, and per star
   lets the human choose a target (select-combat dialog) or the AI choose (0xe7dca) before calling the battle outcome 0xe938c; the

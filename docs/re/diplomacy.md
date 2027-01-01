@@ -99,6 +99,9 @@ step (0x50AD1).
 | 5 | AI messages to the human 4EB06 | chooses `message` per AI; sections 6.6 and 6.7 | verified (oracle), also with the war talk, wishes and offer assembly real (stand-ins only for galaxy lookups) |
 | 6 | `turn_end` 4DAB2 | clears unmet pairs, `pressure_on_humans`, change notices, saves `treaty_prev`, food-deficit counter (+1 per turn with negative food, else 0), **all four components +10 (capped at 0)**, countdowns, the turns-in-contact counters | verified (oracle) |
 
+**Total war and peace** (#2817, *read* in our port 2027-01-01, not played in the original; not while a refused ruling, mode 3, sets the views anew in every turn): step 2a leaves a pair in total war out, but step 6 still adds 10 to all four components in every turn. So
+after 5 to 11 turns the computer empire talks again and the person can propose peace; only the empire's own offers stay away (the message chooser 0x4EB06 asks for a treaty other than 6).
+
 **3.1 Attitude drift (`attitude_drift`).** (a) For every pair `i < j` with at least one AI: with 50% and `att[i][j] < -50` and `bond[i][j] > 0` a
 +1 event of kind 0; a non-aggression pact: with chance `100 - att` percent a `rnd(3)` event (kind 0); trade / research treaty (flag 1): chance
 `100 - att` percent, `rnd(3)` events of kind 12 / 13; an alliance: always a `rnd(5)` event; tribute 1: chance, `rnd(3)` of kind 14; tribute 2: chance,

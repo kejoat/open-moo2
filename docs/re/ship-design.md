@@ -106,6 +106,8 @@ exactly these numbers from the model and the rule file.
 - The computer players' design routine fills eight slots of 99 when it knows only a very small weapon; the rest of the hull stays empty (*static*).
 - **Parsecs per turn** = the drive table value, +2 with the player's faster-drive flag (player +0x8BC); an owner from number 8 on (no empire): 1 with any drive, 0 without (0x575D6).
 
+Starting designs hold a number of shots for every weapon (5, bombs 10). For weapons other than missiles and bombs it means nothing: a battle sets the shots itself (*read* in our port, 2027-01-01).
+
 ## 6. Automatic refresh
 
 The routine behind most technology gains (called from the research gain routine and two other places; not for 0x63, 0xAA, 0xB0, 0xB4 and

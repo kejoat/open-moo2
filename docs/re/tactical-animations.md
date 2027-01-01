@@ -101,6 +101,9 @@ first, which is one frame of its own.
   the circle, in a set for each hull size; another set is taken when a shot got through, one picture covers the whole ship for the
   modification 0x100. Diameters: 25, 46, 63, 76 for the hull sizes, 117, 155, 193, 215 for planets. Sound 38, or 42 while a beam is thrown back ([`game-audio.md`](game-audio.md)).
   The shield is glass of four colours (20 + 3 i percent); the ship, or the planet (0xa9e69), is drawn once more below it, lightened by 30 + 4 k percent.
+- **Light in the pictures** (*read*, 2027-01-01, #2641): in the ten pictures of a planet's shield (`BEAMS.LBX`) the white spot at the hit grows in 0 to 4, fades in 5 and 6 and is gone from 7 on, so
+  under fire the light jumps at each return to 4. The burning web (`CMBTSFX.LBX`, four pictures for each view) is four separate sets of flames of about equal light: 26 to 31 percent of its places
+  change by a tenth of white or more at each step. The web that opens (20 pictures, 19 for the smallest hull) ends in six whole balls, turned another way than the web that stays.
 - **A stack that is shot at** loses the units a beam has destroyed from the picture after the hit on (0xa8f5d). *Verified.*
 - **Colours:** the palette entries 144..175 of the last beams stay for all pictures that follow, also in the glass over other ships. *Verified.*
 - **Damage numbers** stay nine frames and move one pixel up and one aside in each: the damage behind the shield in the reds, what the

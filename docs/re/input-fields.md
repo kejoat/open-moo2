@@ -107,6 +107,8 @@ Routine 0x1171AB (*static*, the pictures *verified*):
 | a line of the choice of the next research is held that comes by itself after a turn | P | planets list |
 | the button is held beside the open list of a branch | P; Escape | the list closes and P does nothing; the list closes, then the box |
 
+In the same save the number of records in the field table told which window was open, without a picture: map 22, planets list 57, colonies list 19, leaders 56. The date does not tell whether a key ended a turn when earlier keys ended turns too: try a letter that opens a window.
+
 ### Places without a field
 
 *Verified* 2026-12-30 (English 1.31, headless, one save, the field table of each open window): most windows end with a field over the whole screen, so a key waits there wherever the button is held: colonies list,

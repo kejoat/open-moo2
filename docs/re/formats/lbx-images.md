@@ -181,6 +181,15 @@ The C++ viewer (`openmoo2-viewer --compose`, [`../../tools/viewer.md`](../../too
 
 Not checked on screen: raw-bitmap frames. (Complete frames, flag 0x20: see "Frames and animation"; the map has no colour cycling.)
 
+## Planet and race pictures (read in the files of 1.31 English, 2027-01-01)
+
+- `CMBTPLNT.LBX`: six entries for each of the ten climates in the usual order (toxic to gaia): the globe in five sizes (56, 80, 108, 134 and 150 wide), then a picture of 1 x 2 whose palette part
+  (32 colours from 224 on) belongs to them. These are the largest and best globes.
+- `PLNTSUM.LBX` 26 to 75 and `COLSYSDI.LBX` 11 to 60 hold the same ten climates in five sizes of 13 to 28 dots; `PLANETS.LBX` has three landscapes of 640 x 480 for each climate.
+- No picture was found for gravity or for the classes of minerals: the screens write them as words (looked through by size and kind of the planet archives, not every archive).
+- `RACESEL.LBX` 15 to 27 are the portraits of races 0 to 12 (290 x 322, palette part of 128 colours from 128 on), 28 a fourteenth one for a race of one's own. They also use colours of base
+  palette 9 below 128: without them dark places turn pink.
+
 ## Open questions
 
 - 2,169 pictures carry the flag of translucency, 2,077 of them contain values 0xF0..0xFF (tool); in pictures without the flag those values are ordinary colours. Equal reds are sorted by their index

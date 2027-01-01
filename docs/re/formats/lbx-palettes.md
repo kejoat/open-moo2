@@ -50,6 +50,9 @@ Palette per screen (static: constant arguments of the palette-load calls; *verif
 - Every palette entry carries its own copy of the cursors in its own colours, and some entries also other shapes (palette 3 the battle's, palette 10 other questions; *file*, 2026-12-24).
 - The colour byte layout (mark, r, g, b) is also the in-memory screen palette: a 1 KiB array of 256 x 4 bytes (static).
 
+Palette 0 (the metal dialogs) holds three colours twice below 192: 75 and 190, 120 and 179, 151 and 187. A window of one's own can put its colours on 190, 187 and 179 without taking one from a
+picture (*read*, 2027-01-01).
+
 ## Composition rule (verified)
 
 `screen = base palette (range loaded by the screen)`, then each drawn picture with a palette part overwrites its range,
