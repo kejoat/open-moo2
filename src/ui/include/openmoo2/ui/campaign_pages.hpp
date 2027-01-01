@@ -172,6 +172,7 @@ protected:
 
 private:
     [[nodiscard]] Transition press(std::size_t button) const;
+    void place_buttons();
     std::array<std::string, 2> words_;
     Hooks hooks_;
     std::size_t escape_;
