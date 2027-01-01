@@ -942,6 +942,24 @@ TEST_CASE("rule pages: what was missing or wrong in play (#2909)", "[app][book]"
     has(de, "contact", "ebenso wenig eine Kolonie, zu der die gerade Linie nahe an einem Schwarzen Loch vorbeiführt.");
     has(en, "speed", "That does not work when a black hole lies close to the straight line between them.");
     has(de, "speed", "Das geht nicht, wenn ein Schwarzes Loch nahe der geraden Linie dazwischen liegt.");
+    // Fifty points of the table, not half of it: as the rules work it out in every band.
+    has(en, "hitting", "and the damage in the table is 50 higher.");
+    has(en, "hitting", "and the damage in the table is 50 lower. So it does next to nothing far away.");
+    has(de, "hitting", "und der Schaden in der Tabelle ist um 50 höher.");
+    has(de, "hitting", "und der Schaden in der Tabelle ist um 50 niedriger.");
+    {
+        constexpr int kHeavy = 2, kPoint = 4, kWeapon = 3, kLastBand = 8;
+        sim::CombatState state(2, 1, 1, 1);
+        const sim::Combat combat(state, rules.combat);
+        for (int band = 1; band <= kLastBand; ++band) {
+            CAPTURE(band);
+            const auto table = [&rules](int at) {
+                return 100 + rules.combat.range_damage[static_cast<std::size_t>(at)];
+            };
+            CHECK(combat.beam_modifiers(0, band, kHeavy, kWeapon).second == table(band / 2) + 50);
+            CHECK(combat.beam_modifiers(0, band, kPoint, kWeapon).second == table(std::min(2 * band, kLastBand)) - 50);
+        }
+    }
 }
 
 // Players look for a rule by many words; each finds its page (the list shows the name).
