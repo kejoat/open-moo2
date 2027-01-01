@@ -635,3 +635,36 @@ TEST_CASE("guide: the galaxies a map has left go with it, and come back with Und
     REQUIRE(work->redo());
     CHECK(work->has_galaxy_before());
 }
+
+TEST_CASE("guide: while two versions wait for an answer the work is kept every five minutes (#2888)",
+          "[editor][guide]") {
+    const fs::path root = test::own_root("guide-beside");
+    const auto work = new_work(root);
+    REQUIRE(work->type(Work::Text::title, "t", "Mine").empty());
+    REQUIRE(work->save_now());
+    const fs::path file = work->folder() / "text" / "en.json";
+    std::ofstream(file, std::ios::binary)
+        << R"({"title": "Theirs", "map.briefing": "a", "end.title": "b", "end.text": "c"})";
+    work->look_outside();
+    REQUIRE(work->lamp() == Work::Lamp::outside);
+    const auto kept_title = [&] {  // as the editor finds it after a crash
+        const auto again = Work::open(work->folder(), root, test::made_up_look());
+        REQUIRE(again.has_value());
+        CHECK((*again)->lamp() == Work::Lamp::outside);  // and it asks again
+        return (*again)->plan().title;
+    };
+    REQUIRE(work->type(Work::Text::title, "t", "An hour of work").empty());
+    work->tick(299'000);
+    REQUIRE(work->type(Work::Text::title, "t", "An hour of work and more").empty());  // typing on does not put it off
+    work->tick(1000);
+    CHECK(kept_title() == "An hour of work and more");
+    CHECK(work->lamp() == Work::Lamp::outside);
+    CHECK(campaign::read_folder(work->folder())->find("text/en.json")->find("Theirs") != std::string::npos);
+    REQUIRE(work->type(Work::Text::title, "t", "Another hour").empty());
+    work->tick(300'000);
+    CHECK(kept_title() == "Another hour");
+    // One copy of the state before the question, none for each time.
+    CHECK(test::copies_in(copies_folder(root) / work->folder().filename()).size() == 1);
+    REQUIRE(test::answer(*work, false).empty());
+    CHECK(work->lamp() == Work::Lamp::saved);
+}

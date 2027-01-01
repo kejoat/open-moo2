@@ -75,9 +75,10 @@ public:
     [[nodiscard]] ChangeResult take_outside(Document& document, const Moment& when);
     // KEEP MINE: the next save() may write over the other version.
     [[nodiscard]] ChangeResult keep_mine(const Document& document);
-    // The editor is left while the question is open: the document becomes the state, so it is asked again the next
-    // time. A state of somebody else stays, and the document goes to the copies. What the author is told of it; the
-    // error: it is kept nowhere. The folder is left as it is.
+    // The question is open and the work goes on, is tried out or left: the document becomes the state, so it is asked
+    // again the next time. A state of somebody else stays, and the document goes to the copies. What the author is told
+    // of it; the error: it is kept nowhere. The folder is left as it is. Called once more before the answer, the new
+    // one takes the place of the one that was kept last: there is one of the own version, not many (#2888).
     [[nodiscard]] Expected<Words, Words> keep_version(const Document& document, const Moment& when);
 
     // What the author has to know of what was found on the disk or kept there, once; empty = nothing.
@@ -126,9 +127,12 @@ private:
     Hashes seen_{};                  // the folder as it was at the last look
     std::vector<Hashes> asked_{};    // the versions question() has shown
     std::vector<Hashes> allowed_{};  // those the author has answered about: they may be written over, after a copy
-    StateMark state_mark_{};         // of the state at the last look
-    bool state_lost_ = false;        // it was damaged and set aside: a new one is due at once
-    std::string copied_day_{};       // the day of work that has its copy
+    Hashes beside_{};                // the state that keep_version() has written since the question came
+    std::filesystem::path beside_copy_{};  // or the copy it has made instead
+    Hashes beside_copy_sums_{};            // and what is in it
+    StateMark state_mark_{};               // of the state at the last look
+    bool state_lost_ = false;              // it was damaged and set aside: a new one is due at once
+    std::string copied_day_{};             // the day of work that has its copy
     Words told_{};
 };
 
