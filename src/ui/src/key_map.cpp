@@ -74,6 +74,9 @@ std::string_view window_action(std::string_view screen) noexcept {
     if (screen == "replay") {
         return "replay";
     }
+    if (screen == "mod-page" || screen == "game-scripts") {
+        return "mod_pages";
+    }
     return screen == "build-lists" ? "build_lists" : "";
 }
 
@@ -115,11 +118,14 @@ InputEvent with_key(InputEvent event, const KeyChord& chord) noexcept {
 // The space bar chooses or plays there; a sign may need Shift, a letter with it is another key.
 bool letter_of_window(std::string_view screen, const KeyChord& key) noexcept {
     if (key.kind == KeyChord::Kind::space) {
-        return !key.shift && (screen == "message-log" || screen == "build-lists" || screen == "replay");
+        return !key.shift && (screen == "message-log" || screen == "build-lists" || screen == "replay" ||
+                              screen == "mod-page" || screen == "game-scripts");
     }
     const std::string_view letters = screen == "message-log"                        ? "a01234567"
                                      : screen == "notes" || screen == "build-lists" ? "en"
                                      : screen == "replay"                           ? "+-"
+                                     : screen == "mod-page"                         ? "m"
+                                     : screen == "game-scripts"                     ? "em"
                                                                                     : "";
     const bool sign = key.code == '+' || key.code == '-';
     return key.kind == KeyChord::Kind::character && (sign || !key.shift) &&

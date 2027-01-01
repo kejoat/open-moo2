@@ -1,0 +1,385 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The windows of mods in a running game (mod_windows.hpp).
+#include "mod_windows.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <format>
+#include <utility>
+
+#include "campaign_script.hpp"
+#include "game_inputs.hpp"
+#include "mod_scripts.hpp"
+#include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/player_copy.hpp"
+#include "openmoo2/save/races_screen.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/mission.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+#include "shown_names.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::uint8_t kRelationGone = 7;  // in the answers of game.relation; 0 to 6 are the treaties of the record
+constexpr std::uint8_t kWarOfAll = 6;
+
+std::string_view code_of(Language language) {
+    return language == Language::german ? "de" : "en";
+}
+
+std::string own(const Session& session, std::string_view en, std::string_view de) {
+    return std::string{session.language == Language::german ? de : en};
+}
+
+// The empires of his list of races. An empire without a name in the copy is one he has never heard of, such as one that
+// was gone before he met it: it is not in the list at all.
+std::vector<mods::WindowFacts::Empire> empires_of(const Session& session, const save::SaveFile& copy,
+                                                  const sim::RacesView& view) {
+    std::vector<mods::WindowFacts::Empire> out;
+    for (const sim::RaceRow& row : view.rows) {
+        if (row.empire >= copy.players.size()) {
+            continue;
+        }
+        mods::WindowFacts::Empire one{.name = data_name(session, shown_race(session, copy.players[row.empire]))};
+        if (one.name.empty()) {
+            continue;
+        }
+        if (row.eliminated) {
+            one.relation = kRelationGone;
+        } else if (row.contact) {  // without it the record has zeros, and those are no answer
+            one.relation = std::min(row.treaty, kWarOfAll);
+            one.trade = row.trade ? std::int64_t{row.trade_bc} : std::int64_t{0};
+            one.research = row.research ? std::int64_t{row.research_rp} : std::int64_t{0};
+            one.spies = std::int64_t{row.spies};
+        }
+        out.push_back(std::move(one));
+    }
+    return out;
+}
+
+// The entry of a script in the pages that are kept; a game that was loaded anew begins with none.
+ModPages::One& page_of(Session& session, const mods::GameScript& script) {
+    if (!session.mod_pages) {
+        session.mod_pages = std::make_shared<ModPages>();
+    }
+    const std::string mark = mods::script_mark(*script.mod);
+    std::vector<ModPages::One>& all = session.mod_pages->all;
+    const auto at = std::ranges::find(all, mark, &ModPages::One::mark);
+    return at != all.end() ? *at : all.emplace_back(ModPages::One{.mark = mark});
+}
+
+bool page_failed(const Session& session, const mods::GameScript& script) {
+    if (!session.mod_pages) {
+        return false;
+    }
+    const std::string mark = mods::script_mark(*script.mod);
+    return std::ranges::any_of(session.mod_pages->all,
+                               [&mark](const ModPages::One& p) { return p.fault && p.mark == mark; });
+}
+
+ui::ModPagePart drawn(const mods::WindowPart& part) {
+    using From = mods::WindowPart::Kind;
+    using To = ui::ModPagePart::Kind;
+    ui::ModPagePart out{.kind = part.kind == From::heading ? To::heading
+                                : part.kind == From::text  ? To::text
+                                : part.kind == From::table ? To::table
+                                                           : To::bar,
+                        .text = part.text,
+                        .columns = part.columns,
+                        .value = part.value,
+                        .most = part.most};
+    for (const std::vector<mods::WindowPart::Cell>& row : part.rows) {
+        std::vector<ui::ModPagePart::Cell>& cells = out.rows.emplace_back();
+        for (const mods::WindowPart::Cell& cell : row) {
+            cells.push_back({.text = cell.text, .number = cell.number});
+        }
+    }
+    return out;
+}
+
+ui::Transition notice(Session& session, const std::string& error) {
+    return cannot_open(session, error);
+}
+
+}  // namespace
+
+// ---- the seam ----
+
+Expected<mods::WindowFacts, std::string> window_facts(const Session& session) {
+    const auto rules = play_rules(session);
+    if (!session.save || !rules) {
+        return Unexpected<std::string>{"no game is running"};
+    }
+    const auto person = static_cast<sim::PlayerId>(session.viewer);
+    const sim::ViewOptions view = session_view_options(session);
+    // From here on only the copy: `session.save` is not looked at again.
+    const auto copy = save::copy_for(*session.save, person, view, session.journal);
+    if (!copy) {
+        return Unexpected<std::string>{copy.error().message};
+    }
+    const auto state = save::to_turn_state(*copy, "<copy>");
+    const auto colonies = save::to_colonies_list_view(*copy, person, rules->economy, "<copy>", view);
+    const auto races = save::to_races_view(*copy, person, rules->economy, rules->research, rules->diplomacy,
+                                           rules->espionage, "<copy>");
+    if (!state || !colonies || !races) {
+        return Unexpected<std::string>{!state      ? state.error().message
+                                       : !colonies ? colonies.error().message
+                                                   : races.error().message};
+    }
+    mods::WindowFacts out;
+    out.turn = std::max<std::int64_t>(sim::mission_turn(*state), 0) + 1;
+    out.person = static_cast<std::uint8_t>(person);
+    out.own_name = data_name(session, shown_race(session, *copy, static_cast<int>(person)));
+    out.now = sim::turn_numbers(*state, static_cast<int>(person));
+    out.treasury = colonies->empire.reserve;
+    for (const sim::ColoniesListRow& row : colonies->rows) {
+        out.colonies.push_back({.name = data_name(session, row.planet_name),
+                                .population = row.population,
+                                .most_population = row.max_population,
+                                .production = row.industry,
+                                .food = row.food,
+                                .research = row.science,
+                                .income = row.bc});
+    }
+    out.empires = empires_of(session, *copy, *races);
+    if (session.records && person < session.records->size()) {  // his own turns alone
+        out.turns = session.records->at(person).turns;
+    }
+    return out;
+}
+
+// ---- the pages ----
+
+bool mod_windows_open(const Session& session) {
+    return session.program_is_remake() && session.game_is_remake() && !session.campaign && session.save &&
+           session.mod_scripts && !session.turn && !played_by_seats(session) && !mod_question_waits(session);
+}
+
+bool has_mod_page(const Session& session, std::size_t script) {
+    if (!mod_windows_open(session) || script >= session.mod_scripts->size()) {
+        return false;
+    }
+    const mods::GameScript& one = (*session.mod_scripts)[script];
+    return one.runs() && !one.mod->window.empty() && !page_failed(session, one);
+}
+
+ui::ModPage mod_page(Session& session, std::size_t script) {
+    ui::ModPage out;
+    if (!has_mod_page(session, script)) {
+        out.instead = own(session, "This page cannot be opened now.", "Diese Seite lässt sich jetzt nicht öffnen.");
+        return out;
+    }
+    const mods::GameScript& one = (*session.mod_scripts)[script];
+    const std::string title = quoted_mod_title(*one.mod, session.language);
+    out.whose = "Mod " + title;
+    ModPages::One& kept = page_of(session, one);
+    const bool current = kept.filled && kept.game.lock() == session.save &&
+                         kept.scripts.lock() == session.mod_scripts && kept.viewer == session.viewer &&
+                         kept.language == session.language;
+    const auto facts = window_facts(session);
+    if (!facts) {
+        OPENMOO2_LOG_ERROR("app", "no page of a mod: {}", facts.error());
+        out.instead = own(session, "This page cannot be opened now.", "Diese Seite lässt sich jetzt nicht öffnen.");
+        return out;
+    }
+    out.when = session.language == Language::german ? std::format("Spielzug {}", facts->turn)
+                                                    : std::format("Turn {}", facts->turn);
+    if (!current) {
+        ++session.mod_pages->runs;
+        mods::FilledWindow filled = mods::fill_window(*one.mod, one.shown, *facts, code_of(session.language));
+        if (filled.fault == scripting::Fault::machine) {
+            OPENMOO2_LOG_ERROR("app", "no page of a mod, this PC cannot run its script: {}", filled.detail);
+            out.instead = own(session, "This PC cannot show the page just now. Close other programs and open it again.",
+                              "Dieser PC kann die Seite gerade nicht zeigen. Schließe andere Programme und öffne sie "
+                              "noch einmal.");
+            return out;
+        }
+        if (filled.fault != scripting::Fault::none) {
+            OPENMOO2_LOG_ERROR("app", "the page of the mod {} is off until the game is loaded again: {}: {}",
+                               log::untrusted(one.mod->head.id), scripting::to_string(filled.fault), filled.detail);
+            kept = {.mark = std::move(kept.mark), .fault = true};
+            out.instead = session.language == Language::german
+                              ? std::format(
+                                    "In der Seite des Mods {} ist ein Fehler. Sie bleibt aus, bis du das Spiel "
+                                    "neu lädst. Das Spiel und das Skript des Mods laufen weiter. Der Autor "
+                                    "findet die Stelle in der Logdatei des Programms.",
+                                    title)
+                              : std::format(
+                                    "There is a mistake in the page of the mod {}. It stays off until you load "
+                                    "the game again. The game and the script of the mod go on. The author finds "
+                                    "the place in the log file of the program.",
+                                    title);
+            return out;
+        }
+        kept = {.mark = std::move(kept.mark),
+                .game = session.save,
+                .scripts = session.mod_scripts,
+                .viewer = session.viewer,
+                .language = session.language,
+                .parts = std::move(filled.parts),
+                .filled = true};
+    }
+    for (const mods::WindowPart& part : kept.parts) {
+        out.parts.push_back(drawn(part));
+    }
+    if (out.parts.empty()) {
+        out.instead = own(session, "The mod shows nothing at the moment.", "Der Mod zeigt im Moment nichts.");
+    }
+    return out;
+}
+
+// ---- the windows ----
+
+namespace {
+
+ui::Transition open_page(Session& session, std::size_t script, bool over_list) {
+    if (!session.assets) {
+        return ui::Transition::stay();
+    }
+    auto art = ui::load_metal_art(*session.assets);
+    if (!art) {
+        return notice(session, art.error());
+    }
+    // From the list its button goes back there, else it opens the list.
+    std::function<ui::Transition()> scripts;
+    if (!over_list) {
+        scripts = [&session] { return open_game_scripts(session); };
+    }
+    return ui::Transition::push(std::make_unique<ui::ModPageScreen>(std::move(*art), mod_page(session, script),
+                                                                    session.language, std::move(scripts)));
+}
+
+}  // namespace
+
+std::string end_script_question(const Session& session, const mods::GameScript& script) {
+    const std::string title = quoted_mod_title(*script.mod, session.language);
+    return session.language == Language::german
+               ? std::format(
+                     "Das Skript des Mods {} in diesem Spiel beenden? Was es geändert hat, bleibt. Es läuft in "
+                     "diesem Spiel nicht mehr an.",
+                     title)
+               : std::format(
+                     "End the script of the mod {} in this game? What it has changed stays. It will not run "
+                     "again in this game.",
+                     title);
+}
+
+void end_mod_script(Session& session, std::size_t script) {
+    if (!mod_windows_open(session) || script >= session.mod_scripts->size() || !(*session.mod_scripts)[script].runs()) {
+        return;
+    }
+    auto without = std::make_shared<mods::GameScripts>(*session.mod_scripts);
+    (*without)[script].end = mods::ScriptEnd::declined;
+    OPENMOO2_LOG_INFO("app", "the player ends the script of the mod {} in this game",
+                      log::untrusted((*without)[script].mod->head.id));
+    session.mod_scripts = std::move(without);
+}
+
+std::vector<ui::GameScriptRow> game_script_rows(const Session& session) {
+    std::vector<ui::GameScriptRow> out;
+    if (!session.mod_scripts) {
+        return out;
+    }
+    const auto words = [&session](std::string_view en, std::string_view de) { return own(session, en, de); };
+    for (std::size_t i = 0; i < session.mod_scripts->size(); ++i) {
+        const mods::GameScript& s = (*session.mod_scripts)[i];
+        ui::GameScriptRow row{.title = quoted_mod_title(*s.mod, session.language),
+                              .page = has_mod_page(session, i),
+                              .runs = s.runs() && mod_windows_open(session)};
+        const bool faulty_page = s.runs() && !s.mod->window.empty() && page_failed(session, s);
+        row.state = row.page   ? words("runs, has a page", "läuft, hat eine Seite")
+                    : row.runs ? words("runs", "läuft")
+                               : words("ended", "beendet");
+        switch (s.end) {
+            case mods::ScriptEnd::none:
+                row.about = words("The script of this mod runs at the end of every turn.",
+                                  "Das Skript dieses Mods läuft am Ende jedes Spielzugs.");
+                row.about += faulty_page ? words(
+                                               " There is a mistake in its page: it stays off until you load the game "
+                                               "again.",
+                                               " In seiner Seite ist ein Fehler: Sie bleibt aus, bis du das Spiel neu "
+                                               "lädst.")
+                             : row.page ? words(" Its page shows you what it has to say.",
+                                                " Auf seiner Seite steht, was es dir zeigen will.")
+                                        : std::string{};
+                break;
+            case mods::ScriptEnd::fault:
+                row.about = words("The script was stopped because of a mistake in it. This game goes on without it.",
+                                  "Das Skript wurde wegen eines Fehlers angehalten. Dieses Spiel geht ohne es weiter.");
+                break;
+            case mods::ScriptEnd::other_program:
+                row.about = words(
+                    "The script could not go on with this version of the program. This game goes on "
+                    "without it.",
+                    "Das Skript konnte mit dieser Version des Programms nicht weiterlaufen. Dieses Spiel "
+                    "geht ohne es weiter.");
+                break;
+            case mods::ScriptEnd::declined:
+                row.about =
+                    words("You have ended this script or not allowed it. This game goes on without it.",
+                          "Du hast dieses Skript beendet oder nicht erlaubt. Dieses Spiel geht ohne es weiter.");
+                break;
+        }
+        out.push_back(std::move(row));
+    }
+    return out;
+}
+
+ui::Transition open_game_scripts(Session& session) {
+    if (!session.assets) {
+        return ui::Transition::stay();
+    }
+    auto art = ui::load_metal_art(*session.assets);
+    if (!art) {
+        return notice(session, art.error());
+    }
+    ui::GameScriptsScreen::Actions actions;
+    actions.rows = [&session] { return game_script_rows(session); };
+    actions.open = [&session](std::size_t script) { return open_page(session, script, true); };
+    actions.end = [&session](std::size_t script) -> ui::Transition {
+        if (!session.mod_scripts || script >= session.mod_scripts->size()) {
+            return ui::Transition::stay();
+        }
+        // No mark is noted with the yes: it ends the script in this game and allows nothing.
+        auto question = ask_for_marks(session, end_script_question(session, (*session.mod_scripts)[script]), {},
+                                      [&session, script](bool yes) {
+                                          if (yes) {
+                                              end_mod_script(session, script);
+                                          }
+                                          return ui::Transition::stay();
+                                      });
+        return question ? std::move(*question) : notice(session, question.error());
+    };
+    if (session.open_mods) {
+        actions.mods = [&session] { return session.open_mods(); };
+    }
+    return ui::Transition::push(
+        std::make_unique<ui::GameScriptsScreen>(std::move(*art), session.language, std::move(actions)));
+}
+
+bool has_mod_windows(const Session& session) {
+    return mod_windows_open(session) && !session.mod_scripts->empty();
+}
+
+ui::Transition open_mod_windows(Session& session) {
+    if (!has_mod_windows(session)) {
+        return ui::Transition::stay();
+    }
+    std::vector<std::size_t> pages;
+    for (std::size_t i = 0; i < session.mod_scripts->size(); ++i) {
+        if (has_mod_page(session, i)) {
+            pages.push_back(i);
+        }
+    }
+    return pages.size() == 1 ? open_page(session, pages.front(), false) : open_game_scripts(session);
+}
+
+}  // namespace openmoo2::app
