@@ -57,7 +57,8 @@ Known known(const NetRoom::Seat& seat, net::Millis now, bool german) {
         case Who::stand_in:
             return {"is played for", "wird vertreten", gone};
         case Who::back:
-            return {"is back", "ist zurück", german ? "spielt ab der nächsten Runde" : "plays from the next turn on"};
+            return {"is back", "ist zurück",
+                    german ? "spielt ab dem nächsten Spielzug" : "plays from the next turn on"};
     }
     return {"", "", {}};
 }
