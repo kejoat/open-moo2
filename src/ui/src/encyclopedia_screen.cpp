@@ -104,6 +104,17 @@ const TextLook& entry_look(BookState state) noexcept {
                                        : book_look::kNotYet;
 }
 
+// A name in font codes that fits its room; dots say that it goes on (#1843).
+std::string fitting_name(const NativePainter& painter, const TextLook& look, std::string name, std::int32_t room) {
+    if (painter.line_width(look, name) > room) {
+        while (!name.empty() && painter.line_width(look, name + "...") > room) {
+            name.pop_back();
+        }
+        name += "...";
+    }
+    return name;
+}
+
 // A link in the text looks like a line one can click, in the spacing of the text round it.
 TextLook link_look(const TextLook& line) noexcept {
     return book_look::text(line.body, line.shade);
@@ -1343,7 +1354,7 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     const BookPage& p = book_->pages[*page_];
     layout_picture(painter, p);
     const bool on_page = !beside() && !picture_.image.empty();
-    rows_.push_back({.kind = Row::Kind::title, .first = p.name});
+    rows_.push_back({.kind = Row::Kind::title, .first = fitting_name(painter, kTitle, p.name, layout_.page.w)});
     rows_.push_back({});
     const std::int32_t below_room = kRoomFromRow + rows_of(layout_.room.h);
     for (const BookFact& fact : p.facts) {
@@ -1570,13 +1581,7 @@ void EncyclopediaScreen::draw_mine(NativePainter& painter) const {
 // The headings and entries in sight, then the arrows to the entry under the pointer and to the open one.
 void EncyclopediaScreen::draw_list(NativePainter& painter) {
     const auto fitted = [&painter](const TextLook& look, std::string name, std::int32_t room) {
-        if (painter.line_width(look, name) > room) {  // dots say that the name goes on (#1843)
-            while (!name.empty() && painter.line_width(look, name + "...") > room) {
-                name.pop_back();
-            }
-            name += "...";
-        }
-        return name;
+        return fitting_name(painter, look, std::move(name), room);
     };
     const auto under = list_row_at(pointed());
     const int lit = lit_group();

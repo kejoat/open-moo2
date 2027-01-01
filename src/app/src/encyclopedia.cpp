@@ -666,7 +666,8 @@ private:
     }
 
     [[nodiscard]] std::string cost_in_picks(std::int32_t cost) const {
-        return std::format("{} ", cost) + tr("picks", "Punkte");
+        const bool one = cost == 1 || cost == -1;
+        return std::format("{} ", cost) + (one ? tr("pick", "Punkt") : tr("picks", "Punkte"));
     }
 
     // What option 1 to 3 of a pick group gives, with its sign: "+5", "-0.5" with the data's own separator, as a date
