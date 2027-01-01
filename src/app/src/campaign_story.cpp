@@ -241,6 +241,7 @@ private:
     ui::Transition box(std::size_t index, std::vector<std::string> pages, std::size_t page) {
         auto shown = std::make_unique<ui::TitledBoxScreen>(art_, fonts_, title_of(items_[index]), pages[page],
                                                            ui::kNoticeTextBaseMap, place_);
+        shown->rest_clicks();
         ui::TalkHooks go = hooks(index);
         shown->set_leave(std::move(go.leave));
         if (page + 1 < pages.size()) {

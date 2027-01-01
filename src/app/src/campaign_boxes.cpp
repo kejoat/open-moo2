@@ -431,6 +431,7 @@ std::unique_ptr<ui::Screen> box_at(const std::shared_ptr<const ui::NoticeBoxArt>
     const CampaignBox& page = (*pages)[index];
     auto box = std::make_unique<ui::TitledBoxScreen>(art, fonts, ui::fitting_box_title(*fonts, page.title), page.text,
                                                      ui::kNoticeTextBaseMap, place);
+    box->rest_clicks();
     if (page.skip) {
         auto resume = [art, fonts, pages, skip = page.skip, then, place] {
             if (skip < pages->size()) {
@@ -598,7 +599,7 @@ std::string why_it_waits(const Session& session, sim::ShipPass pass, bool design
 
 // Every ship and every plan by its name, for the player who wants to know: a page of its own behind the summary.
 std::string fleet_details(const Session& session, const campaign::Bag& along, const campaign::Bag& bag,
-                          const campaign::NameSource& names) {
+                          const campaign::NameSource& names, const campaign::TakenBehind& behind) {
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
     const std::string here = say("is here", "ist hier");
     // Those the story took away again at once.
@@ -617,9 +618,12 @@ std::string fleet_details(const Session& session, const campaign::Bag& along, co
     std::string out;
     const auto state = [&](sim::ShipPass pass, bool design) {
         const bool lost = !design && pass == sim::ShipPass::unsupported;
-        return pass == sim::ShipPass::ready ? here
-                                            : (lost ? say("is lost: ", "ist verloren: ") : say("waits: ", "wartet: ")) +
-                                                  why_it_waits(session, pass, design);
+        return pass == sim::ShipPass::ready
+                   ? here
+                   : (lost                                       ? say("is lost: ", "ist verloren: ")
+                      : (design ? behind.designs : behind.ships) ? say("waits: ", "wartet: ")
+                                                                 : say("stays behind: ", "bleibt zurück: ")) +
+                         why_it_waits(session, pass, design);
     };
     for (std::size_t i = 0; i < along.ship_results.size() && i < bag.ships.size(); ++i) {
         const auto& ship = bag.ships[i];
@@ -648,11 +652,11 @@ std::string fleet_details(const Session& session, const campaign::Bag& along, co
 // What came along into the map (#2488, #2525), one line for each kind, and below it what waits for a later map with
 // the reason. Only a few technologies and ships are named, else it would be a book; `details` has every ship.
 std::string along_text(const Session& session, const campaign::Bag& along, const campaign::Bag& bag, const Words& words,
-                       std::string& details) {
+                       const campaign::TakenBehind& behind, std::string& details) {
     constexpr std::size_t kMostNamed = 12;
     const campaign::NameSource& names = words.names;
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
-    std::string got, waits;
+    std::string got, waits, stays;  // what waits has a later map that can take it, what stays has none
     const auto count = [](std::string& out, std::size_t n, const std::string& one, const std::string& many) {
         out += std::format("\n- {} {}", n, n == 1 ? one : many);
     };
@@ -725,9 +729,10 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
         return std::ranges::find(along.leaders, l.number, &campaign::BagLeader::number) == along.leaders.end();
     });
     if (!left.empty()) {
-        count(waits, left.size(), say("leader", "Anführer"), say("leaders", "Anführer"));
+        std::string& out = behind.leaders ? waits : stays;
+        count(out, left.size(), say("leader", "Anführer"), say("leaders", "Anführer"));
         if (left.size() <= kMostNamed) {
-            list(waits, left, leader_name);
+            list(out, left, leader_name);
         }
     }
     const auto waiting = [&](const std::vector<sim::ShipPass>& results, bool plans) {
@@ -735,8 +740,9 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
             const auto pass = static_cast<sim::ShipPass>(i);
             const bool lost = !plans && pass == sim::ShipPass::unsupported;  // has words of its own below
             if (const auto n = std::ranges::count(results, pass); n > 0 && !lost) {
-                count(waits, static_cast<std::size_t>(n), plans ? design : ship, plans ? designs : ships);
-                waits += ": " + why_it_waits(session, pass, plans);
+                std::string& out = (plans ? behind.designs : behind.ships) ? waits : stays;
+                count(out, static_cast<std::size_t>(n), plans ? design : ship, plans ? designs : ships);
+                out += ": " + why_it_waits(session, pass, plans);
             }
         }
     };
@@ -751,6 +757,11 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
     }
     if (!waits.empty()) {
         parts.push_back(say("Waiting for a later map:", "Auf eine spätere Karte warten:") + "\n" + waits);
+    }
+    if (!stays.empty()) {
+        parts.push_back(say("Staying behind, as no later map takes them:",
+                            "Zurück bleiben, weil keine spätere Karte sie mitnimmt:") +
+                        "\n" + stays);
     }
     // Of these a run of 0.167.0 has only the name (#2860): no later map can bring them back.
     if (const auto n = std::ranges::count(along.ship_results, sim::ShipPass::unsupported); n > 0) {
@@ -789,7 +800,7 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
                                         "Spielzug. Kannst du nicht zahlen, verlierst du Schiffe.",
                                         along.command_cost, words.context.money_unit)));
     }
-    details = fleet_details(session, along, bag, names);
+    details = fleet_details(session, along, bag, names, behind);
     if (!details.empty()) {
         parts.push_back(say("D or a right click: each ship by name.", "D oder Rechtsklick: jedes Schiff mit Namen."));
     }
@@ -806,7 +817,9 @@ std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGa
     std::vector<CampaignBox> out;
     if (!game.along.empty()) {
         CampaignBox box{campaign_words(session, "What comes along", "Was mitkommt")};
-        box.text = along_text(session, game.along, game.run.bag, words, box.details);
+        box.text =
+            along_text(session, game.along, game.run.bag, words,
+                       campaign::taken_behind(game.package->campaign, game.run.station, game.run.level), box.details);
         out.push_back(std::move(box));
     }
     std::ranges::move(briefing_pages(game, words), std::back_inserter(out));

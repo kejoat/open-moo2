@@ -281,6 +281,16 @@ TEST_CASE("campaign bag: choose, load the first turn and choose again on defeat 
         p.stack.draw(surface);
         const auto fonts = p.session.assets->fonts();
         REQUIRE(fonts);
+        // The line about the others has no second one: a longer one ran out of the box (#2863).
+        render::TextStyle line;
+        line.font = ui::kNoticeFont;
+        line.outline_style = 0;
+        for (const std::string words :
+             {"The others wait for a later map.", "The others stay behind for good.",
+              "Die übrigen warten auf eine spätere Karte.", "Die übrigen bleiben für immer zurück."}) {
+            CAPTURE(words);
+            CHECK(render::text_width(**fonts, line, render::utf8_to_font_text(words)) <= ui::kNoticeTextWidth);
+        }
         render::ParagraphStyle style;
         style.font = ui::kNoticeFont;
         style.outline_style = 0;

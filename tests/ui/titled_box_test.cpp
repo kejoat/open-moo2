@@ -104,6 +104,22 @@ TEST_CASE("titled box: what follows it may be another box or a new start", "[ui]
     CHECK(first->handle(enter()).kind == ui::Transition::Kind::pop);
 }
 
+TEST_CASE("titled box: the second click of a double click does not close the next box unread (#2864)", "[ui][box]") {
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    ui::TitledBoxScreen box(nullptr, nullptr, "T", "X");
+    CHECK(box.handle(click).kind == ui::Transition::Kind::pop);  // a box of the game itself takes it at once
+    box.rest_clicks();
+    int ticks = 0;
+    for (; box.handle(click).kind == ui::Transition::Kind::stay && ticks < 60; ++ticks) {
+        (void)box.tick();
+    }
+    CHECK(ticks == ui::kMarkRestTicks);  // as long as a key rests
+    CHECK(box.handle(click).kind == ui::Transition::Kind::pop);
+    box.rest_clicks();
+    CHECK(box.handle(enter()).kind == ui::Transition::Kind::pop);  // keys have a rest of their own in the stack
+}
+
 TEST_CASE("titled box: optional details by key or mouse, Escape skips the remaining pages", "[ui][box]") {
     ui::TitledBoxScreen box(nullptr, nullptr, "T", "X");
     int details = 0, left = 0, next = 0;

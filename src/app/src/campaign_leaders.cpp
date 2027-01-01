@@ -70,8 +70,9 @@ LeaderBox::LeaderBox(const Session& session, std::shared_ptr<const ui::NoticeBox
                      std::shared_ptr<const render::FontSet> fonts, const ui::LeadersTexts& texts,
                      campaign::LeaderChoice choice, sim::EconomyState state, int who, ui::BoxPlace place,
                      std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave,
-                     const std::vector<std::string>& hulls)
+                     const std::vector<std::string>& hulls, bool waits)
     : session_(session),
+      waits_(waits),
       art_(std::move(art)),
       fonts_(std::move(fonts)),
       choice_(std::move(choice)),
@@ -148,8 +149,8 @@ ui::Transition LeaderBox::handle(const ui::InputEvent& e) {
         } else if (e.key == Key::down && focus_ + 1 < cards_.size()) {
             ++focus_;
             reveal();
-        } else if (e.key == Key::left || e.key == Key::right) {
-            turn(e.key == Key::right);
+        } else if (e.key == Key::left || e.key == Key::right || e.key == Key::page_up || e.key == Key::page_down) {
+            turn(e.key == Key::right || e.key == Key::page_down);
         }
     } else if (e.type == Type::mouse_wheel && e.wheel != 0) {
         turn(e.wheel < 0);
@@ -247,7 +248,8 @@ void LeaderBox::draw(ui::Surface& surface) {
         const auto page = std::format("{} {}/{}", say("Page", "Seite"), page_ + 1, pages_.size());
         print(left() + ui::kNoticeTextWidth - render::text_width(*fonts_, style, page), top(), page);
     }
-    std::string hint = say("The others wait for a later map.", "Die übrigen warten auf eine spätere Karte.");
+    std::string hint = waits_ ? say("The others wait for a later map.", "Die übrigen warten auf eine spätere Karte.")
+                              : say("The others stay behind for good.", "Die übrigen bleiben für immer zurück.");
     if (blocked_) {
         const auto& row = choice_.rows[focus_];
         hint = row.available && (row.leader.number < 0 || choice_.places[row.kind] > 0)
@@ -376,8 +378,8 @@ void LeaderBox::toggle() {
 
 Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
     const Session& session, const save::SaveFile& game, const sim::Mission& mission, const campaign::Bag& bag,
-    const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits, ui::BoxPlace place,
-    std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave) {
+    const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits, bool waits,
+    ui::BoxPlace place, std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave) {
     auto state = save::to_turn_state(game, "new game");
     if (!state) {
         return Unexpected<std::string>{state.error().message};
@@ -408,9 +410,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
     ui::LeadersTexts texts;
     texts.e = *strings;
     texts.money_unit = ui::money_unit(session.assets->language());
-    return std::unique_ptr<ui::Screen>{
-        std::make_unique<LeaderBox>(session, *art, *fonts, texts, std::move(*choice), std::move(*economy),
-                                    mission.human, place, std::move(accept), std::move(leave), state->hull_names)};
+    // The names that every window shows, a mod's too; those of the game in `state` go into saves.
+    std::vector<std::string> hulls = state->hull_names;
+    if (const auto shown = session.assets->shown_tech_names()) {
+        constexpr std::size_t kHullNames = 542;
+        for (std::size_t k = 0; k < hulls.size() && kHullNames + k < (*shown)->size(); ++k) {
+            hulls[k] = (**shown)[kHullNames + k];
+        }
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<LeaderBox>(session, *art, *fonts, texts, std::move(*choice),
+                                                                   std::move(*economy), mission.human, place,
+                                                                   std::move(accept), std::move(leave), hulls, waits)};
 }
 
 }  // namespace openmoo2::app
