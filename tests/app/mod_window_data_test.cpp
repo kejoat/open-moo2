@@ -349,6 +349,23 @@ TEST_CASE("page of a mod: several pages, a fault, and the end of a script by han
     CHECK(on.top() == "galaxy-map");
     on.letter('x');
     CHECK(on.top() == "mod-page");  // only one page is left
+    // Its button leads to the list, and a script ended there has no page left behind it.
+    on.letter('m');
+    REQUIRE(on.top() == "game-scripts");
+    CHECK_FALSE(stack.has("mod-page"));
+    std::size_t loan = 0;
+    while (on.s.mod_scripts->at(loan).mod->head.id != "test.loan") {
+        ++loan;
+        REQUIRE(loan < 3);
+        press(stack, ui::Key::down);
+    }
+    on.letter('e');
+    REQUIRE(on.top() == "confirm-box");
+    press(stack, ui::Key::enter);
+    REQUIRE(on.top() == "game-scripts");
+    CHECK_FALSE(on.s.mod_scripts->at(loan).runs());
+    press(stack, ui::Key::escape);
+    CHECK(on.top() == "galaxy-map");
 }
 
 // Every box that the game puts over the map comes before the page: the key does nothing there, and a page that is open
