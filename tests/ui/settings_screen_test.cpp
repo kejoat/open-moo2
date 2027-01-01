@@ -5,12 +5,15 @@
 #include "openmoo2/ui/settings_screen.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "click_parts.hpp"
@@ -1042,4 +1045,160 @@ TEST_CASE("settings: a volume and a button of the menu follow the held button in
     CHECK(opened == 0);
     mouse_part(stack, kUp, on);
     CHECK(opened == 1);
+}
+
+namespace {
+
+// One notch or more of the wheel over `at`; up is positive.
+ui::InputEvent wheel_at(render::Point at, int rows) {
+    ui::InputEvent e = mouse(ui::InputEvent::Type::mouse_wheel, at);
+    e.wheel = rows;
+    return e;
+}
+// Places on a line: over its value at the right, and over its text.
+render::Point on_value(const ui::SettingsLayout& at, std::size_t line) {
+    return {at.volume(line).x + 30, middle(at.line(line)).y};
+}
+render::Point on_text(const ui::SettingsLayout& at, std::size_t line) {
+    return {at.line(line).x + 60, middle(at.line(line)).y};
+}
+ComfortSettings with_wheel() {
+    ComfortSettings s;
+    s.comforts.wheel_settings = true;
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("settings wheel: off at first, and then it only scrolls (#2982)", "[ui][settings][wheel]") {
+    CHECK_FALSE(default_comfort_settings().comforts.wheel_settings);
+    Fixture f;
+    const std::size_t v = f.line_of("pointer_scale");
+    const std::size_t first = f.screen.scroller().first();
+    REQUIRE(first > 0);
+    f.screen.handle(wheel_at(on_value(f.at(), v), 1));
+    CHECK(f.changes == 0);
+    CHECK(f.screen.scroller().first() < first);
+}
+
+TEST_CASE("settings wheel: over a value it changes that one by a step for each notch, up to both ends (#2982)",
+          "[ui][settings][wheel]") {
+    Fixture f(with_wheel());
+    const std::size_t v = f.line_of("pointer_scale");
+    const std::size_t first = f.screen.scroller().first();
+    const render::Point at = on_value(f.at(), v);
+    f.screen.handle(wheel_at(at, 1));
+    CHECK(f.last.pointer_size == 125);
+    CHECK(f.screen.focus() == f.screen.line_at(v)->row);
+    f.screen.handle(wheel_at(at, 2));
+    CHECK(f.last.pointer_size == 200);
+    CHECK(f.changes == 2);
+    f.screen.handle(wheel_at(at, 1));  // the end: neither round nor on with scrolling
+    CHECK(f.changes == 2);
+    f.screen.handle(wheel_at(at, -1));
+    CHECK(f.last.pointer_size == 150);
+    f.screen.handle(wheel_at(at, -20));
+    CHECK(f.last.pointer_size == 50);
+    f.screen.handle(wheel_at(at, -1));
+    CHECK(f.last.pointer_size == 50);
+    CHECK(f.screen.scroller().first() == first);
+
+    // A volume goes by its segments.
+    const std::size_t volume = f.line_of("music_volume");
+    f.screen.handle(wheel_at(on_value(f.at(), volume), -3));
+    CHECK(f.last.music_volume == 70);
+    f.screen.handle(wheel_at(on_value(f.at(), volume), 9));
+    CHECK(f.last.music_volume == 100);
+}
+
+TEST_CASE("settings wheel: over the text, a switch or an action it scrolls (#2982)", "[ui][settings][wheel]") {
+    for (const auto& [key_name, text] : {std::pair<std::string_view, bool>{"pointer_scale", true},
+                                         {"music_volume", true},
+                                         {"wheel_lists", false},
+                                         {"open:keys", false}}) {
+        CAPTURE(key_name);
+        Fixture f(with_wheel());
+        const std::size_t v = f.line_of(key_name);
+        const std::size_t first = f.screen.scroller().first();
+        bool asked = false;
+        f.screen.set_action_handler([&asked](std::string_view) {
+            asked = true;
+            return ui::Transition::stay();
+        });
+        const render::Point at = text ? on_text(f.at(), v) : on_value(f.at(), v);
+        f.screen.handle(wheel_at(at, first > 0 ? 1 : -1));
+        CHECK(f.changes == 0);
+        CHECK_FALSE(asked);
+        CHECK(f.screen.scroller().first() != first);
+    }
+}
+
+// A row slides under the resting pointer while the page is scrolled: it must not change by accident.
+TEST_CASE("settings wheel: a run goes on with what it has begun until the pointer moves (#2982)",
+          "[ui][settings][wheel]") {
+    Fixture f(with_wheel());
+    const std::size_t v = f.line_of("wheel_lists");
+    const render::Point at = on_value(f.at(), v);
+    for (int notch = 0; notch < 60; ++notch) {
+        f.screen.handle(wheel_at(at, 1));
+    }
+    for (int notch = 0; notch < 60; ++notch) {
+        f.screen.handle(wheel_at(at, -1));
+    }
+    CHECK(f.changes == 0);
+    f.screen.handle(key(ui::Key::home));
+    const std::size_t size = f.line_of("pointer_scale");
+    f.screen.handle(mouse(kMove, on_value(f.at(), size)));
+    f.screen.handle(wheel_at(on_value(f.at(), size), 1));
+    CHECK(f.changes == 1);
+}
+
+TEST_CASE("settings wheel: a dimmed row keeps its value (#2982)", "[ui][settings][wheel]") {
+    Fixture f(with_wheel());
+    f.screen.set_lock([](const ui::SettingRow& row) {
+        return row.key == "pointer_scale" ? std::optional{ui::Bilingual{"no", "nein"}} : std::nullopt;
+    });
+    const std::size_t v = f.line_of("pointer_scale");
+    f.screen.handle(wheel_at(on_value(f.at(), v), 1));
+    f.screen.handle(wheel_at(on_value(f.at(), v), -1));
+    CHECK(f.changes == 0);
+}
+
+// What gives the window another size changes once for each picture the player sees, as quick as the wheel may turn.
+TEST_CASE("settings wheel: the window gets one change for each picture (#2982)", "[ui][settings][wheel]") {
+    ComfortSettings start = with_wheel();
+    int size = 2;
+    int set = 0;
+    constexpr std::array<ui::SettingChoice, 5> kSizes{
+        {{0, {"a", "a"}}, {1, {"b", "b"}}, {2, {"c", "c"}}, {3, {"d", "d"}}, {4, {"e", "e"}}}};
+    ui::SettingRow row{"resolution",
+                       SettingKind::choice,
+                       {"Size", "Größe"},
+                       {"help", "Hilfe"},
+                       [&size](const ComfortSettings&) { return size; },
+                       [&size, &set](ComfortSettings&, int n) {
+                           size = n;
+                           ++set;
+                       },
+                       kSizes};
+    row.window = true;
+    row.falls = true;
+    Fixture f(start, nullptr, {.title = {"Page", "Seite"}, .rows = {row}});
+    row.reset = std::function<void(ComfortSettings&)>{};  // or the page asks for its default, too
+    const render::Point at = on_value(f.at(), f.line_of("resolution"));
+    f.screen.handle(wheel_at(at, 3));
+    f.screen.handle(wheel_at(at, 3));
+    CHECK(set == 1);
+    CHECK(size == 1);  // the largest comes first in such a list, and up means larger
+    ui::Surface surface;
+    f.screen.draw(surface);
+    f.screen.handle(wheel_at(at, -1));
+    CHECK(size == 2);
+}
+
+TEST_CASE("settings wheel: never in Classic (#2982)", "[core][settings][classic][wheel]") {
+    const ComfortSettings on = with_wheel();
+    CHECK(effective_comfort_settings(on, false).comforts.wheel_settings);
+    CHECK_FALSE(effective_comfort_settings(on, true).comforts.wheel_settings);
+    CHECK(parse_comfort_settings(format_comfort_settings(on)).settings.comforts.wheel_settings);
 }

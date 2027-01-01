@@ -34,7 +34,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K3 | **Quick save** (F5) and **quick load** (F9) | high | S | on | **built** (`quick_save`) |
 | K4 | **Several auto-save files** | high: one bad turn no longer overwrites the last good one | S | 1 file | **built** (`autosave_slots`, 1 to 10; used by `auto_save_every_turn`) |
 | K5 | **Question before a turn ends** while a colony builds nothing or no research is chosen | high | S | on | **built** (`turn_warning`, on since #433) |
-| K6 | **Mouse wheel in every list** | medium | S | on | **built** (`wheel_lists`) |
+| K6 | **Mouse wheel in every list** | medium | S | on | **built** (`wheel_lists`); over the values of our settings pages: `wheel_settings`, off at first (#2982, [`settings.md`](settings.md) "The wheel over a value") |
 | K7 | **Zoom and scroll the map** with the wheel and the keys | medium, high in large galaxies | M | on | built with the wide map (#164, [`widescreen.md`](widescreen.md)), not here |
 | K8 | **Tooltips** where the original shows only a picture | high for new players | S | on | **built** (`tooltips`, on since #433): the map's panel, the colony screen, the lists |
 | K9 | **Run turns**: end turns one after the other until something wants the player (Shift + T) | medium | M | off (S132) | **built** (`run_turns`, `stop_*`, #294, [`message-log.md`](message-log.md)) |

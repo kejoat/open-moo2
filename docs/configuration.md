@@ -918,6 +918,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #wheel_lists = true
 
+## On these pages the mouse wheel changes a value while you point at it, at the right of its line. Over the
+## text at the left it scrolls.
+## Values: true or false. Default: false. Example: wheel_settings = true
+## Only in the Remake.
+#wheel_settings = false
+
 ## The zoomed galaxy map scrolls while the pointer touches the edge of the window.
 ## Values: true or false. Default: false. Example: edge_scroll = true
 ## Only in the Remake.

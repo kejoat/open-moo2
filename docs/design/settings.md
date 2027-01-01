@@ -27,6 +27,15 @@ a rule option.**
   (`moved_settings` in the file). The page Gameplay has no row for it any more; the row "Rule changes..." names it.
 - **Classic** keeps the setting on its page of the GAME menu.
 
+## The wheel over a value
+
+`wheel_settings` (#2982, off at first, independent of `wheel_lists`). The value is what stands at the right of a line: the column of the volume bars, and as far left as a longer text goes.
+
+- Up = louder, larger or the next choice, down = back, one step for each notch; it stops at both ends. Lists that begin with the largest (Resolution, Picture size) go the other way round (`SettingRow::falls`), so up is always larger.
+- Over the text at the left, a heading, a switch (its lamp is at the left), a line that opens a window and a dimmed line it scrolls as always.
+- It goes on with what it has begun until the pointer moves: a value that slides under the pointer while the page is scrolled is not changed.
+- What gives the window another size (`SettingRow::window`: Shown as, Monitor, Resolution, Widescreen) changes once for each picture drawn, however fast the wheel turns. Is another line under the pointer afterwards, nothing happens until it moves, as with a click.
+
 ## The settings
 
 | Key | Values | Default | Effect | Where wired |
@@ -64,6 +73,7 @@ a rule option.**
 | `ship_initiative` | true/false | false | tactical battles: the ships of both sides act in one turn in falling initiative ([`../re/tactical-ai.md`](../re/tactical-ai.md) section 19); Classic only, on the settings page of the GAME menu; in the Remake a rule of each game (#940, above) | `app::turn_switches` -> `TurnState::tactical_settings` (`app::end_turn`) |
 | `battle_fast`, `battle_moves`, `battle_missile_warning`, `battle_shields`, `battle_grid` | true/false each | only the warning true | the switches of the options panel in a tactical battle, as the last battle left them ([`../re/tactical-combat-screen.md`](../re/tactical-combat-screen.md)); in both modes; in the Remake also on the pages Gameplay and Interface, there dimmed while a turn runs; also written into saves | `GameOptions::battle` <-> `TurnState::tactical_settings` (`app::end_turn`) |
 | `keys_screens`, `keys_idle`, `quick_save`, `save_in_battle`, `wheel_lists` | true/false each | true | keys for every main screen and the F1 list, next idle colony / fleet, quick save and load, saving in a battle (#439, [`battle-save.md`](battle-save.md)), the wheel over lists (#234, [`comfort-features.md`](comfort-features.md)); forced off in Classic | `Session::comforts`, `app::Comforts` |
+| `wheel_settings` | true/false | false | Remake only (#2982): on the pages of F10 the wheel changes the volume or choice it is over, below "The wheel over a value"; forced off in Classic | `ui::SettingsScreen::wheel_changes` |
 | `turn_warning`, `tooltips` | true/false each | true (#433) | question before a turn with forgotten orders, tooltips (#234); forced off in Classic | `app::ask_before_turn`, `ui::ComfortLayer` |
 | `edge_scroll` | true/false | false | the zoomed galaxy map scrolls while the pointer touches the window's edge, #437, [`comfort-features.md`](comfort-features.md); forced off in Classic | `app::EdgeScroll`, `GalaxyMapScreen::scroll_edge` |
 | `seamless_zoom` | true/false | false | the galaxy map zooms without steps, glides to the pointer and comes nearly three times as close; everything on it grows, #600, #905, [`widescreen.md`](widescreen.md) "Seamless zoom"; forced off in Classic | `GalaxyMapScreen::set_seamless`, `ui::MapGlide` |

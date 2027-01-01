@@ -170,6 +170,10 @@ private:
     [[nodiscard]] std::optional<std::size_t> visible_line(render::Point at) const noexcept;
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
     void set_volume(std::size_t row, std::int32_t pointer_x);
+    // The wheel over the value of a row changes that one (#2982); false = it has scrolled the page.
+    bool wheel_changes(const InputEvent& event);
+    // The row whose value lies under `at` and can be changed now: a volume or a choice, never an action or a switch.
+    [[nodiscard]] std::optional<std::size_t> value_at(render::Point at) const;
     void move_focus(int direction);
     void focus_in_sight();
     void refresh_rows();
@@ -202,6 +206,15 @@ private:
     ButtonRow buttons_;
     std::optional<std::size_t> focus_{};
     std::optional<std::size_t> volume_drag_{};  // the volume row that follows the pointer
+    // What the wheel does where the pointer lies: it goes on with that until the pointer moves, though another row may
+    // have come there or the text of the value is shorter now.
+    struct WheelRun {
+        render::Point at{};
+        std::optional<std::size_t> row{};  // none = it scrolls
+    };
+    std::optional<WheelRun> wheel_run_{};
+    bool wheel_waits_ = false;                // the window gets another size: no second change before that is drawn
+    std::vector<std::int32_t> value_left_{};  // of each visible line, as drawn last: where its value begins
     // After resized(): where the pointer has lain since then. The program tells that place once more, which is no move
     // of the player's: the row chosen with the keys stays.
     std::optional<render::Point> resting_{};

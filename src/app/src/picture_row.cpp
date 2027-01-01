@@ -47,6 +47,7 @@ PictureRow::PictureRow(std::function<render::Size()> area) : area_(std::move(are
          "anderen Bildschirme füllen immer das Fenster."},
         [](const ComfortSettings& v) { return number_of(v.picture_size); },
         [](ComfortSettings& v, int number) { v.picture_size = std::clamp(step_of(number), 0, kPictureSizeMax); }};
+    row_.falls = true;
     refresh({});
 }
 
