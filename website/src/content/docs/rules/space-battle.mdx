@@ -21,8 +21,9 @@ Battles happen at the end of a turn, at stars where an empire has a warship and 
 - Two computer empires always fight computed battles.
 - The Remake can tell you your chances before you attack: [battle forecast](/open-moo2/play/comforts/#battle-forecast).
 
-**The loser** withdraws to the nearest star where it has a colony, but stays if it has one at the star of the
-battle that was not attacked. In the original a colony destroyed in the battle counts, too; the Remake repairs that. If the loser has only transports or other unarmed ships there, all of them are lost.
+**The loser** withdraws to the nearest star where it has a colony, but stays if it has a colony or an outpost at the star of
+the battle that was not attacked. In the original a colony destroyed in the battle counts, too; the Remake repairs that. If the loser has only transports or other unarmed ships there, all of them are lost. While hyperspace is disturbed, every
+ship that has to withdraw is lost, except with a race with fast ships.
 
 With **tactical combat on** (an option of the new game) you fight by hand. With it off, the battle is computed at once.
 
@@ -95,20 +96,29 @@ A ship whose drive gives no speed any more loses another 20 points of defence.
 2. The rest eats the points of the side that was hit. A ship has **four sides**, each with its own points.
 3. Then comes the armour, then the hull and the parts inside: drive, computer, weapons, systems.
 
-Points of each side = hull size x shield level x 5; the largest hull counts as 7. They come back by 30 % a round.
+Points of each side = hull size x shield level x 5; the largest hull counts as 7. After every round as many points come back
+as 30 % of one full side, shared among all damaged sides. One technology brings back as many as a whole side has.
 
 > **Example.** Size 3 with a shield of level 3: 45 points a side. A hit of 12 loses 3, so 9 go off the 45.
 
 **Tips**
 
 - Shoot at the same side again. Turn a side that is down away from the enemy.
+- A ship is lost when its structure or its whole drive is gone. A damaged drive makes it slower, until it stands still.
 - Many weak shots do little against a strong shield. Few heavy ones are better.
 - In a nebula shields do not work, except with one special system.
 
 ## Missiles and fighters
 
-- Missiles travel. They hit at the end of the turn of the side they fly at.
+- Missiles and torpedoes travel. They hit at the end of the turn of the side they fly at.
+- They need no aim: attack and distance do not count. They miss as often as the target evades: 70 points of evasion are 70 of
+  100. Crews, officers and devices give such points.
 - Jammers make them miss. Several jammers in one ship do not add up.
+- Torpedoes cannot be shot down. A ship that is lost takes its fighters with it. Better drives make missiles and fighters
+  faster, but not torpedoes.
+- On the design screen many missiles and torpedoes can be rebuilt, for example with several warheads, harder to evade or
+  tougher on the way. Warheads separate only at the target: shot down on the way, all are lost. Most rebuilds come only when
+  you have researched one or two projects further in the weapon's branch, so older missiles offer more of them.
 - Weapons with point defence and small rockets for defence shoot them down. Such a rocket hits with 64 % at close range, 3 to
   4 % less for each range step.
 - The missile warning stops your ship in front of a hit. Click the warning to fly on. In the Remake with the
@@ -118,15 +128,18 @@ Points of each side = hull size x shield level x 5; the largest hull counts as 7
 ## Boarding
 
 BOARD works on a ship **at most 3 cells from yours that cannot move**. With transporters it works up to 12 cells away, also on a
-moving target, but then the shield side towards you must be down, and a hard shield stops you. Monsters, planets and your
-own ships cannot be boarded. A red box says why a target is refused.
+moving target, but then the shield side towards you must be down, and a hard shield stops you. Some targets let only a third
+of the marines through. Monsters, planets and your own ships cannot be boarded. A red box says why a target is refused.
 
 At most half of your marines (rounded up) go, once for each ship and turn; after that a click on an enemy fires. A box
 then lists losses and result, or for a raid what was broken.
 
-- **Capture:** the troops fight. If yours win, the ship is yours. In the Remake it waits where you won it. In the original a ship that was built in
+- **Capture:** the troops fight. If yours win, the ship is yours, provided you also win the battle. A special system of the
+  target may blow it up instead (in half of the cases), another helps its defenders. In the Remake it waits where you won it. In the original a ship that was built in
   the same turn leaves by itself when you have set a destination for new ships at that star.
 - **Raid:** they damage parts of the ship. It can be destroyed by that.
+
+A battle by hand ends after 50 rounds at the latest: then the attacker has to withdraw.
 
 ## Retreat
 
@@ -147,6 +160,9 @@ With tactical combat off:
   four.
 - The beams of a planet's defences fire from the first round.
 - After 50 rounds the battle is over. If a defender is left, the attacker has to withdraw.
+- The design of a ship hardly counts. Each one fights with the best weapons, shield, computer and armour its empire knows,
+  and its size decides how many shots it has and how much it takes. There are no shield sides, no boarding and no retreat.
+- Nobody gains experience.
 - A ship picks one target each round. Many small ships therefore keep big ones busy.
 
 ## Ship initiative
