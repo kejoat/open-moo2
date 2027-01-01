@@ -1711,7 +1711,8 @@ void EncyclopediaScreen::draw(Surface& surface) {
     }
     draw_scroll_bar(surface, art.scroll, page_scroll_);
 
-    constexpr std::array<Bilingual, 3> kButtons{{{"Back", "Zurück"}, {"Tech tree", "Baum"}, {"Close", "Schließen"}}};
+    constexpr std::array<Bilingual, 3> kButtons{
+        {{"Back", "Zurück"}, {"Tech tree", "Tech-Baum"}, {"Close", "Schließen"}}};
     for (std::size_t b = 0; b < kButtons.size(); ++b) {
         if (b == 1 && !tree_) {
             continue;
