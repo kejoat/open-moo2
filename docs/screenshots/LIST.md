@@ -38,9 +38,6 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/leaders.webp | leaders screen | rules/leaders |
 | decisions/q155-1.webp | Three technologies: Row 1: the still picture fits. Rows 2 and 3: with A the thing jumps to another side, for question Q155 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
 | decisions/q165-1.webp | The signs over a ship in battle: Before, now at 100 percent, now at 50 percent, for question Q165 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-31 |
-| decisions/q169-1.webp | The turn, every third picture: A: a whole turn, for question Q169 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
-| decisions/q169-2.webp | The turn, every third picture: B: a wide swing, for question Q169 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
-| decisions/q169-3.webp | How soft it is: Left one of the 9 softer pictures, right a clear one, for question Q169 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
 | decisions/q170-1.webp | The list, twice as large: Before, for question Q170 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
 | decisions/q170-2.webp | The list, twice as large: A: clear steps, for question Q170 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
 | decisions/q170-3.webp | The list, twice as large: B: large steps, for question Q170 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
