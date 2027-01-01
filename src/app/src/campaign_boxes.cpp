@@ -714,7 +714,7 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
         }
         if (const auto n = std::ranges::count(came, true, &sim::FleetShip::refitting)) {
             got += std::format("\n  {}", say(std::format("({} as before the unfinished refit)", n),
-                                             std::format("({} wie vor dem unfertigen Umbau)", n)));
+                                             std::format("({} wie vor dem Umbau, der nicht fertig wurde)", n)));
         }
     }
     if (!reserve.empty()) {
@@ -780,7 +780,7 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
     }
     if (!stays.empty()) {
         parts.push_back(say("Staying behind, as no later map takes them:",
-                            "Zurück bleiben, weil keine spätere Karte sie mitnimmt:") +
+                            "Zurück bleibt, was keine spätere Karte mitnimmt:") +
                         "\n" + stays);
     }
     // Of these a run of 0.167.0 has only the name (#2860): no later map can bring them back.

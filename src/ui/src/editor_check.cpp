@@ -198,7 +198,7 @@ void CheckScreen::key_spots(std::vector<Spot>& out, const Places& at) const {
     const std::vector<Point>& points = work().points();
     const std::array<LargeKey, kConsoleKeys> keys{{{kBack, {"Back", "Zurück"}, true},
                                                    {kUndo, {"Undo", "Rückgängig"}, !work().undo_name().empty()},
-                                                   {kRedo, {"Redo", "Erneut"}, !work().redo_name().empty()},
+                                                   {kRedo, {"Redo", "Wiederholen"}, !work().redo_name().empty()},
                                                    {kBefore, {"Up", "Hinauf"}, chosen() > 0},
                                                    {kNextPoint, {"Down", "Hinab"}, chosen() + 1 < points.size()},
                                                    {kHelp, {"Help", "Hilfe"}, true}}};
