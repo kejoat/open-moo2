@@ -5,13 +5,11 @@
 // made calm (#2811). Everything stays in the colours of the picture's own palette part.
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <vector>
 
 #include "openmoo2/formats/picture.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/native_look.hpp"
-#include "openmoo2/ui/turning_picture.hpp"
 
 namespace openmoo2::ui {
 
@@ -50,8 +48,5 @@ private:
     formats::PalettePart colours_;
     std::vector<std::int16_t> known_;  // the nearest colour, by 5 bits of each part
 };
-
-// A turning picture with all its frames in another size.
-[[nodiscard]] std::shared_ptr<const TurningPicture> resized(const TurningPicture& turning, render::Size to);
 
 }  // namespace openmoo2::ui

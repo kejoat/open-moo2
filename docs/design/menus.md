@@ -347,7 +347,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 37 | weapons with numbers | `battle_numbers` | F |
 |  | 38 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, arrows for the order, and a small picture of the panel as it is now (#1099) | (opens a window) | new (#1015) |
 
-46 rows, 7 headings: these 38, `natural_names`, `encyclopedia_still` (#2471), `encyclopedia_stop_still` (a trial, #2499) and `tech_tree_round` (#2412) after the encyclopedia, and `map_tax_rate`, `map_buttons`, `research_chance` and `summary_settlers` ("Where a new setting goes").
+45 rows, 7 headings: these 38, `natural_names`, `encyclopedia_still` (#2471) and `tech_tree_round` (#2412) after the encyclopedia, and `map_tax_rate`, `map_buttons`, `research_chance` and `summary_settlers` ("Where a new setting goes").
 
 ### Accessibility
 

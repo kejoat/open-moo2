@@ -44,7 +44,6 @@ struct ComfortFeatures {
     bool tutorial_light = false;   // a guide marks its places with light instead of brackets (#2501)
     bool encyclopedia = true;      // H opens the encyclopedia and the technology tree (#305)
     bool book_still = false;       // the pictures of the encyclopedia stand still (#2471)
-    bool book_stop_still = false;  // TRIAL (#2499, Q155): stop shows the still picture, not the held one
     bool tree_round = false;       // the tree goes round its ends and turns by one branch instead of a page (#2412)
     BookHide book_hide = BookHide::future;  // technologies the encyclopedia leaves out (#2418)
     // They show something the player did not ask for, but help everybody: on by default (#433).
@@ -109,7 +108,6 @@ struct ComfortFeatures {
                 .tutorial_light = false,
                 .encyclopedia = false,
                 .book_still = false,
-                .book_stop_still = false,
                 .tree_round = false,
                 .book_hide = BookHide::nothing,
                 .turn_warning = false,
@@ -208,14 +206,6 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "Die Bilder der Technologien stehen still und drehen sich nicht. Das tun sie auch, solange die Animationen aus "
      "oder "
      "die Bilder ruhig sind."},
-    {"encyclopedia_stop_still", &ComfortFeatures::book_stop_still, "Encyclopedia: stop shows still picture",
-     "Enzyklopädie: Halt zeigt Standbild",
-     "A trial. On: stop changes to the clear still picture, in the same size and place. Off: the turning picture is "
-     "held "
-     "where it is.",
-     "Ein Versuch. An: Beim Anhalten kommt das klare Standbild, gleich groß an derselben Stelle. Aus: Das sich "
-     "drehende "
-     "Bild bleibt stehen, wo es ist."},
     {"tech_tree_round", &ComfortFeatures::tree_round, "Technology tree goes round", "Forschungsbaum läuft rundum",
      "The arrow keys go from the last branch on to the first, and < and > move by one branch. Off: the arrows stop at "
      "the ends, < and > turn a whole page.",
