@@ -409,13 +409,13 @@ TEST_CASE("network join: who may join, and a game in another home (#2595, needs 
         host.session.new_net_game = [&host, &now, line] {
             auto game = std::make_shared<app::HostedGame>(host.session, line, [&now] { return now; }, counted);
             game->find_addresses(
-                {.addresses =
+                {.cards =
                      [](net::Reach most) {
-                         return net::own_addresses({{.address = 0xC0A8B214, .gateway = true},
-                                                    {.address = 0xC0A8BD01},
-                                                    {.address = 0xAC1FFFFE},
-                                                    {.address = 0x647FFFFE}},
-                                                   most);
+                         return net::own_cards({{.address = 0xC0A8B214, .gateway = true},
+                                                {.address = 0xC0A8BD01},
+                                                {.address = 0xAC1FFFFE},
+                                                {.address = 0x647FFFFE}},
+                                               most);
                      },
                  .open_at = [](std::uint32_t address, net::Reach /*most*/) -> Expected<std::string, std::string> {
                      return net::text_of_ipv4(address) + ":47624";

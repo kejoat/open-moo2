@@ -164,13 +164,12 @@ ui::Transition ask_others(Session& session) {
 
 // CHANGE beside the address: another address of this computer, and the switch for other homes.
 ui::Transition ask_who_may_join(Session& session) {
-    constexpr std::size_t kMostAddresses = 3;  // beside the one in use
     HostedGame* const game = hosted(session);
     const HostedGame::Where where = game->where();
     std::vector<std::uint32_t> addresses;
     std::vector<std::string> answers;
     for (const std::uint32_t address : where.addresses) {
-        if (address != where.chosen && addresses.size() < kMostAddresses) {
+        if (address != where.chosen || where.lost || where.failed) {  // the box has pages for more
             addresses.push_back(address);
             answers.push_back(words(session, "Use the address ", "Nimm die Adresse ") + net::text_of_ipv4(address));
         }
@@ -180,9 +179,13 @@ ui::Transition ask_who_may_join(Session& session) {
     return ask(
         session, words(session, "Who may join", "Wer beitreten darf"),
         where.others
-            ? words(session, "Whoever has a code can join, also from other homes. In your next game this is off.",
-                    "Wer einen Code hat, kann beitreten, auch aus anderen Haushalten. Beim nächsten Spiel ist "
-                    "das wieder aus.")
+            ? words(
+                  session,
+                  "Whoever has a code can join, also from other homes, in this game only. If you switch it off, "
+                  "whoever "
+                  "has a seat stays until the line ends.",
+                  "Wer einen Code hat, kann beitreten, auch aus anderen Haushalten, nur in diesem Spiel. Schaltest du "
+                  "es aus, bleibt, wer schon einen Platz hat, bis die Verbindung endet.")
             : words(session, "Whoever has a code can join, but only in your home network.",
                     "Wer einen Code hat, kann beitreten, aber nur in deinem Heimnetz."),
         answers, [&session, addresses, others = where.others](std::size_t option) {
@@ -698,6 +701,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_net_room(Session& sessio
         }
     }
     leave_computer(session);
+    session.net_game.reset();  // one of before gives the port back first
     auto game = session.new_net_game();
     const auto place = game->open(elsewhere, true);
     if (!place) {
@@ -722,6 +726,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> gather_in_room(const Options&
     if (const auto verdict = next->choose(0, first); verdict != GameToBe::Verdict::taken) {
         return Unexpected<std::string>{verdict_text(verdict, session.language)};
     }
+    session.net_game.reset();  // one of before gives the port back first
     auto game = session.new_net_game();
     if (const auto place = game->open_for(std::move(next)); !place) {
         OPENMOO2_LOG_ERROR("app", "no room for a new network game: {}", place.error());

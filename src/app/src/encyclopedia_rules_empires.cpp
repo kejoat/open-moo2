@@ -554,8 +554,11 @@ void network(RuleWriter& w) {
             "Nur dein Heimnetz kann beitreten. ÄNDERN im Raum lässt auch Leute aus anderen Haushalten herein; beim "
             "nächsten Spiel ist das wieder aus, und dein Router muss den UDP-Port %1 weiterleiten.",
             {num(kUsualPort)})
-        .say("Windows may ask whether the game may use the network: private networks are enough.",
-             "Windows fragt vielleicht, ob das Spiel das Netzwerk benutzen darf: Private Netzwerke genügen.")
+        .say(
+            "Windows may ask whether the game may use the network: private networks are enough if it knows your home "
+            "network as one.",
+            "Windows fragt vielleicht, ob das Spiel das Netzwerk benutzen darf: Private Netzwerke genügen, wenn dein "
+            "Heimnetz dort als privat gilt.")
         .part()
         .say(
             "You play one after the other, and your map opens when it is your turn. If the line breaks, your seat "

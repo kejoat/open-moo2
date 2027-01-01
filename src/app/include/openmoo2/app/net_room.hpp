@@ -75,7 +75,10 @@ struct NetRoom {
     bool can_change = false;  // who may join can be chosen
     bool others = false;      // people of other homes may join as well
     bool alone = false;       // this computer is in no network, so nobody else finds it
+    bool lost = false;        // its address is gone, and the person here has to choose another one
+    bool failed = false;      // the game cannot be opened at its address now; it is tried again
     bool moved = false;       // it has got another address since the game was opened
+    bool shut = false;        // another game was loaded, and with it people of other homes may not join any more
     friend bool operator==(const NetRoom&, const NetRoom&) = default;
 };
 

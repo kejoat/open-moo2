@@ -15,6 +15,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -207,6 +208,18 @@ TEST_CASE("network room window: where the game is open and for whom (#2595)", "[
     room.moved = true;
     CHECK(view(Language::english).battles.find("new address") != std::string::npos);
     CHECK(view(Language::german).battles.find("neue Adresse") != std::string::npos);
+    for (bool* const nobody : {&room.failed, &room.lost}) {
+        *nobody = true;
+        CHECK(view(Language::english).place.ends_with("none now"));
+        CHECK(view(Language::german).place.ends_with("gerade keine"));
+        CHECK(view(Language::english).battles.starts_with("Nobody can join now"));
+        CHECK(view(Language::german).battles.starts_with("Gerade kann niemand beitreten"));
+    }
+    CHECK(view(Language::english).battles.find("with CHANGE") != std::string::npos);
+    room.lost = room.failed = room.moved = false;
+    room.shut = true;
+    CHECK(view(Language::english).battles.starts_with("Another game"));
+    CHECK(view(Language::german).battles.starts_with("Ein anderes Spiel"));
     room.alone = true;
     CHECK(view(Language::english).battles.find("in no network") != std::string::npos);
     CHECK(view(Language::german).battles.find("in keinem Netz") != std::string::npos);
@@ -512,9 +525,15 @@ TEST_CASE("network room window: the metal box with the player's data (#2766, nee
             CHECK(ui::net_room_lines(*(*art)->base.fonts, app::net_room_view(told, kPlace, kNow, language).battles)
                       .size() == 1);
             CHECK(ui::net_room_lines(*(*art)->base.fonts, view.battles).size() == 1);
-            for (const bool alone : {false, true}) {
-                told.moved = true;
+            for (const auto& [alone, lost, failed, moved] :
+                 {std::tuple{false, false, false, false}, std::tuple{false, false, false, true},
+                  std::tuple{false, false, true, true}, std::tuple{false, true, true, true},
+                  std::tuple{true, true, true, true}}) {
+                told.shut = true;
                 told.alone = alone;
+                told.lost = lost;
+                told.failed = failed;
+                told.moved = moved;
                 CHECK(ui::net_room_lines(*(*art)->base.fonts, app::net_room_view(told, kPlace, kNow, language).battles)
                           .size() == 1);
             }

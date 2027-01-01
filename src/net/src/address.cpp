@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <format>
 #include <tuple>
+#include <utility>
 
 namespace openmoo2::net {
 namespace {
@@ -62,7 +63,7 @@ bool may_listen_on(std::uint32_t ipv4, Reach most) noexcept {
     return within(reach_of(ipv4), Reach::home) || (most == Reach::others && in_range(ipv4, 0x64400000U, 10));
 }
 
-std::vector<std::uint32_t> own_addresses(std::vector<Card> cards, Reach most) {
+std::vector<Card> own_cards(std::vector<Card> cards, Reach most) {
     std::erase_if(cards, [most](const Card& card) {
         return reach_of(card.address) == Reach::here || !may_listen_on(card.address, most);
     });
@@ -73,13 +74,26 @@ std::vector<std::uint32_t> own_addresses(std::vector<Card> cards, Reach most) {
                           !in_range(card.address, 0xC0A80000U, 16), card.address};
     };
     std::ranges::sort(cards, {}, order);
-    std::vector<std::uint32_t> out;
+    std::vector<Card> out;
     for (const Card& card : cards) {
-        if (std::ranges::find(out, card.address) == out.end()) {
-            out.push_back(card.address);
+        if (std::ranges::find(out, card.address, &Card::address) == out.end()) {
+            out.push_back(card);
         }
     }
     return out;
+}
+
+std::vector<std::uint32_t> own_addresses(std::vector<Card> cards, Reach most) {
+    std::vector<std::uint32_t> out;
+    for (const Card& card : own_cards(std::move(cards), most)) {
+        out.push_back(card.address);
+    }
+    return out;
+}
+
+bool same_network(const Card& a, const Card& b) noexcept {
+    return a.bits == b.bits && a.bits > 0 && a.bits <= 32 &&
+           in_range(a.address, b.address, static_cast<unsigned>(a.bits));
 }
 
 std::string text_of_ipv4(std::uint32_t address) {

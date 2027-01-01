@@ -74,7 +74,7 @@ std::shared_ptr<HostedGame> game_at(Session& session, std::uint16_t port, bool a
     auto game = std::make_shared<HostedGame>(session, line);
     if (at_home) {
         game->find_addresses(
-            {.addresses = [](net::Reach most) { return net::own_addresses(net::cards_of_this_computer(), most); },
+            {.cards = [](net::Reach most) { return net::own_cards(net::cards_of_this_computer(), most); },
              .open_at = [line](std::uint32_t address, net::Reach most) { return line->open_at(address, most); }});
     }
     game->know_lines({.address = net::address_of, .grow = net::take_large});

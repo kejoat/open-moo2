@@ -99,6 +99,21 @@ TEST_CASE("address: the address for the others is the one of the home network (#
     CHECK(own_addresses({{.address = 0xC0A83801}, {.address = 0x0A000005, .gateway = true}}).front() == 0x0A000005);
 }
 
+TEST_CASE("address: two addresses are of one network when its part of them is the same (#2595)", "[net][address]") {
+    const auto card = [](std::uint32_t address, int bits) { return Card{.address = address, .bits = bits}; };
+    CHECK(same_network(card(0xC0A80114, 24), card(0xC0A80120, 24)));
+    CHECK_FALSE(same_network(card(0xC0A80114, 24), card(0xC0A80214, 24)));
+    CHECK(same_network(card(0xC0A80114, 16), card(0xC0A80214, 16)));
+    CHECK_FALSE(same_network(card(0x0A000005, 24), card(0x0A000006, 8)));  // a large network that holds the small one
+    CHECK_FALSE(same_network(card(0x0A000005, 32), card(0x0A000006, 32)));
+    CHECK(same_network(card(0x0A000005, 32), card(0x0A000005, 32)));
+    CHECK_FALSE(same_network(card(0xC0A80114, 0), card(0xC0A80114, 0)));  // not known
+    for (const Card& own : cards_of_this_computer()) {
+        CHECK(own.bits > 0);
+        CHECK(own.bits <= 32);
+    }
+}
+
 TEST_CASE("address: a game is never open on all cards, nor at an address of the internet (#2595)", "[net][address]") {
     for (const Reach most : {Reach::here, Reach::home, Reach::others}) {
         CAPTURE(static_cast<int>(most));

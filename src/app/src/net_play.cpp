@@ -414,6 +414,11 @@ void NetHost::pump(Millis now) {
     }
 }
 
+bool NetHost::all_said() const {
+    return std::ranges::all_of(
+        lines_, [](const auto& line) { return line->channel->ended() != Ended::no || line->channel->all_arrived(); });
+}
+
 void NetHost::look_anew(bool only_here) {
     if (!running_) {
         tell_stand(now_, only_here);
