@@ -375,6 +375,16 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (once_more.hired != more.hired || once_more.opening != more.opening) {
         __builtin_trap();
     }
+    // And for the ships that came along.
+    const std::vector<int> came = campaign::parse_came(lines, here);
+    std::vector<std::uint32_t> ships;
+    for (const int slot : came) {
+        ships.resize(static_cast<std::size_t>(slot) + 1);
+        ships.back() = sim::kShipBroughtBit;
+    }
+    if (campaign::parse_came(campaign::came_lines(here, ships), here) != came) {
+        __builtin_trap();
+    }
     if (const auto marks = campaign::parse_marks(lines, 3)) {
         const auto again = campaign::parse_marks(campaign::mark_lines(*marks), 3);
         if (!again || !(*again == *marks)) {

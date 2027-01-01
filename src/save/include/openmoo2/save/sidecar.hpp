@@ -153,6 +153,7 @@ struct Sidecar {
     std::vector<std::string> campaign_briefing{};
     // Who was hired on the map, and the messages of its start (#2702, #2703); section `camx`, as above.
     std::vector<std::string> campaign_more{};
+    std::vector<std::string> campaign_came{};  // the ships that came along to it (#2885); section `came`, as above
     std::vector<std::string> campaign_pick{};  // leaders marked for this map (#2524)
     std::vector<std::uint8_t> campaign_files{};
     // The scripts of mods this game was begun with (#2801, mods/script.hpp): what each needs, and how it stands;

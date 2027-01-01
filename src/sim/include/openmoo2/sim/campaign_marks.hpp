@@ -16,6 +16,10 @@ namespace openmoo2::sim {
 struct TurnState;
 
 inline constexpr std::uint32_t kShipHeldBit = 0x8000'0000U;
+// The ship came along from an earlier map: it keeps a better drive than its empire has, with and without a group
+// (#2885).
+inline constexpr std::uint32_t kShipBroughtBit = 0x4000'0000U;
+inline constexpr std::uint32_t kShipBits = kShipHeldBit | kShipBroughtBit;  // what is not the group in the mark
 inline constexpr int kLockRow = 16;  // marks of the player table: empire x 16 + other empire
 
 // The mark of a ship of group `group` (0 and up).
@@ -24,7 +28,10 @@ inline constexpr int kLockRow = 16;  // marks of the player table: empire x 16 +
 }
 // The group of the ship, -1 = none.
 [[nodiscard]] inline int ship_group(const RecordTable& ships, int slot) noexcept {
-    return static_cast<int>(ships.mark(slot) & ~kShipHeldBit) - 1;
+    return static_cast<int>(ships.mark(slot) & ~kShipBits) - 1;
+}
+[[nodiscard]] inline bool ship_brought(const RecordTable& ships, int slot) noexcept {
+    return (ships.mark(slot) & kShipBroughtBit) != 0;
 }
 // A held ship stays where it is: no order of a computer player moves it, it never flees from a battle, and no rule but
 // a lost battle, the event that destroys a ship and the end of its empire takes it away.

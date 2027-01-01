@@ -592,6 +592,12 @@ private:
             }
             return campaign_lines(s, "the choice of leaders", out_.campaign_pick);
         }
+        if (tag == "came") {
+            if (auto e = once(s, seen_came_)) {
+                return e;
+            }
+            return campaign_lines(s, "the ships that came along to the campaign's map", out_.campaign_came);
+        }
         if (tag == "camx") {
             if (auto e = once(s, seen_camx_)) {
                 return e;
@@ -1357,8 +1363,8 @@ private:
          seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
          seen_nums_ = false, seen_rule_ = false, seen_wind_ = false, seen_gone_ = false, seen_emps_ = false,
          seen_room_ = false, seen_size_ = false, seen_wide_ = false, seen_camp_ = false, seen_misn_ = false,
-         seen_cdef_ = false, seen_stat_ = false, seen_brif_ = false, seen_camx_ = false, seen_pick_ = false,
-         seen_seat_ = false, seen_mdef_ = false, seen_mscr_ = false;
+         seen_cdef_ = false, seen_stat_ = false, seen_brif_ = false, seen_camx_ = false, seen_came_ = false,
+         seen_pick_ = false, seen_seat_ = false, seen_mdef_ = false, seen_mscr_ = false;
 };
 
 // ---- writing ----
@@ -1645,7 +1651,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         e = e ? e : make_error(RemakeErrorCode::bad_value, name, 0, fault);
     }
     for (const auto* lines : {&save.campaign_run, &save.campaign_map, &save.campaign_briefing, &save.campaign_more,
-                              &save.campaign_pick, &save.mod_scripts}) {
+                              &save.campaign_came, &save.campaign_pick, &save.mod_scripts}) {
         for (const std::string& line : *lines) {
             e = e ? e : check(is_wait_line(line), name, "a line of the campaign is not printable ASCII");
         }
@@ -1884,6 +1890,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
           Lines{"gone", "orders of this turn", save.before_orders},
           Lines{"brif", "the briefing of a campaign's map", save.campaign_briefing},
           Lines{"camx", "what else belongs to a campaign's map", save.campaign_more},
+          Lines{"came", "the ships that came along to a campaign's map", save.campaign_came},
           Lines{"pick", "the choice of leaders", save.campaign_pick}}) {
         std::string text;
         for (const std::string& line : s.lines) {
@@ -1910,7 +1917,8 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         const std::string tag = tag_text(s.tag);
         if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl" || tag == "mlog" ||
             tag == "bwai" || tag == "note" || tag == "xplr" || tag == "nums" || tag == "wind" || tag == "gone" ||
-            tag == "brif" || tag == "camx" || tag == "pick" || tag == "rply" || tag == "stat" || tag == "seat") {
+            tag == "brif" || tag == "camx" || tag == "came" || tag == "pick" || tag == "rply" || tag == "stat" ||
+            tag == "seat") {
             return Unexpected{make_error(RemakeErrorCode::bad_value, name, 0,
                                          std::format("kept section \"{}\" is not an ancillary section", tag))};
         }
@@ -2032,6 +2040,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.campaign_map = settings->campaign_map;
         out.campaign_briefing = settings->campaign_briefing;
         out.campaign_more = settings->campaign_more;
+        out.campaign_came = settings->campaign_came;
         out.campaign_pick = settings->campaign_pick;
         out.campaign_files = settings->campaign_files;
         out.mod_files = settings->mod_files;
@@ -2327,6 +2336,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.campaign_map = save.campaign_map;
     sc.campaign_briefing = save.campaign_briefing;
     sc.campaign_more = save.campaign_more;
+    sc.campaign_came = save.campaign_came;
     sc.campaign_pick = save.campaign_pick;
     sc.campaign_files = save.campaign_files;
     sc.mod_files = save.mod_files;

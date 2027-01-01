@@ -152,7 +152,8 @@ struct MapMarks {
 [[nodiscard]] std::vector<std::string> pick_lines(const Run& run, const Bag& along);
 
 // What came later (#2702, #2703), in a section of its own (`camx`), which a program that does not know it keeps and
-// passes over: who was hired on this map, and the messages of its start in their order while its first turn stands.
+// passes over: who was hired on this map, and the messages of its start in their order while
+// its first turn stands.
 struct MapMore {
     std::array<std::uint32_t, sim::kLeaderWords> hired{};
     std::optional<std::vector<sim::MissionNews>> opening{};  // none = the save does not say; empty = there were none
@@ -161,6 +162,10 @@ struct MapMore {
                                                   const std::vector<sim::MissionNews>* opening);
 // The first line names the map, as above. A line that is none of these takes all of them out.
 [[nodiscard]] MapMore parse_more(std::span<const std::string> lines, const Run& run);
+// The places of the ships that came along (#2885), ascending; `ships` = their marks. In a section of its own again
+// (`came`): a program that knows `camx` and not this keeps both.
+[[nodiscard]] std::vector<std::string> came_lines(const Run& run, const std::vector<std::uint32_t>& ships);
+[[nodiscard]] std::vector<int> parse_came(std::span<const std::string> lines, const Run& run);
 // The date with which the map begins to be shown (Map::date), for the list of the saved games, which does not read the
 // campaign's files; only where it is not the usual one, and passed over by parse_mission.
 [[nodiscard]] std::string date_line(int date);

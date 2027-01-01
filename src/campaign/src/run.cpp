@@ -490,8 +490,9 @@ std::vector<std::string> mission_lines(const sim::MissionState& state) {
 std::vector<std::string> mark_lines(const MapMarks& marks) {
     std::vector<std::string> out;
     for (std::size_t slot = 0; slot < marks.ships.size(); ++slot) {
-        if (const std::uint32_t mark = marks.ships[slot]; mark != 0) {
-            out.push_back(std::format("ship {} {} {}", slot, (mark & ~sim::kShipHeldBit) - 1,
+        // Which ships came along is in came_lines: a program from before #2885 would call the line damaged.
+        if (const std::uint32_t mark = marks.ships[slot]; (mark & ~sim::kShipBits) != 0) {
+            out.push_back(std::format("ship {} {} {}", slot, (mark & ~sim::kShipBits) - 1,
                                       (mark & sim::kShipHeldBit) != 0 ? "held" : "free"));
         }
     }
@@ -724,6 +725,36 @@ MapMore parse_more(std::span<const std::string> lines, const Run& run) {
         } else {
             return {};  // nothing of it can be trusted
         }
+    }
+    return out;
+}
+
+std::vector<std::string> came_lines(const Run& run, const std::vector<std::uint32_t>& ships) {
+    std::vector<std::string> out;
+    for (std::size_t slot = 0; slot < ships.size(); ++slot) {
+        if ((ships[slot] & sim::kShipBroughtBit) != 0) {
+            out.push_back(std::format("ship {}", slot));
+        }
+    }
+    if (!out.empty()) {
+        out.insert(out.begin(), briefing_place(run));
+    }
+    return out;
+}
+
+std::vector<int> parse_came(std::span<const std::string> lines, const Run& run) {
+    std::vector<int> out;
+    if (lines.empty() || lines.size() > sim::kMostShipSlots + 1U || lines.front() != briefing_place(run)) {
+        return out;
+    }
+    for (const std::string& line : lines.subspan(1)) {
+        const auto w = key_of(line) == "ship" ? words_of(line, 2) : std::vector<std::string_view>{};
+        std::int64_t slot = 0;
+        if (w.empty() || !to_number(w[1], slot) || slot < 0 || slot >= sim::kMostShipSlots ||
+            (!out.empty() && slot <= out.back())) {
+            return {};  // nothing of it can be trusted
+        }
+        out.push_back(static_cast<int>(slot));
     }
     return out;
 }
