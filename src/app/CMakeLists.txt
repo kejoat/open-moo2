@@ -91,6 +91,7 @@ openmoo2_add_module(app
         src/saved_seats.cpp
         src/seat_store.cpp
         src/new_game.cpp
+        src/new_game_draws.cpp
         src/planet_facts.cpp
         src/open_windows.cpp
         src/options.cpp

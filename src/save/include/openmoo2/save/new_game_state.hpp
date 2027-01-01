@@ -38,7 +38,9 @@ inline constexpr std::size_t kMonsterKinds = 6;  // the Orion guardian (owner 9)
 // caller).
 struct NewGameStateInput {
     sim::NewGameSettings settings{};
-    std::uint32_t seed = 0;  // the galaxy seed
+    std::uint32_t seed = 0;  // the galaxy seed; the first turn starts on it
+    // A number of its own for every draw of the set-up (sim::Rng::set_draws). `seed` is a number like any other then.
+    sim::DrawSource* draws = nullptr;
     sim::NewGameStart start{};
     sim::GeneratedGalaxy
         galaxy{};               // made with sim::new_game_galaxy_settings (an advanced start needs its leader offers)

@@ -140,7 +140,7 @@ private:
 // Builds the tables of a new game in the original's order of steps and random draws.
 class Builder {
 public:
-    Builder(const NewGameStateInput& in, std::string_view name) : in_(in), name_(name) {}
+    Builder(const NewGameStateInput& in, std::string_view name) : in_(in), name_(name) { rng_.set_draws(in.draws); }
 
     // The generator behind the last draw of the set-up.
     [[nodiscard]] std::uint32_t generator() const { return rng_.seed(); }

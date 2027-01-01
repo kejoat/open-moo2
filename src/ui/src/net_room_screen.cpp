@@ -23,7 +23,7 @@ constexpr std::size_t kBoxEntry = 11, kButtonEntry = 13, kFirstBanner = 46, kBan
 constexpr render::Size kBoxSize{408, 245};  // the original's, before it is made larger
 
 // A seat of a new game that nobody has can have three buttons beside its code.
-constexpr std::int32_t kSeatButtonWidth = 86, kNarrowButton = 78, kButtonGap = 4;
+constexpr std::int32_t kSeatButtonWidth = 86, kNarrowButton = 72, kButtonGap = 4;
 constexpr std::int32_t kBelowGap = 16, kBelowGapOfMany = 6;  // between the buttons of the game: up to three, and more
 constexpr std::int32_t kMostPitch = 36, kLeastPitch = 27;    // from one seat to the next
 constexpr std::int32_t kRoomyPitch = 30;                     // from here on a seat has the large letters
@@ -31,7 +31,8 @@ constexpr std::int32_t kRoomyPitch = 30;                     // from here on a s
 // Where the parts of the room stand, 640 x 480.
 constexpr std::int32_t kPlaceTop = 91;
 constexpr std::int32_t kSeatsTop = 111, kSeatsEnd = 330;
-constexpr std::int32_t kBannerLeft = 62, kNameLeft = 96, kStateLeft = 236, kRight = 584;
+constexpr std::int32_t kBannerLeft = 62, kNameLeft = 96, kStateLeft = 262, kNarrowStateLeft = 232, kRight = 584;
+static_assert(kRight - 3 * (kNarrowButton + kButtonGap) - kNarrowStateLeft == NetRoomScreen::kCodeRoom);
 constexpr std::int32_t kPlayersTop = 332, kBattlesTop = 346, kRefusedTop = 359, kButtonsTop = 410;
 
 // Of a button of the game; with more than three of them each is a little smaller.
@@ -330,11 +331,14 @@ void NetRoomScreen::draw_seat(NativePainter& painter, const NetRoomView::Seat& s
     const std::int32_t y = top + (pitch() - high - fonts.faces[second.font].height) / 2;
     const std::int32_t end =
         kRight - static_cast<std::int32_t>(seat.buttons.size()) * (seat_button_width() + kButtonGap);
-    constexpr std::int32_t kGap = 8;
-    write(surface, fonts, first, {kNameLeft, y}, seat.name, kStateLeft - kNameLeft - kGap);
-    write(surface, fonts, second, {kNameLeft, y + high}, seat.race_name, kStateLeft - kNameLeft - kGap);
-    write(surface, fonts, state, {kStateLeft, y}, render::utf8_to_font_text(seat.state), end - kStateLeft);
-    write(surface, fonts, second, {kStateLeft, y + high}, render::utf8_to_font_text(seat.more), end - kStateLeft);
+    // With three buttons in a row the codes need the place; the same in all rows.
+    const bool narrow = seat_button_width() == kNarrowButton;
+    const std::int32_t state_left = narrow ? kNarrowStateLeft : kStateLeft;
+    const std::int32_t name_room = state_left - kNameLeft - (narrow ? 5 : 8);
+    write(surface, fonts, first, {kNameLeft, y}, seat.name, name_room);
+    write(surface, fonts, second, {kNameLeft, y + high}, seat.race_name, name_room);
+    write(surface, fonts, state, {state_left, y}, render::utf8_to_font_text(seat.state), end - state_left);
+    write(surface, fonts, second, {state_left, y + high}, render::utf8_to_font_text(seat.more), end - state_left);
 }
 
 void NetRoomScreen::draw(Surface& surface) {

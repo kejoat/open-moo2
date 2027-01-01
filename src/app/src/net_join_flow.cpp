@@ -123,8 +123,8 @@ ui::Transition press_join(JoinPage& page, const std::string& typed, const std::s
     if (typed_code.find_first_not_of(" -") != std::string::npos) {
         const auto code = net::known_from_word(typed_code);
         if (!code) {
-            page.message = say(page.session, "This is no code. A code has eight letters, and never an I or an O.",
-                               "Das ist kein Code. Ein Code hat acht Buchstaben, nie ein I oder ein O.");
+            page.message = say(page.session, "This is no code. A code has eight letters.",
+                               "Das ist kein Code. Ein Code hat acht Buchstaben.");
             page.screen->ask_code();
             return ui::Transition::stay();
         }

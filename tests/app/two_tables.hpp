@@ -73,7 +73,8 @@ inline std::vector<std::string> recommended_rules() {
 
 // Two or three humans and computer players, five together, who know each other; everybody is at war with the fourth.
 inline save::SaveFile game_of(std::size_t humans) {
-    constexpr std::array<sim::HumanSetup, 3> kSeats{{{5, 0}, {2, 3}, {7, 5}}};
+    constexpr std::array<sim::HumanSetup, 4> kSeats{{{5, 0}, {2, 3}, {7, 5}, {4, 1}}};
+    REQUIRE(humans <= kSeats.size());
     sim::NewGameSettings settings;
     settings.players = 5;
     settings.galaxy_size = 0;

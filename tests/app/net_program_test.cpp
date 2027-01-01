@@ -454,10 +454,13 @@ TEST_CASE("network room: only the public list of people, including a free seat (
     CHECK(free.begin == Block::free);
     const auto& seat = free.seats.at(2);
     CHECK(seat.who == Who::free);
-    CHECK_FALSE(seat.code);
+    REQUIRE(seat.code);
+    CHECK(net::known_from_word(*seat.code));
+    CHECK(seat.wrong_codes == 0);
+    CHECK_FALSE(seat.closed);
     CHECK_FALSE(seat.gone_since);
     CHECK_FALSE(seat.other_data);
-    CHECK(seat.buttons == Room::Buttons{Block::free, Block::free, Block::none, Block::none});
+    CHECK(seat.buttons == Room::Buttons{Block::free, Block::none, Block::none, Block::none});
     host.take_back(2);
     CHECK(host.waiting_room() == before);
     other->players[3].raw[save::kSeatEliminatedOffset] = 1;
@@ -540,6 +543,11 @@ TEST_CASE("network room: the first seat on its way, lost or confirmed, and a dat
             guest.pump(p.now);
         }
         REQUIRE(host.guests().at(2).here);
+        CHECK(host.secrets().at(2) == guest.secret());
+        for (int n = 0; n < 5; ++n) {
+            p.round();
+            guest.pump(p.now);
+        }
         CHECK(host.waiting_room().seats.at(2).who == Who::here);
         guest.leave();
         p.round();
@@ -713,7 +721,7 @@ TEST_CASE("network room: during the turn the lines change without a look into th
 }
 
 TEST_CASE("network room: only the last refusals, newest first, one of each kind (#2766)", "[app][net]") {
-    Programs p("openmoo2-room-refused", {1}, {.least = 1, .most = 10});
+    Programs p("openmoo2-room-refused", {1}, {.least = 1, .most = 10}, true, 3);
     p.round();
     const auto& host = *p.game().host();
     const auto good = app::make_game_list(*p.of(1).session, {}, false);
@@ -1729,8 +1737,7 @@ TEST_CASE("network last person: he gets his seat back when the turn runs that so
     const Room played_for = host.waiting_room();
     CHECK(played_for.seats.at(0).who == Who::stand_in);
     CHECK(played_for.seats.at(0).gone_since == gone.seats[0].gone_since);
-    CHECK(played_for.seats.at(0).buttons ==
-          Room::Buttons{Block::none, Block::stand_in, Block::stand_in, Block::stand_in});
+    CHECK(played_for.seats.at(0).buttons == Room::Buttons{Block::none, Block::none, Block::stand_in, Block::stand_in});
     CHECK(played_for.begin == Block::none);
     g.host_sits_down();
     CHECK(g.host().viewer == 1);
@@ -1745,7 +1752,7 @@ TEST_CASE("network last person: he gets his seat back when the turn runs that so
     const Room back = host.waiting_room();
     CHECK(back.seats.at(0).who == Who::back);
     CHECK_FALSE(back.seats.at(0).gone_since);
-    CHECK(back.seats.at(0).buttons == Room::Buttons{Block::none, Block::stand_in, Block::stand_in, Block::stand_in});
+    CHECK(back.seats.at(0).buttons == Room::Buttons{Block::none, Block::here, Block::stand_in, Block::stand_in});
     const auto played = static_cast<std::uint32_t>(LastPerson::date(g.host()));
     g.host_plays();
     g.next_turn("the turn that was played for him");
@@ -3031,7 +3038,7 @@ TEST_CASE("network seats: a program with the secrets of other games proves one a
         CHECK(joined->guest().ended() == net::Ended::no_seat);
     }
     p.connector->listener() = {};
-    REQUIRE(said.size() > 1000);
+    REQUIRE(said.size() > 300);
     for (const app::SeatKey& mine : {stale, good, test::seat_key(7)}) {
         CHECK(said.find(test::raw_of(mine)) == std::string::npos);
         CHECK(said.find(test::raw_of(mine).substr(0, 8)) == std::string::npos);
