@@ -289,6 +289,10 @@ void votes(RuleWriter& w) {
             "Forschung vereinbart habt, wenn sie dich letztes Mal gewählt haben und wenn sie mit dem anderen "
             "Kandidaten Krieg führen. Die Eigenschaft {r463} hilft, {r462} schadet sehr.")
         .say("{200} helps, too.", "Auch {200} hilft.");
+    if (!c.no_orion) {
+        w.say("The colony on the planet of Orion helps whoever owns it.",
+              "Die Kolonie auf dem Planeten von Orion hilft dem, der sie besitzt.");
+    }
     if (w.on("fix.diplomacy.council_memory")) {
         w.say("Gifts and every request you grant them count for you.",
               "Geschenke und jede Bitte, die du ihnen erfüllst, zählen für dich.");
