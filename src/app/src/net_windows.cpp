@@ -15,6 +15,8 @@
 #include "battle_questions.hpp"
 #include "door_seat.hpp"
 #include "game_inputs.hpp"
+#include "net_join_flow.hpp"
+#include "net_room_window.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/game_list.hpp"
@@ -264,10 +266,10 @@ ui::OthersView others_view(const Session& session, const TurnWord* turn, const s
     return out;
 }
 
-namespace {
+namespace {}  // namespace
 
-// Why there is no connection, as a sentence for the guest.
-std::string why_gone(const Session& session, const NetGuest& guest) {
+// Before the other program has said its first word nobody has answered; afterwards it was the line that broke.
+std::string why_not_connected(const Session& session, const NetGuest& guest) {
     const bool german = session.language == Language::german;
     switch (guest.ended()) {
         case net::Ended::left:
@@ -283,26 +285,39 @@ std::string why_gone(const Session& session, const NetGuest& guest) {
         case net::Ended::replaced:
             return german ? "Dein Platz wird jetzt an einem anderen Computer gespielt."
                           : "Your seat is now played at another computer.";
+        case net::Ended::full:
+            return german ? "Dort wollen gerade zu viele auf einmal herein. Bitte versuche es gleich noch einmal."
+                          : "Too many are trying to join there at the moment. Please try again soon.";
         case net::Ended::other_version:
         case net::Ended::other_parts: {
-            constexpr std::size_t kMost = 3;  // so many fit into the box
+            int room = 3;  // so many fit into the box
             std::string out;
-            for (std::size_t n = 0; n < guest.differences().size() && n < kMost; ++n) {
-                out += (n == 0 ? "" : " ") + difference_text(guest.differences()[n], session.language);
+            for (const ListDifference& difference : guest.differences()) {
+                if (difference.what == ListDifference::What::program && !plain_program(difference.host)) {
+                    continue;  // the words of a program that is none of ours
+                }
+                if (difference.refuses() && room-- > 0) {
+                    out += (out.empty() ? "" : " ") + difference_text(difference, session.language);
+                }
             }
             return !out.empty() ? out
                    : german     ? "Ihr habt verschiedene Versionen des Spiels."
                                 : "You have different versions of the game.";
         }
         default:
-            return !guest.empire() ? (german ? "Unter dieser Adresse antwortet niemand. Ist das Spiel dort offen?"
-                                             : "Nobody answers at this address. Is the game open there?")
-                   : german        ? "Die Verbindung ist abgebrochen. Dein Platz bleibt dir."
-                                   : "The connection broke. Your seat stays yours.";
+            break;
     }
+    if (guest.seated()) {
+        return german ? "Die Verbindung ist abgebrochen. Dein Platz bleibt dir."
+                      : "The connection broke. Your seat stays yours.";
+    }
+    if (!guest.host()) {
+        return german ? "Unter dieser Adresse antwortet niemand. Ist das Spiel dort offen, und lässt die Firewall es "
+                        "durch?"
+                      : "Nobody answers at this address. Is the game open there, and does the firewall let it through?";
+    }
+    return german ? "Die Verbindung ist abgebrochen." : "The connection broke.";
 }
-
-}  // namespace
 
 namespace {
 
@@ -312,6 +327,7 @@ struct WayOn {
     std::string text{};  // UTF-8, in his language
     std::string_view stay_en{}, stay_de{};
     std::function<ui::Transition(JoinedGame&)> stays{};  // empty: there is only the main menu
+    bool other_address = false;                          // also the page to join, with the address that did not work
 };
 Expected<std::unique_ptr<ui::Screen>, std::string> way_on_box(Session& session, WayOn way) {
     if (!session.assets) {
@@ -329,13 +345,22 @@ Expected<std::unique_ptr<ui::Screen>, std::string> way_on_box(Session& session, 
     if (way.stays) {
         options.push_back({.text = words(way.stay_en, way.stay_de)});
     }
+    const bool other = way.other_address && session.join_net_game != nullptr;
+    if (other) {
+        options.push_back({.text = words("Another address", "Andere Adresse")});
+    }
     options.push_back({.text = words("Main menu", "Hauptmenü")});
-    const auto choose = [&session, stays = way.stays](std::size_t option) {
+    const auto choose = [&session, stays = way.stays, other](std::size_t option) {
         auto* joined = dynamic_cast<JoinedGame*>(session.net_game.get());
         if (joined == nullptr) {
             return ui::Transition::pop();
         }
-        return stays && option == 0 ? stays(*joined) : joined->leave();
+        if (stays && option == 0) {
+            return stays(*joined);
+        }
+        const std::string place = joined->place();
+        ui::Transition menu = joined->leave();
+        return other && option == (stays ? 1U : 0U) ? with_join_page(session, std::move(menu), place) : std::move(menu);
     };
     std::unique_ptr<ui::Screen> box = std::make_unique<ui::ChoiceBoxScreen>(
         *art, *fonts,
@@ -350,7 +375,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> way_on_box(Session& session, 
 }  // namespace
 
 Expected<std::unique_ptr<ui::Screen>, std::string> no_connection_box(Session& session, const NetGuest& guest) {
-    WayOn way{.title_en = "No connection", .title_de = "Keine Verbindung", .text = why_gone(session, guest)};
+    WayOn way{.title_en = "No connection",
+              .title_de = "Keine Verbindung",
+              .text = why_not_connected(session, guest),
+              .other_address = true};
     // His seat may only be missing in the game that is open there now: it waits for him.
     const bool waits = guest.ended() == net::Ended::no_seat || guest.ended() == net::Ended::other_game;
     if (!guest.final() || (waits && guest.empire())) {

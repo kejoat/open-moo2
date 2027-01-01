@@ -260,7 +260,8 @@ public:
         sim::PlayerId empire = 0;  // before the game is made the number of the seat
         std::string name{}, race{};
         std::uint8_t race_picture = 0, banner = 0;
-        bool chosen = true;  // false: the game is not made yet, and they have not chosen; only `empire` counts
+        bool own_race = false;  // `race` is a name somebody gave, not that of the picture's people
+        bool chosen = true;     // false: the game is not made yet, and they have not chosen; only `empire` counts
         friend bool operator==(const Person&, const Person&) = default;
     };
     struct Roster {
@@ -269,6 +270,8 @@ public:
         bool random = false;  // nobody is to know how many computer players there are (#705)
     };
     [[nodiscard]] Roster roster() const;
+    // In whose signs its names are.
+    [[nodiscard]] DataLanguage letters() const;
 
     // The answer to a request that came from the program of `empire`; who it is, the connection says, never the
     // request.

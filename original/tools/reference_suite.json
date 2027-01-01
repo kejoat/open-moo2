@@ -2030,7 +2030,8 @@
    "tests": [
     "network turn with windows:*",
     "network windows:*",
-    "network room window: the metal box*"
+    "network room window: the metal box*",
+    "network join:*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",

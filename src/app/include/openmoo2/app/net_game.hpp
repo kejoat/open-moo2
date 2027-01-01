@@ -205,7 +205,17 @@ public:
     // Where his secret waits for the next start. `known`: the one given to the constructor comes from there; when this
     // game has no such seat, he asks once as somebody new.
     void keep_seat_in(std::shared_ptr<SeatStore> store, bool known);
+    // The page to join shows what happens until he has a seat (net_join_flow.hpp): one try alone, no box and no sign.
+    void wait_at_door() { at_door_ = true; }
+    [[nodiscard]] bool turned_away() const noexcept { return at_door_ && turned_away_; }  // guest() knows why
+    void come_in() { at_door_ = false; }
     [[nodiscard]] NetGuest& guest() noexcept { return *guest_; }
+    [[nodiscard]] const std::string& place() const noexcept { return place_; }
+    // The room while the people gather: as it was told last, also while there is no line.
+    [[nodiscard]] const std::optional<RoomWord>& room() const noexcept { return room_; }
+    // His race, name and banner for a new game, and what he has sent last.
+    void choose(const NewGameChoices& choice);
+    [[nodiscard]] const NewGameChoices& chosen() const noexcept { return chosen_; }
     [[nodiscard]] const std::string& fault() const noexcept { return fault_; }  // why it cannot begin
 
     void frame() override;
@@ -243,17 +253,24 @@ public:
 private:
     [[nodiscard]] std::optional<Answer> ask(const Request& request);
     void look_who_plays();
-    void begin_try();  // a line to the other computer, with the mods that are switched on now
+    void keep_seat(net::Millis now);
+    [[nodiscard]] bool other_secret();  // whether there is another way to ask for a seat after "no seat"
+    void begin_try();                   // a line to the other computer, with the mods that are switched on now
     void tell_missed();
     Session& session_;
     std::shared_ptr<net::Connector> connector_;
     NetClock clock_;
     std::string place_;
     std::unique_ptr<NetGuest> guest_;
+    std::optional<RoomWord> room_{};
+    NewGameChoices chosen_{};
+    bool no_room_told_ = false;  // that the pictures of the room are missing
     std::shared_ptr<SeatStore> store_{};
-    SeatSecret kept_{};              // what the store has got last in this run
-    net::Millis keep_again_ = 0;     // the next try after one that failed
-    bool told_unkept_ = false;       // he has read that his seat is not kept
+    SeatStore::Guest kept_{};         // what the store has got last in this run
+    std::vector<SeatSecret> more_{};  // of his other games at this address, the one used last at the end
+    bool at_door_ = false, tried_ = false, turned_away_ = false;  // wait_at_door()
+    net::Millis keep_again_ = 0;                                  // the next try after one that failed
+    bool told_unkept_ = false;                                    // he has read that his seat is not kept
     bool secret_of_before_ = false;  // from an earlier run, and nobody has said yet that it counts
     crash::StacksOnly no_secret_in_a_report_{};
     std::string fault_{};

@@ -46,7 +46,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (size == 0) {
         return 0;
     }
-    const auto kind = static_cast<NetKind>(data[0] % 10);
+    const auto kind = static_cast<NetKind>(data[0] % 12);
     const std::span<const std::uint8_t> bytes(data + 1, size - 1);
     if (bytes.size() > app::largest_message(kind)) {
         return 0;  // the channel lets none through
@@ -101,6 +101,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             break;
         case NetKind::turn:
             there_and_back(bytes, app::read_turn, app::write_turn, true);
+            break;
+        case NetKind::room:
+            there_and_back(bytes, app::read_room, app::write_room, true);
+            break;
+        case NetKind::choice:
+            there_and_back(bytes, app::read_choice, app::write_choice, true);
             break;
     }
     return 0;

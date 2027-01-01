@@ -69,7 +69,9 @@ openmoo2_add_module(app
         src/campaign_start.cpp
         src/menus.cpp
         src/mod_choice.cpp
+        src/net_address.cpp
         src/net_game.cpp
+        src/net_join_flow.cpp
         src/net_windows.cpp
         src/net_messages.cpp
         src/net_play.cpp

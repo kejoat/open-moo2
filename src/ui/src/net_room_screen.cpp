@@ -7,37 +7,28 @@
 #include <format>
 #include <utility>
 
+#include "net_box.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
-#include "openmoo2/ui/lettering.hpp"
 
 namespace openmoo2::ui {
 namespace {
+
+using namespace net_box;
 
 constexpr std::string_view kArchive = "MULTIGM.LBX";
 constexpr std::size_t kBoxEntry = 11, kButtonEntry = 13, kFirstBanner = 46, kBannerColours = 8;
 constexpr render::Size kBoxSize{408, 245};  // the original's, before it is made larger
 
-// Colours of the console's palette (hotseat_screens.cpp has the same): six entries for each banner.
-constexpr int kSeatColours = 0x70, kBright = 4, kDim = 3;
-constexpr std::uint8_t kPlainShade = kSeatColours + 6 * 3,
-                       kPlain = kPlainShade + kDim;  // the silver of the fourth banner
-constexpr std::uint8_t kWordShade = 0x9A, kWord = 0x9F;
-
-constexpr std::int32_t kButtonHeight = 24, kSeatButtonWidth = 86, kButtonGap = 6;
-constexpr std::int32_t kBelowGap = 16, kBelowGapOfMany = 10;  // between the buttons of the game: up to three, and more
-constexpr std::int32_t kMiddle = kScreenSize.w / 2, kWide = 520;  // of the lines about the whole game
-constexpr std::int32_t kMostPitch = 36, kLeastPitch = 27;         // from one seat to the next
-constexpr std::int32_t kRoomyPitch = 30;                          // from here on a seat has the large letters
-
-// The metal box, larger than the original's, and the dark field in it.
-constexpr render::Rect kBoxAt{16, 25, 608, 430};
-constexpr render::Rect kField{26, 54, 556, 318};  // in the box
+constexpr std::int32_t kSeatButtonWidth = 86, kButtonGap = 6;
+constexpr std::int32_t kBelowGap = 16, kBelowGapOfMany = 6;  // between the buttons of the game: up to three, and more
+constexpr std::int32_t kMostPitch = 36, kLeastPitch = 27;     // from one seat to the next
+constexpr std::int32_t kRoomyPitch = 30;                      // from here on a seat has the large letters
 
 // Where the parts of the room stand, 640 x 480.
-constexpr std::int32_t kTitleTop = 49, kPlaceTop = 91;
+constexpr std::int32_t kPlaceTop = 91;
 constexpr std::int32_t kSeatsTop = 111, kSeatsEnd = 330;
 constexpr std::int32_t kBannerLeft = 62, kNameLeft = 96, kStateLeft = 262, kRight = 584;
 constexpr std::int32_t kPlayersTop = 332, kBattlesTop = 346, kRefusedTop = 359, kButtonsTop = 410;
@@ -47,17 +38,6 @@ std::int32_t width_of(NetRoomAction action, std::size_t buttons) {
     const bool close = action == NetRoomAction::close, add = action == NetRoomAction::add;
     return buttons > 3 ? (close ? 156 : add ? 140 : 120) : (close ? 176 : 128);
 }
-
-// The capitals of the box's painted title, in our own drawing.
-constexpr LetterStyle kBoxTitle{.height = 15,
-                                .width = 15,
-                                .stem = {20, 20, 18, 16, 14},
-                                .shrink = {0, 1, 3, 4, 6},
-                                .gap = {2, 2, 2, 1, 1},
-                                .bar = 13,
-                                .thin = 14,
-                                .round = 6,
-                                .space = 9};
 
 // The metal box of the original without its words and buttons, as large as the room needs it.
 PixelImage room_box(PixelImage box) {
@@ -94,35 +74,6 @@ ButtonArt room_buttons(const PixelImage& up, const PixelImage& held, const forma
     b.pressed_label = {.font = 3, .shade = {42, 25, 10}, .body = kLit, .bold = true};
     b.dim_label = {.font = 3, .shade = {8, 7, 5}, .body = kInk, .bold = true};
     return b;
-}
-
-// A line of the room in the console's letters.
-struct Line {
-    std::size_t font = 2;
-    std::uint8_t shade = kWordShade, body = kWord;
-};
-render::TextStyle style_of(const Line& line) {
-    render::TextStyle style;
-    style.font = line.font;
-    style.colours.fill(line.body);
-    style.colours[0] = line.shade;
-    return style;
-}
-
-// `words` in the codes of the fonts, shortened with "..." where the room ends.
-void write(Surface& surface, const render::FontSet& fonts, const Line& line, render::Point at, std::string words,
-           std::int32_t room, TextPlace place = TextPlace::left) {
-    const render::TextStyle style = style_of(line);
-    std::int32_t width = render::text_width(fonts, style, words);
-    for (std::string whole = words; width > room && !whole.empty();) {
-        whole.pop_back();
-        words = whole + "...";
-        width = render::text_width(fonts, style, words);
-    }
-    const std::int32_t left = place == TextPlace::centre  ? at.x - width / 2
-                              : place == TextPlace::right ? at.x - width
-                                                          : at.x;
-    render::draw_text(surface.pixels(), fonts, style, {left, at.y}, words, nullptr);
 }
 
 }  // namespace
@@ -188,31 +139,7 @@ Expected<std::shared_ptr<const ButtonArt>, std::string> load_net_button_art(Asse
 }
 
 std::vector<std::string> net_room_lines(const render::FontSet& fonts, std::string_view utf8) {
-    constexpr std::size_t kLines = 2;  // both versions named need two
-    const std::string text = render::utf8_to_font_text(utf8);
-    const auto fits = [&fonts, style = style_of({.font = 2})](const std::string& line) {
-        return render::text_width(fonts, style, line) <= kWide;
-    };
-    std::vector<std::string> out;
-    for (std::size_t from = 0; from < text.size();) {
-        const std::size_t end = std::min(text.find(' ', from), text.size());
-        const std::string word = text.substr(from, end - from);
-        from = end + 1;
-        if (!out.empty() && fits(out.back() + " " + word)) {
-            out.back() += " " + word;
-        } else if (out.size() < kLines) {
-            out.push_back(word);
-        } else {  // no room for the rest: whole words give way to the dots
-            std::string& last = out.back();
-            while (!last.empty() && !fits(last + "...")) {
-                const std::size_t blank = last.find_last_of(' ');
-                last.erase(blank == std::string::npos ? 0 : blank);
-            }
-            last += "...";
-            break;
-        }
-    }
-    return out;
+    return box_lines(fonts, 2, utf8, kWide, 2);  // both versions named need two
 }
 
 NetRoomScreen::NetRoomScreen(std::shared_ptr<const NetRoomArt> art, Look look, Act act)
@@ -353,7 +280,7 @@ Transition NetRoomScreen::tick() {
         first_ = std::min(first_, view_.seats.size() - seats_in_sight());
         look_for_banners();
     }
-    return Transition::stay();
+    return next_ ? next_() : Transition::stay();
 }
 
 // Once for each banner: one whose picture is missing in the data stays away.
@@ -413,16 +340,7 @@ void NetRoomScreen::draw(Surface& surface) {
     const auto middle = [&](std::size_t font, std::int32_t y, const std::string& font_text, std::int32_t room = kWide) {
         write(surface, fonts, {.font = font}, {kMiddle, y}, font_text, room, TextPlace::centre);
     };
-    painter.image(art.box, {kBoxAt.x, kBoxAt.y});
-    constexpr std::int32_t kPlate = 440;
-    const std::string title = upper_utf8(view_.title);
-    if (can_letter(title)) {
-        const LetterWord word = fitted_word(title, kBoxTitle, kPlate);
-        draw_word(painter, word, {.body = {30, 29, 25}, .shadow = formats::Vga6{4, 4, 3}},
-                  {kMiddle - word.size.w / 2, kTitleTop});
-    } else {
-        middle(4, kTitleTop, render::utf8_to_font_text(title), kPlate);
-    }
+    draw_box(painter, art, view_.title);
     middle(3, kPlaceTop, render::utf8_to_font_text(view_.place));
     for (std::size_t n = 0; n < seats_in_sight(); ++n) {
         draw_seat(painter, view_.seats[first_ + n], kSeatsTop + static_cast<std::int32_t>(n) * pitch());
