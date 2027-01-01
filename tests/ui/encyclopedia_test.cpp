@@ -179,6 +179,39 @@ TEST_CASE("encyclopedia: links, back and search", "[ui][book]") {
     CHECK(s.handle(key(ui::Key::escape)).kind == Kind::pop);
 }
 
+// A chosen link: the four arrows go round the links of the page, and nothing leaves it (#2916).
+TEST_CASE("encyclopedia: Left and Right go from link to link as Up and Down do (#2916)", "[ui][book]") {
+    using Key = ui::Key;
+    using Part = ui::EncyclopediaScreen::BookPart;
+    auto linked = std::make_shared<ui::Book>(*book());
+    linked->pages[0].text = "one two three";
+    linked->pages[0].links = {
+        {.page = 1, .at = 0, .size = 3}, {.page = 2, .at = 4, .size = 3}, {.page = 3, .at = 8, .size = 5}};
+    const auto at_links = [&linked] {
+        auto s = std::make_unique<ui::EncyclopediaScreen>(nullptr, linked, Language::english);
+        s->open(0);
+        for (int n = 0; n < 6 && s->part() != Part::links; ++n) {
+            s->handle(key(Key::tab));
+        }
+        REQUIRE(s->part() == Part::links);
+        return s;
+    };
+    for (const auto& [forward, backward] : {std::pair{Key::right, Key::left}, {Key::down, Key::up}}) {
+        const auto s = at_links();
+        for (const Key k : {forward, forward, backward}) {
+            CHECK(s->handle(key(k)).kind == Kind::stay);
+        }
+        CHECK(s->page() == 0);
+        CHECK(s->part() == Part::links);
+        s->handle(key(Key::enter));
+        CHECK(s->page() == 2);
+        const auto round = at_links();  // from the first one back to the last one
+        CHECK(round->handle(key(backward)).kind == Kind::stay);
+        round->handle(key(Key::enter));
+        CHECK(round->page() == 3);
+    }
+}
+
 TEST_CASE("encyclopedia: a held Backspace or Left only empties the search, a press of its own goes back (#2555)",
           "[ui][book]") {
     for (const ui::Key k : {ui::Key::backspace, ui::Key::left}) {
