@@ -4,6 +4,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <iterator>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -35,6 +39,32 @@ render::TextStyle hint_style() {
     return style;
 }
 
+// A line in parts that fit the box: a word without a blank, the path of a folder, can be wider. Broken after the last
+// folder that fits, else between two letters; of a very long one the middle is left out (#2923).
+void add_broken(std::vector<std::string>& out, const render::FontSet& fonts, const render::TextStyle& style,
+                std::string line) {
+    constexpr std::size_t kMostParts = 8, kBegin = 4;
+    std::vector<std::string> parts;
+    while (render::text_width(fonts, style, line) > kHintTextWidth) {
+        std::size_t fits = 1;
+        while (fits < line.size() &&
+               render::text_width(fonts, style, std::string_view{line}.substr(0, fits + 1)) <= kHintTextWidth) {
+            ++fits;
+        }
+        const std::size_t folder = line.find_last_of("/\\", fits - 1);
+        const std::size_t end = folder == std::string::npos || folder == 0 ? fits : folder + 1;
+        parts.push_back(line.substr(0, end));
+        line.erase(0, end);
+    }
+    parts.push_back(std::move(line));
+    if (parts.size() > kMostParts) {
+        const auto first = parts.begin() + static_cast<std::ptrdiff_t>(kBegin);
+        const auto last = parts.end() - static_cast<std::ptrdiff_t>(kMostParts - kBegin - 1);
+        parts.insert(parts.erase(first, last), "...");
+    }
+    std::ranges::move(parts, std::back_inserter(out));
+}
+
 // The text in lines that fit the box, in the codes of the fonts.
 std::vector<std::string> hint_lines(const render::FontSet& fonts, const render::TextStyle& style,
                                     std::string_view text) {
@@ -48,7 +78,7 @@ std::vector<std::string> hint_lines(const render::FontSet& fonts, const render::
                 joined += joined.empty() ? "" : " ";
                 joined += word;
             }
-            out.push_back(std::move(joined));
+            add_broken(out, fonts, style, std::move(joined));
         }
         if (nl == std::string_view::npos) {
             return out;
