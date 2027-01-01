@@ -45,11 +45,11 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 `script/main.lua` is a text in the language [Lua](https://www.lua.org/manual/5.5/). It acts between two turns: presents, small events, messages. Everything about the language, the limits of the text and "nothing is remembered" is as with campaigns:
 [`scripts.md`](scripts.md) "How it works". What is different:
 
-- **Moments:** `turn_end` and then `turn_start`, for turn 1 only `turn_start`. Battles and goals are not told.
+- **Moments:** `answered` when your question has been answered ("A question to the player" below), `turn_end` and then `turn_start`, for turn 1 only `turn_start`. Battles and goals are not told.
 - **Empires are numbers,** from 1 to `game.empires()`. `game.person(who)` says whether a person plays it.
-- **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12. `API_VERSION` is 2 since `act.show`. A game goes on with the version it was begun with; your script is in its save, so there it finds what it was written for.
+- **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12. `API_VERSION` is 3 since `act.ask`, 2 was `act.show`. A game goes on with the version it was begun with; your script is in its save, so there it finds what it was written for.
 - **What has to last** stands in `variables` of `mod.json`: `{ "id": "debt", "type": "counter", "min": 0, "max": 50, "start": 0 }` or `{ "id": "seen", "type": "flag" }`. With `"each_empire": true` there is one for each empire: `"debt_" .. who`.
-- **Limits:** 500,000 instructions for one moment, 1,250,000 for a turn; 64 orders at one moment, 128 in a turn; one message to a person at one moment, two in a turn. `mod.json`, the texts and the script together at most 512 KiB, because every save holds them.
+- **Limits:** 500,000 instructions for one moment, 1,250,000 for a turn; 64 orders at one moment, 128 in a turn; one message to a person at one moment, two in a turn; one question in a turn. `mod.json`, the texts and the script together at most 512 KiB, because every save holds them.
 - **A message is one line** of at most 600 letters, behind the title of your mod; line breaks become blanks. Write `{money}` and `{research}` for the units: the game puts in what the player's data call them (BC and RP, in the German data MC and FP).
 - **Technologies:** not 0 and not the four that change the government; such an order says `false`.
 - **`act.tell(who, text)` shows a text of `text/` to the person who plays the empire.** Your script sees the whole game, that person does not. Do not tell anybody what he cannot know, for example where a strange fleet stands or how much another empire owns. No check can
@@ -72,6 +72,28 @@ on("turn_end", function(event)
   end
 end)
 ```
+
+## A question to the player
+
+```lua
+on("turn_start", function(event)
+  if event.turn == 10 then
+    act.ask(1, "loan.ask", { "loan.take", "loan.leave", closed = "loan.leave" })
+  end
+end)
+
+on("answered", function(event)
+  if event.question == "loan.ask" and event.answer == "loan.take" then
+    act.give_money(event.who, 200)
+  end
+end)
+```
+
+- **The box** comes behind the messages of the turn, with the title of your mod. The question and its one to four answers are texts of `text/`: the question at most 300 letters, an answer 60, each one line; what is longer is cut.
+- **`closed` is the answer that counts when he gives none:** he closes the box, his turn runs out, his empire is beaten. Name the one that binds him least. The box tells him which one it is.
+- **`answered` comes at the end of the turn,** before `turn_end`, once for every question. `event.question` and `event.answer` are the names you wrote. Nothing is remembered from the moment you asked: what you need later goes into `variables`.
+- **One question of a mod in a turn.** In `answered` you may ask the next one; he sees it in the next turn. `act.ask` says `false` for an empire that no person plays.
+- **Write so that he can decide:** what it costs, what he gets. What is promised in an answer has to happen in `answered`.
 
 ## A page of your own
 

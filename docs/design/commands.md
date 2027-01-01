@@ -169,6 +169,10 @@ computer that decides gives it, from the room; from a guest it is refused. With 
 generator of their own, so the game's luck stays as it is. Without them the empire ends like one that has lost its last colony: its colonies and ships go, its leaders die, spies return, all treaties
 with it end, nobody gets points for it, and the news of the next turn name it. Refused (`unknown_player`) for an empire no person plays.
 
+`AnswerMod{script, answer, turn}` (text form `mod-answer P SCRIPT TURN ANSWER`, script and answer counted from 0, #2845): the person answers a question of a mod ([`scripting.md`](scripting.md) section 13). It is checked against `TurnState::mod_questions`, which the
+program fills for this order alone, and refused (`not_possible`) when this person, script and turn have no open question or not so many answers; `unknown_player` for an empire no person plays. Nothing of the game moves, also no fleet follows its pilot. The program gives the answer to the
+script's own lines. The turn in it keeps an answer that comes late from counting for a later question.
+
 `TalkScene{other, opens}` (text form `talk P O 0|1`, #411) is no order of the player: the scene of two humans gives it when it opens (1) and when it changes
 sides (0). It only makes the draws the original's scene makes: one when it changes sides, three or four when it opens (four where there are lists for an
 exchange). With a computer player only the opening is accepted; between two humans it is refused outside game mode 1.
