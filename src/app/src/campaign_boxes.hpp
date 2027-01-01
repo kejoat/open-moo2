@@ -14,6 +14,7 @@
 #include "openmoo2/campaign/run_file.hpp"
 #include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/ui/campaign_pages.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/mod_page_screen.hpp"
 
@@ -68,13 +69,17 @@ struct CampaignBox {
 [[nodiscard]] ui::ModPage goals_beside(const Session& session, const CampaignGame& game);
 // After loading: the campaign and its map; the turn and how many goals are open; the first of them.
 [[nodiscard]] CampaignBox recap_box(const Session& session, const CampaignGame& game);
-// The map has ended.
-[[nodiscard]] std::vector<CampaignBox> result_boxes(const Session& session, const CampaignGame& game,
-                                                    const campaign::MapResult& result);
+// The page after the map that has ended (#2929); `next` = the run behind it. Without a way on from a defeat the page
+// asks whether he tries again.
+[[nodiscard]] ui::CampaignResultPage result_page(const Session& session, const CampaignGame& game,
+                                                 const campaign::MapResult& result, const campaign::Run& next);
 // The same for a map whose game is not open any more: the player had not read its result when the program ended
-// (#2017).
-[[nodiscard]] std::vector<CampaignBox> last_result_boxes(const Session& session, const campaign::Package& package,
-                                                         const campaign::Run& run);
+// (#2017). The run stands at the station behind it.
+[[nodiscard]] ui::CampaignResultPage last_result_page(const Session& session, const campaign::Package& package,
+                                                      const campaign::Run& run);
+// Shows it. Without the pictures of the box the story goes on at once.
+[[nodiscard]] ui::Transition show_result_page(Session& session, ui::CampaignResultPage page,
+                                              ui::CampaignPage::Hooks hooks);
 // For the list of the campaigns and the window of the stations (#2103): the title of the campaign; "Map 2: The second
 // sun" for a station of a run; what was behind the player there, a line for each map and choice.
 [[nodiscard]] std::string campaign_title(const Session& session, const campaign::Package& package);
@@ -82,10 +87,16 @@ struct CampaignBox {
                                         const campaign::RunFile& file, std::size_t at);
 [[nodiscard]] std::string history_words(const Session& session, const campaign::Package& package,
                                         const campaign::RunFile& file, std::size_t at);
-// The station `run` stands at is an ending: its epilogue and the sum of the run. `seat` names the player here and
-// below as long as no map was played.
+// The station `run` stands at is an ending: its epilogue. `seat` names the player here and below as long as no map was
+// played.
 [[nodiscard]] std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Package& package,
                                                     const campaign::Run& run, const CampaignSeat& seat = {});
+// The card behind the epilogue (#2929); `seen` = the stations the player has come to on any way. `again`: it offers
+// another way.
+[[nodiscard]] ui::CampaignCardPage card_page(const Session& session, const campaign::Package& package,
+                                             const campaign::Run& run, const CampaignSeat& seat,
+                                             const std::vector<std::string>& seen, bool again);
+[[nodiscard]] ui::Transition show_card_page(Session& session, ui::CampaignCardPage page, ui::CampaignPage::Hooks hooks);
 // It is a sequence: what is told there from step `from` on, up to a scene in which the player is asked something. Steps
 // in the same room behind each other are one talk.
 struct SequencePart {

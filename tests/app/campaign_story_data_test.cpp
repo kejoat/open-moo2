@@ -21,6 +21,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/campaign_pages.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -123,8 +124,10 @@ struct Program {
             still = 0;
             if (const auto* titled = dynamic_cast<const ui::TitledBoxScreen*>(stack.top())) {
                 read_all += titled->title() + ": " + titled->text() + "\n";
+            } else if (const auto* page = dynamic_cast<const ui::CampaignPage*>(stack.top())) {
+                read_all += page->words();
             }
-            if (mouse && name == "titled-box") {
+            if (mouse && (name == "titled-box" || name == "campaign-result")) {
                 click({320, 240});
             } else {
                 press(ui::Key::enter);

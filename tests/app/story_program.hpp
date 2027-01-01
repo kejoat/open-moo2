@@ -21,6 +21,7 @@
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/ui/campaign_pages.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -143,9 +144,15 @@ struct StoryProgram {
     }
     // The words of the box on top; empty when it is another window.
     [[nodiscard]] std::string box() {
+        if (const auto* page = dynamic_cast<const ui::CampaignPage*>(stack.top())) {  // "Victory: Map ..."
+            std::string words = page->words();
+            return words.replace(words.find('\n'), 1, ": ");
+        }
         const auto* titled = dynamic_cast<const ui::TitledBoxScreen*>(stack.top());
         return titled == nullptr ? std::string{} : titled->title() + ": " + titled->text();
     }
+    // A window of the story that only tells something: a box, the page after a map, the card.
+    [[nodiscard]] bool tells() { return !box().empty(); }
     void choose(std::size_t option) {
         REQUIRE(top() == "choice-box");
         const ui::Screen* const question = stack.top();

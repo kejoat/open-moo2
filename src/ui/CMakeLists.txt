@@ -171,7 +171,7 @@ openmoo2_add_module(ui
         src/rules_screen.cpp
         src/rules_change_screen.cpp
         src/screen_stack.cpp
-        src/campaign_list_screen.cpp src/campaign_stations_screen.cpp
+        src/campaign_list_screen.cpp src/campaign_pages.cpp src/campaign_stations_screen.cpp
         src/mods_screen.cpp
         src/mod_page_screen.cpp
         src/mod_panels.cpp

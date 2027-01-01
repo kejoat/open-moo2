@@ -46,7 +46,7 @@ TEST_CASE(
                 REQUIRE(app::write_auto_save(p.session).empty());  // before the turn that ends the map
                 test::make_older(saves / "SAVE10.omsave", std::chrono::minutes{2});
                 p.end_map("lost");  // the defeat leads on: first a story, then the choice
-                REQUIRE(p.top() == "titled-box");
+                REQUIRE(p.top() == "campaign-result");
                 while (ends != Ends::result && p.box().starts_with(defeat)) {  // it may have several pages
                     p.read(1);
                 }
@@ -268,7 +268,7 @@ std::vector<Snap> play_two(const std::string& dir, const fs::path& root, Clocks 
         turn(p);
         REQUIRE(app::write_auto_save(p.session).empty());
         p.end_map("won");
-        while (p.top() == "titled-box" && p.session.campaign_way->file.last().station != "tower") {
+        while (p.tells() && p.session.campaign_way->file.last().station != "tower") {
             p.read(1);
         }
         REQUIRE(p.session.campaign_way->file.last().station == "tower");

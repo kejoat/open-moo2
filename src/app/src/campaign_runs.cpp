@@ -324,9 +324,9 @@ ui::Transition enter_stored(const Options& options, Session& session, campaign::
     const auto enter = [&options, &session, package = *package, run = here.run, seat] {
         return enter_campaign_station(options, session, package, run, seat);
     };
-    ui::Transition next = unread ? show_campaign_boxes(session, last_result_boxes(session, **package, here.run), enter,
-                                                       ui::BoxPlace::screen)
-                                 : enter();
+    ui::Transition next = unread && !here.run.results.empty()
+                              ? show_result_page(session, last_result_page(session, **package, here.run), {.go = enter})
+                              : enter();
     return next.kind == ui::Transition::Kind::push ? ui::Transition::restart(std::move(*menu), std::move(next.next))
                                                    : std::move(next);
 }
@@ -966,6 +966,23 @@ std::string ruler_before(const Session& session, const std::vector<StoredRun>& r
     const bool several =
         std::ranges::any_of(runs, [&](const StoredRun& other) { return other.file.ruler != run.ruler; });
     return several && !run.ruler.empty() ? data_name(session, run.ruler) + ", " : std::string{};
+}
+
+std::vector<StoredRun> runs_like(const Session& session, const campaign::Run& run) {
+    std::vector<StoredRun> out = stored_runs(session);
+    std::erase_if(out, [&run](const StoredRun& r) { return !campaign::same_run(r.file.last(), run); });
+    return out;
+}
+
+std::vector<std::string> stations_seen(const Session& session, const campaign::Run& run) {
+    std::vector<std::string> out;
+    if (session.campaign_way && !session.campaign_way->file.entrances.empty() &&
+        campaign::same_run(session.campaign_way->file.last(), run)) {
+        for (const campaign::Entrance& e : session.campaign_way->file.entrances) {
+            out.push_back(e.run.station);
+        }
+    }
+    return out;
 }
 
 ui::Transition open_stations(const Options& options, Session& session, const std::vector<StoredRun>& runs) {

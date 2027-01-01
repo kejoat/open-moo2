@@ -6,10 +6,12 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <system_error>
 
+#include "openmoo2/campaign/card.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 
@@ -19,7 +21,7 @@ namespace {
 using Bytes = std::vector<std::uint8_t>;
 using Tag = std::array<char, 4>;
 constexpr Tag kMeta{'M', 'E', 'T', 'A'}, kCamp{'C', 'A', 'M', 'P'}, kFiles{'C', 'D', 'E', 'F'},
-    kSums{'S', 'U', 'M', 'S'};
+    kSums{'S', 'U', 'M', 'S'}, kCard{'c', 'a', 'r', 'd'};
 constexpr std::size_t kHead = kRunMagic.size() + 4, kSectionHead = 8;
 constexpr std::size_t kMostEntrances = 1000;  // a campaign has 200 stations at most; the rest is for other ways
 // Bound the extra memory a short file can request: every station with as many ships as can wait.
@@ -321,6 +323,15 @@ std::vector<std::uint8_t> write_run_file(const RunFile& file) {
                    letters_line(file)));
     append_section(out, kCamp, text_bytes(stations_text(file.entrances)));
     append_section(out, kFiles, file.files);
+    std::vector<const Run*> runs;
+    std::ranges::transform(file.entrances, std::back_inserter(runs), [](const Entrance& e) { return &e.run; });
+    if (const std::vector<std::string> lines = card_lines(runs); !lines.empty()) {
+        std::string text;
+        for (const std::string& line : lines) {
+            text += line + "\n";
+        }
+        append_section(out, kCard, text_bytes(text));
+    }
     for (const auto& [tag, bytes] : file.unknown) {
         append_section(out, tag, bytes);
     }
@@ -387,6 +398,7 @@ Expected<RunFile, RunFileError> read_run_file(std::span<const std::uint8_t> byte
     const bool newer = number_at(bytes, kRunMagic.size() + 2, 2) > kRunFormatMinor;
     RunFile out;
     std::string letters;
+    std::vector<std::string> card;
     std::vector<Tag> seen;
     std::size_t at = kHead;
     bool whole = false;
@@ -427,6 +439,9 @@ Expected<RunFile, RunFileError> read_run_file(std::span<const std::uint8_t> byte
             fault = read_stations(text, out.entrances);
         } else if (tag == kFiles) {
             out.files.assign(body.begin(), body.end());
+        } else if (tag == kCard) {
+            std::ranges::transform(parts(text, '\n'), std::back_inserter(card),
+                                   [](std::string_view line) { return std::string{line}; });
         } else if (tag[0] >= 'a' && tag[0] <= 'z') {
             out.unknown.emplace_back(tag, Bytes{body.begin(), body.end()});
         } else {
@@ -447,6 +462,9 @@ Expected<RunFile, RunFileError> read_run_file(std::span<const std::uint8_t> byte
         return damaged("its stations are not of one run");
     }
     read_letters(letters, out);
+    std::vector<Run*> runs;
+    std::ranges::transform(out.entrances, std::back_inserter(runs), [](Entrance& e) { return &e.run; });
+    read_card(card, runs);
     return out;
 }
 
@@ -460,6 +478,8 @@ bool same_visit(const Run& a, const Run& b) {
     }
     Run other = b;
     other.attempts = a.attempts;
+    other.numbers = a.numbers;  // what the card tells makes no other visit of it
+    other.tried = a.tried;
     return a == other;
 }
 
@@ -491,7 +511,13 @@ std::size_t take_entrance(RunFile& file, Entrance entrance) {
     const auto found =
         std::ranges::find_if(file.entrances, [&](const Entrance& e) { return same_visit(e.run, entrance.run); });
     if (found != file.entrances.end()) {
-        found->run.attempts = std::max(found->run.attempts, entrance.run.attempts);
+        if (entrance.run.attempts >= found->run.attempts) {
+            found->run.attempts = entrance.run.attempts;
+            found->run.tried = entrance.run.tried;
+        }
+        if (found->run.numbers.empty()) {
+            found->run.numbers = std::move(entrance.run.numbers);
+        }
         if (found->behind.empty()) {
             found->behind = std::move(entrance.behind);
         }
@@ -530,6 +556,7 @@ RunFile begin_again(const RunFile& file, std::size_t at, std::uint32_t again) {
     }
     out.current = out.entrances.size() - 1;
     out.entrances.back().run.attempts = 1;
+    out.entrances.back().run.tried.reset();
     return out;
 }
 

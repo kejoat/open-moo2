@@ -178,6 +178,11 @@ public:
                     asked(p.when);
                 }
             }
+            for (const auto* lines : {&s.map.result_lines, &s.ending.card_lines}) {
+                for (const CardLine& l : *lines) {
+                    asked(l.when);
+                }
+            }
             for (const Step& step : s.sequence.steps) {
                 asked(step.when);
             }

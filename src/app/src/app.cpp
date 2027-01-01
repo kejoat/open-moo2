@@ -1554,6 +1554,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     restore_build_waits(session);
     restore_scouts(session);
     restore_empire_records(session);
+    restore_play_time(session);
     if (session.sidecar && !session.sidecar->windows.empty()) {
         session.loaded_windows = parse_waiting_windows(session.sidecar->windows);
     }
@@ -7619,6 +7620,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         std::vector<platform::Event> events = std::exchange(kept_events, {});
         std::ranges::move(window.poll_events(session.program_is_remake()), std::back_inserter(events));
         const bool input = !events.empty();
+        if (!run_by_machine(options)) {
+            session.play_time.pass(Clock::now(), input,
+                                   session.in_game && session.campaign && !campaign_map_ended(session));
+        }
         const auto look = [&] { comforts.look(script_shift || window.shift_held(), guide.locks()); };
         look();
         // What was pressed while a turn was worked out or a game was loaded was meant for the picture before (Remake,

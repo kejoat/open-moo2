@@ -25,6 +25,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
+#include "openmoo2/ui/campaign_pages.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 
@@ -48,6 +49,14 @@ std::vector<std::string> read_boxes(ui::ScreenStack& stack) {
         if (box != nullptr) {
             titles.push_back(box->title());
             stack.next_key_counts();  // no player: the test does not wait
+            stack.handle(press(ui::Key::enter));
+        } else if (const auto* page = dynamic_cast<const ui::CampaignPage*>(stack.top())) {
+            const std::string words = page->words();
+            titles.push_back(words.substr(0, words.find('\n')));
+            if (page->buttons().count() > 1) {
+                break;  // it asks something
+            }
+            stack.next_key_counts();
             stack.handle(press(ui::Key::enter));
         } else if (stack.top()->name() == "galaxy-map" && titles.empty()) {
             stack.tick();  // the map asks for its prompt
@@ -153,9 +162,9 @@ TEST_CASE("campaign: the example from the list to the main menu (needs MOO2_LBX_
     session.pending_reports.clear();
     session.pending_news.clear();
     CHECK(show_end() == std::vector<std::string>{"Defeat"});
-    REQUIRE(stack.top()->name() == "confirm-box");
+    REQUIRE(stack.top()->name() == "campaign-result");
     stack.next_key_counts();              // no player: the test does not wait
-    stack.handle(press(ui::Key::enter));  // yes: the same map again
+    stack.handle(press(ui::Key::enter));  // the first button: the same map again
     REQUIRE(stack.top()->name() == "galaxy-map");
     CHECK(session.campaign->run.attempts == 2);
     CHECK(session.save->header.stardate_x10 == 35000);
@@ -168,7 +177,7 @@ TEST_CASE("campaign: the example from the list to the main menu (needs MOO2_LBX_
     const std::vector<std::string> end = show_end();
     REQUIRE(end.size() == 3);
     CHECK(end.front() == "Victory");
-    CHECK(end.back() == "The campaign is over");
+    CHECK(end.back() == "Campaign won");
     CHECK(menus == 1);
     CHECK(stack.top()->name() == "main-menu");
     CHECK_FALSE(session.campaign);

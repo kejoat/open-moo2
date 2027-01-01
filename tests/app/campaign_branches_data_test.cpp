@@ -19,6 +19,7 @@
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/ui/campaign_pages.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/titled_box.hpp"
@@ -149,6 +150,8 @@ std::vector<Box> read_on(Program& p, const std::function<void()>& look) {
         Box box{.kind = name, .first_day = p.session.save->header.stardate_x10 == 35000};
         if (const auto* titled = dynamic_cast<const ui::TitledBoxScreen*>(p.stack.top())) {
             box.text = titled->title() + ": " + titled->text();
+        } else if (const auto* page = dynamic_cast<const ui::CampaignPage*>(p.stack.top())) {
+            box.text = page->words();
         } else if (const auto* notice = dynamic_cast<const ui::NoticeBoxScreen*>(p.stack.top())) {
             box.text = notice->text();
         } else if (const auto* question = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top())) {
