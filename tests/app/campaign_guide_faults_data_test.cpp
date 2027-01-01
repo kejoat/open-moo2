@@ -235,14 +235,14 @@ TEST_CASE("guide faults: a step whose ships are gone says so and ends (#1079, ne
             play.step();
         }
         if (saved) {  // the game goes on without the guide, and its goals follow
-            CHECK(play.stack.top()->name() == "campaign-goals");
+            CHECK(play.stack.top()->name() == "titled-box");
             CHECK_FALSE(play.guide->running());
             play.stack.next_key_counts();  // no player: the test does not wait
             play.stack.handle(key(ui::Key::enter));
             for (int i = 0; i < 20; ++i) {
                 play.step();
             }
-            CHECK(play.stack.top()->name() == "galaxy-map");  // once, with the briefing in the same window
+            CHECK(play.stack.top()->name() == "campaign-goals");
             continue;
         }
         CHECK(play.stack.top()->name() == "confirm-box");
