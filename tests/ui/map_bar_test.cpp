@@ -18,6 +18,7 @@
 
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/settings_pages.hpp"
 #include "openmoo2/ui/tooltips.hpp"
 
@@ -261,7 +262,7 @@ TEST_CASE("long bar: the help of the original's buttons follows them", "[ui][gal
     }
 }
 
-TEST_CASE("map bar: the light covers each slanted button up to its joints, at every size (#2432)",
+TEST_CASE("map bar: the outer limit follows each slanted button up to its joints at every size (#2432)",
           "[ui][galaxy][map_bar][mark]") {
     const auto [canvas, switched] = GENERATE(table<render::Size, bool>({{{640, 480}, true},
                                                                         {{800, 600}, true},
@@ -336,24 +337,79 @@ TEST_CASE("map bar: the light covers each slanted button up to its joints, at ev
     }
     CHECK_FALSE(l.bar_shape(count).plate);
     CHECK(corners == 2 * static_cast<int>(count));
-    // The place that is lit is the shape round the field a click counts in.
-    std::size_t lit = 0;
-    for (const ui::LitPart& part : marks.parts) {
-        if (!part.keeps) {
-            continue;
+    // A map without pictures has no mask, but the same click targets.
+    CHECK(std::ranges::none_of(marks.parts, [](const auto& part) { return part.keeps != nullptr; }));
+    CHECK(std::ranges::count_if(marks.places, [&](const auto& field) {
+              return field.y >= ui::kBarButtonTop + l.extra_rows();
+          }) == (l.long_bar ? 4 : 2));
+}
+
+// A pair of pictures with a sloping face, reflected dots on the frame and a blank row across the middle.
+TEST_CASE("map bar: the mask closes holes, drops gleams and leaves a dark rim (#2937)", "[ui][galaxy][map_bar][mark]") {
+    const MapLayout::BarShape bounds{{21, 12, 24, 16}};
+    const render::Framebuffer8 up({80, 60}, 7);
+    const auto down = filled({24, 16}, [](int x, int y) {
+        const bool face = y >= 2 && y < 14 && x >= 6 - y / 4 && x < 20 && x != 12 && y != 7;
+        return face || (x == 0 && y == 5) || (x == 23 && y == 8) ? 10 : 7;
+    });
+    const auto shape = bounds.moving_face(up, *down, {21, 12});
+    REQUIRE(shape.plate);
+    CHECK(shape.area == bounds.area);
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 0; x < 24; ++x) {
+            CAPTURE(x, y);
+            const auto v = shape.plate->bytes.at(static_cast<std::size_t>(24 * y + x));
+            CHECK((v != 0) == (y >= 3 && y < 13 && x >= 7 - (y - 1) / 4 && x < 19));
         }
-        ++lit;
-        CHECK(part.only);
-        const render::Rect& field = marks.places.at(part.place);
-        CHECK(std::ranges::any_of(shapes, [&](const MapLayout::BarShape& s) { return s.area == part.area; }));
-        CHECK(render::intersect(field, part.area) == field);
-        CHECK(field.w < part.area.w);
     }
-    CHECK(lit == (l.long_bar ? 4 : 2));  // FLEETS and INFO, DESIGN and CODEX: what this map has
+    CHECK(shape.plate->bytes.at(24 * 7 + 12) == 3);
+    CHECK(shape.plate->bytes.at(24 * 7 + 18) == 1);
+    const auto still = filled({24, 16}, [](int, int) { return 7; });
+    CHECK_FALSE(bounds.moving_face(up, *still, {21, 12}).plate);
+}
+
+// A synthetic frame lets us compare the keyboard mark with the unlit pointer and Classic.
+TEST_CASE("map bar: only the Remake keyboard lights the button (#2937)", "[ui][galaxy][map_bar][mark][classic]") {
+    const bool classic = GENERATE(false, true);
+    auto art = std::make_shared<ui::GalaxyMapArt>();
+    art->base_palette.at(7) = {10, 10, 10};
+    art->base_palette.at(8) = {30, 30, 30};
+    art->frame = filled({640, 480}, [](int, int) { return 7; });
+    art->turn_button = filled({65, 26}, [](int, int) { return 7; });
+    art->pressed.at(1) = filled({65, 26}, [](int, int) { return 8; });
+    auto map = std::make_unique<ui::GalaxyMapScreen>(galaxy(), ui::MapViewport::whole_galaxy(30, 3), art);
+    map->set_turn_handler([] { return ui::Transition::stay(); });
+    if (!classic) {
+        map->set_bar_buttons({.shown = [] { return true; }});
+    }
+    ui::ScreenStack stack;
+    stack.set_original_keys([classic] { return classic; });
+    stack.set_fade_speed(0);
+    stack.push(std::move(map));
+    ui::Surface surface;
+    const auto at = middle(ui::kTurnButton);
+    const auto colour = [&] {
+        stack.draw(surface);
+        return surface.pixels().at(at);
+    };
+    CHECK(colour() == 7);
+    ui::InputEvent move;
+    move.type = ui::InputEvent::Type::mouse_move;
+    move.pos = at;
+    stack.handle(move);
+    CHECK(colour() == 7);
+    ui::InputEvent tab;
+    tab.key = ui::Key::tab;
+    stack.handle(tab);  // the map
+    stack.handle(tab);  // TURN
+    CHECK(colour() == (classic ? 7 : 8));
+    ++move.pos.x;
+    stack.handle(move);
+    CHECK(colour() == 7);
 }
 
 // The word stands in the columns 258 to 300 of the painted frame, measured in the picture (#2513).
-TEST_CASE("map: the light of GAME reaches as far to the left of the word as to the right", "[ui][galaxy][mark]") {
+TEST_CASE("map: the bounds of GAME reach as far to the left of the word as to the right", "[ui][galaxy][mark]") {
     const render::Size canvas = GENERATE(render::Size{640, 480}, render::Size{1280, 540}, render::Size{1708, 720});
     CAPTURE(canvas.w);
     const MapLayout l = MapLayout::for_canvas(canvas);

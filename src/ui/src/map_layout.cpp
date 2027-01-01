@@ -209,6 +209,98 @@ MapLayout::BarShape MapLayout::bar_shape(std::size_t k) const {
     return {{from, kBarButtonTop + extra_rows(), to - from, kBarButtonRows}, std::move(plate)};
 }
 
+// Pressed pictures cover several neighbours. Their joints also catch reflections, so only consider changes inside
+// this button's painted outline. Work on the final size: the two states can have different cuts in the same row.
+MapLayout::BarShape MapLayout::BarShape::moving_face(const render::Framebuffer8& frame, const render::Sprite& pressed,
+                                                     render::Point at, bool letters) const {
+    const render::Size size{area.w, area.h};
+    render::Framebuffer8 up(size);
+    up.blit(frame, {-area.x, -area.y});
+    render::Framebuffer8 down = up;
+    render::draw_sprite(down, pressed, {at.x - area.x, at.y - area.y}, nullptr);
+    render::Framebuffer8 limit(size, plate ? 0 : 1);
+    if (plate) {
+        render::draw_sprite(limit, *plate, {}, nullptr);
+    }
+
+    // Ignore isolated changes. Close each row between its first and last moving pairs: equal colours in a word
+    // or in the repeated ribs would otherwise punch holes in the face.
+    std::vector<BarSpan> rows(static_cast<std::size_t>(area.h));
+    std::int32_t widest = 0;
+    for (std::int32_t y = 0; y < area.h; ++y) {
+        BarSpan& row = rows.at(static_cast<std::size_t>(y));
+        bool previous = false;
+        for (std::int32_t x = 0; x < area.w; ++x) {
+            const bool moves = limit.at({x, y}) && up.at({x, y}) != down.at({x, y});
+            if (moves && previous) {
+                if (row.to == 0) {
+                    row.from = x - 1;
+                }
+                row.to = x + 1;
+            }
+            previous = moves;
+        }
+        widest = std::max(widest, row.to - row.from);
+    }
+    if (widest < 3) {
+        return {area, {}};
+    }
+
+    // Bridge unchanged rows between moving ones. Ignore short glints above and below the plate.
+    BarSpan word{area.w, 0};
+    std::int32_t first = area.h, last = -1;
+    for (std::int32_t y = 0; y < area.h; ++y) {
+        const BarSpan row = rows.at(static_cast<std::size_t>(y));
+        if ((row.to - row.from) * 2 < widest) {
+            continue;
+        }
+        for (std::int32_t gap = last + 1; last >= 0 && gap < y; ++gap) {
+            const BarSpan before = rows.at(static_cast<std::size_t>(last));
+            rows.at(static_cast<std::size_t>(gap)) = {std::max(before.from, row.from), std::min(before.to, row.to)};
+        }
+        word = {std::min(word.from, row.from), std::max(word.to, row.to)};
+        first = std::min(first, y);
+        last = y;
+    }
+    // GAME sinks its lettering alone. Include the dark ground immediately around the word, inside the metal posts.
+    if (letters) {
+        first = std::max(0, first - 1);
+        last = std::min(area.h - 1, last + 1);
+        std::fill(rows.begin() + first, rows.begin() + last + 1,
+                  BarSpan{std::max(0, word.from - 2), std::min(area.w, word.to + 2)});
+    }
+
+    // Leave one full pixel dark, including diagonals at every bend. The next three layers give the strength
+    // of the light, measured from the actual contour even on a slanted side.
+    render::Framebuffer8 face(size);
+    for (std::int32_t y = first; y <= last; ++y) {
+        const BarSpan row = rows.at(static_cast<std::size_t>(y));
+        for (std::int32_t x = row.from; x < row.to; ++x) {
+            face.put({x, y}, limit.at({x, y}));
+        }
+    }
+    auto mask = std::make_shared<render::Sprite>();
+    mask->size = size;
+    mask->coding = render::Sprite::Coding::raw;
+    mask->bytes.resize(face.pixels().size());
+    for (int layer = 0; layer < 3; ++layer) {
+        render::Framebuffer8 inside(size);
+        for (std::int32_t y = 1; y + 1 < area.h; ++y) {
+            for (std::int32_t x = 1; x + 1 < area.w; ++x) {
+                const auto full = [&](std::int32_t r) {
+                    return face.at({x - 1, r}) && face.at({x, r}) && face.at({x + 1, r});
+                };
+                if (full(y) && full(y - 1) && full(y + 1)) {
+                    inside.put({x, y}, 1);
+                    ++mask->bytes.at(static_cast<std::size_t>(y * area.w + x));
+                }
+            }
+        }
+        face = std::move(inside);
+    }
+    return {area, std::move(mask)};
+}
+
 std::vector<PictureZone> MapLayout::zones() const {
     const std::int32_t rows = extra_rows();
     const std::int32_t e = extra();

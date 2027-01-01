@@ -289,7 +289,7 @@ std::uint8_t lit_colour(const formats::Vga6Palette& palette, std::uint8_t from, 
 // The place as if its lamp were on. `line`: a line of a list or a tiny place, which is lit alike up to its edges.
 // `kept`: pixels of a picture that stay as they are, from the place's corner on; with `only` they alone are lit.
 void light_place(Surface& surface, const render::Rect& place, const formats::Vga6& light, bool line, double strong = 1,
-                 const render::Framebuffer8* kept = nullptr, bool only = false) {
+                 const render::Framebuffer8* kept = nullptr, bool only = false, bool graded = false) {
     // The new colour of each old one, per step of the soft edge; made when it is first needed.
     std::array<std::array<std::optional<std::uint8_t>, 256>, kSoftEdge> table{};
     const render::Rect seen = render::intersect(place, {0, 0, surface.width(), surface.height()});
@@ -297,9 +297,15 @@ void light_place(Surface& surface, const render::Rect& place, const formats::Vga
         for (std::int32_t x = seen.x; x < seen.x + seen.w; ++x) {
             const std::int32_t edge = std::min(
                 {x - place.x, y - place.y, place.x + place.w - 1 - x, place.y + place.h - 1 - y, kSoftEdge - 1});
-            const std::int32_t step = line || only ? kSoftEdge - 1 : edge;
-            if (kept != nullptr && (kept->at({x - place.x, y - place.y}) != 0) != only) {
-                continue;
+            std::int32_t step = line || only ? kSoftEdge - 1 : edge;
+            if (kept != nullptr) {
+                const int mask = kept->at({x - place.x, y - place.y});
+                if ((mask != 0) != only) {
+                    continue;
+                }
+                if (only && graded) {
+                    step = std::min(mask, kSoftEdge) - 1;
+                }
             }
             const std::uint8_t old = surface.pixels().at({x, y});
             auto& lit = table.at(static_cast<std::size_t>(step)).at(old);
@@ -344,7 +350,8 @@ void draw_field_mark(Surface& surface, const MarkFields& fields, const render::R
         constexpr double kGroundOnly = 2;
         render::Framebuffer8 kept({part.area.w, part.area.h}, 0);
         render::draw_sprite(kept, *part.keeps, {part.keeps_at.x - part.area.x, part.keeps_at.y - part.area.y}, nullptr);
-        light_place(surface, part.area, light, false, part.only ? 1 : kGroundOnly * part.strong, &kept, part.only);
+        light_place(surface, part.area, light, false, part.only ? 1 : kGroundOnly * part.strong, &kept, part.only,
+                    part.plate);
     }
     if (parted) {
         return;
