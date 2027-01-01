@@ -494,6 +494,13 @@ TEST_CASE("mod panel: the trial of the tool looks at each of them", "[mods][scri
     CHECK(colony[0].line == 2);
     CHECK_FALSE(colony[0].warning);
     CHECK_THAT(colony[0].sentence(Language::english), ContainsSubstring("panel \"colony\""));
+    // A colony of another empire is on the screen, too: then there is no number of his.
+    const auto foreign = tried("on('panel', function(e) page.text('sum') page.colony_name(e.colony) end)", two);
+    REQUIRE(foreign.size() == 1);
+    CHECK_FALSE(foreign[0].warning);
+    CHECK(tried("on('panel', function(e) if e.colony then page.text('sum') page.colony_name(e.colony) end end)",
+                R"("panels": ["colony"])")
+              .empty());
     const auto deaf = tried("on('page', function() page.text('head') end)", on_map);
     REQUIRE(deaf.size() == 1);
     CHECK(deaf[0].warning);

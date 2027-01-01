@@ -255,8 +255,8 @@ std::string Comforts::tooltip(render::Point at) {
         return {};
     }
     if (panel_tooltip_) {
-        if (std::string panel = panel_tooltip_(at); !panel.empty()) {
-            return panel;
+        if (auto panel = panel_tooltip_(at)) {
+            return std::move(*panel);
         }
     }
     const ui::Screen* top = stack_.top();
@@ -424,7 +424,8 @@ bool Comforts::take_key(const ui::InputEvent& event) {
     if (!goals && !action) {
         return false;
     }
-    if (over_box && back_to_map() == nullptr) {
+    // The key of the panels does nothing while a box is open: it does not close it either (#2846).
+    if (over_box && action != ui::ComfortAction::mod_panels && back_to_map() == nullptr) {
         return true;  // the box wants something first
     }
     if (goals) {
@@ -435,7 +436,7 @@ bool Comforts::take_key(const ui::InputEvent& event) {
         return false;  // a game without scripts of mods leaves the key free
     }
     if (*action == ui::ComfortAction::mod_panels) {
-        return next_panel_ && next_panel_();
+        return !over_box && next_panel_ && next_panel_();
     }
     if (*action == ui::ComfortAction::design_fill) {
         return press_fill_ship();

@@ -41,7 +41,20 @@ public:
     bool next();
     bool escape(const ui::InputEvent& event) { return !stack_.fading() && panels_.escape(event); }
     bool mouse(const ui::InputEvent& event, render::Point stage, render::Point picture) {
-        return !stack_.fading() && panels_.mouse(event, stage, picture);
+        if (stack_.fading()) {  // nothing is clicked now, but a button that is let go is let go
+            if (event.type == ui::InputEvent::Type::mouse_up) {
+                panels_.press_lost();
+            }
+            return false;
+        }
+        return panels_.mouse(event, stage, picture);
+    }
+    [[nodiscard]] bool covers(render::Point stage, render::Point picture) const noexcept {
+        return !stack_.fading() && panels_.covers(stage, picture);
+    }
+    [[nodiscard]] std::optional<ui::ClickSound> sound(const ui::InputEvent& event, render::Point stage,
+                                                      render::Point picture) const noexcept {
+        return stack_.fading() ? std::nullopt : panels_.sound(event, stage, picture);
     }
     // The screen that has a panel switched on, from 1; 0 = none.
     [[nodiscard]] std::size_t beside() const;
