@@ -36,7 +36,7 @@ Language list_language(const Session& session) {
     return names_language(session) == DataLanguage::german ? Language::german : Language::english;
 }
 
-// A name of the player's data (font codes) as UTF-8.
+// The data's own name of a race, in its codes; empty without data.
 std::string people_name(const Session& session, std::uint8_t picture) {
     constexpr std::size_t kRaceNameString = 645;  // of the texts of the data, one for each race (new_game.cpp)
     if (!session.assets) {
@@ -50,6 +50,7 @@ std::string people_name(const Session& session, std::uint8_t picture) {
     return {};
 }
 
+// A name of the player's data (font codes) as UTF-8.
 std::string data_name(const Session& session, std::string_view codes) {
     return render::font_text_to_utf8(codes, names_language(session));
 }
