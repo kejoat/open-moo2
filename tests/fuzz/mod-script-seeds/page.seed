@@ -1,0 +1,13 @@
+won("page", function(event)
+  page.heading("hello")
+  page.text("sum") page.number(game.shown("sum")) page.empire_name(0)
+  page.table() page.column("hello") page.column("sum")
+  for i = 1, game.own("colonies") do
+    if i > 100 then break end
+    page.row() page.colony_name(i) page.number(game.colony(i, "population"))
+  end
+  for turn = 1, event.turn do
+    if turn > 50 then break end
+    page.bar("sum", game.own_at("income", turn), 200) page.number(turn)
+  end
+end)

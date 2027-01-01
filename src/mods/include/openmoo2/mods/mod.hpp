@@ -34,6 +34,9 @@ inline constexpr std::size_t kMostNumbers = 20'000;  // more than the rule table
 // The script of a mod (#2801), the one place there is, and how many flags and counters it may name.
 inline constexpr std::string_view kScriptFile = "script/main.lua";
 inline constexpr std::size_t kMostVariables = 64;
+// The second text, which fills the windows of the mod (#2804), and how many numbers the first one may pass on to it.
+inline constexpr std::string_view kWindowFile = "script/window.lua";
+inline constexpr std::size_t kMostShown = 32;
 inline constexpr std::int64_t kMostCounter = 1'000'000'000;  // as in a campaign
 // What a save carries of a mod with a script: mod.json, the words and the script together.
 inline constexpr std::size_t kMostCarried = std::size_t{512} << 10;
@@ -84,7 +87,9 @@ struct Mod {
     std::size_t pictures = 0;                              // files with them; this version does not use them yet
     std::string script{};                                  // its text, empty = none. Only its signs are looked at here
     std::vector<ScriptVariable> variables{};
-    // mod.json, the words and the script as a mod of their own, for the save; empty without a script.
+    std::string window{};              // the text that fills its windows, empty = none; only beside a script
+    std::vector<std::string> shown{};  // the names of the numbers that the script may show a person in them
+    // mod.json, the words and both texts as a mod of their own, for the save; empty without a script.
     std::vector<std::uint8_t> carried{};
     std::string sha256{};  // of the file, empty = a folder
     // SHA-256 of what a game takes from it: the main file, the words, the numbers and the script. Names are only shown,

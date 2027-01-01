@@ -66,6 +66,15 @@ struct Taking {
 
 }  // namespace
 
+Expected<int, std::string> shown_name(const Mod& mod, const Value& arg) {
+    const std::string& name = std::get<std::string>(arg);
+    const auto found = std::ranges::find(mod.shown, name);
+    if (found == mod.shown.end()) {
+        return Unexpected{std::format("there is no {} in \"shown\" of mod.json", name)};
+    }
+    return static_cast<int>(found - mod.shown.begin());
+}
+
 Expected<int, std::string> empire_of(const ScriptWords& words, const Value& arg) {
     const std::int64_t number = std::get<std::int64_t>(arg);
     if (number < 1 || number > words.empires) {

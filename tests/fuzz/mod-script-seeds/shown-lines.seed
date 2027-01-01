@@ -1,0 +1,7 @@
+lscript MARK 1 runs 3 22000 0 1
+value trust 12
+shown 1 sum -5
+shown 13 left 1000000000
+script MARK 1 runs 2 500000 1 0
+shown 1 sum 5
+shown 1 sum 6
