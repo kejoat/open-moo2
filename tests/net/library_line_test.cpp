@@ -209,6 +209,12 @@ TEST_CASE("library line: places that are none, and one where nobody answers", "[
     CHECK(guest.connect("localhost:4000") == nullptr);
     CHECK(guest.connect("127.0.0.1") == nullptr);
     CHECK(guest.connect("") == nullptr);
+    // Another computer is none either until the home network opens (#2595): nothing is sent there. These addresses
+    // belong to nobody, they are kept for examples.
+    for (const char* other : {"192.0.2.1:47624", "198.51.100.7:47624", "[2001:db8::1]:47624"}) {
+        CAPTURE(other);
+        CHECK(guest.connect(other) == nullptr);
+    }
     const auto line = guest.connect("127.0.0.1:41629");
     REQUIRE(line);
     CHECK(line->open());
