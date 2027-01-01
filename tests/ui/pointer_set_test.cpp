@@ -41,8 +41,8 @@ TEST_CASE("pointer sets: every kind of every people is there, with its movements
                 if (!film) {
                     continue;
                 }
-                CHECK(film->dots == 16);          // of the game's picture, two of the drawing for each (#2620)
-                CHECK(film->hot == l.idle->hot);  // a movement never changes what is clicked
+                CHECK(film->dots == render::kPointerDots);  // of the game's picture
+                CHECK(film->hot == l.idle->hot);            // a movement never changes what is clicked
                 CHECK(film->each.count() >= 30);
                 CHECK(std::ranges::all_of(film->pictures, [](const render::Rgba32Image& picture) {
                     return picture.size == render::Size{32, 32} && picture.bytes.size() == 32 * 32 * 4;
@@ -179,7 +179,7 @@ TEST_CASE("pointer sets: a kind without a drawing shows the original's picture (
     palette.colors[7] = {1, 2, 3};
     const auto film = ui::original_pointer_film(images, palette, 17, 12);
     REQUIRE(film);
-    CHECK(film->dots == 16);
+    CHECK(film->dots == render::kPointerDots);
     CHECK(film->hot == render::Point{12, 12});
     REQUIRE(film->pictures.size() == 1);
     CHECK(film->pictures[0].size == render::Size{24, 24});

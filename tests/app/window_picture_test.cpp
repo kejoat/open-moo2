@@ -96,7 +96,7 @@ Pictures play(const Run& how) {
     fs::remove_all(data / "screenshots");
     std::ofstream(data / "script.txt", std::ios::binary) << "at 20 move " << kMouse.x << " " << kMouse.y << "\n"
                                                          << (how.key ? "at 40 key f12\n" : "");
-    std::ofstream(data / "set.ini", std::ios::binary) << "pointer_size = " << how.percent << "\n";
+    std::ofstream(data / "set.ini", std::ios::binary) << "pointer_scale = " << how.percent << "\n";
     app::Options o;
     o.headless = true;
     o.mute = true;
@@ -167,7 +167,7 @@ render::Rect differs(const formats::RgbImage& a, const formats::RgbImage& b) {
 
 TEST_CASE("pointer size: in the Remake the original's pointer is as large as a drawn one at every size (#2818)",
           "[app][pointer][input-script]") {
-    for (const auto& [percent, side] : {std::pair{50, 12}, {100, 16}, {150, 24}, {200, 32}}) {
+    for (const auto& [percent, side] : {std::pair{50, 12}, {100, 24}, {150, 36}, {200, 48}}) {
         INFO(percent);
         const render::Rect wanted{kMouse.x, kMouse.y, side, side};
         const Pictures original = play({.percent = percent, .key = false});
@@ -207,9 +207,9 @@ TEST_CASE("F12 keeps a picture of the window with the pointer, whichever it is (
     CHECK(at.x >= kMouse.x);
     CHECK(at.x < kMouse.x + 4);
     CHECK(at.y >= kMouse.y);
-    CHECK(at.y < kMouse.y + 8);
+    CHECK(at.y < kMouse.y + 12);
     CHECK(at.h > 24);
-    CHECK(at.h < 60);
+    CHECK(at.h < 90);
 }
 
 TEST_CASE("F12 tells where the picture is, and Classic knows no such key (#2819)",

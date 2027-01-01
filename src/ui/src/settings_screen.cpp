@@ -626,8 +626,8 @@ void SettingsScreen::draw_small_picture(Surface& surface, const render::PointerF
         return;
     }
     if (small_.of != film || small_.palette != surface.palette()) {
-        constexpr std::int32_t kLine = 16;  // a line of the list; a larger pointer is shown half as large
-        small_ = {film, surface.palette(), film->dots > kLine ? film->dots / 2 : film->dots, {}};
+        constexpr std::int32_t kLine = 16;  // a line of the list: every sample is as high, whatever its size (#2981)
+        small_ = {film, surface.palette(), kLine, {}};
         const render::Rgba32Image picture = render::pointer_in_size(film->pictures.front(), small_.side);
         // The nearest colour the screen below has: over the main menu violet and olive are grey (2026-12-30).
         const auto nearest = [&](const formats::Vga6& want) {

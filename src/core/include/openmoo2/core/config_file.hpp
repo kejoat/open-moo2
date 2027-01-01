@@ -74,6 +74,7 @@ struct ProgramSettings {
     StartAs start_as = StartAs::automatic;
     bool old_fullscreen = false;  // a line `fullscreen = true` of a file from before start_as (#535)
     OldBattleWindows old_battle{};
+    int old_pointer_size = 100;  // a line `pointer_size` of a file from before the larger pointers (#2981)
     bool vsync = true;
     PointerChoice pointer = PointerChoice::automatic;
     LogSettings log{};

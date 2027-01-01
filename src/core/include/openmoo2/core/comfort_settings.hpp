@@ -162,7 +162,7 @@ struct ComfortSettings {
     int fade_speed = 100;
     // Animations and the screen clock (blinking, scrolling, ...), 25 .. 400; videos always play at their own speed.
     int animation_speed = 100;
-    int pointer_size = 100;  // Remake: the mouse pointer in percent of its usual size (#2425)
+    int pointer_size = 100;  // Remake: the mouse pointer in percent of its usual size (#2425, #2981)
     PointerMotion pointer_moves = PointerMotion::as_others;  // Remake: the peoples' pointers move a little (#2440)
     bool skip_intro = false;                                 // no start-up videos
     bool auto_save_every_turn = false;  // an own auto-save slot before every turn end, on top of the original's cadence

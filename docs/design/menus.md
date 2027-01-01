@@ -293,7 +293,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 4 | keys for the ships of a fleet | `keys_fleets` | F |
 |  | 5 | filling ship designs (#700, #1053) | `design_fill` | new |
 | Mouse | 6 | the pointer: the system's, the game's, that of a race or own pictures, with a small picture beside the name (#2426) | `pointer` | - |
-|  | 7 | size of the pointer (#2425) | `pointer_size` | new |
+|  | 7 | size of the pointer (#2425, #2981) | `pointer_scale` | new |
 |  | 8 | the races' pointers move a little: as the other animations, always or never (#2440, #2936) | `pointer_moves` | new |
 |  | 9 | wheel moves lists | `wheel_lists` | F |
 |  | 10 | map moves at the edge | `edge_scroll` | F |
@@ -380,7 +380,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `game_last_slot`, `game_declined_states`, `game_load_folder`, `campaign_scripts_allowed`, `mod_panels_on`, `new_game_*`, `last_rules_classic`, `moved_settings`, `tip_wait_all_told`, `tutorial_offered` | the program's memory |
 | `ship_initiative` | a rule of each game in the Remake (#940), in the row "rule changes" |
 | `battle_panel_own`, `battle_panel_target` | on the page that the row of the battle panel opens |
-| `tutorial`, `tutorial_step`, `battle_specials`, `battle_crew`, `battle_ships_to_move`, `battle_target_systems`, `battle_target_weapons`, `battle_target_crew`, `battle_window_order` | of older versions, only read |
+| `pointer_size`, `tutorial`, `tutorial_step`, `battle_specials`, `battle_crew`, `battle_ships_to_move`, `battle_target_systems`, `battle_target_weapons`, `battle_target_crew`, `battle_window_order` | of older versions, only read |
 
 The rule options themselves (195 fixes, 81 changes, among them two ways of two rules each, four steps of one rule, six numbers of race picks and 42 steps of the eleven settings of the galaxy, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.

@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The size of the system's pointer over the window (#2425, Remake): SDL gives the system's arrow in one size only, so
-// the window gets a plain arrow of our own (ui/plain_arrow.hpp). At 100 percent it is one and a half times as large as
-// the system's, which was much smaller than the other pointers (#2619). Classic keeps the system's own.
+// the window gets a plain arrow of our own (ui/plain_arrow.hpp). At 100 percent it is two and a quarter times as large
+// as the system's, which is much smaller than the other pointers (#2619, #2981). Classic keeps the system's own.
 #include <algorithm>
 #include <cstdint>
 #include <optional>
@@ -19,7 +19,7 @@ namespace openmoo2::app {
 // it ends there; but whoever asks for a larger one never gets one that is smaller than the system's.
 [[nodiscard]] constexpr std::int32_t arrow_side(std::int32_t system, int percent) noexcept {
     constexpr std::int32_t kMost = 256;
-    const std::int32_t side = system * percent * 3 / 200;
+    const std::int32_t side = system * percent * 9 / 400;
     return std::clamp(side, 8, side > system ? std::max(system, kMost) : kMost);
 }
 

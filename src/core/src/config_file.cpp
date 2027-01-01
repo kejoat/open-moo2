@@ -822,10 +822,16 @@ void add_window_keys(std::vector<Key>& t) {
                            "pictures/pointers beside the saves. --pointer wins.",
                            kPointerWords, "own_race", [](auto& c) -> auto& { return c.program.pointer; }));
     t.push_back(
-        capped_key("pointer_size",
+        capped_key("pointer_scale",
                    "Size of the mouse pointer in percent, for every kind of pointer. Each clicks at the same point as "
                    "before.",
                    kPointerSizeMin, kPointerSizeMax, 150, [](auto& c) -> auto& { return c.comfort.pointer_size; }));
+    t.push_back(capped_key(
+        "pointer_size",
+        "Of an older version, when the pointers were smaller; it counts only while pointer_scale is missing. "
+        "You can delete this line.",
+        kPointerSizeMin, kPointerSizeMax, 150, [](auto& c) -> auto& { return c.program.old_pointer_size; }));
+    t.back().old = true;
     t.push_back(
         choice_key("pointer_moves",
                    "The pointers of the races move a little: on a click, over a ship and while you wait. No click "
@@ -989,6 +995,11 @@ void add_battle_panel_keys(std::vector<Key>& t) {
 }
 
 }  // namespace
+
+int pointer_size_today(int before) noexcept {
+    constexpr int kUsual = 100, kStep = 25;
+    return before <= kUsual ? before : std::max(kUsual, before * 2 / 3 / kStep * kStep);
+}
 
 // A file from before the tiles: a window that was switched off is hidden, and all of them off was the panel of the
 // original.

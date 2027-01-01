@@ -645,15 +645,54 @@ TEST_CASE("pointer size: kept in the file, 100 in Classic (#2425)", "[core][sett
     }
     // The largest size was 400 until #2615: such a file counts as 200, and nothing in it is a mistake.
     for (const char* large : {"200", "201", "300", "400", "9999"}) {
-        const ComfortParse p = parse_comfort_settings(std::string{"pointer_size = "} + large);
+        const ComfortParse p = parse_comfort_settings(std::string{"pointer_scale = "} + large);
         CHECK(p.settings.pointer_size == 200);
         CHECK(p.warnings.empty());
         CHECK(effective_comfort_settings(p.settings, true).pointer_size == 100);
     }
-    CHECK(parse_comfort_settings("pointer_size = 50\n").settings.pointer_size == 50);
+    CHECK(parse_comfort_settings("pointer_scale = 50\n").settings.pointer_size == 50);
     for (const char* wrong : {"49", "-300", "large"}) {
-        const ComfortParse p = parse_comfort_settings(std::string{"pointer_size = "} + wrong);
+        const ComfortParse p = parse_comfort_settings(std::string{"pointer_scale = "} + wrong);
         CHECK(p.settings.pointer_size == 100);
         CHECK(p.warnings.size() == 1);
     }
+}
+
+// 100 percent is what 150 was: who had chosen 150 or more keeps the look, as far as the list has it (#2981).
+TEST_CASE("pointer size: a size chosen before the larger pointers is taken over once (#2981)",
+          "[core][settings][classic]") {
+    for (const auto& [before, now] :
+         {std::pair{50, 50}, {75, 75}, {100, 100}, {125, 100}, {150, 100}, {200, 125}, {400, 125}}) {
+        CAPTURE(before);
+        const std::string old = "pointer_size = " + std::to_string(before) + "\n";
+        const ComfortParse p = parse_comfort_settings(old);
+        CHECK(p.settings.pointer_size == now);
+        CHECK(p.warnings.empty());
+        CHECK(effective_comfort_settings(p.settings, true).pointer_size == 100);
+        // The same on every later start, also when the file is written anew each time.
+        std::string file = old;
+        for (int start = 0; start < 3; ++start) {
+            const RefreshedConfig next = refresh_config(file);
+            REQUIRE(next.state != RefreshedConfig::State::refused);
+            file = next.state == RefreshedConfig::State::done ? next.text : file;
+            CHECK(parse_comfort_settings(file).settings.pointer_size == now);
+        }
+        // What the player chooses from then on counts, the default too: the old line is over.
+        for (const int chosen : {200, 100, 150, 50, 100}) {
+            CAPTURE(chosen);
+            PlayerConfig config = parse_config(file).config;
+            config.comfort.pointer_size = chosen;
+            file = update_config(file, config);
+            CHECK(parse_comfort_settings(file).settings.pointer_size == chosen);
+        }
+    }
+    // A file of the version before, as that version wrote it, with the line in its place.
+    std::string file = format_config({});
+    const std::size_t at = file.find("\n#pointer_scale = 100");
+    REQUIRE(at != std::string::npos);
+    file.replace(at, std::string_view{"\n#pointer_scale = 100"}.size(), "\npointer_size = 150");
+    CHECK(parse_comfort_settings(file).settings.pointer_size == 100);
+    // Today's line goes before the old one, wherever it stands.
+    CHECK(parse_comfort_settings("pointer_scale = 150\npointer_size = 200\n").settings.pointer_size == 150);
+    CHECK(parse_comfort_settings("pointer_size = 200\npointer_scale = 150\n").settings.pointer_size == 150);
 }

@@ -242,7 +242,7 @@ TEST_CASE("pointer sets: the waiting pointer while a game is read, also out of a
     // The game's own pointer in twice its size: the clock of a battle stays at the mouse, though the question over the
     // battle has closed, and also when the battle itself has and the rest of the turn takes long (#2506).
     const auto original = app::PointerStyle::original;
-    const std::string twice = "pointer_size = 200\n";
+    const std::string twice = "pointer_scale = 200\n";
     CHECK(runs.read_again("original-battle", original, found->save, in_battle, twice) ==
           std::pair<std::int64_t, int>{1, 15});
     CHECK(app::clock_hot() == ui::kBattlePointerHot);

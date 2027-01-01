@@ -567,7 +567,7 @@ TEST_CASE("settings: a number of the player's own file is shown as it is (#1158)
 }
 
 TEST_CASE("settings: the sizes of the pointer go from 50 to 200 percent (#2615)", "[ui][settings][pointer]") {
-    const auto row = std::ranges::find(ui::settings_rows(), "pointer_size", &ui::SettingRow::key);
+    const auto row = std::ranges::find(ui::settings_rows(), "pointer_scale", &ui::SettingRow::key);
     REQUIRE(row != ui::settings_rows().end());
     std::vector<int> sizes;
     for (const ui::SettingChoice& choice : row->choices) {
