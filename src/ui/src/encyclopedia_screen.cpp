@@ -551,47 +551,16 @@ bool EncyclopediaScreen::pictures_move() const {
 
 // The player has switched the motion on or off since the last look: the picture is held where it is, or goes on.
 void EncyclopediaScreen::look_at_motion() {
-    const bool trial = trial_on();
     if (moving_ == pictures_move()) {
-        if (!moving_ && trial == (motion_ == Motion::held)) {  // the trial was switched while the picture is held
-            motion_ = trial ? Motion::still : Motion::held;
-        }
         return;
     }
     moving_ = !moving_;
     OPENMOO2_LOG_DEBUG("ui", "encyclopedia: the pictures {}", moving_ ? "turn now" : "are held now");
-    if (!trial) {
-        motion_ = moving_ ? Motion::turns : Motion::held;
-        return;
-    }
-    if (motion_ == Motion::still) {
-        step_ = trial_picture().nearest();
-    }
-    if (!has_motion_switch()) {  // the animations are off: no way in between
-        motion_ = moving_ ? Motion::turns : Motion::still;
-    } else if (moving_) {
-        motion_ = motion_ == Motion::runs_on ? Motion::turns : Motion::fades_in;
-    } else if (motion_ == Motion::fades_in) {
-        motion_ = Motion::fades_out;
-    } else {
-        faded_ = 0;
-        motion_ = trial_picture().similar() ? Motion::runs_on : Motion::fades_out;
-    }
-    faded_ = motion_ == Motion::still ? StopPicture::kFadeTicks : faded_;
 }
 
 void EncyclopediaScreen::set_pictures(PictureSource source) {
     picture_source_ = std::move(source);
     find_turning();
-}
-
-void EncyclopediaScreen::set_trial(std::function<bool()> stop_shows_still) {
-    trial_ = std::move(stop_shows_still);
-    find_turning();
-}
-
-bool EncyclopediaScreen::trial_on() const {
-    return trial_ && trial_() && turning_ && page_ && book_->pages[*page_].picture && book_->pages[*page_].palette;
 }
 
 // Another picture or another room: its frames are made anew, each when it is shown.
@@ -603,7 +572,6 @@ void EncyclopediaScreen::fit_turning() {
     fitted_of_ = turning_;
     fitted_for_ = room;
     fitted_.clear();
-    trial_picture_.reset();
     if (turning_ && !turning_->frames.empty()) {
         fitted_.resize(turning_->frames.size());
         fitted_size_ = fitted(turning_->frames.front().size, largest_picture(room));
@@ -619,31 +587,8 @@ const PixelImage& EncyclopediaScreen::fitted_frame(std::size_t frame) {
     return out;
 }
 
-StopPicture& EncyclopediaScreen::trial_picture() {
-    fit_turning();
-    if (!trial_picture_) {
-        const BookPage& page = book_->pages[*page_];
-        trial_picture_.emplace(resized(*turning_, fitted_size_), to_pixels(*page.picture), *page.palette, 1);
-    }
-    return *trial_picture_;
-}
-
-const StopPicture::Shown* EncyclopediaScreen::trial_shown() {
-    if (motion_ == Motion::still && trial_on()) {
-        return &trial_picture().still();
-    }
-    return (motion_ == Motion::fades_out || motion_ == Motion::fades_in) && trial_on()
-               ? &trial_picture().fade(turning_->frame_at(step_), faded_,
-                                       {.light = room_lines_,
-                                        .width = room_size_.w,
-                                        .at = {picture_.at.x - layout_.room.x, picture_.at.y - layout_.room.y},
-                                        .colours = kRoomColours})
-               : nullptr;
-}
-
 // Only the open page has its frames in memory. It begins with the one that is nearest to the view of the still picture.
-// What a page shows while the pictures are held is decided here (Q155): the turning one, so that nothing jumps. Without
-// it (`turning_` null while `moving_` is false, asked again by look_at_motion) it would be the still picture.
+// It is held at the frame it shows, as a film is, so that nothing jumps (#2499).
 void EncyclopediaScreen::find_turning() {
     const BookPage* const page = page_ ? &book_->pages[*page_] : nullptr;
     moving_ = pictures_move();
@@ -653,9 +598,6 @@ void EncyclopediaScreen::find_turning() {
                 ? nearest_frame(*turning_, to_pixels(*page->picture), *page->palette)
                 : 0;
     look_at_room();
-    trial_picture_.reset();
-    motion_ = moving_ ? Motion::turns : trial_on() ? Motion::still : Motion::held;
-    faded_ = motion_ == Motion::still ? StopPicture::kFadeTicks : 0;
     stale_ = true;
 }
 
@@ -671,7 +613,7 @@ void EncyclopediaScreen::look_at_room() {
 }
 
 std::optional<std::size_t> EncyclopediaScreen::turning_frame() const {
-    if (!turning_ || turning_->frames.empty() || motion_ == Motion::still) {
+    if (!turning_ || turning_->frames.empty()) {
         return std::nullopt;
     }
     return turning_->frame_at(step_);
@@ -787,16 +729,8 @@ void EncyclopediaScreen::set_over_tree(std::shared_ptr<bool> close_all) {
 
 // Only the top screen ticks, so the flag reaches this window when the tree above has closed.
 Transition EncyclopediaScreen::tick() {
-    if ((motion_ == Motion::turns || motion_ == Motion::runs_on) && turning_ && !turning_->frames.empty() &&
-        pace_.tick()) {
+    if (moving_ && turning_ && !turning_->frames.empty() && pace_.tick()) {
         step_ = (step_ + 1) % turning_->round();
-    }
-    if (motion_ == Motion::runs_on && turning_->frame_at(step_) == trial_picture().nearest()) {
-        motion_ = Motion::fades_out;
-    } else if (motion_ == Motion::fades_out && ++faded_ >= StopPicture::kFadeTicks) {
-        motion_ = Motion::still;
-    } else if (motion_ == Motion::fades_in && --faded_ <= 0) {
-        motion_ = Motion::turns;
     }
     if (over_tree_ || !*closing_) {
         return Transition::stay();
@@ -1630,14 +1564,8 @@ void EncyclopediaScreen::draw(Surface& surface) {
     surface.set_palette(art.palette);
     add_own_greens(surface);
     const BookPage* page = page_ ? &book_->pages[*page_] : nullptr;
-    if (stale_ && trial_on()) {  // the trial needs to know how large the picture is shown
-        layout_rows(NativePainter(surface, art.palette, art.fonts.get()));
-    }
     // The picture's colours come first: the painter looks for those of the window among all that are there.
-    const StopPicture::Shown* const shown = trial_shown();
-    if (shown != nullptr) {
-        surface.apply(shown->palette);
-    } else if (turning_) {
+    if (turning_) {
         surface.apply(turning_->palette);
     } else if (shows_) {
         surface.apply(shows_->palette);
@@ -1692,9 +1620,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
 
     draw_room(painter);
     const auto frame = turning_frame();
-    draw_picture(surface, shown != nullptr                   ? shown->image
-                          : frame && *frame < fitted_.size() ? fitted_frame(*frame)
-                                                             : picture_.image);
+    draw_picture(surface, frame && *frame < fitted_.size() ? fitted_frame(*frame) : picture_.image);
     for (const PictureName& name : picture_.names) {
         const std::int32_t y = name.at.y - picture_up();
         if (beside() || (y >= layout_.page.y && y + name.at.h <= layout_.page.y + layout_.page.h)) {

@@ -19,7 +19,6 @@
 #include "book_words.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
-#include "openmoo2/ui/stop_picture.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 #include "openmoo2/ui/turning_picture.hpp"
 
@@ -793,93 +792,6 @@ TEST_CASE("encyclopedia: pictures with colours of their own share the few a wind
     }
     CHECK(farthest <= 3);
     CHECK(ui::in_shared_colours({}).parts.empty());
-}
-
-TEST_CASE("encyclopedia, trial: one picture changes into the other in front of the room (#2632, #2499)", "[ui][book]") {
-    struct Back {
-        ~Back() { ui::set_access_look({}, Language::english); }
-    } back;
-    ui::set_access_look({}, Language::english);
-    // The turning one is an upright bar, the still one a lying bar, so most dots belong to one of them only.
-    constexpr std::int16_t kTurning = 192, kStill = 200;
-    const auto turning = std::make_shared<ui::TurningPicture>();
-    turning->palette = {.start = 192, .colours = {formats::Vga6{50, 40, 30}}};
-    ui::PixelImage upright({60, 60});
-    auto lying = std::make_shared<render::Sprite>();
-    lying->size = {60, 60};
-    lying->coding = render::Sprite::Coding::raw;
-    for (std::int32_t y = 0; y < 60; ++y) {
-        for (std::int32_t x = 0; x < 60; ++x) {
-            if (x >= 20 && x < 40) {
-                upright.set(x, y, kTurning);
-            }
-            lying->bytes.push_back(y >= 20 && y < 40 ? static_cast<std::uint8_t>(kStill) : std::uint8_t{0});
-        }
-    }
-    turning->frames.assign(15, upright);
-    const formats::PalettePart colours{.start = 200, .colours = {formats::Vga6{20, 30, 60}}};
-    // Without the window: at both ends only the dots of that picture are there, on lines as on the black ground.
-    ui::StopPicture trial(turning, ui::to_pixels(*lying), colours, 1);
-    std::vector<std::uint8_t> light(std::size_t{80} * 80);
-    for (std::size_t i = 0; i < light.size(); ++i) {
-        light[i] = static_cast<std::uint8_t>(i % 4);
-    }
-    const ui::StopPicture::Behind behind{
-        .light = light, .width = 80, .at = {10, 10}, .colours = {{{}, {0, 5, 0}, {1, 14, 1}, {0, 19, 0}}}};
-    const auto dots = [](const ui::PixelImage& image) {
-        std::vector<bool> out;
-        for (const std::int16_t v : image.pixels) {
-            out.push_back(v != ui::PixelImage::kClear);
-        }
-        return out;
-    };
-    CHECK((dots(trial.fade(0, 0, behind).image) == dots(upright)));
-    CHECK((dots(trial.fade(0, ui::StopPicture::kFadeTicks, behind).image) == dots(trial.still().image)));
-    // In the window: the first picture of the change looks like the one before it, the last one like the still one.
-    auto book = std::make_shared<ui::Book>();
-    book->pages = {page_named("Alpha")};
-    book->pages[0].picture = lying;
-    book->pages[0].palette = colours;
-    book->pages[0].turns = 12;
-    for (const render::Size canvas : {render::Size{640, 480}, {1280, 540}}) {
-        CAPTURE(canvas.w);
-        bool moves = true;
-        ui::EncyclopediaScreen s(letter_art(), book, Language::english, 0);
-        s.set_turning([&](int) { return turning; }, [&moves] { return moves; });
-        s.set_trial([] { return true; });
-        s.set_motion_switch({.press = [&moves] { moves = !moves; }});
-        s.set_canvas(canvas);
-        ui::Surface surface;
-        surface.set_size(canvas);
-        const auto look = [&] {  // the room with what stands in it, in real colours
-            s.draw(surface);
-            const render::Rect place = s.room_rect();
-            std::vector<formats::Vga6> out;
-            for (std::int32_t y = place.y; y < place.y + place.h; ++y) {
-                for (std::int32_t x = place.x; x < place.x + place.w; ++x) {
-                    out.push_back(surface.palette()[surface.pixels().at({x, y})]);
-                }
-            }
-            return out;
-        };
-        const auto lines = [&surface] { return std::ranges::count(surface.pixels().pixels(), kLine); };
-        using Motion = ui::EncyclopediaScreen::Motion;
-        const auto before = look();
-        moves = false;
-        const auto first = look();
-        REQUIRE(s.motion() == Motion::fades_out);
-        CHECK((first == before));
-        std::ptrdiff_t fewest = lines();
-        while (s.motion() == Motion::fades_out) {
-            (void)look();
-            fewest = std::min<std::ptrdiff_t>(fewest, lines());
-            s.tick();
-        }
-        REQUIRE(s.motion() == Motion::still);
-        (void)look();
-        CHECK(lines() > 1000);
-        CHECK(fewest > 1000);
-    }
 }
 
 TEST_CASE("technology tree: the letters under the pointer have no green edge, their band stays (#2627)", "[ui][book]") {

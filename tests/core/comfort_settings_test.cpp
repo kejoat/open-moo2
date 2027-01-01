@@ -360,11 +360,12 @@ TEST_CASE(
     CHECK(on.warnings.empty());
     CHECK(effective_comfort_settings(on.settings, false).comforts.book_still);
     CHECK_FALSE(effective_comfort_settings(on.settings, true).comforts.book_still);
-    // The trial of what stop shows (Q155) is off at first, too.
-    CHECK_FALSE(default_comfort_settings().comforts.book_stop_still);
-    const ComfortParse trial = parse_comfort_settings("encyclopedia_stop_still = true\n");
-    CHECK(effective_comfort_settings(trial.settings, false).comforts.book_stop_still);
-    CHECK_FALSE(effective_comfort_settings(trial.settings, true).comforts.book_stop_still);
+    // The trial of what stop shows is over (#2499): a file that has its line is right, and the next one is without it.
+    for (const char* const word : {"true", "false"}) {
+        const ComfortParse old = parse_comfort_settings(std::string{"encyclopedia_stop_still = "} + word + "\n");
+        CHECK(old.warnings.empty());
+        CHECK(format_comfort_settings(old.settings).find("encyclopedia_stop_still") == std::string::npos);
+    }
 }
 
 TEST_CASE("comfort settings: the tutorial marks with light only when the player says so, never in Classic (#2501)",
