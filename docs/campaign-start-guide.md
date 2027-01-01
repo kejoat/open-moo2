@@ -371,6 +371,32 @@ The conditions of section 9, `after` and `asked_for` (section 10) and `chosen`, 
 | `reveal_star` | `who`, `place` | it has seen the star |
 | `change_planet` | `place`, `orbit`, `climate` (0 to 9), `minerals` (0 to 4), `size` (0 to 4, may be missing) | a planet where nobody lives gets another climate, other minerals and another size |
 | `scene` | `scene` | the talk is shown (section 10) |
+| `game_event` | `event` (`closed_road`), `turns` (1 to 100) | no ship leaves for another star for so many turns (below) |
+
+### A raid
+
+Invaders or monsters come in the strength you choose, and leave again. Design their ship in `designs` of the map, then let it come with `create_ships`:
+
+```json
+"designs": [{ "id": "stranger", "kind": "invader", "hull": 1 }, { "id": "beast", "kind": "monster", "monster": 2 }]
+```
+
+```json
+{ "do": "create_ships", "who": "invaders", "place": "gate", "design": "stranger", "count": { "easy": 1, "normal": 2, "hard": 4 } }
+```
+
+- **`who`** is `"invaders"` or `"monsters"`, no id of an empire, and no empire may be called so. `"kind": "invader"` belongs to the first, `"monster"` to the second.
+- **The ships are those of the game:** you choose the kind and the number. `hull` of an invader is 0 to 4, from small to very large; its devices grow with the game's level. `monster` is 0 (lays waste the world it bombs), 1 (takes over ships), 2 (the strongest), 3 (never attacks, but is in the way) or 4 (many guns of one kind). `name` may give them a name of your own.
+- **Come and go:** the ships are at the star at once, so the player has one turn to prepare. In the next turn they attack what is there, a colony before a fleet. Without `hold` they leave after that, whether anybody was there or not.
+- **The player sees them** at a star he has explored, or within reach of his scanners. Otherwise only your text tells of them; `reveal_star` helps.
+- **Come and stay:** with `"hold": true` and a `group` they stay and attack every turn, until `remove_group` takes them away at once, or the order `free` lets them leave after one more attack.
+- **Did the player beat them?** `group_lost` is true as well when they have left. Ask for `battle_won` with the `place`, or whether the group is lost before you let it go.
+- **The game's own invaders and monsters do not notice:** nothing is counted, no news tell of it, and the monster that asks for money asks for none. So say it yourself with a `message` or a `scene`.
+- Computer players see the ships and defend themselves against them. Until the raid is over nobody settles at the star, and it is blockaded.
+
+### Closed roads
+
+`{ "do": "game_event", "event": "closed_road", "turns": 5 }` is the game's own event, with a length you choose: in the next 5 turns of the player no ship leaves its star for another one, also none that has its order already. Ships on their way fly on, a fleet may still set out for the home of the invaders, and whoever loses a battle away from home loses the ships that would flee. Races that do not mind the event do not mind it here either. The map says so in its corner, the news tell when it is over; that it begins you tell yourself. It also works with `"random_events": false`. A second one while the first runs begins to count anew.
 
 Ships, colonies, buildings, technologies and treaties: [`design/campaign.md`](design/campaign.md), section 19.
 

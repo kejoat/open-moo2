@@ -171,7 +171,8 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
 | `hand_over_star` | a system | later |
 | `create_ships`, `create_colony`, `remove_group`, `remove_ships` | reinforcements, a colony that is there from the start, ships that leave | built (#621, #532) |
 | `reveal_star` | marks a place as explored | built (#620) |
-| `spawn_monster`, `game_event` | the game's own monsters and random events, on purpose | routines exist, need an entry point |
+| `game_event` | the game's own event of the closed roads, with a fixed length | built (#2928, section 19) |
+| `spawn_monster` | a monster of the game's own that roams on | later; a raid (section 19) is there |
 | `allow`, `forbid` | availability on this map | leaders (#2543, section 26) and technologies (#2502, section 27) built, buildings and hull classes later |
 
 **Rules for evaluating** (one place, one order, so that two programs always agree):
@@ -615,6 +616,8 @@ For older saves the game reads messages from the starting orders, events marked 
 | Effect | Fields | What happens |
 |---|---|---|
 | `create_ships` | `who`, `place`, `design`, `count` (1 to 20), `group`, `hold` | the ships are in orbit at once; the star is known to the empire |
+| `create_ships` of a raid | `who`: `invaders` or `monsters`, `place`, `design`, `count`, `group`, `hold` | see "A raid" below (#2928) |
+| `game_event` | `event`: `closed_road`, `turns` (1 to 100) | see "Closed roads" below (#2928) |
 | `remove_group` | `group` | the ships that are left leave the game; officers stay employed. A ship in refit leaves the build list of its yard, too, and the next item gets the production; a player's list that is empty then makes trade goods (#2264) |
 | `remove_ships` | `who` | the same for all ships of an empire that belong to no group: the ones a new game gives (#532) |
 | `order` | `group`, `order`: `stay` or `free` | see below |
@@ -698,7 +701,41 @@ The mark goes when the ship goes. Without a campaign there are no marks, and eve
   map without hand-fought battles give the player more than one ship.
 
 **Not built:** the orders `move` and `attack_star`, `turns` of an order (use an event with `free`),
-`hand_over_star`, `spawn_monster`, `game_event`, `allow` and `forbid` for buildings and hull classes.
+`hand_over_star`, `spawn_monster`, `allow` and `forbid` for buildings and hull classes.
+
+### A raid (#2928)
+
+Step 9 of [`campaign-next.md`](campaign-next.md), first hand-in. For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 11.
+
+`create_ships` with `"who": "invaders"` or `"monsters"` and a design of the kind `invader` (`hull` 0 to 4) or `monster` (`monster` 0 to 4). The ships are the game's own; an author chooses kind and number.
+They belong to the side the game gives its invaders and monsters, so battles, blockades, the defence of the computer players and the names on the map are those of every game.
+
+A mark on each ship (`kShipRaidBit` in `sim/campaign_marks.hpp`, a line `raid <slot>` in `MISN`) keeps the game's own rules for these sides away from it:
+
+| Rule of the game | For a raid |
+|---|---|
+| a monster in orbit flies to the next colony before the battles; one kind breeds | not this one, and it does not count among those that breed |
+| invaders leave after the battles or after a bombed colony; monsters leave by a draw | without `hold` it leaves after the battles of its first turn, all kinds alike and without a draw; held it stays |
+| the counters of the invaders (built, on their way) | neither its loss nor its leaving is counted: the next wave of the game's own is as large as without it |
+| the events of the monsters, and the news that tell of them | untouched, also when it bombs a colony or is beaten, alone or beside a monster that guards the star; a monster's kind can come by itself meanwhile |
+| one monster asks a person for money | not when only a raid is at the star |
+| a monster that can fly is seen within the range of the scanners only | a raid also by whoever has explored the star: the story speaks of it |
+| the guardian and another side of this kind at one star | the guardian destroys a raid as it would every other |
+
+A captured ship is no raider any more and has no group. `guard_gone` takes monsters of a raid for a guard, for they bar the star as one. No order draws from the game's random stream.
+
+### Closed roads (#2928)
+
+`game_event` with `closed_road` sets the game's own event to "running" and a mark with the number of turns (`kRoadTurns`, line `roads <turns>` in `MISN`). While the mark is there, the event counts it down at each
+turn end and draws nothing; at 0 it ends as always, with its news. Everything that asks for the event (orders, the planner of the computer players, lost battles, the corner of the map) needs no change. An event of
+the game's own that runs already takes the new length.
+
+Ships that have an order but are still at their star when the roads close stay there, as if the event had refused them (`stop_departures`). What the game's own event allows is allowed here: ships under way fly on, races that
+do not mind it fly, and so does a fleet to the home of the invaders.
+
+**Measured** (`tests/save/campaign_raids_test.cpp`, 2027-01-01): 100 galaxies on all five levels, 50 turns each, with a raid in empty space, one at a home and a third that comes and goes, and the roads closed three times.
+Every held raid was in its place at every turn end or had been beaten there: the 100 in empty space all stood to the end, 50 of the 100 at a home were beaten. Raids, monsters and invaders attacked 550 times. Each
+game also had a wave of the game's own invaders, and their counters were exactly the ships of the game's own at every turn end.
 
 ## 20. A guide on a map (#532, #529)
 

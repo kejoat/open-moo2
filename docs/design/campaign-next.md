@@ -33,7 +33,7 @@ In short:
 | Money, technologies, leaders, ships and designs come along (`bring`). The player marks ships and leaders together | built (step 5, #2488, #2524, #2525) |
 | The steps `picture` and `video` of a sequence, `map_of`, own pictures, own galaxies | in the format, refused with a sentence |
 | Conditions on what the map counts (section 3.3) | built (step 6, #1814) |
-| Conditions `fleet_strength`, `chance`; effects `hand_over_star`, `spawn_monster`, `game_event`, `allow` and `forbid` for buildings and hulls; orders `move`, `attack_star` | in the format, refused |
+| Conditions `fleet_strength`, `chance`; effects `hand_over_star`, `spawn_monster`, `allow` and `forbid` for buildings and hulls; orders `move`, `attack_star` | in the format, refused |
 | The author reserves leaders for a map and gives them through events or answers | built (#2543, S201) |
 | What research may do: endless or not, a highest cost, locked technologies, `knows` and `lacks`, `allow` and `forbid` | built (#2502, S192) |
 | The file of a run, going on and beginning again between two maps | built (step 2, #2103) |
@@ -71,7 +71,8 @@ written today, but a story of that kind cannot be played yet. These abilities ar
 | money, leaders, technologies come along, with limits and a choice of leaders | built (#2488, #2524) | 5 |
 | ships come along and the player chooses | built (#2525) | 5 |
 | goals that count: hunger, thefts by spies, battles, ships lost and destroyed, a share of what one had at the start, "at least so many of these" | built (#1814) | 6 |
-| raids of a fixed size, a closed road for a fixed time, fleets that attack a named star or only stand there | nothing | 9 |
+| raids of a fixed size, a closed road for a fixed time | built (#2928) | 9 |
+| fleets that attack a named star or only stand there | nothing | 9 |
 | a star with a certain planet, find or guard near another star | seed and names only | 10 |
 | a council with a fixed date, candidates and extra votes | the game's own | 11 |
 | several files that belong together, shown as one entry | nothing | 13 |
@@ -166,9 +167,9 @@ also an optional `place`; `building` takes a list of numbers ("this one or bette
 
 | New | Meaning |
 |---|---|
-| `create_ships` with `"who": "invaders"` or `"monsters"` | a raid of a fixed size: the ships are at the star, `remove_group` lets them leave. The two words are reserved and no ids of an empire |
+| `create_ships` with `"who": "invaders"` or `"monsters"` (built, #2928) | a raid of a fixed size: the ships are at the star, `remove_group` lets them leave. The two words are reserved and no ids of an empire |
 | orders `move`, `attack_star`, `peaceful` | the group flies there; flies there and attacks; stands there and neither fires nor is attacked by the rules of the turn |
-| `game_event`: `"event": "closed_road"`, `turns` | the game's own event with a fixed length; other events when a campaign needs them |
+| `game_event`: `"event": "closed_road"`, `turns` (built, #2928) | the game's own event with a fixed length; other events when a campaign needs them |
 | `give_leader`, `reserved_leaders` of a map (built, #2543) | the story can reserve, release and give leaders to an empire, also through an answer |
 | `change_people`, `give_spies`, `hand_over_star`, `allow`, `forbid` (technologies and leaders built, #2502, #2543) | a few people more or less, spies, a system, things that do not exist on this map |
 | `change_planet`, `place_guard` (only `at_start`) | size, climate, minerals and find of a planet; the monster at a star |
@@ -371,6 +372,8 @@ the check warns of a "not" that is true from the first turn on.
 - Everything about the file: section 6.
 
 ### Step 9. The map acts
+
+**The first hand-in, raids and the closed road, is built (#2928):** [`campaign.md`](campaign.md) section 19, "A raid" and "Closed roads". The ships of a raid are the game's own; pirates with a design of the author's are not part of it.
 
 - **Player:** raids, sieges, a road that closes, reinforcements that really fly. **Author:** the first five rows of section 3.4.
 - **What can go wrong:** the largest step, because it meets the computer players: a group with an order must be invisible to the fleet planner like a held one, and go back to it when the

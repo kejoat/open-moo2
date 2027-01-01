@@ -54,7 +54,8 @@
           "shield": 0,
           "computer": 0,
           "weapons": [{ "number": 3, "count": 1 }]
-        }
+        },
+        { "id": "beast", "kind": "monster", "monster": 3 }
       ],
       "at_start": [
         { "do": "reveal_star", "who": "player", "place": "gate" },
@@ -88,6 +89,8 @@
             { "do": "message", "text": "watch.escort" },
             { "do": "create_ships", "who": "player", "place": "gate", "design": "escort", "count": 2, "group": "escorts" },
             { "do": "create_ships", "who": "rival", "place": "gate", "design": "sentry", "group": "watchers", "hold": true },
+            { "do": "remove_group", "group": "beast" },
+            { "do": "game_event", "event": "closed_road", "turns": 3 },
             { "do": "show_goal", "goal": "clear" }
           ]
         },
@@ -98,6 +101,16 @@
           "points": 100,
           "when": { "is": "group_lost", "group": "watchers" },
           "until_turn": { "easy": 30, "normal": 20, "hard": 12 }
+        }
+      ],
+      "triggers": [
+        {
+          "id": "beast_comes",
+          "when": { "is": "turn_reached", "turn": 1 },
+          "then": [
+            { "do": "message", "text": "watch.beast" },
+            { "do": "create_ships", "who": "monsters", "place": "gate", "design": "beast", "group": "beast", "hold": true }
+          ]
         }
       ],
       "failures": [{ "id": "escorts_lost", "when": { "is": "group_lost", "group": "escorts" } }],

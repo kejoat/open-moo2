@@ -371,6 +371,32 @@ Die Bedingungen aus Abschnitt 9, `after` und `asked_for` (Abschnitt 10) und `cho
 | `reveal_star` | `who`, `place` | das Reich hat den Stern gesehen |
 | `change_planet` | `place`, `orbit`, `climate` (0 bis 9), `minerals` (0 bis 4), `size` (0 bis 4, darf fehlen) | ein Planet, auf dem niemand wohnt, bekommt ein anderes Klima, andere Bodenschätze und eine andere Größe |
 | `scene` | `scene` | das Gespräch wird gezeigt (Abschnitt 10) |
+| `game_event` | `event` (`closed_road`), `turns` (1 bis 100) | so viele Spielzüge lang fliegt kein Schiff zu einem anderen Stern (siehe unten) |
+
+### Ein Überfall
+
+Invasoren oder Monster kommen so stark, wie du es willst, und gehen wieder. Lege ihr Schiff in `designs` der Karte an, dann lass es mit `create_ships` kommen:
+
+```json
+"designs": [{ "id": "stranger", "kind": "invader", "hull": 1 }, { "id": "beast", "kind": "monster", "monster": 2 }]
+```
+
+```json
+{ "do": "create_ships", "who": "invaders", "place": "gate", "design": "stranger", "count": { "easy": 1, "normal": 2, "hard": 4 } }
+```
+
+- **`who`** ist `"invaders"` (Invasoren) oder `"monsters"` (Monster), keine id eines Reichs; so darf auch kein Reich heißen. `"kind": "invader"` gehört zum ersten, `"monster"` zum zweiten.
+- **Die Schiffe sind die des Spiels:** Du wählst Art und Anzahl. `hull` eines Invasors ist 0 bis 4, von klein bis sehr groß; seine Geräte wachsen mit der Stufe des Spiels. `monster` ist 0 (verödet die Welt, die es bombardiert), 1 (übernimmt Schiffe), 2 (das stärkste), 3 (greift nie an, steht aber im Weg) oder 4 (viele Geschütze einer Art). Mit `name` bekommen sie einen eigenen Namen.
+- **Kommen und gehen:** Die Schiffe sind sofort am Stern, der Spieler hat also einen Spielzug zum Vorbereiten. Im nächsten Spielzug greifen sie an, was dort ist, eine Kolonie vor einer Flotte. Ohne `hold` gehen sie danach, auch wenn niemand dort war.
+- **Der Spieler sieht sie** an einem Stern, den er erkundet hat, oder in Reichweite seiner Scanner. Sonst erzählt nur dein Text von ihnen; `reveal_star` hilft.
+- **Kommen und bleiben:** Mit `"hold": true` und einer `group` bleiben sie und greifen jeden Spielzug an, bis `remove_group` sie sofort wegnimmt oder der Befehl `free` sie nach einem letzten Angriff gehen lässt.
+- **Hat der Spieler sie besiegt?** `group_lost` stimmt auch, wenn sie gegangen sind. Frag nach `battle_won` mit dem `place`, oder ob die Gruppe verloren ist, bevor du sie gehen lässt.
+- **Die eigenen Invasoren und Monster des Spiels merken nichts davon:** Nichts wird gezählt, keine Nachricht erzählt davon, und das Monster, das sonst Geld verlangt, verlangt keins. Sag es also selbst mit einer `message` oder einer `scene`.
+- Computergegner sehen die Schiffe und wehren sich gegen sie. Bis der Überfall vorbei ist, siedelt niemand am Stern, und er ist blockiert.
+
+### Geschlossene Wege
+
+`{ "do": "game_event", "event": "closed_road", "turns": 5 }` ist das eigene Ereignis des Spiels, mit einer Dauer, die du wählst: In den nächsten 5 Spielzügen des Spielers fliegt kein Schiff von seinem Stern zu einem anderen, auch keines, das seinen Befehl schon hat. Schiffe unterwegs fliegen weiter, zur Heimat der Invasoren darf eine Flotte noch aufbrechen, und wer fern der Heimat eine Schlacht verliert, verliert die Schiffe, die fliehen würden. Völker, denen das Ereignis nichts ausmacht, macht es auch hier nichts aus. Die Karte sagt es in ihrer Ecke, die Nachrichten melden das Ende; dass es beginnt, sagst du selbst. Es wirkt auch mit `"random_events": false`. Ein zweites, während das erste läuft, zählt von vorn.
 
 Schiffe, Kolonien, Gebäude, Technologien und Verträge: [`design/campaign.md`](design/campaign.md), Abschnitt 19 (englisch).
 
