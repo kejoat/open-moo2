@@ -544,7 +544,8 @@ text panels become wider by half of `extra` each.
   lettering of the title and between the buttons, where no column is plain, the gap is filled with bare metal of the same plate, row by row
   from another column.
 - The boxes for shield, computer, weapon and special system, the warning and the notice stand in the middle in their own size (`in_middle`); the
-  whole screen behind them is darkened.
+  whole screen behind them is darkened. The window with the turning picture (#2990) uses the room right of them, see
+  [`ui-screens.md`](ui-screens.md).
 
 ## The information screen and the race report
 

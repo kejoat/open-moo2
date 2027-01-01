@@ -92,11 +92,6 @@ constexpr std::int32_t rows_of(std::int32_t pixels) noexcept {
     return (pixels + kBookLine - 1) / kBookLine;
 }
 
-// What a picture may cover of its room: it stands in it with a clear margin, a tower higher than a flat thing.
-constexpr render::Size largest_picture(render::Size room) noexcept {
-    return {room.w * 2 / 3, room.h * 3 / 4};
-}
-
 // What the empire has stands out from what it does not have; a page without a technology is neither (S184).
 const TextLook& entry_look(BookState state) noexcept {
     return state == BookState::general ? book_look::kEntry
@@ -606,7 +601,7 @@ void EncyclopediaScreen::fit_turning() {
     trial_picture_.reset();
     if (turning_ && !turning_->frames.empty()) {
         fitted_.resize(turning_->frames.size());
-        fitted_size_ = fitted(turning_->frames.front().size, largest_picture(room));
+        fitted_size_ = fitted(turning_->frames.front().size, largest_in_room(room));
         fit_ = std::make_shared<PictureFit>(turning_->palette);
     }
 }
@@ -1195,13 +1190,13 @@ void EncyclopediaScreen::layout_picture(const NativePainter& painter, const Book
     } else if (shows_ && !shows_->parts.empty()) {
         const PixelImage& one = shows_->parts.front().image;
         picture_.image = PictureFit(shows_->palette)
-                             .resized(one, fitted(one.size, largest_picture({layout_.room.w, layout_.room.h})));
+                             .resized(one, fitted(one.size, largest_in_room({layout_.room.w, layout_.room.h})));
     } else if (page.picture) {
         const PixelImage whole = to_pixels(*page.picture);
         if (const render::Rect seen = visible_part(whole); seen.w > 0) {
             picture_.image = PictureFit(page.palette.value_or(formats::PalettePart{}))
                                  .resized(cropped(whole, seen),
-                                          fitted({seen.w, seen.h}, largest_picture({layout_.room.w, layout_.room.h})));
+                                          fitted({seen.w, seen.h}, largest_in_room({layout_.room.w, layout_.room.h})));
         }
     }
     if (picture_.image.empty()) {

@@ -26,6 +26,7 @@
 #include "openmoo2/sim/ship_design_screen_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/design_boxes.hpp"
+#include "openmoo2/ui/design_picture.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -158,15 +159,15 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "ship-design"; }
     // A refusal lies over the design, or a box is open.
     [[nodiscard]] std::int64_t shown_page() const override {
-        return !warning_.empty() || !notice_.empty() ? 1 : box_open() ? 2 : 0;
+        return !warning_.empty() || !notice_.empty() ? 1 : picture_ ? 3 : box_open() ? 2 : 0;
     }
     // Five areas: hull, shield and computer, weapons, special systems, buttons; an open box has areas of its own.
     [[nodiscard]] MarkFields mark_fields() const override;
     std::int32_t scroll_list(std::int32_t lines) override;  // of an open box
     [[nodiscard]] bool takes_text() const noexcept override { return typing_.has_value(); }
     [[nodiscard]] ScreenHelp help() const override {
-        if (!notice_.empty() || !warning_.empty()) {
-            return {};  // any click closes the message
+        if (!notice_.empty() || !warning_.empty() || picture_) {
+            return {};  // any click closes the message, and the window with the picture
         }
         if (box_open()) {
             return places_.box_help(weapon_ ? weapon_->help() : special_ ? special_->help() : part_->help());
@@ -230,6 +231,15 @@ public:
     // Remake: the boxes for shields, computers and special systems look like the weapon box (#2989), and the headings
     // of weapons and special systems sort (#2988). Without the call they are the original's.
     void set_own_boxes(bool on) noexcept { own_boxes_ = on; }
+    // Remake (#2990): a right click on a line of the weapons or the special systems opens a window with the turning
+    // picture of its technology. `source`: the picture, nothing = there is none and nothing opens; `moves`: whether the
+    // pictures turn now. Only with set_own_boxes(true).
+    using PictureSource = std::function<std::optional<DesignPicture>(int tech)>;
+    void set_pictures(PictureSource source, std::function<bool()> moves) {
+        picture_source_ = std::move(source);
+        pictures_move_ = std::move(moves);
+    }
+    [[nodiscard]] const DesignPictureWindow* picture_window() const noexcept { return picture_ ? &*picture_ : nullptr; }
     // Shared with the program, which keeps it for the next opening; call it before the first input.
     void set_memory(std::shared_ptr<DesignScreenMemory> memory);
 
@@ -299,6 +309,9 @@ private:
     void fill_weapon_rows(bool first_time);
     void fill_special_rows();
     void sort_list(DesignColumn column);  // a click on a heading
+    bool open_picture(render::Point at);  // false: no line with a picture there
+    [[nodiscard]] render::Rect picture_place() const;
+    bool picture_input(const InputEvent& event);  // true: it belonged to the open window
     void refresh_weapon_rows();
     void choose_weapon(int row);
     void accept_weapon();
@@ -312,6 +325,9 @@ private:
     Store store_;
     Fill fill_{};
     bool own_boxes_ = false;
+    PictureSource picture_source_{};
+    std::function<bool()> pictures_move_{};
+    std::optional<DesignPictureWindow> picture_{};
     sim::DesignSpec start_{};  // what the slot held: the number keys only leave an unchanged design
 
     DesignPlaces places_{};

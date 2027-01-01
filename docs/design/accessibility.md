@@ -180,7 +180,7 @@ middle (not the see-through corners outside its outline, there the screen below 
 boxes that have their own clicks: help, question, notice and warning boxes, messages with a title, the key list, tax and
 freighter box, planet choice, summaries over the map, leader notice and offer, research help, the reports of a combat, a
 bombing and a scrapping, garrison, a monster's demand, battle question, the box while turns run (#1602), a leader who speaks in a campaign. The words in the rooms of a campaign (#1937) have letters of double size instead, on every canvas. Windows with lists
-(notes, search, build lists, settings), the star box and the fleet panel stay. A help text of the usual width has room for this
+(notes, search, build lists, settings), the star box, the fleet panel and the boxes of the ship design (weapons, special systems, shields, computers, the picture beside them) stay. A help text of the usual width has room for this
 only on a wide canvas. A smaller picture size (#454, [`tall-screens.md`](tall-screens.md) "Step 10") gives more room: a large map, and boxes that
 stay as large as before. Code: `ui/box_zoom.*`, `ui/screen_stack.cpp`.
 

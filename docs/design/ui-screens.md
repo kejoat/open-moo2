@@ -295,6 +295,27 @@ lists. BUILD calls the app's `Store`, which sends `sim::StoreDesign` or hands th
 `tests/sim/design_editor_test.cpp`, `tests/sim/ship_design_screen_test.cpp`, `tests/save/ship_design_screen_test.cpp`,
 `tests/ui/ship_design_screen_test.cpp`.
 
+### The boxes in the Remake (#2988, #2989, #2990)
+
+`ShipDesignScreen::set_own_boxes`, called for the Remake only; without it every box is the original's.
+
+- **One look (#2989):** the boxes for special systems, shields and computers look like the weapon box: its upper end, its closed list field, its scroll bar and marker, its letters and its 14 rows from line to
+  line, at the same place. In place of the filters, arcs and modifications there is only the metal strip below the list with CANCEL in it. `ui/design_frame` puts both ends together at run
+  time from the player's own pictures; no picture is in the repository. A click on a line takes the part at once, as before. The title is the painted one of the original, also for
+  shields and computers.
+- **Sorting (#2988, `ui/design_sort`):** a click on a heading of the weapons or the special systems sorts by it, the second one turns the order round, the third one brings the original's order back. Numbers begin
+  with the largest (damage: its highest value), words with A in the order of the encyclopedia's lists; a line without a value in the column stands at the end both ways, equal ones keep the original's
+  order. "Fill the rest" and "none" always stay at the top. Only the lines move: a line carries its weapon or system, and the design is not touched. The list scrolls to the chosen line. A changed arc or
+  modification changes the numbers of the chosen weapon but not its place, until the list is filled anew. The order of each list stays until the program ends (`DesignScreenMemory`). With the keys the
+  headings are an area of their own behind the list.
+- **The picture (#2990, `ui/design_picture`):** a right click on a line (with the keys: Shift + Enter) opens a square window with the turning picture of its technology in the room of the encyclopedia, with the same
+  size rules, pace and first view, and nothing else ([`encyclopedia.md`](encyclopedia.md)). With the animations off, the pictures of the encyclopedia held or the calm look it stands still; a technology that only has a still picture shows that,
+  one without any opens nothing. The next click or Escape closes the window and does nothing else; a right click on another line with a picture shows that one. From 144 free columns beside
+  the box on it stands in the middle of them (240 at most; the 1280 x 540 of a 21:9 screen have 322), else over the right part of the list, beside its scroll bar. It is drawn last and puts its colours into places of the palette
+  that no dot of the picture uses, so nothing else changes its colour.
+
+Tests: `tests/ui/design_boxes_test.cpp`.
+
 ## Remake-only screens (#156, #233)
 
 Screens with no original counterpart (the Rules window `ui::RulesScreen`, the galaxy settings `ui::GalaxySettingsScreen`, the settings dialog `ui::SettingsScreen`, the help box

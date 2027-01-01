@@ -22,6 +22,12 @@ namespace openmoo2::ui {
 inline constexpr std::int32_t kMostTimes = 3;
 [[nodiscard]] render::Size fitted(render::Size thing, render::Size most) noexcept;
 
+// What a picture may cover of its room in the encyclopedia and on the ship design screen: it stands in it with a clear
+// margin, a tower higher than a flat thing.
+[[nodiscard]] constexpr render::Size largest_in_room(render::Size room) noexcept {
+    return {room.w * 2 / 3, room.h * 3 / 4};
+}
+
 // Mixes the colours of one picture; it remembers what it has looked up, so use one for all frames of a picture.
 class PictureFit {
 public:
