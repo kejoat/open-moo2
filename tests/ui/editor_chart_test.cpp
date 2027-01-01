@@ -868,6 +868,54 @@ TEST_CASE("editor, chart: reserve two leaders and release each separately (#2543
     }
 }
 
+TEST_CASE("editor, chart: medals, points, a line and ranks by mouse and keys at every size (#2929)",
+          "[ui][editor][chart]") {
+    for (const auto language : {Language::english, Language::german}) {
+        for (const auto size : {render::Size{640, 480}, render::Size{1280, 720}, render::Size{1600, 900}}) {
+            CAPTURE(size.w, language == Language::german);
+            Table t(size, language);
+            const auto map = t.of_kind(StationKind::map), end = t.of_kind(StationKind::ending);
+            const auto show = [&](const std::string& station, int part) {
+                t.desk->place.chart.station = station;
+                if (t.has(kPart + part)) {
+                    t.press(kPart + part);
+                }
+            };
+            show(map, 1);
+            for (const int id : {kSilver, kGold, kOwnLine, kPoints, kRanks}) {
+                CHECK(t.chart().help_of(id));
+            }
+            CHECK_FALSE(t.spot(kSilver + 1).enabled);  // nothing to make less
+            t.click(kSilver);
+            t.press(kGold);
+            CHECK(t.work().chart().find(map)->silver_turns == 60);
+            CHECK(t.work().chart().find(map)->gold_turns == 40);
+            t.press(kSilver + 2);
+            t.click(kGold + 1);
+            CHECK(t.work().chart().find(map)->silver_turns == 65);
+            CHECK(t.work().chart().find(map)->gold_turns == 35);
+            t.press(kSilver);
+            CHECK_FALSE(t.spot(kSilver).on);
+            CHECK(t.spot(kGold).on);
+            t.press(kOwnLine);
+            CHECK(t.spot(kOwnLine).on);
+            show(end, 1);
+            t.press(kPoints);
+            t.click(kPoints + 2);
+            CHECK(t.work().chart().find(end)->points == 60);
+            t.press(kOwnLine);
+            CHECK(t.spot(kOwnLine).on);
+            t.press(kOwnLine);
+            CHECK_FALSE(t.spot(kOwnLine).on);
+            show(end, 2);
+            t.click(kRanks);
+            CHECK(t.work().chart().ranks);
+            t.press(kRanks);
+            CHECK_FALSE(t.work().chart().ranks);
+        }
+    }
+}
+
 TEST_CASE("editor, chart: the help for bringing leaders explains the player's limit (#2524)", "[ui][editor][chart]") {
     for (const Language language : {Language::english, Language::german}) {
         Table t({640, 480}, language);
