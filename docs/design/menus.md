@@ -287,7 +287,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 
 | Heading | Order | Setting | Key | Before |
 |---|---|---|---|---|
-| Keys | 1 | change the keys: opens the page of the own keys (37 actions) | (opens a window) | F, K |
+| Keys | 1 | change the keys: opens the page of the own keys (38 actions) | (opens a window) | F, K |
 |  | 2 | keys for every main screen | `keys_screens` | F |
 |  | 3 | keys for idle colonies and fleets | `keys_idle` | F |
 |  | 4 | keys for the ships of a fleet | `keys_fleets` | F |
