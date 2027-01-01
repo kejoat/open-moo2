@@ -721,6 +721,7 @@ void EncyclopediaScreen::open(std::size_t page) {
     if (page >= book_->pages.size() || page == page_) {
         return;
     }
+    by_typing_ = false;
     if (page_) {
         history_.push_back(*page_);
         buttons_.enable(0, true);
@@ -728,6 +729,25 @@ void EncyclopediaScreen::open(std::size_t page) {
     if (query_.empty() && book_->pages[page].area != area_) {
         area_ = book_->pages[page].area;
         refilter();
+    }
+    show(page);
+}
+
+// The first hit while somebody types: only the page before the search goes into the history, not each one that has
+// flashed up since (#2918).
+void EncyclopediaScreen::open_found(std::size_t page) {
+    if (page == page_) {
+        return;
+    }
+    if (!by_typing_) {
+        open(page);
+        by_typing_ = true;
+        return;
+    }
+    if (!history_.empty() && history_.back() == page) {  // the search has come back to where it began
+        history_.pop_back();
+        buttons_.enable(0, over_tree_ || !history_.empty());
+        by_typing_ = false;
     }
     show(page);
 }
@@ -777,6 +797,7 @@ Transition EncyclopediaScreen::back() {
         OPENMOO2_LOG_DEBUG("ui", "encyclopedia closes: no page to go back to");
         return Transition::pop();
     }
+    by_typing_ = false;
     const std::size_t page = history_.back();
     history_.pop_back();
     buttons_.enable(0, over_tree_ || !history_.empty());
@@ -963,6 +984,7 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
     }
     if (edit_.key(query_, e, own_text_rule(text_tools(), kQueryMax), text_tools()) == TextEdit::Did::changed) {
         part_ = BookPart::list;
+        by_typing_ = by_typing_ && !query_.empty();  // an emptied search is over: its page was wanted
         if (query_.empty() && page_) {
             area_ = book_->pages[*page_].area;  // the search may have opened a page of another area
         }
@@ -970,7 +992,7 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
         mark_open_page();
         OPENMOO2_LOG_DEBUG("ui", "encyclopedia: search of {} characters, {} pages", query_.size(), shown_.size());
         if (!query_.empty() && !shown_.empty()) {
-            open(shown_.front());
+            open_found(shown_.front());
         }
     }
     return Transition::stay();

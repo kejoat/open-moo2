@@ -68,19 +68,19 @@ have no help record and so no page : in the texts of missiles and torpedoes thes
 it is left out, the numbers stand there themselves.There is no list "See also" any more.Tab leads to the links,
     the arrows from one to the next in the order of the text.
 
-        **Known(#2415, #2808)
+            **Known(#2415, #2808)
     : **the button `known` (German `erforscht`)beside the search leaves out what the empire lacks
     : the list the
-      original's technology review has. Its ground is green while it is on. A search always finds everything,
-    and some lists hold nothing the empire can lack : there it is dim,
+      original's technology review has. Its ground is green while it is on. A search always finds everything, and
+        some lists hold nothing the empire can lack : there it is dim,
     does nothing and stands where it stood.A book without anything of that kind(no game) has no button,
     and the search takes its room.
 
             **The room of the pictures(#2810, #2632, `ui / src / book_room`)
     : **every picture stands in front of the same black room of green lines in perspective,
 two walls and a floor,
-as in the original's technology review. It has one size and one place on all pages, whatever stands in it
-    or how long the name is.In the third column it goes from wall to wall and down to the end with 8 pixels round it,
+as in the original's technology review. It has one size and one place on all pages, whatever stands in it or
+    how long the name is.In the third column it goes from wall to wall and down to the end with 8 pixels round it,
 but at most a quarter higher than wide;
 it stays there while the text scrolls.On the page it is 180 x 139 as the
     original 's, or a little narrower so that 150 pixels are left for the numbers, and moves with the rows. The lines are our own, seen by a camera fitted to the original' s
@@ -93,8 +93,7 @@ a tower is higher and a flat thing wider.Every dot is the mean of what it covers
 
                                                                                       * *The picture turns(#2471, #2811)
     : **the open page shows the
-      technology's picture of the scene after a finished research field ([`../re/breakthrough-scene.md`](../re/breakthrough-scene.md), `ui/turning_picture`). Its 30 frames are a whole turn
-,
+      technology's picture of the scene after a finished research field ([`../re/breakthrough-scene.md`](../re/breakthrough-scene.md), `ui/turning_picture`). Its 30 frames are a whole turn ,
 12 degrees each.The first 9 are disturbed like a hologram : stripes that come back every three or four rows, or noise,
     and jumps of brightness;
 the outline is intact.The encyclopedia calms them(S190 : no flicker)
@@ -102,8 +101,8 @@ the outline is intact.The encyclopedia calms them(S190 : no flicker)
 and light and colours go evenly from the last clear frame to the first one.They are a little softer than the others
                   .So the thing turns all the way round,
 12 frames a second instead of the
-    scene's 18.2: 2.5 seconds for a turn. The scene itself stays as it is. 39 of the 211 pictures, all of buildings, do not turn in the original either: at most 7 % of their dots change from frame to frame, in the others at least 31 %. They show the
-    still picture.
+    scene's 18.2: 2.5 seconds for a turn. The scene itself stays as it is. 39 of the 211 pictures, all of buildings, do not turn in the original either: at most 7 % of their dots change from frame to frame, in the others at least 31 %. They show the still
+    picture.
 
     * *Held(#2499, #2839) : **a click anywhere in the room of a turning picture holds it,
 another one lets it go on; there is no button. With the keys the picture is a part of the window of its own (`BookPart::motion`), Enter does the same.
@@ -139,8 +138,9 @@ the signs stay.There the line under the pointer keeps its soft band,
         ##Pages
 
         | Area |
-        From the player's data | Numbers from the rule tables | | -- -| -- -| -- -| | Technologies | help records,
-    names, pictures; the applications the original's help lists by category; the short line of the design screen for weapons and systems | research field, cost; what it gives: the building with cost and upkeep, the ship part with its figures (#2470) |
+        From the
+            player's data | Numbers from the rule tables | | -- -| -- -| -- -| | Technologies | help records, names,
+    pictures; the applications the original's help lists by category; the short line of the design screen for weapons and systems | research field, cost; what it gives: the building with cost and upkeep, the ship part with its figures (#2470) |
 | Buildings | help records, names, the technology's picture | cost, upkeep, the technology |
 | Ship parts | names and records of the technologies, records of the weapon modifications | space, cost, damage, speed, range |
 | Planets | help records of climate, gravity, minerals, size, the globes | food, population share, what the gravity takes (also for the two races used to another one, #2813), industry, size base |
@@ -183,7 +183,7 @@ button under a help box and the tree, where `...` at the end of a branch says th
 government are technologies, but nobody has to guess that they exist: they never count as future, so only `unknown` hides them until the empire has one. The state is that of whoever sits at the computer; without a game, or while nobody has sat down, nothing is hidden. The choice counts at once in an open window: a page that is
 hidden now gives way to the first of the list. What is shown but not there yet has darker letters (S184). Code: `sim::tech_reach`, `ui::BookState`, `ui::book_hidden`.
 
-Typing searches as in the find window ([`find-and-notes.md`](find-and-notes.md)). Links lead to related pages; Left (or
+Typing searches as in the find window ([`find-and-notes.md`](find-and-notes.md)). Back then leads to the page before the search, not through those that came up letter by letter (#2918). Links lead to related pages; Left (or
 Backspace with nothing typed) goes back (Left and Right go to the next link, chapter or button while Tab has chosen one, #2916), one page for each press: held down they only work in the search (#2555).
 
 ## Technology tree
