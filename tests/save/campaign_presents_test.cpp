@@ -266,3 +266,26 @@ TEST_CASE("campaign presents: no treaty means neither trade nor research", "[sav
         CHECK(report.ok);
     }
 }
+
+TEST_CASE("campaign presents: a rack of a design is one the game has", "[save][campaign]") {
+    auto game = new_game(1);
+    int racks = 0;
+    for (std::uint8_t number = 1; number <= 39; ++number) {
+        INFO("weapon " << static_cast<int>(number));
+        const auto with_ammo = [&](int ammo) {
+            return static_cast<int>(
+                built(*game, {.weapon = number, .count = 1, .arc = 1, .ammo = static_cast<std::uint8_t>(ammo)}).ammo);
+        };
+        if (with_ammo(0) != 5) {
+            continue;  // no missile
+        }
+        ++racks;
+        for (const int ammo : {2, 5, 10, 15, 20}) {
+            CHECK(with_ammo(ammo) == ammo);
+        }
+        for (const int ammo : {1, 7, 14, 19}) {
+            CHECK(with_ammo(ammo) == 5);
+        }
+    }
+    CHECK(racks > 0);
+}
