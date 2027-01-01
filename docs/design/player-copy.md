@@ -25,7 +25,7 @@ A rule can cover a range with many fields; when one more of them gets a name in 
 | explored | planets, colonies with their people, artifacts, gates at a star he has been to |
 | outline | at any other star: that a met empire has a colony there, on which planet, and whether it is an outpost |
 | sight | a ship his map shows: name, class, kind, picture, place, goal, damage |
-| never | the state of the luck, the seed of the galaxy, all thoughts of computer players (also those in his own record about him), the invaders, the next council, dates and delays of events, plans, rests in unused records |
+| never | the state of the luck, the seed of the galaxy, all thoughts of computer players (also those in his own record about him), the invaders, the next council, dates and delays of events (of one that runs at his colony or star: only that it runs and where), plans, rests in unused records |
 
 Who sees all by his race, or by an officer who knows the galaxy, knows every star, and the statistics and graph of every empire, but no report of one he has not met, no ship his map does not show, and with the officer no
 buildings. All as his screens have it today: the copy asks the same functions (`galaxy_view`, `star_mark`), it has no second opinion.
