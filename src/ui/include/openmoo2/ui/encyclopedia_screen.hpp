@@ -22,7 +22,6 @@
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
-#include "openmoo2/ui/stop_picture.hpp"
 #include "openmoo2/ui/text_edit.hpp"
 #include "openmoo2/ui/turning_picture.hpp"
 
@@ -141,12 +140,6 @@ public:
         std::function<void()> press{};
     };
     void set_motion_switch(MotionSwitch click) { motion_switch_ = std::move(click); }
-    // The trial of #2499 (stop_picture.hpp): true = stop shows the still picture, asked at every look.
-    void set_trial(std::function<bool()> stop_shows_still);
-    // What the picture does now: it turns, runs on to the nearest frame, changes into the still one or back, is still
-    // or is held.
-    enum class Motion : std::uint8_t { turns, runs_on, fades_out, still, fades_in, held };
-    [[nodiscard]] Motion motion() const noexcept { return motion_; }
     // Where a click holds the picture or lets it go on: the part of its room that is in sight. None on a page without a
     // turning picture, or while a click would do nothing.
     [[nodiscard]] std::optional<render::Rect> motion_rect() const;
@@ -234,9 +227,6 @@ private:
     void look_at_motion();
     [[nodiscard]] bool has_motion_switch() const;
     void press_motion();
-    [[nodiscard]] bool trial_on() const;
-    StopPicture& trial_picture();
-    const StopPicture::Shown* trial_shown();  // what the trial shows in place of a frame now, if anything
     void find_turning();
     void find_links();            // those of the shown page that lead to a page one may see
     void show(std::size_t page);  // without history
@@ -341,12 +331,8 @@ private:
     PictureSource picture_source_{};
     std::shared_ptr<const BookPicture> shows_{};  // what the open page has from there
     bool clicked_here_ = false;                   // since the window opened
-    std::function<bool()> trial_{};
-    std::optional<StopPicture> trial_picture_{};  // made when it is needed
-    Motion motion_ = Motion::held;
-    int faded_ = 0;         // how far the still picture has come, of StopPicture::kFadeTicks
-    bool moving_ = false;   // at the last look: pictures may move
-    std::size_t step_ = 0;  // of its round
+    bool moving_ = false;                         // at the last look: pictures may move
+    std::size_t step_ = 0;                        // of its round
     TurningPace pace_{};
     bool stale_ = true;  // the rows need laying out again
 };

@@ -233,17 +233,4 @@ void PictureFit::calm(std::vector<PixelImage>& frames, std::size_t disturbed) {
     }
 }
 
-std::shared_ptr<const TurningPicture> resized(const TurningPicture& turning, render::Size to) {
-    auto out = std::make_shared<TurningPicture>();
-    out->palette = turning.palette;
-    out->turns = turning.turns;
-    out->whole = turning.whole;
-    out->frames.reserve(turning.frames.size());
-    PictureFit fit(turning.palette);
-    for (const PixelImage& frame : turning.frames) {
-        out->frames.push_back(fit.resized(frame, to));
-    }
-    return out;
-}
-
 }  // namespace openmoo2::ui

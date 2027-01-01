@@ -1195,15 +1195,19 @@ void add_other_keys(std::vector<Key>& t) {
                          [](auto& c) -> auto& { return c.comfort.tutorial_offered; }));
     t.push_back(flag_key("tip_wait_all_told", "Whether the tip about the key for all ships of a battle has come.",
                          [](auto& c) -> auto& { return c.comfort.tip_wait_all_told; }));
-    // The first tour of older versions (#1068): any value says nothing now, and a file nobody touched loses the lines.
+    // The first tour of older versions (#1068) and the trial of what stop shows in the encyclopedia (#2499): any value
+    // says nothing now, and a file nobody touched loses the lines.
     struct Gone {
-        std::string_view name, standard;
+        std::string_view name, standard, meaning;
     };
-    for (const Gone gone : {Gone{"tutorial", "false"}, Gone{"tutorial_step", "0"}}) {
+    constexpr std::string_view kTour =
+        "Of an older version; the tutorial stands under CAMPAIGN in the main menu now. You can delete this line.";
+    constexpr std::string_view kTrial =
+        "Of an older version; a picture of the encyclopedia is held as it stands now. You can delete this line.";
+    for (const Gone gone : {Gone{"tutorial", "false", kTour}, Gone{"tutorial_step", "0", kTour},
+                            Gone{"encyclopedia_stop_still", "false", kTrial}}) {
         t.push_back({.name = std::string{gone.name},
-                     .meaning =
-                         "Of an older version; the tutorial stands under CAMPAIGN in the main menu now. You can delete "
-                         "this line.",
+                     .meaning = std::string{gone.meaning},
                      .values = "anything",
                      .example = std::string{gone.standard},
                      .read = [](PlayerConfig&, std::string_view) { return true; },

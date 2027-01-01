@@ -70,8 +70,7 @@ then a click does nothing, as on pictures that do not turn. A page begins at the
 proportions on one line, each with its name below it (#2812); they are the globes of the battles. As many rows as let them be largest without names that touch, the longer rows in the middle. Portraits and globes have palettes of their own; the window has 64 colours free
 for the picture, so their shades are brought into the 64 that serve them best. The data has no picture for gravity and minerals.
 
-**A trial for the owner (Q155):** `encyclopedia_stop_still`, off at first, shows the still picture after stop (`ui/stop_picture`): scaled to the size of the turning one and laid on its place. Where the turn has a
-similar view (at least 80 % of both shapes cover each other), the turning picture first runs on to that frame. Then the two change within a quarter of a second. After his choice the setting goes, and with way B the file, too.
+**Tried and left out (#2499, Q173):** to change to the clear still picture on stop, at once or by turning on to the view nearest to it and flowing over. The owner tried both with twelve technologies and chose that the picture halts as it stands.
 
 Only the open page has its frames in memory, and its archive is closed
 again at once. Five pictures also use colours of the scene they were made for; these are taken from there.
