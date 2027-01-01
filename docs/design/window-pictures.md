@@ -16,8 +16,8 @@ folder and the message below are filled in by us.
   not work (Windows can lock the folder for programs it does not know), and in runs with `--save-dir` or without a visible window: `screenshots` beside
   the folder of the saves. A file is never overwritten.
 - **A message** at the upper edge names the file and the folder, or says that it could not be saved; the log has the reason. A second picture taken
-  while it stands shows it.
+  while it stands shows it. A film covers it, so there it waits until the film is over (#2856).
 - **The game goes on** meanwhile: a thread of its own writes the file (`app::WindowPictures`). A picture taken right before the program ends still gets
   its file. The files are small (`formats::PngPacking::small`), for a stored picture at 5120x2160 would have 33 MB.
 
-Tests: `window_picture_test` (the file against the screen for every kind of pointer, Classic, folders, faults), `png_small_test`.
+Tests: `window_picture_test` (the file against the screen for every kind of pointer, Classic, folders, faults, films), `png_small_test`.
