@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The page of a mod and the list of a game's scripts (#2804) without the player's data: where the parts stand, that a
-// number is never cut, and that everything works with the keyboard alone. Letters are six pixels wide here.
+// number is never cut, and that everything works with the keyboard alone. Letters are six pixels wide here, the small
+// ones of a tight table five.
 #include "openmoo2/ui/mod_page_screen.hpp"
 
 #include <algorithm>
@@ -23,8 +24,8 @@ using namespace openmoo2::ui;
 namespace {
 
 constexpr std::int32_t kLetter = 6;
-std::int32_t six_wide(const TextLook& /*look*/, std::string_view text) {
-    return static_cast<std::int32_t>(text.size()) * kLetter;
+std::int32_t six_wide(const TextLook& look, std::string_view text) {
+    return static_cast<std::int32_t>(text.size()) * (look.font == 1 ? kLetter - 1 : kLetter);
 }
 using Row = ModPageRow;
 using Part = ModPagePart;
@@ -33,8 +34,8 @@ std::vector<Row> rows_of(std::vector<Part> parts, std::int32_t width = 600) {
     return mod_page_rows({.parts = std::move(parts)}, width, six_wide);
 }
 // The pixels a piece covers, from and to.
-std::pair<std::int32_t, std::int32_t> span_of(const Row::Piece& p) {
-    const std::int32_t w = six_wide({}, p.text);
+std::pair<std::int32_t, std::int32_t> span_of(const Row& row, const Row::Piece& p) {
+    const std::int32_t w = six_wide({.font = row.small ? std::size_t{1} : std::size_t{2}}, p.text);
     return p.right ? std::pair{p.x - w, p.x} : std::pair{p.x, p.x + w};
 }
 // Nothing leaves the page, nothing touches its neighbour.
@@ -46,7 +47,7 @@ void check_apart(const std::vector<Row>& rows, std::int32_t width) {
             if (piece.text.empty()) {
                 continue;
             }
-            const auto [from, to] = span_of(piece);
+            const auto [from, to] = span_of(row, piece);
             INFO(piece.text << " from " << from << " to " << to);
             CHECK(from >= (first ? 0 : last + 6));
             CHECK(to <= width);
@@ -110,7 +111,14 @@ TEST_CASE("page of a mod: its window stands inside of every canvas", "[ui][mods]
         for (const Row::Piece& piece : rows[1].pieces) {
             CHECK(piece.text == "-1000000000");
         }
-        check_apart(rows, std::max(l.rows.w, 8 * 11 * kLetter + 7 * 8));
+        check_apart(rows, l.rows.w);
+        CHECK(rows[1].small == (8 * 11 * kLetter + 7 * 8 > l.rows.w));
+        // Where even the small letters have no room, no number is shown in part.
+        const auto tight = rows_of({table}, 200);
+        check_apart(tight, 200);
+        for (const Row::Piece& piece : tight[1].pieces) {
+            CHECK(piece.text == "...");
+        }
     }
 }
 
