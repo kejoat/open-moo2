@@ -143,6 +143,7 @@ struct ScriptReport {
     std::vector<std::string> events{};      // the moments it listens to
     std::uint64_t instructions = 0;         // the most that one event took
     std::uint64_t window_instructions = 0;  // the most that filling its window took; 0 = it has none
+    std::size_t runs = 0;                   // how often main.lua was run
     bool cut_short = false;                 // the trial had calculated enough: not everything was tried
 };
 [[nodiscard]] ScriptReport try_script(const Mod& mod);

@@ -22,6 +22,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/core/key_bindings.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -47,7 +48,7 @@ test::ModFiles asking(const std::string& script, const std::string& id) {
 "leave": "No"})";
         } else if (name == "text/de.json") {
             text =
-                R"({"title": "Der Kredit", "ask": "Nimmst du 200 {money}?", "take": "Ja, 200 {money}", "leave": "Nein"})";
+                R"({"title": "Räuberkredit", "ask": "Nimmst du 200 {money}?", "take": "Ja, 200 {money}", "leave": "Nein"})";
         }
     }
     return files;
@@ -87,6 +88,7 @@ struct Asked : Game {
 TEST_CASE("mod question in the program: the words of the box say who asks and what closing means",
           "[app][mods][script][ask]") {
     Asked g("openmoo2-mod-ask-words");
+    g.session.comforts.screen_keys = true;  // as in a real game of the Remake
     const auto en = app::mod_question_text(g.session);
     REQUIRE(en);
     CHECK(en->title == "Mod \"The 'Loan'\"");  // the title is a stranger's
@@ -97,15 +99,27 @@ TEST_CASE("mod question in the program: the words of the box say who asks and wh
     g.session.language = Language::german;  // in the language of now, whenever it was asked
     const auto de = app::mod_question_text(g.session);
     REQUIRE(de);
-    CHECK(de->title == "Mod \"Der Kredit\"");
+    CHECK(de->title == "Mod \"Räuberkredit\"");
     CHECK(de->text == "Nimmst du 200 BC?");
     CHECK(de->closing == "(Schließt du dieses Fenster, zählt Antwort 2.)");
     CHECK(de->answers == std::vector<std::string>{"Ja, 200 BC", "Nein"});
-    // With one answer there is nothing to say about closing.
+    // How to get rid of the script: with his own key, or not at all when he has none.
+    CHECK(en->way_out == "(To end this script: X on the map.)");
+    CHECK(de->way_out == "(Dieses Skript beenden: X auf der Karte.)");
+    for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
+        if (kKeyActions[i].id == "mod_pages") {
+            g.session.keys.keys[i] = {};
+        }
+    }
+    CHECK(app::mod_question_text(g.session)->way_out.empty());
+    g.session.keys = {};
+    g.session.comforts.screen_keys = false;
+    CHECK(app::mod_question_text(g.session)->way_out.empty());
+    // With one answer, too: a mod could write that closing refuses.
     Asked one("openmoo2-mod-ask-one",
               "on('turn_start', function() act.ask(1, 'ask', { 'take', closed = 'take' }) end)");
     CHECK(app::mod_question_text(one.session)->text == "Do you take  200 BC?");
-    CHECK(app::mod_question_text(one.session)->closing.empty());
+    CHECK(app::mod_question_text(one.session)->closing == "(If you close this box, answer 1 counts.)");
 }
 
 TEST_CASE("mod question in the program: the answer is an order that leaves the game as it is",
@@ -176,6 +190,11 @@ TEST_CASE("mod question in the program: a turn ends without an answer", "[app][m
         turn.events, [](const auto& e) { return e.event.text.find("asks you something") != std::string::npos; });
     REQUIRE(asks != turn.events.end());
     CHECK(asks->cause == app::StopCause::question);
+    g.session.language = Language::german;  // the log is UTF-8, not in the codes of the game's fonts
+    const app::CollectedTurn german = app::collect_turn_events(g.session);
+    CHECK(std::ranges::any_of(german.events,
+                              [](const auto& e) { return e.event.text == "Mod \"Räuberkredit\" fragt dich etwas."; }));
+    g.session.language = Language::english;
     CHECK(app::waiting_windows(g.session));
     g.answer(1);
     CHECK_FALSE(app::waiting_windows(g.session));
@@ -329,17 +348,35 @@ TEST_CASE("mod question in the program: the box gives one answer, whatever happe
     auto* box = dynamic_cast<ui::ChoiceBoxScreen*>(shown.next.get());
     REQUIRE(box != nullptr);
     CHECK(box->options().size() == 2);
-    // Another game behind the open box: its answer finds nothing, and the question of now is over all the same.
-    for (int n = 0; n < 60; ++n) {
-        (void)box->tick();
-    }
-    auto other = std::make_shared<mods::GameScripts>(*g.session.mod_scripts);
-    (*other)[0].asked->turn = 7;
-    g.session.mod_scripts = std::move(other);
     ui::InputEvent escape;
     escape.type = ui::InputEvent::Type::key_down;
     escape.key = ui::Key::escape;
+    // Escape closes the messages before it, so one that comes at once was not meant for the question.
+    CHECK(box->handle(escape).kind == ui::Transition::Kind::stay);
+    for (int n = 1; n < ui::ChoiceBoxScreen::kLongRestTicks; ++n) {
+        (void)box->tick();
+        CHECK(box->handle(escape).kind == ui::Transition::Kind::stay);
+    }
+    CHECK(app::mod_asks(g.session));
+    (void)box->tick();
+    // Another question behind the open box: it waits for an answer of its own.
+    const auto asked = g.session.mod_scripts;
+    auto other = std::make_shared<mods::GameScripts>(*g.session.mod_scripts);
+    (*other)[0].asked->turn = 7;
+    g.session.mod_scripts = std::move(other);
+    CHECK(box->handle(escape).kind == ui::Transition::Kind::pop);
+    CHECK(app::mod_asks(g.session));
+    CHECK_FALSE(g.session.mod_scripts->front().asked->given);
+    // Its own question gets the answer.
+    g.session.mod_scripts = asked;
     CHECK(box->handle(escape).kind == ui::Transition::Kind::pop);
     CHECK_FALSE(app::mod_asks(g.session));
+    CHECK(g.session.mod_scripts->front().asked->given == std::uint8_t{1});
+    // An order that the rules refuse does not let the same question come for ever.
+    g.session.mod_scripts = asked;
+    save::SaveFile beaten = *g.session.save;
+    beaten.players[0].raw[0x24] = 1;
+    g.session.save = std::make_shared<const save::SaveFile>(std::move(beaten));
+    CHECK(box->handle(escape).kind == ui::Transition::Kind::pop);
     CHECK(g.session.mod_scripts->front().asked->given == std::uint8_t{1});
 }
