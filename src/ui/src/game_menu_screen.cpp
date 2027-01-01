@@ -142,7 +142,7 @@ Transition GameMenuScreen::press_remake(std::size_t button) {
             return act(GameMenuButton::close);
         default:
             OPENMOO2_LOG_DEBUG("ui", "game menu: page of settings: {}", menu_word(word).en);
-            return actions_.page ? actions_.page(word) : Transition::stay();
+            return actions_.page ? actions_.page(word, !state_.only_pages) : Transition::stay();
     }
 }
 

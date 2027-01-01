@@ -379,6 +379,11 @@ TEST_CASE("mod page: none opens without a yes, in Classic, in a turn, for severa
     Game g("openmoo2-mod-page-closed");
     g.add(with_window(std::string{kQuiet}, std::string{kCounts}), "test.page");
     (void)g.begin();
+    int opened = 0;  // the window Mods
+    g.session.open_mods = [&opened] {
+        ++opened;
+        return ui::Transition::stay();
+    };
     const auto closed = [&g] {
         const std::uint32_t runs = g.session.mod_pages ? g.session.mod_pages->runs : 0U;
         const bool none = !app::has_mod_windows(g.session) && !app::has_mod_page(g.session, 0);
@@ -406,17 +411,19 @@ TEST_CASE("mod page: none opens without a yes, in Classic, in a turn, for severa
         CHECK(closed());
     }
     SECTION("the game was left for the main menu") {
-        int opened = 0;
-        g.session.open_mods = [&opened] {
-            ++opened;
-            return ui::Transition::stay();
-        };
         g.session.in_game = false;
         CHECK(closed());
         app::end_mod_script(g.session, 0);  // what nobody would save
         CHECK((*g.session.mod_scripts)[0].runs());
-        (void)app::open_menu_page(g.session, ui::MenuWord::mods);
+        (void)app::open_menu_page(g.session, ui::MenuWord::mods, true);
         CHECK(opened == 1);  // MODS there is the window Mods
+    }
+    SECTION("the game menu lies over a question or another screen") {
+        REQUIRE(app::has_mod_windows(g.session));
+        (void)app::open_menu_page(g.session, ui::MenuWord::mods, false);
+        CHECK(opened == 1);
+        (void)app::open_menu_page(g.session, ui::MenuWord::mods, true);
+        CHECK(opened == 1);  // over the map: the scripts of this game
     }
     SECTION("its script has ended") {
         app::end_mod_script(g.session, 0);
