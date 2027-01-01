@@ -557,7 +557,7 @@ void add_war_facts(const Session& session, std::vector<ui::PageFact>& to,
         return std::ranges::any_of(all, [&](campaign::Figure f) { return of(f) != 0; });
     };
     if (of(battles_drawn) > 0) {
-        to.push_back({.label = say("Battles won, lost, undecided", "Kämpfe: Siege, Niederlagen, offen"),
+        to.push_back({.label = say("Battles won, lost, open", "Siege, Niederlagen, offen"),
                       .value = figures_words({of(battles_won), of(battles_lost), of(battles_drawn)})});
     } else if (any({battles_won, battles_lost})) {
         to.push_back({.label = say("Battles won, lost", "Kämpfe gewonnen, verloren"),

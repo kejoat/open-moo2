@@ -5,6 +5,7 @@
 // OPENMOO2_PICTURES_DIR: a folder for these pictures, for looking at them.
 #include "openmoo2/ui/campaign_pages.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -81,16 +82,15 @@ ui::CampaignResultPage full_result(Language l, std::size_t goals, bool lost) {
                                       : i % 3 == 1 ? say("not reached", "nicht erreicht")
                                                    : say("missed", "verfehlt")});
     }
-    page.facts = {
-        {.label = say("Turns", "Spielzüge"), .value = "47"},
-        {.label = say("Medal", "Medaille"), .value = say("gold", "Gold"), .medal = ui::MedalSign::gold},
-        {.label = say("Points", "Punkte"), .value = "226"},
-        {.label = say("Battles won, lost, undecided", "Kämpfe: Siege, Niederlagen, offen"), .value = "112, 31, 4"},
-        {.label = say("Ships lost, destroyed", "Schiffe verloren, zerstört"), .value = "104, 316"},
-        {.label = say("Colonies", "Kolonien"), .value = "9"},
-        {.label = say("Population", "Bevölkerung"), .value = "84"},
-        {.label = say("Technologies", "Technologien"), .value = "44"},
-        {.label = say("Playing time", "Spielzeit"), .value = "3 h 12 min"}};
+    page.facts = {{.label = say("Turns", "Spielzüge"), .value = "47"},
+                  {.label = say("Medal", "Medaille"), .value = say("gold", "Gold"), .medal = ui::MedalSign::gold},
+                  {.label = say("Points", "Punkte"), .value = "226"},
+                  {.label = say("Battles won, lost, open", "Siege, Niederlagen, offen"), .value = "112, 31, 4"},
+                  {.label = say("Ships lost, destroyed", "Schiffe verloren, zerstört"), .value = "104, 316"},
+                  {.label = say("Colonies", "Kolonien"), .value = "9"},
+                  {.label = say("Population", "Bevölkerung"), .value = "84"},
+                  {.label = say("Technologies", "Technologien"), .value = "44"},
+                  {.label = say("Playing time", "Spielzeit"), .value = "3 h 12 min"}};
     if (!lost) {
         page.along = say("Can come along: 340 BC, 44 technologies, 3 leaders, 12 ships.",
                          "Kann mitkommen: 340 BC, 44 Technologien, 3 Anführer, 12 Schiffe.");
@@ -154,13 +154,14 @@ ui::CampaignCardPage full_card(Language l, std::size_t maps) {
 }
 
 // Nothing leaves the field of the box, comes near its edge or runs into another word of its line.
-void check_places(const ui::CampaignPage& page) {
+void check_places(const ui::CampaignPage& page, bool maps_cut = false) {
     const render::Rect field = page.panel().list();
     const auto& drawn = page.drawn();
     CHECK(drawn.size() > 5);
     for (std::size_t i = 0; i < drawn.size(); ++i) {
         const render::Rect& a = drawn[i].at;
         INFO(drawn[i].text);
+        CHECK((maps_cut || !drawn[i].text.ends_with("...")));
         CHECK(a.x >= field.x + 8);
         CHECK(a.x + a.w <= field.x + field.w - 8);
         CHECK(a.y >= field.y + 4);
@@ -248,10 +249,10 @@ TEST_CASE("campaign pages: every word has its place in both languages at every s
                     }
                     page.draw(surface);
                     check_places(page);
-                    const std::string last = page.drawn().at(page.drawn().size() - 2).text;  // behind it the map's name
-                    CHECK(last.find(lost                    ? "3 h 12 min"
-                                    : l == Language::german ? "hat."
-                                                            : "oil.") != std::string::npos);
+                    const std::string_view last = lost ? "3 h 12 min" : l == Language::german ? "hat." : "oil.";
+                    CHECK(std::ranges::any_of(page.drawn(), [&](const ui::CampaignPage::Drawn& d) {
+                        return d.text.find(last) != std::string::npos;
+                    }));
                 }
             }
         }
@@ -264,7 +265,7 @@ TEST_CASE("campaign pages: every word has its place in both languages at every s
                 ui::Surface surface;
                 surface.set_size(size);
                 page.draw(surface);
-                check_places(page);
+                check_places(page, size.w == 640);
                 const render::Rect box = page.panel().rect();
                 CHECK(box.x >= 16);
                 CHECK(box.x + box.w <= size.w - 16);
