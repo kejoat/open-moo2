@@ -31,6 +31,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/links.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 
@@ -296,6 +297,26 @@ TEST_CASE("page of a mod: by key and from the game menu, both languages, every s
         }
     }
     CHECK(on.s.save == before);
+    // Another language chosen over the open page, which was opened in German: everything on it follows.
+    struct Back {  // the other tests expect English
+        ~Back() { ui::set_access_look({}, Language::english); }
+    } back;
+    ui::set_access_look({}, Language::german);
+    on.letter('x');
+    const auto* page = dynamic_cast<const ui::ModPageScreen*>(stack.top());
+    REQUIRE(page != nullptr);
+    const auto title_of_page = [&] {  // the pixels of the upper edge, where only the program writes
+        const ui::Surface all = shown(stack, kCanvases.back());
+        const auto upper = all.pixels().pixels().first(static_cast<std::size_t>(kCanvases.back().w) *
+                                                       static_cast<std::size_t>(page->layout().whose.y));
+        return std::vector<std::uint8_t>(upper.begin(), upper.end());
+    };
+    const auto german = title_of_page();
+    CHECK(page->page().when.starts_with("Spielzug "));
+    on.s.language = Language::english;
+    ui::set_access_look({}, Language::english);
+    CHECK(title_of_page() != german);
+    CHECK(page->page().when.starts_with("Turn "));
 }
 
 TEST_CASE("page of a mod: several pages, a fault, and the end of a script by hand (needs MOO2_LBX_DIR)",
