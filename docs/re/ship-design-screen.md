@@ -102,6 +102,9 @@ All from the design template of the slot ([`ship-design.md`](ship-design.md) sec
 
 - **Parsecs**: the drive table's parsecs per turn of the template's drive (not the player's faster-drive bonus). **Combat speed**: the
   template's base speed rule, +5 with special 2 (the screen switches the augmented-engine global on when it opens). *Verified.*
+  So a design that the game itself has made is shown faster than the ship built from it: its stored speed is the one of a full hull, the
+  screen counts the space that is used, and BUILD stores the shown one. *Verified* (a recorded screen of the running original: a scout
+  that was never built anew has 10 in the save and 12 on the screen; seen again 2027-01-01, #2873).
 - **Structure points**: hull hit points x (100 + the best known armour's percent) / 100 + hull hit points, **x 3 with special 27**.
   **Armour points**: hull hit points + the design's armour percent of them, **x 3 with special 14**. *Verified* (a design with special 14
   and without 27 shows 4 and 12).

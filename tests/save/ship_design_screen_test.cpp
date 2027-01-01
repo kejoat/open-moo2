@@ -167,4 +167,9 @@ TEST_CASE("ship design view: the traits of the race count in the numbers when th
         CHECK(shown.cost == bare.cost);
         CHECK(shown.space_used == bare.space_used);
     }
+    // With the fix off the window of the finished ship leaves the parsecs out, as 1.31 does: so does the design
+    // (#2872).
+    rules.combat.fix_ship_numbers = false;
+    CHECK(look(0, 0, true, true).parsecs == bare.parsecs);
+    CHECK(look(0, 0, true, true).combat_speed == look(0, 0, false, true).combat_speed + 4);
 }
