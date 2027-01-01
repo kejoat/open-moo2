@@ -51,6 +51,22 @@ std::optional<std::string> with_names(std::string_view text, const OwnTextGame& 
 
 }  // namespace
 
+// At most one optional part per sentence, ending at the last brace. It can contain names itself (#2930).
+std::string OwnSentence::words(Language language, bool androids, bool torpedoes) const {
+    const std::string_view text = language == Language::german ? german : english;
+    const auto at = text.find("{?");
+    if (at == text.npos) {
+        return std::string{text};
+    }
+    const auto end = text.rfind('}');
+    std::string out{text.substr(0, at)};
+    if (text[at + 2] == 'a' ? androids : torpedoes) {
+        out += text.substr(at + 3, end - at - 3);
+    }
+    out += text.substr(end + 1);
+    return out;
+}
+
 std::span<const OwnSentence> own_sentences() noexcept {
     return kSentences;
 }
@@ -75,7 +91,11 @@ std::string own_text(int app, Language language, const OwnTextGame& game) {
             (!s->untrue_with.empty() && game.option_on && game.option_on(s->untrue_with))) {
             continue;
         }
-        if (const auto words = with_names(language == Language::german ? s->german : s->english, game)) {
+        const auto text = s->words(language, game.androids, game.torpedoes);
+        if (text.empty()) {
+            continue;
+        }
+        if (const auto words = with_names(text, game)) {
             out += (out.empty() ? "" : " ") + *words;
         }
     }
