@@ -1538,3 +1538,39 @@ TEST_CASE("rules: the time of a map is over behind its goals, and a defeat befor
     const auto now = rules(*plain);
     CHECK(now.back().turn == std::max(80, now.front().until + 10));
 }
+
+TEST_CASE("rules: the words of a map that is not shown follow when its goal is repaired (#2889)", "[editor][rules]") {
+    const auto work = new_work();
+    const auto added = work->add_station("add", StationKind::map, kMap);
+    REQUIRE(added.fault.en.empty());
+    const std::string second = added.station;
+    REQUIRE(work->show_map(second));
+    const auto change = [&](const std::function<RuleResult(const RuleEdit&)>& make) {
+        const auto did = work->change_rules("step", second, make);
+        INFO(did.fault.en);
+        REQUIRE(did.fault.en.empty());
+    };
+    const std::string simple = work->plan().begin;
+    REQUIRE(simple == own_begin(work->plan()));
+    change([](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    change([](const RuleEdit& e) {
+        return e.add_condition({std::string{"goals"}, std::size_t{0}, std::string{"when"}}, *condition_form("after"));
+    });
+    const std::string general = work->plan().begin;
+    REQUIRE(general != simple);
+    REQUIRE(general == own_begin(work->plan()));
+    change([](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
+    const std::string before = bytes(work->document());
+    REQUIRE(work->show_map(kMap));
+    const auto& points = work->points();
+    const auto point = std::ranges::find_if(
+        points, [&](const Point& p) { return p.repair == Point::Repair::rule && p.station == second; });
+    REQUIRE(point != points.end());
+    REQUIRE(work->repair("r", Point{*point}).fault.en.empty());
+    REQUIRE(work->show_map(second));
+    CHECK(work->plan().begin == simple);
+    CHECK(work->plan().begin == own_begin(work->plan()));
+    CHECK(work->plan().end == own_end(work->plan()));
+    REQUIRE(work->undo());
+    CHECK(bytes(work->document()) == before);
+}
