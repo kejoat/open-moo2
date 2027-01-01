@@ -2215,7 +2215,12 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     if (save::full_stardate(game) == kStartStardate) {
         // The arrivals in MISN remain authoritative, including in an older save.
         out->chose_leaders = sidecar.campaign_pick == campaign::pick_lines(out->run, out->along);
-        if (more.opening) {
+        // A word that is no text of the campaign would be shown as it stands there, in the campaign's own box.
+        const auto known = [&](const sim::MissionNews& news) {
+            return news.kind != sim::MissionNews::Kind::message ||
+                   out->package->texts.has(news.text, out->package->campaign.default_language);
+        };
+        if (more.opening && std::ranges::all_of(*more.opening, known)) {
             out->opening = std::move(*more.opening);
         } else {
             old_opening(*out);
