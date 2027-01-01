@@ -93,10 +93,13 @@ private:
         std::size_t screen = 0;
         std::optional<std::uint16_t> colony{};
         std::string switched{}, allowed{};
+        std::vector<Scout> scouts{};  // who explores by himself is in no fleet of the lists
         friend bool operator==(const For&, const For&) = default;
     };
     [[nodiscard]] std::string_view base_name() const;  // of the screen that fills the picture, as the panels count it
     [[nodiscard]] std::optional<std::uint16_t> colony_on_screen() const;
+    // The map below everything has the next window of the turn ready.
+    [[nodiscard]] bool window_comes() const;
     // A press of a button of a panel: the page it stands on and its part.
     void press(std::size_t page, std::size_t part);
     // The sign on the left frame of the map: a mod may act by itself.

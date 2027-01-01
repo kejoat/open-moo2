@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <span>
@@ -40,6 +41,18 @@ inline constexpr std::int64_t kItemShip = 300;
 // The code for a number that act.build may name; nothing = there is none.
 [[nodiscard]] std::optional<std::int16_t> item_code(std::int64_t number) noexcept;
 
+// The lists of OrderFacts, as they are fetched: each at the first question about it, for in a large game all of them
+// together take longer than a page may.
+enum class OrderPart : std::uint8_t {
+    choices,
+    colonies,  // what stands in their lists, their buildings and people
+    offers,    // of one colony: what it can build, and the price of its first item
+    items,
+    stars,  // and the fleets in orbit of them
+    leaders,
+};
+inline constexpr std::size_t kOrderParts = 6;
+
 // What a mod that asks for orders may know besides (#2847): the things that its orders can name. Only he whose copy of
 // the game it was made from knows them, too.
 struct OrderFacts {
@@ -54,6 +67,7 @@ struct OrderFacts {
         std::vector<std::int64_t> buildings{};  // rising
         std::optional<std::int64_t> price{};    // of the first item, BC; empty = it cannot be bought
         std::array<std::int64_t, 3> people{};   // farmers, workers, scientists
+        bool offered = false;                   // `can_build` and `price` were fetched
     };
     struct Star {
         std::string name{};
@@ -78,7 +92,14 @@ struct OrderFacts {
     std::vector<Star> stars{};
     std::vector<Fleet> fleets{};
     std::vector<Leader> leaders{};
-    std::map<std::int64_t, std::string> items{};  // the names of all items that stand in the lists above
+    std::map<std::int64_t, std::string> items{};  // the names of all items that there are
+
+    // Fills a list that is not there yet; empty = all of them are (made-up facts). `colony` from 1, for the offers.
+    std::function<void(OrderFacts&, OrderPart, std::size_t colony)> fetch{};
+    std::array<bool, kOrderParts> there{};
+    // Before a list is looked at. Costs something once.
+    void need(OrderPart part, std::size_t colony = 0);
+    void need_all();
 };
 
 // Everything a window can learn. Lists have the numbers 1, 2, 3 ... for the script: never the number of a record, for
@@ -103,9 +124,9 @@ struct WindowFacts {
     std::int64_t treasury = 0;
     std::vector<Colony> colonies{};
     std::vector<Empire> empires{};
-    std::vector<sim::TurnNumbers> turns{};  // the record of his empire, rising
-    std::size_t colony_on_screen = 0;       // its place in `colonies` from 1; 0 = the screen shows none of his
-    std::optional<OrderFacts> orders{};     // for a mod that asks for orders
+    std::vector<sim::TurnNumbers> turns{};       // the record of his empire, rising
+    std::size_t colony_on_screen = 0;            // its place in `colonies` from 1; 0 = the screen shows none of his
+    mutable std::optional<OrderFacts> orders{};  // for a mod that asks for orders; grows while it is asked
 };
 
 // One part as it is drawn.

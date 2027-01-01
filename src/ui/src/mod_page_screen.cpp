@@ -516,6 +516,7 @@ Transition ModPageScreen::press_part(std::size_t part) {
         return Transition::stay();
     }
     const ModPagePart pressed = page_.parts[part];
+    chosen_.reset();  // the Enter that closes the note must not lead to the same press again
     return hooks_.press(pressed.button, pressed.number);
 }
 
