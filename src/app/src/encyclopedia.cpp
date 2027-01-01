@@ -791,6 +791,7 @@ private:
                                 .empires = state ? state->num_players : 0,
                                 .civilization = game_->civilization_level,
                                 .invaders = game_->invader_attacks != 0,
+                                .events = session_.save->header.raw[save::kEventOptionOffset] == 1,
                                 .tactical = game_->tactical_combat_off == 0,
                                 .several_people = save::game_mode(*session_.save) != save::GameMode::single};
         }
