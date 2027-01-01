@@ -145,7 +145,8 @@ private:
     void begin(TwoTables& tables, std::uint16_t e, app::Session& session) {
         const app::NetClock clock = [this] { return real ? app::steady_millis() : now; };
         if (!tables.host->net_game) {
-            tables.host->net_luck = [](std::uint32_t now) { return now; };  // compared with a game at one computer
+            // Compared with a game at one computer.
+            tables.host->net_luck = [](std::uint32_t given) { return given; };
             auto game = std::make_shared<app::HostedGame>(*tables.host, line, clock, counted_luck);
             const auto opened = game->open({});
             REQUIRE(opened.has_value());
