@@ -659,6 +659,9 @@ std::array<std::uint8_t, kDesignRecord> dsg::campaign_design_record(const Design
         for (int bit = 0; bit < 15; ++bit) {
             mods |= (w.mods >> bit & 1) != 0 && sd.mod_bit_allowed(w.weapon, bit) ? 1 << bit : 0;
         }
+        // The weapon box switches one of them off for the other; the heavy mount is the one that is paid for.
+        constexpr int kHeavyMount = 2, kPointDefence = 4;
+        mods &= (mods & kHeavyMount) != 0 ? ~kPointDefence : ~0;
         constexpr int kUsualRack = 5;
         const bool rack = ShipDesign::ammo_add(w.ammo) != 0;  // one the game has, with its room and price
         p16(t, kTWId + 2 * j, w.weapon);

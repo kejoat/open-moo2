@@ -289,3 +289,19 @@ TEST_CASE("campaign presents: a rack of a design is one the game has", "[save][c
     }
     CHECK(racks > 0);
 }
+
+TEST_CASE("campaign presents: a beam of a design is heavy mount or point defence", "[save][campaign]") {
+    auto game = new_game(1);
+    int mounts = 0;
+    for (std::uint8_t number = 1; number <= 39; ++number) {
+        INFO("weapon " << static_cast<int>(number));
+        const auto with_mods = [&](std::uint16_t mods) {
+            return built(*game, {.weapon = number, .count = 1, .arc = 1, .mods = mods}).mods & 6;
+        };
+        if (with_mods(2) == 2 && with_mods(4) == 4) {  // one that can be either
+            ++mounts;
+            CHECK(with_mods(6) == 2);
+        }
+    }
+    CHECK(mounts > 0);
+}
