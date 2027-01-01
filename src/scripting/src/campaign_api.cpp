@@ -154,6 +154,9 @@ std::string expectation(const Param& param, Owner owner) {
         case Kind::integer:
             return std::format("a whole number from {} to {}", param.min, param.max);
         case Kind::empire:
+            if (owner == Owner::window) {
+                return "nothing";
+            }
             if (owner == Owner::mod) {
                 return "the number of an empire, from 1";
             }
@@ -179,6 +182,9 @@ bool matches(const Param& param, const Value& value, Owner owner) {
         case Kind::integer:
             return number_value != nullptr && *number_value >= param.min && *number_value <= param.max;
         case Kind::empire:
+            if (owner == Owner::window) {
+                return false;
+            }
             if (owner == Owner::mod) {
                 return number_value != nullptr && *number_value >= param.min && *number_value <= param.max;
             }
@@ -244,7 +250,16 @@ std::string_view to_string(Event event) noexcept {
 }
 
 bool has_event(Owner owner, Event event) noexcept {
-    return owner == Owner::campaign || event == Event::turn_start || event == Event::turn_end;
+    switch (event) {
+        case Event::turn_start:
+        case Event::turn_end:
+            return includes(For::both, owner);
+        case Event::battle_start:
+        case Event::battle_round:
+        case Event::goal_reached:
+            return includes(For::campaigns, owner);
+    }
+    return false;
 }
 
 std::span<const FunctionInfo> functions() noexcept {

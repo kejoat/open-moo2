@@ -17,6 +17,7 @@
 
 #include "fake_campaign.hpp"
 #include "openmoo2/campaign/campaign.hpp"
+#include "openmoo2/scripting/lua_engine.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using namespace openmoo2;
@@ -168,9 +169,85 @@ TEST_CASE("script functions: campaigns and mods have each their own", "[scriptin
     }
     CHECK(campaigns == 37);  // what a campaign's script has does not change by what mods get
     CHECK(mods == 23);
-    for (std::size_t e = 0; e < kEventCount; ++e) {
-        CHECK(has_event(Owner::campaign, static_cast<Event>(e)));
-        CHECK(has_event(Owner::mod, static_cast<Event>(e)) == (e < 2));
+}
+
+// #2804: everything each kind of script can call and listen to, by name. A kind that is not named for a function does
+// not have it: a third kind once got all that is "not for mods", and that was everything of the campaigns.
+TEST_CASE("script functions: what each kind of script has, name by name", "[scripting][security]") {
+    using Names = std::vector<std::string>;
+    const Names both{"game.turn",       "game.flag",           "game.counter",        "game.eliminated",
+                     "game.treasury",   "game.income",         "game.colonies",       "game.population",
+                     "game.systems",    "game.fleet_strength", "game.buildings",      "game.has_technology",
+                     "game.in_contact", "game.at_war",         "game.treaty",         "act.set_flag",
+                     "act.add",         "act.give_money",      "act.give_technology", "act.change_relation"};
+    const Names only_campaigns{"game.map",          "game.difficulty", "game.goal_state", "game.owns_star",
+                               "game.explored",     "game.ships_at",   "game.has_leader", "act.message",
+                               "act.show_goal",     "act.end_goal",    "act.end_map",     "act.give_leader",
+                               "act.give_building", "act.reveal_star", "act.set_treaty",  "act.lock_treaty",
+                               "act.declare_war"};
+    const Names only_mods{"game.empires", "game.person", "act.tell"};
+    const Names only_windows{};
+    const auto sorted = [](Names a, const Names& b) {
+        a.insert(a.end(), b.begin(), b.end());
+        std::ranges::sort(a);
+        return a;
+    };
+    const std::vector<std::pair<Names, Names>> expected{
+        {sorted(both, only_campaigns), {"turn_start", "turn_end", "battle_start", "battle_round", "goal_reached"}},
+        {sorted(both, only_mods), {"turn_start", "turn_end"}},
+        {sorted(only_windows, {}), {}}};
+    REQUIRE(expected.size() == kOwnerCount);
+    FakeCampaign game;
+    for (std::size_t o = 0; o < kOwnerCount; ++o) {
+        const auto owner = static_cast<Owner>(o);
+        INFO("kind of script " << o);
+        Names has, listens;
+        for (const FunctionInfo& row : functions()) {
+            const std::string name = (row.command ? "act." : "game.") + std::string(row.name);
+            if (row.is_for(owner)) {
+                has.push_back(name);
+                continue;
+            }
+            // And the check of every call holds it, whatever the room has shown to the script.
+            ApiSession session(game, kMaxMessages, kMaxCommands, owner);
+            const auto answer = session.call(row.function, valid_args(row, owner));
+            INFO(name);
+            REQUIRE_FALSE(answer);
+            CHECK_THAT(answer.error(), ContainsSubstring("not for such a script"));
+        }
+        for (std::size_t e = 0; e < kEventCount; ++e) {
+            if (has_event(owner, static_cast<Event>(e))) {
+                listens.emplace_back(to_string(static_cast<Event>(e)));
+            }
+        }
+        std::ranges::sort(has);
+        CHECK(has == expected[o].first);
+        CHECK(listens == expected[o].second);
+    }
+    CHECK(game.questions == 0);
+}
+
+// The room itself: what a script sees in `game` and `act`, and what on() takes.
+TEST_CASE("script functions: the room shows a script only what is there for its kind", "[scripting][security]") {
+    const auto engine = make_lua_engine();
+    for (std::size_t o = 0; o < kOwnerCount; ++o) {
+        const auto owner = static_cast<Owner>(o);
+        const Limits limits{.owner = owner};
+        for (const FunctionInfo& row : functions()) {
+            const std::string text = std::string("assert((") + (row.command ? "act" : "game") + "." +
+                                     std::string(row.name) + " ~= nil) == " + (row.is_for(owner) ? "true" : "false") +
+                                     ")";
+            INFO(o << ": " << text);
+            CHECK(engine->load(text, limits).fault == Fault::none);
+        }
+        for (std::size_t e = 0; e < kEventCount; ++e) {
+            const auto event = static_cast<Event>(e);
+            const std::string text = "on(\"" + std::string(to_string(event)) + "\", function() end)";
+            INFO(o << ": " << text);
+            const EngineResult result = engine->load(text, limits);
+            CHECK((result.fault == Fault::none) == has_event(owner, event));
+            CHECK(result.events == (has_event(owner, event) ? 1U << e : 0U));
+        }
     }
 }
 
