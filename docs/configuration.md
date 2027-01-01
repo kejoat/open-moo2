@@ -1454,6 +1454,13 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Values: written by the program, or empty. Default: empty. Example: mod_panels_on = my.mod:map my.mod:colony
 #mod_panels_on =
 
+## The mods that may give orders for you, each by the check number of its texts and its script, with the
+## moment: press (when you press one of its buttons) or my_turn (by itself at the start of your turn). You
+## switch them on in the game, in the list of its mods.
+## Values: written by the program, or empty. Default: empty. Example: mod_orders_on = 0123456789abcdef:press
+## 0123456789abcdef:my_turn
+#mod_orders_on =
+
 ## The last new game: its level, from the easiest (0) to the hardest (4).
 ## Values: a whole number 0 to 4. Default: 0. Example: new_game_difficulty = 2
 #new_game_difficulty = 0

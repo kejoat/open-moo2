@@ -39,6 +39,7 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 | `variables` | only with a script | list of at most 64 flags and counters in which the script remembers something ("Script" below) |
 | `shown` | only with `script/window.lua` | list of at most 32 names of numbers that `act.show` passes on to the page ("A page of your own" below) |
 | `panels` | only with `script/window.lua` | the screens it fills a panel beside: `"map"`, `"colony"`, `"colonies"` (the list), `"fleets"` ("Panels" below) |
+| `orders` | only with `script/window.lua` | when it wants to give orders for the player: `"press"` behind a button, `"my_turn"` by itself at the start of his turn ("Orders for the player" below) |
 | `not_with` | | list of `{ "id", "why" }`: does not go together with these; `why` is the name of a text of one line and at most 200 characters; a full stop at its end is not needed |
 
 ## Script
@@ -167,6 +168,36 @@ end)
 - **`event.colony` is nil** beside the colony of another empire, which a player can open, too: ask before you use it. `mod check` tries that.
 - **The player decides:** each panel is off until he switches it on in the list "Mods in this game" (X on the map). The game chooses the place.
 - **Limits:** 150,000 instructions for one panel. It is filled again when the game has changed and while it is seen. A mistake puts out the page and the panels of the mod; `mod check` tries every panel that `mod.json` names.
+
+## Orders for the player
+
+A button can give orders for the player, and with his leave your mod can do so by itself at the start of his turn. `mod.json` says which of the two you want: `"orders": ["press", "my_turn"]`.
+
+```lua
+on("page", function()                            -- or on("panel", ...)
+  page.button("idle.build", "goods", 0)          -- its text, a name of yours, a number of yours
+end)
+on("press", function(event)                      -- event.button, event.number
+  if event.button == "goods" then
+    for i = 1, game.own("colonies") do
+      if not game.item(i, 1) then act.build(i, 202) end   -- trade goods where nothing is built
+    end
+  end
+end)
+on("my_turn", function(event)
+  if game.own("income") < 0 then act.tax(50) end
+end)
+```
+
+- **The player decides:** both are off until he switches them on in the list "Mods in this game", for exactly this version of your mod. Until then a button is dim. He reads how many orders there were, can look at each, take all of a press back in one step, and stop your mod.
+- **What there is to order:** `act.tax`, `act.research`, `act.build`, `act.unbuild`, `act.buy`, `act.people`, `act.send`, `act.post`, and behind a question of the game `act.declare_war`, `act.scrap`, `act.sell`, `act.dismiss`. One of the last four needs a press
+  of its own with nothing beside it. All of them and the questions about what they can name stand in [`scripting.md`](../design/scripting.md) section 13.
+- **Things are places in lists:** colony 2, fleet 1, star 14 of what he knows, as in the questions. A place means the same thing in all of one press, also after your order has changed a list. In the next press it can be another one.
+- **Items of a building list** have numbers: 1 to 48 the buildings, as in `main.lua`; 202 trade goods, 203 housing, 207 a spy, 211 a transport, 212 a colony ship, 215 freighters, 216 the largest warship, 217 an outpost ship, 250 to 254 his own designs. 300 = a ship that is
+  being built already. `game.can_build(i, number)` says whether a colony can build it now, `page.item_name(number)` writes its name.
+- **`true` means "named", not "done".** `false` and a second value with the reason come when it cannot be given by what he knows. What the game itself refuses later you never hear; the player reads it. What changes nothing is left out.
+- **By itself it is more careful:** what he has ordered himself in this turn or the one before stays as it is; nothing is bought that makes debts; one armed ship stays at a colony. Your mod acts once in a turn, when he sees the map.
+- **Limits:** 64 orders and 500,000 instructions for one press or one start of a turn, 40 buttons on a page. `act` works only in these two moments, `page` only in the others. A mistake gives none of the orders and puts out the windows of the mod.
 
 ## Names
 
