@@ -2,6 +2,27 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q170",
+			"when": "now",
+			"issue": 2809,
+			"title": "Encyclopedia: how far apart shall the greens of the list be?",
+			"asked": "2027-01-01",
+			"about": "You wished for a clearer difference in the list: what your empire lacks darker, what it has normal, the chosen line brighter and a little greener. Both choices do that; B has larger steps. In both, general pages such as races or rules have the normal green. The technology tree keeps its colours.",
+			"pictures": [
+				{ "title": "The list, twice as large", "note": "The same place in the list. Dark: not researched. The line with the arrow is the open page. The first picture shows the old colours for comparison; the new search box and the button beside it stand above the list.", "images": [
+					{ "file": "q170-1.webp", "label": "Before", "alt": "Part of the list with the old greens, which are close to each other", "width": 388, "height": 840 },
+					{ "file": "q170-2.webp", "label": "A: clear steps", "alt": "The same part: dark green names, normal green names and one bright green name", "width": 388, "height": 840 },
+					{ "file": "q170-3.webp", "label": "B: large steps", "alt": "The same part: very dark green names, normal green names and one strong green name", "width": 388, "height": 840 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "Clear steps", "means": "The dark names are easy to read, and the three greens are told apart at a glance. This is built now." },
+				{ "key": "B", "name": "Large steps", "means": "What you lack stands back much more, and the chosen line has a strong green. The dark names are harder to read, above all on a small screen." }
+			],
+			"recommend": "A",
+			"why": "It is calmer, and the names of what you lack stay readable: those are the ones you look up before you choose what to research."
+		},
+		{
 			"id": "Q169",
 			"when": "now",
 			"issue": 2811,
