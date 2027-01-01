@@ -77,6 +77,10 @@ using NetClock = std::function<net::Millis()>;
 // Sixteen bytes nobody can guess, from the operating system. Throws std::exception when it has none.
 [[nodiscard]] SeatSecret random_secret();
 
+// What this program compares before people play together (S51): its rules, and the mods that are switched on now
+// (Session::mods_on, #2878). `hosts`: with the rules of the running game.
+[[nodiscard]] GameList list_of_program(const Session& session, bool hosts);
+
 // The computer that decides.
 class HostedGame final : public NetGame {
 public:
@@ -93,7 +97,7 @@ public:
     // From now on others can join, and the seats of `elsewhere` wait for them. Gives the place where; the error is a
     // sentence for the log, and nothing has changed then. `gathers`: nobody plays before begin().
     [[nodiscard]] Expected<std::string, std::string> open(const std::vector<sim::PlayerId>& elsewhere,
-                                                          std::vector<ListedPart> mods = {}, bool gathers = false);
+                                                          bool gathers = false);
     // The people are there: whoever is next may play.
     void begin();
     [[nodiscard]] const std::string& place() const noexcept { return place_; }  // where others join
@@ -149,6 +153,8 @@ private:
     std::string seats_of_{};  // the number of the game that the seats of host_ belong to
     bool may_return_ = false;
     void settle_seats();
+    void compare_anew();
+    std::vector<std::string> mods_listed_{};  // Session::mods when the list for the comparison was made
     // `now`: also when the last try has just failed.
     void keep_seats(bool now = false);
     [[nodiscard]] SeatStore::Seats stored_seats() const;
@@ -172,7 +178,7 @@ public:
     // knows of a game played before goes.
     JoinedGame(Session& session, std::shared_ptr<net::Connector> connector, std::string place,
                std::function<void()> meanwhile, NetClock clock = steady_millis, SeatSecret secret = {},
-               std::vector<ListedPart> mods = {}, NetPatience patience = {});
+               NetPatience patience = {});
     ~JoinedGame() override;
 
     // Where his secret waits for the next start. `known`: the one given to the constructor comes from there; when this
@@ -216,6 +222,7 @@ public:
 private:
     [[nodiscard]] std::optional<Answer> ask(const Request& request);
     void look_who_plays();
+    void begin_try();  // a line to the other computer, with the mods that are switched on now
     void tell_missed();
     Session& session_;
     std::shared_ptr<net::Connector> connector_;
@@ -230,6 +237,7 @@ private:
     crash::StacksOnly no_secret_in_a_report_{};
     std::string fault_{};
     bool over_ = false;
+    std::vector<std::string> mods_listed_{};  // Session::mods when the list for the comparison was made
     std::shared_ptr<const void> game_{};  // Session::own_files: another one, and he has loaded or begun his own game
     bool played_ = false;                 // the game was open here: when it is not any more, he has left it
     std::optional<net::Millis> gone_{};   // since when there is no line

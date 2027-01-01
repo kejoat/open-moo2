@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/seat_store.hpp"
 #include "openmoo2/core/log.hpp"
@@ -16,12 +17,18 @@
 
 namespace openmoo2::app {
 
+// Every network game of this program compares the mods that are switched on (S51, #2878).
+void NetStart::name_mods(Session& session) const {
+    session.mods_on = [&options = options_, &session] { return switched_on_mods(options, session); };
+}
+
 #if defined(__APPLE__)
 // The library is not part of the program there (src/net/CMakeLists.txt).
 struct NetStart::Library {};
 NetStart::NetStart(const Options& options) : options_(options) {}
 NetStart::~NetStart() = default;
-std::string NetStart::begin(Session& /*session*/, ui::ScreenStack& /*stack*/, std::function<void()> /*system*/) {
+std::string NetStart::begin(Session& session, ui::ScreenStack& /*stack*/, std::function<void()> /*system*/) {
+    name_mods(session);
     return options_.net_port != 0 || options_.network_port != 0 || !options_.net_place.empty()
                ? "network games do not work on macOS yet"
                : "";
@@ -54,6 +61,7 @@ std::shared_ptr<HostedGame> game_at(Session& session, std::uint16_t port) {
 }  // namespace
 
 std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::function<void()> system) {
+    name_mods(session);
     if (!library_) {
         return {};
     }

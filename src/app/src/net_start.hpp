@@ -21,12 +21,14 @@ public:
 
     // Opens the loaded game, or joins one, and shows the screen that belongs to it. `system`: answers the system while
     // an order waits. Returns the error, "" = done, or nothing was asked for.
+    // Without an option, too, it tells the session how to name its mods (Session::mods_on).
     [[nodiscard]] std::string begin(Session& session, ui::ScreenStack& stack, std::function<void()> system);
     // In every round of the main loop.
     void frame();
 
 private:
     struct Library;
+    void name_mods(Session& session) const;
     const Options& options_;
     std::unique_ptr<Library> library_;
 };
