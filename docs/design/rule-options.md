@@ -843,8 +843,8 @@ kind at most once in a game ([`../re/events.md`](../re/events.md) "Every kind on
   a waiting slot is an ordinary closed one. Saves need nothing new. A plague counts its turns without an end, so with the switch on
   the timer of a running event is held at 100; only one that was over with 101 to 119 before the switch came on waits less than 20 turns.
 - **Recordings:** the switch stands in their list of options; without it no byte and no draw differs, so `kTurnCalculation` stays.
-- **Campaigns:** a map with random events and the preset "recommended" has the switch; an author takes it away with `"-opt.events.come_again"`. No order of a campaign starts a random event yet (`game_event` in
-  [`campaign.md`](campaign.md) is planned). Such an order has to ask whether the slot is free, or it overwrites a running event.
+- **Campaigns:** a map with random events and the preset "recommended" has the switch; an author takes it away with `"-opt.events.come_again"`. `game_event` of a campaign closes the roads (#2928,
+  [`campaign.md`](campaign.md) section 19). It takes over a running event of that kind, and the kind waits like any other afterwards.
 - Tests: `tests/sim/leader_event_fixes_test.cpp` ("events come again"). Whole games with and without it: `tests/app/events_again_count_test.cpp` (hidden, needs game data).
 - **Measured** (2026-12-26, computer players only, 5, 8 and 13 empires, two levels, with and without a lucky race): 360 pairs over 300 turns have 6.9 events a game without and 7.1 with the switch, 0.9 of them
   second or later ones; 36 pairs over 600 turns 13.4 and 14.4, 3.8 of them again. It adds few events because the chance of one grows with the turns since the last: one in about 40 turns, whatever kinds are free, and

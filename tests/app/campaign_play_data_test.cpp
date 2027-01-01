@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The small example campaign with the player's own data (#620): from the list to the briefing, over the goals window
 // and the turns to the result, the epilogue and the main menu. Needs MOO2_LBX_DIR, the data folder; writes no file.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -21,6 +22,7 @@
 #include "openmoo2/editor/work.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/titled_box.hpp"
@@ -327,7 +329,13 @@ TEST_CASE("campaign: the example with held ships is won twice in the same way (n
             REQUIRE(error.empty());
         }
         CHECK(session.campaign->state.result == "won");
-        CHECK(session.campaign->state.groups == std::vector<std::int64_t>{2, 2});
+        CHECK(session.campaign->state.groups == std::vector<std::int64_t>{2, 2, 1});
+        // The beast came after turn 1 and went with the escorts; the roads have one of their three turns left (#2928).
+        const auto end = save::to_turn_state(*session.save, "end");
+        REQUIRE(end.has_value());
+        CHECK(std::ranges::none_of(session.save->campaign_marks.ships,
+                                   [](std::uint32_t mark) { return (mark & sim::kShipRaidBit) != 0; }));
+        CHECK(sim::closed_turns(end->players) == 2);
         const auto bytes = save::serialize_save(*session.save, "end");
         REQUIRE(bytes.has_value());
         return *bytes;
