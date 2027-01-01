@@ -957,12 +957,13 @@ void log_computed_battle(Session& session, sim::EconomyState& tables, const sim:
 }
 
 void log_tactical_battle(Session& session, sim::EconomyState& tables, const sim::CombatState& combat, int star,
-                         int result, int unseen, bool once) {
+                         int result, int unseen, bool once, bool fought) {
     if (!session.program_is_remake() || !session.comforts.message_log || !session.save) {
         return;
     }
     BattleQuestion q{.kind = BattleQuestion::Kind::report, .tables = &tables};
     q.unseen_attackers = unseen;
+    q.attacker_only = !fought;
     auto& summary = q.summary;
     summary.attacker = combat.attacker_player;
     summary.defender = combat.defender_player;

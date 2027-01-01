@@ -196,8 +196,9 @@ TEST_CASE("map counts: a battle counts the same by hand, by the computer and bro
                 // the program had to take over, and none where another window tells it.
                 int told = 0, taken_over = 0;
                 f.hooks.tactical_report = [&told, &f](sim::EconomyState&, const sim::CombatState&, int star, int,
-                                                      int unseen) {
+                                                      int unseen, bool was_fought) {
                     ++told;
+                    CHECK(was_fought);
                     CHECK(star == f.star);
                     CHECK(unseen == 0);
                 };
@@ -239,6 +240,42 @@ TEST_CASE("map counts: a battle counts the same by hand, by the computer and bro
             WARN("way " << static_cast<int>(way) << (hold ? ", held" : ", free") << ": " << gone
                         << " of 36 ships lost, " << stayed << " got away");
         }
+    }
+}
+
+TEST_CASE("map counts: a fleet that the mines destroy is reported although no battle opens (#2892)",
+          "[save][campaign][counts]") {
+    constexpr int kHull = 0x10, kShield = 0x12, kArmour = 0x16, kMines = 0x3F;
+    for (const bool all : {true, false}) {
+        CAPTURE(all);
+        Fight f{77, true, false};
+        sim::TurnState& s = *f.game;
+        const int mine = group_of(s, 1).front();
+        s.ships.w8(mine, kHull, 0);
+        s.ships.w8(mine, kShield, 0);
+        s.ships.w8(mine, kArmour, 1);
+        s.stars.w8(f.star, kMines, all ? 0b10 : 0);  // they belong to empire 1
+        sim::TurnRules rules = all_rules();
+        rules.combat.net_chance.fill(100);
+        int opened = 0;
+        std::vector<std::pair<int, bool>> told;
+        f.hooks.tactical_play = [&opened](sim::TurnState&, sim::TacticalSetup&) -> std::optional<int> {
+            ++opened;
+            return -1;
+        };
+        f.hooks.tactical_report = [&](sim::EconomyState&, const sim::CombatState& combat, int star, int result,
+                                      int unseen, bool fought) {
+            CHECK(star == f.star);
+            CHECK(result == -1);
+            CHECK(combat.attacker_player == 0);
+            told.emplace_back(unseen, fought);
+        };
+        const sim::TurnReport report = sim::run_turn(s, rules, f.hooks);
+        INFO(report.error);
+        REQUIRE(report.ok);
+        CHECK(opened == (all ? 0 : 1));
+        CHECK(told == std::vector<std::pair<int, bool>>{all ? std::pair{1, false} : std::pair{0, true}});
+        CHECK((s.ships.u8(mine, kMode) == kFree) == all);
     }
 }
 

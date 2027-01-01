@@ -275,6 +275,28 @@ TEST_CASE("battle log: a tactical battle leaves the same report for both players
         CHECK(Battle::only(b.session.log).text.ends_with("Ships lost: 1 and 2."));
         CHECK(Battle::only(views[1].log).text.ends_with("Ships lost: 2 and 2."));
     }
+    SECTION("the mines took them all and no battle followed: only their owner reads of it (#2892)") {
+        for (int i = 1; i < combat.count; ++i) {  // ship 1 alone, and nobody of the defender is lost
+            ships.w8(i, sim::sf::removed, i == 1 ? 5 : 0);
+            ships.w8(i, sim::sf::owner, combat.ship_tab.u8(i, kShipOwner));
+        }
+        app::log_tactical_battle(b.session, b.tables, combat, kStar, -1, 1, false, false);
+        CHECK(b.session.log.empty());
+        CHECK(Battle::only(views[1].log).text ==
+              "Battle at Place: Blues against Reds; the defender won. Ships lost: 1 and 0.");
+        CHECK(views[2].log.empty());
+        views[1].log.clear();
+        b.session.language = Language::german;
+        app::log_tactical_battle(b.session, b.tables, combat, kStar, -1, 1, false, false);
+        CHECK(Battle::only(views[1].log).text.ends_with("Verlorene Schiffe: 1 und 0."));
+        // Somebody who plays alone and defends reads nothing either.
+        b.session.seats.reset();
+        app::log_tactical_battle(b.session, b.tables, combat, kStar, -1, 1, false, false);
+        CHECK(b.session.log.empty());
+        b.session.viewer = 1;
+        app::log_tactical_battle(b.session, b.tables, combat, kStar, -1, 1, false, false);
+        CHECK(b.session.log.size() == 1);
+    }
     SECTION("the program had to fight the battle to its end") {
         sim::CombatSummary summary;
         summary.attacker = 1;
