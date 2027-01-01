@@ -2,6 +2,31 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q172",
+			"when": "later",
+			"issue": 2875,
+			"title": "Encyclopedia: how shall pages without a picture look in a wide window?",
+			"asked": "2027-01-01",
+			"about": "Most pages about rules, the race traits, and gravity and minerals have no picture. In a wide window they now show an empty column behind its line. Two ways were tried in the running program with real pages. In both the line goes where there is nothing behind it, no line of text gets longer than beside a picture on your screen, and the title, the search, the list and the buttons stay where they are when you go from page to page. In the smallest window (640x480) nothing changes.",
+			"pictures": [
+				{ "title": "A page with a table of values", "note": "The whole window at a quarter of the size on your screen.", "images": [
+					{ "file": "q172-1.webp", "label": "Now", "alt": "Page about what a colonist makes: values and text at the left, an empty column behind a line at the right", "width": 1280, "height": 540 },
+					{ "file": "q172-2.webp", "label": "A: the line is gone", "alt": "The same page without the line: values and text at the left, plain ground at the right", "width": 1280, "height": 540 },
+					{ "file": "q172-3.webp", "label": "B: the values on the right", "alt": "The same page with the text at the left and the values in a framed table at the right", "width": 1280, "height": 540 }
+				] },
+				{ "title": "For comparison", "note": "A page without values looks the same in A and B. A page with a picture stays as it is.", "images": [
+					{ "file": "q172-4.webp", "label": "A and B: a page without values", "alt": "Page about winning and losing: text at the left, plain ground at the right, no line", "width": 1280, "height": 540 },
+					{ "file": "q172-5.webp", "label": "A page with a picture", "alt": "Page of a technology: values and text at the left, its picture in a room of green lines at the right", "width": 1280, "height": 540 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "The text alone, without the line", "means": "The page is one calm area. Values stand below the title on every page, as they do for technologies. The right part stays empty ground on short pages." },
+				{ "key": "B", "name": "Values in a table on the right", "means": "A page with two values or more shows them in a framed table in the place of the picture, with the values below each other, and the text begins right below the title. Pages without values look as in A, so the line comes and goes from page to page." }
+			],
+			"recommend": "A",
+			"why": "It is the calmest: every page is built the same way, and nothing comes and goes on the right while you go through the list. B makes the tables easier to read and uses the room better, so it is a good choice, too, if that matters more to you."
+		},
+		{
 			"id": "Q171",
 			"when": "now",
 			"issue": 2641,

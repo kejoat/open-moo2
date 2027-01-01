@@ -54,3 +54,8 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | decisions/q171-8.webp | 2. Burning web round a ship: B: livelier, for question Q171 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
 | decisions/q171-9.webp | 3. Game menu: The switch as it is today: there at once, for question Q171 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
 | decisions/q171-10.webp | 3. Game menu: New, with A and B: it rolls as always, for question Q171 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
+| decisions/q172-1.webp | A page with a table of values: Now, for question Q172 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
+| decisions/q172-2.webp | A page with a table of values: A: the line is gone, for question Q172 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
+| decisions/q172-3.webp | A page with a table of values: B: the values on the right, for question Q172 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
+| decisions/q172-4.webp | For comparison: A and B: a page without values, for question Q172 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
+| decisions/q172-5.webp | For comparison: A page with a picture, for question Q172 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2027-01-01 |
