@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The encyclopedia's pages about other empires, ships and leaders (encyclopedia_rules.hpp). Every sentence rests on
 // the code that runs the rule: docs/re/diplomacy.md, espionage.md, council.md, fleet-movement.md, leaders.md.
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <string>
@@ -418,7 +419,12 @@ void crews(RuleWriter& w) {
                    {num(s.crew_level_start[k]), signed_num(w.rules().crew[k][1]), signed_num(w.rules().crew[k][2])});
         }
     }
-    w.fact("{t473}", "{t473}", "always one level higher", "immer eine Stufe höher")
+    // The trait lifts a crew above the last level that service reaches.
+    const auto reached = static_cast<std::size_t>(
+        std::ranges::count_if(s.crew_level_start, [&s](std::int32_t start) { return start <= s.crew_xp_cap; }));
+    const auto& best = w.rules().crew[std::min(reached, w.rules().crew.size() - 1)];
+    w.fact("{t473}", "{t473}", "one level higher, up to attack %1, defence %2",
+           "eine Stufe höher, bis Angriff %1, Verteidigung %2", {signed_num(best[1]), signed_num(best[2])})
         .say(
             "Every ship in service gains 1 experience a turn, up to %1. A battle you win by hand brings more: half of "
             "the size of all ships the enemy lost, at least 1. Some leaders train all crews of the empire.",
@@ -438,7 +444,12 @@ void crews(RuleWriter& w) {
             "bekommt neue Munition. Das kostet nichts, und jede Kolonie kann es, sogar ein Außenposten.")
         .say("{4}: all ships that are left are repaired right after a battle.",
              "{4}: Alle übrigen Schiffe werden gleich nach einem Kampf repariert.")
-        .say("{23}: the ship repairs itself during the battle.", "{23}: Das Schiff repariert sich im Kampf.");
+        .say("{23}: the ship repairs itself during the battle.", "{23}: Das Schiff repariert sich im Kampf.")
+        .say(
+            "Ships of a race with the trait {r460} repair themselves during and after a battle without any technology. "
+            "So does a whole fleet with an officer who is an engineer.",
+            "Schiffe eines Volkes mit der Eigenschaft {r460} reparieren sich im Kampf und danach ohne jede "
+            "Technologie, ebenso eine ganze Flotte mit einem Offizier, der Ingenieur ist.");
 }
 
 void leaders(RuleWriter& w) {

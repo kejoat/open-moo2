@@ -502,6 +502,9 @@ TEST_CASE("rule pages: the numbers of empires, ships and leaders are those of th
                         rules.crew[3][2]));
         has(en, "crews", std::format("up to {}.", s.crew_xp_cap));
         has_not(en, "crews", std::format("From {} experience", s.crew_level_start[4]));  // no ship gets there
+        has(en, "crews",
+            std::format("R473R: one level higher, up to attack +{}, defence +{}", rules.crew[4][1], rules.crew[4][2]));
+        has(de, "crews", std::format("R473R: eine Stufe höher, bis Angriff +{}", rules.crew[4][1]));
         has(en, "leaders", std::format("Level 2: from {} experience", rules.leaders.level_start[1]));
         has(en, "leaders", std::format("have {0} ship officers and {0} colony leaders", rules.leaders.max_per_kind));
         has(en, "leaders", std::format("open for {} turns", rules.leaders.offer_lifetime + 1));
@@ -693,6 +696,13 @@ TEST_CASE("rule pages: what is easily left out stands there in both languages (#
     // Who cannot flee ("battles: ..." in tests/sim/battles_test.cpp holds the rule).
     has(en, "retreat", "without a warship cannot flee: they are all destroyed, unless the battle was about a colony");
     has(de, "retreat", "ohne Kriegsschiff können nicht fliehen: Sie werden alle zerstört, außer wenn");
+    // Repairs without a technology: a trait of the race, and an officer for the whole fleet.
+    has(en, "crews",
+        "<r460>\" repair themselves during and after a battle without any technology. So does a whole fleet with an "
+        "officer who is an engineer.");
+    has(de, "crews",
+        "reparieren sich im Kampf und danach ohne jede Technologie, ebenso eine ganze Flotte mit einem Offizier, der "
+        "Ingenieur ist.");
     // Whoever is elected: a refusal brings the others to the other candidate, and war with him.
     has(en, "votes",
         "all other empires join the one elected, or the other candidate if that was you, and he is at war");
