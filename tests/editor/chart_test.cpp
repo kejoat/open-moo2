@@ -369,6 +369,50 @@ TEST_CASE("chart: titles, pages and answers are typed as one step each", "[edito
     CHECK(played(*work)->warnings.empty());
 }
 
+// Whatever the author has written in the other answers stays, and UNDO brings back the one that went.
+TEST_CASE("chart: exactly the chosen answer goes, with its words and its way (#2750)", "[editor][chart]") {
+    const auto work = new_work();
+    const std::string choice = added(*work, StationKind::choice, "map");
+    const std::string second = added(*work, StationKind::ending, choice);
+    std::vector<std::string> words, to;
+    while (work->chart().find(choice)->ways.size() < 4) {
+        REQUIRE(work->change_chart("more", [&](const ChartEdit& e) { return e.add_answer(choice); }).fault.empty());
+    }
+    for (std::size_t n = 0; n < 4; ++n) {
+        Path text = work->chart().find(choice)->ways[n].at;
+        text.emplace_back(std::string{"text"});
+        words.push_back("My own answer " + std::to_string(n));
+        REQUIRE(work->type_text("t", text, words.back(), {}).empty());
+        work->finish_typing();
+        to.push_back(n % 2 == 0 ? "end" : second);
+        REQUIRE(work->change_chart("way", [&](const ChartEdit& e) { return e.lead({choice, n}, to.back()); })
+                    .fault.empty());
+    }
+    const auto said = [&] {
+        std::vector<std::string> out;
+        for (const ChartWay& way : work->chart().find(choice)->ways) {
+            out.push_back(way.name);
+        }
+        return out;
+    };
+    REQUIRE(said() == words);
+    REQUIRE(ways(*work, choice) == to);
+    const std::string before = bytes(work->document());
+    for (std::size_t gone = 0; gone < words.size(); ++gone) {
+        CAPTURE(gone);
+        REQUIRE(work->change_chart("less", [&](const ChartEdit& e) { return e.remove_answer(choice, gone); })
+                    .fault.empty());
+        auto words_left = words, to_left = to;
+        words_left.erase(words_left.begin() + static_cast<std::ptrdiff_t>(gone));
+        to_left.erase(to_left.begin() + static_cast<std::ptrdiff_t>(gone));
+        CHECK(said() == words_left);
+        CHECK(ways(*work, choice) == to_left);
+        CHECK(bytes(work->document()).find(words[gone]) == std::string::npos);  // in no file any more
+        REQUIRE(work->undo());
+        CHECK(bytes(work->document()) == before);
+    }
+}
+
 TEST_CASE("chart: parts made by hand stay word for word through every step", "[editor][chart][review]") {
     for (const char* name : {"three-endings", "two-roads", "the-ledger", "the-watch", "three-ways", "the-count"}) {
         INFO(name);
