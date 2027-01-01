@@ -852,6 +852,14 @@ private:
         pairs();
     }
 
+    // The number the mod has for a place, or null; only behind the sorting of settle_numbers(), which makes it quick.
+    [[nodiscard]] const Number* changed_at(std::string_view table, std::uint32_t row, std::uint32_t col) const {
+        const auto where = [](const Number& n) { return std::tuple{std::string_view{n.table}, n.row, n.col}; };
+        const std::tuple wanted{table, row, col};
+        const auto at = std::ranges::lower_bound(mod_->numbers, wanted, {}, where);
+        return at != mod_->numbers.end() && where(*at) == wanted ? &*at : nullptr;
+    }
+
     // Numbers that say the same thing in two tables (kTwins): whoever changes one of them alone makes a screen say
     // something else than the game does.
     void pairs() {
@@ -931,9 +939,9 @@ private:
             return;
         }
         const auto value = [&](std::string_view table, std::size_t row, std::size_t col, std::int32_t own) {
-            const auto changed = std::ranges::find_if(
-                mod_->numbers, [&](const Number& m) { return m.table == table && m.row == row && m.col == col; });
-            return changed == mod_->numbers.end() ? own : changed->value;
+            const Number* const changed =
+                changed_at(table, static_cast<std::uint32_t>(row), static_cast<std::uint32_t>(col));
+            return changed == nullptr ? own : changed->value;
         };
         const std::int32_t given = value("newgame.pick_remap", 0, at, play->values[at]);
         const std::int32_t told =
@@ -974,9 +982,8 @@ private:
             col >= table->second.cols) {
             return;
         }
-        const auto changed = std::ranges::find_if(
-            mod_->numbers, [&](const Number& m) { return m.table == there.table && m.row == row && m.col == col; });
-        if ((changed == mod_->numbers.end() ? table->second.at(row, col) : changed->value) == n.value) {
+        const Number* const changed = changed_at(there.table, row, col);
+        if ((changed == nullptr ? table->second.at(row, col) : changed->value) == n.value) {
             return;
         }
         const std::string mine = place_name(n.table, limits_.find(n.table)->second, n.row, n.col);

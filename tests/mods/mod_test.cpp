@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -16,6 +17,7 @@
 
 #include "../formats/flac_builder.hpp"
 #include "../formats/wav_builder.hpp"
+#include "../work_time.hpp"
 #include "mod_support.hpp"
 #include "openmoo2/core/rule_changes.hpp"
 #include "openmoo2/mods/order.hpp"
@@ -638,4 +640,29 @@ TEST_CASE("mods: no mod is left out because of one that does not count either (#
     const auto told = mods::load_order(itself);  // the one that is left out is named in the circle
     REQUIRE(told.left_out.size() == 1);
     CHECK(says(told.left_out[0].why.en, "in a circle: t.a > t.k > t.a"));
+}
+
+// Every number of a pair of tables looked through all numbers of the mod: four times as many took sixteen times as
+// long.
+TEST_CASE("mod: many numbers do not make it slow", "[mods]") {
+    const auto files = [](int parts) {  // each part has the same places, so most are told as written twice
+        test::ModFiles out = mod_files("test.many", "");
+        for (int part = 0; part < parts; ++part) {
+            std::string set;
+            for (int row = 1; row < 46; ++row) {
+                set += std::format("{}\"combat.weapons.{}.4\": {}", row == 1 ? "" : ", ", row, 200);
+            }
+            out.emplace_back(std::format("rules/part{}.json", part), "{\"set\": {" + set + "}}");
+        }
+        return out;
+    };
+    const auto few = files(100), many = files(400);
+    (void)test::read_mod(few);  // the tables are read once
+    double less = 1e9, more = 1e9;
+    for (int n = 0; n < 3; ++n) {
+        less = std::min(less, test::worked_seconds_of([&] { (void)test::read_mod(few); }));
+        more = std::min(more, test::worked_seconds_of([&] { (void)test::read_mod(many); }));
+    }
+    INFO(less << " s and " << more << " s");
+    CHECK(more < 8 * less + 0.05);
 }
