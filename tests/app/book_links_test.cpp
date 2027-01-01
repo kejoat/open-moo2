@@ -137,6 +137,24 @@ TEST_CASE("encyclopedia links: a sentence can say how much each page has (#2917)
     CHECK(links_of(book.pages[0]) == Links{"Uno>1", "Tre>3", "Quattro>4"});
 }
 
+// The German data have one name for two technologies (#2915): a page that names its goal gets that one.
+TEST_CASE("encyclopedia links: a word can lead to another page than the one with its name (#2915)", "[app][book]") {
+    for (const bool hidden : {false, true}) {
+        ui::Book book;
+        book.pages = {page_of(Area::technologies, "Mover"), page_of(Area::technologies, "Troop Mover"),
+                      page_of(Area::how_to, "Capture", "With MOVERS. When the Mover is there, a Mover works."),
+                      page_of(Area::how_to, "Invade", "The Mover lands.")};
+        const std::vector<app::LinkSentence> sentences{{.pages = {1}, .words = {"Mover"}}};
+        app::BookLinker linker(
+            book, DataLanguage::german, [hidden](std::size_t page) { return hidden && page == 1; }, " und ");
+        linker.page(2, sentences);
+        linker.page(3, {});
+        CHECK(links_of(book.pages[2]) == (hidden ? Links{} : Links{"Mover>1"}));  // hidden: a word, no wrong way
+        CHECK(links_of(book.pages[3]) == Links{"Mover>0"});
+        CHECK(book.pages[2].text == "With MOVERS. When the Mover is there, a Mover works.");
+    }
+}
+
 TEST_CASE("encyclopedia links: what a text does not name stands in a sentence below it (#2816)", "[app][book]") {
     ui::Book book;
     book.pages = {page_of(Area::races, "Zeta", "A CLEVER race, never cleverly poor."),
