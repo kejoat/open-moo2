@@ -19,6 +19,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -945,7 +946,11 @@ static ui::Transition go_on_from(const Options& options, Session& session, Conti
 
 // The main menu's "continue". In the Remake nothing that may be newer is passed over without a word (#1179, #1853).
 ui::Transition continue_game(const Options& options, Session& session) {
-    const ContinueStep first = first_step(session);
+    ContinueStep first = first_step(session);
+    // A virus scanner or a backup lets go of a save within moments: nobody is told to wait for that (#2904).
+    for (Patience patience; first.ask == ContinueStep::Ask::held && patience.wait();) {
+        first = first_step(session);
+    }
     if (const auto run = unread_run_after(session, first)) {
         OPENMOO2_LOG_WARN("app", "continue: {} was written last and cannot be read", log::path_str(run->path));
         std::string text = render::utf8_to_font_text(unread_run_message(session, *run));
