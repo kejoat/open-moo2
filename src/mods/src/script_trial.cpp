@@ -29,8 +29,9 @@ constexpr std::uint64_t kMostWork = 100'000'000;  // instructions of the whole t
 class Trial final : public scripting::GameAccess {
 public:
     Trial(const Mod& mod, std::int64_t turn, bool large) : mod_(mod), turn_(turn), large_(large) {}
-    mutable std::vector<std::string> wrong{};  // orders with a wrong name: the script goes on, the game only says no
-    mutable std::string no_answer{};           // the last question that ended the script
+    mutable std::vector<std::string> wrong{};    // orders with a wrong name: the script goes on, the game only says no
+    mutable std::string no_answer{};             // the last question that ended the script
+    mutable std::vector<AskedQuestion> asked{};  // what it would ask the person
 
     Expected<Value, std::string> ask(Function question, std::span<const Value> args) const override {
         if (question == Function::turn) {
@@ -70,6 +71,18 @@ public:
                 return wrong.back();
             }
             return *empire == 0 ? std::string{} : std::string{"no person plays this empire"};
+        }
+        if (command.function == Function::ask) {
+            const auto question = question_of(words(), command);
+            if (!question) {
+                wrong.push_back(question.error());
+                return question.error();
+            }
+            if (question->empire != 0) {
+                return "no person plays this empire";
+            }
+            asked.push_back(*question);
+            return {};
         }
         const auto order = order_of(words(), command);
         if (!order) {
@@ -219,6 +232,7 @@ public:
                 moment(event);
             }
         }
+        answers(((first.events >> static_cast<unsigned>(Event::answered)) & 1U) != 0);
     }
 
 private:
@@ -226,6 +240,7 @@ private:
         std::size_t times = 0;
         std::int64_t turn = 0;  // the first one
     };
+    using Faults = std::map<std::string, Seen>;
 
     void count(const scripting::EngineResult& result) {
         const std::uint64_t used = std::min(result.instructions, scripting::kModLimits.instructions);
@@ -236,7 +251,7 @@ private:
     // One function in all turns. A fault that comes with every answer is a mistake; one that needs certain answers may
     // never happen.
     void moment(Event event) {
-        std::map<std::string, Seen> faults;
+        Faults faults;
         std::size_t tried = 0;
         for (std::int64_t n = 0; n < 2 * kTurns; ++n) {
             if (work_ > kMostWork) {
@@ -244,13 +259,54 @@ private:
                 break;
             }
             const std::int64_t turn = n / 2 + 1;
-            const std::string fault = once(event, turn, n % 2 != 0);
+            note(faults, once({.event = event, .turn = turn}, n % 2 != 0), turn);
             ++tried;
-            if (!fault.empty()) {
-                Seen& seen = faults.try_emplace(fault, Seen{.turn = turn}).first->second;
-                ++seen.times;
+        }
+        tell(faults, event, tried);
+    }
+
+    // Every answer to every question that the script has asked in the trials, also to those it asks about an answer.
+    void answers(bool listens) {
+        if (!listens) {
+            if (!asked_.empty()) {
+                package::Problem problem = problem_of({}, 0, true);
+                problem.text = {"it asks with act.ask, but has no function for the moment \"answered\"",
+                                "es fragt mit act.ask, hat aber keine Funktion für den Moment \"answered\""};
+                tell(std::move(problem));
+            }
+            return;
+        }
+        out_.events.emplace_back(to_string(Event::answered));
+        Faults faults;
+        std::size_t tried = 0;
+        for (std::size_t i = 0; i < asked_.size(); ++i) {  // it grows on the way
+            const AskedQuestion q = asked_[i];
+            for (std::size_t n = 0; n < 2 * q.answers.size(); ++n) {
+                if (work_ > kMostWork) {
+                    out_.cut_short = true;
+                    break;
+                }
+                const std::int64_t turn = n % 2 != 0 ? kTurns : std::int64_t{1};
+                note(faults,
+                     once({.event = Event::answered,
+                           .turn = turn,
+                           .who = std::int64_t{q.empire} + 1,
+                           .question = q.text,
+                           .answer = q.answers[n / 2]},
+                          n % 2 != 0),
+                     turn);
+                ++tried;
             }
         }
+        tell(faults, Event::answered, tried);
+    }
+
+    static void note(Faults& faults, const std::string& fault, std::int64_t turn) {
+        if (!fault.empty()) {
+            ++faults.try_emplace(fault, Seen{.turn = turn}).first->second.times;
+        }
+    }
+    void tell(const Faults& faults, Event event, std::size_t tried) {
         for (const auto& [message, seen] : faults) {
             const scripting::ScriptPlace place = scripting::place_of(message);
             package::Problem problem = problem_of(place.words, place.line, seen.times < tried);
@@ -264,13 +320,17 @@ private:
     }
 
     // One event; the message of a fault that has nothing to do with a wrong name.
-    std::string once(Event event, std::int64_t turn, bool large) {
+    std::string once(const scripting::EventInfo& event, bool large) {
         const scripting::Limits& limits = scripting::kModLimits;
-        const Trial trial(mod_, turn, large);
+        const Trial trial(mod_, event.turn, large);
         scripting::ApiSession session(trial, limits.messages_per_turn, limits.commands_per_turn, limits.owner);
-        const scripting::EngineResult result =
-            engine_->run(mod_.script, {.event = event, .turn = turn}, session, limits);
+        const scripting::EngineResult result = engine_->run(mod_.script, event, session, limits);
         count(result);
+        for (const AskedQuestion& q : trial.asked) {
+            if (std::ranges::find(asked_, q) == asked_.end()) {
+                asked_.push_back(q);
+            }
+        }
         for (const std::string& why : trial.wrong) {
             tell(problem_of(why));
         }
@@ -292,6 +352,7 @@ private:
     const Mod& mod_;
     ScriptReport& out_;
     std::uint64_t work_ = 0;
+    std::vector<AskedQuestion> asked_{};
     std::unique_ptr<scripting::ScriptEngine> engine_ = scripting::make_lua_engine();
 };
 

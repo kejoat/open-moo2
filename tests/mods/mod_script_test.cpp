@@ -333,7 +333,7 @@ TEST_CASE("mod script: a wrong name or number never reaches the game", "[mods][s
 }
 
 TEST_CASE("mod script: what only campaigns have is not there", "[mods][script][security]") {
-    Played p("if API_VERSION ~= 2 then error('version') end\n" + on_end(R"(
+    Played p("if API_VERSION ~= 3 then error('version') end\n" + on_end(R"(
 for _, name in ipairs({'map', 'difficulty', 'goal_state', 'owns_star', 'explored', 'ships_at', 'has_leader'}) do
   if game[name] ~= nil then error(name) end
 end

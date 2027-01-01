@@ -34,21 +34,39 @@ enum class For : std::uint8_t { nobody = 0, campaigns = 1, mods = 2, both = 3, w
 // Version of the list of functions, API_VERSION in a script: each kind has its own. Counts up when functions are
 // added; what exists keeps its meaning. A saved game goes on with the version its scripts began with: each row says
 // since which one it is there, so an older script finds exactly the list it was written for.
-inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 2, 2};
+inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 3, 2};
 [[nodiscard]] constexpr int newest_version(Owner owner) noexcept {
     return kApiVersions[static_cast<std::size_t>(owner)];
 }
 
+// The answers of a question to a person (act.ask): keys of texts, and the one that counts when he gives none.
+struct Answers {
+    std::vector<std::string> keys{};
+    std::string closed{};
+    friend bool operator==(const Answers&, const Answers&) = default;
+};
+inline constexpr std::size_t kMostAnswers = 4;
+
 // A plain value on its way between script and game. There is no kind for fractions: the simulation has none.
-using Value = std::variant<std::monostate, bool, std::int64_t, std::string>;
+using Value = std::variant<std::monostate, bool, std::int64_t, std::string, Answers>;
 
 // Moments a script can react to.
-enum class Event : std::uint8_t { turn_start, turn_end, battle_start, battle_round, goal_reached, page, panel };
-inline constexpr std::size_t kEventCount = 7;
+enum class Event : std::uint8_t {
+    turn_start,
+    turn_end,
+    battle_start,
+    battle_round,
+    goal_reached,
+    page,
+    panel,
+    answered,
+};
+inline constexpr std::size_t kEventCount = 8;
 [[nodiscard]] std::string_view to_string(Event event) noexcept;
-// Whether such a script can listen to the moment: a mod only to the start and the end of a turn, a window only to
-// being filled, as a page or as a panel.
+// Whether such a script can listen to the moment, with the newest list or with an older one: a mod to the start and the
+// end of a turn and to the answer to its question, a window only to being filled, as a page or as a panel.
 [[nodiscard]] bool has_event(Owner owner, Event event) noexcept;
+[[nodiscard]] bool has_event(Owner owner, Event event, int version) noexcept;
 
 // What the script is told about a moment; fields that do not belong to the event stay empty and are not passed on.
 struct EventInfo {
@@ -61,6 +79,9 @@ struct EventInfo {
     std::string goal{};       // goal_reached
     std::string screen{};     // panel: the screen it stands beside
     std::int64_t colony = 0;  // panel: the colony on that screen, its place in the list of his own; 0 = none of his
+    std::int64_t who = 0;     // answered: the empire that was asked, from 1
+    std::string question{};   // answered: the keys of act.ask
+    std::string answer{};
 };
 
 // Every function of the list. Questions first, then commands (from message on), then the parts of a window (from
@@ -114,6 +135,7 @@ enum class Function : std::uint8_t {
     change_relation,
     tell,
     show,
+    ask,
     heading,
     text,
     table,
@@ -125,7 +147,7 @@ enum class Function : std::uint8_t {
     empire_name,
     colony_name,
 };
-inline constexpr std::size_t kFunctionCount = 58;
+inline constexpr std::size_t kFunctionCount = 59;
 
 // Kinds of arguments and results.
 enum class Kind : std::uint8_t {
@@ -136,6 +158,7 @@ enum class Kind : std::uint8_t {
     text_key,  // key of a text of the campaign: parts like an id, joined by dots, at most 120 characters
     choice,    // one of `choices`
     empire,    // campaign: an id; mod: the number of an empire, from 1; a window cannot name one
+    answers,   // 1 to kMostAnswers keys of texts, each another one, and which of them is the one for "closed"
 };
 // The largest number a script of a mod may write for an empire; whether the game has it is the game's answer.
 inline constexpr std::int64_t kMostEmpireNumber = 99;
@@ -200,7 +223,8 @@ public:
 // Limits of one event, besides those of the room (room.hpp).
 inline constexpr std::size_t kMaxCommands = 64;
 inline constexpr std::size_t kMaxMessages = 4;
-inline constexpr std::size_t kMaxModMessages = 1;  // of a mod's script; one more is no error but `false`
+inline constexpr std::size_t kMaxModMessages = 1;   // of a mod's script; one more is no error but `false`
+inline constexpr std::size_t kMaxModQuestions = 1;  // the same; of a turn, which the game looks after
 // As long as in the file of a campaign (campaign.hpp; a test compares them).
 inline constexpr std::size_t kMaxIdLength = 40;
 inline constexpr std::size_t kMaxTextKeyLength = 120;
@@ -251,6 +275,7 @@ private:
     PageBuilder* page_ = nullptr;
     std::vector<Command> commands_;
     std::size_t messages_ = 0;
+    std::size_t questions_ = 0;
     bool map_ends_ = false;  // end_map is the last command of an event
     std::string refused_;
     // Words of the game for the author, into the log: the first of an event, a script can ask thousands of times.

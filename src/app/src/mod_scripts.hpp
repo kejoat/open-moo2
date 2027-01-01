@@ -14,6 +14,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/mods/script.hpp"
 #include "openmoo2/mods/window.hpp"
+#include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::app {
 
@@ -46,6 +47,27 @@ struct ModScriptsTurn {
                                                              const sim::TurnRules& rules);
 // The turn counts: its scripts, the journal of its orders and the reports for the player.
 void store_mod_scripts_turn(Session& session, ModScriptsTurn turn);
+
+// ---- a question to the player (act.ask, #2845) ----
+
+// Whether a script waits for an answer of the person at the computer: not in a game whose scripts do not run now.
+[[nodiscard]] bool mod_asks(const Session& session) noexcept;
+// Every question that waits, as an order is checked against it (sim::AnswerMod).
+[[nodiscard]] std::vector<sim::ModQuestion> mod_questions(const Session& session);
+// The order AnswerMod: the question gets its answer, the journal and the recording the order. It cannot be taken back,
+// and the game stays as it is.
+[[nodiscard]] sim::CommandResult give_mod_answer(Session& session, const sim::Command& command);
+// The first question that waits as the box shows it, UTF-8, in the player's language.
+struct ModQuestionText {
+    std::string title{};  // who asks: of the program
+    std::string text{};
+    std::vector<std::string> answers{};
+    std::size_t closed = 0;  // the answer that counts when he closes the box
+    std::string closing{};   // says so, in the program's words, below the answers; "" with one
+};
+[[nodiscard]] std::optional<ModQuestionText> mod_question_text(const Session& session);
+// Its box. Closing it is an answer, too. Where no box can be shown that answer counts at once.
+[[nodiscard]] ui::Transition mod_question_box(Session& session);
 
 // ---- save and load ----
 

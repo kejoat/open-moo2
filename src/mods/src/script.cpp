@@ -62,7 +62,7 @@ constexpr std::string_view kFirstWord = "script ";
 constexpr std::size_t kLongestReason = 200;
 
 std::vector<std::string_view> words_of(std::string_view line) {
-    constexpr std::size_t kMostWords = 10;
+    constexpr std::size_t kMostWords = 12;  // one more than the longest line has: a longer one is none
     std::vector<std::string_view> out;
     while (!line.empty() && out.size() < kMostWords) {
         const std::size_t space = std::min(line.find(' '), line.size());
@@ -163,6 +163,49 @@ std::optional<ShownNumber> read_shown(const Mod& mod, std::span<const std::strin
                        .number = *number};
 }
 
+// "question <empire> <turn> <closed> <given or 0> <text> <answers>", places counted from 1.
+constexpr std::size_t kQuestionWords = 6;  // without the answers
+
+std::string question_line(const AskedQuestion& q) {
+    std::string out =
+        std::format("question {} {} {} {} {}", q.empire + 1, q.turn, q.closed + 1, q.given ? *q.given + 1 : 0, q.text);
+    for (const std::string& key : q.answers) {
+        out += " " + key;
+    }
+    return out;
+}
+
+// Nothing = this program cannot have written it, or not for this script.
+std::optional<AskedQuestion> read_question(const Mod& mod, std::span<const std::string_view> words) {
+    if (words.size() <= kQuestionWords || words.size() > kQuestionWords + scripting::kMostAnswers) {
+        return std::nullopt;
+    }
+    const auto known = [&mod](std::string_view key) {
+        return mod.words.has(std::string{key}, mod.head.default_language);
+    };
+    AskedQuestion out{.text = std::string{words[5]}};
+    for (const std::string_view key : words.subspan(kQuestionWords)) {
+        if (!known(key) || std::ranges::find(out.answers, key) != out.answers.end()) {
+            return std::nullopt;
+        }
+        out.answers.emplace_back(key);
+    }
+    const auto most = static_cast<std::int64_t>(out.answers.size());
+    const auto empire = number_in(words[1]), turn = number_in(words[2]), closed = number_in(words[3]),
+               given = number_in(words[4]);
+    if (!known(words[5]) || !empire || *empire < 1 || *empire > sim::kMostEmpires || !turn || *turn < 1 ||
+        *turn > kMostCounter || !closed || *closed < 1 || *closed > most || !given || *given < 0 || *given > most) {
+        return std::nullopt;
+    }
+    out.empire = static_cast<std::uint8_t>(*empire - 1);
+    out.turn = *turn;
+    out.closed = static_cast<std::uint8_t>(*closed - 1);
+    if (*given > 0) {
+        out.given = static_cast<std::uint8_t>(*given - 1);
+    }
+    return out;
+}
+
 // The lines of one script, from "script" on. False = they are not those of this script, or not of this program.
 bool read_lines(GameScript& script, std::span<const std::string> lines) {
     constexpr std::size_t kWords = 8, kState = 4, kStop = 4, kValue = 3;
@@ -200,6 +243,16 @@ bool read_lines(GameScript& script, std::span<const std::string> lines) {
                 return false;
             }
             note_shown(script.shown, *one);
+            continue;
+        }
+        if (!w.empty() && w[0] == "question") {
+            if (script.asked || !script.runs() || script.rules < scripting::info(Function::ask).since) {
+                return false;
+            }
+            script.asked = read_question(*script.mod, w);
+            if (!script.asked) {
+                return false;
+            }
             continue;
         }
         const auto value = w.size() == kValue && w[0] == "value" ? number_in(w[2]) : std::nullopt;
@@ -245,6 +298,9 @@ std::vector<std::string> script_lines(const GameScripts& scripts) {
         }
         for (const ShownNumber& n : s.shown) {
             out.push_back(std::format("shown {} {} {}", n.empire + 1, s.mod->shown.at(n.name), n.number));
+        }
+        if (s.runs() && s.asked) {
+            out.push_back(question_line(*s.asked));
         }
     }
     return out;
@@ -329,14 +385,29 @@ public:
         }
     }
 
-    // Tells the script about a moment and takes over what it leaves.
-    void tell(Event event, std::int64_t turn) {
-        if (!step_.machine_fault.empty() || !script_.runs() || !host_.wants(event)) {
+    // The question that has waited is over, whether the script listens or not: the answer of the person, or the one for
+    // "closed". Nothing holds it up, also not that the empire is beaten or somebody else plays it by now.
+    void answer(std::int64_t turn) {
+        if (!script_.runs() || !script_.asked) {
             return;
         }
-        turn_ = turn;
+        const AskedQuestion q = *std::exchange(script_.asked, std::nullopt);
+        tell({.event = Event::answered,
+              .turn = turn,
+              .who = std::int64_t{q.empire} + 1,
+              .question = q.text,
+              .answer = q.answers.at(q.given.value_or(q.closed))});
+    }
+
+    // Tells the script about a moment and takes over what it leaves. `next` = the turn in which a person can answer.
+    void tell(const scripting::EventInfo& event) {
+        if (!step_.machine_fault.empty() || !script_.runs() || !host_.wants(event.event)) {
+            return;
+        }
+        turn_ = event.turn;
+        next_ = event.event == Event::turn_start ? event.turn : event.turn + 1;
         owners_.clear();
-        host_.notify({.event = event, .turn = turn}, *this);
+        host_.notify(event, *this);
         if (host_.state().stop && host_.state().stop->fault == scripting::Fault::machine) {
             step_.machine_fault = host_.detail().empty() ? "this PC cannot run it" : host_.detail();
             return;
@@ -396,6 +467,13 @@ public:
                    : !person(*empire) ? std::format("no person plays empire {}", *empire + 1)
                                       : std::string{};
         }
+        if (command.function == Function::ask) {
+            const auto question = question_of(words(), command);
+            return !question                   ? question.error()
+                   : !person(question->empire) ? std::format("no person plays empire {}", question->empire + 1)
+                   : script_.asked             ? std::string{"a question of this mod waits already"}
+                                               : boxes_fault(question->empire);
+        }
         const auto order = order_of(words(), command);
         if (!order) {
             return order.error();
@@ -403,10 +481,10 @@ public:
         if (order->kind == sim::CampaignOrderKind::message && !person(order->who)) {
             return std::format("no person plays empire {}", order->who + 1);
         }
-        const auto told = [&order](const ScriptNews& n) { return !n.stopped && n.empire == order->who; };
-        if (order->kind == sim::CampaignOrderKind::message &&
-            std::ranges::count_if(step_.news, told) >= kMostMessages) {
-            return std::format("empire {} has had {} messages", order->who + 1, kMostMessages);
+        if (order->kind == sim::CampaignOrderKind::message) {
+            if (std::string why = boxes_fault(order->who); !why.empty()) {
+                return why;
+            }
         }
         return sim::campaign_order_fault(game_, map_, state_, *order);
     }
@@ -419,6 +497,12 @@ public:
             note_shown(script_.shown, {.empire = static_cast<std::uint8_t>(*empire_of(words(), command.args[0])),
                                        .name = static_cast<std::uint8_t>(*shown_name(*script_.mod, command.args[1])),
                                        .number = std::get<std::int64_t>(command.args[2])});
+            return {};
+        }
+        if (command.function == Function::ask) {  // nor is a question one
+            script_.asked = *question_of(words(), command);
+            script_.asked->turn = next_;
+            step_.asked.push_back(script_.asked->empire);
             return {};
         }
         owners_.clear();
@@ -445,7 +529,15 @@ private:
     [[nodiscard]] bool person(int empire) const {
         return empire >= 0 && empire < game_.num_players && game_.players.u8(empire, kControl) == kPerson;
     }
+    // Why this person gets no further box at the end of this turn; "" = he does.
+    [[nodiscard]] std::string boxes_fault(int empire) const {
+        const auto told = [empire](const ScriptNews& n) { return !n.stopped && n.empire == empire; };
+        const auto boxes = std::ranges::count_if(step_.news, told) + std::ranges::count(step_.asked, empire);
+        return boxes < kMostMessages ? std::string{}
+                                     : std::format("empire {} has had {} messages and questions", empire + 1, boxes);
+    }
     void ended() {
+        script_.asked.reset();  // nobody would hear the answer
         script_.end = ScriptEnd::fault;
         step_.news.push_back({.script = place_, .stopped = true});
     }
@@ -471,6 +563,7 @@ private:
     sim::Mission map_{};  // nothing but the limits of the flags and counters
     sim::MissionState state_{};
     std::int64_t turn_ = 0;
+    std::int64_t next_ = 0;
     mutable std::vector<int> owners_{};  // of this moment: a script may ask a thousand times
     scripting::ScriptHost host_{};
 };
@@ -491,11 +584,14 @@ ScriptsStep run_scripts(GameScripts& scripts, sim::TurnState& game, const sim::T
     const std::int64_t turn = std::max<std::int64_t>(sim::mission_turn(game), 0);
     if (!begins) {
         for (const auto& one : all) {
-            one->tell(Event::turn_end, turn);
+            one->answer(turn);
+        }
+        for (const auto& one : all) {
+            one->tell({.event = Event::turn_end, .turn = turn});
         }
     }
     for (const auto& one : all) {
-        one->tell(Event::turn_start, turn + 1);
+        one->tell({.event = Event::turn_start, .turn = turn + 1});
     }
     return step;
 }

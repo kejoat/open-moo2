@@ -74,7 +74,7 @@ constexpr auto kKindOf = [](const auto& order) -> Kind {
         return order.kind == sim::ReadReport::Kind::message ? ends(UndoEnd::report) : back(UndoWhat::other);
     } else {
         static_assert(kOneOf<T, sim::AnswerLeaderOffer, sim::ChoosePicksAgain, sim::OpenBuildScreen,
-                             sim::SeeColoniesList, sim::LeaveGame>,
+                             sim::SeeColoniesList, sim::LeaveGame, sim::AnswerMod>,
                       "an order without an undo rule");
         return ends(UndoEnd::choice);
     }

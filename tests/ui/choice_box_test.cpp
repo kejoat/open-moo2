@@ -130,6 +130,44 @@ TEST_CASE("choice box: text and options on as few pages as they need", "[ui][box
     }
 }
 
+// What is to say about the options (#2845): below them on a single page, and never on a later page than the first.
+TEST_CASE("choice box: a note about the options stands below them, or on the first page", "[ui][box][mods]") {
+    const auto box = [](int count, const std::string& note, std::int32_t air = 0) {
+        return ui::ChoiceBoxScreen(
+            nullptr, std::make_shared<render::FontSet>(test_fonts()),
+            {.title = "T", .text = words(count), .back = "B", .next = "N", .note = note, .air = air}, kThree, {});
+    };
+    const auto one = box(10, "NOTE");
+    REQUIRE(one.pages().size() == 1);
+    const ui::ChoicePage& page = one.pages().front();
+    CHECK(page.back().text == "NOTE");
+    CHECK(page.back().option == -1);
+    CHECK(page[page.size() - 2].text.empty());
+    CHECK(page[page.size() - 3].option == 2);
+    CHECK(box(10, "").pages().front().size() + 2 == page.size());
+    // It is no part of the last option: a click on it answers nothing.
+    const render::Rect last = *one.option_rect(2);
+    CHECK(last.y + last.h < one.option_rect(0)->y + static_cast<std::int32_t>(page.size()) * 15);
+    // Every length of the text: one page with the note at its end, or the note at the very beginning.
+    bool several = false;
+    for (int count = 1; count < 400; ++count) {
+        INFO(count << " words");
+        const auto shown = box(count, "NOTE");
+        const auto& pages = shown.pages();
+        several = several || pages.size() > 1;
+        CHECK((pages.size() == 1 ? pages.front().back() : pages.front().front()).text == "NOTE");
+        for (const ui::ChoicePage& p : pages) {
+            CHECK(p.size() <= ui::kTitledBoxLines);
+        }
+    }
+    CHECK(several);
+    // More air moves what is below the title, the answers with it.
+    const auto airy = box(10, "NOTE", 8);
+    const auto at = [](const ui::ChoiceBoxScreen& b) { return b.option_rect(1)->y - b.option_rect(0)->y; };
+    CHECK(at(airy) == at(one));
+    CHECK(airy.option_rect(0)->y == one.option_rect(0)->y + 4);  // the box is 8 rows higher and stays in the middle
+}
+
 TEST_CASE("choice box: the light lies a row above the field, so the letters stand in its middle (#2432)",
           "[ui][box][campaign][mark]") {
     const Box b("WORD");

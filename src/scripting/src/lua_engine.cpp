@@ -33,21 +33,65 @@ constexpr std::uint64_t kPartCost = 40;   // a part only keeps a value, and a ta
 constexpr int kMaxArguments = 8;
 constexpr std::size_t kMaxArgumentBytes = 256;  // longer texts are refused before they are copied
 
+constexpr std::array<int, kEventCount> no_handlers() {
+    std::array<int, kEventCount> out{};
+    out.fill(LUA_NOREF);
+    return out;
+}
+
 // What the functions of one room share. It outlives the room.
 struct Script {
     ApiSession* session = nullptr;  // only while an event runs
     bool loading = true;            // the text itself runs; only then on() is allowed
     Owner owner = Owner::campaign;
     int version = 1;  // of the list of functions
-    std::array<int, kEventCount> handlers{LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF};
+    std::array<int, kEventCount> handlers = no_handlers();
 };
 
 Script& script_of(lua_State* lua) {
     return *static_cast<Script*>(lua_touserdata(lua, lua_upvalueindex(1)));
 }
 
-// The argument as a plain value; raises an error for anything else.
-Value read_value(lua_State* lua, int index) {
+// The text on top of the stack, which is taken off: a key in the table of answers.
+std::string take_key(lua_State* lua, int index) {
+    std::size_t length = 0;
+    const char* text = lua_type(lua, -1) == LUA_TSTRING ? lua_tolstring(lua, -1, &length) : nullptr;
+    if (text == nullptr || length > kMaxArgumentBytes) {
+        luaL_error(lua, "argument %d: an answer is a %s and no key of a text", index,
+                   text == nullptr ? luaL_typename(lua, -1) : "text that is too long");
+    }
+    std::string out(text, length);
+    lua_pop(lua, 1);
+    return out;
+}
+
+// { "key", "key", closed = "key" }. Only these places are looked at, and no function of the script runs for it. One
+// answer more than there may be is read, too, so that the check finds it; a hole is an error, or an answer would be
+// missing without a word.
+Answers read_answers(lua_State* lua, int index) {
+    Answers out;
+    bool hole = false;
+    for (std::size_t i = 1; i <= kMostAnswers + 1; ++i) {
+        if (lua_rawgeti(lua, index, static_cast<lua_Integer>(i)) == LUA_TNIL) {
+            lua_pop(lua, 1);
+            hole = true;
+        } else if (hole) {
+            luaL_error(lua, "argument %d: there is an answer %d but none before it", index, static_cast<int>(i));
+        } else {
+            out.keys.push_back(take_key(lua, index));
+        }
+    }
+    lua_pushstring(lua, "closed");
+    if (lua_rawget(lua, index) == LUA_TNIL) {
+        luaL_error(lua, "argument %d: closed = \"...\" is missing, the answer that counts when the box is closed",
+                   index);
+    }
+    out.closed = take_key(lua, index);
+    return out;
+}
+
+// The argument as a plain value; raises an error for anything else. A table is one only where answers belong.
+Value read_value(lua_State* lua, int index, bool answers) {
     switch (lua_type(lua, index)) {
         case LUA_TNIL:
             return std::monostate{};
@@ -67,6 +111,11 @@ Value read_value(lua_State* lua, int index) {
             }
             return std::string(text, length);
         }
+        case LUA_TTABLE:
+            if (answers) {
+                return read_answers(lua, index);
+            }
+            [[fallthrough]];
         default:
             luaL_error(lua, "argument %d is a %s", index, luaL_typename(lua, index));
             return std::monostate{};  // not reached
@@ -113,9 +162,11 @@ int call_function(lua_State* lua) {
     if (count > kMaxArguments) {
         return luaL_error(lua, "too many arguments: %d", count);
     }
+    const std::span<const Param> params = info(function).params;
     std::vector<Value> args;
     for (int i = 1; i <= count; ++i) {
-        args.push_back(read_value(lua, i));
+        const auto place = static_cast<std::size_t>(i - 1);
+        args.push_back(read_value(lua, i, place < params.size() && params[place].kind == Kind::answers));
     }
     const Expected<Value, std::string> answer = ask_game(lua, *script.session, function, args);
     if (!answer) {
@@ -138,7 +189,8 @@ int call_on(lua_State* lua) {
         return luaL_error(lua, "on() cannot be used while an event runs");
     }
     for (std::size_t i = 0; i < kEventCount; ++i) {
-        if (name == to_string(static_cast<Event>(i)) && has_event(script.owner, static_cast<Event>(i))) {
+        const auto event = static_cast<Event>(i);
+        if (name == to_string(event) && has_event(script.owner, event, script.version)) {
             if (script.handlers.at(i) != LUA_NOREF) {
                 return luaL_error(lua, "on(): '%s' has a function already", lua_tostring(lua, 1));
             }
@@ -221,6 +273,12 @@ void push_event(lua_State* lua, const EventInfo& event) {
             lua_pushinteger(lua, event.colony);
             lua_setfield(lua, -2, "colony");
         }
+    }
+    if (event.event == Event::answered) {
+        lua_pushinteger(lua, event.who);
+        lua_setfield(lua, -2, "who");
+        text("question", event.question);
+        text("answer", event.answer);
     }
 }
 

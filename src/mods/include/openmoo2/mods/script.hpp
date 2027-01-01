@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -25,13 +26,14 @@ namespace openmoo2::mods {
 // The number of the prices, limits and moments a mod's script runs with. It goes up with every change after which the
 // same script could do something else: a saved game goes on without it when the number is another one, and says so.
 // The older numbers go on as they began, with the list of functions of their time (FunctionInfo::since): a game keeps
-// its number. 2: act.show (#2804). When a price, a limit or a moment changes, kOldestRules becomes the new number.
-inline constexpr int kScriptRules = 2;
+// its number. 2: act.show (#2804). 3: act.ask and its answer (#2845). When a price, a limit or a moment changes,
+// kOldestRules becomes the new number.
+inline constexpr int kScriptRules = 3;
 inline constexpr int kOldestRules = 1;
 static_assert(kScriptRules == scripting::newest_version(scripting::Owner::mod),
               "the rules are the version of the list");
 inline constexpr std::size_t kMostScripts = 8;  // in a game; more do not count, and the player is told
-// Messages to one person at the end of a turn, of all scripts together: each is a box to click away.
+// Messages and questions to one person at the end of a turn, of all scripts together: each is a box to click away.
 inline constexpr std::ptrdiff_t kMostMessages = 8;
 // Lines in the journal of the game at the end of a turn, of all scripts together: it holds the player's own orders, and
 // has an end (save/remake_save.hpp). An order that changes nothing gets none.
@@ -56,6 +58,18 @@ struct ShownNumber {
     friend bool operator==(const ShownNumber&, const ShownNumber&) = default;
 };
 
+// A question of the script to one person (act.ask). It waits from the end of a turn to the end of the next one and is
+// answered then whatever has happened: without an answer of his the one for "closed" counts.
+struct AskedQuestion {
+    std::uint8_t empire = 0;             // from 0
+    std::int64_t turn = 0;               // the turn in which he can answer
+    std::string text{};                  // keys of texts
+    std::vector<std::string> answers{};  // 1 to scripting::kMostAnswers
+    std::uint8_t closed = 0;             // place in `answers`
+    std::optional<std::uint8_t> given{};
+    friend bool operator==(const AskedQuestion&, const AskedQuestion&) = default;
+};
+
 // One script of a game with what it remembers.
 struct GameScript {
     std::shared_ptr<const Mod> mod{};  // of a loaded game: made of what the save holds, never of a file in the folder
@@ -64,8 +78,13 @@ struct GameScript {
     scripting::ScriptState state{};
     std::vector<std::int64_t> values{};  // by Mod::variables
     std::vector<ShownNumber> shown{};    // by empire and name, each once
-    bool ended_now = false;              // read_scripts() has just ended it: the player is to be told. Not in a save
+    std::optional<AskedQuestion> asked{};
+    bool ended_now = false;  // read_scripts() has just ended it: the player is to be told. Not in a save
     [[nodiscard]] bool runs() const noexcept { return mod != nullptr && end == ScriptEnd::none; }
+    // The question that still wants an answer; null = none. It goes with its script.
+    [[nodiscard]] const AskedQuestion* open_question() const noexcept {
+        return runs() && asked && !asked->given ? &*asked : nullptr;
+    }
 };
 using GameScripts = std::vector<GameScript>;
 
@@ -101,15 +120,16 @@ struct ScriptNews {
 };
 struct ScriptsStep {
     std::vector<ScriptNews> news{};
+    std::vector<int> asked{};            // the empires whose persons got a question, which stands in GameScript::asked
     std::vector<std::string> journal{};  // the orders that changed the game, the first kMostJournalLines of them
     bool game_changed = false;
     // Why this PC could not run a script (no memory left, another C library): the turn must not count. Empty = it
     // could.
     std::string machine_fault{};
 };
-// Behind a finished turn: `turn_end` of every script in their order, then `turn_start` of the next turn. With `begins`,
-// before the first turn, only the latter. `scripts` and `game` change; whoever drops the turn drops both. Classic runs
-// none, whatever else has gone wrong before.
+// Behind a finished turn: `answered` of every script whose question has waited, in their order, then `turn_end` of
+// every script, then `turn_start` of the next turn. With `begins`, before the first turn, only the last one. `scripts`
+// and `game` change; whoever drops the turn drops both. Classic runs none, whatever else has gone wrong before.
 [[nodiscard]] ScriptsStep run_scripts(GameScripts& scripts, sim::TurnState& game, const sim::TurnRules& rules,
                                       GameMode mode, bool begins = false);
 
