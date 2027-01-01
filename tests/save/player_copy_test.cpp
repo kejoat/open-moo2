@@ -1479,6 +1479,7 @@ TEST_CASE("player copy: beside the game stand the rules and only his own things"
     all.replay = {1, 2, 3};
     all.campaign_briefing = {"map first 1 0", "value 3"};
     all.campaign_more = {"map first 1 0", "hired 0 4"};
+    all.campaign_came = {"map first 1 0", "ship 3"};
     all.campaign_pick = {"map first 1 0", "leader 2"};
     all.campaign_files = {1};
     all.mod_files = {1};  // a script remembers what it likes about anybody (#2801)
