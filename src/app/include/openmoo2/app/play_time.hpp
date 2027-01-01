@@ -9,17 +9,16 @@
 #include <cstdint>
 #include <optional>
 
-#include "openmoo2/campaign/run.hpp"
-
 namespace openmoo2::app {
 
 class PlayTime {
 public:
     using Clock = std::chrono::steady_clock;
+    static constexpr std::int64_t kUnknown = -1;  // as campaign::kNotKnown, whose header not every file needs
     static constexpr std::chrono::minutes kAway{5};
     static constexpr std::chrono::minutes kLongestStep{1};
 
-    // Another map begins, or the one of a save goes on: `seconds` so far, campaign::kNotKnown = nobody knows.
+    // Another map begins, or the one of a save goes on: `seconds` so far, kUnknown = nobody knows.
     void begin(std::int64_t seconds = 0) noexcept {
         known_ = seconds >= 0;
         played_ = std::chrono::seconds{std::max<std::int64_t>(seconds, 0)};
@@ -36,10 +35,10 @@ public:
         }
         last_ = now;
     }
-    // kNotKnown also when nothing was measured at all: a run by a machine.
+    // kUnknown also when nothing was measured at all: a run by a machine.
     [[nodiscard]] std::int64_t seconds() const noexcept {
         const auto n = std::chrono::duration_cast<std::chrono::seconds>(played_).count();
-        return known_ && n > 0 ? std::int64_t{n} : campaign::kNotKnown;
+        return known_ && n > 0 ? std::int64_t{n} : kUnknown;
     }
 
 private:
