@@ -88,6 +88,25 @@ TEST_CASE("encyclopedia links: marks lead to records and to our own rules (#2816
     CHECK(links_of(book.pages[3]) == Links{"here>0"});
 }
 
+TEST_CASE("encyclopedia links: words lead to a rule page while it is there, and stay words without it (#2816)",
+          "[app][book]") {
+    ui::Book book;
+    book.pages = {
+        page_of(Area::ship_parts, "Dart", "Changes: many heads, guid ance, quick, hard and jammed. Jammed again."),
+        page_of(Area::ship_parts, "Quick"), page_of(Area::rules, "Changes of darts")};
+    const std::vector<app::LinkWords> words{{"darts", {"Many Heads", "Guidance", "Jammed", "hardly", "quick", ""}}};
+    const std::vector<app::LinkSentence> own{{"", ".", {1}}};
+    const std::string text = book.pages[0].text;
+    app::BookLinker linker(book, DataLanguage::english, nothing_hidden, " and ");
+    linker.page(0, own, words);  // the page does not exist yet
+    CHECK(links_of(book.pages[0]) == Links{"quick>1"});
+    book.pages[0].links.clear();
+    book.pages[2].id = "darts";
+    linker.page(0, own, words);  // each word at its first place; one with a page of its own keeps that
+    CHECK(links_of(book.pages[0]) == Links{"many heads>2", "guid ance>2", "quick>1", "jammed>2"});
+    CHECK(book.pages[0].text == text);
+}
+
 TEST_CASE("encyclopedia links: what a text does not name stands in a sentence below it (#2816)", "[app][book]") {
     ui::Book book;
     book.pages = {page_of(Area::races, "Zeta", "A CLEVER race, never cleverly poor."),

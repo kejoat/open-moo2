@@ -581,11 +581,39 @@ private:
             if (std::ranges::find(weapons, book_.pages[page].group) == weapons.end()) {
                 continue;
             }
-            sentence(page, {}, {}, changes);
+            const bool flies = book_.pages[page].group == weapons[1] || book_.pages[page].group == weapons[2];
+            std::vector<std::size_t> about{page};
             if (const auto tech = tech_page_.find(book_.pages[page].turns); tech != tech_page_.end()) {
-                sentence(tech->second, {}, {}, changes);
+                about.push_back(tech->second);
+            }
+            for (const std::size_t one : about) {
+                sentence(one, {}, {}, changes);
+                if (flies) {
+                    words_[one].push_back({.rule = "missile-modifications", .words = missile_words()});
+                }
             }
         }
+    }
+
+    // What the texts of missiles and torpedoes call those of their modifications that have no page of their own: the
+    // names of the list. Armour has one, but the texts often say its last word alone, and English texts name the
+    // guidance as its technology without the last word.
+    [[nodiscard]] std::vector<std::string> missile_words() {
+        constexpr std::array<std::size_t, 4> kWithoutPage{9, 10, 13, 14};
+        constexpr std::size_t kArmour = 11;
+        constexpr int kGuidance = 59;
+        std::vector<std::string> out;
+        for (const std::size_t number : kWithoutPage) {
+            out.push_back(trimmed(name_at(kModificationNameBase + number)));
+        }
+        const std::string armour = trimmed(name_at(kModificationNameBase + kArmour));
+        if (const std::size_t at = armour.rfind(' '); at != std::string::npos) {
+            out.push_back(armour.substr(at + 1));
+        }
+        if (const std::string guidance = title_of(kGuidance); guidance.rfind(' ') != std::string::npos) {
+            out.push_back(guidance.substr(0, guidance.rfind(' ')));
+        }
+        return out;
     }
 
     // One word of the player's text table; empty when missing.
@@ -869,7 +897,7 @@ private:
         };
         BookLinker linker(book_, data_language_, hidden, tr(" and ", " und "));
         for (std::size_t page = 0; page < book_.pages.size(); ++page) {
-            linker.page(page, sentences_[page]);
+            linker.page(page, sentences_[page], words_[page]);
         }
     }
 
@@ -883,6 +911,7 @@ private:
     std::optional<sim::ResearchState> own_{};  // of whoever sits at the computer
     std::map<int, std::size_t> tech_page_{};
     std::map<std::size_t, std::vector<LinkSentence>> sentences_{};  // page -> what names others below its text
+    std::map<std::size_t, std::vector<LinkWords>> words_{};         // page -> words of it that lead to a rule page
     std::map<int, std::string> titles_{};                           // title_of()
     std::map<int, int> app_group_{};                                // technology -> its category
     int other_ = -1;

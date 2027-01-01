@@ -83,11 +83,13 @@ bool BookLinker::linked(const ui::BookPage& page, std::size_t to) {
 }
 
 // Keeps the order of the text; a place that is taken already stays with its link.
-void BookLinker::add(ui::BookPage& page, ui::BookLink link) {
+bool BookLinker::add(ui::BookPage& page, ui::BookLink link) {
     const auto after = std::ranges::find_if(page.links, [&](const ui::BookLink& l) { return l.at + l.size > link.at; });
-    if (after == page.links.end() || link.at + link.size <= after->at) {
-        page.links.insert(after, link);
+    if (after != page.links.end() && link.at + link.size > after->at) {
+        return false;
     }
+    page.links.insert(after, link);
+    return true;
 }
 
 // <r339>, <r339|words>, <rule:ID>, <rule:ID|words>
@@ -133,48 +135,42 @@ void BookLinker::marks(ui::BookPage& page) const {
     }
 }
 
-// Links page `to` where the text names it by its title or another name, in small or capital letters, with or without
-// the blanks: the data writes "autofire" and "Auto Fire".
-bool BookLinker::name(ui::BookPage& page, std::size_t to) const {
-    if (linked(page, to)) {
-        return true;
-    }
-    const Plain text = plain(page.text);
-    std::string letters;  // without blanks
-    std::vector<std::size_t> at_letter;
-    for (std::size_t i = 0; i < text.letters.size(); ++i) {
-        if (text.letters[i] != ' ') {
-            letters += text.letters[i];
-            at_letter.push_back(i);
-        }
-    }
-    letters = small(letters);
-    const auto title_of = [](std::string_view name) {
-        std::string out = small(plain(name).letters);
+// Links the first free place where the text has these words, in small or capital letters, with or without the blanks:
+// the data writes "autofire" and "Auto Fire".
+bool BookLinker::place(ui::BookPage& page, std::size_t to, std::string_view words) const {
+    const auto without_blanks = [](std::string_view text) {
+        std::string out = small(plain(text).letters);
         std::erase(out, ' ');
         return out;
     };
-    const std::string own = title_of(page.name);
-    std::vector<std::string> titles{title_of(book_.pages[to].name)};
-    std::ranges::transform(book_.pages[to].named, std::back_inserter(titles), title_of);
-    for (const std::string& title : titles) {
-        if (title.empty() || title == own) {
-            continue;
+    const std::string wanted = without_blanks(words);
+    if (wanted.empty() || wanted == without_blanks(page.name)) {
+        return false;
+    }
+    const Plain text = plain(page.text);
+    std::vector<std::size_t> at_letter;
+    for (std::size_t i = 0; i < text.letters.size(); ++i) {
+        if (text.letters[i] != ' ') {
+            at_letter.push_back(i);
         }
-        for (std::size_t at = 0; (at = letters.find(title, at)) != std::string::npos; ++at) {
-            const std::size_t first = at_letter[at];
-            const std::size_t last = at_letter[at + title.size() - 1];
-            if ((first > 0 && letter(text.letters[first - 1])) ||
-                (last + 1 < text.letters.size() && letter(text.letters[last + 1]))) {
-                continue;
-            }
-            add(page, {.page = to, .at = text.at[first], .size = text.at[last] + 1 - text.at[first]});
-            if (linked(page, to)) {
-                return true;
-            }
+    }
+    const std::string letters = without_blanks(page.text);
+    for (std::size_t at = 0; (at = letters.find(wanted, at)) != std::string::npos; ++at) {
+        const std::size_t first = at_letter.at(at);
+        const std::size_t last = at_letter.at(at + wanted.size() - 1);
+        const bool part = (first > 0 && letter(text.letters[first - 1])) ||
+                          (last + 1 < text.letters.size() && letter(text.letters[last + 1]));
+        if (!part && add(page, {.page = to, .at = text.at[first], .size = text.at[last] + 1 - text.at[first]})) {
+            return true;
         }
     }
     return false;
+}
+
+// Links page `to` where the text names it by its title or another name.
+bool BookLinker::name(ui::BookPage& page, std::size_t to) const {
+    return linked(page, to) || place(page, to, book_.pages[to].name) ||
+           std::ranges::any_of(book_.pages[to].named, [&](const std::string& other) { return place(page, to, other); });
 }
 
 // Of pages with the same title: one of the same area, else the technology before what it gives.
@@ -215,7 +211,7 @@ void BookLinker::names(ui::BookPage& page, std::size_t at) const {
     }
 }
 
-void BookLinker::page(std::size_t at, std::span<const LinkSentence> sentences) {
+void BookLinker::page(std::size_t at, std::span<const LinkSentence> sentences, std::span<const LinkWords> words) {
     ui::BookPage& page = book_.pages[at];
     marks(page);
     std::string more;
@@ -237,6 +233,15 @@ void BookLinker::page(std::size_t at, std::span<const LinkSentence> sentences) {
             more += book_.pages[pages[i]].name;
         }
         more += s.after;
+    }
+    for (const LinkWords& w : words) {
+        const auto rule = std::ranges::find(book_.pages, w.rule, &ui::BookPage::id);
+        if (w.rule.empty() || rule == book_.pages.end() || &*rule == &page) {
+            continue;
+        }
+        for (const std::string& word : w.words) {
+            place(page, static_cast<std::size_t>(rule - book_.pages.begin()), word);
+        }
     }
     names(page, at);
     if (!more.empty()) {

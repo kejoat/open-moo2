@@ -869,6 +869,16 @@ TEST_CASE("encyclopedia: the links are the names of pages in the texts, with any
                 CHECK(page.links.size() == 3);
             }
         }
+        // The words of a missile's text for modifications without a page of their own lead to our page about them, and
+        // are plain words in a book without that page.
+        const auto rule = std::ranges::find(pages, "missile-modifications", &ui::BookPage::id);
+        const auto missile = std::ranges::find_if(
+            pages, [](const ui::BookPage& p) { return p.area == ui::BookArea::technologies && p.record == 121; });
+        REQUIRE(missile != pages.end());
+        const auto to_rule = std::ranges::count_if(missile->links, [&](const ui::BookLink& link) {
+            return rule != pages.end() && link.page == static_cast<std::size_t>(rule - pages.begin());
+        });
+        CHECK(to_rule >= (rule != pages.end() ? 3 : 0));
         // The first weapon of every empire: all modifications its text names have a page, and all are links.
         const auto beam = std::ranges::find_if(
             pages, [](const ui::BookPage& p) { return p.area == ui::BookArea::technologies && p.record == 100; });
