@@ -130,6 +130,26 @@ TEST_CASE("mod choice: a new game gets the numbers of the switched-on mods", "[a
     CHECK(p.session.new_game_mods.changes.empty());
 }
 
+TEST_CASE("mod choice: a sign that the game draws as another one switches no mod off (#2874)", "[app][mods]") {
+    Player p;
+    auto files = mod_files("test.signs", R"("council.interval": 20)");
+    files.emplace_back("names/en.json", R"({"building:7": "Yard ~"})");
+    p.add("signs.ommod", files);
+    p.session.mods = {p.entry("signs.ommod")};
+    for (int game = 0; game < 2; ++game) {  // neither the first nor the next new game says a word or leaves it out
+        CHECK(app::take_mods(p.options, p.session).empty());
+        REQUIRE(p.session.new_game_mods.mods.size() == 1);
+        CHECK(p.session.new_game_mods.changes.lines().size() == 1);
+        REQUIRE(p.session.mods.size() == 1);
+        CHECK(p.session.mods.front() == p.entry("signs.ommod"));
+    }
+    // In the window it is a mod like any other, which can be switched off and on.
+    const auto folder = app::look_at_mods(p.options, p.session);
+    REQUIRE(folder.files.size() == 1);
+    REQUIRE(folder.files.front().read.mod);
+    CHECK(folder.files.front().read.mod->names.at("en").at("building:7") == "Yard -");
+}
+
 TEST_CASE("mod choice: what does not count is told, and the rest goes on", "[app][mods]") {
     Player p;
     p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)"));

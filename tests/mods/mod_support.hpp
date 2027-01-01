@@ -56,14 +56,15 @@ inline std::vector<std::uint8_t> mod_bytes(const ModFiles& files, bool packed = 
     return build_zip(items);
 }
 
-inline mods::ReadMod read_mod(const ModFiles& files) {
+// `whole`: as `mod check` reads it for an author.
+inline mods::ReadMod read_mod(const ModFiles& files, bool whole = false) {
     const auto archive = package::Archive::read_bytes(mods::mod_format(), mod_bytes(files), "test");
     if (!archive) {
         mods::ReadMod out;
         out.problems.push_back(archive.error());
         return out;
     }
-    return mods::read_mod(**archive, *shipped_rules().numbers, shipped_limits());
+    return mods::read_mod(**archive, *shipped_rules().numbers, shipped_limits(), whole);
 }
 
 // Writes a mod as one file.

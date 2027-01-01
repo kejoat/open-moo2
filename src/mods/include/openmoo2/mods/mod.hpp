@@ -88,7 +88,9 @@ struct ReadMod {
 };
 // `base` are the numbers of the program and `limits` what each table allows (content::rule_limits).
 // `whole` = for an author: his sounds are unpacked to their end and must have their check sums. The game only looks at
-// their heads here, or a folder full of mods would stop it for a minute, and at the rest when it plays them.
+// their heads here, or a folder full of mods would stop it for a minute, and at the rest when it plays them. A sign in
+// a name that the game draws as another one is a mistake for him; in the game the mod works, with a stroke in its
+// place.
 [[nodiscard]] ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits,
                                bool whole = false);
 

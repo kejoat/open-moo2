@@ -20,11 +20,11 @@ using test::mod_files;
 namespace {
 
 // A mod with these names and nothing else.
-mods::ReadMod of_names(const std::string& en, const std::string& de = "{}") {
+mods::ReadMod of_names(const std::string& en, const std::string& de = "{}", bool whole = false) {
     auto files = mod_files("test.names", "");
     files.emplace_back("names/en.json", en);
     files.emplace_back("names/de.json", de);
-    return test::read_mod(files);
+    return test::read_mod(files, whole);
 }
 // The first mistake; "" = the mod can be used.
 std::string mistake(const mods::ReadMod& read, Language language = Language::english) {
@@ -97,7 +97,18 @@ TEST_CASE("mod names: what the game cannot show is a mistake with file and line"
     wrong(R"("building:7": "Yard $1 [x]")", "do not have in every language: $ [ ]");
     wrong(R"("building:7": "Yard %s")", "must not have the sign %");  // a text of the game would fill it
     for (const std::string sign : {"@", "^", "~"}) {                  // the fonts draw other signs there (#2874)
-        wrong(R"("building:7": "Yard )" + sign + "x\"", "the sign " + sign + ", which the game draws as another one");
+        const std::string names = "{\n\"building:7\": \"Yard " + sign + "x\"\n}";
+        const auto checked = of_names(names, "{}", true);
+        CHECK_FALSE(checked.mod);
+        CHECK(says(mistake(checked), "names/en.json, line 2"));
+        CHECK(says(mistake(checked), "the sign " + sign + ", which the game draws as another one"));
+        // Who has such a mod goes on playing with it.
+        const auto played = of_names(names);
+        REQUIRE(played.mod);
+        CHECK(played.mod->names.at("en").at("building:7") == "Yard -x");
+        CHECK(std::ranges::count_if(played.problems, [](const package::Problem& p) {
+                  return p.warning && says(p.sentence(Language::english), "draws as another one");
+              }) == 1);
     }
     CHECK(of_names(R"({"building:7": "Yard_2 `a` & <b> + c"})").mod);
     // Signs nobody sees: a line, the code of a colour, one that turns the text.
