@@ -108,6 +108,7 @@ TEST_CASE("campaign card: the caravan from its first page to its card (needs MOO
         CHECK(contains(first, german ? "Punkte: 200\n" : "Points: 200\n"));  // 60 + 40, and 100 for the speed
         CHECK(contains(first, german ? "Kolonien: 1\n" : "Colonies: 1\n"));
         CHECK(contains(first, german ? "Kann mitkommen: " : "Can come along: "));
+        CHECK(contains(first, german ? " BC, deine Technologien." : " BC, your technologies."));
         CHECK(contains(first, german ? "Die Truhen sind voll." : "The chests are full."));
         CHECK_FALSE(contains(first, german ? "Spielzeit" : "Playing time"));  // a run by a machine measures none
 
