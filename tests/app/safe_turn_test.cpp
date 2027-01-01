@@ -25,6 +25,7 @@
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/data_language.hpp"
 #include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -364,31 +365,36 @@ namespace {
 struct Outcome {
     std::string error{};
     save::Bytes bytes{};
+    DataLanguage language = DataLanguage::automatic;  // of the texts it took
 };
-Outcome play(const fs::path& data, const std::shared_ptr<const content::GameRules>& rules) {
+Outcome play(const fs::path& data, const std::shared_ptr<const content::GameRules>& rules, DataLanguage language) {
     app::Options options;
     options.seed = 4711;
     app::Session s;
     s.rules = rules;
     s.files = std::make_unique<content::DataFiles>(data);
+    s.files->choose_language(language);
+    const DataLanguage taken = s.files->language();
     app::open_assets(s);
     const sim::NewGameSettings settings;
     auto map = app::start_new_game(options, s, settings, app::NewGameChoices{0, "RULER", 0, std::nullopt});
     if (!map) {
-        return {.error = map.error()};
+        return {.error = map.error(), .language = taken};
     }
     for (int turn = 0; turn < 3; ++turn) {
         if (std::string error = app::end_turn(s); !error.empty()) {
-            return {.error = std::move(error)};
+            return {.error = std::move(error), .language = taken};
         }
     }
-    return {.bytes = bytes_of_game(s)};
+    return {.bytes = bytes_of_game(s), .language = taken};
 }
 
 }  // namespace
 
 // Every archive of the data in turn, not only the ones the program is known to read: without it a new game and its
-// first turns are an error that names it, or the game is the same byte by byte.
+// first turns are an error that names it, or the game is the same byte by byte. Data with several languages: the one of
+// the whole data is chosen, as in the settings. Else the program would take another whole language when a file of its
+// own is gone (#1980), and the names in the game would be those of that language (#2852).
 TEST_CASE("app: no missing file of the player's data changes the game (#541)", "[app][turn][data]") {
     const std::string source = content::environment_variable("MOO2_LBX_DIR");
     if (source.empty()) {
@@ -407,21 +413,27 @@ TEST_CASE("app: no missing file of the player's data changes the game (#541)", "
     }
     REQUIRE(names.size() > 100);
     const auto rules = game_rules();
-    const Outcome whole = play(data, rules);
+    const Outcome whole = play(data, rules, DataLanguage::automatic);
     INFO(whole.error);
     REQUIRE(whole.error.empty());
     int needed = 0;
     for (const std::string& name : names) {
         INFO(name);
         const Hidden away(data / name);
-        const Outcome without = play(data, rules);
+        const Outcome without = play(data, rules, whole.language);
         INFO(without.error);
+        if (without.language != whole.language) {  // English without its first file beside others is not there at all
+            CHECK(name == content::language_files(whole.language).e_strings);
+            continue;
+        }
         if (without.error.empty()) {
             CHECK((without.bytes == whole.bytes));
         } else {
             CHECK(app::data_file_of(without.error) == name);
             // The start names it, too, whatever the language of the data (#1442, #1588).
-            const auto missing = content::needed_files_missing(content::DataFiles(data));
+            content::DataFiles files(data);
+            files.choose_language(whole.language);
+            const auto missing = content::needed_files_missing(files);
             CHECK(std::ranges::find(missing, name) != missing.end());
             ++needed;
         }
