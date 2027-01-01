@@ -327,84 +327,35 @@ private:
         }
         return static_cast<std::int32_t>(out);
     }
-    [[nodiscard]] std::int64_t income() const {
-        const auto& raw = game().players.at(session_.viewer).raw;
-        return static_cast<std::int16_t>(raw[save::kPlayerIncomeOffset] |
-                                         static_cast<unsigned>(raw[save::kPlayerIncomeOffset + 1]) << 8U);
-    }
-    [[nodiscard]] std::int64_t player_word(std::size_t at) const {
-        const auto& raw = game().players.at(session_.viewer).raw;
-        return static_cast<std::int16_t>(raw[at] | static_cast<unsigned>(raw[at + 1]) << 8U);
-    }
 
 public:
-    // What lies ahead of his empire, by the numbers that every order works out anew.
-    struct Outlook {
-        std::int64_t income = 0;  // a turn, as if everything in his building lists stood and had its upkeep already
-        std::int64_t food = 0;    // what is left over, or missing
-        std::optional<std::int64_t> starving{};  // how many people the turn costs; asked only where it can change
-    };
-    [[nodiscard]] Outlook outlook(bool people) const {
-        Outlook out{.income = income() - upkeep_ahead(), .food = player_word(save::kPlayerFoodOffset)};
-        if (people) {
-            if (auto state = save::to_turn_state(game(), session_.save_name)) {
-                state->movement_shell.nebulae_asked = true;  // nobody reads the trips of this copy
-                out.starving =
-                    sim::starvation_ahead(*state, *play_rules(session_), static_cast<sim::PlayerId>(session_.viewer));
-            }
+    // What lies ahead of his empire when everything in his building lists is done, worked out by the rules on a copy.
+    using Outlook = sim::EmpireAhead;
+    [[nodiscard]] Outlook outlook() const {
+        auto state = save::to_turn_state(game(), session_.save_name);
+        if (!state) {  // cannot be: the last order was given on it
+            OPENMOO2_LOG_ERROR("app", "no look ahead for the orders of a mod: {}", state.error().message);
+            constexpr std::int64_t kWorst = -1'000'000;  // what nobody has worked out is not allowed
+            return {.income = kWorst, .food = kWorst, .starving = -kWorst};
         }
-        return out;
+        state->movement_shell.nebulae_asked = true;  // nobody reads the trips of this copy
+        return sim::empire_ahead(*state, *play_rules(session_), static_cast<sim::PlayerId>(session_.viewer));
     }
     // Debts: each turn costs more than it brings, and more than before. A store that is full only puts them off.
     [[nodiscard]] static bool to_debts(const Outlook& before, const Outlook& after) {
         return after.income < 0 && after.income < before.income;
     }
     [[nodiscard]] static bool to_famine(const Outlook& before, const Outlook& after) {
-        return (after.food < 0 && after.food < before.food) ||
-               (before.starving && after.starving && *after.starving > *before.starving);
+        return (after.food < 0 && after.food < before.food) || after.starving > before.starving;
     }
 
 private:
-    // BC a turn that his building lists will cost when they are done: buildings with their planet's surcharge, spies,
-    // and ships beyond his command points.
-    [[nodiscard]] std::int64_t upkeep_ahead() const {
-        constexpr std::size_t kOwner = 0, kOutpost = 6, kQueue = 0x115, kPlanetType = 0xE2;
-        constexpr std::size_t kShipHull = 0x10, kShipOwner = 0x63, kShipMode = 0x64, kShipNew = 0x80;
-        constexpr std::size_t kPoints = 0x3A, kPointsUsed = 0x3C;
-        constexpr std::uint8_t kInService = 2, kFree = 5;
-        constexpr std::int64_t kPointPrice = 10, kPercent = 100;
-        const auto rules = play_rules(session_);
-        const auto& upkeep = rules->economy.building_upkeep;
-        const auto& surcharge = rules->economy.maintenance_percent;
-        std::int64_t out = 0;
-        for (const save::Colony& c : game().colonies) {
-            if (!c.used() || c.raw[kOwner] != session_.viewer || c.raw[kOutpost] != 0) {
-                continue;
-            }
-            std::int64_t buildings = 0;
-            for (std::size_t i = 0; i < sim::kQueueSlots; ++i) {
-                const auto code = static_cast<std::int16_t>(c.raw[kQueue + 2 * i] |
-                                                            static_cast<unsigned>(c.raw[kQueue + 2 * i + 1]) << 8U);
-                if (code > 0 && static_cast<std::size_t>(code) < upkeep.size()) {
-                    buildings += upkeep.at(static_cast<std::size_t>(code));
-                } else if (code == sim::kQueueSpy) {
-                    ++out;
-                }
-            }
-            const std::size_t type = c.raw[kPlanetType];
-            const std::int64_t more = type < surcharge.size() ? surcharge.at(type) : 0;
-            out += (buildings * (kPercent + more) + kPercent - 1) / kPercent;
+    // The same as the game stands now, kept until an order changes it. Only by itself.
+    [[nodiscard]] const Outlook& ahead() {
+        if (!ahead_) {
+            ahead_ = outlook();
         }
-        std::int64_t coming = 0;  // points of ships that are built or refitted, and of new ones nobody has counted yet
-        for (const save::Ship& s : game().ships) {
-            if (s.used() && s.raw[kShipOwner] == session_.viewer &&
-                (s.raw[kShipMode] > kInService || s.raw[kShipNew] != 0) && s.raw[kShipMode] != kFree) {
-                coming += s.raw[kShipHull] + 1;
-            }
-        }
-        const std::int64_t points = player_word(kPoints), used = player_word(kPointsUsed);
-        const auto missing = [points](std::int64_t n) { return std::max<std::int64_t>(n - points, 0); };
-        return out + kPointPrice * (missing(used + coming) - missing(used));
+        return *ahead_;
     }
 
     // Whether it is his colony still, and he has not ordered anything for it himself.
@@ -418,14 +369,7 @@ private:
         if (commands >= scripting::kMaxCommands) {
             return Why::limit;
         }
-        // Only these can take food or industry away from people.
-        const bool people =
-            by_itself_ &&
-            (std::holds_alternative<sim::MoveColonists>(order) || std::holds_alternative<sim::SetTaxRate>(order) ||
-             std::holds_alternative<sim::LeaderOrders>(order) || std::holds_alternative<sim::SetBuildQueue>(order));
-        if (by_itself_ && (!ahead_ || (people && !ahead_->starving))) {
-            ahead_ = outlook(people);
-        }
+        const Outlook before = by_itself_ ? ahead() : Outlook{};
         const UndoHistory::Point point = UndoHistory::point_of(session_);
         const auto destination = session_.last_destination;  // the key "to the last destination" means his own
         const sim::CommandResult result = issue_command(
@@ -442,9 +386,9 @@ private:
             return Why::nothing;
         }
         if (by_itself_) {
-            const Outlook after = outlook(people);
-            const bool debts = to_debts(*ahead_, after);
-            if (debts || to_famine(*ahead_, after)) {
+            const Outlook after = outlook();
+            const bool debts = to_debts(before, after);
+            if (debts || to_famine(before, after)) {
                 UndoHistory::go_to(session_, point);  // and what lay ahead before it does so again
                 return debts ? Why::debt : Why::famine;
             }
@@ -537,8 +481,8 @@ private:
         if (const Why why = colony_free(c); why != Why::given) {
             return why;
         }
-        // What is bought has its upkeep from the next turn on, and that stands in the outlook already.
-        if (by_itself_ && (outlook(false).income < 0 || treasury() - price->bc < 0)) {
+        // What is bought stands in the list, so its upkeep is in the look ahead already.
+        if (by_itself_ && (ahead().income < 0 || treasury() - price->bc < 0)) {
             return Why::debt;
         }
         sim::CommandResult paid;
@@ -778,7 +722,7 @@ std::string binding_question(const Session& session, Kind kind, std::string_view
 
 // What he reads first behind a press that leads to debts or famine: he may do that, but he shall know it.
 std::string warning_of(const Giver& giver, const Giver::Outlook& before, bool de) {
-    const Giver::Outlook after = giver.outlook(true);
+    const Giver::Outlook after = giver.outlook();
     std::string out;
     if (Giver::to_debts(before, after)) {
         const std::int64_t turns = std::max<std::int64_t>(giver.treasury_now(), 0) / -after.income + 1;
@@ -789,7 +733,7 @@ std::string warning_of(const Giver& giver, const Giver::Outlook& before, bool de
     }
     if (Giver::to_famine(before, after)) {
         out += out.empty() ? "" : " ";
-        out += de ? "Das führt ab diesem Spielzug zu einer Hungersnot." : "This leads to famine from this turn on.";
+        out += de ? "Das führt zu einer Hungersnot." : "This leads to famine.";
     }
     return out;
 }
@@ -803,7 +747,8 @@ void give_all(Session& session, const mods::WindowFacts& facts, const std::vecto
     session.undo.observe(session);  // what stands since the last event is a step of its own
     out.before = UndoHistory::point_of(session);
     Giver giver(session, facts, out.keys, out.by_itself);
-    const Giver::Outlook before = giver.outlook(true);
+    // By itself each order looks ahead from the one before it.
+    const Giver::Outlook before = out.by_itself ? Giver::Outlook{} : giver.outlook();
     // One line in the log for the same thing ordered again and again: the last word about it.
     struct Logged {
         WindowOrder order{};
@@ -876,17 +821,21 @@ bool may_order(const Session& session, const mods::Mod& mod, OrderSwitch which) 
 }
 
 void switch_orders(Session& session, const mods::Mod& mod, OrderSwitch which, bool on) {
-    constexpr std::size_t kMostRemembered = 100;  // the oldest ones are forgotten
     const std::string name = name_of(mod, which);
     std::vector<std::string> names = names_in(session.options.mod_orders);
     std::erase(names, name);
     if (on && mod.orders.at(static_cast<std::size_t>(which))) {
         names.push_back(name);
     }
+    // As many as the key of the settings holds, from the newest yes back: a longer key would be read as none at all.
     std::string all;
-    for (std::size_t i = names.size() - std::min(names.size(), kMostRemembered); i < names.size(); ++i) {
-        all += all.empty() ? "" : " ";
-        all += names[i];
+    std::size_t kept = 0;
+    for (auto one = names.rbegin(); one != names.rend() && all.size() + one->size() < kMostModOrders; ++one, ++kept) {
+        all.insert(0, all.empty() ? *one : *one + " ");
+    }
+    if (kept < names.size()) {
+        OPENMOO2_LOG_WARN("app", "{} old switches for orders of mods are forgotten: more than {} do not fit",
+                          names.size() - kept, kept);
     }
     OPENMOO2_LOG_INFO("app", "the mod {} {} give orders ({})", log::untrusted(mod.head.id), on ? "may" : "may not",
                       mods::kOrderMoments.at(static_cast<std::size_t>(which)));

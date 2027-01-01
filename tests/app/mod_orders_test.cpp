@@ -738,7 +738,7 @@ TEST_CASE("mod orders: thirty turns with a greedy mod cost him nothing", "[app][
     Orders g("mod-orders-greedy", "act.tax(0)",
              "act.tax(0) for c = 1, game.own('colonies') do act.people(c, 'farmers', 'scientists', 42) "
              "act.people(c, 'workers', 'scientists', 42) for n = 1, 48 do if game.can_build(c, n) then act.build(c, n) "
-             "end end act.build(c, 207) act.buy(c) act.build(c, 250) act.build(c, 251) end");
+             "end end act.build(c, 207) act.build(c, 215) act.buy(c) act.build(c, 250) act.build(c, 251) end");
     g.allow(OrderSwitch::my_turn);
     save::SaveFile rich = *g.session.save;  // enough to buy for some turns, so that the upkeep comes early
     rich.players[0].raw[0x32] = 0xE8;
@@ -790,6 +790,39 @@ TEST_CASE("mod orders: by itself a mod is stopped for this turn after eight orde
     CHECK(g.starts().size() == 1);
 }
 
+// A freighter costs nothing while it stands in the list, and one that lies idle costs nothing either: the bill comes
+// when it carries food.
+TEST_CASE("mod orders: by itself no freighters that nobody can pay", "[app][mods][script][orders][security]") {
+    Orders g("mod-orders-freighters", "act.tax(0)", "act.tax(0) for i = 1, 7 do act.build(1, 215) end");
+    g.allow(OrderSwitch::my_turn);
+    const auto notes = g.starts();
+    REQUIRE(notes.size() == 1);
+    INFO(lines_of(notes[0]));
+    CHECK(notes[0].lines.size() > notes[0].given);
+    CHECK(notes[0].lines.back().text.ends_with("into debt)"));
+    CHECK(std::ranges::count(g.queue(), sim::kQueueFreighters) < 7);
+}
+
+TEST_CASE("mod orders: his newest yes is never forgotten, and as many as the settings hold are kept",
+          "[app][mods][script][orders][security]") {
+    Orders g("mod-orders-many", "act.tax(30)", "act.tax(20)");
+    for (int n = 0; n < 300; ++n) {
+        g.session.options.mod_orders += std::format("{}{:064x}:press", n == 0 ? "" : " ", n);
+    }
+    g.allow();
+    const std::string& kept = g.session.options.mod_orders;
+    CHECK(app::may_order(g.session, g.mod(), OrderSwitch::press));
+    CHECK(kept.size() <= kMostModOrders);
+    CHECK(kept.size() > kMostModOrders - 80);
+    CHECK(std::ranges::count(kept, ' ') > 130);
+    CHECK(kept.find(std::format("{:064x}:press", 299)) != std::string::npos);  // the oldest ones go
+    CHECK(kept.find(std::format("{:064x}:press", 0)) == std::string::npos);
+    g.allow(OrderSwitch::my_turn);
+    CHECK(app::may_order(g.session, g.mod(), OrderSwitch::press));
+    CHECK(app::may_order(g.session, g.mod(), OrderSwitch::my_turn));
+    CHECK(kept.size() <= kMostModOrders);
+}
+
 TEST_CASE("mod orders: behind a button he may ruin himself, but he reads it first", "[app][mods][script][orders]") {
     Orders g("mod-orders-warns",
              "if n == 1 then act.people(1, 'farmers', 'scientists', 42) elseif n == 2 then "
@@ -802,8 +835,7 @@ TEST_CASE("mod orders: behind a button he may ruin himself, but he reads it firs
         INFO(lines_of(hungry) << hungry.warning);
         REQUIRE(hungry.given == 1);
         CHECK(app::note_of(g.session, hungry)
-                  .words.starts_with(de ? "Das führt ab diesem Spielzug zu einer Hungersnot."
-                                        : "This leads to famine from this turn on."));
+                  .words.starts_with(de ? "Das führt zu einer Hungersnot." : "This leads to famine."));
         CHECK(app::note_of(g.session, hungry).can_go_back);
         REQUIRE(app::take_mod_orders_back(g.session, hungry));
         const ModOrders costly = g.press(2);

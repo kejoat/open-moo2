@@ -102,8 +102,8 @@ struct EventInfo {
     std::int64_t defends = 0;
     std::int64_t winner = 0;
     std::int64_t left_out = -1;  // turn_end of a mod: moments of this turn that it was not told; -1 = no such field
-    std::string button{};     // press: the name that the script gave the button
-    std::int64_t number = 0;  // press: the number beside it
+    std::string button{};        // press: the name that the script gave the button
+    std::int64_t number = 0;     // press: the number beside it
 };
 
 // Every function of the list. Questions first, then commands (from message on), then the parts of a window (from

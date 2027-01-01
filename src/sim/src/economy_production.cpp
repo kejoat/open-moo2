@@ -943,6 +943,19 @@ void Economy::building_completed(int c, int id) {
     }
 }
 
+// See the header. The progress is set to what the item costs, so the turn's own step finishes it.
+bool Economy::finish_first_item(int c) {
+    auto& col = s_.colonies;
+    const int q = col.i16(c, cQueue0);
+    if ((q & 0xFFFF) >= kHousingWord || production_blackout(c)) {
+        return false;
+    }
+    col.w16(c, cProgress, std::max(s16(product_cost(c, q)), 0));
+    col.w16(c, cCarry, 0);
+    apply_production(c, false);
+    return true;
+}
+
 // Turn step 4: the colony adds its production surplus to the stored progress of the first queue item; when the cost is
 // reached the item is completed (buildings, freighters, spies, special pops; ships are not modelled) and the cost taken
 // off. Queue editing, building effects and messages are listed in the effects only.
