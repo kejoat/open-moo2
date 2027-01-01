@@ -16,6 +16,7 @@
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/campaign_fleet.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/mission.hpp"
 #include "openmoo2/sim/turn.hpp"
 
