@@ -25,12 +25,17 @@ std::optional<std::string> RuleWriter::filled(std::string_view text, const Value
                                               std::string_view quote) const {
     std::string out;
     while (!text.empty()) {
-        const std::size_t mark = text.find_first_of("%{");
+        const std::size_t mark = text.find_first_of("%{<|>");
         out += render::utf8_to_font_text(text.substr(0, mark));
         if (mark == std::string_view::npos) {
             break;
         }
         text.remove_prefix(mark);
+        if (text[0] == '<' || text[0] == '|' || text[0] == '>') {  // of a link: BookLinker reads the plain sign, and
+            out += text[0];                                        // some data have another code for it (#2817)
+            text.remove_prefix(1);
+            continue;
+        }
         if (text[0] == '%') {
             if (text.size() > 1 && text[1] >= '1' && text[1] <= '9') {
                 out += values.at(static_cast<std::size_t>(text[1] - '1'));

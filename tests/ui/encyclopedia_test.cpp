@@ -1081,8 +1081,13 @@ TEST_CASE("encyclopedia: a click on the turning picture holds it and lets it go 
         const int before = pressed;
         if (s.layout().side.w > 0) {
             s.handle(wheel);
-            CHECK(s.page_scroll() > 0);
+            const std::size_t read = s.page_scroll();
+            CHECK(read > 0);
             CHECK(s.motion_rect() == place);
+            do {  // a Tab to the picture beside the text leaves the text where it is
+                s.handle(key(ui::Key::tab));
+            } while (s.part() != Part::motion);
+            CHECK(s.page_scroll() == read);
         } else {
             for (int n = 0; n < 3; ++n) {
                 s.handle(wheel);
@@ -1498,8 +1503,20 @@ TEST_CASE("encyclopedia: only what is known, by mouse and by keys, whatever is h
     s.handle(key(ui::Key::enter));
     CHECK(s.only_mine());
     CHECK(s.part() == Part::mine);
-    // An area without technologies: Tab passes over it, and it stands where it stood.
+    // Back on a page of another area the light still stands on it, now dim: Enter does nothing, as a click.
     s.open(5);
+    s.open(0);
+    while (s.part() != Part::mine) {
+        s.handle(key(ui::Key::tab));
+    }
+    s.handle(key(ui::Key::backspace));
+    REQUIRE(s.page() == 5);
+    REQUIRE(s.part() == Part::mine);
+    REQUIRE_FALSE(s.mine_rect());
+    const bool only = s.only_mine();
+    s.handle(key(ui::Key::enter));
+    CHECK(s.only_mine() == only);
+    // An area without technologies: Tab passes over it, and it stands where it stood.
     CHECK_FALSE(s.mine_rect());
     CHECK(s.layout().known == button);
     for (int n = 0; n < 6; ++n) {

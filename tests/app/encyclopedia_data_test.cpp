@@ -760,8 +760,10 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                 CHECK_FALSE(page.key.empty());
                 CHECK_FALSE(page.text.empty());
                 const std::string other = session.assets->language() == 1 ? " BC" : " MC";
-                const bool own = page.area == ui::BookArea::rules;     // the other texts are the game's
-                CHECK(page.text.find("<rule:") == std::string::npos);  // every mark has become a link (#2816, #2817)
+                const bool own = page.area == ui::BookArea::rules;  // the other texts are the game's
+                // Every mark has become a link (#2816, #2817); without the sign before it, which has another code with
+                // some data.
+                CHECK(page.text.find("rule:") == std::string::npos);
                 for (std::size_t at = 0; own && (at = page.text.find("<r", at)) != std::string::npos; ++at) {
                     // The sign alone is a letter in the French and the Spanish data.
                     CHECK_FALSE((at + 2 < page.text.size() && page.text[at + 2] >= '0' && page.text[at + 2] <= '9'));
@@ -934,6 +936,7 @@ TEST_CASE("encyclopedia: the links are the names of pages in the texts, with any
         }
         ui::Surface surface;
         std::size_t in_texts = 0;
+        std::size_t between_rules = 0;
         std::set<ui::BookArea> from;
         for (std::size_t i = 0; i < pages.size(); ++i) {
             const ui::BookPage& page = pages[i];
@@ -956,6 +959,11 @@ TEST_CASE("encyclopedia: the links are the names of pages in the texts, with any
                 from.insert(page.area);
             }
             in_texts += page.links.size();
+            CHECK(page.text.find("rule:") == std::string::npos);  // in whatever code its sign is
+            if (page.area == ui::BookArea::rules) {
+                between_rules += static_cast<std::size_t>(std::ranges::count_if(
+                    page.links, [&](const ui::BookLink& l) { return pages.at(l.page).area == ui::BookArea::rules; }));
+            }
             screen->open(i);
             screen->draw(surface);
             const auto words = screen->link_words();
@@ -970,6 +978,7 @@ TEST_CASE("encyclopedia: the links are the names of pages in the texts, with any
             }
         }
         CHECK(in_texts > 900);
+        CHECK(between_rules > 30);
         // The pages about planets hold no help for the columns of a list, only the sentence of ours; the one about
         // gravity says how its numbers count before that (#2813).
         for (const ui::BookPage& page : pages) {

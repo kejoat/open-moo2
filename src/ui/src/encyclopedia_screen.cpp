@@ -783,7 +783,7 @@ void EncyclopediaScreen::next_part(bool back) {
         part_ = static_cast<BookPart>((static_cast<int>(part_) + (back ? kParts - 1 : 1)) % kParts);
     } while ((part_ == BookPart::links && link_count() == 0) || (part_ == BookPart::motion && !has_motion_switch()) ||
              (part_ == BookPart::mine && !mine_rect()));
-    if (part_ == BookPart::motion) {
+    if (part_ == BookPart::motion && !beside()) {
         page_scroll_.scroll_to(0);  // on the page the picture stands at its top
     }
     part_at_ = part_ == BookPart::chapters ? static_cast<std::size_t>(area_) : 0;
@@ -854,7 +854,9 @@ Transition EncyclopediaScreen::press_part() {
             choose_area(static_cast<BookArea>(part_at_));
             break;
         case BookPart::mine:
-            switch_mine();
+            if (mine_rect()) {  // dim since another page is open: it does nothing, as under the pointer
+                switch_mine();
+            }
             part_ = BookPart::mine;
             break;
         case BookPart::buttons:

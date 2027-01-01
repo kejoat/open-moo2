@@ -265,6 +265,33 @@ TEST_CASE("rule pages: both languages, links that lead somewhere, nothing left o
     }
 }
 
+// With French, Spanish and Italian data three signs of the marks have other codes; the links are the same with them.
+TEST_CASE("rule pages: the marks of the links stay with data that lack their signs (#2817)", "[app][book]") {
+    const app::PlayRules rules = rules_of(0);
+    const auto marks = [&rules](Language language) {
+        std::vector<std::string> out;
+        Reader reader(rules, language);
+        for (const auto& [id, page] : reader.pages()) {
+            for (std::size_t at = page.text.find('<'); at != std::string::npos; at = page.text.find('<', at + 1)) {
+                const std::string mark = page.text.substr(at, page.text.find('>', at) + 1 - at);
+                out.push_back(id + " " + mark.substr(0, mark.find_first_of("|>") + 1));
+            }
+        }
+        return out;
+    };
+    for (const Language language : {Language::english, Language::german}) {
+        const std::vector<std::string> plain = marks(language);
+        CHECK(plain.size() > 40);
+        struct Back {
+            bool on = render::utf8_to_font_text("#") != "#";
+            ~Back() { render::use_own_signs(on); }
+        } back;
+        render::use_own_signs(true);
+        REQUIRE(render::utf8_to_font_text("<") != "<");
+        CHECK(marks(language) == plain);
+    }
+}
+
 // Whoever hides what is unknown learns of no technology from these pages (#2418), and they still say something.
 TEST_CASE("rule pages: a hidden technology is not named (#2817)", "[app][book]") {
     const app::PlayRules rules = rules_of(0);
