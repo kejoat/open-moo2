@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "openmoo2/campaign/bag.hpp"
+#include "openmoo2/campaign/card.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/run.hpp"
 #include "openmoo2/campaign/run_file.hpp"
@@ -212,6 +213,13 @@ void tell(const campaign::Package& package, const campaign::Campaign& c, campaig
             case campaign::StationKind::ending:
                 (void)campaign::pages_now(c, run, station->ending.epilogue);
                 (void)campaign::score_of(run, station->ending);
+                (void)campaign::rank_of(c, run, station->ending);
+                (void)campaign::turns_with_failed(run);
+                (void)campaign::leaders_all_the_way(run);
+                (void)campaign::lines_now(c, station->ending.card_lines, run.variables, run.level, "won");
+                if (campaign::way_through(c, run, {}).stops.size() != run.results.size() + 1) {
+                    __builtin_trap();  // every map he has played, and the ending
+                }
                 return;
             case campaign::StationKind::sequence:
                 (void)campaign::pages_now(c, run, station->sequence.steps);
@@ -259,6 +267,7 @@ void tell(const campaign::Package& package, const campaign::Campaign& c, campaig
                 }
                 const bool may_repeat = state.result == "lost";
                 const std::string here = run.station;
+                (void)campaign::lines_now(c, station->map.result_lines, state.variables, run.level, state.result);
                 run = campaign::after_map(
                     c, run, *station, state,
                     {.station = station->id, .result = state.result, .turns = 5, .level = run.level},
@@ -375,6 +384,23 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (once_more.hired != more.hired || once_more.opening != more.opening) {
         __builtin_trap();
     }
+    // What the card tells of a map, in a save and in the file of a run: the same again (#2929).
+    campaign::Run carded{
+        .station = "harbour",
+        .attempts = 2,
+        .results = {{.station = "harbour", .result = "won", .turns = 9, .points = 10}, {.station = "b", .turns = 4}}};
+    campaign::Run* const one = &carded;
+    campaign::read_card(lines, std::span{&one, 1});
+    campaign::Run carded_again = carded;
+    carded_again.numbers.clear();
+    carded_again.tried.reset();
+    campaign::Run* const two = &carded_again;
+    campaign::read_card(campaign::card_lines(carded, campaign::Playing{.turn = 3, .seconds = 4}), std::span{&two, 1});
+    if (!(carded_again == carded) || campaign::seconds_played(lines, carded, 3) < campaign::kNotKnown) {
+        __builtin_trap();
+    }
+    (void)campaign::turns_with_failed(carded);
+    (void)campaign::leaders_all_the_way(carded);
     // And for the ships that came along.
     const std::vector<int> came = campaign::parse_came(lines, here);
     std::vector<std::uint32_t> ships;
