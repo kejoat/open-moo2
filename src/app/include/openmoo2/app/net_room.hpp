@@ -51,6 +51,7 @@ struct NetRoom {
     bool begun = false;  // the game runs already, and the room lies over its console (HostedGame::waiting_room)
     std::vector<Refusal> refused{};  // newest first
     bool unkept = false;             // the seats cannot be written for the next start (HostedGame::waiting_room)
+    bool may_return = false;         // and a seat that was ended since stands there still: its secret counts again then
     friend bool operator==(const NetRoom&, const NetRoom&) = default;
 };
 

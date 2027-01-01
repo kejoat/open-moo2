@@ -138,6 +138,17 @@ private:
     bool unkept_ = false;                              // the last try has failed ...
     net::Millis keep_again_ = 0;                       // ... and the next one waits until then
     crash::StacksOnly no_secret_in_a_report_{};
+    // Whose seats are at other computers in a game that was just loaded or begun, with their secrets; zeros = free. The
+    // lines and the seats change with the next frame(): until then the load can still fail, and nothing has happened.
+    struct NewSeats {
+        std::shared_ptr<const void> game{};  // Session::own_files
+        bool same = false;                   // another state of the game that was open: everybody keeps the seat
+        SeatStore::Seats seats{};
+    };
+    std::optional<NewSeats> new_seats_{};
+    std::string seats_of_{};  // the number of the game that the seats of host_ belong to
+    bool may_return_ = false;
+    void settle_seats();
     // `now`: also when the last try has just failed.
     void keep_seats(bool now = false);
     [[nodiscard]] SeatStore::Seats stored_seats() const;

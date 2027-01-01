@@ -43,8 +43,9 @@ enum class Ended : std::uint8_t {
     no_seat,         // no place is free, or the secret is not right
     replaced,        // the same person has come back over another connection
     full,            // too many connections wait at the door
+    other_game,      // another game is open there now, in which he has no seat
 };
-inline constexpr Ended kLastEnded = Ended::full;
+inline constexpr Ended kLastEnded = Ended::other_game;
 [[nodiscard]] std::string_view to_string(Ended why) noexcept;  // for the log and tests
 
 struct Message {

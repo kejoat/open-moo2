@@ -78,7 +78,8 @@ std::vector<std::string> saved_seat_lines(const Session& session) {
             lines.push_back(std::format("{} elsewhere", empire));
         }
     }
-    if (!lines.empty() && is_game_id(session.net_game_id)) {
+    // Also while nobody plays elsewhere: it says which game this is another state of.
+    if (is_game_id(session.net_game_id)) {
         lines.insert(lines.begin(), "game " + session.net_game_id);
     }
     const std::uint32_t today = save::full_stardate(*session.save);

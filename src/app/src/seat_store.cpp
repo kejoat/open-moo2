@@ -11,8 +11,10 @@
 #include <charconv>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <set>
+#include <system_error>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -134,6 +136,11 @@ Content content_of(const std::filesystem::path& file) {
     if (!read && read.error().why == ReadError::Why::missing) {
         return out;
     }
+    if (read && !only_ours(file)) {
+        // The next time that seats are kept it is made anew, for this account alone.
+        OPENMOO2_LOG_WARN("app", "'{}' is open to others: its seats do not count", log::path_str(file));
+        return out;
+    }
     const std::string text = read ? *read : std::string{};
     std::size_t damaged = 0;
     bool head = false;
@@ -177,7 +184,9 @@ bool write(const std::filesystem::path& file, bool host, const std::string& key,
     }
     const auto same = [&](const Entry& e) { return e.host == host && e.key == key; };
     if (now.empty() && std::ranges::none_of(there.entries, same)) {
-        return true;  // no file is made to say that there is nothing
+        // No file is made to say that there is nothing. Where the folder is gone it may come back with the seats.
+        std::error_code ec;
+        return std::filesystem::is_directory(file.parent_path(), ec);
     }
     std::erase_if(there.entries, same);
     there.entries.insert(there.entries.end(), now.begin(), now.end());

@@ -144,6 +144,27 @@ TEST_CASE("seat store: a damaged entry does not count, and never gives another s
     CHECK(store.seats_of(kGame) == app::SeatStore::Seats{{3, secret(6)}});
 }
 
+TEST_CASE("seat store: only a file of this account alone counts, and the next one is such a file (#2766)",
+          "[app][net]") {
+    app::SeatStore store(fresh("openmoo2-seat-store-rights"));
+    REQUIRE(store.keep_seats(kGame, {{1, secret(1)}}));
+    REQUIRE(store.keep_seat_at("somewhere", secret(2)));
+    REQUIRE(only_ours(store.file()));
+    const std::string same = text_of(store.file());
+    REQUIRE(fs::remove(store.file()));
+    write(store.file(), same);  // with the rights of its folder
+#ifndef _WIN32
+    fs::permissions(store.file(), fs::perms::group_read | fs::perms::others_read, fs::perm_options::add);
+#endif
+    REQUIRE_FALSE(only_ours(store.file()));
+    CHECK(store.seats_of(kGame).empty());
+    CHECK_FALSE(store.seat_at("somewhere"));
+    REQUIRE(store.keep_seats(kOther, {{1, secret(3)}}));
+    CHECK(only_ours(store.file()));
+    CHECK(store.seats_of(kOther) == app::SeatStore::Seats{{1, secret(3)}});
+    CHECK(store.seats_of(kGame).empty());
+}
+
 TEST_CASE("seat store: nothing is written over a file this program cannot read (#2766)", "[app][net]") {
     app::SeatStore store(fresh("openmoo2-seat-store-newer"));
     REQUIRE(store.keep_seats(kGame, {{1, secret(1)}}));

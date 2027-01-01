@@ -19,8 +19,8 @@ namespace openmoo2::app {
 // The words of the console's buttons at the computer that decides: save, room, play for somebody, do not wait.
 [[nodiscard]] std::array<std::string, ui::kConsoleButtons> console_words(Language language);
 
-// Why somebody was sent away, one or two sentences (UTF-8); "" = the line of somebody unknown ended by itself, which
-// tells the host nothing.
+// Why somebody was sent away, one or two sentences (UTF-8) that name what the host has; "" = the line of somebody
+// unknown ended by itself, which tells the host nothing.
 [[nodiscard]] std::string refusal_text(const NetRoom::Refusal& refusal, Language language);
 
 }  // namespace openmoo2::app

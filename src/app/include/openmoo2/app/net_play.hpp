@@ -42,7 +42,7 @@ using NetWait = std::function<net::Millis()>;
 struct NetPatience {
     net::Millis answer = 10'000;     // a request
     net::Millis hello = 3'000;       // from the connection to the first word
-    net::Millis join = 15'000;       // from the connection to the seat
+    net::Millis join = 15'000;       // from the connection to the seat, and to the sign that it has arrived
     net::Millis question = 120'000;  // a question of the turn: then it counts as "nothing"
     net::Millis window = 15'000;     // more for each window he may still have to read before it ...
     net::Millis windows = 120'000;   // ... and at most so much for all of them
@@ -76,7 +76,12 @@ public:
     // `kept`: the secret of whoever had it before this program was started (SeatStore): he is gone and may come back;
     // zeros = the seat is free.
     void give_away(sim::PlayerId empire, const SeatSecret& kept = {});
-    void take_back(sim::PlayerId empire);
+    // `why`: what the guest there hears.
+    void take_back(sim::PlayerId empire, net::Ended why = net::Ended::no_seat);
+    // In a game whose load is not over yet, or that could not be loaded: whoever sits elsewhere by this host's seats,
+    // or will in the new game, sits there for the table, too. No seat and no line changes.
+    void sits_elsewhere(sim::PlayerId empire) { give_to_line(empire); }
+    void chairs_again();
     // NEW CODE: whoever had the seat has it no more, and it is free for somebody new. False: he is here, or somebody
     // plays for him, or it is no seat of a guest.
     bool offer_anew(sim::PlayerId empire);
@@ -98,8 +103,9 @@ public:
     // Reads and answers what is there, and tells everybody where the game stands when that has changed. To be called
     // often. Nothing of the game is touched while a turn runs.
     void pump(net::Millis now);
-    // Where the game stands now, for whoever asks told() before the next pump().
-    void look_anew();
+    // Where the game stands now, for whoever asks told() before the next pump(). `only_here`: nobody else hears of it
+    // yet.
+    void look_anew(bool only_here = false);
 
     // A turn with windows. Requests wait until it is over.
     void turn_comes() override;
@@ -169,7 +175,8 @@ private:
     void answer_held(Line& line, net::Millis now);
     // The windows and the question that wait for the guest of this line, one after the other.
     void send_waiting(Line& line, net::Millis now);
-    void tell_stand(net::Millis now);
+    void tell_stand(net::Millis now, bool only_here = false);
+    [[nodiscard]] bool has_seat(const Line& line) const;
     void tell(Line& line, net::Millis now);
     [[nodiscard]] bool is_behind(sim::PlayerId empire) const;
     [[nodiscard]] TurnWord word_for(sim::PlayerId empire) const;

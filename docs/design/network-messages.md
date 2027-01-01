@@ -142,7 +142,7 @@ again in this turn, unless he comes back over a new line. The council has 15 min
 **Limits of a guest:** 50 requests in a second, the others wait. Sitting down counts as ten and lines of his own as 25. At most eight lines can wait for a seat. The oldest without a proper hello goes first. If all have said hello the newcomer is refused. Both refusals count towards the last sixteen. The limits of step 2 still apply, 2000 orders and 10,000 requests per turn.
 **Limits of a host:** 128 questions and windows at once, then two in a second. An honest host stays below that by itself: 100, then one each 0.6 s.
 
-**Why a line can end** (`net::Ended`): goodbye, cut, silent, broken packet, broken message, too large, at the wrong time, too much, another version, other rules, mods or campaign, no seat, came back over another line, too many lines. After "another version", "other rules", "no seat" and "came back" his program does not
+**Why a line can end** (`net::Ended`): goodbye, cut, silent, broken packet, broken message, too large, at the wrong time, too much, another version, other rules, mods or campaign, no seat, came back over another line, too many lines, another game was loaded. After "another version", "other rules", "no seat", "another game" and "came back" his program does not
 try again.
 
 ## 7. Not there yet
