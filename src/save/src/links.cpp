@@ -424,7 +424,8 @@ std::size_t mend_leaders(SaveFile& save, std::size_t stars, bool as_original) {
 // The counters of the invaders' ships have nine size classes, and only the first five have a design. The game never
 // counts a ship in the others; sending one would end the program (#2045), so such a number becomes 0. The others grow
 // to what the rule tables allow, which hold at most 255; a number far beyond that would fill a battle at their home
-// with tens of thousands of ships, so it is cut.
+// with tens of thousands of ships, so it is cut. Fewer than none become none: with less than none sent out, every wave
+// would have ships that nobody has built.
 std::size_t mend_invaders(SaveFile& save) {
     constexpr int kMostShips = 999;  // of one size: no game comes near it
     std::size_t out = 0;
@@ -436,10 +437,10 @@ std::size_t mend_invaders(SaveFile& save) {
                 continue;
             }
             const int number = s16_at(save.tail, at);
-            if (number > most || (most == 0 && number != 0)) {
+            if (const int mended = std::clamp(number, 0, most); mended != number) {
                 OPENMOO2_LOG_WARN("save", "invaders: {} ships of size class {}, the most is {}: now {}", number, size,
-                                  most, most);
-                put16_at(save.tail, at, static_cast<std::uint16_t>(most));
+                                  most, mended);
+                put16_at(save.tail, at, static_cast<std::uint16_t>(mended));
                 ++out;
             }
         }
