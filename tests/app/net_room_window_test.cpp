@@ -477,13 +477,18 @@ TEST_CASE("network room window: the metal box with the player's data (#2766, nee
             CHECK(ui::net_room_lines(*(*art)->base.fonts, app::net_room_view(told, kPlace, kNow, language).battles)
                       .size() == 1);
             CHECK(ui::net_room_lines(*(*art)->base.fonts, view.battles).size() == 1);
-            for (const auto& seat : view.seats) {  // in the large letters; it is never shortened
-                CHECK((seat.buttons.size() < 3 || render::text_width(*(*art)->base.fonts, {.font = 4}, seat.state) <=
-                                                      ui::NetRoomScreen::kCodeRoom));
-            }
-            return std::make_unique<ui::NetRoomScreen>(
+            const auto fonts = (*art)->base.fonts;
+            auto screen = std::make_unique<ui::NetRoomScreen>(
                 std::move(*art), [view] { return view; },
                 [](Action, std::optional<std::uint16_t>) { return ui::Transition::stay(); });
+            for (const auto& seat : view.seats) {  // a code in the large letters ends before the first button
+                if (const auto first = screen->place_of(Action::remove, seat.empire);
+                    first && seat.buttons.size() > 2) {
+                    CHECK(ui::NetRoomScreen::kCodeLeft + render::text_width(*fonts, {.font = 4}, seat.state) <=
+                          first->x);
+                }
+            }
+            return screen;
         };
         // The window, the picture it gets, and how large a dot of it is.
         struct Window {
