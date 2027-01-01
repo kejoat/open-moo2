@@ -204,7 +204,10 @@ void put_campaign(Places& out, Stack box, const Rows& rows, std::size_t starts) 
     out.guide = box.up(kButtonHeight, kSocket);
     out.guide = {out.guide.x + kSocket, out.guide.y, std::min(out.guide.w - 2 * kSocket, 200), kButtonHeight};
     out.play_on = box.up(kLampRows, kSocket);  // the metal of the button below stays off its words
-    out.ranks = box.up(kLampRows, 4);
+    // Beside it, so the stories keep their room in the lowest window.
+    const std::int32_t ranks = out.play_on.w * 36 / 100;
+    out.ranks = {out.play_on.x + out.play_on.w - ranks, out.play_on.y, ranks, out.play_on.h};
+    out.play_on.w -= ranks + 8;
     // The stories move closer together where the beginnings need the room (#2579), and so do these. When even that is
     // not enough, fewer beginnings are shown: all of them can be chosen on the chart.
     const bool beside = box.w >= 400;
@@ -559,7 +562,7 @@ void ChartScreen::campaign_spots(std::vector<Spot>& out, const Places& at) const
     out.push_back({.id = kRanks,
                    .kind = Spot::Kind::lamp,
                    .rect = at.ranks,
-                   .label = say({"Ranks of my own on the card", "Eigene Ränge auf der Urkunde"}),
+                   .label = say({"Own ranks", "Eigene Ränge"}),
                    .on = chart().ranks});
     out.push_back(
         {.id = kPlayOn, .kind = Spot::Kind::lamp, .rect = at.play_on, .label = say(kMayStay), .on = chart().play_on});
