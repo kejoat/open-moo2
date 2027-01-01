@@ -2541,3 +2541,107 @@ TEST_CASE("campaign goals: no strip without a campaign, in Classic, switched off
     g.session.in_game = false;
     CHECK_FALSE(app::goals_beside_map(g.session));
 }
+
+TEST_CASE("campaign goals: the game's own victories are what there is to do where the author asks for nothing (#2927)",
+          "[app][campaign][goals]") {
+    Game g = running_game("campaign-goals-usual", save::SidecarMode::modern);
+    const std::string usual = test::with(patient(), "\"places\":", "\"usual_victory\": \"wins_map\", \"places\":");
+    const auto beside = [&] { return words_of(app::goals_beside(g.session, *g.session.campaign)); };
+    const auto recap = [&] { return app::recap_box(g.session, *g.session.campaign).text; };
+    // Beside a goal of the author's that wins the map they are one key away.
+    put_campaign(g.session, usual);
+    CHECK_FALSE(contains(beside(), "council"));
+    CHECK_FALSE(contains(recap(), "council"));
+    // Without one they come first, and nobody counts them as goals.
+    put_campaign(g.session, test::with(usual, "\"need\": \"required\"", "\"need\": \"optional\""));
+    INFO(beside());
+    INFO(recap());
+    CHECK(contains(beside(), "The map is won when:\nAll other empires are destroyed\n"));
+    CHECK(beside().find("The map is won when:") < beside().find("If you can:"));
+    CHECK(contains(recap(), "Turn 1. 2 goals are open.\n\nThe map is won when: All other empires are destroyed; The "));
+    auto game = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    for (sim::GoalProgress& goal : game->state.goals) {
+        goal.state = sim::GoalState::reached;
+    }
+    g.session.campaign = game;
+    CHECK_FALSE(contains(beside(), "No goal is open."));
+    CHECK_FALSE(contains(beside(), "If you can:"));
+    CHECK(contains(beside(), "The galactic council elects you"));
+    CHECK(contains(recap(), "Turn 1.\n\nThe map is won when: "));
+}
+
+TEST_CASE("campaign goals: a text with line breaks keeps its words apart (#2927)", "[app][campaign][goals]") {
+    Game g = running_game("campaign-goals-breaks", save::SidecarMode::modern);
+    std::string json = test::with(patient(), "\"start\": 5 }", "\"start\": 5, \"show\": \"bad.title\" }");
+    json = test::with(json, "{ \"id\": \"hold\",", "{ \"id\": \"hold\", \"text\": \"hello\",");
+    put_campaign(g.session, json, campaign::FilesFrom::author,
+                 R"({ "title": "Small", "first.title": "First", "good.title": "Good",)"
+                 R"( "bad.title": "Lamps\nlit", "hello": "Hold the gate\nuntil turn 40" })");
+    for (const auto& page :
+         {app::goals_beside(g.session, *g.session.campaign), app::goals_page(g.session, *g.session.campaign)}) {
+        const std::string text = words_of(page);
+        INFO(text);
+        CHECK(contains(text, "Hold the gate until turn 40"));
+        CHECK(contains(text, "Lamps lit 5"));
+    }
+}
+
+namespace {
+
+// A screen with a name of the game's.
+class Stands final : public ui::Screen {
+public:
+    explicit Stands(std::string name) : name_(std::move(name)) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    void draw(ui::Surface& /*surface*/) override {}
+
+private:
+    std::string name_;
+};
+
+}  // namespace
+
+TEST_CASE("campaign goals: while a turn asks something the strip stays with the words from before (#2927)",
+          "[app][campaign][goals]") {
+    Game g = running_game("campaign-goals-turn", save::SidecarMode::modern);
+    g.session.in_game = true;
+    g.session.comforts = ComfortFeatures{};
+    g.session.assets.reset();  // the pictures of the strip are not needed here
+    put_campaign(g.session, test::with(patient(), "\"start\": 5 }", "\"start\": 5, \"show\": \"bad.title\" }"));
+    ui::ScreenStack stack;
+    app::PanelsBeside beside(g.session, stack);
+    beside.panels().set_art(std::make_shared<const ui::MetalArt>());
+    const auto letters = [&] {
+        beside.look({1280, 540}, 1);
+        beside.fill();
+        ui::Surface surface;
+        beside.panels().draw_over_picture(surface);
+        render::Rgba32Image stage{{1280, 540}, std::vector<std::uint8_t>(std::size_t{1280} * 540 * 4)};
+        beside.panels().draw_strip(stage, 10);
+        std::string out;
+        for (const ui::ModPanelBlock& block : beside.panels().blocks()) {
+            for (const ui::ModPanelBlock::Line& line : block.lines) {
+                for (const ui::ModPageRow::Piece& piece : line.row.pieces) {
+                    out += piece.text + " ";
+                }
+            }
+        }
+        return out;
+    };
+    stack.push(std::make_unique<Stands>("galaxy-map"));
+    const std::string before = letters();
+    INFO(before);
+    REQUIRE(contains(before, "Bad 5"));
+    const std::size_t shape = beside.shape();
+    stack.reset(std::make_unique<Stands>("turn-battles"));
+    auto game = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    game->state.variables[1] = 9;  // as if the turn had stored something already
+    g.session.campaign = game;
+    CHECK(letters() == before);
+    CHECK(beside.shape() == shape);
+    CHECK(beside.panels().strip() == ui::kModPanelWidth);
+    stack.reset(std::make_unique<Stands>("galaxy-map"));
+    CHECK(contains(letters(), "Bad 9"));
+    CHECK(beside.shape() == shape);
+}

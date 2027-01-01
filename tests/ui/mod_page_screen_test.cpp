@@ -420,6 +420,21 @@ TEST_CASE("page of the goals: the name of a counter has room before its bar", "[
     check_apart(endless, 190);
 }
 
+TEST_CASE("page of the goals: a counter that is only a number takes nothing from the bars", "[ui][campaign][goals]") {
+    const Part bar{.kind = Part::Kind::bar, .text = "debt", .value = 200, .most = 200, .named = true};
+    Part plain{.kind = Part::Kind::bar, .text = "luck", .value = -10, .most = 10, .plain = true, .named = true};
+    const auto alone = rows_of({bar}, 190), both = rows_of({bar, plain}, 190);
+    CHECK(both[0].zero == 0);  // below 0 without a bar: no zero line for the other one
+    CHECK(both[0].full == both[0].bar_width);
+    CHECK(both[0].bar_width >= 40);
+    CHECK(both[1].bar_width == 0);
+    CHECK(alone[0].zero == 0);
+    // Numbers alone: nothing is kept for a bar, so a longer name fits.
+    plain.text = "a rather long name of it";  // 144 of 190
+    CHECK(rows_of({plain}, 190)[0].pieces.at(0).text == plain.text);
+    CHECK(rows_of({plain, bar}, 190)[0].pieces.at(0).text.ends_with("..."));
+}
+
 TEST_CASE("page of the goals: O closes it, and what follows comes whichever way it closes", "[ui][campaign][goals]") {
     int followed = 0;
     const auto made = [&followed](bool then) {

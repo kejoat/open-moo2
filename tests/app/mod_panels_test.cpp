@@ -323,6 +323,34 @@ TEST_CASE("mod panels: nothing of them in Classic, in a campaign, in a turn, wit
 }
 
 // The panel gets the facts of the page and nothing else, and looking at it changes nothing.
+// The questions of a turn stand over a map of its own: beside it the strip stays, or the map would jump aside and back
+// (#2927). As under every other box no word of a mod is seen.
+TEST_CASE("mod panels: the strip stays while a turn asks something", "[app][mods][script][window][panel]") {
+    Game g("openmoo2-panel-turn");
+    g.add(with_panel(std::string{kMoney}, "test.one"), "test.one");
+    (void)g.begin();
+    switch_on(g, 0, 0);
+    OnScreen on(g);
+    on.picture();
+    REQUIRE(on.beside.panels().strip() == ui::kModPanelWidth);
+    const std::size_t shape = on.beside.shape();
+    const std::uint32_t runs = on.beside.runs();
+    on.stack.reset(std::make_unique<Named>("turn-battles"));
+    on.stack.push(std::make_unique<Named>("colony-popup", true));
+    on.picture();
+    CHECK(on.beside.panels().strip() == ui::kModPanelWidth);
+    CHECK(on.beside.shape() == shape);  // the same size for the screen
+    CHECK_FALSE(on.beside.panels().wants_pages());
+    CHECK(on.beside.runs() == runs);
+    on.stack.reset(std::make_unique<Named>("galaxy-map"));
+    on.picture();
+    CHECK(on.beside.shape() == shape);
+    // A screen that fills the window in a turn has none.
+    on.stack.reset(std::make_unique<Named>("tactical"));
+    on.picture();
+    CHECK(on.beside.panels().strip() == 0);
+}
+
 TEST_CASE("mod panels: the same game with and without them", "[app][mods][script][window][panel]") {
     const auto play = [](const std::string& name, bool looks) {
         Game g(name);

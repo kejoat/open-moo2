@@ -285,7 +285,9 @@ void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int
     constexpr std::int32_t kLeastBar = 40;
     const std::int32_t usual = width * kMostWords / 100;
     const bool named = std::ranges::any_of(bars, &ModPagePart::named);
-    words = std::min(words, named ? std::max(usual, width - 2 * kBarGap - numbers - kLeastBar) : usual);
+    const bool any_bar = !std::ranges::all_of(bars, &ModPagePart::plain);
+    const std::int32_t rest = width - kBarGap - numbers - (any_bar ? kBarGap + kLeastBar : 0);
+    words = std::min(words, named ? std::max(usual, rest) : usual);
     const std::int32_t right = words + kBarGap + numbers;
     const std::int32_t bar_x = right + kBarGap;
     const std::int32_t bar_width = std::clamp(width - bar_x, 0, kMostBar);
@@ -296,7 +298,7 @@ void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int
     };
     std::int64_t below = 0;
     for (const ModPagePart& bar : bars) {
-        if (bar.value && *bar.value < 0) {
+        if (bar.value && !bar.plain && *bar.value < 0) {
             below =
                 std::max(below, std::max<std::int64_t>(part_of(bar) * kWhole / std::max<std::int64_t>(bar.most, 1), 1));
         }

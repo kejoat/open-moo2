@@ -20,6 +20,8 @@
 namespace openmoo2::app {
 namespace {
 
+constexpr std::string_view kTurnMap = "turn-battles";  // the map behind the questions of a turn (turn_run.cpp)
+
 static_assert(mods::kPanelScreens.size() == ui::kModPanelScreens.size(), "one name in mod.json for each screen");
 static_assert(mods::kMostScripts * scripting::kPanelLimits.instructions <= scripting::kModLimits.instructions_per_turn,
               "all panels beside a screen together do no more work than one script of a mod in a turn");
@@ -94,17 +96,23 @@ bool goals_beside_map(const Session& session) {
            !played_by_seats(session) && !guide_speaks(*session.campaign);
 }
 
+// The map of a turn that asks something is the same one to the player: what stands beside it stays, or the map would
+// jump aside and back (#2927).
+std::string_view PanelsBeside::base_name() const {
+    const ui::Screen* const base = stack_.base();
+    const std::string_view name = base != nullptr ? base->name() : std::string_view{};
+    return name == kTurnMap ? ui::kModPanelScreens.front().screen : name;
+}
+
 std::size_t PanelsBeside::beside() const {
     if (session_.campaign) {
-        const ui::Screen* const map = goals_beside_map(session_) ? stack_.base() : nullptr;
-        return map != nullptr && map->name() == ui::kModPanelScreens.front().screen ? 1 : 0;
+        return goals_beside_map(session_) && base_name() == ui::kModPanelScreens.front().screen ? 1 : 0;
     }
     // The two first questions are all that a game without mods or without a panel is asked.
     if (!session_.mod_scripts || session_.options.mod_panels.empty()) {
         return 0;
     }
-    const ui::Screen* const base = stack_.base();
-    const auto screen = base != nullptr ? ui::mod_panel_screen(base->name()) : std::nullopt;
+    const auto screen = ui::mod_panel_screen(base_name());
     // While a turn runs the strip stays, and only its words go: the map beside it does not move.
     const bool has = screen && session_.in_game && session_.program_is_remake() && !played_by_seats(session_) &&
                      std::ranges::any_of(*session_.mod_scripts, [&](const mods::GameScript& s) {
@@ -141,7 +149,7 @@ void PanelsBeside::look(render::Size stage, std::int32_t factor) {
     panels_.set_goals(goals ? campaign_words(session_, "Goals", "Ziele") : std::string{});
     const bool free = screen != 0 && stack_.top() == base && !session_.run.active &&
                       (goals ? !session_.turn : mod_windows_open(session_));
-    panels_.look(base == nullptr ? std::string_view{} : base->name(), screen != 0, free, stage, factor);
+    panels_.look(base_name(), screen != 0, free, stage, factor);
     if (screen == 0) {
         filled_for_.reset();
         game_.reset();
@@ -156,8 +164,9 @@ std::optional<std::uint16_t> PanelsBeside::colony_on_screen() const {
 }
 
 void PanelsBeside::fill() {
-    if (!panels_.wants_pages()) {
-        return;
+    const ui::Screen* const base = stack_.base();
+    if (!panels_.wants_pages() || (base != nullptr && base->name() == kTurnMap && panels_.has_pages())) {
+        return;  // while a turn asks its questions the words are those from before it
     }
     const std::size_t screen = beside() - 1;
     const auto colony = colony_on_screen();
