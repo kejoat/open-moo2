@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <string>
 
+#include "openmoo2/app/net_address.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/espionage.hpp"
 #include "openmoo2/sim/rule_numbers.hpp"
@@ -522,6 +523,47 @@ void leaders(RuleWriter& w) {
             "keinen Sold.");
 }
 
+// What the hint before the first game over a network says (net_hint.cpp), and the way to such a game (#2595).
+void network(RuleWriter& w) {
+    w.page("network", "Playing over a network", "Spielen im Netzwerk",
+           "multiplayer computers internet address code join host firewall LAN",
+           "Mehrspieler Computer Internet Adresse Code beitreten öffnen Firewall LAN")
+        .say(
+            "Up to eight people can play one game, each at their own computer. One computer opens the game with MULTI "
+            "PLAYER, NETWORK, START in the main menu; the others join it with JOIN. They need its address and a code; "
+            "both stand in the room that opens. Each code is for one person.",
+            "Bis zu acht Personen können ein Spiel spielen, jede an ihrem Computer. Ein Computer öffnet das Spiel im "
+            "Hauptmenü mit MEHRSPIELER, NETWORK, START, die anderen treten mit JOIN bei. Sie brauchen seine Adresse "
+            "und einen Code; beides steht im Raum, der sich öffnet. Jeder Code ist für eine Person.")
+        .say(
+            "All need the same version of the game, the same rules and the same mods. Each has their own language and "
+            "settings.",
+            "Alle brauchen dieselbe Version des Spiels, dieselben Regeln und dieselben Mods. Sprache und Einstellungen "
+            "hat jede Person für sich.")
+        .part()
+        .say(
+            "Everything that goes over the line is encrypted. Each of you sees the address of the other in the "
+            "network. The computer that opens the game calculates it and can see everything in it, so play with "
+            "people you trust.",
+            "Alles, was über die Leitung geht, ist verschlüsselt. Ihr seht gegenseitig eure Adressen im Netzwerk. Der "
+            "Computer, der das Spiel öffnet, berechnet es und kann alles darin sehen: Spielt mit Leuten, denen ihr "
+            "vertraut.")
+        .say(
+            "Only your home network can join. CHANGE in the room lets people of other homes in; that is off again in "
+            "the next game, and your router has to pass on UDP port %1.",
+            "Nur dein Heimnetz kann beitreten. ÄNDERN im Raum lässt auch Leute aus anderen Haushalten herein; beim "
+            "nächsten Spiel ist das wieder aus, und dein Router muss den UDP-Port %1 weiterleiten.",
+            {num(kUsualPort)})
+        .say("Windows may ask whether the game may use the network: private networks are enough.",
+             "Windows fragt vielleicht, ob das Spiel das Netzwerk benutzen darf: Private Netzwerke genügen.")
+        .part()
+        .say(
+            "You play one after the other, and your map opens when it is your turn. If the line breaks, your seat "
+            "stays yours: JOIN and one click on the game lead back, without a code.",
+            "Ihr spielt nacheinander, und deine Karte öffnet sich, wenn du dran bist. Bricht die Verbindung ab, bleibt "
+            "dein Platz dir: JOIN und ein Klick auf das Spiel führen ohne Code zurück.");
+}
+
 }  // namespace
 
 void empire_pages(RuleWriter& w) {
@@ -533,6 +575,7 @@ void empire_pages(RuleWriter& w) {
     spies(w);
     council(w);
     votes(w);
+    network(w);
 }
 
 void travel_pages(RuleWriter& w) {

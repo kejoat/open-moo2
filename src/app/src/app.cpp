@@ -6854,6 +6854,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         stored.tip_wait_all_told = comfort.tip_wait_all_told = true;
         store_settings();
     });
+    // The hint before the first network game was read (#2595): it does not come again, nor in the next run.
+    session.network_hint_read = stored.network_hint_read;
+    session.on_network_hint = [&] {
+        stored.network_hint_read = comfort.network_hint_read = true;
+        store_settings();
+    };
     bool script_shift = false;  // Shift is held down in an input script
     bool script_ctrl = false;   // and Ctrl
     OneButton one_button;
@@ -7588,6 +7594,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         !problem.empty()) {
         report_option_error(problem);
         return 1;
+    }
+    if (!run_by_machine(options)) {
+        net_start.offer_network(session, [&window] { window.answer_system(); });
     }
     // One round of it. A number = the program ends with this exit code.
     const auto round = [&]() -> std::optional<int> {

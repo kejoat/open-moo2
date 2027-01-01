@@ -36,6 +36,8 @@
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/private_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/net/address.hpp"
+#include "openmoo2/net/library_line.hpp"
 #include "openmoo2/ui/net_join_screen.hpp"
 #include "openmoo2/ui/text_edit.hpp"
 #include "seat_keys.hpp"
@@ -906,8 +908,9 @@ TEST_CASE("network page: an address is four numbers and a port, and nobody is ca
     CHECK(app::typed_address("192.168.1.20") == app::NetAddress{.host = 0xC0A80114});
     CHECK(app::typed_address(" 192.168.1.20 : 24000 ") == app::NetAddress{.host = 0xC0A80114, .port = 24000});
     CHECK(app::typed_address("127.0.0.1")->text() == "127.0.0.1:47624");
-    CHECK(app::typed_address("127.0.0.1")->is_here());
-    CHECK_FALSE(app::typed_address("128.0.0.1")->is_here());
+    CHECK(app::typed_address("127.0.0.1")->reach() == net::Reach::here);
+    CHECK(app::typed_address("128.0.0.1")->reach() == net::Reach::others);
+    CHECK(app::typed_address("192.168.1.20")->reach() == net::Reach::home);
     for (const char* none : {"", " ", "anna", "1.2.3", "1.2.3.4.5", "256.1.1.1", "1.2.3.4:", "1.2.3.4:0",
                              "1.2.3.4:65536", "1.2.3.4:80x", "1.2.3.4/a", "-1.2.3.4", "+1.2.3.4", "1..2.3", "0.0.0.0",
                              "1.2.3.0004444", "http://1.2.3.4", "[::1]:80", "999999999999.1.1.1"}) {
@@ -923,8 +926,12 @@ TEST_CASE("network page: an address is four numbers and a port, and nobody is ca
     CHECK(p.page().typed().empty());
     p.joins("anna's computer");
     CHECK(p.message().find("This is no address") == 0);
-    p.joins("192.168.1.20");
-    CHECK(p.message().find("Games on other computers") == 0);
+    // This one was started for games on this computer alone.
+    for (const char* other : {"192.168.1.20", "203.0.113.7"}) {
+        p.joins(other);
+        CHECK(p.program.shown() == "net-join");
+        CHECK(p.message().find("This program was started only for games on this computer") == 0);
+    }
     // Without a code, or with something that can be none, nobody is called either, and the code's field waits for it.
     p.joins(kHere, "");
     CHECK(p.message().find("Please type your code, too") == 0);
@@ -941,6 +948,67 @@ TEST_CASE("network page: an address is four numbers and a port, and nobody is ca
     p.click(ui::NetJoinScreen::cancel_rect());
     p.rounds(40);
     CHECK(p.program.shown() == "menu");
+}
+
+TEST_CASE("network page: an address at home is called at once, one outside only after a question, each time (#2595)",
+          "[app][net]") {
+    Opened o("openmoo2-net-page-reach", 0);
+    AtPage p(o, "openmoo2-net-page-reach-seats");
+    const auto press = [&](const std::string& address, const std::string& code) {
+        p.page().type(address);
+        p.page().type_code(code);
+        p.click(ui::NetJoinScreen::join_rect());
+    };
+    const auto answer = [&](bool join) {
+        p.rounds(60);
+        const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(p.program.screens->top());
+        REQUIRE(box != nullptr);
+        if (join) {
+            p.click(*box->option_rect(0));
+        } else {
+            ui::InputEvent escape;
+            escape.type = ui::InputEvent::Type::key_down;
+            escape.key = ui::Key::escape;
+            p.program.screens->handle(escape);
+        }
+        p.waits();
+        REQUIRE(p.program.shown() == "net-join");
+    };
+    p.session->join_reach = net::Reach::home;
+    p.joins("203.0.113.7", "ABCDEFGH");
+    CHECK(p.called.empty());
+    p.session->join_reach = net::Reach::others;
+    p.joins("192.168.1.20", "ABCDEFGH");
+    CHECK(p.called == std::vector<std::string>{"192.168.1.20:47624"});
+    p.called.clear();
+    for (const char* outside : {"203.0.113.7", "100.64.1.2"}) {
+        for (int n = 0; n < 2; ++n) {
+            CAPTURE(outside, n);
+            press(outside, "ABCDEFGH");
+            answer(false);
+            CHECK(p.called.empty());
+            CHECK_FALSE(p.session->net_game);
+            press(outside, "ABCDEFGH");
+            answer(true);
+            CHECK(p.called == std::vector<std::string>{std::string{outside} + ":47624"});
+            p.called.clear();
+        }
+    }
+    // A network for many is no computer.
+    p.joins("224.0.0.1", "ABCDEFGH");
+    CHECK(p.message().find("This is no address") == 0);
+    CHECK(p.called.empty());
+
+    // A seat of before in another home is asked for as well.
+    REQUIRE(app::SeatStore(p.store).keep_seat_at({.place = "203.0.113.7:47624", .secret = test::seat_key(7)}));
+    p.starts();
+    p.session->join_reach = net::Reach::others;
+    p.click(ui::NetJoinScreen::place_rect(0));
+    answer(false);
+    CHECK(p.called.empty());
+    p.click(ui::NetJoinScreen::place_rect(0));
+    answer(true);
+    CHECK(p.called == std::vector<std::string>{"203.0.113.7:47624"});
 }
 
 TEST_CASE("network page: each reason has its sentence, and the page stays for another try (#2877)",
@@ -1303,21 +1371,44 @@ TEST_CASE("network page: the keyboard types the address, Enter joins and Escape 
     CHECK(cancelled == 1);
 }
 
-// What a player starts has no way to a network game: only --network gives one, which options.cpp takes with --headless
-// alone (options_test.cpp). What NETWORK says then: net_join_data_test.cpp.
-TEST_CASE("network start: without the hidden option the program has no way to a network game (#2595)", "[app][net]") {
+// A player has the ways of NETWORK, and until somebody uses one the library of the line does not even run. A program
+// without a window never gets to another computer: with --network it stays on this one (options.cpp takes that option
+// with --headless alone), without it there is no way at all. What NETWORK says then: net_join_data_test.cpp.
+TEST_CASE("network start: who has a way to a network game, and how far it leads (#2595)", "[app][net]") {
     const auto begins = [](const app::Options& options, app::Session& session) {
         app::NetStart start(options);
         ui::ScreenStack none;
-        return start.begin(session, none, [] {});
+        const std::string error = start.begin(session, none, [] {});
+        if (options.network_port == 0) {  // only the program itself hands out the way to the network
+            CHECK_FALSE(session.new_net_game);
+            CHECK_FALSE(session.join_net_game);
+        }
+        start.offer_network(session, [] {});
+        return error;
     };
-    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+    {
         app::Session session;
-        session.program_mode = session.game_mode = mode;
         CHECK(begins({}, session).empty());
+        CHECK(session.new_net_game);
+        CHECK(session.join_net_game);
+        CHECK(session.join_reach == net::Reach::others);
+        CHECK_FALSE(session.net_game);
+        CHECK_FALSE(net::LineLibrary::started());
+    }
+    {
+        app::Options headless;
+        headless.headless = true;
+        app::Session session;
+        CHECK(begins(headless, session).empty());
         CHECK_FALSE(session.new_net_game);
         CHECK_FALSE(session.join_net_game);
-        CHECK_FALSE(session.net_game);
+        CHECK(session.join_reach == net::Reach::here);
+        CHECK_FALSE(net::LineLibrary::started());
+        // Whatever asks for a line in such a program gets none that leads away from it. 10.254.253.252: not its own.
+        net::LibraryConnector door({.port = 41999, .address = 0x0AFEFDFC, .reach = net::Reach::others});
+        const auto place = door.listen();
+        REQUIRE_FALSE(place.has_value());
+        CHECK(place.error().find("may not open a port there") != std::string::npos);
     }
     if (content::environment_variable("OPENMOO2_LINE_TESTS").empty()) {
         return;  // the other half starts the library of the line
@@ -1329,6 +1420,7 @@ TEST_CASE("network start: without the hidden option the program has no way to a 
     CHECK(begins(hidden, session).empty());
     CHECK(session.new_net_game);
     CHECK(session.join_net_game);
+    CHECK(session.join_reach == net::Reach::here);
 }
 
 // The file with the codes for the tests with two real programs: only one of this account alone is believed.
