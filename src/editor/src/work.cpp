@@ -267,7 +267,7 @@ const GalaxyFacts* Work::known_galaxy(const Plan& plan) const {
     return found != made_.end() ? &found->second : nullptr;
 }
 
-void Work::renew() {
+void Work::renew(bool defer_check) {
     chart_ = read_chart(document_);
     rules_ = rules_of(document_);
     ++version_;
@@ -300,7 +300,23 @@ void Work::renew() {
         const JsonValue* title = document_.find(title_path(document_));
         plan_.title = title != nullptr && title->is_string() ? title->string : std::string{};
     }
-    judge();
+    // Keep the chart and fields live, but give the author time to type the next letter (#2684).
+    if (defer_check) {
+        check_in_ = 300;
+        points_.clear();
+        more_behind_ = false;
+        untold_ = 0;
+        advice_ = {.kind = Advice::Kind::look, .text = {"Checking ...", "Prüfe ..."}};
+    } else {
+        judge();
+    }
+}
+
+// A field or a save needs the result now, even when the last letter has only just arrived.
+void Work::finish_check() {
+    if (checking()) {
+        judge();
+    }
 }
 
 bool Work::show_map(std::string_view station) {
@@ -347,6 +363,9 @@ bool Work::guide_shows_all() const noexcept {
 }
 
 bool Work::look_at_next_map() {
+    if (checking()) {
+        return false;
+    }
     for (const Plan& plan : plans_) {
         const std::string mark = mark_of(plan);
         if (known_galaxy(plan) != nullptr || no_galaxy_.contains(mark)) {
@@ -371,6 +390,7 @@ void Work::call_by(RuleNames names) {
 
 // The guide's own checks know a repair, so they go first; what the game itself refuses stops the start in any case.
 void Work::judge() {
+    check_in_ = 0;
     const std::vector<Finding> found = document_.check(&untold_);
     more_behind_ = std::ranges::any_of(found, [](const Finding& f) {
         using campaign::Fault;
@@ -478,7 +498,7 @@ Words Work::type_into(std::string step, Typed how, OwnText own, const std::strin
     if (!goes_on) {
         typed_ = std::move(how);
     }
-    renew();
+    renew(true);
     changed();
     return {};
 }
@@ -498,6 +518,7 @@ bool Work::finish_typing() {
     const std::optional<Typed> typed = std::exchange(typed_, std::nullopt);
     if (!typed) {
         document_.finish_typing();
+        finish_check();
         return false;
     }
     const bool german = plan_.language == "de";
@@ -555,6 +576,8 @@ bool Work::finish_typing() {
     document_.finish_typing();
     if (other || typed->asks) {
         renew();
+    } else {
+        finish_check();
     }
     if (other) {
         changed();
@@ -1056,7 +1079,7 @@ Expected<std::string, Words> Work::type_id(std::string step, IdKind kind, std::s
     typing.now = to;
     typing.changed = typing.now != typing.first;
     renaming_ = std::move(typing);
-    renew();
+    renew(true);
     changed();
     return renaming_->now;
 }
@@ -1481,6 +1504,7 @@ void Work::add_note(const Words& said) {
 }
 
 bool Work::store() {
+    finish_check();
     if (lamp_ == Lamp::untouched || lamp_ == Lamp::saved) {
         return true;
     }
@@ -1521,6 +1545,14 @@ bool Work::rescue() {
 }
 
 void Work::tick(int milliseconds) {
+    // Independent of the saving clock, also while another version waits outside.
+    if (checking()) {
+        if (milliseconds >= check_in_) {
+            judge();
+        } else {
+            check_in_ -= milliseconds;
+        }
+    }
     if (lamp_ == Lamp::outside && storage_) {
         unsaved_ += milliseconds;
         if (unsaved_ >= kBeside && !(typed_ && said_so_far().empty())) {  // not while a field is empty, as below

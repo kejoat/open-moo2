@@ -162,6 +162,6 @@ inline constexpr Bilingual kBoxTitle{"Campaign", "Kampagne"};
 [[nodiscard]] editor::RuleNames data_names(std::shared_ptr<const EditorNames> names);
 
 // The word of the lamp "saved".
-[[nodiscard]] Bilingual lamp_words(editor::Work::Lamp lamp) noexcept;
+[[nodiscard]] Bilingual lamp_words(const editor::Work& work) noexcept;
 
 }  // namespace openmoo2::ui::editor_parts

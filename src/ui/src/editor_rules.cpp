@@ -457,6 +457,9 @@ std::string MapRulesScreen::status() const {
         return say(
             {"The stars of this map cannot be shown here.", "Die Sterne dieser Karte sind hier nicht zu sehen."});
     }
+    if (work().checking()) {
+        return said(work().advice().text);
+    }
     const std::vector<Point> all = points();
     if (all.empty()) {
         return say({"No mistake found.", "Kein Fehler gefunden."});

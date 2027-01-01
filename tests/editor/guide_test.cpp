@@ -286,6 +286,7 @@ TEST_CASE("guide: what cannot come true is said, and the button repairs it", "[e
     REQUIRE(work->change("n", with(*work, Card::settle)).empty());
     const Task settle = work->plan().tasks.back();
     REQUIRE(work->type(Work::Text::place, "n", "", settle.place).empty());
+    work->tick(300);  // the repair appears after the pause, with the cursor still in the field
     repaired(Advice::Kind::stop);
     Task moved = settle;
     moved.star = home_of(work->galaxy(), 1);
@@ -307,6 +308,7 @@ TEST_CASE("guide: what cannot come true is said, and the button repairs it", "[e
     repaired(Advice::Kind::stop);
     // No name for the campaign.
     REQUIRE(work->type(Work::Text::title, "n", "").empty());
+    work->tick(300);
     repaired(Advice::Kind::stop);
 }
 

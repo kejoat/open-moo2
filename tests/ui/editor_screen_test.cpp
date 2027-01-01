@@ -127,6 +127,8 @@ TEST_CASE("editor: the name is typed with any sign, and the marked one goes with
     // Nothing left: the line at the bottom says so and names it again.
     d.fields.ctrl('a');
     d.fields.key(Key::backspace);
+    CHECK(d.desk->work->checking());
+    d.desk->work->tick(300);
     CHECK_FALSE(d.spot(kPlay).enabled);
     d.press(kRepair);
     CHECK(d.plan().title == "My campaign");
