@@ -1107,6 +1107,22 @@ TEST_CASE("campaign card: a column nothing fills is not there (#2929)", "[app][c
     CHECK(heads(all) == "Medal;Turns;Attempts;Goals;Battles won;Ships lost;Destroyed;Points;");
 }
 
+TEST_CASE("campaign card: the button names another way only when there is one (#2929)", "[app][campaign][card]") {
+    const auto package = campaign::open_package(test::small_files());
+    REQUIRE(package);
+    app::Session session;
+    session.language = Language::english;
+    campaign::Run run;
+    run.station = "good";
+    run.results = {{.station = "first", .result = "won", .turns = 1}};
+    const auto button = [&](const std::vector<std::string>& seen, bool again) {
+        return app::card_page(session, **package, run, {}, seen, again).again;
+    };
+    CHECK(button({}, true) == "Another way");  // the ending of a defeat
+    CHECK(button({"bad"}, true) == "Play again");
+    CHECK(button({}, false).empty());  // the run has no file: there is nothing to begin again from
+}
+
 TEST_CASE("campaign card: the card says what was reckoned on paper (#2929)", "[app][campaign][card]") {
     const auto package = campaign::open_package(test::small_files());
     REQUIRE(package);

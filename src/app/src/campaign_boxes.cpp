@@ -526,8 +526,8 @@ std::string can_come_along(const Session& session, const campaign::Package& pack
     if (takes.money && next.bag.money > 0) {
         add(static_cast<std::size_t>(next.bag.money), money_unit, money_unit);
     }
-    if (takes.technologies) {
-        add(next.bag.technologies.size(), say("technology", "Technologie"), say("technologies", "Technologien"));
+    if (takes.technologies && !next.bag.technologies.empty()) {  // no number: a new game gives most of them anyway
+        out += (out.empty() ? "" : ", ") + say("your technologies", "deine Technologien");
     }
     if (takes.leaders) {
         add(next.bag.leaders.size(), say("leader", "Anführer"), say("leaders", "Anführer"));
@@ -1239,6 +1239,9 @@ ui::CampaignCardPage card_page(const Session& session, const campaign::Package& 
     };
     const std::string maps = unseen(way.maps_unseen, say("map", "Karte"), say("maps", "Karten"));
     const std::string ends = unseen(way.endings_unseen, say("ending", "Ende"), say("endings", "Enden"));
+    if (again && maps.empty() && ends.empty()) {
+        out.again = say("Play again", "Noch einmal");  // there is no other way
+    }
     if (!maps.empty() || !ends.empty()) {
         out.unseen = say("Not seen yet: ", "Noch nicht gesehen: ") + maps +
                      (maps.empty() || ends.empty() ? "" : say(" and ", " und ")) + ends;
