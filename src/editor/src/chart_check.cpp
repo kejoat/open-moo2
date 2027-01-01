@@ -455,8 +455,8 @@ bool misses(const campaign::Problem& p, std::string_view member) {
                                       p.text.starts_with(std::format("\"{}\" is missing", member)));
 }
 
-bool told_before(const Told& told, const Chart& chart, const Finding& f, const std::string& station,
-                 std::string_view words_file) {
+bool told_before(const Document& document, const Told& told, const Chart& chart, const Finding& f,
+                 const std::string& station, std::string_view words_file) {
     const campaign::Problem& p = f.problem;
     // Whether a way was told that is of this station and fits.
     const auto way = [&](const auto& fits) {
@@ -496,6 +496,17 @@ bool told_before(const Told& told, const Chart& chart, const Finding& f, const s
             return told.late.contains(place(0));
         case Fault::star_taken:
             return told.stars.contains(place(0)) || told.stars.contains(place(2));
+        case Fault::number_out_of_range: {  // the star of a place that the guide offers another one for (#2922)
+            const Path at = in_map(f.at);
+            const auto* list = at.empty() ? nullptr : std::get_if<std::string>(&at.front());
+            if (list == nullptr || *list != "places" || at.size() < 2 || p.values.empty() ||
+                p.values.front() != "star") {
+                return false;
+            }
+            const JsonValue* there =
+                document.find({f.at.begin(), f.at.begin() + (std::ssize(f.at) - std::ssize(at)) + 2});
+            return there != nullptr && told.stars.contains({station, text_in(*there, "id")});
+        }
         default:
             return false;
     }
@@ -748,7 +759,7 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
         const bool typed = blank && station == naming && f.problem.file == words_file;
         if (f.problem.fault == Fault::never_reached || typed ||
             ((!f.problem.warning || f.problem.fault == Fault::goal_too_late) &&
-             told_before(told, chart, f, station, words_file))) {
+             told_before(document, told, chart, f, station, words_file))) {
             continue;
         }
         Path where = place_of(document, chart, texts, f);
