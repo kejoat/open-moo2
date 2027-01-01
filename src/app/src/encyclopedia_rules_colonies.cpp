@@ -453,7 +453,7 @@ void buying(RuleWriter& w) {
 
 void command(RuleWriter& w) {
     constexpr int kRate = 10;  // BC for each missing point, for people (Economy::player_upkeep)
-    w.page("command", "Command points", "Kommandopunkte", "fleet ships limit support base",
+    w.page("command", "Command points", "Kommandopunkte", "limit fleet ships support base",
            "Flotte Schiffe Grenze Unterhalt Basis")
         .fact("Every empire", "Jedes Reich", "%1", "%1", {num(sim::CommandSummary::kStart)})
         .fact("{168}", "{168}", "+1", "+1")
