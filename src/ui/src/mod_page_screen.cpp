@@ -376,6 +376,18 @@ void ModPageScreen::place_parts() {
     stale_ = true;
 }
 
+// Another language since the last look: the texts of the mod and of the program anew, from the same row on.
+void ModPageScreen::look_at_language() {
+    if (shown_language_ == language_) {
+        return;
+    }
+    shown_language_ = language_;
+    if (source_) {
+        page_ = source_();
+    }
+    stale_ = true;
+}
+
 std::int32_t ModPageScreen::scroll_list(std::int32_t lines) {
     const auto before = static_cast<std::int32_t>(scroller_.first());
     scroller_.scroll_by(lines);
@@ -429,6 +441,7 @@ Transition ModPageScreen::key(const InputEvent& e) {
 }
 
 Transition ModPageScreen::handle(const InputEvent& e) {
+    look_at_language();
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
@@ -474,6 +487,7 @@ void ModPageScreen::draw_row(NativePainter& painter, const ModPageRow& row, rend
 }
 
 void ModPageScreen::draw(Surface& surface) {
+    look_at_language();
     if (!art_) {
         return;
     }

@@ -12,10 +12,12 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -88,6 +90,8 @@ public:
     // `scripts` opens the list of this game's scripts; null = it lies below this window, and the button goes back.
     ModPageScreen(std::shared_ptr<const MetalArt> art, ModPage page, Language language,
                   std::function<Transition()> scripts = {});
+    // The page again, for another language of the windows, which can be chosen over this one (F10).
+    void set_page_source(std::function<ModPage()> source) { source_ = std::move(source); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "mod-page"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
@@ -114,14 +118,17 @@ public:
 private:
     void canvas_changed() override;
     void place_parts();
+    void look_at_language();
     Transition key(const InputEvent& event);
     Transition press(std::size_t button);
     void draw_row(NativePainter& painter, const ModPageRow& row, render::Point at) const;
 
     std::shared_ptr<const MetalArt> art_;
     ModPage page_;
-    Language language_;
+    LiveLanguage language_;
+    Language shown_language_ = language_;  // that of `page_`
     std::function<Transition()> scripts_;
+    std::function<ModPage()> source_{};
     ModPageLayout layout_;
     ListScroller scroller_;
     ButtonRow buttons_;

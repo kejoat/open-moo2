@@ -453,6 +453,10 @@ TEST_CASE("mod page: a fault puts the page out and leaves the script alone", "[a
     CHECK(g.session.mod_pages->runs == 1);
     (void)app::mod_page(g.session, 0);
     CHECK(g.session.mod_pages->runs == 1);  // it does not run again
+    g.session.language = Language::german;  // the open page is asked for again and still says why it is empty
+    CHECK(app::mod_page(g.session, 0).instead.find("ist ein Fehler") != std::string::npos);
+    CHECK(g.session.mod_pages->runs == 1);
+    g.session.language = Language::english;
     const auto rows = app::game_script_rows(g.session);
     REQUIRE(rows.size() == 2);
     CHECK_FALSE(rows[0].page);
