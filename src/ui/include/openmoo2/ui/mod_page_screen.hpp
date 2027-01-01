@@ -72,8 +72,9 @@ struct ModPageRow {
     };
     Kind kind = Kind::gap;
     std::vector<Piece> pieces{};
-    // A bar: the whole of it and how much is full; below 0 in another colour, and the number beside it says so, too.
-    std::int32_t bar_x = 0, bar_width = 0, full = 0;
+    // A bar: its ground, and how much of it is full from `zero` on, to the right or, below 0, to the left and in
+    // another colour. Bars that follow each other have one zero line; it is 0 where none of them is below 0.
+    std::int32_t bar_x = 0, bar_width = 0, zero = 0, full = 0;
     bool below_zero = false;
     bool small = false;  // of a table too wide for the usual letters
 };
