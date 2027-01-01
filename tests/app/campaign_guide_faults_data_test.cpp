@@ -303,7 +303,7 @@ TEST_CASE("guide faults: a guide of the first turns leaves goals and result to t
         play.step();
     }
     CHECK_FALSE(play.guide->running());
-    CHECK(play.stack.top()->name() == "titled-box");  // the goals
+    CHECK(play.stack.top()->name() == "campaign-goals");
     CHECK(play.session.campaign->guide_step == 32);
     CHECK_FALSE(play.session.campaign->guide_to_end);
 }
@@ -602,7 +602,7 @@ TEST_CASE(
     CHECK_FALSE(play.guide->running());
     CHECK_FALSE(click(play, end));
     wait(play, 20);
-    REQUIRE(play.stack.top()->name() == "titled-box");  // the goals
+    REQUIRE(play.stack.top()->name() == "campaign-goals");
     const auto* behind = dynamic_cast<const ui::GalaxyMapScreen*>(play.stack.under());
     REQUIRE(behind != nullptr);
     CHECK_FALSE(behind->viewport().marks.hover_star.has_value());  // nor behind the goals

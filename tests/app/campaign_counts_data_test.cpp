@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../test_tmp.hpp"
+#include "goals_window.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -22,7 +23,6 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
-#include "openmoo2/ui/titled_box.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -70,16 +70,9 @@ struct Program {
     // The text of the goals window, as key O opens it.
     std::string goals() {
         stack.request(app::open_campaign_goals(session));
-        std::string all;
-        for (int guard = 0; guard < 50; ++guard) {
-            const auto* box = dynamic_cast<const ui::TitledBoxScreen*>(stack.top());
-            if (box == nullptr) {
-                break;
-            }
-            all += box->text() + "\n";
-            stack.next_key_counts();
-            stack.handle(ui::InputEvent{.type = ui::InputEvent::Type::key_down, .key = ui::Key::enter});
-        }
+        const std::string all = test::goals_words(stack.top());
+        stack.next_key_counts();
+        stack.handle(ui::InputEvent{.type = ui::InputEvent::Type::key_down, .key = ui::Key::enter});
         return all;
     }
     // The people of the player work in the factories: nobody farms.

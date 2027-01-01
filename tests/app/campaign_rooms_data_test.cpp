@@ -18,6 +18,7 @@
 #include "../../src/app/src/campaign_boxes.hpp"
 #include "../../src/app/src/campaign_story.hpp"
 #include "../test_tmp.hpp"
+#include "goals_window.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
@@ -66,7 +67,7 @@ std::shared_ptr<const campaign::Package> sample(bool clip = false) {
 // The windows in which the campaign speaks; everything else is the player's.
 bool speaks(std::string_view name) {
     return name.starts_with("room-") || name == "portrait-box" || name == "titled-box" || name == "notice-box" ||
-           name == "video" || name == "event-clip" || name == "choice-box";
+           name == "video" || name == "event-clip" || name == "choice-box" || name == test::kGoalsWindow;
 }
 
 struct Program {
@@ -144,7 +145,7 @@ struct Program {
             answer(*box);
             return;
         }
-        if (!mouse || key == ui::Key::escape) {
+        if (!mouse || key == ui::Key::escape || before->name() == test::kGoalsWindow) {
             ui::InputEvent e;
             e.key = key;
             stack.handle(e);
@@ -175,6 +176,8 @@ struct Program {
             add(portrait->pages()[portrait->page()]);
         } else if (const auto* box = dynamic_cast<const ui::TitledBoxScreen*>(now)) {
             words += box->text() + " ";
+        } else if (now->name() == test::kGoalsWindow) {
+            words += test::goals_words(now) + " ";
         } else if (const auto* choice = dynamic_cast<const ui::ChoiceBoxScreen*>(now)) {
             words += choice->words().text + " ";
             for (const ui::ChoiceOption& o : choice->options()) {

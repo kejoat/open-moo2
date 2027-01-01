@@ -12,6 +12,7 @@
 
 #include "../../src/app/src/campaign_boxes.hpp"
 #include "../test_tmp.hpp"
+#include "goals_window.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -124,7 +125,10 @@ TEST_CASE("campaign: the example from the list to the main menu (needs MOO2_LBX_
     stack.handle(press(ui::Key::enter));
     REQUIRE(stack.top()->name() == "galaxy-map");
     stack.request(app::open_campaign_goals(session));
-    CHECK(read_boxes(stack).front() == "Goals");
+    CHECK(test::goals_words(stack.top()).find("To win:") != std::string::npos);
+    stack.next_key_counts();
+    stack.handle(press(ui::Key::enter));
+    REQUIRE(stack.top()->name() == "galaxy-map");
 
     // Nobody settles anything: the event comes, and the map is lost when the time is up.
     bool reminded = false;

@@ -2595,6 +2595,7 @@ TEST_CASE("campaign goals: no strip without a campaign, in Classic, switched off
           "[app][campaign][goals]") {
     Game g = running_game("campaign-goals-when", save::SidecarMode::modern);
     g.session.in_game = true;
+    g.session.comforts = ComfortFeatures{};
     CHECK_FALSE(app::goals_beside_map(g.session));
     put_campaign(g.session, patient());
     CHECK(app::goals_beside_map(g.session));

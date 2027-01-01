@@ -142,6 +142,7 @@ inline std::unique_ptr<Game> open(const fs::path& save, const std::string& data,
     g->session.program_mode = mode;
     g->session.comforts = mode == save::SidecarMode::classic ? ComfortFeatures::none() : ComfortFeatures{};
     g->session.comforts.turn_warning = false;
+    g->session.comforts.campaign_goals = false;  // its lines after loading would take the first click
     g->session.save_dir = folder;
     g->session.options.allowed_scripts = scripts_allowed_in_tests;
     auto map = app::open_galaxy_map(g->options, g->session);

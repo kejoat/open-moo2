@@ -244,8 +244,10 @@ TEST_CASE("rules: every condition is taken by the game, with every field at its 
                         step(*work, [&](const RuleEdit& e) { return e.set_number(part, slot, {}, value); });
                         playable(work->document());
                     }
-                    step(*work, [&](const RuleEdit& e) { return e.set_levels(part, slot, true); });
-                    step(*work, [&](const RuleEdit& e) { return e.set_number(part, slot, 2, slot.most); });
+                    if (slot.kind == SlotKind::amount) {
+                        step(*work, [&](const RuleEdit& e) { return e.set_levels(part, slot, true); });
+                        step(*work, [&](const RuleEdit& e) { return e.set_number(part, slot, 2, slot.most); });
+                    }
                     playable(work->document());
                     if (slot.share) {
                         step(*work, [&](const RuleEdit& e) { return e.set_share(part, slot, true); });
