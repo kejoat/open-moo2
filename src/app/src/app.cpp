@@ -1712,6 +1712,21 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                  : std::move(first);
 }
 
+// The new map takes the place of the first screen of the load, which may have been a question: it comes back.
+Expected<std::unique_ptr<ui::Screen>, std::string> map_behind_orders(const Options& options, Session& session) {
+    auto map = build_galaxy_map(session, options.load);
+    if (!map) {
+        return map;
+    }
+    if (options.turns > 0) {
+        arm_research_prompt(session, **map);
+    } else {
+        arm_loaded_reports(session, **map);
+    }
+    arm_campaign_end(session, **map);
+    return behind_mod_question(session, behind_script_question(session, std::move(*map)));
+}
+
 // The viewer's view of the loaded save; nullopt without one.
 std::optional<sim::GalaxyView> session_galaxy_view(const Session& session) {
     if (!session.save) {
@@ -6360,20 +6375,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     break;  // the player reads the result first
                 }
             }
-            auto after = build_galaxy_map(session, options.load);
+            auto after = map_behind_orders(options, session);
             if (!after) {
                 report_option_error(after.error());
                 return 1;
             }
             base = std::move(*after);
-            if (options.turns > 0) {
-                arm_research_prompt(session, *base);
-            } else {
-                arm_loaded_reports(session, *base);
-            }
-            arm_campaign_end(session, *base);
-            // The new map must not take away the question about a script that is not answered yet.
-            base = behind_mod_question(session, behind_script_question(session, std::move(base)));
         }
         // --colony, --research, ... open a screen over the map.
         if (const std::string why = start_not_shown(options, session); !why.empty()) {

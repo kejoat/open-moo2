@@ -687,6 +687,10 @@ void open_assets(Session& session);
 // The same for a game that was just loaded: as in the original only when the save says that the reports of its turn are
 // not through yet (save 0x31FC8; so it is in the automatic save, which is written before them).
 void arm_loaded_reports(Session& session, ui::Screen& map);
+// The first screen of a loaded game behind --order and --turns: the map as it is now, and before it the question about
+// a script that is not answered yet (#159, #2801).
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> map_behind_orders(const Options& options,
+                                                                                   Session& session);
 
 // Ends the turn of the loaded game (issue #174): runs sim::run_turn with the session's rule tables on the state of
 // `session.save`, writes the result back into a copy of the save and makes that the session's save (the next screen
