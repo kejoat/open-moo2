@@ -33,9 +33,12 @@ Value text(std::string value) {
     return Value{std::move(value)};
 }
 
-// Whose script may call the function; those for both are tried as a campaign's.
+// Whose script may call the function; those for several are tried as a campaign's.
 Owner owner_of(const FunctionInfo& row) {
-    return row.is_for(Owner::campaign) ? Owner::campaign : Owner::mod;
+    return row.is_for(Owner::campaign) ? Owner::campaign : row.is_for(Owner::mod) ? Owner::mod : Owner::window;
+}
+std::string called(const FunctionInfo& row) {
+    return std::string{table_of(row)} + "." + std::string(row.name);
 }
 
 // A valid value for a parameter, so that one argument at a time can be broken.
@@ -88,6 +91,7 @@ TEST_CASE("script functions: the list is complete and its names are unique", "[s
 }
 
 TEST_CASE("script functions: every argument of every function is checked", "[scripting][security]") {
+    // Parts are for a window, which has a place for them (page_test.cpp).
     const std::vector<Value> never{Value{},
                                    text(""),
                                    text("Upper"),
@@ -109,6 +113,9 @@ TEST_CASE("script functions: every argument of every function is checked", "[scr
         FakeCampaign campaign;
         for (std::size_t i = 0; i < row.params.size(); ++i) {
             for (const Value& wrong : never) {
+                if (row.params[i].or_nil && std::holds_alternative<std::monostate>(wrong)) {
+                    continue;
+                }
                 std::vector<Value> args = valid_args(row);
                 // The two texts that start wrongly for an id only are fine as the key of a text.
                 const bool key = row.params[i].kind == Kind::text_key;
@@ -136,7 +143,7 @@ TEST_CASE("script functions: every argument of every function is checked", "[scr
         }
         CHECK(campaign.questions == 0);  // the campaign never saw one of these
         // And the valid call reaches it.
-        if (row.command) {
+        if (row.command && !row.part) {
             CHECK(session.call(row.function, valid_args(row)));
             CHECK(session.commands().size() == 1);
         }
@@ -156,7 +163,7 @@ TEST_CASE("script functions: campaigns and mods have each their own", "[scriptin
             const bool names_empire =
                 std::ranges::any_of(row.params, [](const Param& p) { return p.kind == Kind::empire; });
             ApiSession session(game, kMaxMessages, kMaxCommands, owner);
-            if (row.command) {
+            if (row.command && !row.is_for(Owner::window)) {
                 CHECK(session.call(row.function, valid_args(row, owner)).has_value() == row.is_for(owner));
             } else if (!row.is_for(owner)) {
                 CHECK(session.call(row.function, valid_args(row, owner)).error().find("not for such a script") !=
@@ -168,13 +175,14 @@ TEST_CASE("script functions: campaigns and mods have each their own", "[scriptin
         }
     }
     CHECK(campaigns == 37);  // what a campaign's script has does not change by what mods get
-    CHECK(mods == 23);
+    CHECK(mods == 24);
 }
 
 // #2804: everything each kind of script can call and listen to, by name. A kind that is not named for a function does
 // not have it: a third kind once got all that is "not for mods", and that was everything of the campaigns.
 TEST_CASE("script functions: what each kind of script has, name by name", "[scripting][security]") {
     using Names = std::vector<std::string>;
+    const Names all{"game.turn"};
     const Names both{"game.turn",       "game.flag",           "game.counter",        "game.eliminated",
                      "game.treasury",   "game.income",         "game.colonies",       "game.population",
                      "game.systems",    "game.fleet_strength", "game.buildings",      "game.has_technology",
@@ -185,8 +193,11 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
                                "act.show_goal",     "act.end_goal",    "act.end_map",     "act.give_leader",
                                "act.give_building", "act.reveal_star", "act.set_treaty",  "act.lock_treaty",
                                "act.declare_war"};
-    const Names only_mods{"game.empires", "game.person", "act.tell"};
-    const Names only_windows{};
+    const Names only_mods{"game.empires", "game.person", "act.tell", "act.show"};
+    const Names only_windows{"game.shown",       "game.own",        "game.own_at",  "game.colony", "game.met_empires",
+                             "game.relation",    "game.dealings",   "page.heading", "page.text",   "page.table",
+                             "page.column",      "page.row",        "page.bar",     "page.number", "page.word",
+                             "page.empire_name", "page.colony_name"};
     const auto sorted = [](Names a, const Names& b) {
         a.insert(a.end(), b.begin(), b.end());
         std::ranges::sort(a);
@@ -195,7 +206,7 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
     const std::vector<std::pair<Names, Names>> expected{
         {sorted(both, only_campaigns), {"turn_start", "turn_end", "battle_start", "battle_round", "goal_reached"}},
         {sorted(both, only_mods), {"turn_start", "turn_end"}},
-        {sorted(only_windows, {}), {}}};
+        {sorted(all, only_windows), {"page"}}};
     REQUIRE(expected.size() == kOwnerCount);
     FakeCampaign game;
     for (std::size_t o = 0; o < kOwnerCount; ++o) {
@@ -203,7 +214,7 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
         INFO("kind of script " << o);
         Names has, listens;
         for (const FunctionInfo& row : functions()) {
-            const std::string name = (row.command ? "act." : "game.") + std::string(row.name);
+            const std::string name = called(row);
             if (row.is_for(owner)) {
                 has.push_back(name);
                 continue;
@@ -227,16 +238,17 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
     CHECK(game.questions == 0);
 }
 
-// The room itself: what a script sees in `game` and `act`, and what on() takes.
+// The room itself: what a script sees in `game`, `act` and `page`, and what on() takes.
 TEST_CASE("script functions: the room shows a script only what is there for its kind", "[scripting][security]") {
     const auto engine = make_lua_engine();
     for (std::size_t o = 0; o < kOwnerCount; ++o) {
         const auto owner = static_cast<Owner>(o);
         const Limits limits{.owner = owner};
         for (const FunctionInfo& row : functions()) {
-            const std::string text = std::string("assert((") + (row.command ? "act" : "game") + "." +
-                                     std::string(row.name) + " ~= nil) == " + (row.is_for(owner) ? "true" : "false") +
-                                     ")";
+            // A kind of script without any function of a table does not even have the table.
+            const std::string table{table_of(row)};
+            const std::string text = "assert((" + table + " ~= nil and " + called(row) +
+                                     " ~= nil) == " + (row.is_for(owner) ? "true" : "false") + ")";
             INFO(o << ": " << text);
             CHECK(engine->load(text, limits).fault == Fault::none);
         }
@@ -393,6 +405,8 @@ TEST_CASE("script functions: the list in the documentation is current", "[script
     CHECK(page.find(functions_markdown()) != std::string::npos);
     INFO(functions_markdown(Owner::mod));
     CHECK(page.find(functions_markdown(Owner::mod)) != std::string::npos);
+    INFO(functions_markdown(Owner::window));
+    CHECK(page.find(functions_markdown(Owner::window)) != std::string::npos);
     // What authors have to know about fractions; the room does it in the test "powers and fractions as the design
     // says".
     CHECK(page.find("NaN or infinity for `%a`, `%e`, `%f` and `%g`") != std::string::npos);
@@ -413,7 +427,7 @@ TEST_CASE("script functions: the pages for authors name every question, order an
             if (!row.is_for(Owner::campaign)) {
                 continue;
             }
-            std::string call = std::string(row.command ? "act." : "game.") + std::string(row.name) + "(";
+            std::string call = called(row) + "(";
             for (const Param& param : row.params) {
                 call += (call.ends_with('(') ? "" : ", ") + std::string(param.name);
             }
@@ -421,6 +435,9 @@ TEST_CASE("script functions: the pages for authors name every question, order an
             CHECK(page.find("| `" + call + ")` |") != std::string::npos);
         }
         for (std::size_t e = 0; e < kEventCount; ++e) {
+            if (!has_event(Owner::campaign, static_cast<Event>(e))) {
+                continue;
+            }
             CHECK(page.find("| `" + std::string(to_string(static_cast<Event>(e))) + "` |") != std::string::npos);
         }
     }

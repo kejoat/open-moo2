@@ -22,7 +22,7 @@ if(HARD)
 endif()
 add_executable(room_fuzz room_fuzz.cpp "${STUBS}/log_stub.cpp" "${ROOT}/src/scripting/src/campaign_api.cpp"
     "${ROOT}/src/scripting/src/script_host.cpp" "${ROOT}/src/scripting/src/script_text.cpp" "${ROOT}/src/scripting/src/room.cpp"
-    "${ROOT}/src/scripting/src/room_library.cpp" "${ROOT}/src/scripting/src/lua_engine.cpp")
+    "${ROOT}/src/scripting/src/room_library.cpp" "${ROOT}/src/scripting/src/lua_engine.cpp" "${ROOT}/src/scripting/src/page.cpp")
 # The room's own realloc goes through the fuzzer, which can refuse it.
 set_source_files_properties("${ROOT}/src/scripting/src/room.cpp" PROPERTIES COMPILE_OPTIONS
     "-include;${CMAKE_CURRENT_SOURCE_DIR}/refuse_memory.hpp")

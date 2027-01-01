@@ -278,6 +278,7 @@ StopWords stop_words_of(const scripting::ScriptStop& stop, Language language) {
     const bool de = language == Language::german;
     std::string when;
     switch (stop.event) {
+        case scripting::Event::page:  // no stop has it: a window is no moment of the game
         case scripting::Event::turn_start:
             when = de ? "am Beginn von Spielzug {}" : "at the start of turn {}";
             break;

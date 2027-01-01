@@ -24,8 +24,12 @@ namespace openmoo2::scripting {
 
 namespace {
 
-constexpr const char* kChunkName = "main.lua";
+// The name that a message of Lua begins with.
+constexpr std::string_view chunk_name(Owner owner) noexcept {
+    return owner == Owner::window ? "window.lua" : "main.lua";
+}
 constexpr std::uint64_t kCallCost = 200;  // a question may look through all stars or ships
+constexpr std::uint64_t kPartCost = 40;   // a part only keeps a value, and a table has thousands of them
 constexpr int kMaxArguments = 8;
 constexpr std::size_t kMaxArgumentBytes = 256;  // longer texts are refused before they are copied
 
@@ -34,7 +38,7 @@ struct Script {
     ApiSession* session = nullptr;  // only while an event runs
     bool loading = true;            // the text itself runs; only then on() is allowed
     Owner owner = Owner::campaign;
-    std::array<int, kEventCount> handlers{LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF};
+    std::array<int, kEventCount> handlers{LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF};
 };
 
 Script& script_of(lua_State* lua) {
@@ -99,7 +103,7 @@ Expected<Value, std::string> ask_game(lua_State* lua, ApiSession& session, Funct
 int call_function(lua_State* lua) {
     Script& script = script_of(lua);
     const auto function = static_cast<Function>(lua_tointeger(lua, lua_upvalueindex(2)));
-    Room::of(lua).charge(lua, kCallCost);
+    Room::of(lua).charge(lua, info(function).part ? kPartCost : kCallCost);
     if (script.session == nullptr) {
         return luaL_error(lua, "%s can be used only while an event runs, inside a function given to on()",
                           std::string(info(function).name).c_str());
@@ -146,16 +150,16 @@ int call_on(lua_State* lua) {
 }
 
 int read_only(lua_State* lua) {
-    return luaL_error(lua, "game and act are read-only");
+    return luaL_error(lua, "game, act and page are read-only");
 }
 
-// Makes `game` or `act`: an empty table that shows the functions through a hidden, locked metatable.
-void push_functions(lua_State* lua, Script& script, bool commands) {
+// Makes `game`, `act` or `page`: an empty table that shows the functions through a hidden, locked metatable.
+void push_functions(lua_State* lua, Script& script, std::string_view table) {
     lua_newtable(lua);
     lua_newtable(lua);  // the metatable
     lua_newtable(lua);  // the functions
     for (const FunctionInfo& row : functions()) {
-        if (row.command == commands && row.is_for(script.owner)) {
+        if (table_of(row) == table && row.is_for(script.owner)) {
             lua_pushlightuserdata(lua, &script);
             lua_pushinteger(lua, static_cast<lua_Integer>(row.function));
             lua_pushcclosure(lua, guarded<call_function>, 2);
@@ -171,14 +175,16 @@ void push_functions(lua_State* lua, Script& script, bool commands) {
 }
 
 void install(lua_State* lua, Script& script) {
-    push_functions(lua, script, false);
+    push_functions(lua, script, "game");
     lua_setglobal(lua, "game");
-    push_functions(lua, script, true);
-    lua_setglobal(lua, "act");
+    // A window gives no orders, and the others have no parts: then there is not even the name.
+    const char* const second = script.owner == Owner::window ? "page" : "act";
+    push_functions(lua, script, second);
+    lua_setglobal(lua, second);
     lua_pushlightuserdata(lua, &script);
     lua_pushcclosure(lua, guarded<call_on>, 1);
     lua_setglobal(lua, "on");
-    lua_pushinteger(lua, kApiVersion);
+    lua_pushinteger(lua, kApiVersions.at(static_cast<std::size_t>(script.owner)));
     lua_setglobal(lua, "API_VERSION");
 }
 
@@ -235,9 +241,7 @@ private:
         Script script{.owner = limits.owner};
         Room room(limits);
         EngineResult result = prepare(room, script, text);
-        for (std::size_t i = 0; i < kEventCount; ++i) {
-            result.events |= script.handlers.at(i) != LUA_NOREF ? 1U << i : 0U;
-        }
+        result.events = events_of(script);
         return result;
     }
 
@@ -252,17 +256,28 @@ private:
         }
         script.loading = false;
         script.session = &session;
-        return room.protect([&](lua_State* lua) {
+        result = room.protect([&](lua_State* lua) {
             lua_rawgeti(lua, LUA_REGISTRYINDEX, handler);
             push_event(lua, event);
             lua_call(lua, 1, 0);
         });
+        result.events = events_of(script);
+        return result;
+    }
+
+    // One bit for each moment that the text has named a function for.
+    static std::uint32_t events_of(const Script& script) {
+        std::uint32_t out = 0;
+        for (std::size_t i = 0; i < kEventCount; ++i) {
+            out |= script.handlers.at(i) != LUA_NOREF ? 1U << i : 0U;
+        }
+        return out;
     }
 
     // Puts the functions in and runs the text, which names its functions with on().
     static EngineResult prepare(Room& room, Script& script, std::string_view text) {
         EngineResult result = room.protect([&script](lua_State* lua) { install(lua, script); });
-        return result.fault == Fault::none ? room.run(kChunkName, text) : result;
+        return result.fault == Fault::none ? room.run(chunk_name(script.owner), text) : result;
     }
 };
 
