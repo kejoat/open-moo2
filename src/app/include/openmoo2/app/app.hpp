@@ -570,10 +570,12 @@ struct Session {
         remembered_jobs = {};
         if (program_is_remake()) {
             shown_star = -1;  // a star of another game
-            // Its list of colonies and its design name (#1454); the order of the list and the weapon filter are taste.
+            // Its list of colonies and its design name (#1454); the order of the lists and the weapon filter are taste.
             colony_scroll = std::make_shared<ui::ColonyScroll>(ui::ColonyScroll{.list_sort = colony_scroll->list_sort});
-            design_memory =
-                std::make_shared<ui::DesignScreenMemory>(ui::DesignScreenMemory{.filter = design_memory->filter});
+            design_memory = std::make_shared<ui::DesignScreenMemory>(
+                ui::DesignScreenMemory{.filter = design_memory->filter,
+                                       .weapon_sort = design_memory->weapon_sort,
+                                       .special_sort = design_memory->special_sort});
         }
     }
     // Two questions, and every place has to ask the right one (docs/design/modes.md). They differ when Classic loads a

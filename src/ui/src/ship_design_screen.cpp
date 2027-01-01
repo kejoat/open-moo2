@@ -320,6 +320,7 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     }
     // Arc words and the headings of the boxes.
     art->texts.german = assets.language() == 1;
+    art->texts.data = static_cast<DataLanguage>(assets.language());
     art->texts.small_word = assets.language() == 0;
     for (std::size_t k = 0; k < art->texts.arcs.size(); ++k) {
         if (auto m = assets.language_message("KENTEXT.LBX", 3 + k)) {

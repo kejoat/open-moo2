@@ -150,6 +150,28 @@ Rect row_at(const ListLayout& l, int line) {
     return {l.first_row.x, l.first_row.y + l.pitch * line, l.first_row.w, l.first_row.h};
 }
 
+// The headings a click sorts by (#2988): where each column begins, counted from the left edge of the box, in the order
+// of DesignColumn; the special systems have no damage and the two others in turn.
+constexpr int kHeadingTop = 1, kHeadingHeight = 17, kHeadingsEnd = 600;
+constexpr std::array<int, kDesignColumns> kWeaponColumns{30, 172, 229, 271, 324};
+constexpr std::array<int, kDesignColumns> kSpecialColumns{30, 0, 274, 222, 326};
+Rect heading_cell(const std::array<int, kDesignColumns>& columns, DesignColumn column, int list) {
+    const int left = columns[static_cast<std::size_t>(column)];
+    int right = kHeadingsEnd;
+    for (const int other : columns) {
+        right = other > left ? std::min(right, other) : right;
+    }
+    return {kWeaponX + left, list + kHeadingTop, right - left, kHeadingHeight};
+}
+void add_headings(std::vector<DesignBoxField>& out, const std::array<int, kDesignColumns>& columns, int list) {
+    for (std::size_t k = 0; k < kDesignColumns; ++k) {
+        if (columns[k] > 0) {
+            out.push_back({heading_cell(columns, static_cast<DesignColumn>(k), list),
+                           {.kind = Kind::heading, .index = static_cast<int>(k)}});
+        }
+    }
+}
+
 // The picture of a modification by its bit; bits 5, 8, 10 and 13 have a second picture for missiles.
 std::size_t mod_picture(int bit, int kind) {
     constexpr std::array<std::size_t, 15> kBeam{0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 9, 10, 15, 17};
@@ -265,6 +287,31 @@ render::TextStyle weapon_row_style(bool hovered, bool chosen, bool fits, int pul
 render::TextStyle tight_style(render::TextStyle style) {
     style.hspace = 1;
     return style;
+}
+
+// A heading with its left edge at `at`. One that sorts is bright under the pointer and while the list is sorted by it;
+// then a small arrow beside it shows the direction.
+void draw_heading(Surface& surface, const render::FontSet& fonts, const DesignSort& sort, const DesignBoxLook& look,
+                  DesignColumn column, const Rect& cell, Point at, std::string_view text) {
+    constexpr int kArrow = 5, kArrowGap = 4, kArrowDown = 4;
+    const bool used = sort.column == column;
+    const bool lit = used || look.hover == DesignBoxHit{.kind = Kind::heading, .index = static_cast<int>(column)};
+    const render::TextStyle style = design_text_style(3, 85, lit ? 92 : 91);
+    print(surface, fonts, style, at, text);
+    if (!used) {
+        return;
+    }
+    const int width = render::text_width(fonts, style, text);
+    int x = at.x + width + kArrowGap;
+    if (x + kArrow > cell.x + cell.w) {
+        x = at.x - kArrowGap - kArrow;  // no room behind a long word
+    }
+    for (int row = 0; row < 3; ++row) {
+        const int half = sort.rises() ? row : 2 - row;
+        for (int k = -half; k <= half; ++k) {
+            surface.pixels().put({x + 2 + k, at.y + kArrowDown + row}, style.colours[1]);
+        }
+    }
 }
 
 // A box of the Remake that looks like the weapon box, without its lines.
@@ -593,6 +640,9 @@ std::vector<DesignBoxField> DesignSpecialBox::fields() const {
     for (int k = 0; k < DesignListScroll::kVisible && scroll.first() + k < rows; ++k) {
         out.push_back({row_at(l, k), {.kind = Kind::row, .index = scroll.first() + k}});
     }
+    if (own) {
+        add_headings(out, kSpecialColumns, l.list);
+    }
     return out;
 }
 
@@ -628,12 +678,15 @@ void DesignSpecialBox::draw_own(Surface& surface, const DesignBoxArt& art, const
     if (scroll.scrolls()) {
         draw_weapon_scroll(surface, art, scroll, look, l.list, l.low);
     }
-    const render::TextStyle heading = design_text_style(3, 85, 91);
-    const int y0 = l.list + 3;
-    print(surface, fonts, heading, {kListX + kOwnNameHeading, y0}, texts.h_string(kHSystem));
-    print_centred(surface, fonts, heading, {kListX + kOwnFirst, y0}, texts.h_string(kHSpace));
-    print_centred(surface, fonts, heading, {kListX + kOwnSecond, y0}, texts.h_string(kHCost));
-    print(surface, fonts, heading, {kListX + kOwnText + kOwnNameHeading - 12, y0}, texts.h_string(kHDescription));
+    const auto heading = [&](DesignColumn column, int x, bool centred, const std::string& text) {
+        const int left = centred ? x - render::text_width(fonts, design_text_style(3, 85, 91), text) / 2 : x;
+        draw_heading(surface, fonts, sort, look, column, heading_cell(kSpecialColumns, column, l.list),
+                     {kListX + left, l.list + 3}, text);
+    };
+    heading(DesignColumn::name, kOwnNameHeading, false, texts.h_string(kHSystem));
+    heading(DesignColumn::space, kOwnFirst, true, texts.h_string(kHSpace));
+    heading(DesignColumn::cost, kOwnSecond, true, texts.h_string(kHCost));
+    heading(DesignColumn::text, kOwnText + kOwnNameHeading - 12, false, texts.h_string(kHDescription));
     for (int k = 0; k < DesignListScroll::kVisible && scroll.first() + k < rows; ++k) {
         const int index = scroll.first() + k;
         const sim::DesignSpecialOption& o = options[static_cast<std::size_t>(index)];
@@ -756,6 +809,9 @@ std::vector<DesignBoxField> DesignWeaponBox::fields() const {
     for (const auto& [bit, place] : mod_places(*this, l.low)) {
         out.push_back({{place.x, place.y, 140, 13}, {.kind = Kind::mod, .index = bit}});
     }
+    if (own) {
+        add_headings(out, kWeaponColumns, l.list);
+    }
     return out;
 }
 
@@ -830,13 +886,16 @@ void DesignWeaponBox::draw(Surface& surface, const DesignBoxArt& art, const rend
     sprite(surface, art.weapon_cancel[look.pressed.kind == Kind::cancel ? 1 : 0], {539, l.low + 82});
     sprite(surface, art.accept[look.pressed.kind == Kind::accept ? 1 : 0], {540, l.low + 130});
 
-    const render::TextStyle heading = design_text_style(3, 85, 91);
-    const int y0 = l.list + 3;
-    print(surface, fonts, heading, {kListX + 28, y0}, texts.h_string(kHWeaponName));
-    print_right(surface, fonts, heading, {kListX + 198, y0}, texts.h_string(kHDamage));
-    print(surface, fonts, heading, {kListX + 253, y0}, texts.h_string(kHSpace));
-    print(surface, fonts, heading, {kListX + 211, y0}, texts.h_string(kHCost));
-    print(surface, fonts, heading, {kListX + 387, y0}, texts.h_string(kHNotes));
+    const auto heading = [&](DesignColumn column, int x, const std::string& text) {
+        draw_heading(surface, fonts, sort, look, column, heading_cell(kWeaponColumns, column, l.list),
+                     {kListX + x, l.list + 3}, text);
+    };
+    const std::string damage = texts.h_string(kHDamage);
+    heading(DesignColumn::name, 28, texts.h_string(kHWeaponName));
+    heading(DesignColumn::damage, 199 - render::text_width(fonts, design_text_style(3, 85, 91), damage), damage);
+    heading(DesignColumn::space, 253, texts.h_string(kHSpace));
+    heading(DesignColumn::cost, 211, texts.h_string(kHCost));
+    heading(DesignColumn::text, 387, texts.h_string(kHNotes));
     for (int k = 0; k < DesignListScroll::kVisible && scroll.first() + k < n; ++k) {
         const int index = scroll.first() + k;
         const DesignWeaponRow& row = rows[static_cast<std::size_t>(index)];

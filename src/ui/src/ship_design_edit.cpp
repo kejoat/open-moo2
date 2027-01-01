@@ -75,6 +75,12 @@ void darken(Surface& surface) {
     }
 }
 
+// Scrolls a sorted list so that the chosen line is in sight, from its top where that is enough.
+void show_line(DesignListScroll& scroll, int rows, int line) {
+    scroll = DesignListScroll(rows, kDesignWeaponTrack);
+    scroll.show(line < DesignListScroll::kVisible ? 0 : line);
+}
+
 // A message of the data with one word filled in.
 std::string text_message(const std::string& format, const std::string& a) {
     return format_game_text(format, std::array<FormatArg, 1>{a});
@@ -707,15 +713,53 @@ void ShipDesignScreen::open_part(bool computer) {
 void ShipDesignScreen::open_special(int slot) {
     const auto [cost, space] = design_.special_load(slot);
     leave_out(design_.special_at(slot) > 0 ? cost : 0, design_.special_at(slot) > 0 ? space : 0);
-    special_ = DesignSpecialBox{
-        .own = own_boxes_, .slot = slot, .current = design_.special_at(slot), .options = design_.special_options(slot)};
-    if (fill_) {
-        special_->options.insert(special_->options.begin(), sim::DesignSpecialOption{.special = kDesignFillLine});
-    }
+    special_ = DesignSpecialBox{.own = own_boxes_, .slot = slot, .current = design_.special_at(slot)};
+    fill_special_rows();
     OPENMOO2_LOG_DEBUG("ui", "ship design: special box of slot {} opened", slot);
-    special_->scroll = DesignListScroll(static_cast<int>(special_->options.size()),
-                                        own_boxes_ ? kDesignWeaponTrack : kDesignSpecialTrack);
     box_opened();
+}
+
+// The list of the special systems: as the original has it, or sorted.
+void ShipDesignScreen::fill_special_rows() {
+    DesignSpecialBox& b = *special_;
+    b.sort = own_boxes_ ? memory_->special_sort : DesignSort{};
+    b.options = design_.special_options(b.slot);
+    if (fill_) {
+        b.options.insert(b.options.begin(), sim::DesignSpecialOption{.special = kDesignFillLine});
+    }
+    const ShipDesignTexts& tx = art_->texts;
+    sort_design_rows(b.options, b.fill_line() ? 2 : 1, b.sort, [&](const sim::DesignSpecialOption& o) {
+        const auto id = static_cast<std::size_t>(o.special);
+        switch (b.sort.column.value_or(DesignColumn::name)) {
+            case DesignColumn::cost:
+                return DesignSortKey{.number = o.cost};
+            case DesignColumn::space:
+                return DesignSortKey{.number = o.space};
+            case DesignColumn::text:
+                return design_words_key(tx.description(id), tx.data);
+            default:
+                return design_words_key(tx.name(kDesignNameSpecial + id), tx.data);
+        }
+    });
+    const auto rows = static_cast<int>(b.options.size());
+    b.scroll = DesignListScroll(rows, own_boxes_ ? kDesignWeaponTrack : kDesignSpecialTrack);
+    if (const auto line = std::ranges::find(b.options, b.current, &sim::DesignSpecialOption::special);
+        own_boxes_ && b.current > 0 && line != b.options.end()) {
+        show_line(b.scroll, rows, static_cast<int>(line - b.options.begin()));
+    }
+}
+
+void ShipDesignScreen::sort_list(DesignColumn column) {
+    DesignSort& sort = weapon_ ? memory_->weapon_sort : memory_->special_sort;
+    sort.press(column);
+    OPENMOO2_LOG_DEBUG("ui", "ship design: the {} sorted by column {}, turned {}",
+                       weapon_ ? "weapons are" : "special systems are",
+                       sort.column ? static_cast<int>(*sort.column) : -1, sort.turned);
+    if (weapon_) {
+        fill_weapon_rows(false);
+    } else if (special_) {
+        fill_special_rows();
+    }
 }
 
 // The box of one weapon slot.
@@ -723,7 +767,8 @@ void ShipDesignScreen::open_weapon(int slot) {
     const auto [cost, space] = design_.weapon_load(slot);
     const int weapon = design_.weapon_at(slot);
     leave_out(weapon > 0 ? cost : 0, weapon > 0 ? space : 0);
-    weapon_ = DesignWeaponBox{.slot = slot, .filter = memory_->filter, .choice = design_.weapon_choice(slot, weapon)};
+    weapon_ = DesignWeaponBox{
+        .own = own_boxes_, .slot = slot, .filter = memory_->filter, .choice = design_.weapon_choice(slot, weapon)};
     fill_weapon_rows(true);
     OPENMOO2_LOG_DEBUG("ui", "ship design: weapon box of slot {} opened", slot);
     box_opened();
@@ -732,6 +777,7 @@ void ShipDesignScreen::open_weapon(int slot) {
 // The list for the current filters. When it does not show the chosen weapon any more, "no weapon" is chosen.
 void ShipDesignScreen::fill_weapon_rows(bool first_time) {
     DesignWeaponBox& b = *weapon_;
+    const DesignSort before = std::exchange(b.sort, own_boxes_ ? memory_->weapon_sort : DesignSort{});
     const auto row_of = [&](int weapon) {
         const auto at = std::ranges::find(b.rows, weapon, &DesignWeaponRow::weapon);
         return at == b.rows.end() ? -1 : static_cast<int>(at - b.rows.begin());
@@ -764,6 +810,30 @@ void ShipDesignScreen::fill_weapon_rows(bool first_time) {
         b.choice.weapon = 0;
     }
     refresh_weapon_rows();
+    if (!b.sort.column && !before.column) {
+        return;
+    }
+    // Sorted by what the lines show now; a change of the arc or of a modification later leaves them where they are.
+    const ShipDesignTexts& tx = art_->texts;
+    sort_design_rows(b.rows, b.fill_line() ? 2 : 1, b.sort, [&](const DesignWeaponRow& r) {
+        const auto id = static_cast<std::size_t>(r.weapon);
+        switch (*b.sort.column) {
+            case DesignColumn::damage:
+                return r.damage.text ? DesignSortKey{} : DesignSortKey{.number = r.damage.high};
+            case DesignColumn::cost:
+                return DesignSortKey{.number = r.cost};
+            case DesignColumn::space:
+                return DesignSortKey{.number = r.space};
+            case DesignColumn::text: {
+                const auto& notes = art_->boxes.weapon_notes;
+                return notes && id < notes->size() ? design_words_key((*notes)[id], tx.data) : DesignSortKey{};
+            }
+            case DesignColumn::name:
+                break;
+        }
+        return design_words_key(tx.name(kDesignNameWeapon + id), tx.data);
+    });
+    show_line(b.scroll, rows, row_of(b.choice.weapon));
 }
 
 // Cost, space and damage of every listed weapon.
@@ -865,6 +935,7 @@ MarkFields ShipDesignScreen::box_mark_fields() const {
                                 : special_ ? design_.special_at(special_->slot)
                                            : weapon_->choice.weapon);
     }
+    area({BoxKind::heading});
     area({BoxKind::filter});
     area({BoxKind::rack});
     if (weapon_) {  // the chosen arc or rack
@@ -917,6 +988,9 @@ void ShipDesignScreen::box_click(const DesignBoxHit& h) {
             return;
         case BoxKind::bar:
             (special_ ? special_->scroll : weapon_->scroll).drag_to(h.index);
+            return;
+        case BoxKind::heading:
+            sort_list(static_cast<DesignColumn>(h.index));
             return;
         default:
             break;

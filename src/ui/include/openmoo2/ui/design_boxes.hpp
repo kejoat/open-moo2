@@ -15,6 +15,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/design_editor.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/design_sort.hpp"
 #include "openmoo2/ui/help_areas.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -91,10 +92,11 @@ struct DesignBoxHit {
         up,
         down,
         bar,
-        filter,  // index 0..3
-        rack,    // a line of the arc or rack list, index 0..4
-        mod,     // index = modification bit
-        panel,   // index 0 the arc panel, 1 the modification panel, beside their lines
+        filter,   // index 0..3
+        rack,     // a line of the arc or rack list, index 0..4
+        mod,      // index = modification bit
+        panel,    // index 0 the arc panel, 1 the modification panel, beside their lines
+        heading,  // Remake (#2988): index = the column it sorts by
     };
     Kind kind = Kind::none;
     int index = 0;
@@ -133,7 +135,8 @@ inline constexpr int kDesignFillLine = -1;
 
 // The box of the special systems.
 struct DesignSpecialBox {
-    bool own = false;  // Remake (#2989): it looks like the weapon box
+    bool own = false;  // Remake (#2989): it looks like the weapon box, and its headings sort (#2988)
+    DesignSort sort{};
     int slot = 0;
     int current = 0;  // the system of the slot: its line has the marker in the Remake
     std::vector<sim::DesignSpecialOption> options{};
@@ -162,6 +165,8 @@ struct DesignWeaponRow {
 
 // The weapon box with filters, arcs or racks and modifications.
 struct DesignWeaponBox {
+    bool own = false;  // Remake (#2988): its headings sort
+    DesignSort sort{};
     int slot = 0;
     sim::DesignWeaponFilter filter{};
     sim::DesignWeaponChoice choice{};  // weapon 0 = the "no weapon" row
