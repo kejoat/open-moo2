@@ -36,6 +36,8 @@ public:
     RuleWriter& page(std::string_view id, std::string_view english, std::string_view german,
                      std::string_view words_english, std::string_view words_german);
     RuleWriter& part();
+    // The search finds the page by the name of this weapon modification, too: a word of the data, so none of ours.
+    RuleWriter& found_by_modification(int number);
     // A sentence or more; a line of the table of numbers. Left out with a hidden name.
     RuleWriter& say(std::string_view english, std::string_view german, const Values& values = {});
     RuleWriter& fact(std::string_view label_english, std::string_view label_german, std::string_view english,

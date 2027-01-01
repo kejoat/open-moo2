@@ -57,12 +57,12 @@ void hitting(RuleWriter& w) {
             "sich nicht mehr bewegen kann, ist um 20 Punkte leichter zu treffen; bloßes Stehenbleiben schadet nicht.")
         .say("{26} adds 50 points to the attack.", "{26} bringt 50 Punkte Angriff.")
         .part()
-        .say("{m2}: only half of the distance counts, and the damage is half as large again.",
-             "{m2}: Nur die halbe Entfernung zählt, und der Schaden ist anderthalbmal so groß.")
-        .say("{m3}: 25 points easier to hit, but twice the distance counts and the damage is half.",
-             "{m3}: trifft um 25 Punkte leichter, aber die Entfernung zählt doppelt und der Schaden halb.")
-        .say("{m8}: three shots, each 20 points harder to hit.",
-             "{m8}: drei Schüsse, jeder trifft um 20 Punkte "
+        .say("{m1}: only half of the distance counts, and the damage is half as large again.",
+             "{m1}: Nur die halbe Entfernung zählt, und der Schaden ist anderthalbmal so groß.")
+        .say("{m2}: 25 points easier to hit, but twice the distance counts and the damage is half.",
+             "{m2}: trifft um 25 Punkte leichter, aber die Entfernung zählt doppelt und der Schaden halb.")
+        .say("{m7}: three shots, each 20 points harder to hit.",
+             "{m7}: drei Schüsse, jeder trifft um 20 Punkte "
              "schwerer.");
 }
 
@@ -124,10 +124,10 @@ void missiles(RuleWriter& w) {
         .part()
         .say(
             "Both take time to arrive. Missiles and fighters can be shot down on their way, torpedoes cannot. Weapons "
-            "with {m3} fire at them by "
+            "with {m2} fire at them by "
             "themselves when they reach the ship.",
             "Beide brauchen Zeit bis zum Ziel. Raketen und Jäger lassen sich unterwegs abschießen, Torpedos nicht. "
-            "Waffen mit {m3} schießen von selbst "
+            "Waffen mit {m2} schießen von selbst "
             "auf sie, wenn sie das Schiff erreichen.")
         .say("{13}: every shot can stop one missile.", "{13}: Jeder Schuss kann eine Rakete aufhalten.")
         .part()
@@ -137,6 +137,57 @@ void missiles(RuleWriter& w) {
             "Jäger fliegen zum Ziel, greifen an, kehren für neue Munition zurück und starten wieder. Ist ihr Schiff "
             "bis dahin verloren, sind sie es auch. Jeder bessere Antrieb macht Raketen und Jäger schneller, Torpedos "
             "nicht.");
+}
+
+// What a modification of missiles and torpedoes does, with its price in the rules of the game. The data has no help
+// record for most of them, so the names in its texts lead here (#2816).
+void missile_modifications(RuleWriter& w) {
+    struct Row {
+        int number;
+        std::string_view english, german;
+    };
+    constexpr std::array<Row, 7> kRows{
+        {{9, "4 warheads, each with its own damage", "4 Sprengköpfe, jeder mit eigenem Schaden"},
+         {10, "the target evades only half as often", "das Ziel weicht nur halb so oft aus"},
+         {11, "stands twice as many hits on its way", "hält unterwegs doppelt so viel aus"},
+         {12, "4 squares faster", "4 Felder schneller"},
+         {13, "strikes the drive, past the armour", "trifft den Antrieb, an der Panzerung vorbei"},
+         {14, "damage +50%", "Schaden +50 %"},
+         {8, "strikes all four shield sides", "trifft alle vier Schildseiten"}}};
+    w.page("missile-modifications", "Modifications of missiles", "Umbauten von Raketen",
+           "torpedo warheads armoured faster rebuild", "Torpedo Sprengköpfe Modifikation gepanzert schneller");
+    for (const Row& row : kRows) {
+        const auto& price = w.rules().design.weapon_mod[static_cast<std::size_t>(row.number)];  // cost and space
+        const std::string label = "{m" + num(row.number) + "}";
+        w.found_by_modification(row.number);
+        if (price[1] == price[2]) {
+            w.fact(label, label, std::string{row.english} + "; cost and space %1%",
+                   std::string{row.german} + "; Kosten und Platz %1 %", {signed_num(price[1])});
+        } else {
+            w.fact(label, label, std::string{row.english} + "; cost %1%, space %2%",
+                   std::string{row.german} + "; Kosten %1 %, Platz %2 %", {signed_num(price[1]), signed_num(price[2])});
+        }
+    }
+    w.say(
+         "On the design screen you can modify missiles and torpedoes. The table shows what each modification does, and "
+         "by how much it makes the weapon dearer and larger. Several can be combined.",
+         "Auf dem Entwurfsbildschirm kannst du Raketen und Torpedos umbauen. Die Tabelle zeigt, was jeder Umbau tut "
+         "und um wie viel er die Waffe teurer und größer macht. Mehrere lassen sich verbinden.")
+        .say("The first five are for missiles. Torpedoes take {m10}, {m14} and {m8}, one kind also {m12}.",
+             "Die ersten fünf sind für Raketen. Torpedos nehmen {m10}, {m14} und {m8}, eine Art auch {m12}.")
+        .part()
+        .say(
+            "Most are offered only when you have researched one or two fields further in the branch of the weapon. So "
+            "older missiles have more of them than new ones.",
+            "Die meisten gibt es erst, wenn du im Zweig der Waffe ein oder zwei Gebiete weiter geforscht hast. Ältere "
+            "Raketen haben daher mehr davon als neue.")
+        .say("{m13} needs the technology {59}.", "{m13} braucht die Technologie {59}.")
+        .part()
+        .say(
+            "The warheads separate only at the target: shot down on the way, all four are lost with one missile. How "
+            "missiles work at all stands on the page <rule:missiles>.",
+            "Die Sprengköpfe trennen sich erst am Ziel: Wird die Rakete unterwegs abgeschossen, sind alle vier "
+            "verloren. Wie Raketen überhaupt wirken, steht auf der Seite <rule:missiles>.");
 }
 
 void retreat(RuleWriter& w) {
@@ -528,6 +579,7 @@ void battle_pages(RuleWriter& w) {
     hitting(w);
     damage(w);
     missiles(w);
+    missile_modifications(w);
     retreat(w);
     boarding(w);
     bombing(w);

@@ -109,7 +109,7 @@ money; the few buildings whose price changes (in place of a smaller one, or buil
 only the own race or government cannot have is not said there. The own texts say only what [`docs/re`](../re) marks as verified. Names, texts and pictures of
 the game always come from the player's data; none are stored in the repository.
 
-**Pages about the rules (#2817):** 44 short pages under seven headings, from food to the score. `rule_pages()` (`src/app/src/encyclopedia_rules*.cpp`) puts them together, `rule_writer.hpp` names the marks of the texts.
+**Pages about the rules (#2817):** 45 short pages under seven headings, from food to the score. `rule_pages()` (`src/app/src/encyclopedia_rules*.cpp`) puts them together, `rule_writer.hpp` names the marks of the texts.
 - **True for the running game:** a number that stands in a rule table is read from the rules of the game (mods and a campaign's own rules included), examples are worked out from it. A sentence that depends on a rule option asks for it (`w.on`). What only the
   code knows (a building gives 2 food) stands in the text. Who changes a rule looks for its page. Formulas that both the rules and a page need are in `sim/rule_numbers.hpp`, so they cannot differ.
 - **A sentence that names a technology hidden from the reader is left out**, with it the line of the table. So these pages grow with the game; without any technology each still says something (a test).
