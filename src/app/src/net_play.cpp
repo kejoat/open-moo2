@@ -612,7 +612,8 @@ void NetHost::look_at_choice(Line& line, Millis now) {
 // The room as this guest may see it: names, races and banners of all, never anybody's picks.
 RoomWord NetHost::room_for_guest(const Line& line, const NetRoom& room) const {
     RoomWord out{.you = static_cast<std::uint8_t>(*line.empire),
-                 .computers = static_cast<std::uint8_t>(room.random ? 0 : room.computers),
+                 // Of a game that is made nobody knows any more whether the number was to stay a secret (#705).
+                 .computers = static_cast<std::uint8_t>(room.to_be && !room.random ? room.computers : 0),
                  .letters = table_.letters(),
                  .heard = line.chosen,
                  .verdict = line.verdict};
@@ -642,8 +643,8 @@ RoomWord NetHost::room_for_guest(const Line& line, const NetRoom& room) const {
 
 void NetHost::tell_room(Line& line, const NetRoom& room, Millis now) {
     if (line.stage != Line::Stage::playing || !line.empire || line.channel->ended() != Ended::no ||
-        line.channel->finishing()) {
-        return;
+        line.channel->finishing() || !line.channel->all_arrived()) {
+        return;  // one at a time: behind a line that is slow only the newest room waits
     }
     RoomWord word = room_for_guest(line, room);
     if (line.room_told != word) {

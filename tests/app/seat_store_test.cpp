@@ -275,6 +275,19 @@ TEST_CASE("seat store: a guest's seats have the person there and the date, one f
     CHECK(store.guest_seats()[0].host == "J\xC3\xBCrgen %");
 }
 
+TEST_CASE("seat store: one address cannot push the seats at others out (#2877)", "[app][net]") {
+    app::SeatStore store(fresh("openmoo2-seat-store-one-place"));
+    const std::string other = "127.0.0.1:5000", here = "127.0.0.1:47624";
+    REQUIRE(store.keep_seat_at({.place = other, .secret = secret(1), .stardate = 35010}));
+    for (std::uint8_t n = 0; n < 20; ++n) {
+        REQUIRE(store.keep_seat_at(
+            {.place = here, .secret = secret(static_cast<std::uint8_t>(10 + n)), .stardate = 35000}));
+    }
+    CHECK(store.seat_at(other) == secret(1));
+    CHECK(store.seat_at(here) == secret(29));
+    CHECK(store.guest_seats().size() == 1 + app::SeatStore::kMostAtPlace);
+}
+
 TEST_CASE("seat store: a name with control signs out of a prepared file is none (#2877)", "[app][net]") {
     const fs::path file = fresh("openmoo2-seat-store-signs");
     const std::string words = "guest 127.0.0.1:47624 " + app::game_id_from(secret(7)) + " A%0aB 35010";

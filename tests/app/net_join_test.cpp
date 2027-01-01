@@ -4,6 +4,7 @@
 // with a made-up line between them, made-up data and mods.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <deque>
 #include <filesystem>
@@ -236,6 +237,36 @@ TEST_CASE("network new game: a choice is taken only as a new game at one compute
     CHECK_FALSE(game->make().has_value());  // not before everybody has chosen
 }
 
+TEST_CASE("network new game: of all values of a pick only those of the sheet are taken (#2877)", "[app][net][sim]") {
+    Opened o("openmoo2-net-pick-values", 0);
+    const sim::RaceRules& rules = app::new_game_race_rules(*o.session);
+    const auto plain = sim::CustomRace{}.to_picks();
+    const auto game = o.to_be(5);
+    int taken = 0;
+    for (std::size_t pick = 0; pick < sim::kPickBytes; ++pick) {
+        // What the sheet can give there, said without the code that reads it.
+        const std::set<int> offered = pick == 0    ? std::set<int>{0, 2, 4, 6}
+                                      : pick <= 9  ? std::set<int>{0, 1, 2, 3}
+                                      : pick == 15 ? std::set<int>{-1, 0, 1}
+                                                   : std::set<int>{0, 1};
+        for (int value = -128; value <= 127; ++value) {
+            CAPTURE(pick, value);
+            auto picks = plain;
+            picks[pick] = static_cast<std::int8_t>(value);
+            app::NewGameChoices own = choice(5, 3);
+            own.custom_picks = picks;
+            const sim::CustomRace race = sim::CustomRace::from_picks(picks);
+            CHECK(race.government < sim::kGovernments);
+            const bool possible = offered.contains(value) && race.acceptable(rules) &&
+                                  race.penalties(rules) <= sim::kCustomRacePenaltyLimit;
+            const bool is_taken = game->choose(1, own) == Verdict::taken;
+            CHECK(is_taken == possible);
+            taken += is_taken ? 1 : 0;
+        }
+    }
+    CHECK(taken > 40);
+}
+
 TEST_CASE(
     "network new game: every race that clicks on the sheet can give is taken, and nothing beyond its limits (#2877)",
     "[app][net][sim]") {
@@ -444,6 +475,68 @@ TEST_CASE("network new game: when the game cannot be made the room stays with ev
     o.host_sits_down();
 }
 
+TEST_CASE("network new game: REMOVE works in every state of a seat that somebody holds (#2877)",
+          "[app][net][hotseat]") {
+    const bool made = GENERATE(false, true);
+    CAPTURE(made);
+    Opened o("openmoo2-net-remove-states", made ? 3 : 0);
+    if (made) {
+        o.open();
+    } else {
+        o.gather(choice(4, 2, "ANNA"));
+        o.press(Action::add);
+    }
+    o.round();
+    // Somebody takes the seat and never says that it has arrived.
+    app::NetGuest silent([&] { return o.line->connect("the next room"); }, app::make_game_list(*o.session, {}, false),
+                         [&] { return o.now; });
+    REQUIRE(silent.start());
+    for (int n = 0; n < 200 && o.who(1) != Who::joining; ++n) {
+        o.round();
+        if (o.who(1) != Who::joining) {
+            silent.pump(o.now);
+        }
+    }
+    REQUIRE(o.who(1) == Who::joining);
+    o.round();
+    o.press(Action::remove, 1);
+    REQUIRE(o.host.shown() == "choice-box");
+    o.answers(0);
+    o.rounds(5);
+    CHECK(o.who(1) == Who::free);
+    for (int n = 0; n < 200 && silent.ended() == net::Ended::no; ++n) {
+        o.round();
+        silent.pump(o.now);
+    }
+    CHECK(silent.ended() == net::Ended::no_seat);
+    if (!made) {
+        return;
+    }
+    // Somebody here plays for a guest who is gone: the seat can go all the same.
+    Program& first = o.joins();
+    Program& second = o.joins();
+    REQUIRE(o.who(2) == Who::here);
+    o.press(Action::begin);
+    o.host_sits_down();
+    o.ends(o.host);
+    o.until("the first guest's map", [&] { return first.shown() == "galaxy-map"; });
+    o.ends_program(second);
+    o.rounds(20);
+    o.press(ConsoleAction::play_for);
+    o.answers(0);
+    o.rounds(20);
+    REQUIRE(o.who(2) == Who::stand_in);
+    o.press(ConsoleAction::room);
+    o.rounds(5);
+    o.press(Action::remove, 2);
+    REQUIRE(o.host.shown() == "choice-box");
+    o.answers(0);
+    o.rounds(20);
+    CHECK(o.who(2) == Who::free);
+    CHECK_FALSE(o.game().host()->guests().at(2).stand_in);
+    CHECK(o.game().host()->secrets().size() == 1);
+}
+
 TEST_CASE("network new game: whoever gets a seat anew chooses anew, and the room is closed without a save (#2877)",
           "[app][net]") {
     Opened o("openmoo2-net-new-seats", 0);
@@ -617,6 +710,43 @@ TEST_CASE("network choice: somebody who chooses without end or never at all hold
     CHECK(o.game().waiting_room().begin == Block::none);
 }
 
+TEST_CASE("network choice: whoever has a slow line keeps it while somebody else chooses again and again (#2877)",
+          "[app][net]") {
+    Opened o("openmoo2-net-choose-slow", 0);
+    o.gather(choice(4, 2, "ANNA"));
+    o.press(Action::add);
+    o.round();
+    Program& ben = o.joins();
+    // His program gets and says nothing for ten seconds.
+    app::NetGuest slow([&] { return o.line->connect("the next room"); }, app::make_game_list(*o.session, {}, false),
+                       [&] { return o.now; });
+    REQUIRE(slow.start());
+    for (int n = 0; n < 200 && !slow.room(); ++n) {
+        o.round();
+        slow.pump(o.now);
+    }
+    REQUIRE(slow.room().has_value());
+    const Millis since = o.now;
+    int changes = 0;
+    while (o.now - since < 10'000) {
+        if (!Opened::line_of(ben).choice_waits()) {
+            Opened::line_of(ben).choose(choice(3, static_cast<std::uint8_t>(changes % 2), "BEN"),
+                                        DataLanguage::english);
+            ++changes;
+        }
+        o.round();
+    }
+    CHECK(changes > 40);
+    for (int n = 0; n < 200; ++n) {
+        o.round();
+        slow.pump(o.now);
+    }
+    CHECK(slow.here());
+    CHECK(slow.ended() == net::Ended::no);
+    REQUIRE(slow.room().has_value());
+    CHECK(slow.room()->seats.at(1).banner == o.game().next_game()->choice(1)->banner);  // the newest
+}
+
 TEST_CASE("network choice: in a loaded game nobody chooses, and the room says who has which seat (#2877)",
           "[app][net]") {
     Opened o("openmoo2-net-choose-loaded", 3);
@@ -626,7 +756,10 @@ TEST_CASE("network choice: in a loaded game nobody chooses, and the room says wh
     REQUIRE(room_of(guest).seats.size() == 3);
     CHECK_FALSE(room_of(guest).game.has_value());
     CHECK(room_of(guest).you == 1);
-    CHECK(room_of(guest).computers == 2);
+    // Nobody knows any more whether the number of computer players was to stay a secret: neither side reads one.
+    CHECK(room_of(guest).computers == 0);
+    CHECK(dynamic_cast<const ui::NetRoomScreen&>(*guest.screens->top()).view().players.empty());
+    CHECK(dynamic_cast<const ui::NetRoomScreen&>(*o.host.screens->top()).view().players.empty());
     for (std::size_t n = 0; n < 3; ++n) {
         CHECK(room_of(guest).seats[n].chosen);
         CHECK(room_of(guest).seats[n].name == o.session->save->players[n].leader);
@@ -984,6 +1117,47 @@ TEST_CASE("network page: whoever loses the seat reads why, and can go to another
     CHECK(p.program.shown() == "menu");
     CHECK_FALSE(p.session->net_game);
     CHECK(o.who(1) == Who::gone);  // it stays his
+}
+
+TEST_CASE("network page: a guest can leave, however often the other computer changes its mind (#2877)", "[app][net]") {
+    Opened o("openmoo2-net-page-flips", 2);
+    o.open();
+    AtPage p(o, "openmoo2-net-page-flips-seats");
+    p.joins(kHere);
+    REQUIRE(p.program.shown() == "net-room");
+    const bool flips = GENERATE(false, true);
+    CAPTURE(flips);
+    bool gathers = false;
+    if (!flips) {
+        o.game().host()->gather(false);  // the console: nobody has called him to a map yet
+        p.rounds(100);
+        REQUIRE(p.program.shown() == "hand-over");
+    }
+    // He presses what leads out as soon as he sees it, once in a second.
+    const Millis since = o.now;
+    int press = 0;
+    while (p.program.shown() != "menu" && o.now - since < 60'000) {
+        if (flips && press % 5 == 0) {
+            o.game().host()->gather(std::exchange(gathers, !gathers));
+        }
+        p.round();
+        if (++press % 60 != 0 || p.program.screens->fading()) {
+            continue;
+        }
+        const std::string shown = p.program.shown();
+        if (shown == "net-room") {
+            const auto* const room = dynamic_cast<const ui::NetRoomScreen*>(p.program.screens->top());
+            p.click(*room->place_of(Action::close));
+        } else if (shown == "hand-over") {
+            p.click(ui::HandOverScreen::button_rect(0));
+        } else if (const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(p.program.screens->top())) {
+            p.click(*box->option_rect(0));
+        }
+    }
+    CHECK(p.program.shown() == "menu");
+    CHECK(o.now - since < 30'000);
+    p.rounds(5);
+    CHECK_FALSE(p.session->net_game);
 }
 
 TEST_CASE("lost press: the page to join a network game (#1507, #2877)", "[ui][lost-press][net]") {
