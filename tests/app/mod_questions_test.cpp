@@ -245,6 +245,44 @@ TEST_CASE("mod question in the program: a question of the first turn comes befor
     CHECK(named == 1);
 }
 
+// The map of a loaded game is made before the player says whether the scripts of it may run here. Until then nobody
+// asks, and the question of the first turn was forgotten: only the name of the home star came.
+TEST_CASE("mod question in the program: a loaded first turn asks behind the yes to its script",
+          "[app][mods][script][ask][saves]") {
+    for (const bool allowed : {true, false}) {
+        INFO("he says " << (allowed ? "yes" : "no"));
+        Asked g("openmoo2-mod-ask-loaded-first");
+        auto built = app::build_galaxy_map(g.session, "first");
+        REQUIRE(built.has_value());
+        auto& map = dynamic_cast<ui::GalaxyMapScreen&>(**built);
+        g.session.pending_reports.clear();
+        g.session.scripts_allowed.clear();
+        REQUIRE(app::mod_question_waits(g.session));
+        int named = 0;
+        app::ask_behind_reports(g.session, map, [&named](ui::GalaxyMapScreen&) { ++named; });
+        CHECK(named == 0);
+        REQUIRE(map.has_start_prompt());
+        if (allowed) {
+            app::allow_script_mark(g.session, mods::script_mark(*g.session.mod_scripts->front().mod), false);
+            REQUIRE(app::mod_asks(g.session));
+        } else {
+            app::end_mod_script(g.session, 0);
+        }
+        // Without the pictures of the box the answer for a closed one counts at once; either way he was asked.
+        const ui::Transition shown = map.tick();
+        CHECK((shown.kind == ui::Transition::Kind::push || !app::mod_asks(g.session)));
+        CHECK(named == (allowed ? 0 : 1));
+        CHECK(map.has_start_prompt() == allowed);
+        if (allowed) {
+            if (app::mod_asks(g.session)) {
+                g.answer(0);
+            }
+            (void)map.tick();  // and the name of the home star behind it
+            CHECK(named == 1);
+        }
+    }
+}
+
 TEST_CASE("mod question in the program: the recording has the answers and plays the same game",
           "[app][mods][script][ask][saves]") {
     Asked g("openmoo2-mod-ask-replay", kAsks, true);

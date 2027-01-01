@@ -100,7 +100,8 @@ bool name_home_star(Session& session, const std::string& name) {
 
 // The same prompt for a loaded game.
 void ask_behind_reports(Session& session, ui::GalaxyMapScreen& map, std::function<void(ui::GalaxyMapScreen&)> then) {
-    if (session.pending_reports.empty() && !mod_asks(session)) {
+    // Whether a script asks is known only when the player has said whether the scripts of a loaded game may run.
+    if (session.pending_reports.empty() && !mod_asks(session) && !mod_question_waits(session)) {
         then(map);
         return;
     }
@@ -108,6 +109,7 @@ void ask_behind_reports(Session& session, ui::GalaxyMapScreen& map, std::functio
         session.open_window.reset();                            // the one before is closed: read
         const bool question = session.pending_reports.empty();  // of a mod, behind the messages as after every turn
         if (question && !mod_asks(session)) {
+            then(self);  // he has said no: nobody asks
             return ui::Transition::stay();
         }
         self.set_turn_picture(false);
