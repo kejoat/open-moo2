@@ -56,7 +56,7 @@ NetStart::NetStart(const Options& options) : options_(options) {
 
 // The codes of free seats do not stay behind.
 NetStart::~NetStart() {
-    if (!codes_.empty()) {
+    if (codes_written_) {
         std::error_code ec;
         std::filesystem::remove(content::from_utf8(options_.net_codes), ec);
     }
@@ -169,6 +169,7 @@ void NetStart::write_codes(const Session& session) {
     }
     if (now != codes_ && !replace_private_file(content::from_utf8(options_.net_codes), bytes_of(now))) {
         codes_ = now;
+        codes_written_ = true;
     }
 }
 

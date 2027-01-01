@@ -32,7 +32,8 @@ private:
     [[nodiscard]] std::string code_of_option(const std::function<void()>& system) const;
     void write_codes(const Session& session);
     const Options& options_;
-    std::string codes_{};  // what --codes holds now
+    std::string codes_{};         // what --codes holds now
+    bool codes_written_ = false;  // the file is there, perhaps without a code: it goes with this program
     std::unique_ptr<Library> library_;
 };
 
