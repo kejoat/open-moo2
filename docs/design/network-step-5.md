@@ -1,6 +1,6 @@
 # Network play, step 5: open a game and join it in the home network (issue #2455)
 
-Status 2027-01-01: **pieces 1 to 5 of section 6 are built** (piece 4: #2766, piece 5: #2877). Only the hidden start option `--network PORT` and the tests lead to the room, so no player meets it before piece 6. Remake only. Classic keeps the notice it shows today and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
+Status 2027-01-01: **all six pieces of section 6 are built** (piece 4: #2766, piece 5: #2877, piece 6: #2595). Remake only. Classic keeps the notice it always had and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
 the steps in [`network-steps.md`](network-steps.md), the parts this step puts together in [`one-door.md`](one-door.md) and [`network-messages.md`](network-messages.md).
 
 In short:
@@ -8,8 +8,7 @@ In short:
 - One computer opens a game and calculates it. The others join it by its address and play one after the other, each with their own screens, language and settings.
 - **Only the thread of the window touches the lines.** The thread of the turn never does. So the lines are looked after at every moment, also while a turn is calculated.
 - No guest can hold up the others for longer than a fixed time, and the person at the deciding computer can end every wait for them with a click. That person has the same time as a guest (section 2, "The person at the deciding computer").
-- **The library is in the build** (S189, #2483), with libsodium. Until piece 6 a line only goes from one program to another **inside one computer**, for tests.
-  Pieces 1 and 3 to 5 need no library, and for the two programs of piece 2 we take its line at once instead of one of our own that would be thrown away. Piece 6 opens the home network.
+- **The library is in the build** (S189, #2483), with libsodium. A game is open for the home network; other homes come in only by a switch that is off in every new game (section 5).
 
 ## 1. What the player sees
 
@@ -297,7 +296,8 @@ The waiting room says "Battles with players at other computers are calculated." 
 | a real source for the secrets | that of the operating system | 2 |
 | the interface of a line | why it ended, for the sentence on the page; `stop_listening()` says "nobody new comes in, whoever is there stays" | 2 |
 | limits by address | 64 lines without a proof in all, and when they are taken one of the address with the most goes; five wrong codes from one address end it for ten minutes, 2000 for one code close the seat until it is offered again. They stand with the code, before `NetHost`, which gets proven lines only; its own limits stay for the lines inside one computer | 6 |
-| two programs side by side | hidden start options `--host PORT`, `--join ADDRESS`; 127.0.0.1 only | 2 |
+| two programs side by side | hidden start options `--host PORT`, `--join ADDRESS`, `--network PORT`; 127.0.0.1 only, for good | 2 |
+| which address is near | one rule for all who ask (`net/address.hpp`): the line, the room and the page to join | 6 |
 | windows of the questions at the guest, their numbers checked before they are shown; the console while waiting | troops, record and sides are compared with the copy; what does not fit is left out and logged | 3 |
 | the film of a ground battle | the question brings who hits whom, blow by blow; never the state of the luck | 3 |
 | the land behind it draws buildings of a colony that is not theirs | the kinds that window can draw, as yes or no, for this one colony | 3 |
@@ -325,7 +325,14 @@ Everything else on this page is a default of this plan, not a decision of the ow
 ## 5. Safety
 
 - **It listens only while a person has opened a game** and ends with that game. Never at the start of the program, never because of a setting, a save or a mod. The room and the console say that the game is open as long as it is, and the log notes the beginning and the end.
-- **Only the home network.** It takes lines from private addresses only (those of home networks, and this computer). A switch in the room, off at every new game, opens it to others, with a sentence on what that means. The program asks no router to open a port.
+- **Only the home network.** It takes lines from private addresses only: this computer, 10/8, 172.16/12, 192.168/16, 169.254/16, fe80::/10, fc00::/7. The line looks at the address before it accepts anything (`changed()` in `library_line.cpp`); whoever comes from elsewhere is turned away. That a program is there can be seen from outside all the same: the library answers the first greeting of anybody by itself.
+  A switch in the room (CHANGE beside the address), off at every new game and never saved, lets others in, after a page that says what that means. 100.64/10, which private networks over the internet use, counts as another home. Switched off again, everybody from elsewhere who has proved nothing yet goes; whoever has a seat stays until the line ends.
+  The program asks no router to open a port.
+- **One address, never all.** The port is open at one address of this computer: the one of the card that leads out of the network, or another one that the person chooses in the room. Never at `0.0.0.0`, never for IPv6, never at an address that everybody on the internet reaches by itself.
+  Every ten seconds the program looks whether the computer still has that address. If not, the game is open at the new one, and the room says so. Whoever has a seat then joins at the new address with a new code.
+- **Who is called:** an address at home at once, any other one only after a question, each time, because whoever listens there sees the caller's address on the internet.
+- **Without a window nothing of this opens:** `--host`, `--join` and `--network` stay on 127.0.0.1, and a headless program without them has no way to other computers at all. The line itself has a limit that holds for listening and for calling (`LineLibrary::limit`): this computer in every program without a window,
+  and nothing at all in a test program, unless a variable says that it runs on a server (`tests/net/stay_here.cpp`). Only the program itself hands out the way to NETWORK (`NetStart::offer_network`). So no test on somebody's computer can bring up a window of the firewall.
 - **What others see** stands in the room before anybody can join: the address, names, races, settings. Nothing about the computer goes out ([`network-messages.md`](network-messages.md) section 4).
 - **Nobody can work out the luck of the game** (#2595). The state of the random numbers is one number of 32 bits, as in the original. Measured: 32 answers of one bit each (which of two wordings a counter-offer has) lead to exactly one state, in 20 s on one core; the seed of a galaxy was found in the same time from the map alone.
   So every draw of the set-up has a number of its own from the operating system (`sim::DrawSource`, `app/src/new_game_draws.*`), and the running game gets a new state from there after every order of a guest that drew, and at the start and the end of each turn (`app/src/net_luck.*`). The recording keeps each as a change and plays as before. Rules and chances stay the same.
@@ -333,13 +340,13 @@ Everything else on this page is a default of this plan, not a decision of the ow
 - **Nobody can talk without end:** one seat may say 8 MiB at once and 256 KiB in a second after that, over all its lines (`NetHost::may_say`); in a turn an honest program says at most twice 2 MiB. Beyond it the line ends and the seat stays.
 - **Every message is checked as today,** and the new ones (room, choice of a race) get the same: a largest size, checked numbers, a place in the random tests.
 - **Limits:** for lines without a proof and for wrong codes as in [`network-library.md`](network-library.md) section 4; as many seats as the game has people; sizes and requests as today; times as in section 2.
-- **The library is the one of S189, and no other.** Until piece 6 the program takes and calls 127.0.0.1 only.
-- **Tests** listen on 127.0.0.1 with a port the system gives, so no window of the firewall opens.
+- **The library is the one of S189, and no other.** It starts with the first use of NETWORK, not with the program.
+- **Tests** listen on 127.0.0.1. The few that use an address of the network, and the game between several computers (`tests/net/two_computers.py`: each end in a network of its own, joined by virtual cables, with other homes, a bad line and a change of address), run on GitHub's machines only.
 - Before players get it: a check by somebody who has not built it.
 
 ## 6. The pieces
 
-Each is one hand-in, joined before the next begins. Until piece 6 the entry NETWORK shows today's notice.
+Each was one hand-in, joined before the next began. Until piece 6 the entry NETWORK showed the notice that it is no part of the version yet; macOS still shows it, because it has no line.
 
 | # | Piece | Afterwards | Tests |
 |---|---|---|---|
@@ -348,6 +355,6 @@ Each is one hand-in, joined before the next begins. Until piece 6 the entry NETW
 | 3, built | **The guest's program:** console, windows of the questions, no connection, coming back | a guest can play everything in it | each window once from an English to a German program; the pictures of a guest against those of the same person at one computer; numbers that do not fit. **Not tried:** the pictures, and through two whole programs every window but those of a battle and the talk before it (#2493) |
 | 4, built | **The room, for a game that exists** (started or loaded): seats with a place for their codes, gone, play for them, close, and why somebody was sent away, with both versions (`NetHost::refused()`); seats in the save, secrets beside the settings | the person at the deciding computer has everything in hand | each state and button; crash and load; keyboard light, larger letters, 21:9; Classic unchanged |
 | 5, built | **The page to join, reasons, own race** in the room (#2877) | complete but for the home network | each reason; two who want the same banner or race; what a guest chooses is checked like a new game's |
-| 6 | **The home network** (#2595): the library of step 4 behind `Connector`, a code for each seat that proves both ends, limits by address, the hint | people play in the home network | loss and delay of the library; wrong codes; two real programs with a code between them (the right one, a wrong one, the end after too many tries); addresses from outside; a check by somebody else |
+| 6, built | **The home network** (#2595): the library of step 4 behind `Connector`, a code for each seat that proves both ends, limits by address, the hint | people play in the home network | loss and delay of the library; wrong codes; two real programs with a code between them (the right one, a wrong one, the end after too many tries); addresses from outside; a check by somebody else |
 
 Piece 6 needs the library in the game (S189); 1 to 5 do not wait for it. Help, website and the notes for players come with 6, because nobody can use it before.

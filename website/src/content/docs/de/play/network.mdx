@@ -32,6 +32,29 @@ Beide brauchen dieselbe Version von OpenMOO2, dieselben eingeschalteten Mods und
 
 Mehr Personen: **NOCH EIN PLATZ** im Raum. Jeder freie Platz hat seinen eigenen Code.
 
+## Die Adresse und Leute aus anderen Haushalten
+
+Der Raum zeigt die Adresse dieses Computers im Heimnetz. **ÄNDERN** daneben bietet zweierlei:
+
+- **Eine andere Adresse,** wenn der Computer mehrere hat, zum Beispiel über Kabel und über WLAN. Nimm die des Netzes, in dem
+  die anderen sind.
+- **Auch Leute aus anderen Haushalten.** Das ist in jedem neuen Spiel aus. Dann können nur Leute in deinem Heimnetz beitreten,
+  alle anderen werden abgewiesen. Ist es an, kann jeder Computer im Internet anklopfen, aber ohne Code kommt niemand herein.
+
+Für Leute aus anderen Haushalten muss das Spiel von außen erreichbar sein. Dafür gibt es zwei Wege:
+
+- **Dein Router leitet den UDP-Port 47624** an deinen Computer weiter ("Portfreigabe"). Das stellst du selbst am Router ein, das
+  Spiel tut es nie. Die anderen geben die Adresse deines Routers im Internet ein. Bei manchen Anbietern geht das nicht, weil
+  sich dort mehrere Haushalte eine Adresse teilen.
+- **Ein privates Netz über das Internet** (VPN), das eure Computer verbindet, als stünden sie in einem Haushalt. Die Adresse ist
+  die, die dieses Netz deinem Computer gegeben hat. Adressen, die mit 100.64 bis 100.127 beginnen, stehen nur zur Wahl, wenn
+  auch Leute aus anderen Haushalten beitreten dürfen.
+
+Bevor dein Programm eine Adresse außerhalb deines Heimnetzes anruft, fragt es dich jedes Mal.
+
+**Bekommt der Computer eine andere Adresse,** sagt es der Raum. Lies den anderen die neue vor. Wer schon einen Platz hatte,
+braucht dann einen neuen Code.
+
 ## Spielen
 
 - Ihr spielt nacheinander, in der Reihenfolge des Raums. Wer wartet, sieht, wer spielt. Bist du dran, öffnet sich deine Karte von selbst.
@@ -71,7 +94,8 @@ Mehr Personen: **NOCH EIN PLATZ** im Raum. Jeder freie Platz hat seinen eigenen 
 
 | Was du liest | Was hilft |
 | --- | --- |
-| Unter dieser Adresse antwortet niemand | Ist der Raum am anderen Computer offen? Ist es die Adresse, die jetzt dort steht? Hat Windows dort gefragt, und wurde es erlaubt? Sind beide im selben Netz (nicht einer im Gastnetz des Routers)? |
+| Unter dieser Adresse antwortet niemand | Ist der Raum am anderen Computer offen? Ist es die Adresse, die jetzt dort steht? Hat Windows dort gefragt, und wurde es erlaubt? Sind beide im selben Netz (nicht einer im Gastnetz des Routers)? Aus einem anderen Haushalt: Ist das im Raum eingeschaltet? |
+| Dieser Computer ist gerade in keinem Netz | Verbinde ihn über Kabel oder WLAN. Der Raum zeigt die Adresse nach wenigen Sekunden von selbst |
 | Der Code stimmt nicht, oder die Verbindung ist abgebrochen | noch einmal eingeben, Buchstabe für Buchstabe. I und O kommen nicht vor |
 | Zu viele Versuche | zehn Minuten warten |
 | Ihr habt verschiedene Versionen, Regeln oder Mods | beides wird genannt; das ältere Programm erneuern oder die Mods gleich einschalten |
