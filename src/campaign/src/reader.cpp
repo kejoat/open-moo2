@@ -1982,7 +1982,7 @@ private:
                     both(m->line, "ships: at_least exceeds choose", "Schiffe: at_least ist größer als choose");
                     break;
                 }
-                if (ships.at_least.values[i] > 0 && ships.reserve.empty()) {
+                if (ships.at_least.values[i] > 0 && m->find("reserve") == nullptr) {
                     both(m->line, "ships: at_least needs a reserve design",
                          "Schiffe: at_least braucht einen Entwurf unter reserve");
                     break;
@@ -2312,6 +2312,7 @@ private:
         }
         if (!s->is_array()) {
             out.start = id_of(*s, "start");
+            out.start_line = s->line;
             return;
         }
         unsettled_ = true;
@@ -2330,6 +2331,7 @@ private:
             }
             if (last) {
                 out.start = way.to;
+                out.start_line = way.line;
             } else {
                 out.start_ways.push_back(std::move(way));
             }

@@ -338,6 +338,7 @@ struct Campaign {
     std::vector<std::string> languages{};
     std::string default_language{};
     std::string start{};
+    std::uint32_t start_line = 0;
     std::vector<Link> start_ways{};  // looked at before `start`: the first whose condition is true
     StartRules open{};               // what is asked at the start
     bool unsettled = false;          // something waits for the answers: settled() makes the campaign that is played
