@@ -95,7 +95,9 @@ DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, C
                      }});
     for (ui::SettingRow& row : rows_) {
         row.reset = std::function<void(ComfortSettings&)>{};  // "Defaults" leaves the window as it is
+        row.window = true;
     }
+    rows_[2].falls = true;
     refresh();
 }
 

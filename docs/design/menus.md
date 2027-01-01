@@ -185,7 +185,7 @@ The letters are the same in both languages.
 
 ## Every setting
 
-140 rows on six pages: 131 settings of `openmoo2.ini`, seven lines that open a window and two that act at once (next piece of music, tips again). The player's own keys stand behind "change the keys",
+141 rows on six pages: 132 settings of `openmoo2.ini`, seven lines that open a window and two that act at once (next piece of music, tips again). The player's own keys stand behind "change the keys",
 42 keys have no row of their own (`new_game_*` counted as one). No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
@@ -296,13 +296,14 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 7 | size of the pointer (#2425, #2981) | `pointer_scale` | new |
 |  | 8 | the races' pointers move a little: as the other animations, always or never (#2440, #2936) | `pointer_moves` | new |
 |  | 9 | wheel moves lists | `wheel_lists` | F |
-|  | 10 | map moves at the edge | `edge_scroll` | F |
-|  | 11 | map zooms without steps (#600) | `seamless_zoom` | F |
-|  | 12 | the map looks deep (#1005) | `map_depth` | new |
-|  | 13 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
-|  | 14 | a click on a star opens the colony | `game_auto_select_colony` | O |
+|  | 10 | the wheel changes a setting while it is over its value (#2982) | `wheel_settings` | new |
+|  | 11 | map moves at the edge | `edge_scroll` | F |
+|  | 12 | map zooms without steps (#600) | `seamless_zoom` | F |
+|  | 13 | the map looks deep (#1005) | `map_depth` | new |
+|  | 14 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
+|  | 15 | a click on a star opens the colony | `game_auto_select_colony` | O |
 
-14 rows, 2 headings.
+15 rows, 2 headings.
 
 ### Interface
 

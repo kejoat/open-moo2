@@ -18,7 +18,8 @@ constexpr int kVolumeStep = 10;
 constexpr std::int32_t kValueRight =
     kPageScrollLeft - 8;  // right edge of values and volume bars, from the panel's left
 constexpr std::int32_t kScrollLeft = kPageScrollLeft;
-constexpr std::int32_t kTextDown = 4;  // from a line's top to its text
+constexpr std::int32_t kValueEdge = 8;  // so far left of a volume bar the pointer already counts for it
+constexpr std::int32_t kTextDown = 4;   // from a line's top to its text
 constexpr std::int32_t kFullRuleDown =
     kMetalFirstRow + static_cast<std::int32_t>(SettingsLayout::kMostLines) * kMetalRowPitch + 5;
 constexpr std::int32_t kHelpBelowRule = 6;
@@ -332,6 +333,58 @@ void SettingsScreen::set_volume(std::size_t row, std::int32_t pointer_x) {
     }
 }
 
+std::optional<std::size_t> SettingsScreen::value_at(render::Point at) const {
+    const auto line = visible_line(at);
+    const auto row = row_at(at);
+    if (!row || locked(list_.rows[*row])) {
+        return std::nullopt;
+    }
+    const SettingKind kind = list_.rows[*row].kind;
+    // The column of the volume bars at least, so the field stays the same while short and long words change.
+    std::int32_t left = layout_.volume(0).x - kValueEdge;
+    left = *line < value_left_.size() ? std::min(left, value_left_[*line]) : left;
+    return (kind == SettingKind::volume || kind == SettingKind::choice) && at.x >= left ? row : std::nullopt;
+}
+
+bool SettingsScreen::wheel_changes(const InputEvent& e) {
+    if (!values_.comforts.wheel_settings || volume_drag_) {
+        wheel_run_.reset();
+        scroller_.handle(e);
+        return false;
+    }
+    if (resting_ && rests_elsewhere_ && e.pos == *resting_) {
+        return true;  // the page has moved under the pointer: as a click, it does not count
+    }
+    if (!wheel_run_ || wheel_run_->at != e.pos) {
+        const auto row = value_at(e.pos);
+        wheel_run_ = row ? std::optional{WheelRun{e.pos, row}} : std::nullopt;
+    }
+    if (!wheel_run_ || !wheel_run_->row) {
+        const std::size_t before = scroller_.first();
+        scroller_.handle(e);
+        if (scroller_.first() != before) {
+            wheel_run_ = WheelRun{e.pos, std::nullopt};
+        }
+        return false;
+    }
+    const SettingRow& row = list_.rows[*wheel_run_->row];
+    focus_ = wheel_run_->row;
+    if (locked(row) || wheel_waits_) {
+        return true;
+    }
+    const int direction = (e.wheel > 0) != row.falls ? 1 : -1;
+    const std::int32_t steps = row.window ? 1 : std::abs(e.wheel);
+    bool other = false;
+    for (std::int32_t i = 0; i < steps && step_setting(values_, row, direction); ++i) {
+        other = true;
+    }
+    if (other) {
+        wheel_waits_ = row.window;
+        changed();
+    }
+    return true;
+}
+
 // Arrow keys move the marked row and keep it visible.
 void SettingsScreen::move_focus(int direction) {
     if (list_.rows.empty()) {
@@ -473,6 +526,9 @@ void SettingsScreen::resized(std::optional<render::Point> own, render::Point at)
         set_frame_shift(centred.x - own->x, centred.y - own->y);
     }
     resting_ = in_frame(at);
+    if (wheel_run_) {
+        wheel_run_->at = *resting_;  // the same line lies there again
+    }
     rests_elsewhere_ = on_page && (row_at(*resting_) != row_at(*own) || buttons_.at(*resting_) != buttons_.at(*own));
     OPENMOO2_LOG_DEBUG("ui", "settings: another size, the pointer is at {},{} of the page{}", resting_->x, resting_->y,
                        rests_elsewhere_ ? ", on another line: a click does not count" : "");
@@ -513,10 +569,14 @@ Transition SettingsScreen::handle(const InputEvent& e) {
     if (button_held || buttons_.active()) {
         return Transition::stay();
     }
-    if (scroller_.handle(e)) {
-        if (e.type == InputEvent::Type::mouse_wheel) {
+    if (e.type == InputEvent::Type::mouse_wheel && e.wheel != 0) {
+        if (!wheel_changes(e)) {
             focus_ = row_at(e.pos);  // another row is under the pointer now
+            focus_in_sight();
         }
+        return Transition::stay();
+    }
+    if (scroller_.handle(e)) {
         focus_in_sight();
         return Transition::stay();
     }
@@ -557,7 +617,7 @@ Transition SettingsScreen::handle(const InputEvent& e) {
             return list_.rows[*row].kind == SettingKind::action ? act(*row) : Transition::stay();
         }
         if (list_.rows[*row].kind == SettingKind::volume) {
-            if (e.pos.x >= layout_.volume(0).x - 8) {
+            if (e.pos.x >= layout_.volume(0).x - kValueEdge) {
                 volume_drag_ = row;
                 set_volume(*row, e.pos.x);
             }
@@ -582,7 +642,8 @@ std::vector<HeldButton> SettingsScreen::held_buttons() const {
             !locked(list_.rows[line->row])) {
             const render::Rect bar = layout_.volume(v);
             const render::Rect row = layout_.line(v);
-            out.push_back({.field = {bar.x - 8, row.y, row.x + row.w - bar.x + 8, row.h}, .own = true});
+            out.push_back(
+                {.field = {bar.x - kValueEdge, row.y, row.x + row.w - bar.x + kValueEdge, row.h}, .own = true});
         }
     }
     out.push_back(rest);
@@ -653,6 +714,7 @@ void SettingsScreen::draw_small_picture(Surface& surface, const render::PointerF
 
 // The dialog: rows, scroll bar, the marked row's help and the two buttons.
 void SettingsScreen::draw(Surface& surface) {
+    wheel_waits_ = false;
     if (!art_) {
         return;
     }
@@ -668,6 +730,7 @@ void SettingsScreen::draw(Surface& surface) {
                      switches ? layout_.rule_down() - (panel.list().y - panel.at.y) : 0);
     draw_metal_rule(painter, art, panel, panel.at.y + layout_.rule_down());
 
+    value_left_.assign(layout_.visible(), panel.at.x + kValueRight);
     for (std::size_t v = 0; v < layout_.visible(); ++v) {
         const SettingsLine* line = line_at(v);
         if (line == nullptr) {
@@ -694,10 +757,12 @@ void SettingsScreen::draw(Surface& surface) {
             case SettingKind::choice: {
                 const std::int32_t wide = painter.text(look, {panel.at.x + kValueRight, text_at.y},
                                                        setting_choice_text(values_, row, lang), TextPlace::right);
+                value_left_[v] -= wide;
                 if (row.picture) {
                     constexpr std::int32_t kGap = 5;
                     draw_small_picture(surface, row.picture(row.get(values_)),
                                        {panel.at.x + kValueRight - wide - kGap, r.y + r.h / 2});
+                    value_left_[v] -= kGap + small_.side;
                 }
                 break;
             }

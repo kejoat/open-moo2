@@ -140,6 +140,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"controls", "Mouse", "pointer_size", "of an older version, only read"},
     {"controls", "Mouse", "pointer_moves"},
     {"controls", "Mouse", "wheel_lists"},
+    {"controls", "Mouse", "wheel_settings"},
     {"controls", "Mouse", "edge_scroll"},
     {"controls", "Mouse", "seamless_zoom"},
     {"controls", "Mouse", "map_depth"},

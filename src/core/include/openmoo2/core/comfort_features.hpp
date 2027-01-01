@@ -31,6 +31,7 @@ struct ComfortFeatures {
     bool quick_save = true;        // F5 saves, F9 loads
     bool save_in_battle = true;    // a battle can be saved and left, and goes on there after loading (#439)
     bool wheel_lists = true;       // the mouse wheel scrolls the lists
+    bool wheel_settings = false;   // over a value of a settings page it changes that (#2982)
     bool fleet_keys = true;        // mark ships by kind and send them to the last destination (#296)
     bool build_lists = true;       // named build lists for colonies (#295)
     bool find_by_name = true;      // J finds a star, colony, fleet or leader (#298)
@@ -96,6 +97,7 @@ struct ComfortFeatures {
                 .quick_save = false,
                 .save_in_battle = false,
                 .wheel_lists = false,
+                .wheel_settings = false,
                 .fleet_keys = false,
                 .build_lists = false,
                 .find_by_name = false,
@@ -182,6 +184,11 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "The mouse wheel scrolls the lists of the original's screens. The windows OpenMOO2 adds always scroll.",
      "Das Mausrad blättert in den Listen der Bildschirme des Originals. Die Fenster, die OpenMOO2 hinzufügt, blättern "
      "immer."},
+    {"wheel_settings", &ComfortFeatures::wheel_settings, "Mouse wheel changes settings", "Mausrad ändert Einstellungen",
+     "On these pages the mouse wheel changes a value while you point at it, at the right of its line. Over the text at "
+     "the left it scrolls.",
+     "Auf diesen Seiten ändert das Mausrad einen Wert, wenn du rechts in der Zeile auf ihn zeigst. Über dem Text links "
+     "blättert es."},
     {"keys_fleets", &ComfortFeatures::fleet_keys, "Keys for the ships of a fleet", "Tasten für Schiffe einer Flotte",
      "Fleet panel and fleets screen: {fleet_all} all, {fleet_none} none, {fleet_armed} able to fight, {fleet_class} "
      "one "

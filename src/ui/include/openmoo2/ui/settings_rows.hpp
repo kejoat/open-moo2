@@ -52,6 +52,8 @@ struct SettingRow {
     Bilingual heading{};            // filled in by page_rows() (settings_pages.hpp)
     // Choice rows: a small picture beside the value, the first one of the film (the mouse pointers, #2426).
     std::function<render::PointerFilmPtr(int value)> picture{};
+    bool falls = false;   // choice rows: the largest comes first, so the wheel goes the other way (#2982)
+    bool window = false;  // a change gives the window another size: the wheel waits until that is seen
 };
 
 // What an action row asks for: its key without "open:".
