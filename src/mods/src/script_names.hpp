@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/mods/mod.hpp"
+#include "openmoo2/mods/script.hpp"
 #include "openmoo2/scripting/campaign_api.hpp"
 #include "openmoo2/sim/mission.hpp"
 
@@ -24,6 +25,9 @@ struct ScriptWords {
                                                                         std::span<const scripting::Value> args);
 [[nodiscard]] Expected<sim::CampaignOrder, std::string> order_of(const ScriptWords& words,
                                                                  const scripting::Command& command);
+// What act.ask asks, without the turn; whether a person plays the empire is not looked at.
+[[nodiscard]] Expected<AskedQuestion, std::string> question_of(const ScriptWords& words,
+                                                               const scripting::Command& command);
 // The place of a name in "shown" of mod.json.
 [[nodiscard]] Expected<int, std::string> shown_name(const Mod& mod, const scripting::Value& arg);
 // The empire of an argument, from 0.

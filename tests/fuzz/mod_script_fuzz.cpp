@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // libFuzzer target for the scripts of mods (#2801). The first byte says what the others are:
 //   's' or anything else: the script of a mod, played beside a second mod for four turns on a new game from made-up
-//       names and the real rules. No script may crash the game or draw from its random numbers, and the same game must
-//       come out when it is saved and loaded before every turn and every turn is run once and dropped before it counts.
-//       What Classic makes of it is nothing at all.
+//       names and the real rules; its questions get each answer in turn, or none (#2845). No script may crash the game
+//       or draw from its random numbers, and the same game must come out when it is saved and loaded before every turn
+//       and every turn is run once and dropped before it counts. What Classic makes of it is nothing at all.
 //   'l': the lines of a save about two scripts. Whatever they say, they are read; what runs on has values inside its
 //       limits, and what is written again is read as the same.
 //   'f': the archive of a save with the scripts in it.
@@ -120,7 +120,25 @@ struct Played {
     std::vector<mods::ScriptNews> news{};
 };
 
+// A question that waits is whole, and for a person. It gets its first answer, its second one, or none at all.
+void answer(mods::GameScript& s, int person, std::int64_t n) {
+    if (!s.asked) {
+        return;
+    }
+    const mods::AskedQuestion& q = *s.asked;
+    if (!s.runs() || q.given || q.empire != person || q.answers.empty() || q.answers.size() > scripting::kMostAnswers ||
+        q.closed >= q.answers.size()) {
+        wrong();
+    }
+    if (n % 3 != 0) {
+        s.asked->given = static_cast<std::uint8_t>(static_cast<std::size_t>(n % 3 - 1) % q.answers.size());
+    }
+}
+
 void turn(Played& p, bool begins) {
+    for (mods::GameScript& s : p.scripts) {
+        answer(s, 0, p.game.stardate);
+    }
     p.game.stardate += begins ? 0 : 1;
     const mods::ScriptsStep step = mods::run_scripts(p.scripts, p.game, world().rules, GameMode::remake, begins);
     if (!step.machine_fault.empty()) {
@@ -188,6 +206,12 @@ void use(mods::ReadScripts read) {
                 n.number < -mods::kMostCounter) {
                 wrong();
             }
+        }
+        if (s.asked &&
+            (!s.runs() || s.asked->empire >= 13 || s.asked->turn < 1 || s.asked->answers.empty() ||
+             s.asked->answers.size() > scripting::kMostAnswers || s.asked->closed >= s.asked->answers.size() ||
+             s.asked->given.value_or(0) >= s.asked->answers.size())) {
+            wrong();
         }
         for (std::size_t i = 0; i < s.values.size(); ++i) {
             const sim::MissionVariable& limit = s.mod->variables[i].limits;

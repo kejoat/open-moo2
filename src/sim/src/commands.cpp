@@ -1231,6 +1231,35 @@ std::vector<std::optional<MovePlan>> plan_moves(TurnState& ts, const TurnRules& 
 }
 
 namespace {
+// Notes what the person answers to a question of a mod. Nothing of the game is looked at but who he is.
+CommandResult answer_mod(TurnState& state, PlayerId player, const AnswerMod& o) {
+    constexpr int kControl = 0x28, kPerson = 100;
+    if (player >= state.num_players || state.players.u8(player, kEliminated) != 0 ||
+        state.players.u8(player, kControl) != kPerson) {
+        return refuse(CommandRefusal::unknown_player, std::format("empire {}: no person plays it", player));
+    }
+    const auto asks = [&](const ModQuestion& q) {
+        return q.script == o.script && q.empire == player && q.turn == o.turn;
+    };
+    const auto question = std::ranges::find_if(state.mod_questions, asks);
+    if (question == state.mod_questions.end()) {
+        return refuse(CommandRefusal::not_possible,
+                      std::format("script {} has no question to empire {} in turn {}", o.script, player, o.turn));
+    }
+    if (question->given) {
+        return refuse(CommandRefusal::not_possible,
+                      std::format("the question of script {} in turn {} has its answer", o.script, o.turn));
+    }
+    if (o.answer >= question->answers) {
+        return refuse(CommandRefusal::not_possible,
+                      std::format("the question of script {} has {} answers, not number {}", o.script,
+                                  question->answers, o.answer + 1));
+    }
+    question->given = o.answer;
+    return {.message = std::format("empire {}: answer {} of {} to script {}", player, o.answer + 1, question->answers,
+                                   o.script)};
+}
+
 // Hands the order to its own function.
 CommandResult carry_out(TurnState& state, const TurnRules& rules, const Command& command) {
     // Orders with text the player typed (star and design names) are logged without it.
@@ -1335,6 +1364,9 @@ CommandResult carry_out(TurnState& state, const TurnRules& rules, const Command&
 }  // namespace
 
 CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command) {
+    if (const auto* answer = std::get_if<AnswerMod>(&command.order)) {
+        return answer_mod(state, command.player, *answer);  // no order of the game: nothing of it moves
+    }
     CommandResult result = carry_out(state, rules, command);
     // A ship that an order used up leaves the group of its campaign (campaign_marks.hpp).
     tidy_ship_marks(state);
@@ -1566,6 +1598,8 @@ std::string to_text(const Command& command) {
                 return std::format("build-screen {} {}", command.player, order.seed_colony);
             } else if constexpr (std::is_same_v<T, SeeColoniesList>) {
                 return std::format("colonies-list {}", command.player);
+            } else if constexpr (std::is_same_v<T, AnswerMod>) {
+                return std::format("mod-answer {} {} {} {}", command.player, order.script, order.turn, order.answer);
             } else if constexpr (std::is_same_v<T, LeaveGame>) {
                 return order.to_computer ? std::format("leave-game {} {} {} {} {}", command.player, order.personality,
                                                        order.objective, order.class_mix, order.theme)
@@ -1696,7 +1730,7 @@ Expected<Command, std::string> read_command(std::string_view text) {
             return bad_count(3);
         }
     } else if (kind == "propose" || kind == "demand" || kind == "gift" || kind == "exchange" || kind == "answer" ||
-               kind == "spies") {
+               kind == "spies" || kind == "mod-answer") {
         if (words.size() != 5 && !(kind == "propose" && words.size() == 7)) {  // (a human's better offer: kind, value)
             return bad_count(4);
         }
@@ -1726,7 +1760,7 @@ Expected<Command, std::string> read_command(std::string_view text) {
             "found, name-star, name-star-signs, design, read, answer, talk, race-picks, "
             "propose, break, "
             "war, surrender, ignore, spy-mode, spies, demand, gift, exchange, tax, scrap-freighters"
-            ", leaders, leader-offer, scrap, relocate, engage, unload, portal-attack)",
+            ", leaders, leader-offer, scrap, relocate, engage, unload, portal-attack, mod-answer)",
             kind)};
     }
     auto player = number(words[1], "player", 0, kMostEmpires - 1);
@@ -1899,6 +1933,21 @@ Expected<Command, std::string> read_command(std::string_view text) {
     if (kind == "colonies-list") {
         out.player = static_cast<PlayerId>(*player);
         out.order = SeeColoniesList{};
+        return out;
+    }
+    if (kind == "mod-answer") {
+        const auto script = number(words[2], "script", 0, 255);
+        const auto turn = number(words[3], "turn of the question", 0, 1'000'000'000);
+        const auto answer = number(words[4], "answer", 0, 255);
+        for (const auto* field : {&script, &turn, &answer}) {
+            if (!*field) {
+                return Unexpected<std::string>{field->error()};
+            }
+        }
+        out.player = static_cast<PlayerId>(*player);
+        out.order = AnswerMod{.script = static_cast<std::uint8_t>(*script),
+                              .answer = static_cast<std::uint8_t>(*answer),
+                              .turn = static_cast<std::uint32_t>(*turn)};
         return out;
     }
     if (kind == "leave-game") {

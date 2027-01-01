@@ -197,6 +197,16 @@ enum class LargestDesign : std::uint8_t {
     remake_begun_before,  // a Remake game from before: the simple design, repaired when the slot holds a support ship
 };
 
+// A question of a mod that waits for a person (#2845): all that the rules have to know of it. Its words are the mod's.
+struct ModQuestion {
+    std::uint8_t script = 0;  // place among the scripts of the game
+    std::uint8_t empire = 0;
+    std::uint8_t answers = 0;  // how many there are
+    std::uint32_t turn = 0;
+    std::optional<std::uint8_t> given{};  // from 0
+    friend bool operator==(const ModQuestion&, const ModQuestion&) = default;
+};
+
 struct TurnState {
     RecordTable players{kPlayerRecord, kPlayerSlotCount};
     RecordTable colonies{kColonyRecord, kColonySlotCount};
@@ -236,6 +246,9 @@ struct TurnState {
     JobMemory job_memory{};
     // The colonies list was opened since the last turn (set by the caller, Classic only, #2049).
     bool colonies_list_seen = false;
+    // The questions of mods that wait (set by the caller for an order, else empty): AnswerMod is checked against them
+    // and notes the answer here. No turn reads them.
+    std::vector<ModQuestion> mod_questions{};
     ResearchState research_shell{};
     MovementState movement_shell{};  // nebula pictures (not in a save) go into movement_shell.nebulae
     // AI data of the turn: the data pass (step 5) fills `ai_data`, the needs pass (step 12) `ai_needs`; both are

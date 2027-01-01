@@ -17,7 +17,9 @@
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/titled_box.hpp"
 #include "openmoo2/ui/units.hpp"
 
 namespace openmoo2::app {
@@ -26,6 +28,8 @@ namespace {
 static_assert(mods::kMostScriptFiles <= save::kRemakeMaxCampaign, "a save has no room for the scripts of its mods");
 
 constexpr std::size_t kLongestText = 600;  // letters of a message, so that its box fits the screen
+// Of a question and an answer: with ordinary letters the box has one page.
+constexpr std::size_t kLongestQuestion = 300, kLongestAnswer = 60;
 constexpr std::size_t kMostNamed = 2;      // titles in one sentence
 constexpr std::size_t kLongestOfTwo = 24;  // letters of a title beside another one
 constexpr std::size_t kLongestName = 40;   // letters of a title in a box
@@ -97,6 +101,39 @@ void add(BothTexts& texts, const BothTexts& more) {
     }
 }
 
+// A text of the mod as one line: the box stays low, and who speaks stands at its top whatever the text is.
+std::string one_line(const mods::Mod& mod, const std::string& key, Language language, const mods::Units& units,
+                     std::size_t longest) {
+    std::string text = mod.words.find(key, language == Language::german ? "de" : "en", mod.head.default_language);
+    std::ranges::replace(text, '\n', ' ');
+    return shortened(mods::with_units(text, units), longest);
+}
+
+// Whether the scripts of this game run at the end of a turn (mod_scripts_turn).
+bool scripts_run(const Session& session) {
+    return session.mod_scripts && session.save && !session.program_is_classic() && !session.campaign &&
+           !played_by_seats(session) && !mod_question_waits(session);
+}
+
+// The script whose question is the first that the person at the computer has to answer.
+const mods::GameScript* asking_script(const Session& session) {
+    if (!scripts_run(session) || session.turn) {
+        return nullptr;
+    }
+    const auto asks = [&session](const mods::GameScript& s) {
+        const mods::AskedQuestion* q = s.open_question();
+        return q != nullptr && q->empire == session.viewer;
+    };
+    const auto it = std::ranges::find_if(*session.mod_scripts, asks);
+    return it == session.mod_scripts->end() ? nullptr : &*it;
+}
+
+void note_answer(Session& session, std::size_t script, std::uint8_t answer) {
+    auto after = std::make_shared<mods::GameScripts>(*session.mod_scripts);
+    (*after)[script].asked->given = answer;
+    session.mod_scripts = std::move(after);
+}
+
 }  // namespace
 
 // ---- words ----
@@ -149,10 +186,7 @@ std::string mod_script_report(const mods::GameScripts& scripts, const mods::Scri
     const bool de = language == Language::german;
     const std::string title = title_of(*script.mod, language);
     if (!news.stopped) {
-        // One line: the box stays low, and who speaks stands at its top whatever the text is.
-        std::string text = script.mod->words.find(news.text, de ? "de" : "en", script.mod->head.default_language);
-        std::ranges::replace(text, '\n', ' ');
-        return std::format("Mod {}: {}", title, shortened(mods::with_units(text, units), kLongestText));
+        return std::format("Mod {}: {}", title, one_line(*script.mod, news.text, language, units, kLongestText));
     }
     const StopWords stop = stop_words_of(script.state.stop.value_or(scripting::ScriptStop{}), language);
     return de ? std::format(
@@ -283,6 +317,126 @@ void store_mod_scripts_turn(Session& session, ModScriptsTurn turn) {
         session.pending_reports.push_back(render::utf8_to_font_text(
             mod_script_report(*session.mod_scripts, news, session.language, units_of(session))));
     }
+}
+
+// ---- a question to the player ----
+
+bool mod_asks(const Session& session) noexcept {
+    return asking_script(session) != nullptr;
+}
+
+std::vector<sim::ModQuestion> mod_questions(const Session& session) {
+    std::vector<sim::ModQuestion> out;
+    if (!scripts_run(session)) {
+        return out;
+    }
+    for (std::size_t i = 0; i < session.mod_scripts->size(); ++i) {
+        const mods::GameScript& s = (*session.mod_scripts)[i];
+        if (s.runs() && s.asked) {
+            out.push_back({.script = static_cast<std::uint8_t>(i),
+                           .empire = s.asked->empire,
+                           .answers = static_cast<std::uint8_t>(s.asked->answers.size()),
+                           .turn = static_cast<std::uint32_t>(s.asked->turn),
+                           .given = s.asked->given});
+        }
+    }
+    return out;
+}
+
+sim::CommandResult give_mod_answer(Session& session, const sim::Command& command) {
+    const std::string text = sim::to_text(command);
+    const auto rules = play_rules(session);
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state || !rules) {
+        const std::string why = state ? "no rule tables are loaded" : state.error().message;
+        OPENMOO2_LOG_WARN("app", "command '{}' not applied: {}", text, why);
+        return {.refusal = sim::CommandRefusal::unsupported, .message = why};
+    }
+    state->mod_questions = mod_questions(session);
+    sim::CommandResult result = sim::apply_command(*state, *rules, command);
+    if (!result.ok()) {
+        OPENMOO2_LOG_WARN("app", "command '{}' refused ({}): {}", text, sim::to_string(result.refusal), result.message);
+        return result;
+    }
+    const auto& answer = std::get<sim::AnswerMod>(command.order);
+    note_answer(session, answer.script, answer.answer);
+    std::ranges::move(save::journal_lines(state->stardate, text), std::back_inserter(session.journal));
+    session.undo.ordered(command, false);
+    session.replay.catch_up(session);
+    session.replay.ordered(session, command);
+    OPENMOO2_LOG_INFO("app", "command '{}' applied: {}", text, result.message);
+    return result;
+}
+
+std::optional<ModQuestionText> mod_question_text(const Session& session) {
+    const mods::GameScript* script = asking_script(session);
+    if (script == nullptr) {
+        return std::nullopt;
+    }
+    const mods::Units units = units_of(session);
+    const bool de = session.language == Language::german;
+    const mods::AskedQuestion& q = *script->asked;
+    ModQuestionText out{.title = "Mod " + title_of(*script->mod, session.language),
+                        .text = one_line(*script->mod, q.text, session.language, units, kLongestQuestion),
+                        .closed = q.closed};
+    for (const std::string& key : q.answers) {
+        out.answers.push_back(one_line(*script->mod, key, session.language, units, kLongestAnswer));
+    }
+    if (q.answers.size() > 1) {  // the program's own words: closing binds as an answer does
+        out.closing = de ? std::format("(Schließt du dieses Fenster, zählt Antwort {}.)", q.closed + 1)
+                         : std::format("(If you close this box, answer {} counts.)", q.closed + 1);
+    }
+    return out;
+}
+
+ui::Transition mod_question_box(Session& session) {
+    const auto asks = mod_question_text(session);
+    if (!asks) {
+        return ui::Transition::stay();
+    }
+    const auto script = static_cast<std::size_t>(asking_script(session) - session.mod_scripts->data());
+    const auto answer = [&session, script, turn = session.mod_scripts->at(script).asked->turn](std::size_t option) {
+        const sim::Command command{.player = session.viewer,
+                                   .order = sim::AnswerMod{.script = static_cast<std::uint8_t>(script),
+                                                           .answer = static_cast<std::uint8_t>(option),
+                                                           .turn = static_cast<std::uint32_t>(turn)}};
+        const bool there = session.mod_scripts && script < session.mod_scripts->size() &&
+                           session.mod_scripts->at(script).open_question() != nullptr;
+        if (!issue_command(session, command).ok() && there) {
+            // Nothing may ask for ever. The log has the reason.
+            note_answer(session, script, session.mod_scripts->at(script).asked->closed);
+        }
+        return ui::Transition::pop();
+    };
+    auto art = session.assets ? ui::load_notice_box_art(*session.assets)
+                              : Unexpected<std::string>{std::string{"no data folder is open"}};
+    auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no fonts"}};
+    if (!fonts) {
+        OPENMOO2_LOG_WARN("app", "the question of a mod cannot be shown, the answer for a closed box counts: {}",
+                          fonts.error());
+        (void)answer(asks->closed);
+        return ui::Transition::stay();
+    }
+    OPENMOO2_LOG_INFO("app", "question of the mod {} shown: {} answers",
+                      log::untrusted(session.mod_scripts->at(script).mod->head.id), asks->answers.size());
+    const auto words = [](std::string_view text) { return render::utf8_to_font_text(text); };
+    const bool de = session.language == Language::german;
+    std::vector<ui::ChoiceOption> options;
+    for (const std::string& text : asks->answers) {
+        options.push_back({.text = words(text)});
+    }
+    constexpr std::int32_t kAir = 7;  // the title is as far from the question as the other parts from each other
+    return ui::Transition::push(std::make_unique<ui::ChoiceBoxScreen>(
+        art ? *art : ui::plain_notice_box_art(), *fonts,
+        ui::ChoiceBoxScreen::Words{.title = ui::fitting_box_title(**fonts, words(asks->title)),
+                                   .text = words(asks->text),
+                                   .back = words(de ? "Zurück" : "Back"),
+                                   .next = words(de ? "Weiter" : "Next"),
+                                   .note = words(asks->closing),
+                                   .air = kAir},
+        std::move(options), ui::ChoiceBoxScreen::Hooks{.choose = answer, .leave = [answer, closed = asks->closed] {
+                                                           return answer(closed);
+                                                       }}));
 }
 
 // ---- save and load ----

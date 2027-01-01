@@ -52,6 +52,8 @@ Value valid(const Param& param, Owner owner) {
             return Value{param.max};
         case Kind::choice:
             return text(std::string(param.choices.front()));
+        case Kind::answers:
+            return Value{Answers{.keys = {"name", "other"}, .closed = "other"}};
         default:
             return text("name");
     }
@@ -92,22 +94,28 @@ TEST_CASE("script functions: the list is complete and its names are unique", "[s
 
 TEST_CASE("script functions: every argument of every function is checked", "[scripting][security]") {
     // Parts are for a window, which has a place for them (page_test.cpp).
-    const std::vector<Value> never{Value{},
-                                   text(""),
-                                   text("Upper"),
-                                   text("../x"),
-                                   text("a b"),
-                                   text("a\nb"),
-                                   text(std::string("a\0b", 3)),
-                                   text("1a"),
-                                   text("_a"),
-                                   text("\xC3\xA4"),
-                                   text(std::string(121, 'a')),
-                                   text("a..b"),
-                                   text(".a"),
-                                   text("a."),
-                                   number(std::numeric_limits<std::int64_t>::min()),
-                                   number(std::numeric_limits<std::int64_t>::max())};
+    std::vector<Value> never{Value{},
+                             text(""),
+                             text("Upper"),
+                             text("../x"),
+                             text("a b"),
+                             text("a\nb"),
+                             text(std::string("a\0b", 3)),
+                             text("1a"),
+                             text("_a"),
+                             text("\xC3\xA4"),
+                             text(std::string(121, 'a')),
+                             text("a..b"),
+                             text(".a"),
+                             text("a."),
+                             number(std::numeric_limits<std::int64_t>::min()),
+                             number(std::numeric_limits<std::int64_t>::max())};
+    // Tables of answers that are none (#2845); everywhere else a table is wrong whatever stands in it.
+    never.insert(never.end(),
+                 {Value{Answers{}}, Value{Answers{.keys = {"a"}}}, Value{Answers{.keys = {}, .closed = "a"}},
+                  Value{Answers{.keys = {"a", "b"}, .closed = "c"}}, Value{Answers{.keys = {"a", "a"}, .closed = "a"}},
+                  Value{Answers{.keys = {"a", "B"}, .closed = "a"}},
+                  Value{Answers{.keys = {"a", "b", "c", "d", "e"}, .closed = "a"}}});
     for (const FunctionInfo& row : functions()) {
         INFO(row.name);
         FakeCampaign campaign;
@@ -175,7 +183,7 @@ TEST_CASE("script functions: campaigns and mods have each their own", "[scriptin
         }
     }
     CHECK(campaigns == 37);  // what a campaign's script has does not change by what mods get
-    CHECK(mods == 24);
+    CHECK(mods == 25);
 }
 
 // #2804: everything each kind of script can call and listen to, by name. A kind that is not named for a function does
@@ -193,7 +201,7 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
                                "act.show_goal",     "act.end_goal",    "act.end_map",     "act.give_leader",
                                "act.give_building", "act.reveal_star", "act.set_treaty",  "act.lock_treaty",
                                "act.declare_war"};
-    const Names only_mods{"game.empires", "game.person", "act.tell", "act.show"};
+    const Names only_mods{"game.empires", "game.person", "act.tell", "act.show", "act.ask"};
     const Names only_windows{"game.shown",       "game.own",        "game.own_at",  "game.colony", "game.met_empires",
                              "game.relation",    "game.dealings",   "page.heading", "page.text",   "page.table",
                              "page.column",      "page.row",        "page.bar",     "page.number", "page.word",
@@ -205,7 +213,7 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
     };
     const std::vector<std::pair<Names, Names>> expected{
         {sorted(both, only_campaigns), {"turn_start", "turn_end", "battle_start", "battle_round", "goal_reached"}},
-        {sorted(both, only_mods), {"turn_start", "turn_end"}},
+        {sorted(both, only_mods), {"turn_start", "turn_end", "answered"}},
         {sorted(all, only_windows), {"page"}}};
     REQUIRE(expected.size() == kOwnerCount);
     FakeCampaign game;
@@ -260,10 +268,14 @@ TEST_CASE("script functions: an older version of the list is the list of then", 
         const auto engine = make_lua_engine();
         const Limits first{.owner = Owner::mod, .version = 1};
         CHECK(engine->load("assert(" + called(row) + " == nil and API_VERSION == 1)", first).fault == Fault::none);
-        CHECK(engine->load("assert(" + called(row) + " ~= nil and API_VERSION == 2)", {.owner = Owner::mod}).fault ==
+        CHECK(engine->load("assert(" + called(row) + " ~= nil and API_VERSION == 3)", {.owner = Owner::mod}).fault ==
               Fault::none);
     }
-    CHECK(later == std::vector<std::string>{"act.show"});
+    CHECK(later == std::vector<std::string>{"act.show", "act.ask"});
+    // A moment has its version, too: the question and its answer came together.
+    CHECK(has_event(Owner::mod, Event::turn_end, 1));
+    CHECK_FALSE(has_event(Owner::mod, Event::answered, 2));
+    CHECK(has_event(Owner::mod, Event::answered, 3));
 }
 
 // The room itself: what a script sees in `game`, `act` and `page`, and what on() takes.

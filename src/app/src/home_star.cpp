@@ -10,6 +10,7 @@
 
 #include "door_seat.hpp"
 #include "job_memory.hpp"
+#include "mod_scripts.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/core/log.hpp"
@@ -99,19 +100,22 @@ bool name_home_star(Session& session, const std::string& name) {
 
 // The same prompt for a loaded game.
 void ask_behind_reports(Session& session, ui::GalaxyMapScreen& map, std::function<void(ui::GalaxyMapScreen&)> then) {
-    if (session.pending_reports.empty()) {
+    if (session.pending_reports.empty() && !mod_asks(session)) {
         then(map);
         return;
     }
     map.set_start_prompt([&session, then = std::move(then)](ui::GalaxyMapScreen& self) {
-        session.open_window.reset();  // the one before is closed: read
-        if (session.pending_reports.empty()) {
+        session.open_window.reset();                            // the one before is closed: read
+        const bool question = session.pending_reports.empty();  // of a mod, behind the messages as after every turn
+        if (question && !mod_asks(session)) {
             return ui::Transition::stay();
         }
         self.set_turn_picture(false);
         OpenWindow before = before_window(session);
-        ui::Transition report = next_turn_report(session);
-        window_opened(session, std::move(before));
+        ui::Transition report = question ? mod_question_box(session) : next_turn_report(session);
+        if (!question) {  // the question waits in the lines of its script until it is answered
+            window_opened(session, std::move(before));
+        }
         const auto again = [&session, then](ui::GalaxyMapScreen& map_again) {
             session.open_window.reset();
             ask_behind_reports(session, map_again, then);
