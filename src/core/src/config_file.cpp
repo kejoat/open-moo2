@@ -1145,13 +1145,15 @@ void add_other_keys(std::vector<Key>& t) {
         t.push_back(flag_key(kGameOptionFields[i].key, kGameOptionMeanings[i],
                              [m = kGameOptionFields[i].field](auto& c) -> auto& { return c.comfort.game.*m; }));
     }
-    t.push_back(choice_key("monitor_look",
-                           "The look: a ready one, or own = the five values below. --monitor-look wins.",
+    t.push_back(choice_key("monitor_look", "The look: a ready one, or own = the six values below. --monitor-look wins.",
                            kMonitorPresetNames, "light", [](auto& c) -> auto& { return c.comfort.monitor.preset; }));
     constexpr std::array<std::string_view, kMonitorParts.size()> kPartMeanings{
-        "Dark gaps between the rows of the picture, in percent.", "Colour stripes of the screen, in percent.",
-        "Bright parts glow into their surroundings, in percent.", "Darker corners and edges, in percent.",
-        "The picture bulges like a tube, in percent."};
+        "Dark gaps between the rows of the picture, in percent.",
+        "Colour stripes of the screen, in percent.",
+        "Bright parts glow into their surroundings, in percent.",
+        "Darker corners and edges, in percent.",
+        "The picture bulges like a tube, in percent.",
+        "Cooler, more neutral colours, in percent; 0 = the plain ones."};
     for (std::size_t i = 0; i < kMonitorParts.size(); ++i) {
         t.push_back(number_key(kMonitorParts[i].key, kPartMeanings[i], 0, 100, 50,
                                [m = kMonitorParts[i].member](auto& c) -> auto& { return c.comfort.monitor.own.*m; }));

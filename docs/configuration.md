@@ -221,7 +221,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## --- Old monitor ---
 ## The look of an old monitor, in both modes. Only the finished picture changes; needs a graphics card.
 
-## The look: a ready one, or own = the five values below. --monitor-look wins.
+## The look: a ready one, or own = the six values below. --monitor-look wins.
 ## Values: off, light, strong or own. Default: off. Example: monitor_look = light
 #monitor_look = off
 
@@ -244,6 +244,10 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## The picture bulges like a tube, in percent.
 ## Values: a whole number 0 to 100. Default: 0. Example: monitor_curve = 50
 #monitor_curve = 0
+
+## Cooler, more neutral colours, in percent; 0 = the plain ones.
+## Values: a whole number 0 to 100. Default: 0. Example: monitor_tone = 50
+#monitor_tone = 0
 
 ## --- Pictures ---
 

@@ -127,6 +127,10 @@ void add_monitor_rows(std::vector<SettingRow>& rows) {
          {"The picture bulges like the glass of a tube. The mouse follows what you see.",
           "Das Bild wölbt sich wie das Glas einer Bildröhre. Die Maus folgt dem, was du siehst."},
          &MonitorValues::curve);
+    part("monitor_tone", {"Colour tone", "Farbton"},
+         {"The colours get a little cooler and more neutral, most of all white and grey.",
+          "Die Farben werden etwas kühler und neutraler, vor allem Weiß und Grau."},
+         &MonitorValues::tone);
 }
 
 // The kinds of colour blindness (#463); the player's own mix of switches is shown, but not offered.

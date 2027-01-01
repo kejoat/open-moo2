@@ -37,6 +37,7 @@ const std::set<std::string>& kept_in_classic() {
                                               "monitor_glow",
                                               "monitor_corners",
                                               "monitor_curve",
+                                              "monitor_tone",
                                               "game_animations",
                                               "game_expanding_help",
                                               "game_auto_save",

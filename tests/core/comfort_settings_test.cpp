@@ -559,9 +559,17 @@ TEST_CASE("comfort settings: the old monitor look is off, round-trips and stays 
     }
     s.monitor.set(&MonitorValues::curve, 70);  // one value: the player's own look, starting from the strong one
     CHECK(s.monitor.preset == MonitorPreset::own);
-    CHECK(s.monitor.values() == MonitorValues{60, 50, 50, 40, 70});
+    CHECK(s.monitor.values() == MonitorValues{60, 50, 50, 40, 70, 0});
     CHECK(parse_comfort_settings(format_comfort_settings(s)).settings.monitor == s.monitor);
     CHECK(effective_comfort_settings(s, true).monitor == s.monitor);
+    // The colour tone (#3008): in no preset, and alone it asks for no shader.
+    CHECK(kMonitorLight.tone == 0);
+    CHECK(kMonitorStrong.tone == 0);
+    s.monitor = {};
+    s.monitor.set(&MonitorValues::tone, 50);
+    CHECK(s.monitor.values() == MonitorValues{0, 0, 0, 0, 0, 50});
+    CHECK_FALSE(s.monitor.values().enabled());
+    CHECK(parse_comfort_settings(format_comfort_settings(s)).settings.monitor == s.monitor);
     const ComfortParse bad = parse_comfort_settings("monitor_look = crt\nmonitor_glow = 101\n");
     CHECK(bad.warnings.size() == 2);
     CHECK(bad.settings.monitor == MonitorSettings{});

@@ -312,6 +312,7 @@ private:
     void draw_picture(SDL_Texture* source, const render::Presentation& presentation);
     // Hands the finished window to the waiting test picture and shows it.
     void finish_frame();
+    void draw_tone();  // of the old monitor look (#3008)
     // The film drawn into a picture of the monitor's size, for the look of an old monitor; null when that fails.
     // `to_edge`: what the film leaves free shows it too, stretched, instead of black.
     SDL_Texture* film_on_monitor(render::Rect place, render::Size monitor, bool to_edge);

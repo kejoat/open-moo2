@@ -3,8 +3,10 @@
 // The look of an old monitor (#307) on a real graphics card, in a window that is never shown. Skipped where there is no
 // desktop or no card that can do it, so in every ctest run: how to start these cases, see card.hpp.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -122,6 +124,61 @@ TEST_CASE("the old monitor look is drawn by the graphics card and can be taken o
     window.set_monitor_look({});
     CHECK(window.monitor_state() == platform::MonitorState::off);
     CHECK(shown(window, grey, 0).bytes == plain.bytes);  // off again: the very same picture
+}
+
+// The plain renderer of a run without a screen: the tone needs no graphics card.
+TEST_CASE("the colour tone multiplies the three colours, for screens and films, and no more (#3008)",
+          "[platform][monitor]") {
+    const platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = kCanvas, .fullscreen = false, .vsync = false, .unseen = true});
+    REQUIRE(window.output_size() == kCanvas);
+    const render::Rgba32Image light = flat(200);
+    const auto colours = [&](bool film) {
+        render::Rgba32Image got;
+        window.grab_next_frame([&got](const render::Rgba32Image& image) { got = image; });
+        if (film) {
+            window.present_film(&light, {0, 0, kCanvas.w, kCanvas.h}, true);
+        } else {
+            window.present(light, {.logical = kCanvas, .dest = {0, 0, kCanvas.w, kCanvas.h}});
+        }
+        REQUIRE(got.size == kCanvas);
+        CHECK(std::equal(got.bytes.begin(), got.bytes.begin() + 4, got.bytes.end() - 4));  // all of the window
+        return std::array<int, 3>{got.bytes[0], got.bytes[1], got.bytes[2]};
+    };
+    const auto near_to = [](std::array<int, 3> is, std::array<int, 3> wanted) {
+        return std::equal(is.begin(), is.end(), wanted.begin(), [](int a, int b) { return std::abs(a - b) <= 1; });
+    };
+    for (const bool film : {false, true}) {
+        CAPTURE(film);
+        window.set_monitor_look({});
+        CHECK(colours(film) == std::array{200, 200, 200});
+        window.set_monitor_look({.tone = 50});
+        CHECK(near_to(colours(film), {185, 188, 200}));
+        window.set_monitor_look({.tone = 100});
+        CHECK(near_to(colours(film), {170, 176, 200}));
+        CHECK(window.monitor_state() == platform::MonitorState::off);  // no message about the card or the window
+    }
+    window.set_monitor_look({});
+    CHECK(colours(false) == std::array{200, 200, 200});
+}
+
+TEST_CASE("the colour tone lies over the other parts of the look, too (#3008)", "[platform][monitor][card]") {
+    const Rig rig = open_rig();
+    if (!rig.window || rig.window->output_size() != kWindow) {
+        REQUIRE_FALSE(test::card_required());
+        SKIP("no hidden window of the wanted size here");
+    }
+    platform::Window& window = *rig.window;
+    window.set_monitor_look({.corners = 1, .tone = 100});
+    if (window.monitor_state() != platform::MonitorState::on) {
+        REQUIRE_FALSE(test::card_required());
+        SKIP("no graphics card with shaders here");
+    }
+    const render::Rgba32Image got = shown(window, flat(200), 0);
+    const std::size_t middle = ((static_cast<std::size_t>(720) * kWindow.w) + 960) * 4;
+    CHECK(std::abs(got.bytes[middle] - 170) <= 2);
+    CHECK(std::abs(got.bytes[middle + 1] - 176) <= 2);
+    CHECK(std::abs(got.bytes[middle + 2] - 200) <= 2);
 }
 
 TEST_CASE("a click on a curved picture hits what is seen under the pointer", "[platform][monitor][card]") {
