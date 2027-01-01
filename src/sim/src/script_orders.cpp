@@ -29,6 +29,11 @@ constexpr int kArtifacts = 10;
 constexpr std::int64_t kMostPoints = 1'000'000;
 constexpr std::int64_t kMostStored = 1'000'000'000;  // far from the end of the number, which the next turns add to
 
+// Whether the code is one of these: a planet has it and nothing else hangs on it.
+bool is_value(int code) {
+    return std::ranges::find(kSpecialCodes, code) != kSpecialCodes.end();
+}
+
 // The planet at the place named in the order, -1 none.
 int planet_of(const TurnState& game, const CampaignOrder& o) {
     if (o.star < 0 || o.star >= game.num_stars || o.orbit < 0 || o.orbit >= kOrbits) {
@@ -76,9 +81,8 @@ std::string special_fault(const TurnState& game, const CampaignOrder& o, int pla
     if (game.planets.u8(planet, kPlanetKind) != kKindPlanet) {
         return std::format("star {} has no planet to live on at place {}", o.star, o.orbit);
     }
-    const auto plain = [](int code) { return std::ranges::find(kSpecialCodes, code) != kSpecialCodes.end(); };
     const int planet_has = game.planets.u8(planet, kPlanetSpecial), star_has = game.stars.u8(o.star, kStarSpecial);
-    if (!plain(planet_has) || !plain(star_has) ||
+    if (!is_value(planet_has) || !is_value(star_has) ||
         (star_has == kArtifacts && game.stars.u8(o.star, kStarFindTold) == 0)) {
         return std::format("what is at star {}, place {}, belongs to the game ({} and {})", o.star, o.orbit, planet_has,
                            star_has);
@@ -108,7 +112,8 @@ std::string set_special(TurnState& game, const TurnRules& rules, const CampaignO
     for (int k = 0; k < kOrbits && named == 0; ++k) {  // nothing here any more: perhaps another planet has something
         const CampaignOrder there{.star = o.star, .orbit = k};
         if (const int other = planet_of(game, there); other >= 0) {
-            named = game.planets.u8(other, kPlanetSpecial);
+            const int has = game.planets.u8(other, kPlanetSpecial);
+            named = is_value(has) ? has : 0;  // what is used up, or belongs to the game, never comes back this way
         }
     }
     game.stars.w8(o.star, kStarSpecial, named);
