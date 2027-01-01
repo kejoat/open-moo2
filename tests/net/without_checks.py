@@ -54,6 +54,9 @@ MISSING = [
     ("wrong tries of a word are not counted", "word_door.cpp", "        ++seat.wrong;\n", ""),
     ("a used word stays good", "word_door.cpp", "    seat.word.reset();  // it has done its work\n", ""),
     ("a wrong word may be tried again and again", "word_door.cpp", "told_->why == WordEnd::wrong_word || ", ""),
+    ("people of other homes stay at the door", "word_door.cpp",
+     "    std::erase_if(visitors_, [most](const auto& visitor) { return !within(visitor->from.reach, most); });\n", "    (void)most;\n"),
+    ("every address counts as one at home", "word_door.cpp", "four.reach = reach_of(address);", "four.reach = Reach::home;"),
 ]
 # The same for the library's line, with the tests [end].
 MISSING_LINE = [
@@ -62,6 +65,14 @@ MISSING_LINE = [
     ("closed lines are not limited", "library_line.cpp", "if (all.size() >= kMostLeaving) {", "if (all.size() >= 100000) {"),
     ("the port closes with the last line at once", "library_line.cpp", ".door = std::move(door)", ".door = {}"),
     ("the host cannot open again", "library_line.cpp", "&& !door->takes_new) {", "&& false) {"),
+]
+# More of them where OPENMOO2_NETWORK_TESTS is set, on GitHub only: their tests use an address that others reach.
+MISSING_NETWORK = [
+    ("whoever is too far away is let in", "library_line.cpp",
+     "if (!within(reach_of(bytes_of(news->m_info.m_addrRemote)), door->second->way.reach)) {", "if (false) {"),
+    ("any address is called", "library_line.cpp", "!within(reach_of(bytes_of(there)), way_.reach)", "false"),
+    ("the port may be open everywhere", "library_line.cpp", "if (!may_listen_on(way_.address, way_.reach)) {", "if (false) {"),
+    ("the open port does not hear that fewer may come", "library_line.cpp", "    door_->way.reach = most;\n", ""),
 ]
 
 
@@ -75,9 +86,10 @@ def tests_pass(build: Path, target: str, which: list[str]) -> bool:
 def main() -> int:
     build = Path(sys.argv[1])
     line = sys.argv[2:] == ["line"]
-    tests = ("net_alone_tests", ["[end]" if line else "[word]"])
+    network = line and bool(os.environ.get("OPENMOO2_NETWORK_TESTS"))
+    tests = ("net_alone_tests", [("[end],[network],[places]" if network else "[end]") if line else "[word]"])
     not_noticed = 0
-    for what, name, old, new in MISSING_LINE if line else MISSING:
+    for what, name, old, new in MISSING_LINE + (MISSING_NETWORK if network else []) if line else MISSING:
         path = HERE / name
         text = path.read_text(encoding="utf-8")
         if text.count(old) != 1:

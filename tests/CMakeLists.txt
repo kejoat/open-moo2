@@ -9,7 +9,7 @@ include(Catch)
 file(GLOB_RECURSE OPENMOO2_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*_test.cpp")
 # quiet_crt_dialogs.cpp: no assertion or abort message boxes from Windows debug builds (tests run unattended).
 add_executable(openmoo2_tests ${OPENMOO2_TEST_SOURCES} quiet_crt_dialogs.cpp stack_report.cpp stack_depth.cpp
-               log_reset.cpp look_reset.cpp missing_nebulae.cpp work_time.cpp)
+               log_reset.cpp look_reset.cpp missing_nebulae.cpp net/stay_here.cpp work_time.cpp)
 # Link every module library that exists (modules register themselves in the global property).
 get_property(OPENMOO2_MODULES GLOBAL PROPERTY OPENMOO2_MODULE_TARGETS)
 target_link_libraries(openmoo2_tests PRIVATE ${OPENMOO2_MODULES} Catch2::Catch2WithMain)
@@ -26,10 +26,20 @@ if(NOT APPLE)
         if(NOT MSVC)
             target_compile_options(openmoo2_net PRIVATE -Wno-error)
         endif()
-        add_executable(net_alone_tests net/word_door_test.cpp net/library_line_test.cpp)
+        add_executable(net_alone_tests net/word_door_test.cpp net/library_line_test.cpp net/stay_here.cpp)
         target_link_libraries(net_alone_tests PRIVATE openmoo2::net openmoo2::content GameNetworkingSockets::static
                               unofficial-sodium::sodium Catch2::Catch2WithMain)
         openmoo2_configure_target(net_alone_tests)
+        # Both sets of the script, one after the other, because they change the same sources. Only on GitHub's machines.
+        find_package(Python3 COMPONENTS Interpreter)
+        if(Python3_FOUND AND UNIX)
+            add_test(NAME net_without_checks COMMAND "${Python3_EXECUTABLE}" -I
+                     "${CMAKE_CURRENT_SOURCE_DIR}/net/without_checks.py" "${PROJECT_BINARY_DIR}")
+            add_test(NAME net_without_checks_line COMMAND "${Python3_EXECUTABLE}" -I
+                     "${CMAKE_CURRENT_SOURCE_DIR}/net/without_checks.py" "${PROJECT_BINARY_DIR}" line)
+            set_tests_properties(net_without_checks net_without_checks_line PROPERTIES TIMEOUT 3600 RESOURCE_LOCK net_sources)
+            set_tests_properties(net_without_checks_line PROPERTIES ENVIRONMENT "OPENMOO2_NETWORK_TESTS=1")
+        endif()
     endif()
 endif()
 openmoo2_configure_target(openmoo2_tests)
@@ -85,6 +95,10 @@ set(line_tests)
 if(NOT "@WIN32@" OR DEFINED ENV{CI})
     set(line_tests ";OPENMOO2_LINE_TESTS=set:1")
 endif()
+# A few of them use the address of the computer in its network, which others can reach: only on the machines of GitHub.
+if(DEFINED ENV{GITHUB_ACTIONS})
+    string(APPEND line_tests ";OPENMOO2_NETWORK_TESTS=set:1")
+endif()
 foreach(name IN LISTS openmoo2_script_refusal_tests_TESTS openmoo2_sound_thread_tests_TESTS openmoo2_tests_TESTS)
     string(REPLACE "${open}" "[" name "${name}")
     string(REPLACE "${close}" "]" name "${name}")
@@ -137,6 +151,11 @@ if(Python3_FOUND)
         add_test(NAME network_stranger COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/net/nonsense.py"
                  --test "$<TARGET_FILE:openmoo2_tests>")
         set_tests_properties(network_stranger PROPERTIES TIMEOUT 120)
+        # Several computers out of one, each with a network of its own (#2595). It opens a port that others reach, so it
+        # does something on GitHub's machines only.
+        add_test(NAME network_two_computers COMMAND "${Python3_EXECUTABLE}" -I
+                 "${CMAKE_CURRENT_SOURCE_DIR}/net/two_computers.py" "$<TARGET_FILE:openmoo2_tests>")
+        set_tests_properties(network_two_computers PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
     endif()
     if(WIN32)  # scripts for Windows PowerShell: the Python job of CI runs on Linux and skips these (#1549)
         add_test(NAME build_script COMMAND "${Python3_EXECUTABLE}" -I -m unittest discover
@@ -203,6 +222,9 @@ add_test(NAME smoke_openmoo2_test_crash
                  "-DSANITIZE=${OPENMOO2_SANITIZE}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/crash_option.cmake")
 set_tests_properties(smoke_openmoo2_test_crash PROPERTIES TIMEOUT 9000)  # 15 programs, 600 s each
+# The lock of the test programs as somebody has it who starts one by hand: without the variables that ctest gives the
+# tests (silent_tests.cmake), so nothing at all may be opened (#2595).
+add_test(NAME network_lock COMMAND openmoo2_tests "[lock]")
 # Two real programs on this computer play a network game (#2482). It opens a port: not on somebody's Windows computer,
 # where the firewall could ask with a window (the script skips it then).
 if(NOT APPLE)

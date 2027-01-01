@@ -2,14 +2,16 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A net::Connector over GameNetworkingSockets, the line of network play (S66, #2483, docs/design/network-library.md).
-// The library runs a thread of its own; everything here is called by one thread and never waits. It listens on
-// 127.0.0.1 only, until the home network opens (network-step-5.md, piece 6). Nothing of the library shows here.
+// The library runs a thread of its own; everything here is called by one thread and never waits. Which computers may
+// come and may be called says LibraryWay::reach, this one alone if nobody says more (net/address.hpp). Nothing of the
+// library shows here.
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 
+#include "openmoo2/net/address.hpp"
 #include "openmoo2/net/connection.hpp"
 #include "openmoo2/net/word_door.hpp"
 
@@ -38,6 +40,10 @@ public:
     // words (a goodbye, a refusal), at most for three seconds. accept() and connect() do it, too; the end of the
     // library waits for them.
     static void look_after();
+    // How far any line of this program may go at most, whatever its connector is told: for both, who listens and who
+    // calls. Nothing = no port is opened and nobody is called. It only ever gets less. A program without a window stays
+    // on this computer (NetStart), every test program sets its own limit (tests/net/stay_here.cpp).
+    static void limit(std::optional<Reach> most) noexcept;
     // Lines that still do so.
     [[nodiscard]] static std::size_t leaving() noexcept;
     // Another weather from now on.
@@ -53,9 +59,11 @@ struct LineFacts {
 struct LibraryPort;
 
 struct LibraryWay {
-    std::uint16_t port = 0;  // where listen() listens
-    int cut_after = 0;       // for tests: every connection breaks after so many packets, 0 = never
-    int first_packets = 0;   // bytes that a packet may have until take_large(), 0 = any
+    std::uint16_t port = 0;              // where listen() listens
+    int cut_after = 0;                   // for tests: every connection breaks after so many packets, 0 = never
+    int first_packets = 0;               // bytes that a packet may have until take_large(), 0 = any
+    std::uint32_t address = 0x7F000001;  // on which listen() listens: one of this computer, never all of them
+    Reach reach = Reach::here;           // how far away somebody may be who comes or who is called
 };
 
 class LibraryConnector final : public Connector {
@@ -70,7 +78,14 @@ public:
     // called.
     void stop_listening() override;
     std::unique_ptr<Connection> accept() override;
-    // `place`: numbers only, "127.0.0.1:4000". A name is no place, so nobody is asked for one.
+    // From now on the game is open at another address of this computer, and others may come from so far. Who is there
+    // stays. When nothing can listen there, the error says why and the old address goes on, if `most` allows it.
+    [[nodiscard]] Expected<std::string, std::string> open_at(std::uint32_t address, Reach most);
+    // From now on others may come from so far. Whoever waits at the door from farther away goes; a line that accept()
+    // has given is for the one who has it (WordHost::only).
+    void let_in(Reach most);
+    // `place`: numbers only, "127.0.0.1:4000". A name is no place, so nobody is asked for one. Null also for one that
+    // is farther away than LibraryWay::reach.
     std::unique_ptr<Connection> connect(const std::string& place) override;
 
 private:

@@ -12,7 +12,9 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <fstream>
 #include <functional>
+#include <iostream>
 #include <memory>
 #include <random>
 #include <string>
@@ -20,6 +22,10 @@
 #include <thread>
 #include <utility>
 #include <vector>
+
+#ifdef __linux__
+#include <unistd.h>
+#endif
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/net/channel.hpp"
@@ -38,6 +44,14 @@ namespace {
     }                                                                                              \
     static_cast<void>(0)
 
+// A test that uses the address of this computer in its network, not only 127.0.0.1. Never on a player's computer, whose
+// firewall would ask: the variable is set by the machines of GitHub alone (tests/CMakeLists.txt).
+#define NEEDS_NETWORK()                                                                                  \
+    if (openmoo2::content::environment_variable("OPENMOO2_NETWORK_TESTS").empty()) {                     \
+        SKIP("listens on an address of the network: only with OPENMOO2_NETWORK_TESTS, in the CI alone"); \
+    }                                                                                                    \
+    static_cast<void>(0)
+
 // A Connector that listens at a free port: the library wants a number, so numbers are tried. Many tests run side by
 // side.
 std::unique_ptr<net::LibraryConnector> listening(net::LibraryWay way = {}) {
@@ -50,7 +64,7 @@ std::unique_ptr<net::LibraryConnector> listening(net::LibraryWay way = {}) {
             out.reset();
         }
     }
-    INFO("no free port on 127.0.0.1");
+    INFO("no free port on " << net::text_of_ipv4(way.address));
     REQUIRE(out);
     return out;
 }
@@ -346,6 +360,138 @@ TEST_CASE("library line: before the proof a large packet ends the line, and addr
         },
         [&] { return !line->open(); }));
 }
+
+TEST_CASE("library line: it listens on one address at home, never on all and never on one that others reach (#2595)",
+          "[net][line][places]") {
+    NEEDS_PORTS();
+    const net::LineLibrary library;
+    // All cards, next to a network between homes, another home (kept for examples), everybody in the network.
+    for (const std::uint32_t address : {0x00000000U, 0x643FFFFFU, 0xCB007107U, 0xFFFFFFFFU}) {
+        CAPTURE(net::text_of_ipv4(address));
+        net::LibraryConnector door({.address = address, .reach = net::Reach::others});
+        const auto place = door.listen();
+        REQUIRE_FALSE(place.has_value());
+        CHECK(place.error().find("no address at home") != std::string::npos);
+    }
+}
+
+// The lock of the test programs (stay_here.cpp). It runs everywhere and opens nothing, also when the lock is broken:
+// the address is none of this computer, and nobody is called before the first check has passed.
+TEST_CASE("library line: a test program opens no port and calls nobody unless it is told that it may (#2595)",
+          "[net][line][lock]") {
+    const bool line = !openmoo2::content::environment_variable("OPENMOO2_LINE_TESTS").empty();
+    const bool network = !openmoo2::content::environment_variable("OPENMOO2_NETWORK_TESTS").empty();
+    const net::LineLibrary library;
+    const auto says = [](std::uint32_t address) {
+        net::LibraryConnector door({.port = 41999, .address = address, .reach = net::Reach::others});
+        const auto place = door.listen();
+        return place ? std::string{} : place.error();
+    };
+    if (!network) {
+        REQUIRE(says(0x0AFEFDFC).find("may not open a port there") != std::string::npos);  // 10.254.253.252
+        net::LibraryConnector guest({.reach = net::Reach::others});
+        CHECK(guest.connect("192.0.2.1:41999") == nullptr);  // kept for examples
+    }
+    if (!line && !network) {
+        REQUIRE(says(0x7F000001).find("may not open a port there") != std::string::npos);
+        net::LibraryConnector guest({.reach = net::Reach::others});
+        CHECK(guest.connect("127.0.0.1:41999") == nullptr);
+    }
+}
+
+TEST_CASE("library line: whoever is farther away than allowed is not let in, and is not called (#2595)",
+          "[net][line][network]") {
+    NEEDS_NETWORK();
+    const net::LineLibrary library;
+    const auto homes = net::own_addresses(net::cards_of_this_computer());
+    REQUIRE_FALSE(homes.empty());
+    // The host listens on his address at home but takes only people of this computer. A call to that address comes from
+    // it as well, so it is one from the home network.
+    const auto host = listening({.address = homes.front(), .reach = net::Reach::here});
+    const std::string place = host->listen().value();
+    net::LibraryConnector only_here;
+    CHECK(only_here.connect(place) == nullptr);
+    net::LibraryConnector guest({.reach = net::Reach::home});
+    auto line = guest.connect(place);
+    REQUIRE(line);
+    std::unique_ptr<net::Connection> came;
+    const auto look = [&] {
+        if (!came) {
+            came = host->accept();
+        }
+        (void)line->receive();
+    };
+    CHECK(until(5000, look, [&] { return !line->open(); }));
+    CHECK_FALSE(came);
+
+    // The home network may come from now on.
+    host->let_in(net::Reach::home);
+    line = guest.connect(place);
+    REQUIRE(line);
+    REQUIRE(until(5000, look, [&] { return came != nullptr; }));
+    CHECK(net::address_of(*came).reach == net::Reach::home);
+    CHECK(net::address_of(*came).home == net::text_of_ipv4(homes.front()));
+    // And no more: this one stays, he is the matter of whoever has him; the next one at the door goes.
+    auto second = guest.connect(place);
+    REQUIRE(second);
+    host->let_in(net::Reach::here);
+    std::unique_ptr<net::Connection> no_one;
+    const auto look_again = [&] {
+        if (!no_one) {
+            no_one = host->accept();
+        }
+        (void)second->receive();
+    };
+    CHECK(until(5000, look_again, [&] { return !second->open(); }));
+    CHECK_FALSE(no_one);
+    (void)line->receive();
+    CHECK(line->open());
+}
+
+#ifdef __linux__
+// As many lines without a proof as a host takes, each of which sends as much as it can while he does not come to read:
+// the library keeps it for him. Both ends are in this program, so the number is more than what the host alone needs.
+TEST_CASE("library line: 64 strangers who send without end take a limited part of the memory (#2595)", "[net][line]") {
+    NEEDS_PORTS();
+    const auto memory = [] {  // that is in use now, in MiB
+        std::ifstream now("/proc/self/statm");
+        std::int64_t all = 0, used = 0;
+        now >> all >> used;
+        return used * sysconf(_SC_PAGESIZE) / (1024 * 1024);
+    };
+    const net::LineLibrary library;
+    constexpr int kPacket = static_cast<int>(net::kLargestProof);
+    const auto host = listening({.first_packets = kPacket});
+    const std::string place = host->listen().value();
+    net::LibraryConnector calls({.first_packets = kPacket});
+    std::vector<std::unique_ptr<net::Connection>> strangers, came;
+    const auto accept = [&] {
+        while (auto line = host->accept()) {
+            came.push_back(std::move(line));
+        }
+    };
+    for (std::size_t n = 0; n < net::WordHost::kMostUnproven; ++n) {
+        strangers.push_back(calls.connect(place));
+        REQUIRE(strangers.back());
+    }
+    REQUIRE(until(20'000, accept, [&] { return came.size() == strangers.size(); }));
+    const std::int64_t before = memory();
+    const Bytes packet = made_up(kPacket, 7);
+    std::int64_t most = 0;
+    const auto send = [&] {
+        accept();
+        for (const auto& line : strangers) {
+            for (int n = 0; n < 20; ++n) {
+                line->send(packet);
+            }
+        }
+        most = std::max(most, memory() - before);
+    };
+    (void)until(5000, send, [] { return false; });
+    std::cout << "64 strangers who send for five seconds: " << most << " MiB more at both ends together\n";
+    CHECK(most < 400);
+}
+#endif
 
 TEST_CASE("library line: who is there stays when nobody new comes in any more", "[net][line]") {
     NEEDS_PORTS();

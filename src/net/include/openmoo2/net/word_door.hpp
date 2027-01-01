@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/net/address.hpp"
 #include "openmoo2/net/connection.hpp"
 
 namespace openmoo2::net {
@@ -89,6 +90,7 @@ enum class WordEnd : std::uint8_t {
 // more tries of the 2000 that a word has at all. For every other address it is the home.
 struct Origin {
     std::string home{}, device{};
+    Reach reach = Reach::others;  // unknown = far away
     Origin() = default;
     Origin(std::string both) : home(both), device(std::move(both)) {}  // NOLINT(google-explicit-constructor)
 };
@@ -121,6 +123,8 @@ public:
     // another seat has it; then the seat stays as it was.
     [[nodiscard]] bool keep(int seat, const Known& his);
     void take_back(int seat);
+    // Whoever is farther away and has proved nothing yet goes. A proven line stays: its person has a seat.
+    void only(Reach most);
     // What the page says in the row of the seat.
     enum class Offer : std::uint8_t {
         none,    // not offered
