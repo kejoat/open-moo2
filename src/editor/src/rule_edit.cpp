@@ -329,9 +329,28 @@ public:
         const std::size_t at = index_of(variables_.items, text_in(part, "variable"));
         return at == kNoIndex || text_in(variables_.items[at], "type") != "counter" ? nullptr : &variables_.items[at];
     }
+    // The most a count is asked for, by any condition of the campaign: on every map, between them and in the talks.
+    [[nodiscard]] std::int64_t asked_of(const std::string& count) const {
+        const Slot& least = *condition_form("counter")->slot("at_least");
+        std::int64_t out = 0;
+        const auto look = [&](const auto& self, const JsonValue& v) -> void {
+            if (text_in(v, "is") == "counter" && text_in(v, "variable") == count) {
+                out = std::max(out, std::ranges::max(number_in(v, least).values));
+            }
+            for (const JsonValue& item : v.items) {
+                self(self, item);
+            }
+            for (const JsonMember& m : v.members) {
+                self(self, m.value);
+            }
+        };
+        look(look, *document_.find({std::string{kMain}}));
+        look(look, map);
+        return out;
+    }
     // A bar is full at a largest number above 0, and only a count with a name is shown.
-    static void settle_count(JsonValue& count, std::string_view member) {
-        constexpr std::int64_t kUsualMost = 10;
+    void settle_count(JsonValue& count, std::string_view member) const {
+        const std::int64_t kUsualMost = std::max<std::int64_t>(10, asked_of(text_in(count, "id")));
         const auto least =
             std::max({whole_in(count, "start").value_or(0), whole_in(count, "min").value_or(0), std::int64_t{1}});
         const JsonValue* bar = count.find("bar");
@@ -1309,21 +1328,16 @@ RuleResult RuleEdit::add_field(const Path& part, const Slot& slot, std::string_v
         }
         value = std::move(*first);
     }
-    // A count that is asked for 50 can get as far.
-    const JsonValue& asks = *inside(step.map, part);
-    const Form* const form = slot.of_count ? condition_form(text_in(asks, "is")) : nullptr;
-    const Slot* const least = form != nullptr ? form->slot("at_least") : nullptr;
-    const std::int64_t asked = least != nullptr ? std::ranges::max(number_in(asks, *least).values) : 0;
     v = step.place_of(*inside(step.map, part), slot);
     if ((slot.member == "max" || slot.member == "bar") && slot.of_count && v->find("max") == nullptr) {
-        constexpr std::int64_t kUsualMost = 10;
-        put(*v, "max", number_value(std::max(kUsualMost, asked)));
+        constexpr std::int64_t kUsualMost = 10;  // a count that is asked for 50 somewhere can get as far
+        put(*v, "max", number_value(std::max(kUsualMost, step.asked_of(text_in(*v, "id")))));
     }
     if (slot.member != "max" || !slot.of_count) {
         put(*v, slot.member, std::move(value));
     }
     if (slot.of_count) {
-        Draft::settle_count(*v, slot.member);
+        step.settle_count(*v, slot.member);
     }
     if (slot.member == "hold") {  // the order that frees them names them, and only a computer player's can stay
         if (text_in(*v, "group").empty()) {
@@ -1345,7 +1359,7 @@ RuleResult RuleEdit::remove_field(const Path& part, const Slot& slot) const {
     }
     take(*v, slot.member);
     if (slot.of_count) {
-        Draft::settle_count(*v, slot.member);
+        step.settle_count(*v, slot.member);
         return step.done(part);
     }
     if (slot.member == "group" && v->find("do") != nullptr) {
@@ -1380,7 +1394,7 @@ RuleResult RuleEdit::set_number(const Path& part, const Slot& slot, std::optiona
         put(*v, member, number_value(value));
     }
     if (slot.of_count) {
-        Draft::settle_count(*v, slot.member);
+        step.settle_count(*v, slot.member);
     }
     return step.done(part, std::string{slot.member});
 }
@@ -1429,7 +1443,7 @@ RuleResult RuleEdit::choose(const Path& part, const Slot& slot, const RuleChoice
     const auto chosen = [&] { return step.done(part, std::string{slot.member}); };
     if (slot.of_count) {
         put(*v, slot.member, choice.value);
-        Draft::settle_count(*v, slot.member);
+        step.settle_count(*v, slot.member);
         return chosen();
     }
     // How the conditions of a group are joined: the name of its list.

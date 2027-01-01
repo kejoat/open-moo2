@@ -25,6 +25,7 @@
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/core/json_write.hpp"
 #include "openmoo2/editor/rule_edit.hpp"
+#include "openmoo2/editor/text_table.hpp"
 #include "openmoo2/editor/work.hpp"
 
 using namespace openmoo2;
@@ -1704,6 +1705,28 @@ TEST_CASE("rules: a count gets a name the player sees, a largest number and a ba
     step(*work, [&](const RuleEdit& e) { return e.set_number(part, *form.slot("at_least"), {}, 50); });
     step(*work, [&](const RuleEdit& e) { return e.add_field(part, *form.slot("max")); });
     CHECK(bytes(work->document()).find("\"max\": 50") != std::string::npos);
+    // Asked for elsewhere: a goal and an event wait for it, and the bar is added where the story counts.
+    for (const bool goal : {true, false}) {
+        INFO("asked by a goal " << goal);
+        const auto other = rich_work();
+        const auto asks = goal ? step(*other, [&](const RuleEdit& e) { return e.add_goal(form); })
+                               : step(*other, [&](const RuleEdit& e) { return e.add_event(*effect_form("add")); });
+        Path waits = part;
+        if (!goal) {
+            const Path when{asks.chosen[0], asks.chosen[1], std::string{"when"}};
+            const auto joined = step(*other, [&](const RuleEdit& e) { return e.add_condition(when, form); });
+            waits = joined.chosen;
+        }
+        step(*other, [&](const RuleEdit& e) { return e.set_number(waits, *form.slot("at_least"), {}, 50); });
+        const auto counts = step(*other, [&](const RuleEdit& e) { return e.add_event(*effect_form("add")); });
+        const Path then{counts.chosen[0], counts.chosen[1], std::string{"then"}, std::size_t{0}};
+        step(*other, [&](const RuleEdit& e) { return e.add_field(then, *effect_form("add")->slot("show")); });
+        step(*other, [&](const RuleEdit& e) { return e.add_field(then, *effect_form("add")->slot("bar")); });
+        CHECK(bytes(other->document()).find("\"max\": 50") != std::string::npos);
+    }
+    CHECK(
+        where_words({std::string{"campaign.json"}, std::string{"variables"}, std::size_t{0}, std::string{"show"}}).en ==
+        "count");
     // The word "show" of a step in a sequence is no name of a text.
     CHECK_FALSE(names_text(json(R"({ "show": "text", "text": "a" })"), "show"));
     CHECK(names_text(json(R"({ "id": "a", "type": "counter", "show": "b" })"), "show"));
