@@ -993,17 +993,6 @@ TEST_CASE("network program: he does not ask again and again while somebody plays
     until(p, "his map", [&] { return p.of(1).shown() == "galaxy-map"; });
 }
 
-namespace {
-
-// What the console of this program says about the others.
-const ui::OthersView& says(Program& program) {
-    const auto* console = dynamic_cast<const ui::HandOverScreen*>(program.screens->top());
-    REQUIRE(console != nullptr);
-    return console->others();
-}
-
-}  // namespace
-
 TEST_CASE("network program: the console says at every computer what each person does (#2493)", "[app][net]") {
     Programs p("openmoo2-net-program-console", {0, 1}, {.least = 1, .most = 10});
     const auto map_of = [&](std::uint16_t e) {

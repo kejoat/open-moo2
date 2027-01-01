@@ -97,8 +97,15 @@ public:
 
     // While the people gather in the room (`on`) nobody sits down at the game, also not whoever comes back; everybody
     // hears that it has not begun. Between two turns only.
-    void gather(bool on);
+    // `only_here`: nobody hears of it yet.
+    void gather(bool on, bool only_here = false);
     [[nodiscard]] bool gathers() const noexcept { return gathers_; }
+
+    // The people gathered for a game that is made now (HostTable::next_game): every seat gets the number of its empire.
+    // The lines hear of it with tell_empires(), or never, when the game could not be opened and the numbers go back.
+    void renumber(const std::map<sim::PlayerId, sim::PlayerId>& to);
+    // Everybody on a seat hears which empire they play, and where the game stands.
+    void tell_empires();
 
     // Who has come is asked for in every pump(), so also while a turn is calculated (net::Connector::accept).
     void listen(std::function<std::unique_ptr<net::Connection>()> next) { next_ = std::move(next); }
@@ -174,6 +181,7 @@ private:
     static void note_stand_in(Seat& seat, std::uint32_t stardate);
     void take(Line& line, const net::Message& message, net::Millis now);
     void take_seat(Line& line, const SeatWord& word, net::Millis now);
+    void send_seat(Line& line, net::Millis now);
     void answer_held(Line& line, net::Millis now);
     // The windows and the question that wait for the guest of this line, one after the other.
     void send_waiting(Line& line, net::Millis now);

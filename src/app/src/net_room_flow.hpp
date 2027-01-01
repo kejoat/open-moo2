@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/game_to_be.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/net/connection.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
@@ -23,6 +24,16 @@ namespace openmoo2::app {
 // network game then.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_net_room(Session& session,
                                                                                const std::string& name);
+// The room for a new game (#2877): `first` is the choice of the person at this computer. All others choose race, name
+// and banner when they have joined, and BEGIN makes the game with them. When this computer cannot listen, the main menu
+// says so.
+[[nodiscard]] ui::Transition open_room_for_new_game(const Options& options, Session& session,
+                                                    const sim::NewGameSettings& settings, const NewGameChoices& first);
+// The same for a game that somebody else makes (tests): `next` has two seats and no choice yet.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> gather_in_room(const Options& options,
+                                                                                Session& session,
+                                                                                std::shared_ptr<GameToBe> next,
+                                                                                const NewGameChoices& first);
 // The room of the network game that is open here, before it has begun or over the console later.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> net_room_screen(Session& session,
                                                                                  const std::string& name);
