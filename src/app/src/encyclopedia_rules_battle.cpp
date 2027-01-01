@@ -291,6 +291,11 @@ void retreat(RuleWriter& w) {
             "Nach dem Kampf fliegen die Verlierer zur nächsten Kolonie ihres Reichs. Wer keine erreicht, ist "
             "verloren. Ist der Hyperraum gestört, ist jeder verloren, der sich zurückzieht, außer mit der "
             "Eigenschaft {r472}.")
+        .say(
+            "Colony ships, outpost ships and troop ships without a warship cannot flee: they are all destroyed, unless "
+            "the battle was about a colony that still stands.",
+            "Kolonie-, Außenposten- und Truppenschiffe ohne Kriegsschiff können nicht fliehen: Sie werden alle "
+            "zerstört, außer wenn es um eine Kolonie ging, die noch steht.")
         .say("Beaten ships may stay only if their empire has a colony or an outpost at the star that was not attacked.",
              "Geschlagene Schiffe bleiben nur, wenn ihr Reich bei dem Stern eine Kolonie oder einen Außenposten hat, "
              "um den nicht gekämpft wurde.");
