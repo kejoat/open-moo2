@@ -1186,7 +1186,11 @@ void Diplomacy::attitude_drift() {
         if (!locked(candidate, person)) {
             players.set_mark(kCouncilWars + candidate, 0);
             if (u8(candidate, kElim) == 0 && u8(person, kElim) == 0) {
+                const bool at_war = s8(u8(candidate, kTreaty, person)) >= 4;
                 declare_war(candidate, person, EndedBy::second);
+                if (!at_war) {  // the refusal is long ago: the turn says why
+                    s_.messages.emplace_back(person, make_message(MessageKind::election_war).b(2, candidate));
+                }
             }
         }
     }

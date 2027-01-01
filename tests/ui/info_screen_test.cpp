@@ -831,3 +831,14 @@ TEST_CASE("information screen with keys: Classic knows none of it (#1970)", "[ui
         CHECK(w.keys.stack.size() == 1);
     }
 }
+
+TEST_CASE("turn summary: the war after a refused election has a sentence of the program (#2326)", "[ui][info]") {
+    const auto told = [](bool german) {
+        const sim::SummaryPart p{sim::kOwnElectionWar, {{}}};
+        const std::array<FormatArg, 1> args{std::string_view{"Testers"}};
+        return render::font_text_to_utf8(format_game_text(ui::own_summary_format(p, german), args),
+                                         german ? DataLanguage::german : DataLanguage::english);
+    };
+    CHECK(told(false) == "Testers: the war has begun, because you refused to be elected by the council.");
+    CHECK(told(true) == "Testers: Der Krieg hat begonnen, weil du deine Wahl durch den Rat abgelehnt hast.");
+}

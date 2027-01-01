@@ -287,9 +287,9 @@ void click_summary(const InfoArt& art, InfoState& state, render::Point at) {
 
 namespace openmoo2::ui {
 
-// The formats of the program instead of the player's texts. Those about settlers who are gone (fix.ui.settlers_lost)
-// and about a spy without room (fix.colony.spy_without_room) speak the language of the game's data, as the lines around
-// them.
+// The formats of the program instead of the player's texts. Those about settlers who are gone (fix.ui.settlers_lost),
+// about a spy without room (fix.colony.spy_without_room) and about the war after a refused election (#2326) speak the
+// language of the game's data, as the lines around them.
 std::string own_summary_format(const sim::SummaryPart& part, bool german) {
     const bool one = !part.values.empty() && part.values.front().value == 1;
     switch (part.r_string) {
@@ -314,6 +314,10 @@ std::string own_summary_format(const sim::SummaryPart& part, bool german) {
                 german ? "%s: Kein Platz für einen weiteren Spion. Die Produktion wurde verkauft, und die Spione sind "
                          "aus der Bauliste gestrichen."
                        : "%s: no room for another spy. The production was sold and the spies left the build list.");
+        case sim::kOwnElectionWar:
+            return render::utf8_to_font_text(
+                german ? "%s: Der Krieg hat begonnen, weil du deine Wahl durch den Rat abgelehnt hast."
+                       : "%s: the war has begun, because you refused to be elected by the council.");
         default:
             return "  %s";
     }

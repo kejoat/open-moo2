@@ -262,6 +262,7 @@ TEST_CASE("turn events: a record of the summary stops a run as what the switches
     using sim::MessageKind;
     const auto cause = [](MessageKind kind) { return app::record_cause(sim::make_message(kind)); };
     CHECK(cause(MessageKind::treaty) == StopCause::diplomacy);
+    CHECK(cause(MessageKind::election_war) == StopCause::diplomacy);
     CHECK(cause(MessageKind::leader_dismissed) == StopCause::leader);
     for (const MessageKind kind : {MessageKind::spy_lost, MessageKind::defending_spies_lost, MessageKind::spy_caught}) {
         CHECK(cause(kind) == StopCause::spy);

@@ -33,6 +33,7 @@ enum class MessageKind : std::uint8_t {
     artifacts = 20,
     joke = 21,  // one fixed stardate, when the computer's date is 1 April
     leader_dismissed = 22,
+    election_war = 23,  // Remake only (#2326): byte 2 = the empire at war with the reader, who refused to be elected
 };
 
 enum class ColonyNote : std::uint8_t {  // byte 3 of a record of kind `colony`; byte 2 is the planet (see

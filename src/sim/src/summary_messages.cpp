@@ -467,6 +467,9 @@ SummaryMessage read_message(const TurnState& state, int viewer, const MessageRec
         case 22:
             add(kOfficerDismissed, {r.officer(r.u8(2))});
             break;
+        case 23:  // the Remake's own (#2326)
+            add(kOwnElectionWar, {r.race(r.u8(2))});
+            break;
         default:
             break;  // kind 3 and unknown ones print nothing
     }

@@ -181,7 +181,7 @@ std::string_view order_words(const Command& command) noexcept {
 }
 
 std::string message_words(const Message& m) {
-    static constexpr std::array<std::string_view, 23> kKinds{"colony",
+    static constexpr std::array<std::string_view, 24> kKinds{"colony",
                                                              "kind 1",
                                                              "kind 2",
                                                              "kind 3",
@@ -203,7 +203,8 @@ std::string message_words(const Message& m) {
                                                              "monster leaves",
                                                              "artifacts",
                                                              "joke",
-                                                             "leader dismissed"};
+                                                             "leader dismissed",
+                                                             "war after an election"};
     static constexpr std::array<std::string_view, 12> kNotes{"building scrapped",
                                                              "production finished",
                                                              "population annihilated",
