@@ -1,0 +1,85 @@
+---
+title: "Several computers in a network"
+description: "How to open a game for people at other computers and how to join one: address, code, firewall, turns, coming back, and what helps when it does not work."
+sidebar:
+  order: 7
+---
+
+import PageNotes from '../../../components/PageNotes.astro';
+
+Up to eight people can play one game, each at their own computer, together with computer players. One computer opens the
+game and calculates it; the others join it. This works in the Remake. Classic shows a notice as before.
+
+## Two computers, step by step
+
+Both need the same version of OpenMOO2, the same mods switched on, and a network at home that connects them.
+
+**At the first computer**
+
+1. Main menu, **MULTI PLAYER**, **NETWORK**, **START**.
+2. Choose the options of the game, then race, name and banner.
+3. The room opens. It shows the **address** of this computer and, for each free seat, a **code** of eight letters.
+4. If Windows asks whether OpenMOO2 may use the network, allow it for **private networks**. Public ones are not needed.
+5. Read out the address and one code to the other person. Every code is for one seat and for one person.
+
+**At the second computer**
+
+1. Main menu, **MULTI PLAYER**, **NETWORK**, **JOIN**.
+2. Type the address and the code. Small letters and blanks do not matter.
+3. Press **JOIN**. The same room opens. Choose race, name and banner.
+
+**BEGIN** lights up at the first computer when everybody is there and has chosen.
+
+More people: **ONE MORE SEAT** in the room. Each free seat has its own code.
+
+## Playing
+
+- You play one after the other, in the order of the room. Whoever waits sees who is playing. When it is your turn, your map
+  opens by itself.
+- When the last person is through, the first computer calculates the turn. Your battles, questions and news open at your computer.
+- Battles with people at other computers are calculated. "Tactical Combat" is off in a new network game.
+- You cannot talk to other people in the game yet.
+- Each person keeps their own language, settings and keys.
+
+## Coming back
+
+- **The line breaks:** your program tries again for a minute by itself, then it asks you. Your seat stays yours.
+- **You have closed the program:** NETWORK, JOIN, and one click on the game in the list. You need no code for that.
+- **Another day:** the person at the first computer chooses NETWORK, **LOAD** and the save. All others join as above.
+- **Your seat is gone,** or you sit at another computer now: ask for a new code.
+
+## What the person at the first computer can do
+
+| Button | What it does |
+| --- | --- |
+| NEW CODE | the seat waits for somebody new; the old code and the old place are worth nothing any more |
+| MINE | you play this seat at your computer, too |
+| REMOVE | asks what becomes of the empire: a free seat, a computer player, or it leaves the game. The game is saved before |
+| PLAY FOR | on the list of players, when somebody is gone: you play their turn and see their empire. They get the seat again when they come back |
+| DO NOT WAIT | after half a minute, when a decision in a turn takes too long |
+| CLOSE THE GAME | saves, tells everybody and ends the network game |
+
+## Who sees what
+
+- **Everything that goes over the line is encrypted.** The code is never sent. Both programs prove to each other that they know it.
+- The computer that opened the game calculates it and **can see everything in it**. Play with people you trust.
+- Both sides see each other's address in the network.
+- Your program only gets what your empire knows. It never gets the plans or the unexplored stars of others.
+- The program listens only as long as a game is open. It changes nothing at your router.
+- After five wrong codes nobody at that address is heard for ten minutes. After 2000 in all the seat closes until you offer it again.
+
+## When it does not work
+
+| What you read | What helps |
+| --- | --- |
+| Nobody answers at this address | Is the room open at the other computer? Is the address the one that stands there now? Did Windows ask there, and was it allowed? Are both in the same network (not one in the guest network of the router)? |
+| The code is not right, or the line broke | type it again, letter by letter. The letters I and O do not occur |
+| Too many tries | wait ten minutes |
+| You have different versions, rules or mods | both are named; update the older program, or switch the mods alike |
+| There is no seat for you in this game | another game is open there, or your seat got a new code: ask for one |
+| This computer cannot take part | its processor lacks what the encryption needs (AES and AVX). Nearly all since 2011 have both |
+
+**If Windows did not ask,** or you said no: Windows Security, Firewall & network protection, *Allow an app through firewall*,
+and tick OpenMOO2 for private networks. The program uses UDP port 47624.
+
+<PageNotes checked="Tests with two programs of OpenMOO2 (2027-01-01)." words="network, LAN, multiplayer, online, join, host, code, address, firewall, several computers" />

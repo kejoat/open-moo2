@@ -1,0 +1,84 @@
+---
+title: "Mehrere Computer im Netzwerk"
+description: "Wie du ein Spiel für Personen an anderen Computern öffnest und wie du beitrittst: Adresse, Code, Firewall, Spielzüge, Zurückkommen und was hilft, wenn es nicht klappt."
+sidebar:
+  order: 7
+---
+
+import PageNotes from '../../../../components/PageNotes.astro';
+
+Bis zu acht Personen können eine Partie spielen, jede am eigenen Computer, zusammen mit Computerspielern. Ein Computer
+öffnet das Spiel und berechnet es, die anderen treten bei. Das geht im Remake. Classic zeigt wie bisher einen Hinweis.
+
+## Zwei Computer, Schritt für Schritt
+
+Beide brauchen dieselbe Version von OpenMOO2, dieselben eingeschalteten Mods und ein Heimnetz, das sie verbindet.
+
+**Am ersten Computer**
+
+1. Hauptmenü, **MEHRSPIELER**, **NETWORK**, **START**.
+2. Stelle die Optionen des Spiels ein, dann Volk, Namen und Banner.
+3. Der Raum öffnet sich. Er zeigt die **Adresse**, unter der dich die anderen finden, und für jeden freien Platz einen **Code** aus acht Buchstaben.
+4. Fragt Windows, ob OpenMOO2 das Netzwerk benutzen darf, dann erlaube es für **private Netzwerke**. Öffentliche sind nicht nötig.
+5. Lies der anderen Person die Adresse und einen Code vor. Jeder Code gilt für einen Platz und eine Person.
+
+**Am zweiten Computer**
+
+1. Hauptmenü, **MEHRSPIELER**, **NETWORK**, **JOIN**.
+2. Gib Adresse und Code ein. Kleine Buchstaben und Leerzeichen sind egal.
+3. Klicke auf **BEITRETEN**. Derselbe Raum öffnet sich. Wähle Volk, Namen und Banner.
+
+**BEGINNEN** leuchtet am ersten Computer auf, wenn alle da sind und gewählt haben.
+
+Mehr Personen: **NOCH EIN PLATZ** im Raum. Jeder freie Platz hat seinen eigenen Code.
+
+## Spielen
+
+- Ihr spielt nacheinander, in der Reihenfolge des Raums. Wer wartet, sieht, wer spielt. Bist du dran, öffnet sich deine Karte von selbst.
+- Ist die letzte Person fertig, berechnet der erste Computer den Spielzug. Deine Kämpfe, Fragen und Nachrichten öffnen sich an deinem Computer.
+- Kämpfe mit Personen an anderen Computern werden berechnet. In einem neuen Netzwerkspiel ist der taktische Kampf aus.
+- Gespräche mit anderen Personen gibt es im Spiel noch nicht.
+- Sprache, Einstellungen und Tasten hat jede Person für sich.
+
+## Zurückkommen
+
+- **Die Verbindung bricht ab:** Dein Programm versucht es eine Minute lang von selbst, dann fragt es dich. Dein Platz bleibt dir.
+- **Du hast das Programm beendet:** NETWORK, JOIN und ein Klick auf das Spiel in der Liste. Einen Code brauchst du dafür nicht.
+- **An einem anderen Tag:** Die Person am ersten Computer wählt NETWORK, **LOAD** und den Spielstand. Alle anderen treten bei wie oben.
+- **Dein Platz ist weg,** oder du sitzt jetzt an einem anderen Computer: Lass dir einen neuen Code geben.
+
+## Was die Person am ersten Computer tun kann
+
+| Knopf | Was er tut |
+| --- | --- |
+| NEUER CODE | der Platz wartet auf jemand Neuen; der alte Code und der alte Platz gelten nicht mehr |
+| HIER SPIELEN | du spielst diesen Platz mit an deinem Computer |
+| ENTFERNEN | fragt, was aus dem Reich wird: ein freier Platz, ein Computerspieler, oder es verlässt das Spiel. Vorher wird gespeichert |
+| VERTRETEN | in der Liste der Spieler, wenn jemand nicht da ist: Du spielst den Zug und siehst das Reich. Beim Zurückkommen ist der Platz wieder da |
+| NICHT WARTEN | nach einer halben Minute, wenn eine Entscheidung im Spielzug zu lange dauert |
+| SPIEL SCHLIESSEN | speichert, sagt allen Bescheid und beendet das Netzwerkspiel |
+
+## Wer was sieht
+
+- **Alles, was über die Leitung geht, ist verschlüsselt.** Der Code wird nie gesendet. Beide Programme beweisen einander, dass sie ihn kennen.
+- Der Computer, der das Spiel geöffnet hat, berechnet es und **kann alles darin sehen**. Spielt mit Leuten, denen ihr vertraut.
+- Beide Seiten sehen die Adresse der anderen im Netzwerk.
+- Dein Programm bekommt nur, was dein Reich weiß, nie die Pläne oder die unerforschten Sterne der anderen.
+- Das Programm nimmt nur Verbindungen an, solange ein Spiel offen ist. An deinem Router ändert es nichts.
+- Nach fünf falschen Codes wird von dieser Adresse zehn Minuten lang niemand gehört. Nach insgesamt 2000 schließt der Platz, bis du ihn neu anbietest.
+
+## Wenn es nicht klappt
+
+| Was du liest | Was hilft |
+| --- | --- |
+| Unter dieser Adresse antwortet niemand | Ist der Raum am anderen Computer offen? Ist es die Adresse, die jetzt dort steht? Hat Windows dort gefragt, und wurde es erlaubt? Sind beide im selben Netz (nicht einer im Gastnetz des Routers)? |
+| Der Code stimmt nicht, oder die Verbindung ist abgebrochen | noch einmal eingeben, Buchstabe für Buchstabe. I und O kommen nicht vor |
+| Zu viele Versuche | zehn Minuten warten |
+| Ihr habt verschiedene Versionen, Regeln oder Mods | beides wird genannt; das ältere Programm erneuern oder die Mods gleich einschalten |
+| In diesem Spiel ist kein Platz für dich | dort ist ein anderes Spiel offen, oder dein Platz hat einen neuen Code: Lass ihn dir geben |
+| Dieser Computer kann nicht mitspielen | seinem Prozessor fehlt, was die Verschlüsselung braucht (AES und AVX). Fast alle seit 2011 haben beides |
+
+**Hat Windows nicht gefragt,** oder hast du Nein gesagt: Windows-Sicherheit, Firewall- und Netzwerkschutz, *Zugriff von App
+durch Firewall zulassen*, und OpenMOO2 für private Netzwerke ankreuzen. Das Programm benutzt den UDP-Port 47624.
+
+<PageNotes checked="Tests mit zwei Programmen von OpenMOO2 (2027-01-01)." words="Netzwerk, LAN, Mehrspieler, online, beitreten, Gastgeber, Code, Adresse, Firewall, mehrere Computer" />
