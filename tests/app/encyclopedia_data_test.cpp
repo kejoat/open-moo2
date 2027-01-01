@@ -853,7 +853,7 @@ TEST_CASE("encyclopedia: every quoted name is the title of its page with any dat
     std::set<int> quoted;
     for (const app::OwnSentence& s : app::own_sentences()) {
         for (std::size_t at = s.english.find('{'); at != std::string_view::npos; at = s.english.find('{', at + 1)) {
-            if (s.english[at + 1] != 'm') {
+            if (s.english[at + 1] != 'm' && s.english[at + 1] != '?') {
                 quoted.insert(std::stoi(std::string{s.english.substr(at + 1)}));
             }
         }
@@ -1169,10 +1169,15 @@ TEST_CASE("encyclopedia: the tree of a real game and another language in open wi
                 hidden.insert(p.turns);
             }
         }
+        const bool androids = !hidden.contains(6) || !hidden.contains(7) || !hidden.contains(8);
+        const bool torpedoes = std::ranges::any_of(app::play_rules(session)->design.weapon, [&](const auto& row) {
+            return row[0] > 0 && row[1] == 2 && !hidden.contains(row[0]);
+        });
         for (const ui::BookPage& p : (*now)->pages) {
             for (const app::OwnSentence* const s : app::own_sentences_of(p.turns)) {
                 // The sentence cut at its names, the longest piece of it, and whether one of the names is hidden.
-                std::string_view rest = s->english;
+                const auto visible = s->words(Language::english, androids, torpedoes);
+                std::string_view rest = visible;
                 std::string_view longest;
                 bool names_hidden = false;
                 while (true) {

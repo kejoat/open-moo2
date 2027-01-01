@@ -38,7 +38,9 @@ std::vector<std::string> named(std::string_view text, std::string& rest) {
 }
 
 const app::OwnTextGame kPlain{.name = [](int app) { return std::format("<{}>", app); },
-                              .modification = [](int number) { return std::format("<m{}>", number); }};
+                              .modification = [](int number) { return std::format("<m{}>", number); },
+                              .androids = true,
+                              .torpedoes = true};
 
 }  // namespace
 
@@ -50,8 +52,8 @@ TEST_CASE("book texts: every sentence is in both languages, without a number of 
         CHECK(seen.emplace(s.english, s.german).second);
         std::string english;
         std::string german;
-        const auto names = named(s.english, english);
-        CHECK(names == named(s.german, german));
+        const auto names = named(s.words(Language::english, true, true), english);
+        CHECK(names == named(s.words(Language::german, true, true), german));
         for (const std::string& name : names) {
             const bool modification = name.starts_with('m');
             const int number = std::stoi(name.substr(modification ? 1 : 0));
@@ -92,6 +94,31 @@ TEST_CASE("book texts: at most four sentences for a technology, and every senten
     CHECK(app::own_text(0, Language::english, kPlain).empty());
 }
 
+// Even the pages of buildings and ship parts reuse these sentences. A modification still has a name.
+TEST_CASE("book texts: no discoveries on any page before they are known (#2930)", "[app][book]") {
+    const app::OwnTextGame none{.modification = kPlain.modification};
+    for (const Language language : {Language::english, Language::german}) {
+        for (int tech = 1; tech < sim::kResearchApps; ++tech) {
+            const auto text = app::own_text(tech, language, none);
+            const auto full = app::own_text(tech, language, kPlain);
+            for (const bool androids : {false, true}) {
+                auto one = kPlain;
+                one.androids = androids;
+                one.torpedoes = !androids;
+                const auto shown = app::own_text(tech, language, one);
+                CHECK(shown.find(androids ? "orpedo" : "ndroid") == std::string::npos);
+                const auto word = androids ? "ndroid" : "orpedo";
+                CHECK((shown.find(word) != std::string::npos) == (full.find(word) != std::string::npos));
+            }
+            CAPTURE(tech, text);
+            CHECK(text.find("ndroid") == std::string::npos);
+            CHECK(text.find("orpedo") == std::string::npos);
+            CHECK(text.find_first_of("{}") == std::string::npos);
+            CHECK(text.find("  ") == std::string::npos);
+        }
+    }
+}
+
 TEST_CASE("book texts: a sentence is not said in a game where it is not true (#2470)", "[app][book]") {
     int by_switch = 0;
     int by_numbers = 0;
@@ -101,8 +128,9 @@ TEST_CASE("book texts: a sentence is not said in a game where it is not true (#2
         for (const app::OwnSentence* const s : app::own_sentences_of(tech)) {
             CAPTURE(tech, s->english);
             std::string rest;
-            const bool names = !named(s->english, rest).empty();
-            const std::string words = render::utf8_to_font_text(s->english);
+            const auto full = s->words(Language::english, true, true);
+            const bool names = !named(full, rest).empty();
+            const std::string words = render::utf8_to_font_text(full);
             const auto says = [&](const app::OwnTextGame& game) {
                 return app::own_text(tech, Language::english, game).find(words) != std::string::npos;
             };
