@@ -9,6 +9,7 @@
 #include <deque>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <memory>
@@ -33,6 +34,8 @@
 #include "openmoo2/app/seat_store.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/crash.hpp"
+#include "openmoo2/core/private_file.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/ui/net_join_screen.hpp"
 #include "openmoo2/ui/text_edit.hpp"
 #include "seat_keys.hpp"
@@ -991,13 +994,15 @@ TEST_CASE("network page: each reason has its sentence, and the page stays for an
     Program& ben = o.joins();
     REQUIRE(Opened::line_of(ben).here());
     p.joins(kHere, "");
-    CHECK(p.message() == "There is no seat for you in this game. Whoever opened it can give you a new code.");
+    CHECK(
+        p.message() ==
+        "There is no seat for you in this game, or the line was disturbed. Whoever opened it can give you a new code.");
     stays();
     // German has a sentence of its own for it.
     p.session->language = Language::german;
     p.joins(kHere, "");
     CHECK(p.message() ==
-          "In diesem Spiel ist kein Platz f\xC3\xBCr dich. Wer es ge\xC3\xB6"
+          "In diesem Spiel ist kein Platz f\xC3\xBCr dich, oder die Verbindung wurde gest\xC3\xB6rt. Wer es ge\xC3\xB6"
           "ffnet hat, kann dir einen neuen Code geben.");
     p.session->language = Language::english;
     // And when there is room he gets in by the same button, after a wrong code with the right one.
@@ -1109,7 +1114,7 @@ TEST_CASE("network page: another game at the same address keeps the seat of the 
     p.click(ui::NetJoinScreen::place_rect(1));
     p.waits();
     REQUIRE(p.program.shown() == "net-join");
-    CHECK(p.message().starts_with("There is no seat for you in this game."));
+    CHECK(p.message().starts_with("There is no seat for you in this game, or the line was disturbed."));
     CHECK(o.game().waiting_room().seats.at(1).wrong_codes == 0);  // nobody has guessed
     p.joins(kHere);
     REQUIRE(p.program.shown() == "net-room");
@@ -1296,6 +1301,34 @@ TEST_CASE("network page: the keyboard types the address, Enter joins and Escape 
     CHECK(screen.typed() == "127.0.0.1");
     key(ui::Key::escape);
     CHECK(cancelled == 1);
+}
+
+// The file with the codes for the tests with two real programs: only one of this account alone is believed.
+TEST_CASE("network start: no code is taken out of a file that others can write (#2595)", "[app][net]") {
+    if (content::environment_variable("OPENMOO2_LINE_TESTS").empty()) {
+        SKIP("starts the library of the line: only with OPENMOO2_LINE_TESTS, see tests/CMakeLists.txt");
+    }
+    const fs::path file = seats_file("openmoo2-net-start-codes").parent_path() / "codes.txt";
+    const auto begins = [&file] {
+        app::Options options;
+        options.headless = true;
+        options.net_place = kHere;
+        options.net_code = "@" + content::to_utf8(file);
+        app::NetStart start(options);
+        const auto session = two_tables::program(data_with_room("openmoo2-net-start"), std::nullopt);
+        ui::ScreenStack stack;
+        const std::string error = start.begin(*session, stack, [] {});
+        session->net_game.reset();
+        return error;
+    };
+    REQUIRE_FALSE(replace_private_file(file, bytes_of("1 KRTMABCD\n")).has_value());
+    CHECK(begins().empty());
+    REQUIRE(fs::remove(file));
+    std::ofstream(file) << "1 KRTMABCD\n";  // with the rights of its folder
+#ifndef _WIN32
+    fs::permissions(file, fs::perms::group_read | fs::perms::others_read, fs::perm_options::add);
+#endif
+    CHECK(begins().find("--join needs the code") == 0);
 }
 
 // ---- the walk (#2877) ----

@@ -19,6 +19,7 @@
 #include "door_seat.hpp"
 #include "game_inputs.hpp"
 #include "home_star.hpp"
+#include "net_luck.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/door.hpp"
@@ -732,6 +733,9 @@ Answer HostTable::order(Chair& chair, sim::PlayerId empire, const std::string& t
     }
     note_exchange(chair.told, *command, result);
     Answer out{.result = std::move(result), .drew = session_.save->header.rng_seed != luck};
+    if (out.drew) {
+        take_fresh_luck(session_, "after an order");  // what he has seen of it tells nothing about the next one
+    }
     sim::CommandResult& r = out.result;
     r.message = std::move(told);
     const std::uint32_t show = show_number(*session_.save, empire, chair.last + 1);

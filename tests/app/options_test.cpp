@@ -551,6 +551,15 @@ TEST_CASE("options: a network game is for headless tests on this computer only (
         CAPTURE(place);
         CHECK(refused({"--headless", "--join", place}));
     }
+    // A code never stands on the command line, which goes into the log; only the file that holds it does (#2595).
+    CHECK(parse({"--headless", "--join", "127.0.0.1:24000", "--code", "@codes.txt"}).options.net_code == "@codes.txt");
+    for (const std::string_view code : {"KRTMABCD", "krtm-abcd", "@", ""}) {
+        const app::ParseResult open = parse({"--headless", "--join", "127.0.0.1:24000", "--code", code});
+        CHECK_FALSE(open.error.empty());
+        CHECK((code.size() < 2 || open.error.find(code) == std::string::npos));
+    }
+    CHECK(refused({"--headless", "--code", "@codes.txt"}));
+    CHECK(refused({"--headless", "--join", "127.0.0.1:24000", "--codes", "codes.txt"}));
     // NETWORK in the multi-player set-up opens games (#2766).
     const app::ParseResult network = parse({"--headless", "--network", "24000"});
     CHECK(network.error.empty());

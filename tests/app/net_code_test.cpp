@@ -4,6 +4,7 @@
 // one seat, once; nothing of the game goes over a line before both sides have proved the same; and what a stranger or a
 // guest may do costs the others nothing. The proof itself is tried in tests/net/word_door_test.cpp. Made-up data.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
@@ -16,13 +17,16 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/net_luck.hpp"
 #include "../../src/app/src/net_windows.hpp"
 #include "../log_to_file.hpp"
 #include "../test_tmp.hpp"
 #include "net_programs.hpp"
 #include "openmoo2/app/net_messages.hpp"
 #include "openmoo2/app/net_play.hpp"
+#include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/net/word_door.hpp"
+#include "openmoo2/sim/rng.hpp"
 #include "seat_keys.hpp"
 
 using namespace net_programs;
@@ -150,7 +154,7 @@ TEST_CASE("network codes: after five wrong ones from one address no code is hear
         CHECK(tries(o, nearly(two)) == net::Ended::wrong_code);
     }
     Program& late = o.joins(typed(two));  // the right one is not heard either
-    CHECK(Opened::line_of(late).ended() == net::Ended::full);
+    CHECK(Opened::line_of(late).ended() == net::Ended::locked_out);
     CHECK(sentence(late) == "Too many tries. Please wait ten minutes.");
     CHECK(o.game().waiting_room().seats.at(2).wrong_codes == net::WordHost::kWrongOfAddress);
     ends(o, late);
@@ -342,6 +346,143 @@ TEST_CASE("network codes: no code and no secret stands in the log, at neither en
     REQUIRE(lines.size() > 20);
     for (const std::string& word : words) {
         CHECK(std::ranges::none_of(lines, [&word](const std::string& l) { return l.find(word) != std::string::npos; }));
+    }
+}
+
+TEST_CASE("network codes: a false no on the way back stops nobody: his program goes on trying and gets in (#2595)",
+          "[app][net][code]") {
+    Opened o("openmoo2-net-code-false-no", 2);
+    o.open();
+    Program& guest = o.joins(typed(code_of(o, 1)));
+    const app::SeatKey secret = Opened::line_of(guest).secret();
+    ends(o, guest);
+    REQUIRE(o.who(1) == Who::gone);
+    // Whoever answers the first call says at once that the secret is wrong. Nobody can prove who that was.
+    class Detour final : public net::Connector {
+    public:
+        Detour(std::shared_ptr<net::Connector> line, const Millis& now) : line_(std::move(line)), false_(now, {}, 9) {
+            (void)false_.listen();
+        }
+        Expected<std::string, std::string> listen() override { return line_->listen(); }
+        void stop_listening() override {}
+        std::unique_ptr<net::Connection> accept() override { return nullptr; }
+        std::unique_ptr<net::Connection> connect(const std::string& place) override {
+            if (++calls > 1) {
+                return line_->connect(place);
+            }
+            auto out = false_.connect("the next room");
+            constexpr std::array<std::uint8_t, 3> kNoWrongWord{0, 2, 1};
+            answers_ = false_.accept();
+            answers_->send(kNoWrongWord);
+            return out;
+        }
+        int calls = 0;
+
+    private:
+        std::shared_ptr<net::Connector> line_;
+        bad_line::Connector false_;
+        std::unique_ptr<net::Connection> answers_{};
+    };
+    const auto session = two_tables::program(o.data, std::nullopt);
+    const auto detour = std::make_shared<Detour>(o.line, o.now);
+    app::JoinedGame joined(*session, detour, "the next room", [] {}, [&o] { return o.now; }, secret);
+    const auto frames = [&](int count) {
+        for (int n = 0; n < count; ++n) {
+            o.round();
+            joined.frame();
+        }
+    };
+    frames(20);
+    REQUIRE(joined.guest().ended() == net::Ended::no_seat);
+    CHECK_FALSE(joined.guest().final());
+    CHECK(joined.guest().secret() == secret);  // he keeps it
+    CHECK(app::why_not_connected(*session, joined.guest()).find("or the line was disturbed") != std::string::npos);
+    CHECK(detour->calls == 1);
+    frames(5000 / 16);
+    CHECK(detour->calls == 1);  // seldom
+    frames(7000 / 16);
+    CHECK(joined.guest().here());
+    CHECK(o.who(1) == Who::here);
+}
+
+TEST_CASE("network luck: nothing of a guest's orders tells what comes next, and the recording still plays (#2595)",
+          "[app][net][luck][hotseat]") {
+    Opened o("openmoo2-net-luck", 2);
+    o.open();
+    Program& guest = o.joins(typed(code_of(o, 1)));
+    REQUIRE(Opened::line_of(guest).here());
+    o.press(Action::begin);
+    o.host_sits_down();
+    CHECK(o.luck_given.empty());  // nobody elsewhere has given an order, and no turn has run
+    o.ends(o.host);
+    o.until("the guest's map", [&] { return guest.shown() == "galaxy-map"; });
+    const auto state = [&o] { return o.session->save->header.rng_seed; };
+    // An order that draws nothing leaves the state alone.
+    const std::uint32_t before = state();
+    REQUIRE(app::issue_command(*guest.session, {.player = 1, .order = sim::SetTaxRate{.percent = 20}}).ok());
+    CHECK(state() == before);
+    CHECK(o.luck_given.empty());
+    // One that draws: the next state is a number of its own, and none that follows from the one before.
+    for (std::size_t n = 1; n <= 5; ++n) {
+        std::uint32_t follows = state();
+        const sim::CommandResult talk =
+            app::issue_command(*guest.session, {.player = 1, .order = sim::TalkScene{.other = 3, .opens = true}});
+        INFO(talk.message);
+        REQUIRE(talk.ok());
+        REQUIRE(o.luck_given.size() == n);
+        CHECK(state() == o.luck_given.back());
+        for (int step = 0; step < 100; ++step) {
+            follows = sim::rng_step(follows);
+            CHECK(follows != state());
+        }
+    }
+    plays_again(*o.session);
+    // A turn begins and ends with one.
+    const std::size_t orders = o.luck_given.size();
+    const auto date = save::full_stardate(*o.session->save);
+    o.ends(guest);
+    o.until("the turn", [&] { return save::full_stardate(*o.session->save) != date; });
+    REQUIRE(o.luck_given.size() == orders + 2);
+    CHECK(state() == o.luck_given.back());
+    plays_again(*o.session);
+    // Closed, the game goes on at this computer alone with its one stream.
+    o.session->net_game.reset();
+    const std::size_t all = o.luck_given.size();
+    const std::uint32_t alone = state();
+    app::take_fresh_luck(*o.session, "in a test");
+    CHECK(o.luck_given.size() == all);
+    CHECK(state() == alone);
+}
+
+TEST_CASE("network luck: a turn out of a save goes on with the state it was started with (#2595)", "[app][net][luck]") {
+    Opened o("openmoo2-net-luck-saved", 2);
+    o.open();
+    REQUIRE(o.session->guests);
+    o.session->turn = std::make_shared<app::TurnRecord>();
+    o.session->turn->again = true;
+    (void)app::end_turn(*o.session);
+    CHECK(o.luck_given.size() <= 1);  // at most the one behind it, never one before
+    if (!o.luck_given.empty()) {
+        CHECK(o.session->save->header.rng_seed == o.luck_given.back());
+    }
+}
+
+TEST_CASE("network luck: hotseat, a game alone and Classic keep their one stream (#2595)", "[app][net][luck]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        auto session = two_tables::program(data_with_room("openmoo2-net-luck-alone"), game_of(2));
+        int asked = 0;
+        session->net_luck = [&asked](std::uint32_t now) {
+            ++asked;
+            return ~now;
+        };
+        if (classic) {
+            session->program_mode = session->game_mode = save::SidecarMode::classic;
+        }
+        const std::uint32_t before = session->save->header.rng_seed;
+        app::take_fresh_luck(*session, "in a test");
+        CHECK(asked == 0);
+        CHECK(session->save->header.rng_seed == before);
     }
 }
 

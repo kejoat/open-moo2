@@ -1640,6 +1640,7 @@ TEST_CASE("one door: no other place changes the game (#1722)", "[app][one-door]"
         {"last_save.cpp", 2},  // the end of the program: a save is written, and there is none at another computer
         // A guest who has not sat down yet has no game: what a window of the turn shows, until he sits down.
         {"net_game.cpp", 1},
+        {"net_luck.cpp", 1},         // the luck of a network game, only at the computer that decides (#2595)
         {"net_windows.cpp", 1},      // the copy that came with a question, while the map behind it is made
         {"new_game.cpp", 1},         // another game
         {"running_rules.cpp", 1},    // refused at another computer

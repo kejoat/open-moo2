@@ -111,6 +111,8 @@ TEST_CASE("new game draws: only a network game has a source, not Classic, not wi
     CHECK(app::draws_of_new_game(plain, session) == given);
     app::Options repeatable;
     repeatable.seed = 7;
+    CHECK(app::draws_of_new_game(repeatable, session) == given);  // a player's network game never has a seed
+    repeatable.headless = true;
     CHECK(app::draws_of_new_game(repeatable, session) == nullptr);
     session.program_mode = session.game_mode = save::SidecarMode::classic;
     CHECK(app::draws_of_new_game(plain, session) == nullptr);

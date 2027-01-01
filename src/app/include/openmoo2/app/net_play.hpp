@@ -343,6 +343,9 @@ public:
     // To be kept for the next run; empty = his code has not been accepted yet.
     [[nodiscard]] SeatKey secret() const { return words_.secret().value_or(SeatKey{}); }
     [[nodiscard]] net::Ended ended() const noexcept { return ended_; }
+    // His secret was refused before any message. Nobody has proved that it was the host who said so: it can as well be
+    // somebody in between. So the secret stays, and his program goes on trying, seldom.
+    [[nodiscard]] bool refused_at_door() const;
     // Another try would end alike: other programs, other rules, no seat, or he sits at another computer now.
     [[nodiscard]] bool final() const noexcept;
     // The other side has said goodbye: the game was closed there. Until the next start().
