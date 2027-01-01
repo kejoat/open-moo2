@@ -341,12 +341,14 @@ std::string other_size_text(const Session& session, const fs::path& file, std::u
 std::string broken_link_text(const Session& session, const fs::path& file, const save::BrokenLink& link) {
     const bool de = session.language == Language::german;
     // By RecordKind; the last ones also as "N of them".
-    constexpr std::array<std::string_view, 10> kEnglish{
-        "star",   "planet",    "colony",         "ship",     "empire",
-        "leader", "colonists", "kind of people", "building", "colonists on their way"};
-    constexpr std::array<std::string_view, 10> kGerman{
-        "Stern",    "Planet",     "Kolonie",         "Schiff",  "Reich",
-        "Anführer", "Kolonisten", "Bevölkerungsart", "Gebäude", "Kolonisten unterwegs"};
+    constexpr std::array<std::string_view, 11> kEnglish{
+        "star",      "planet",    "colony",         "ship",     "empire",
+        "leader",    "colonists", "kind of people", "building", "colonists on their way",
+        "government"};
+    constexpr std::array<std::string_view, 11> kGerman{
+        "Stern",         "Planet",     "Kolonie",         "Schiff",  "Reich",
+        "Anführer",      "Kolonisten", "Bevölkerungsart", "Gebäude", "Kolonisten unterwegs",
+        "Regierungsform"};
     const auto word = [&](save::RecordKind kind) {
         return (de ? kGerman : kEnglish).at(static_cast<std::size_t>(kind));
     };
