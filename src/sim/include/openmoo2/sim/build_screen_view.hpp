@@ -172,12 +172,17 @@ struct BuildScreenView {
     }
 };
 
+// `lists`: only what the colony can build and what stands in its queue, for whoever asks that of many colonies (#2847).
+// Without the ships to refit, the records of new ships, the costs and the designs of queued ships.
+enum class BuildParts : std::uint8_t { all, lists };
+
 // Works the view out of the game state (borrows the state's tables for the call, like apply_command). `tactical_off` is
 // the game option "Tactical Combat off" (the default): it hides the DESIGN and REFIT buttons and changes which design
 // slots and the largest-hull item (code -16) the ship list offers. Errors name the colony and what is wrong.
 [[nodiscard]] Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const TurnRules& rules,
                                                                        PlayerId viewer, std::uint16_t colony,
-                                                                       bool tactical_off = true);
+                                                                       bool tactical_off = true,
+                                                                       BuildParts parts = BuildParts::all);
 
 // What BUY would do, for the original's boxes: the refusal and its numbers, or the confirmation's cost and the
 // production bought (`bc` and `production` as in CommandResult). Changes nothing.

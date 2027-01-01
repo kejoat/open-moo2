@@ -348,6 +348,9 @@ struct Session {
     // The custom race a game was started with last and its file beside the hall of fame (sim::LastRace); an empty path
     // = kept in memory only. Unset: not read yet.
     std::filesystem::path last_race_file{};
+    // Whether the map is about to open a window of the turn (set by the main loop): then no page of a mod opens, and no
+    // mod gives orders (#2847). Unset = nobody knows, as in tests without a map.
+    std::function<bool()> window_comes{};
     // The secrets of the seats of network games (seat_store.hpp); empty = nothing is kept for the next start.
     std::filesystem::path seats_file{};
     std::optional<sim::LastRace> last_race{};

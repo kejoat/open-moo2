@@ -142,7 +142,7 @@ public:
             entry(facts_.empires, first) == nullptr) {
             return std::format("he knows {} empires", facts_.empires.size());
         }
-        return facts_.orders ? name_fault(*facts_.orders, command.function, first)
+        return orders() ? name_fault(*orders(), command.function, first)
                : scripting::info(command.function).since >= kSinceOrders && command.function != Function::button
                    ? std::string{kNoOrders}
                    : std::string{};
@@ -170,21 +170,28 @@ private:
             case Function::dealings:
                 return dealings(entry(facts_.empires, args[0]), std::get<std::string>(args[1]));
             default:
-                if (!facts_.orders) {
+                if (!orders()) {
                     return Unexpected{std::string{kNoOrders}};
                 }
-                return of_orders(*facts_.orders, question, args);
+                return of_orders(*orders(), question, args);
         }
     }
 
     // ---- what a mod that asks for orders may know besides ----
 
+    // All panels beside a screen share their facts, so another mod can have asked for these: this one has them only
+    // when its own file does.
+    [[nodiscard]] OrderFacts* orders() const noexcept {
+        return mod_.wants_orders() && facts_.orders ? &*facts_.orders : nullptr;
+    }
+
     static constexpr int kSinceOrders = 3;
     static constexpr std::string_view kNoOrders = "mod.json names no \"orders\"";
 
     [[nodiscard]] static Value yes_or_no(bool yes) { return Value{std::int64_t{yes ? 1 : 0}}; }
-    [[nodiscard]] static Expected<Value, std::string> of_orders(const OrderFacts& o, Function question,
+    [[nodiscard]] static Expected<Value, std::string> of_orders(OrderFacts& o, Function question,
                                                                 std::span<const Value> args) {
+        need_for(o, question, args);
         switch (question) {
             case Function::tax_now:
                 return Value{o.tax};
@@ -254,8 +261,54 @@ private:
                : what == "governs" ? yes_or_no(l->governs)
                                    : Value{l->colony};
     }
+    // Fetches what a question, a name or an order is about.
+    static void need_for(OrderFacts& o, Function function, std::span<const Value> args) {
+        const auto place = [&args](std::size_t i) {
+            return static_cast<std::size_t>(std::max<std::int64_t>(std::get<std::int64_t>(args[i]), 0));
+        };
+        switch (function) {
+            case Function::choices:
+            case Function::choice:
+            case Function::research:
+            case Function::choice_name:
+                return o.need(OrderPart::choices);
+            case Function::item:
+            case Function::has_building:
+            case Function::people_at:
+            case Function::unbuild:
+            case Function::buy:
+            case Function::people:
+            case Function::sell:
+                return o.need(OrderPart::colonies);
+            case Function::can_build:
+            case Function::price:
+            case Function::build:
+                return o.need(OrderPart::offers, place(0));
+            case Function::fleets:
+            case Function::fleet:
+            case Function::stars:
+            case Function::star:
+            case Function::send:
+            case Function::scrap:
+            case Function::star_name:
+                return o.need(OrderPart::stars);
+            case Function::leaders:
+            case Function::leader:
+            case Function::dismiss:
+            case Function::leader_name:
+                return o.need(OrderPart::leaders);
+            case Function::post:
+                o.need(OrderPart::colonies);
+                return o.need(OrderPart::leaders);
+            case Function::item_name:
+                return o.need(OrderPart::items);
+            default:
+                return;  // the tax rate, and what the other facts hold
+        }
+    }
     // Whether a name for a place of a text is not there.
-    [[nodiscard]] static std::string name_fault(const OrderFacts& o, Function part, const Value& number) {
+    [[nodiscard]] static std::string name_fault(OrderFacts& o, Function part, const Value& number) {
+        need_for(o, part, {&number, 1});
         const bool missing = part == Function::choice_name   ? entry(o.choices, number) == nullptr
                              : part == Function::star_name   ? entry(o.stars, number) == nullptr
                              : part == Function::leader_name ? entry(o.leaders, number) == nullptr
@@ -265,11 +318,12 @@ private:
     }
     // Why the order cannot be given by what he knows; the game has the last word when it is given.
     [[nodiscard]] std::string order_fault(const scripting::Command& command) const {
-        if (!facts_.orders) {
+        if (!orders()) {
             return std::string{kNoOrders};
         }
-        const OrderFacts& o = *facts_.orders;
+        OrderFacts& o = *orders();
         const std::vector<Value>& args = command.args;
+        need_for(o, command.function, args);
         const auto number = [&args](std::size_t i) { return std::get<std::int64_t>(args[i]); };
         const auto no = [](bool wrong, std::string_view why) { return wrong ? std::string{why} : std::string{}; };
         const OrderFacts::Colony* const c = entry(o.colonies, args[0]);
@@ -487,6 +541,31 @@ private:
 };
 
 }  // namespace
+
+void OrderFacts::need(OrderPart part, std::size_t colony) {
+    if (!fetch) {
+        return;
+    }
+    if (part == OrderPart::offers) {
+        need(OrderPart::colonies);
+        if (colony < 1 || colony > colonies.size() || std::exchange(colonies[colony - 1].offered, true)) {
+            return;
+        }
+    } else if (std::exchange(there.at(static_cast<std::size_t>(part)), true)) {
+        return;
+    }
+    fetch(*this, part, colony);
+}
+
+void OrderFacts::need_all() {
+    for (const OrderPart part :
+         {OrderPart::choices, OrderPart::colonies, OrderPart::items, OrderPart::stars, OrderPart::leaders}) {
+        need(part);
+    }
+    for (std::size_t c = 1; c <= colonies.size(); ++c) {
+        need(OrderPart::offers, c);
+    }
+}
 
 std::int64_t item_number(std::int16_t code) noexcept {
     constexpr std::int16_t kFirstShip = -100;

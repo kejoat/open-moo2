@@ -574,6 +574,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         std::string folder = std::move(session.options.load_folder);
         std::string scripts = std::move(session.options.allowed_scripts);
         std::string panels = std::move(session.options.mod_panels);
+        std::string orders = std::move(session.options.mod_orders);
         session.options = values;
         session.options.last_slot = last_slot;
         session.options.new_game = new_game;
@@ -581,6 +582,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         session.options.load_folder = std::move(folder);
         session.options.allowed_scripts = std::move(scripts);
         session.options.mod_panels = std::move(panels);
+        session.options.mod_orders = std::move(orders);
         if (session.remember_options) {
             session.remember_options(session.options);
         }

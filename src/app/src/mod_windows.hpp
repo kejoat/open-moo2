@@ -28,7 +28,7 @@ namespace openmoo2::app {
 // record of his own turns. What the copy has blank or only for show is left empty here, never handed on as 0. Nothing
 // behind this function has the game. `colony`: the record of the one on the screen, for a panel beside it; the script
 // gets its place in the list of his own, or nothing. `keys`: also the facts for a mod that asks for orders (#2847), and
-// the records behind all lists, which stay with the program.
+// the records behind all lists, which stay with the program. It has to live as long as the facts.
 [[nodiscard]] Expected<mods::WindowFacts, std::string> window_facts(const Session& session,
                                                                     std::optional<std::uint16_t> colony = {},
                                                                     WindowKeys* keys = nullptr);
@@ -46,6 +46,8 @@ struct ModPages {
         std::weak_ptr<const std::vector<mods::GameScript>> scripts{};
         std::uint16_t viewer = 0;
         Language language = Language::english;
+        std::vector<Scout> scouts{};
+        std::int64_t turn = 1;
         std::vector<mods::WindowPart> parts{};
         bool filled = false;
     };

@@ -105,6 +105,16 @@ TEST_CASE("mod orders: without asking for them nothing runs and nothing more is 
         "on('press', function() act.tax(10) end) on('my_turn', function() act.tax(10) end)", R"("orders": ["press"])"));
     CHECK(mods::ask_orders(*press_only, {}, facts(), {.button = "go"}).orders.size() == 1);
     CHECK(mods::ask_orders(*press_only, {}, facts(), {}).orders.empty());
+    // Another mod beside the same screen has asked for them, and they share their facts: this one knows nothing all the
+    // same.
+    for (const std::string call : {"game.fleets()", "game.star(1, 'open')", "game.tax()"}) {
+        INFO(call);
+        const auto other = mod_of(with("on('panel', function() local x = " + call + " end)", R"("panels": ["map"])"));
+        CHECK(mods::fill_window(*other, {}, facts(), "en", "map").fault == scripting::Fault::error);
+        const auto asks = mod_of(
+            with("on('panel', function() local x = " + call + " end)", R"("panels": ["map"], "orders": ["press"])"));
+        CHECK(mods::fill_window(*asks, {}, facts(), "en", "map").fault == scripting::Fault::none);
+    }
     mods::WindowFacts plain = facts();
     plain.orders.reset();
     CHECK(mods::ask_orders(*press_only, {}, plain, {.button = "go"}).orders.empty());

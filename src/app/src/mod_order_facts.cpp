@@ -22,6 +22,7 @@
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/sim/build_screen_view.hpp"
 #include "openmoo2/sim/explore.hpp"
+#include "openmoo2/sim/outlook.hpp"
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 
@@ -82,49 +83,44 @@ void fill_choices(const Session& session, const save::SaveFile& copy, sim::Playe
 
 // ---- colonies ----
 
-// The names of the items of building lists: of the data, and of his own designs.
-class ItemNames {
-public:
-    ItemNames(const Session& session, mods::OrderFacts& out) : session_(session), out_(out) {
-        if (session.assets) {
-            auto e = session.assets->e_strings();
-            auto tech = session.assets->shown_tech_names();
-            if (e && tech) {
-                texts_ = {.e = *e, .tech = *tech, .queued = session.assets->queued_ship_names()};
-            }
+constexpr std::int16_t kLastBuilding = 48;
+constexpr std::int16_t kLastSpecial = -20;  // the codes of everything that is no building, no design and no ship
+constexpr std::int16_t kFirstDesign = -50, kLastDesign = -54, kFirstShip = -100;
+
+// The names of all items that can stand in a building list: of the data, and of his own designs.
+void fill_items(const Session& session, const save::SaveFile& copy, sim::PlayerId person, mods::OrderFacts& out) {
+    ui::ColoniesListTexts texts;
+    if (session.assets) {
+        auto e = session.assets->e_strings();
+        auto tech = session.assets->shown_tech_names();
+        if (e && tech) {
+            texts = {.e = *e, .tech = *tech, .queued = session.assets->queued_ship_names()};
         }
     }
-    void note(std::int16_t code, const sim::BuildScreenView& view, const save::SaveFile& copy) {
-        const std::int64_t number = mods::item_number(code);
-        if (out_.items.contains(number)) {
-            return;
-        }
-        constexpr std::int16_t kFirstDesign = -50, kFirstShip = -100;
-        constexpr std::size_t kDesignBytes = 99, kDesignName = 16;
-        std::string name;
-        if (code <= kFirstShip) {  // one of them has a name of its own in each list: the kind is enough here
-            name = session_.language == Language::german ? "Schiff" : "ship";
-        } else if (code <= kFirstDesign) {
-            const std::size_t at =
-                save::kPlayerDesignNamesOffset + kDesignBytes * static_cast<std::size_t>(kFirstDesign - code);
-            const auto& raw = copy.players.at(view.viewer).raw;
-            for (std::size_t i = at; i < at + kDesignName && i < raw.size() && raw[i] != 0; ++i) {
-                name.push_back(static_cast<char>(raw[i]));
-            }
-            name = data_name(session_, name);
-        } else {
+    const auto add = [&out](std::int16_t code, std::string name) {
+        out.items.emplace(mods::item_number(code), name.empty() ? std::string{"-"} : std::move(name));
+    };
+    for (std::int16_t code = kLastSpecial; code <= kLastBuilding; ++code) {
+        if (code != 0 && code != sim::kQueueEmpty) {
             sim::ColoniesListRow row;
             row.item = code;
-            name = printed(session_, texts_.item_name(row));
+            add(code, printed(session, texts.item_name(row)));
         }
-        out_.items.emplace(number, std::move(name));
     }
-
-private:
-    const Session& session_;
-    mods::OrderFacts& out_;
-    ui::ColoniesListTexts texts_{};
-};
+    const auto& raw = copy.players.at(person).raw;
+    for (std::int16_t code = kFirstDesign; code >= kLastDesign; --code) {
+        constexpr std::size_t kDesignBytes = 99, kDesignName = 16;
+        const std::size_t at =
+            save::kPlayerDesignNamesOffset + kDesignBytes * static_cast<std::size_t>(kFirstDesign - code);
+        std::string name;
+        for (std::size_t i = at; i < at + kDesignName && i < raw.size() && raw[i] != 0; ++i) {
+            name.push_back(static_cast<char>(raw[i]));
+        }
+        add(code, data_name(session, name));
+    }
+    // One of them has a name of its own in each list: the kind is enough here.
+    add(kFirstShip, session.language == Language::german ? "Schiff" : "ship");
+}
 
 // What the colony can put into its list now, as the build screen offers it. What that screen asks about first is left
 // out: a mod gets no question of the program.
@@ -150,46 +146,54 @@ std::vector<std::int16_t> offered(const sim::BuildScreenView& view) {
     return out;
 }
 
-Expected<mods::OrderFacts::Colony, std::string> facts_of(const save::SaveFile& copy, sim::TurnState& state,
-                                                         const sim::ColoniesListRow& row, const sim::TurnRules& rules,
-                                                         sim::PlayerId person, ItemNames& names, WindowKeys& keys) {
+// What stands in the lists of his colonies, which buildings they have and what their people do: out of the records.
+void fill_colonies(const save::SaveFile& copy, const sim::ColoniesListView& colonies, mods::OrderFacts& out,
+                   WindowKeys& keys) {
+    constexpr std::size_t kQueue = 0x115;
+    for (const sim::ColoniesListRow& row : colonies.rows) {
+        mods::OrderFacts::Colony& colony = out.colonies.emplace_back();
+        std::vector<std::int16_t>& codes = keys.lists.emplace_back();
+        keys.colonies.push_back(row.colony);
+        const auto& raw = copy.colonies.at(row.colony).raw;
+        for (std::size_t i = 0; i < sim::kQueueSlots; ++i) {
+            const auto code =
+                static_cast<std::int16_t>(raw[kQueue + 2 * i] | static_cast<unsigned>(raw[kQueue + 2 * i + 1]) << 8U);
+            if (code != sim::kQueueEmpty) {
+                codes.push_back(code);
+                colony.list.push_back(mods::item_number(code));
+            }
+        }
+        for (std::int16_t id = 1; id <= kLastBuilding; ++id) {
+            if (raw[save::kColonyBuildingOffset + static_cast<std::size_t>(id)] != 0) {
+                colony.buildings.push_back(id);
+            }
+        }
+        for (const sim::PopSight& pop : row.view.pops) {
+            if (pop.employed && pop.job < colony.people.size()) {
+                ++colony.people.at(pop.job);
+            }
+        }
+    }
+}
+
+// What one of them can build now, and what its first item costs.
+void fill_offers(const OrderSource& source, std::size_t colony, mods::OrderFacts& out, const WindowKeys& keys) {
+    const save::SaveFile& copy = *source.copy;
     const bool tactical_off =
         copy.header.raw.size() <= save::kTacticalOffOffset || copy.header.raw[save::kTacticalOffOffset] != 0;
-    const auto view = sim::build_screen_view(state, rules, person, row.colony, tactical_off);
+    const std::uint16_t record = keys.colonies.at(colony - 1);
+    const auto view = sim::build_screen_view(*source.state, *source.rules, source.person, record, tactical_off,
+                                             sim::BuildParts::lists);
     if (!view) {
-        return Unexpected{view.error()};
+        OPENMOO2_LOG_WARN("app", "nothing to build for a mod: {}", view.error());
+        return;
     }
-    mods::OrderFacts::Colony out;
-    std::vector<std::int16_t>& codes = keys.lists.emplace_back();
-    for (const std::int16_t code : view->queue) {
-        if (code != sim::kQueueEmpty) {
-            codes.push_back(code);
-            out.list.push_back(mods::item_number(code));
-            names.note(code, *view, copy);
-        }
-    }
+    mods::OrderFacts::Colony& to = out.colonies.at(colony - 1);
     for (const std::int16_t code : offered(*view)) {
-        out.can_build.push_back(mods::item_number(code));
-        names.note(code, *view, copy);
+        to.can_build.push_back(mods::item_number(code));
     }
-    std::ranges::sort(out.can_build);
-    const auto& raw = copy.colonies[row.colony].raw;
-    constexpr std::int16_t kLastBuilding = 48;
-    for (std::int16_t id = 1; id <= kLastBuilding; ++id) {
-        if (raw[save::kColonyBuildingOffset + static_cast<std::size_t>(id)] != 0) {
-            out.buildings.push_back(id);
-            names.note(id, *view, copy);
-        }
-    }
-    if (const sim::CommandResult buy = sim::preview_buy(state, rules, person, row.colony); buy.ok()) {
-        out.price = buy.bc;
-    }
-    for (const sim::PopSight& p : row.view.pops) {
-        if (p.employed && p.job < out.people.size()) {
-            ++out.people.at(p.job);
-        }
-    }
-    return out;
+    std::ranges::sort(to.can_build);
+    to.price = sim::price_to_buy(*source.state, *source.rules, source.person, record);
 }
 
 // ---- stars, fleets, leaders ----
@@ -315,31 +319,41 @@ bool waits_in_orbit(const save::Ship& ship, std::size_t empire) {
     return ship.used() && ship.owner == empire && ship.mode == kOrbit;
 }
 
-Expected<mods::OrderFacts, std::string> order_facts(const Session& session, const save::SaveFile& copy,
-                                                    sim::TurnState& state, const sim::ColoniesListView& colonies,
-                                                    const sim::TurnRules& rules, sim::PlayerId person,
-                                                    const sim::ViewOptions& view, WindowKeys& keys) {
+mods::OrderFacts order_facts(const Session& session, OrderSource source, WindowKeys& keys) {
     mods::OrderFacts out;
-    const log::Mark mark{"[facts for a mod, nothing is changed] "};
-    state.movement_shell.nebulae_asked = true;  // nobody reads the trips of this copy
-    out.tax = copy.players.at(person).raw[kPlayerTax];
-    fill_choices(session, copy, person, rules, out, keys);
-    ItemNames names(session, out);
-    for (const sim::ColoniesListRow& row : colonies.rows) {
-        auto colony = facts_of(copy, state, row, rules, person, names, keys);
-        if (!colony) {
-            return Unexpected{colony.error()};
+    source.state->movement_shell.nebulae_asked = true;  // nobody reads the trips of this copy
+    out.tax = source.copy->players.at(source.person).raw[kPlayerTax];
+    out.fetch = [&session, &keys, source = std::move(source)](mods::OrderFacts& facts, mods::OrderPart part,
+                                                              std::size_t colony) {
+        const log::Mark mark{"[facts for a mod, nothing is changed] "};
+        const save::SaveFile& copy = *source.copy;
+        switch (part) {
+            case mods::OrderPart::choices:
+                fill_choices(session, copy, source.person, *source.rules, facts, keys);
+                break;
+            case mods::OrderPart::colonies:
+                fill_colonies(copy, *source.colonies, facts, keys);
+                break;
+            case mods::OrderPart::offers:
+                fill_offers(source, colony, facts, keys);
+                break;
+            case mods::OrderPart::items:
+                fill_items(session, copy, source.person, facts);
+                break;
+            case mods::OrderPart::stars:
+                if (const auto game = save::to_game_state(copy, "<copy>")) {
+                    fill_stars(session, copy, sim::galaxy_view(*game, source.person, source.view), source.person, facts,
+                               keys);
+                    fill_fleets(session, copy, source.person, facts, keys);
+                } else {
+                    OPENMOO2_LOG_WARN("app", "no stars for a mod: {}", game.error().message);
+                }
+                break;
+            case mods::OrderPart::leaders:
+                fill_leaders(session, copy, source.person, *source.rules, source.view, *source.colonies, facts, keys);
+                break;
         }
-        out.colonies.push_back(std::move(*colony));
-        keys.colonies.push_back(row.colony);
-    }
-    const auto game = save::to_game_state(copy, "<copy>");
-    if (!game) {
-        return Unexpected{game.error().message};
-    }
-    fill_stars(session, copy, sim::galaxy_view(*game, person, view), person, out, keys);
-    fill_fleets(session, copy, person, out, keys);
-    fill_leaders(session, copy, person, rules, view, colonies, out, keys);
+    };
     return out;
 }
 
