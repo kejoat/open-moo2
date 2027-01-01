@@ -524,7 +524,7 @@ a title. What a campaign's script gets, costs and may do does not change by one 
 **Decided on 2026-12-31:** scripts may have windows in 1.0, all kinds of them (S208, section 13). Nothing of a script stands inside the calculation of a turn in 1.0 (S209): every forecast, tooltip and plan of a computer player
 works out the same numbers thousands of times, so each would have to ask the script, too, or show something else than what happens. Mods with numbers change all of these already.
 
-## 13. Windows of scripts (S208; the report page #2804, the dialogs #2845 and the panels #2846 are built, #2847 is planned)
+## 13. Windows of scripts (S208; the report page #2804, the dialogs #2845, the panels #2846 and the orders #2847 are built)
 
 Decided (S208): in 1.0 a script may show report pages, ask with dialogs of its own, show panels on the screens of the game and give orders for the player. Not decided and not built: anything inside the calculation of a turn (S209).
 
@@ -542,7 +542,7 @@ at the player's own computer.
 | It covers no question of the program | Windows of scripts lie below every box of the program. While a question, a box, a turn, a battle or saving and loading is open, none opens and no button of one can be pressed |
 | Work is counted | 500,000 instructions to fill one window. A page is filled when it is opened and kept until the game, its scripts or the language are others, so a mod works at most once between two changes of the game; never for each picture. A panel has 150,000 and is filled only while it is seen; the eight that can stand beside one screen do together no more than one script of a mod in a turn |
 | The first fault switches the windows of this mod off | until the game is loaded again; one sentence. The rule script runs on. When the rule script has ended, its windows are gone, too |
-| The yes | One question for both texts; it says in its own words when the mod can also give orders |
+| The yes | One question for both texts; it says in its own words when the mod can also show pages and give orders. Giving orders needs a switch of its own besides |
 
 **The pieces,** each with its own tests and in this order, because each stands on the one before it:
 
@@ -551,7 +551,7 @@ at the player's own computer.
 | 4, #2804, **built** | **Report page,** see below | The room for `window.lua`, the facts, the parts and their limits are made here, once for all |
 | 5, #2845, **built** | **Dialogs,** see below. The rule script asks one person: `act.ask(who, text, answers)`, at most 4 answers, one question of a mod in a turn. It waits among the reports of the turn; the answer is a moment, `answered`, at the next end of a turn | An answer is an order of the player like any other: journal, recording, host. Who closes the box or lets a network turn run out gives the answer that the author named as the one for that, so nobody waits for anybody |
 | 6, #2846, **built** | **Panels** beside the map, the colony, the list of colonies and the fleets, see below. The same parts, at most 12 lines | Each is off until the player switches it on. The program chooses the place: a strip of its own at the side of a wide window; at 4:3 a tab at the edge that opens over the picture and closes with the same key. Never over a button of the game. While a box is open its words and the tab are gone; the strip stays, empty, so that the screen beside it does not move |
-| 7, #2847 | **Orders.** A button in a page or panel may give orders for the player, at most 64 with one press | Below |
+| 7, #2847, **built** | **Orders.** A button in a page or panel may give orders for the player, at most 64 with one press; with a second switch a script may do so by itself at the start of his turn | Below |
 
 **The report page, as it is built.**
 
@@ -606,6 +606,35 @@ The functions of `window.lua` (`functions_markdown(Owner::window)`; the same tes
 | `game.met_empires()` |  | how many empires are in the list of those he knows: a whole number from 0 to 1000000000 |
 | `game.relation(number)` | number: a whole number from 1 to 999 | how an empire of that list stands to him: one of none, non_aggression, alliance, peace, limited_war, war, total_war, gone, or nil |
 | `game.dealings(number, what)` | number: a whole number from 1 to 999; what: one of trade, research, spies | BC or RP a turn of a treaty, or his spies there: a whole number from -1000000000 to 1000000000, or nil |
+| `game.tax()` |  | his tax rate in percent: a whole number from 0 to 1000000000 |
+| `game.choices()` |  | how many lines his list of research targets has: a whole number from 0 to 1000000000 |
+| `game.choice(number, what)` | number: a whole number from 1 to 999; what: one of technology, cost, chosen | of a line of that list; chosen: 1 = the target now: a whole number from -1000000000 to 1000000000, or nil |
+| `game.item(colony, place)` | colony: a whole number from 1 to 999; place: a whole number from 1 to 7 | what stands in the building list of a colony: a whole number from -1000000000 to 1000000000, or nil |
+| `game.can_build(colony, item)` | colony: a whole number from 1 to 999; item: a whole number from 1 to 999 | the colony can build it now: true or false |
+| `game.has_building(colony, building)` | colony: a whole number from 1 to 999; building: a whole number from 1 to 999 | the building stands there: true or false |
+| `game.price(colony)` | colony: a whole number from 1 to 999 | BC to buy the first item; nil = it cannot be bought now: a whole number from -1000000000 to 1000000000, or nil |
+| `game.people(colony, job)` | colony: a whole number from 1 to 999; job: one of farmers, workers, scientists | how many colonists do this work: a whole number from -1000000000 to 1000000000, or nil |
+| `game.fleets()` |  | how many fleets of his are in orbit of a star: a whole number from 0 to 1000000000 |
+| `game.fleet(number, what)` | number: a whole number from 1 to 999; what: one of star, ships, armed, settlers, transports | of one of them: a whole number from -1000000000 to 1000000000, or nil |
+| `game.stars()` |  | how many stars he knows by name: a whole number from 0 to 1000000000 |
+| `game.star(number, what)` | number: a whole number from 1 to 999; what: one of colonies, armed, explored, open | his colonies and armed ships there; explored, and open for act.send: 1 = yes: a whole number from -1000000000 to 1000000000, or nil |
+| `game.leaders()` |  | how many leaders serve him: a whole number from 0 to 1000000000 |
+| `game.leader(number, what)` | number: a whole number from 1 to 999; what: one of level, governs, colony | of one of them; governs: 1 = colonies, 0 = ships; colony: where he governs, 0 = in the pool: a whole number from -1000000000 to 1000000000, or nil |
+
+| Command | Arguments | What it does |
+|---|---|---|
+| `act.tax(percent)` | percent: a whole number from 0 to 50 | sets the tax rate, in tens |
+| `act.research(number)` | number: a whole number from 1 to 999 | the next research target, a line of game.choices |
+| `act.build(colony, item)` | colony: a whole number from 1 to 999; item: a whole number from 1 to 999 | puts an item at the end of a building list |
+| `act.unbuild(colony, place)` | colony: a whole number from 1 to 999; place: a whole number from 1 to 7 | takes an item out of a building list |
+| `act.buy(colony)` | colony: a whole number from 1 to 999 | buys the first item of a building list |
+| `act.people(colony, from, to, count)` | colony: a whole number from 1 to 999; from: one of farmers, workers, scientists; to: one of farmers, workers, scientists; count: a whole number from 1 to 42 | gives colonists another work in their colony |
+| `act.send(fleet, star)` | fleet: a whole number from 1 to 999; star: a whole number from 1 to 999 | sends a fleet to a star that is open for it |
+| `act.post(leader, colony)` | leader: a whole number from 1 to 999; colony: a whole number from 0 to 999 | gives a colony leader a colony, 0 = the pool |
+| `act.declare_war(number)` | number: a whole number from 1 to 999 | declares war on an empire he knows |
+| `act.scrap(number)` | number: a whole number from 1 to 999 | scraps all ships of a fleet |
+| `act.sell(colony, building)` | colony: a whole number from 1 to 999; building: a whole number from 1 to 999 | sells a building |
+| `act.dismiss(number)` | number: a whole number from 1 to 999 | dismisses a leader |
 
 | Part | Arguments | What it does |
 |---|---|---|
@@ -619,6 +648,11 @@ The functions of `window.lua` (`functions_markdown(Owner::window)`; the same tes
 | `page.word(text)` | text: a key of a text (at most 120 characters) | a text of the mod there |
 | `page.empire_name(number)` | number: a whole number from 0 to 999 | the name of an empire there, 0 = his own |
 | `page.colony_name(number)` | number: a whole number from 1 to 999 | the name of one of his colonies there |
+| `page.button(text, name, number)` | text: a key of a text (at most 120 characters); number: a whole number from -1000000000 to 1000000000 | begins a part: a button; a press of it is the moment press |
+| `page.choice_name(number)` | number: a whole number from 1 to 999 | the name of a line of game.choices there |
+| `page.item_name(item)` | item: a whole number from 1 to 999 | the name of an item of a building list there |
+| `page.star_name(number)` | number: a whole number from 1 to 999 | the name of a star there |
+| `page.leader_name(number)` | number: a whole number from 1 to 999 | the name of a leader there |
 
 **The dialogs, as they are built.**
 
@@ -639,16 +673,40 @@ end)
 - **The table** is read at five places and `closed`, without a function of the script; a hole, a fifth answer, one twice or a missing `closed` is a mistake of the script.
 - **Who is no person** is not asked: `false`, and the log says why.
 
-**Orders of a script for the player.**
+**Orders of a script for the player** (#2847, built; `mods/window.hpp` the named orders, `app/src/mod_order_facts.*` what they can name, `app/src/mod_orders.*` the switches and the giving, `app/src/mod_order_windows.*` the questions and the note).
 
-- **The same way as a click:** the script names an order of a list (tax, building list, buying, research, moving ships, leaders ...), and it goes through `issue_command()`. So it passes the check of the rules, stands in the journal, and in a network game the computer that
-  decides checks it again on what this person may do. There is no other way in, and no text of an order comes from the script.
-- **Two switches in the window Mods, both off at first:** "may give orders when I press its button" and "may give orders by itself at the start of my turn". The second one asks once more in plain words.
-- **It leaves a trace:** each order has a line in the message log, "Mod X: ...", and after a press or a start of a turn the player reads how many there were. The map shows a small sign as long as a mod may act by itself.
-- **It can be stopped:** the note has the buttons SHOW, TAKE BACK and STOP. U takes back all orders of one press as one step. STOP switches the second switch off at once.
-- **Never by itself, only behind a press and the program's own question:** what binds or cannot be taken back: war, treaties and any word to another empire, gifts, founding or giving up a colony, scrapping, dismissing a leader.
-- **Never at all:** ending the turn, saving and loading, settings, mods, answering a question of the program or of another mod.
-- **Difficulty:** a mod that plays for the player is his choice. The records of the game say that a script gave orders, so a score can be read rightly.
+- **Asked for in the file:** `"orders": ["press", "my_turn"]` in `mod.json`. Without it there is no switch, no order, and nothing of what stands in the table of the orders can be known.
+- **Two switches in the list "Mods in this game", both off at first:** "May give orders when I press its button" and "May give orders by itself at the start of my turn". The second one asks once more in plain words. They belong to exactly this text of the
+  mod (`script_mark()`), so a new version begins with both off, and they stand in the player's settings (`mod_orders_on`), never in a save: no save of a stranger switches anything on.
+- **How a script names an order:** `page.button(text, name, number)` puts a button on a page or panel. A press of it runs `window.lua` afresh with the moment `press` (`event.button`, `event.number`); the start of a turn is the moment `my_turn`. Only there
+  is `act` of any use. A thing is named by its place in a list of what the player knows, never by a number of a record. All of them are named against the same facts, so an order before it does not move a place to another thing. What is named is only
+  collected: a fault gives none of them.
+- **The same way as a click:** one function turns each named order into an order of the game, `issue_command()` checks it, and it stands in the journal and the recording like any other. An order that changes nothing is not given and not counted. The script
+  never hears what the game refused. A recording plays without the mod.
+- **It leaves a trace:** each order has a line in the message log, `Mod "X": ...`. Behind the orders the journal of the game gets the line `<date> mod-orders <mod> <number> press|my_turn|agreed`, so a score can be read rightly. After a press or a start of a
+  turn a note says how many there were and what they cost, with SHOW, TAKE BACK and STOP. In its first quarter of a second it takes no key and no click.
+- **It can be stopped:** U or TAKE BACK takes back all orders of one press in one step, the game byte for byte as before; TAKE BACK works with the comfort `undo_orders` off, too. STOP switches the switch off at once. The map shows a small green sign on its left
+  frame as long as a mod may act by itself; a click on it opens the list.
+- **By itself once in a turn:** when the map opens in a new turn, all reports are read and no box is open. Each mod acts after the other, sees what the one before did, and has its own note. The save keeps for each script the last turn that is settled (a line
+  `settled <turn>` in `MSCR`, only of a mod that asks for `my_turn`). It is set at that moment whether the mod may act or not. So a save from before the orders gives them once, and the same ones, for `window.lua` has neither dice nor a clock; a save from
+  after them, TAKE BACK and switching on in the middle of a turn give nothing until the next one. Turns that run by themselves: only the last one, when the turn is his.
+- **By itself with more care than behind a button:** his own orders go first: what he ordered in this turn or the one before (tax, research, this colony, this fleet, this leader; also by a button of a mod), it leaves as it is. That is read from the journal, so a
+  loaded game decides the same. It buys nothing that makes debts: what is in store afterwards, with a loss of the next turn taken off, is never below 0. Of a fleet at a colony one armed ship stays, unless another one is there.
+
+| Order | What may be named | By itself |
+|---|---|---|
+| `tax`, `research` | 0 to 50 % in tens; a line of his list of research targets | yes |
+| `build`, `unbuild` | what the build screen offers him without a question; an item of the list, never a ship that is being refitted (it would be lost) nor what was bought | yes |
+| `buy` | the first item of a list | yes, without debts |
+| `people` | colonists to another work in the same colony | yes |
+| `send` | a fleet in orbit, to a star that he has explored, with no danger he knows of and no colony of anybody else; never with an order to settle | yes, a guard stays |
+| `post` | a colony leader of his to a colony or to the pool | yes |
+| `declare_war`, `scrap`, `sell`, `dismiss` | an empire he knows (the war begins at the end of the turn); all ships of a fleet; a building; a leader | never |
+
+- **What binds** (the last row) needs a press with this one order and nothing beside it, and then the program's own question, in its own words with the names of the game. Enter alone is no yes, and when the game is another one at the answer nothing is given.
+- **Later, when somebody asks for it:** treaties, gifts and demands, because the answer of another empire is a scene of its own with an offer in return; founding and giving up a colony, because a colony ship has the game's own question already.
+- **Never at all:** ending the turn, saving and loading, settings, mods, answering a question of the program or of another mod. `act` has no name for them, and a test lists by name what it has.
+- **Difficulty:** a mod that plays for the player is his choice.
 
 Tests that hold for all four: a script that asks for everything there is learns nothing that the copy does not hold (each field once, with another empire's secrets in the game); every window in both languages at 640 x 480, 16:9 and 21:9, with larger letters,
 by keyboard alone; each box of the program over an open window; the same game byte for byte with windows open and closed. After piece 7 the reading by somebody else (#2806) goes over all of it.
