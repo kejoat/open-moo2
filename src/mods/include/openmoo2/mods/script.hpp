@@ -8,6 +8,7 @@
 // A game holds its scripts itself: the text, its words and what it remembers stand in the save, so nothing changes when
 // the mod is gone. Nothing lives between two turns but these plain values, so a turn that is dropped, run again or
 // loaded gives the same game.
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -26,8 +27,8 @@ namespace openmoo2::mods {
 // The number of the prices, limits and moments a mod's script runs with. It goes up with every change after which the
 // same script could do something else: a saved game goes on without it when the number is another one, and says so.
 // The older numbers go on as they began, with the list of functions of their time (FunctionInfo::since): a game keeps
-// its number. 2: act.show (#2804). 3: act.ask and its answer (#2845). When a price, a limit or a moment changes,
-// kOldestRules becomes the new number.
+// its number. 2: act.show (#2804). 3: act.ask and its answer (#2845); what happens in a turn, the dice, three orders
+// (#2802). When a price, a limit or a moment changes, kOldestRules becomes the new number.
 inline constexpr int kScriptRules = 3;
 inline constexpr int kOldestRules = 1;
 static_assert(kScriptRules == scripting::newest_version(scripting::Owner::mod),
@@ -70,6 +71,21 @@ struct AskedQuestion {
     friend bool operator==(const AskedQuestion&, const AskedQuestion&) = default;
 };
 
+// What the scripts of a game saw of it last: whose colonies and outposts there are, and who knows what. Founded, lost
+// and known are the differences to now, so what an order does between two turns is told, too. Taken when all scripts
+// have run: what they do themselves is nothing that happens.
+struct SeenGame {
+    struct Planet {
+        std::int8_t owner = -1;  // from 0
+        bool outpost = false;
+        friend bool operator==(const Planet&, const Planet&) = default;
+    };
+    static constexpr std::size_t kTechnologies = 212;
+    std::vector<Planet> planets{};                           // by the number of the game
+    std::vector<std::bitset<kTechnologies>> technologies{};  // by empire
+    friend bool operator==(const SeenGame&, const SeenGame&) = default;
+};
+
 // One script of a game with what it remembers.
 struct GameScript {
     std::shared_ptr<const Mod> mod{};  // of a loaded game: made of what the save holds, never of a file in the folder
@@ -79,6 +95,9 @@ struct GameScript {
     std::vector<std::int64_t> values{};  // by Mod::variables
     std::vector<ShownNumber> shown{};    // by empire and name, each once
     std::optional<AskedQuestion> asked{};
+    std::uint64_t dice = 0;  // where its own row of numbers stands (throw_dice)
+    // The same one for all scripts of a game; null when this one does not listen to such things, or has not looked yet.
+    std::shared_ptr<const SeenGame> seen{};
     bool ended_now = false;  // read_scripts() has just ended it: the player is to be told. Not in a save
     [[nodiscard]] bool runs() const noexcept { return mod != nullptr && end == ScriptEnd::none; }
     // The question that still wants an answer; null = none. It goes with its script.
@@ -92,7 +111,12 @@ using GameScripts = std::vector<GameScript>;
 // the player allows, for each of them decides what the script does or says. Empty without a script.
 [[nodiscard]] std::string script_mark(const Mod& mod);
 // The scripts a new game begins with: of the mods in their order, those without one passed over, at most kMostScripts.
-[[nodiscard]] GameScripts scripts_of(std::span<const std::shared_ptr<const Mod>> mods);
+// Each gets dice of its own, which begin with the seed of the galaxy and its script_mark().
+[[nodiscard]] GameScripts scripts_of(std::span<const std::shared_ptr<const Mod>> mods, std::uint32_t galaxy_seed = 0);
+
+// The dice of one script: a whole number from `from` to `to`, both included and each as likely as the others. `from` is
+// not above `to`. Never the random numbers of the game.
+[[nodiscard]] std::int64_t throw_dice(std::uint64_t& dice, std::int64_t from, std::int64_t to) noexcept;
 
 // ---- in a save ----
 
@@ -127,9 +151,10 @@ struct ScriptsStep {
     // could.
     std::string machine_fault{};
 };
-// Behind a finished turn: `answered` of every script whose question has waited, in their order, then `turn_end` of
-// every script, then `turn_start` of the next turn. With `begins`, before the first turn, only the last one. `scripts`
-// and `game` change; whoever drops the turn drops both. Classic runs none, whatever else has gone wrong before.
+// Behind a finished turn: `answered` of every script whose question has waited, in their order; what has happened since
+// the last turn (TurnState::effects are still those of the turn); `turn_end` of every script; `turn_start` of the next
+// turn. With `begins`, before the first turn, only the last one. `scripts` and `game` change; whoever drops the turn
+// drops both. Classic runs none, whatever else has gone wrong before.
 [[nodiscard]] ScriptsStep run_scripts(GameScripts& scripts, sim::TurnState& game, const sim::TurnRules& rules,
                                       GameMode mode, bool begins = false);
 

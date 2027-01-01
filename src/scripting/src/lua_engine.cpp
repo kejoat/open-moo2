@@ -267,18 +267,40 @@ void push_event(lua_State* lua, const EventInfo& event) {
     if (event.event == Event::goal_reached) {
         text("goal", event.goal);
     }
+    const auto number = [lua](const char* name, std::int64_t value) {
+        lua_pushinteger(lua, value);
+        lua_setfield(lua, -2, name);
+    };
     if (event.event == Event::panel) {
         text("screen", event.screen);
         if (event.colony > 0) {
-            lua_pushinteger(lua, event.colony);
-            lua_setfield(lua, -2, "colony");
+            number("colony", event.colony);
         }
     }
     if (event.event == Event::answered) {
-        lua_pushinteger(lua, event.who);
-        lua_setfield(lua, -2, "who");
+        number("who", event.who);
         text("question", event.question);
         text("answer", event.answer);
+    }
+    if (event.event == Event::turn_end && event.left_out >= 0) {
+        number("left_out", event.left_out);
+    }
+    if (event.event == Event::colony_founded || event.event == Event::colony_lost) {
+        number("who", event.who);
+        number("star", event.star);
+        number("planet", event.planet);
+        lua_pushboolean(lua, event.outpost ? 1 : 0);
+        lua_setfield(lua, -2, "outpost");
+    }
+    if (event.event == Event::technology_known) {
+        number("who", event.who);
+        number("technology", event.technology);
+    }
+    if (event.event == Event::battle_fought) {
+        number("star", event.star);
+        number("attacker", event.attacks);
+        number("defender", event.defends);
+        number("winner", event.winner);
     }
 }
 

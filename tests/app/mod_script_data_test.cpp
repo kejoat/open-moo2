@@ -13,10 +13,12 @@
 #include <string_view>
 #include <vector>
 
+#include "../../src/app/src/campaign_script.hpp"
 #include "../../src/app/src/mod_scripts.hpp"
 #include "../../src/app/src/mod_windows.hpp"
 #include "../mods/mod_support.hpp"
 #include "../test_tmp.hpp"
+#include "battle_play.hpp"
 #include "new_game_walk.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -193,6 +195,63 @@ TEST_CASE("game with the script of a mod: from the window to another PC (needs M
 }
 
 // The longest titles in every box there is, in both languages.
+// Battles are told behind the turn: one that is saved, left and loaded in the middle of its battles tells the same ones
+// as one that is played through. Each pays by its star and its sides, and throws dice: told twice, in another order or
+// not at all shows in the treasury.
+TEST_CASE("battle save: a turn left in its battles tells the script of a mod the same (#2802) (needs MOO2_LBX_DIR)",
+          "[app][mods][script][battle-save][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (dir.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    const auto mod = test::read_mod(scripted(R"(
+on("battle_fought", function(e)
+  act.add("count", 1)
+  act.give_money(1, 1000 * e.star + 100 * e.attacker + 10 * e.defender + e.winner + game.random(1, 100000))
+end)
+on("turn_end", function(e) act.give_money(1, 100000 * game.counter("count") + e.left_out) end))",
+                                             "Battles"))
+                         .mod;
+    REQUIRE(mod);
+    int battles = 0;
+    for (test::Case c : test::read_cases(content::from_utf8(file))) {
+        INFO(content::to_utf8(c.save));
+        const fs::path folder = test::unique_root("mod-script-battle");
+        fs::create_directories(folder);
+        const fs::path without = folder / "WITHOUT.omsave";
+        {
+            auto g = test::open(c.save, dir, save::SidecarMode::modern, rules, folder);
+            if (app::hotseat_game(g->session)) {
+                continue;  // scripts run in a game with one person
+            }
+            app::allow_script_mark(g->session, mods::script_mark(*mod), true);
+            test::scripts_allowed_in_tests = g->session.options.allowed_scripts;
+            REQUIRE(app::write_quick_save(g->session, without).empty());
+            g->session.mod_scripts = std::make_shared<const mods::GameScripts>(mods::scripts_of(std::vector{mod}, 5));
+            c.save = folder / "WITH.omsave";
+            REQUIRE(app::write_quick_save(g->session, c.save).empty());
+        }
+        const test::Played through = test::play(c, dir, rules, folder, false);
+        const test::Played left = test::play(c, dir, rules, folder, true);
+        CHECK(left.loads > 0);
+        CHECK(left.game == through.game);
+        CHECK(left.log == through.log);
+        WARN(through.battles << " battles, " << left.loads << " loads");
+        battles += through.battles;
+        if (through.battles > 0) {  // and they are told at all: without the mod the turn ends with other money
+            test::Case plain = c;
+            plain.save = without;
+            CHECK(test::play(plain, dir, rules, folder, false).game != through.game);
+        }
+    }
+    test::scripts_allowed_in_tests.clear();
+    CHECK(battles > 0);
+}
+
 TEST_CASE("the scripts of mods: every box fits the screen (needs MOO2_LBX_DIR)", "[app][mods][script][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {

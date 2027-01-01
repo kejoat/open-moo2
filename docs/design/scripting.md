@@ -1,6 +1,6 @@
 # Scripts of campaigns: Lua in a closed room (issue #159)
 
-Status: second stage, 2026-12-27: the game calls the room for campaigns; of scripts in mods the rule script (section 12, #2801) and the report page (section 13, #2804) are built. For authors: [`docs/modding/scripts.md`](../modding/scripts.md). Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
+Status: second stage, 2026-12-27: the game calls the room for campaigns; of scripts in mods the rule script (section 12, #2801, #2802) and the report page (section 13, #2804) are built. For authors: [`docs/modding/scripts.md`](../modding/scripts.md). Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
 [ADR 0014](../decisions/0014-campaigns.md) with the decision S61 (campaigns may carry Lua). The room and its port of Lua
 are adapted from OpenA4 and its two security reviews.
 
@@ -378,7 +378,7 @@ Reviews so far: two independent ones (#636, #934), a third look at their repairs
 (2026-12-25), on 2026-12-26 one reading while everything was put together and three of the result, and on 2026-12-27
 one of the scripts in campaigns (end of section 9). What the first ones found is repaired: #657 to #660, #708 to #712, #836 to #840, #945 to #984, #1041 to #1043, #1058, #1119, #1137 to #1139.
 
-## 12. Scripts of mods (#2801 to #2806; the plan of 2026-12-31, pieces 1, 4 and 5 are built)
+## 12. Scripts of mods (#2801 to #2806; the plan of 2026-12-31, pieces 1, 2 and 4 to 6 are built)
 
 Decided: scripts in mods belong to 1.0 (S193); rule scripts see the whole state, a page for a player only what he may see (S17, B3); the bar of B4. Not decided yet is only what
 the end of this section asks. The file, the window and the save stand in [`mods.md`](mods.md) 5, 7 and 9.
@@ -396,15 +396,35 @@ make a treaty; touch the program's settings, windows or words; run in Classic. I
 
 1. The turn with the game's own events, as always.
 2. A campaign: its events, goals and its own script. There only mods count that the campaign names (S57), so until #2801 to #2806 and the campaigns that need mods are built: none.
-3. `answered` of every mod whose question has waited (section 13), one after the other in the order of the mods that the game was begun with. Then `turn_end` of every mod, then `turn_start` of the next turn in the same order. For turn 1 only the last one comes, when the galaxy is made.
+3. `answered` of every mod whose question has waited (section 13), one after the other in the order of the mods that the game was begun with.
+4. What has happened (below): each moment goes to every mod in the same order, then comes the next moment. It is found before the first `answered`, so what a mod gives for an answer is not among it.
+5. `turn_end` of every mod, one after the other in the same order. Then `turn_start` of the next turn. For turn 1 only that one comes, when the galaxy is made.
 
 A mod sees what those before it have done. **Opposite wishes** need no judge: presents add up, a flag belongs to one mod alone, and every order is checked again at the moment it is carried out. When two
 set the same thing the later one has it, as with numbers. No mod can read or change the memory of another one.
 
+**What happens in a turn** (#2802):
+
+| Moment | Fields besides `turn` | Found by |
+|---|---|---|
+| `colony_founded`, `colony_lost` | `who`, `star`, `planet` (its place at the star, 1 to 5), `outpost` | comparing whose every planet is. One that changes hands is founded for the one and lost for the other; an outpost that becomes a colony of the same empire is founded |
+| `technology_known` | `who`, `technology` | comparing what every empire knows |
+| `battle_fought` | `star` (0 = the home of the invaders), `attacker`, `defender`, `winner`; 0 = no empire, for the winner also nobody | the reports of the turn (`map_counts.hpp`); a battle in which no empire fights is not told, nor a place taken without a fight |
+
+- **Order:** by kind as in the table, then by the numbers, never in the order in which a container holds them.
+- **Compared with what the scripts saw last,** not with the start of the turn: so what an order does between two turns is told, too. That look (`mods::SeenGame`: owner and outpost of each planet, the technologies of each empire as bits) is taken when all scripts have run. So nothing that a
+  script does is a moment, not even for another mod. It stands in the save once, and only when a script listens to colonies or technologies. Missing, damaged or of another galaxy: nothing is told, and the scripts look anew.
+- **Their own part of the work.** A mod that listens to one of them has 500,000 instructions and 64 orders a turn for them, and 750,000 and 64 for `turn_start`, `turn_end` and `answered`, whether much happens or nothing. So how full a turn is never decides whether the end of the turn still
+  runs, and an author meets his limit in the first quiet turn. One of them has 400,000 at most, and no more than 16 are told to one mod in a turn. What finds no room any more is left out, also when the script had begun with it: nothing of it counts, and it is no fault.
+  `turn_end` says in `left_out` how many that were.
+
+**Dice.** `game.random(from, to)` gives a whole number, both ends included, each as likely as the others. Every script has a row of its own (64 bits, SplitMix64), which begins with a SHA-256 over `script_mark()` and the seed of the galaxy and stands in the save. So loading and ending the
+turn again gives the same throw, two mods do not disturb each other, and the random numbers of the game are neither used nor shown.
+
 | Limit | One mod | All together |
 |---|---|---|
 | mods with a script in a game | | 8; one more does not count, and the player is told before the game begins |
-| instructions | 500,000 per event, 1,250,000 per turn | 10,000,000 per turn, as the script of a campaign: measured 1 second with the worst attack known, 1 ms with honest ones |
+| instructions | 500,000 per event (400,000 for something that happens), 1,250,000 per turn | 10,000,000 per turn, as the script of a campaign: measured 1 second with the worst attack known, 1 ms with honest ones |
 | orders | 64 per event, 128 per turn | follows |
 | messages to one person | 1 per event, 2 per turn | 8 per turn together with the questions; one more gives `false` |
 | questions | 1 per turn | as above |
@@ -437,6 +457,7 @@ The functions (from the program, `functions_markdown(Owner::mod)`; a test compar
 | `game.treaty(who, whom)` |  | treaty between the two empires: one of none, non_aggression, alliance, trade, research |
 | `game.empires()` |  | how many empires the game began with: a whole number from 0 to 1000000000 |
 | `game.person(who)` |  | a person plays the empire, not the computer: true or false |
+| `game.random(from, to)` | from: a whole number from -1000000000 to 1000000000; to: a whole number from -1000000000 to 1000000000 | throws the dice of this mod: from `from` to `to`, both included: a whole number from -1000000000 to 1000000000 |
 
 | Command | Arguments | What it does |
 |---|---|---|
@@ -447,7 +468,17 @@ The functions (from the program, `functions_markdown(Owner::mod)`; a test compar
 | `act.change_relation(who, whom, amount)` | amount: a whole number from -100 to 100 | changes what the two think of each other |
 | `act.tell(who, text)` | text: a key of a text (at most 120 characters) | shows a text of the mod to the person who plays the empire |
 | `act.show(who, name, number)` | number: a whole number from -1000000000 to 1000000000 | notes a number that window.lua may show to that person |
+| `act.give_research(who, points)` | points: a whole number from 1 to 1000000 | gives RP for the field the empire works on |
+| `act.add_people(who, star, planet, people)` | star: a whole number from 0 to 999; planet: a whole number from 1 to 5; people: a whole number from -42 to 42 | lets people settle in a colony of the empire, or takes them, but never the last one |
+| `act.set_special(star, planet, special)` | star: a whole number from 0 to 999; planet: a whole number from 1 to 5; special: one of none, gold, gems, artifacts | changes what a planet has |
 | `act.ask(who, text, answers)` | text: a key of a text (at most 120 characters); answers: a table of 1 to 4 keys of texts, each another one, and `closed` = the one of them that counts when he closes the box | asks the person who plays the empire; what he answers comes at the end of the next turn as `answered` |
+
+**What the three orders of #2802 refuse** (`sim/src/script_orders.cpp`; each works out the sums of the empire again and draws no random number of the game):
+
+- *Research:* an empire that works on no field. The points are added to those of the field; the next turn decides about it as always.
+- *People:* an outpost, a colony of somebody else, one without people or without room. They are of the owner's race; as many come as find room.
+- *Specials:* only what is nothing but a value of the planet. Refused are natives, a colony that waits to be found, the home of the guardian, a star with a find that somebody still gets or is told of, and a guarded star. The star follows its planet, for the lists of the
+  game look at both. In artifacts of a script nobody finds technologies.
 
 Not for a mod: technology 0 and the four technologies that change the government of an empire, which nobody can take back.
 
@@ -468,7 +499,7 @@ The game goes on without it." A PC that cannot run a script holds one turn back,
 as it was. The kept games are saves and need nothing. **Several people at one computer:** `act.tell(who, text)` reaches one person, when he sits down. **Network game:** all have the same mods (S51); the
 scripts run only at the computer that decides. The others get messages to themselves, as the number of the mod and the key of the text, and never the state of a script.
 
-**Where it is:** `src/mods/script.hpp` (the scripts of a game, a turn, the lines of a save), `script_names.cpp` (names and numbers), `script_trial.cpp` (the trial of the tool), `src/app/src/mod_scripts.cpp` (new game, end of
+**Where it is:** `src/mods/script.hpp` (the scripts of a game, a turn, the lines of a save), `script_moments.cpp` (what has happened, the last look, the beginning of the dice), `script_names.cpp` (names and numbers), `script_trial.cpp` (the trial of the tool), `src/app/src/mod_scripts.cpp` (new game, end of
 a turn, question, sentences). `kScriptRules` there counts up as `kScriptRules` of the campaigns does.
 
 **One way for both.** Used as they are: the room, its prices, the check of the text, the engine, the host with its limits, and in the rules `condition_value()` and `carry_out_order()`. More general becomes: the
@@ -480,11 +511,12 @@ a title. What a campaign's script gets, costs and may do does not change by one 
 | | What | Needs |
 |---|---|---|
 | 1, #2801, **built** | `script/main.lua` in a mod, `turn_start` and `turn_end`, questions about empires; orders for money, technology, relation, message, flag, counter; the yes, the save, the stop, `mod check`. Only in a game with one person: in others the mod does not count, and that is said | |
-| 2, #2802 | a colony founded or lost, a technology known, a battle fought, found by comparing before and after the turn; own dice from a row of their own in the save; research points, people, specials | 1 |
+| 2, #2802, **built** | a colony founded or lost, a technology known, a battle fought, found by comparing with the last look; own dice from a row of their own in the save; research points, people, specials | 1 |
 | 3, #2803 | several people at one computer, network | 1, and the network steps |
 | 4, #2804, **built** | the report page, `act.show`, the list of a game's scripts with the end of one by hand (section 13) | 1 |
 | 5, #2845, **built** | dialogs: `act.ask` and the moment `answered` (section 13) | 4 |
-| 6 and 7, #2846, #2847 | panels, orders (section 13) | 4, each the one before it |
+| 6, #2846, **built** | panels beside the map and three other screens (section 13) | 4 |
+| 7, #2847 | orders (section 13) | 4, 6 |
 | 8, #2805 | the sample mod, pages for authors, the page of functions | 1, 2 |
 | 9, #2806 | security reading by somebody else, long fuzzing | all |
 
@@ -553,8 +585,8 @@ at the player's own computer.
 
 Lists are counted 1, 2, 3; no number of a record gets out. How an empire feels about him is not offered: the copy does not have it.
 
-**An older game** goes on with the list of functions its scripts began with. Every row of the list says since which version it is there (`FunctionInfo::since`), the save holds the number of its rules (`kScriptRules`, 2 since `act.show`, 3 since `act.ask`), and `API_VERSION` of a
-script is that number. A moment has its version, too (`has_event`). So a game begun with number 1 runs on as it did, without `act.show` and `act.ask`; a test compares it with what the older program needed, instruction by instruction. A number below `kOldestRules` or one this program does not know yet ends the scripts, and the player reads one sentence.
+**An older game** goes on with the list of functions its scripts began with. Every row of the list says since which version it is there (`FunctionInfo::since`), the save holds the number of its rules (`kScriptRules`, 2 since `act.show`, 3 since `act.ask`, `game.random` and the moments of what happens), and `API_VERSION` of a
+script is that number. A moment has its version, too (`has_event`). So a game begun with number 1 runs on as it did, without `act.show` and all that came later; a test compares it with what the older program needed, instruction by instruction. A number below `kOldestRules` or one this program does not know yet ends the scripts, and the player reads one sentence.
 
 **Each kind of script is named for what it may call.** Every row of the list of functions names the kinds that have it (`For`), and so does every moment. A new kind of script begins with nothing. A test lists by name what each kind has.
 
