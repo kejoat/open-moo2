@@ -109,10 +109,10 @@ void trade(RuleWriter& w) {
     shares("Research, ", "Forschung, ", s.treaty_research_pct);
     w.say(
          "Both cost money at first and pay off later. Their value follows from the smaller of the two "
-         "empires: it is half the number of its inhabitants, without natives and androids, and it grows "
+         "empires: it is half the number of its inhabitants, without natives{?a and androids}, and it grows "
          "with them.",
          "Beide kosten zuerst Geld und zahlen sich später aus. Ihr Wert richtet sich nach dem kleineren "
-         "der beiden Reiche: Er ist die Hälfte seiner Einwohnerzahl ohne Eingeborene und Androiden und "
+         "der beiden Reiche: Er ist die Hälfte seiner Einwohnerzahl ohne Eingeborene{?a und Androiden} und "
          "wächst mit ihr.")
         .say(
             "Example with a share of 100%: the smaller empire has %1 inhabitants, so the value is %2. A "

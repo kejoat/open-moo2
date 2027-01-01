@@ -763,8 +763,8 @@ TEST_CASE("rule pages: what is easily left out stands there in both languages (#
         "reparieren sich im Kampf und danach ohne jede Technologie, ebenso eine ganze Flotte mit einem Offizier, der "
         "Ingenieur ist.");
     // Ten people give two militia units; five natives, androids or conquered people beside five others only one.
-    has(en, "ground", "one for every 5 inhabitants, without conquered ones, natives and androids.");
-    has(de, "ground", "je einen auf 5 Einwohner, ohne Eroberte, Eingeborene und Androiden.");
+    has(en, "ground", "one for every 5 inhabitants, without natives, androids and conquered ones.");
+    has(de, "ground", "je einen auf 5 Einwohner, ohne Eingeborene, Androiden und Eroberte.");
     constexpr std::uint32_t kWorker = (1U << 7) | (1U << 9), kConquered = 0x400;
     for (const std::uint32_t other :
          {0U, sim::EmpireLayout{}.native() + 0U, sim::EmpireLayout{}.android() + 0U, kConquered}) {
@@ -942,6 +942,27 @@ TEST_CASE("rule pages: what was missing or wrong in play (#2909)", "[app][book]"
     has(de, "contact", "ebenso wenig eine Kolonie, zu der die gerade Linie nahe an einem Schwarzen Loch vorbeiführt.");
     has(en, "speed", "That does not work when a black hole lies close to the straight line between them.");
     has(de, "speed", "Das geht nicht, wenn ein Schwarzes Loch nahe der geraden Linie dazwischen liegt.");
+    // Androids, torpedoes and the guided missiles: no word of them before one is known.
+    for (const Language language : {Language::english, Language::german}) {
+        Reader hides(rules, language);
+        for (const auto& row : rules.design.weapon) {
+            if (row[1] == 2) {
+                hides.hidden.insert(row[0]);
+            }
+        }
+        hides.hidden.insert({6, 7, 8, 59});
+        for (const auto& [id, page] : hides.pages()) {
+            INFO(id << ": " << whole(page));
+            for (const std::string word : {"ndroid", "orpedo", "M13M", "M14M", "M5M", "?a", "?t"}) {
+                CHECK(whole(page).find(word) == std::string::npos);
+            }
+        }
+        hides.hidden.erase(7);
+        has(hides.pages(), "morale",
+            language == Language::german ? "Eingeborene und Androiden" : "natives and androids");
+    }
+    has(en, "missiles", "Missiles and torpedoes need no aim");
+    has(de, "missiles", "Raketen und Torpedos brauchen kein Zielen");
     // A game without events, invaders and a council: nothing of them is promised.
     has_not(en, "events", "In this game");
     has(en, "score", "Invaders' home beaten");
