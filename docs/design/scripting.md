@@ -1,6 +1,6 @@
 # Scripts of campaigns: Lua in a closed room (issue #159)
 
-Status: second stage, 2026-12-27: the game calls the room for campaigns; of scripts in mods the rule script (section 12, #2801, #2802) and the report page (section 13, #2804) are built. For authors: [`docs/modding/scripts.md`](../modding/scripts.md). Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
+Status: second stage, 2026-12-27: the game calls the room for campaigns; of scripts in mods the rule script (section 12, #2801, #2802) and of section 13 the report page (#2804), the questions (#2845) and the panels (#2846) are built. For authors: [`docs/modding/scripts.md`](../modding/scripts.md). Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
 [ADR 0014](../decisions/0014-campaigns.md) with the decision S61 (campaigns may carry Lua). The room and its port of Lua
 are adapted from OpenA4 and its two security reviews.
 
