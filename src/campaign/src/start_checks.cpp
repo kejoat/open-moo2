@@ -105,6 +105,9 @@ private:
             (c.state == sim::GoalState::reached ? never_ : gone_).contains(c.ref)) {
             return turned(false);
         }
+        if (c.kind == sim::ConditionKind::since_goal && never_.contains(c.ref)) {
+            return turned(false);
+        }
         if (c.kind == sim::ConditionKind::some) {
             // "Not 2 of 3" is "2 of 3 not".
             const auto parts = static_cast<std::int64_t>(c.parts.size());
@@ -563,12 +566,13 @@ private:
         }
         const WaysToWin ways(c_, s.map, known);
         const std::string en = race_name(race, false), de = race_name(race, true);
+        // A saved game plays one race, and it goes on also when another one could not win.
         if (ways.closed != nullptr) {
             tell(ways.closed->line, std::format("{} can never reach the goal {}", en, ways.closed->id),
-                 std::format("{} kann das Ziel {} nie erreichen", de, ways.closed->id), !ways.lost());
+                 std::format("{} kann das Ziel {} nie erreichen", de, ways.closed->id), saved_ || !ways.lost());
         } else if (ways.lost()) {
             tell(s.line, std::format("{} has no required goal here", en),
-                 std::format("{} hat hier kein Ziel, das den Sieg bringt", de));
+                 std::format("{} hat hier kein Ziel, das den Sieg bringt", de), saved_);
         } else if (!(ways.required && ways.sure) && ways.order != Truth::yes) {
             tell(s.line, std::format("whether {} can win here hangs on its picks or on another choice", en),
                  std::format("ob {} hier siegen kann, hängt von den Eigenschaften oder einer anderen Wahl ab", de),
