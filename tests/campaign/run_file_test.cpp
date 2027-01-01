@@ -155,6 +155,29 @@ TEST_CASE("run file: its minor version says what it holds, so an older program k
     file.entrances.back().run.bag.ships.push_back({.design = {.name = "Ship"}});
     CHECK(write_run_file(file)[kMinor] == 2);
     CHECK(read_run_file(write_run_file(file)).has_value());
+    // The guardian's prize and a ship of the invaders: 0.167 and 0.168 may refuse them (#2860).
+    for (const sim::FleetShip& ship :
+         {sim::FleetShip{.design = {.name = "Prize", .hull = 3, .picture = 44}, .drive = 2},
+          sim::FleetShip{.design = {.name = "Raid", .hull = 2, .picture = 2}, .drive = 2, .captured = true}}) {
+        RunFile rare = file;
+        rare.entrances.back().run.bag.ships.push_back(ship);
+        const auto bytes = write_run_file(rare);
+        CHECK(bytes[kMinor] == 3);
+        const auto read = read_run_file(bytes);
+        REQUIRE(read.has_value());
+        CHECK(*read == rare);
+        const auto lines = run_lines(rare.entrances.back().run);
+        CHECK(lines.back() == "prizes 1");
+        // A run of 0.167 with such a ship has no such line.
+        const auto old = parse_run(std::vector<std::string>(lines.begin(), lines.end() - 1));
+        REQUIRE(old.has_value());
+        CHECK(run_lines(*old) == lines);
+    }
+    for (const std::string wrong : {"prizes 0", "prizes -1", "prizes x", "prizes 1001", "prizes"}) {
+        auto lines = run_lines(file.entrances.back().run);
+        lines.push_back(wrong);
+        CHECK_FALSE(parse_run(lines).has_value());
+    }
 }
 
 TEST_CASE("run file: stations of two runs, and a place nobody has, are refused", "[campaign][runs]") {

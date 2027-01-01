@@ -380,6 +380,7 @@ void RoomScreen::next_frame() {
 }
 
 Transition RoomScreen::tick() {
+    rest_ = std::max(rest_ - 1, 0);
     if (*go_on_) {  // the question over the room is answered or left
         const std::function<Transition()> go = std::exchange(*go_on_, {});
         return out_of_room(in_my_place(go()));
@@ -404,11 +405,12 @@ Transition RoomScreen::open_question() {
 // Goes on to the next page, to the question, or out of the room.
 Transition RoomScreen::handle(const InputEvent& event) {
     const Heard what = heard(event);
-    if (what == Heard::nothing || asking_) {
+    if (what == Heard::nothing || asking_ || (rest_ > 0 && event.type == InputEvent::Type::mouse_down)) {
         return Transition::stay();
     }
     if (what == Heard::next && page_ + 1 < pages_.size()) {
         ++page_;
+        rest_ = kMarkRestTicks;
         return Transition::stay();
     }
     OPENMOO2_LOG_DEBUG("ui", "{}: {} at page {} of {}", name(), what == Heard::leave ? "left" : "heard", page_ + 1,
@@ -464,13 +466,19 @@ PortraitBoxScreen::PortraitBoxScreen(std::shared_ptr<const PortraitArt> art, std
     pages_ = pages_of(*art_->fonts, kNoticeFont, lines, kWordsWidth, kBoxLines);
 }
 
+Transition PortraitBoxScreen::tick() {
+    rest_ = std::max(rest_ - 1, 0);
+    return Transition::stay();
+}
+
 Transition PortraitBoxScreen::handle(const InputEvent& event) {
     const Heard what = heard(event);
-    if (what == Heard::nothing) {
+    if (what == Heard::nothing || (rest_ > 0 && event.type == InputEvent::Type::mouse_down)) {
         return Transition::stay();
     }
     if (what == Heard::next && page_ + 1 < pages_.size()) {
         ++page_;
+        rest_ = kMarkRestTicks;
         return Transition::stay();
     }
     OPENMOO2_LOG_DEBUG("ui", "portrait box: {} at page {} of {}", what == Heard::leave ? "left" : "heard", page_ + 1,

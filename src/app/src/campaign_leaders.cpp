@@ -70,9 +70,9 @@ LeaderBox::LeaderBox(const Session& session, std::shared_ptr<const ui::NoticeBox
                      std::shared_ptr<const render::FontSet> fonts, const ui::LeadersTexts& texts,
                      campaign::LeaderChoice choice, sim::EconomyState state, int who, ui::BoxPlace place,
                      std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave,
-                     const std::vector<std::string>& hulls, bool waits)
+                     const std::vector<std::string>& hulls, const campaign::TakenBehind& later)
     : session_(session),
-      waits_(waits),
+      later_(later),
       art_(std::move(art)),
       fonts_(std::move(fonts)),
       choice_(std::move(choice)),
@@ -164,11 +164,30 @@ ui::Transition LeaderBox::handle(const ui::InputEvent& e) {
                 break;
             }
         }
-        if (e.type == Type::mouse_down && e.button == ui::MouseButton::left) {
+        if (e.type == Type::mouse_down && e.button == ui::MouseButton::left && rest_ == 0) {
             return click(e.pos);
         }
     }
     return ui::Transition::stay();
+}
+
+ui::Transition LeaderBox::tick() {
+    rest_ = std::max(rest_ - 1, 0);
+    return ui::Transition::stay();
+}
+
+std::string LeaderBox::about_others() const {
+    const bool leaders = std::ranges::any_of(choice_.rows, [](const auto& row) { return row.leader.number >= 0; });
+    const bool ships = !choice_.ships.empty();
+    const bool leaders_wait = leaders && later_.leaders, ships_wait = ships && later_.ships;
+    if (!leaders_wait && !ships_wait) {
+        return say("The others stay behind for good.", "Die übrigen bleiben für immer zurück.");
+    }
+    if (leaders_wait == leaders && ships_wait == ships) {
+        return say("The others wait for a later map.", "Die übrigen warten auf eine spätere Karte.");
+    }
+    return leaders_wait ? say("Only leaders wait for a later map.", "Nur Anführer warten auf eine spätere Karte.")
+                        : say("Only ships wait for a later map.", "Nur Schiffe warten auf eine spätere Karte.");
 }
 
 ui::Transition LeaderBox::click(render::Point at) {
@@ -248,8 +267,7 @@ void LeaderBox::draw(ui::Surface& surface) {
         const auto page = std::format("{} {}/{}", say("Page", "Seite"), page_ + 1, pages_.size());
         print(left() + ui::kNoticeTextWidth - render::text_width(*fonts_, style, page), top(), page);
     }
-    std::string hint = waits_ ? say("The others wait for a later map.", "Die übrigen warten auf eine spätere Karte.")
-                              : say("The others stay behind for good.", "Die übrigen bleiben für immer zurück.");
+    std::string hint = about_others();
     if (blocked_) {
         const auto& row = choice_.rows[focus_];
         hint = row.available && (row.leader.number < 0 || choice_.places[row.kind] > 0)
@@ -378,8 +396,9 @@ void LeaderBox::toggle() {
 
 Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
     const Session& session, const save::SaveFile& game, const sim::Mission& mission, const campaign::Bag& bag,
-    const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits, bool waits,
-    ui::BoxPlace place, std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave) {
+    const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits,
+    const campaign::TakenBehind& later, ui::BoxPlace place, std::function<ui::Transition(std::vector<int>)> accept,
+    std::function<ui::Transition()> leave) {
     auto state = save::to_turn_state(game, "new game");
     if (!state) {
         return Unexpected<std::string>{state.error().message};
@@ -420,7 +439,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
     }
     return std::unique_ptr<ui::Screen>{std::make_unique<LeaderBox>(session, *art, *fonts, texts, std::move(*choice),
                                                                    std::move(*economy), mission.human, place,
-                                                                   std::move(accept), std::move(leave), hulls, waits)};
+                                                                   std::move(accept), std::move(leave), hulls, later)};
 }
 
 }  // namespace openmoo2::app

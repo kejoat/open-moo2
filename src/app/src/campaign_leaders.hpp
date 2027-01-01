@@ -15,6 +15,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/ui/choice_box.hpp"
+#include "openmoo2/ui/field_mark.hpp"
 
 namespace openmoo2::ui {
 struct LeadersTexts;
@@ -31,8 +32,8 @@ public:
               std::shared_ptr<const render::FontSet> fonts, const ui::LeadersTexts& texts,
               campaign::LeaderChoice choice, sim::EconomyState state, int who, ui::BoxPlace place,
               std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave,
-              const std::vector<std::string>& hulls = {},  // the names of the hull classes
-              bool waits = true);                          // whether a later map can take those who are not marked
+              const std::vector<std::string>& hulls = {},                // the names of the hull classes
+              const campaign::TakenBehind& later = {true, true, true});  // what a later map can take
     [[nodiscard]] std::string_view name() const noexcept override { return "campaign-leaders"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool renews_map() const noexcept override { return true; }
@@ -43,7 +44,10 @@ public:
     void first_look(render::Point pointer) override { pointer_ = pointer; }
     [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override;
     ui::Transition handle(const ui::InputEvent& e) override;
+    ui::Transition tick() override;
     void draw(ui::Surface& surface) override;
+    // What becomes of those who are not marked: one line.
+    [[nodiscard]] std::string about_others() const;
     [[nodiscard]] const std::vector<ui::ChoicePage>& pages() const noexcept { return pages_; }
     [[nodiscard]] const ui::NoticeLayout& layout() const noexcept { return box_; }
 
@@ -69,7 +73,8 @@ private:
     void toggle();
 
     const Session& session_;
-    bool waits_ = true;
+    campaign::TakenBehind later_{};
+    std::int32_t rest_ = ui::kMarkRestTicks;  // ticks in which no click counts: the page has just come
     std::shared_ptr<const ui::NoticeBoxArt> art_;
     std::shared_ptr<const render::FontSet> fonts_;
     campaign::LeaderChoice choice_;
@@ -93,7 +98,8 @@ private:
 // A null screen when there is nothing to decide. The new game is only read.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
     const Session& session, const save::SaveFile& game, const sim::Mission& mission, const campaign::Bag& bag,
-    const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits, bool waits,
-    ui::BoxPlace place, std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave);
+    const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits,
+    const campaign::TakenBehind& later, ui::BoxPlace place, std::function<ui::Transition(std::vector<int>)> accept,
+    std::function<ui::Transition()> leave);
 
 }  // namespace openmoo2::app

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <numeric>
 #include <set>
@@ -85,7 +86,21 @@ int arrival_room(const sim::TurnState& game, const sim::Mission& mission) {
     return static_cast<int>(std::max<std::int64_t>(sim::fleet_room(game) - start.most, 0));
 }
 
-void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who, bool ships, bool designs) {
+// Whether the design in this slot is still the one a new game begins with. The game stores the speed of a full hull
+// with its own designs, BUILD the one of the space that is used. So a design of the first turn that fills its hull to
+// the last is taken for one of them; that matters only when an older one waits for the same slot.
+static bool made_by_game(const sim::TurnState& game, const sim::DesignRules& rules, int who, int slot) {
+    constexpr int kFirstStardate = 35000, kHull = 0x10, kDrive = 0x13, kSpeed = 0x60, kDate = 0x61, kFullHullSpeed = 13;
+    const int at = kDesigns + slot * sim::kDesignRecord;
+    const int hull = game.players.u8(who, at + kHull), drive = game.players.u8(who, at + kDrive);
+    return game.players.u16(who, at + kDate) == kFirstStardate && hull <= sim::kDesignLargestHull &&
+           drive < sim::kDesignDrives &&
+           game.players.u8(who, at + kSpeed) ==
+               rules.drive[static_cast<std::size_t>(drive)][static_cast<std::size_t>(kFullHullSpeed + hull)];
+}
+
+void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who, bool ships, bool designs,
+                const sim::DesignRules* rules) {
     if (ships) {
         // Equal designs and names are common. Only the position in the old bag identifies an arrival.
         std::vector<bool> came(out.ships.size());
@@ -96,7 +111,8 @@ void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who,
         }
         std::vector<FleetShip> next;
         for (std::size_t i = 0; i < came.size(); ++i) {
-            // Of a ship of an unknown kind there is only the name: the map that has just ended told that it is lost.
+            // Of a ship of an unknown kind there is only the name: the map that has just ended told that it is lost
+            // (plan_for gives that reason before all others).
             if (auto& s = out.ships[i]; !came[i] && s.kind >= 0) {
                 if (s.officer >= 0 &&
                     (serves(game, who, s.officer) ||
@@ -139,14 +155,27 @@ void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who,
         for (const auto& d : along.designs) {
             std::erase(out.designs, d);
         }
+        // The newest stand last, and the newest of a slot goes first (bring_plans). What the game itself has made for
+        // this map is no wish of the player: it stands before all that he has designed.
+        std::vector<FleetShip> untouched;
         for (int i = 0; i < sim::kDesignScratchSlot; ++i) {
-            if (game.players.u8(who, kDesigns + i * sim::kDesignRecord) != 0) {
-                auto d = sim::fleet_record(game.players, who, i);
-                if (std::ranges::find(out.designs, d) == out.designs.end()) {
-                    out.designs.push_back(std::move(d));
-                }
+            if (game.players.u8(who, kDesigns + i * sim::kDesignRecord) == 0) {
+                continue;
             }
+            auto d = sim::fleet_record(game.players, who, i);
+            const bool came = std::ranges::any_of(
+                along.designs, [&](const FleetShip& a) { return a.source == d.source && a.design == d.design; });
+            if (!came && rules != nullptr && made_by_game(game, *rules, who, i)) {
+                if (std::ranges::find(out.designs, d) == out.designs.end()) {
+                    untouched.push_back(std::move(d));
+                }
+                continue;
+            }
+            std::erase(out.designs, d);
+            out.designs.push_back(std::move(d));
         }
+        out.designs.insert(out.designs.begin(), std::make_move_iterator(untouched.begin()),
+                           std::make_move_iterator(untouched.end()));
     }
 }
 
@@ -199,16 +228,24 @@ void bring_plans(Bag& along, const Bag& bag, const Bring& bring, sim::TurnState&
                  int who, sim::MissionStep& step) {
     if (bring.designs) {
         std::array<bool, sim::kDesignScratchSlot> taken{};
-        for (const auto& d : bag.designs) {
+        along.design_results.assign(bag.designs.size(), ShipPass::space);
+        for (std::size_t i = bag.designs.size(); i-- > 0;) {  // the newest design of a slot goes first
+            const auto& d = bag.designs[i];
             const auto slot = static_cast<std::size_t>(d.source);
-            const auto pass =
-                slot >= taken.size() || taken[slot] ? ShipPass::space : sim::install_design(game, rules, who, d);
-            along.design_results.push_back(pass);
+            if (slot >= taken.size() || taken[slot]) {
+                continue;
+            }
+            const auto pass = sim::install_design(game, rules, who, d);
+            along.design_results[i] = pass;
             if (pass == ShipPass::ready) {
                 taken[slot] = true;
-                along.designs.push_back(d);
                 step.game_changed = true;
                 step.journal.push_back("bring_design slot=" + std::to_string(d.source));
+            }
+        }
+        for (std::size_t i = 0; i < bag.designs.size(); ++i) {  // in the order of the bag, as a save names them
+            if (along.design_results[i] == ShipPass::ready) {
+                along.designs.push_back(bag.designs[i]);
             }
         }
     }

@@ -109,9 +109,10 @@ void drop_lost(const sim::TurnState& game, int empire, Bag& along);
 void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& along);
 
 // The end of a map: what stayed in the bag when it began, and what the empire has now. A leader who was hired anew
-// keeps the higher experience of the two. One who died in our service or was let go is gone.
+// keeps the higher experience of the two. One who died in our service or was let go is gone. `rules`: to tell the
+// designs a new game begins with from those of the player, which go first; null = all count as the player's.
 [[nodiscard]] Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire, bool ships = true,
-                            bool designs = true);
+                            bool designs = true, const sim::DesignRules* rules = nullptr);
 
 // ---- lines of the save ----
 

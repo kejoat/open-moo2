@@ -309,7 +309,7 @@ void write_parts(DesignRecordBytes& bytes, const FleetShip& ship) {
 
 // The guardian's prize and the ships of the invaders: BUILD offers neither their pictures nor all their arcs. The
 // picture tells which one it is. Nothing else does for good: each turn end gives ships at home the best drive of the
-// empire, a battle without tactics renews every part, and a refit changes what the player likes (#2860).
+// empire, and a battle without tactics renews every part (#2860). Nobody can refit them (check_refit).
 static bool is_prize(const FleetShip& ship) {
     constexpr int kPrizeHull = 3, kPrizePicture = 44;
     return ship.kind == 0 && ship.design.picture == kPrizePicture && ship.design.hull == kPrizeHull;
@@ -323,6 +323,10 @@ static bool is_invader(const FleetShip& ship) {
     // The first picture of the smallest hull is an empire's, too. The invaders have two devices on every ship.
     return ship.kind == 0 && ship.captured && d.hull < kInvaderDesigns && d.picture == d.hull &&
            (d.hull > 0 || (has(7) && has(0x18)));
+}
+
+bool built_by_nobody(const FleetShip& ship) {
+    return is_prize(ship) || is_invader(ship);
 }
 
 std::optional<DesignRecordBytes> fixed_design(const FleetShip& ship, const DesignRules& rules) {
@@ -375,7 +379,7 @@ bool fleet_numbers(const FleetShip& ship) {
         return (ship.kind == -1 || ((ship.kind == 1 || ship.kind == 2 || ship.kind == 4) && ship.officer == -1)) &&
                d == DesignSpec{.name = d.name};
     }
-    const bool fixed = is_prize(ship) || is_invader(ship);
+    const bool fixed = built_by_nobody(ship);
     if (d.hull > kDesignLargestHull || d.computer >= kDesignComputers || d.shield >= kDesignShields ||
         (!fixed && (d.hull == kDesignLargestHull ? d.picture != kDesignLargestPicture : d.picture / 8 != d.hull))) {
         return false;
@@ -470,7 +474,7 @@ ShipPass install_design(TurnState& game, const TurnRules& rules, int who, const 
         ds.players.w8(who, slot + k, 0);
     }
     // The starting designs have a number of shots for every weapon. Only those of a missile mean something, and only
-    // those are in the weapon box: the check sees the others without (#2861).
+    // those are in the weapon box, the others give no shots in a battle: the check sees them without (#2861).
     auto checked = ship.design;
     for (auto& w : checked.weapons) {
         if (w.weapon != 0 && rules.design.weapon[w.weapon][1] != kKindMissile) {

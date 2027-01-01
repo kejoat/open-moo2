@@ -21,6 +21,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/field_mark.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/titled_box.hpp"
@@ -123,6 +124,7 @@ private:
     std::size_t frame_ = 0;
     std::size_t figure_ = 0;
     std::int32_t clock_ = 0;
+    std::int32_t rest_ = kMarkRestTicks;  // ticks in which no click counts: nobody has read this page yet
 };
 
 // ---- a leader ----
@@ -147,6 +149,7 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool renews_map() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     void draw(Surface& surface) override;
 
@@ -161,6 +164,7 @@ private:
     BoxPlace place_;
     std::vector<SpokenPage> pages_{};
     std::size_t page_ = 0;
+    std::int32_t rest_ = kMarkRestTicks;  // as in a room
 };
 
 }  // namespace openmoo2::ui

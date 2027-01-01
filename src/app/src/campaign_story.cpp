@@ -14,6 +14,8 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/event_clip_screen.hpp"
+#include "openmoo2/ui/field_mark.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_chain.hpp"
 #include "openmoo2/ui/video.hpp"
@@ -62,7 +64,11 @@ std::vector<ui::SpokenLine> in_codes(const std::vector<ui::SpokenLine>& lines) {
 Expected<std::unique_ptr<ui::Screen>, std::string> clip_screen(Session& session, std::size_t clip, bool over_map) {
     const ClipFile from = clip_file(clip);
     if (from.small && over_map) {
-        return event_film(session, from.file);
+        auto small = event_film(session, from.file);
+        if (auto* film = small ? dynamic_cast<ui::EventClipScreen*>(small->get()) : nullptr) {
+            film->rest_clicks(ui::kMarkRestTicks);
+        }
+        return small;
     }
     if (!session.files || session.audio_sink == nullptr) {
         return Unexpected<std::string>{"no data files or no sound sink"};
@@ -73,6 +79,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> clip_screen(Session& session,
     if (screen->current() == nullptr) {
         return Unexpected<std::string>{std::format("{} cannot be played", from.file)};
     }
+    screen->rest_clicks(ui::kMarkRestTicks);
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 

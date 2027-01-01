@@ -35,11 +35,12 @@ Transition EventClipScreen::handle(const InputEvent& event) {
     // Either button: one routine of the original plays all films (docs/re/videos.md "The play routine").
     const bool click = event.type == InputEvent::Type::mouse_down &&
                        (event.button == MouseButton::left || event.button == MouseButton::right);
-    return !player_ || key || click ? Transition::pop() : Transition::stay();
+    return !player_ || key || (click && rest_ == 0) ? Transition::pop() : Transition::stay();
 }
 
 // Plays the clip and closes when it ends.
 Transition EventClipScreen::tick() {
+    rest_ = std::max(rest_ - 1, 0);
     constexpr std::uint64_t kScreenTickMicros = 1'000'000 / 60;
     if (!player_) {
         return Transition::pop();

@@ -32,6 +32,7 @@ public:
         return PressUse::own;
     }
     Transition tick() override;
+    void rest_clicks(std::int32_t ticks) noexcept { rest_ = ticks; }  // as VideoSequenceScreen
     void draw(Surface& surface) override;
     void sound_device_came() override;
 
@@ -40,6 +41,7 @@ public:
 private:
     std::shared_ptr<const render::Sprite> frame_;
     std::unique_ptr<VideoPlayer> player_;
+    std::int32_t rest_ = 0;
 };
 
 }  // namespace openmoo2::ui

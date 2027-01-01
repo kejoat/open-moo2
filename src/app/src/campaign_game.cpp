@@ -512,9 +512,7 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
             const auto behind_it = campaign::taken_behind(package->campaign, run.station, run.level);
             auto box = choose_leaders(
                 session, game, rules_of_map(session, *package, here, run.level), run.bag, here, run.level,
-                campaign::research_on(package->campaign, here),
-                (behind_it.leaders && !run.bag.leaders.empty()) || (behind_it.ships && !run.bag.ships.empty()),
-                story_place(session, run),
+                campaign::research_on(package->campaign, here), behind_it, story_place(session, run),
                 [&options, &session, package, run, seat, answered](const std::vector<int>& ids) {
                     auto started = start_map(options, session, package, run, seat, answered, &ids);
                     return started ? std::move(*started) : stop_after_map(options, session, started.error());
@@ -1122,7 +1120,9 @@ MapEnd after_running_map(const Session& session) {
             const auto& story = game.package->campaign;
             const bool ships = campaign::fleet_ahead(story, game.run.station, game.run.level);
             const bool designs = campaign::fleet_ahead(story, game.run.station, game.run.level, true);
-            bag = campaign::bag_after(game.run.bag, game.along, *state, game.mission.human, ships, designs);
+            const auto rules = new_game_rules(session);
+            bag = campaign::bag_after(game.run.bag, game.along, *state, game.mission.human, ships, designs,
+                                      rules ? &rules->design : nullptr);
         } else {  // he keeps what he had: better than nothing
             OPENMOO2_LOG_ERROR("app", "campaign: the map fills no bag: {}", state.error().message);
             bag = game.run.bag;

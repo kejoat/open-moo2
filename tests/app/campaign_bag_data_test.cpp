@@ -287,7 +287,9 @@ TEST_CASE("campaign bag: choose, load the first turn and choose again on defeat 
         line.outline_style = 0;
         for (const std::string words :
              {"The others wait for a later map.", "The others stay behind for good.",
-              "Die übrigen warten auf eine spätere Karte.", "Die übrigen bleiben für immer zurück."}) {
+              "Only leaders wait for a later map.", "Only ships wait for a later map.",
+              "Die übrigen warten auf eine spätere Karte.", "Die übrigen bleiben für immer zurück.",
+              "Nur Anführer warten auf eine spätere Karte.", "Nur Schiffe warten auf eine spätere Karte."}) {
             CAPTURE(words);
             CHECK(render::text_width(**fonts, line, render::utf8_to_font_text(words)) <= ui::kNoticeTextWidth);
         }

@@ -328,8 +328,9 @@ Plan plan_for(const sim::TurnState& game, const sim::TurnRules& rules, const sim
     plan.reasons.resize(bag.ships.size());
     for (const std::size_t i : order) {
         const auto& ship = bag.ships[i];
-        auto why = !bring.ships || bring.ships->choose.at(level) == 0 ? ShipPass::absent
-                   : ship.design.hull > bring.ships->max_hull         ? ShipPass::size
+        auto why = ship.kind < 0                                        ? ShipPass::unsupported  // lost, wherever it is
+                   : !bring.ships || bring.ships->choose.at(level) == 0 ? ShipPass::absent
+                   : ship.design.hull > bring.ships->max_hull           ? ShipPass::size
                                                               : sim::ship_pass(game, rules, mission.human, ship);
         if (why == ShipPass::ready && room == 0) {
             why = ShipPass::space;
@@ -518,7 +519,8 @@ void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& 
     }
 }
 
-Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire, bool ships, bool designs) {
+Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire, bool ships, bool designs,
+              const sim::DesignRules* rules) {
     Bag out = bag;
     if (empire < 0 || empire >= game.num_players) {
         return out;
@@ -572,7 +574,7 @@ Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int 
         }
     }
     std::ranges::sort(out.leaders, {}, &BagLeader::number);
-    pack_fleet(out, along, game, empire, ships, designs);
+    pack_fleet(out, along, game, empire, ships, designs, rules);
     OPENMOO2_LOG_INFO("campaign", "in the bag are now {} BC, {} technologies, {} leaders", out.money,
                       out.technologies.size(), out.leaders.size());
     return out;

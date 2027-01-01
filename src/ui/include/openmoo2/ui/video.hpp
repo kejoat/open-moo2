@@ -172,6 +172,8 @@ public:
         return PressUse::own;
     }
     Transition tick() override;
+    // In the story of a campaign: the second click of a double click on the box before does not skip the film.
+    void rest_clicks(std::int32_t ticks) noexcept { rest_ = ticks; }
     [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
     [[nodiscard]] bool black_surround() const noexcept override { return true; }
     void draw(Surface& surface) override;
@@ -205,6 +207,7 @@ private:
     std::vector<VideoStep> steps_;
     VideoLoader loader_;
     VideoFit fit_;
+    std::int32_t rest_ = 0;  // ticks in which no click counts
     std::size_t next_ = 0;
     std::size_t finished_ = 0;
     std::unique_ptr<VideoPlayer> player_;

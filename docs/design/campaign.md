@@ -1002,13 +1002,14 @@ An empty ship object admits every size and number. The two counts may vary by di
 
 - Only the mission's human empire supplies and receives the fleet, regardless of whose turn or seat is current. Campaigns have one human. Ordinary hot-seat games never use the bag.
 - Ships in orbit, travelling, ordered to move or being refitted arrive repaired at the new home star with their existing design, name, crew level and experience. Movement, damage, unfinished work and old destinations stay behind. Colony ships, outpost ships and troop transports travel as ships too. A hull still on the production list, a scrapped ship or a loss is no survivor.
-- The game rebuilds each record from checked parts. A working ship can use unknown equipment without teaching the empire how to make it. A ship that flies on one map flies on the next: a mix of parts that BUILD would not offer comes along, because an author, a computer empire or the guarded system made it so (`ship_pass()`). A locked part keeps the ship waiting. Of a record whose numbers no program understands only the name is left: the report of the next map says that the ship is lost, and its officer goes free. A name, a crew level or an experience that does not fit is corrected and costs no ship. The five player design slots travel separately when `designs` is true. The oldest buildable plan for each slot replaces the corresponding starting design. BUILD fits the new empire's drive, armour and fuel. Other plans wait. The scratch slot never travels.
+- The game rebuilds each record from checked parts. A working ship can use unknown equipment without teaching the empire how to make it. A ship that flies on one map flies on the next: a mix of parts that BUILD would not offer comes along, because an author, a computer empire or the guarded system made it so (`ship_pass()`). A locked part keeps the ship waiting. Of a record whose numbers no program understands only the name is left: the report of the next map says that the ship is lost, and its officer goes free. A name, a crew level or an experience that does not fit is corrected and costs no ship. The five player design slots travel separately when `designs` is true. The newest buildable plan for each slot replaces the corresponding starting design: the player's last wish counts. What the game itself has designed for a map is no wish and stands behind all of them (`made_by_game()`). BUILD fits the new empire's drive, armour and fuel. Other plans wait. The scratch slot never travels.
 - A serving officer and ship travel together or wait together. Both limits apply. Without permission to take leaders, or with a reservation or no officer place, the ship waits. A leader without a ship follows the usual rule. With no ship transfer on the campaign route the old leader rules remain unchanged.
 - One page lets the player mark ships and leaders when places are contested. Marked at the start are the most experienced leaders, and of the ships without an officer the warships, the larger hulls and the better crews first (`plan_for()`), so whoever only presses Enter gets a good fleet. A ship with an officer uses both places. The bag keeps each unmarked ship, even an identical sister ship. A retry uses the original bag. After play only survivors of the current fleet join those still waiting.
 - Free fleet slots are a hard limit. Excess ships wait. Command points are a soft limit. The report before the briefing lists arrivals, reserves, waiting ships and their reasons, missing reserves and the actual excess command cost per turn. The cost includes starting orders. A first-turn load uses the saved report and never creates ships again.
 
 What does not come waits only when a map behind this one can take it (`taken_behind()`); else the page of the choice
-and the report say that it stays behind (#2863).
+and the report say that it stays behind (#2863). Where the
+report does not list them, on a map that takes nothing at all or whose limits are 0, one sentence says so.
 
 The report counts ships and designs by outcome, including each reason for waiting. **D** or a right click opens
 the list with individual names, numbers, experience, officers and reasons. **Escape** goes straight to the briefing
@@ -1025,10 +1026,11 @@ On a tactical map, `knows` and `lacks` take effect before plans are checked and 
 The first 99 bytes are the design. A ship in refit uses the copy made when the order was given. Its crew and officer
 come from the live record. The three support kinds use the game's own design for their kind with the saved name,
 drive and armour. The Guardian's prize and captured Antaran ships are known by their picture (`fixed_design()`), not
-by their parts: each turn end gives ships at home the empire's best drive, a battle without tactics renews every part,
-and a refit changes more (#2860). Each part is checked for itself; only these ships may have a weapon that fires to all
+by their parts: each turn end gives ships at home the empire's best drive, and a battle without tactics renews every
+part (#2860). Nobody can refit them. 0.167 and 0.168 know them only with the parts of their first day, so a run file
+with one has the minor version 3, and a save has the critical part `PRIZ`: those programs say that a newer one wrote it. Each part is checked for itself; only these ships may have a weapon that fires to all
 four sides by its own arc number. A plan is checked as BUILD does it, but without the shots that a starting design has
-for weapons other than missiles (#2861): they mean nothing in a battle.
+for weapons other than missiles (#2861): they give no shots in a battle.
 
 | Bytes | Field | On arrival and why |
 |---|---|---|

@@ -179,6 +179,18 @@ TEST_CASE("remake save: a game of a campaign is kept", "[save][campaign]") {
     REQUIRE(both_read.has_value());
     CHECK(both_read->campaign_run == packed.campaign_run);
     CHECK(serialize_remake_save(*both_read, "c.omsave").value() == *both);
+    // So does the count of ships that nobody builds (#2860), before the other two.
+    RemakeSave rare = packed;
+    rare.campaign_run.insert(rare.campaign_run.end() - 2, "prizes 2");
+    const auto three = serialize_remake_save(rare, "c.omsave");
+    REQUIRE(three.has_value());
+    CHECK_FALSE(has_tag(*both, "PRIZ"));
+    CHECK(has_tag(*three, "PRIZ"));
+    CHECK_FALSE(has_tag(*three, "station first 2\nprizes"));
+    const auto three_read = parse_remake_save(*three, "c.omsave");
+    REQUIRE(three_read.has_value());
+    CHECK(three_read->campaign_run == rare.campaign_run);
+    CHECK(serialize_remake_save(*three_read, "c.omsave").value() == *three);
     // A strange run of this line alone is still a file that can be read.
     again.campaign_run = {"again 3"};
     const auto alone = serialize_remake_save(again, "c.omsave");
