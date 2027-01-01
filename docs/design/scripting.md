@@ -448,7 +448,7 @@ The functions of piece 1 (from the program, `functions_markdown(Owner::mod)`; a 
 It is the author's duty: the page for authors says so in plain words, and the sample tells each person only of his own empire (#2805).
 
 **The player's yes** comes when a mod with a script is switched on, in the words of the campaigns' question with the title of the mod. It counts for exactly this text and stands in the same list. A new version of a
-mod does not count until it is switched on again (as today), and asks then only if its text is another one. A game that was begun elsewhere asks when it is loaded; after a no **this game goes on without the script**,
+mod does not count until it is switched on again (as today), and asks then only if its text is another one. A game that was begun elsewhere asks when it is loaded, and no turn ends before the answer, whatever way it was loaded; after a no **this game goes on without the script**,
 because nothing in an ordinary game hangs on it. `--mod` on the command line counts as a yes, as `--campaign` does.
 
 **The first fault** ends this one script for this game; what the event had ordered is dropped. The others run on. The player reads: "The script of the mod X was stopped at the end of turn 12: there is a mistake in it.
