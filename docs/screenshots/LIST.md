@@ -36,4 +36,3 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
-| decisions/q165-1.webp | The signs over a ship in battle: Before, now at 100 percent, now at 50 percent, for question Q165 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-31 |
