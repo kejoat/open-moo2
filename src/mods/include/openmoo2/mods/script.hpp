@@ -28,6 +28,9 @@ inline constexpr int kScriptRules = 1;
 inline constexpr std::size_t kMostScripts = 8;  // in a game; more do not count, and the player is told
 // Messages to one person at the end of a turn, of all scripts together: each is a box to click away.
 inline constexpr std::ptrdiff_t kMostMessages = 8;
+// Lines in the journal of the game at the end of a turn, of all scripts together: it holds the player's own orders, and
+// has an end (save/remake_save.hpp). An order that changes nothing gets none.
+inline constexpr std::size_t kMostJournalLines = 32;
 // The files of all scripts in a save: each with the names and heads of its small archive.
 inline constexpr std::size_t kMostScriptFiles = kMostScripts * (kMostCarried + (std::size_t{64} << 10));
 
@@ -50,7 +53,8 @@ struct GameScript {
 };
 using GameScripts = std::vector<GameScript>;
 
-// SHA-256 of the text, for what the player has allowed; empty without a script.
+// SHA-256 of all that a save carries of the mod: mod.json with the start values, the words and the script. That is what
+// the player allows, for each of them decides what the script does or says. Empty without a script.
 [[nodiscard]] std::string script_mark(const Mod& mod);
 // The scripts a new game begins with: of the mods in their order, those without one passed over, at most kMostScripts.
 [[nodiscard]] GameScripts scripts_of(std::span<const std::shared_ptr<const Mod>> mods);
@@ -81,7 +85,7 @@ struct ScriptNews {
 };
 struct ScriptsStep {
     std::vector<ScriptNews> news{};
-    std::vector<std::string> journal{};  // the orders that changed the game
+    std::vector<std::string> journal{};  // the orders that changed the game, the first kMostJournalLines of them
     bool game_changed = false;
     // Why this PC could not run a script (no memory left, another C library): the turn must not count. Empty = it
     // could.

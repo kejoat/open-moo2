@@ -39,7 +39,7 @@ std::vector<std::int64_t> first_values(const Mod& mod) {
 }  // namespace
 
 std::string script_mark(const Mod& mod) {
-    return mod.script.empty() ? std::string{} : sha256_hex(mod.script);
+    return mod.script.empty() ? std::string{} : sha256_hex(std::span<const std::uint8_t>{mod.carried});
 }
 
 GameScripts scripts_of(std::span<const std::shared_ptr<const Mod>> mods) {
@@ -86,6 +86,18 @@ std::shared_ptr<const Mod> carried_mod(std::vector<std::uint8_t> bytes, const Ru
                           log::untrusted(archive.error().sentence(Language::english), kLongestReason));
         return nullptr;
     }
+    // Nothing else is in the file this program writes (Mod::carried), and no more of it: asked before anything is read,
+    // for a save is loaded before the player is asked about its scripts.
+    std::uint64_t bytes_in = 0;
+    for (const package::PackedFile& f : (*archive)->files()) {
+        bytes_in += f.size;
+        const bool own = f.name == mod_format().main_file || f.name == kScriptFile || f.name.starts_with("text/");
+        if (!own || bytes_in > kMostCarried) {
+            OPENMOO2_LOG_WARN("mods", "a script of the save cannot be read: {} does not belong there, or is too large",
+                              log::untrusted(f.name));
+            return nullptr;
+        }
+    }
     ReadMod read = read_mod(**archive, base, limits);
     if (read.mod && !read.mod->script.empty()) {
         return read.mod;
@@ -111,7 +123,7 @@ std::vector<std::shared_ptr<const Mod>> carried_mods(std::span<const std::uint8_
     }
     for (const formats::ZipEntry& entry : zip->entries()) {
         out.emplace_back();
-        if (entry.method != 0 || entry.size > files.size()) {
+        if (entry.method != 0 || entry.size > kMostScriptFiles / kMostScripts) {
             continue;  // this program writes them unpacked, always
         }
         if (auto bytes = zip->read(entry)) {
@@ -347,12 +359,20 @@ public:
             return why;  // an order before it has changed what this one hangs on
         }
         owners_.clear();
+        // What these orders change stands in the records of the empires.
+        const auto now = game_.players.bytes();
+        const std::vector<std::uint8_t> before(now.begin(), now.end());
         sim::MissionStep step;
         std::string why = sim::carry_out_order(game_, map_, state_, *order_of(words(), command), step, &rules_);
         for (sim::MissionNews& news : step.news) {
             step_.news.push_back({.script = place_, .empire = news.who, .text = std::move(news.text)});
         }
-        std::ranges::move(step.journal, std::back_inserter(step_.journal));
+        const bool changed = !std::ranges::equal(before, game_.players.bytes());
+        for (std::string& line : step.journal) {
+            if (changed && step_.journal.size() < kMostJournalLines) {
+                step_.journal.push_back(std::move(line));
+            }
+        }
         step_.game_changed = step_.game_changed || step.game_changed;
         return why;
     }

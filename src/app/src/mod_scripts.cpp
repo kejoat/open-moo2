@@ -31,9 +31,7 @@ constexpr std::array<Language, 2> kLanguages{Language::english, Language::german
 
 // The title of a mod as one line, in quotation marks.
 std::string title_of(const mods::Mod& mod, Language language, std::size_t longest = kLongestName) {
-    std::string title = mod.title(language == Language::german ? "de" : "en");
-    std::ranges::replace(title, '\n', ' ');
-    return std::format("\"{}\"", shortened(title, longest));
+    return quoted_title(mod.title(language == Language::german ? "de" : "en"), longest);
 }
 
 // "\"A\", \"B\" and more: 2".
@@ -104,13 +102,13 @@ void add(BothTexts& texts, const BothTexts& more) {
 std::string mod_script_question(const Session& session, const std::string& title) {
     return session.language == Language::german
                ? std::format(
-                     "Der Mod \"{}\" hat ein Skript, ein kleines Programm seines Autors. Es kann dein Spiel ändern "
+                     "Der Mod {} hat ein Skript, ein kleines Programm seines Autors. Es kann dein Spiel ändern "
                      "und sonst nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Einschalten?",
-                     shortened(title, kLongestName))
+                     quoted_title(title, kLongestName))
                : std::format(
-                     "The mod \"{}\" has a script, a small program by its author. It can change your game and "
+                     "The mod {} has a script, a small program by its author. It can change your game and "
                      "nothing else: no files, no network, no other program. Switch it on?",
-                     shortened(title, kLongestName));
+                     quoted_title(title, kLongestName));
 }
 
 std::string mod_load_question(const Session& session, const mods::GameScripts& scripts) {
@@ -119,13 +117,13 @@ std::string mod_load_question(const Session& session, const mods::GameScripts& s
         1);  // the box with YES and NO has little room
     return session.language == Language::german
                ? std::format(
-                     "Dieses Spiel hat Skripte von Mods, die hier neu sind: {}. Ein Skript kann dieses Spiel "
-                     "ändern und sonst nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Mit ihnen "
-                     "spielen? Bei Nein geht es ohne sie weiter.",
+                     "Dieses Spiel hat Skripte von Mods, die hier neu sind: {}. Sie können ein Spiel ändern und "
+                     "sonst nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Von jetzt an erlauben? "
+                     "Bei Nein geht dieses Spiel ohne sie weiter.",
                      titles)
                : std::format(
-                     "This game has scripts of mods that are new here: {}. A script can change this game and "
-                     "nothing else: no files, no network, no other program. Play with them? With No the game "
+                     "This game has scripts of mods that are new here: {}. They can change a game and nothing "
+                     "else: no files, no network, no other program. Allow them from now on? With No this game "
                      "goes on without them.",
                      titles);
 }
@@ -135,7 +133,9 @@ std::string mod_script_report(const mods::GameScripts& scripts, const mods::Scri
     const bool de = language == Language::german;
     const std::string title = title_of(*script.mod, language);
     if (!news.stopped) {
-        const std::string text = script.mod->words.find(news.text, de ? "de" : "en", script.mod->head.default_language);
+        // One line: the box stays low, and who speaks stands at its top whatever the text is.
+        std::string text = script.mod->words.find(news.text, de ? "de" : "en", script.mod->head.default_language);
+        std::ranges::replace(text, '\n', ' ');
         return std::format("Mod {}: {}", title, shortened(text, kLongestText));
     }
     const StopWords stop = stop_words_of(script.state.stop.value_or(scripting::ScriptStop{}), language);

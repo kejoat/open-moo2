@@ -813,7 +813,7 @@ std::string take_mods(const Options& options, Session& session) {
         if (shelf.fixed) {
             allow_script_mark(session, mods::script_mark(*mod), false);
         } else if (!script_mark_allowed(session, mods::script_mark(*mod))) {  // an author's folder has a new text
-            const std::string title = mod->title(language);
+            const std::string title = quoted_title(mod->title(language), kLongestNote);
             say(german
                     ? std::format("Das Skript des Mods {} hast du noch nicht erlaubt: Schalte den Mod im Fenster Mods "
                                   "aus und wieder ein.",
@@ -826,7 +826,7 @@ std::string take_mods(const Options& options, Session& session) {
     std::erase_if(scripted,
                   [&session](const auto& mod) { return !script_mark_allowed(session, mods::script_mark(*mod)); });
     for (; scripted.size() > mods::kMostScripts; scripted.pop_back()) {
-        const std::string title = scripted.back()->title(language);
+        const std::string title = quoted_title(scripted.back()->title(language), kLongestNote);
         say(german
                 ? std::format("Höchstens {} Mods mit einem Skript gelten in einem Spiel: Das Skript von {} bleibt weg.",
                               mods::kMostScripts, title)
