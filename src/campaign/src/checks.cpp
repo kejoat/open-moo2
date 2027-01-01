@@ -1399,6 +1399,47 @@ std::int64_t first_turn(const Campaign& c, const Condition& when, std::size_t le
     }
 }
 
+// The turn end at which the condition is true at the latest, whatever happens; kNever when nobody can say.
+std::int64_t sure_turn(const Condition& when, std::size_t level) {
+    if (when.asks != Asks::game) {
+        return kNever;
+    }
+    if (when.kind == ConditionKind::turn_reached) {
+        return std::max<std::int64_t>(when.amount.values[level], 1);
+    }
+    const bool all = when.kind == ConditionKind::all;
+    if ((!all && when.kind != ConditionKind::any) || when.parts.empty()) {
+        return kNever;
+    }
+    std::int64_t out = all ? 1 : kNever;
+    for (const Condition& part : when.parts) {
+        const std::int64_t turn = sure_turn(part, level);
+        out = all ? std::max(out, turn) : std::min(out, turn);
+    }
+    return out;
+}
+
+// The last turn at whose end the map can still be won: behind it a defeat that waits for nothing but its turn has
+// ended it. An event counts before the goals of its turn, an entry of "failures" behind them (evaluate_mission).
+std::int64_t last_chance(const Map& m, std::size_t level) {
+    std::int64_t out = kNever;
+    const auto defeat = [&](const auto& part, std::int64_t more) {
+        const std::int64_t turn = part.only_if.empty() ? sure_turn(part.when, level) : kNever;
+        out = std::min(out, turn == kNever ? kNever : turn + more);
+    };
+    for (const Failure& f : m.failures) {
+        defeat(f, std::max<std::int64_t>(f.hold_turns.values[level], 1) - 1);
+    }
+    for (const Trigger& t : m.triggers) {
+        if (std::ranges::any_of(t.then, [](const Effect& e) {
+                return e.kind == CampaignOrderKind::end_map && e.text == sim::kMissionLost;
+            })) {
+            defeat(t, -1);
+        }
+    }
+    return out;
+}
+
 // Every list of effects of a map.
 template <class F>
 void each_effects(const Map& m, F&& use) {
@@ -1453,7 +1494,7 @@ void check_ends(const Campaign& campaign, const std::string* script, std::string
                     de += (de.empty() ? "" : ", ") + std::string{kGerman[level]};
                 }
             };
-            Levels late, high;
+            Levels late, high, lost;
             for (std::size_t i = 0; i < kLevels; ++i) {
                 if (!campaign.open.levels[i]) {
                     continue;
@@ -1465,10 +1506,14 @@ void check_ends(const Campaign& campaign, const std::string* script, std::string
                     high.add(i);
                 } else if (until > 0 && first + hold - 1 > until) {
                     late.add(i);
+                } else if (script == nullptr && g.required && g.only_if.empty() && !ends_well &&
+                           !m.usual_victory_wins && first + hold - 1 > last_chance(m, i)) {
+                    lost.add(i);
                 }
             }
             for (const auto& [fault, levels] :
-                 {std::pair{Fault::goal_too_high, &high}, std::pair{Fault::goal_too_late, &late}}) {
+                 {std::pair{Fault::goal_too_high, &high}, std::pair{Fault::goal_too_late, &late},
+                  std::pair{Fault::goal_lost_before, &lost}}) {
                 if (!levels->en.empty()) {
                     warn(numbered(fault, {g.id, levels->en, levels->de}, std::string{file}, g.line, s.id, true));
                 }

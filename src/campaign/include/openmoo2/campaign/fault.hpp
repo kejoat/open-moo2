@@ -42,6 +42,7 @@ enum class Fault : std::uint8_t {
     start_is_enough,       // goal or failure; it asks for no more than there was at the start
     goal_too_late,         // goal, levels, levels in German; it takes longer than until its last turn
     goal_too_high,         // goal, levels, levels in German; more than the "max" of what is counted
+    goal_lost_before,      // goal, levels, levels in German; a defeat that waits for nothing but a turn comes first
     never_again,           // goal; required, and after the first loss nothing ends the map
     nothing_to_bring,      // -; "bring" of a map that no other one comes before
     leader_earlier,        // leader, earlier map
