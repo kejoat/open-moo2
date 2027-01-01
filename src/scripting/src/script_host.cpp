@@ -18,6 +18,13 @@ namespace openmoo2::scripting {
 namespace {
 
 constexpr std::uint32_t kAllEvents = (1U << kEventCount) - 1U;
+constexpr std::uint32_t kAllHappenings = [] {
+    std::uint32_t out = 0;
+    for (std::size_t i = 0; i < kEventCount; ++i) {
+        out |= is_happening(static_cast<Event>(i)) ? 1U << i : 0U;
+    }
+    return out;
+}();
 constexpr std::size_t kMaxDetailBytes = 500;
 constexpr std::size_t kMaxTracebackBytes = 2000;
 constexpr std::array<std::string_view, 5> kFaultNames{"none", "error", "instructions", "memory", "machine"};
@@ -146,6 +153,7 @@ std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& eng
     detail_.clear();
     start_fault_ = Fault::none;
     printed_ = 0;
+    happenings_ = {};
     if (mode == GameMode::classic) {
         return "Classic runs no scripts";
     }
@@ -172,6 +180,11 @@ std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& eng
     limits_ = limits;
     own_events_ = result.events & kAllEvents;
     events_ = own_events_;
+    // Always and not only in a busy turn, so that its author meets the limit.
+    if ((own_events_ & kAllHappenings) != 0) {
+        limits_.instructions_per_turn -= std::min(limits_.instructions_per_turn, kHappeningsInstructions);
+        limits_.commands_per_turn -= std::min(limits_.commands_per_turn, kHappeningsCommands);
+    }
     OPENMOO2_LOG_INFO("scripting", "script started: {} bytes, events {:#x}, {} instructions", text_.size(), events_,
                       result.instructions);
     return {};
@@ -198,26 +211,39 @@ void ScriptHost::restore(ScriptState state) {
     }
 }
 
-void ScriptHost::dispatch(const EventInfo& event, GameAccess& game) {
+bool ScriptHost::dispatch(const EventInfo& event, GameAccess& game) {
     if (gone_ != nullptr) {
         // A command of the script caused this moment. Answering it here could go round in circles for ever.
         OPENMOO2_LOG_WARN("scripting", "event {} in turn {} dropped: the script is still busy", to_string(event.event),
                           event.turn);
-        return;
+        return true;
     }
     if (event.turn != state_.turn) {
         state_ = {.turn = event.turn};  // a new turn: all counts from 0 (a stopped script never comes here)
         printed_ = 0;
+        happenings_ = {};
     }
-    const std::uint64_t used = std::min(state_.instructions + kEventCost, limits_.instructions_per_turn);
+    const bool happening = is_happening(event.event);
+    std::uint64_t& spent = happening ? happenings_.instructions : state_.instructions;
+    std::uint32_t& commands = happening ? happenings_.commands : state_.commands;
+    const std::uint64_t per_turn = happening ? kHappeningsInstructions : limits_.instructions_per_turn;
+    const std::uint32_t commands_per_turn = happening ? kHappeningsCommands : limits_.commands_per_turn;
+    const std::uint64_t per_event = happening ? kHappeningInstructions : limits_.instructions;
+    const std::uint64_t used = std::min(spent + kEventCost, per_turn);
     Limits limits = limits_;
-    limits.instructions = std::min(limits.instructions, limits_.instructions_per_turn - used);
+    limits.instructions = std::min(per_event, per_turn - used);
     limits.print_lines = std::min(limits.print_lines, limits_.print_lines_per_turn - printed_);
-    if (limits_.instructions_per_turn - used < kLeastInstructions) {
+    if (happening && (happenings_.told >= kMostHappenings || per_turn - used < kLeastInstructions)) {
+        OPENMOO2_LOG_INFO("scripting", "event {} in turn {} left out: {} are told, {} instructions used",
+                          to_string(event.event), event.turn, happenings_.told, spent);
+        return false;
+    }
+    if (per_turn - used < kLeastInstructions) {
         stop(Fault::instructions, event,
              std::format("more than {} instructions in one turn", limits_.instructions_per_turn), "");
-        return;
+        return true;
     }
+    happenings_.told += happening ? 1U : 0U;
 
     // Busy until this function is left, on every way out: a turn that the player drops while an order is carried out
     // leaves by an exception of the program's own, which is no std::exception and goes on from here. When the host
@@ -238,8 +264,8 @@ void ScriptHost::dispatch(const EventInfo& event, GameAccess& game) {
     };
     bool gone = false;
     const Busy busy(gone_, gone);
-    ApiSession session(game, limits_.messages_per_turn - state_.messages, limits_.commands_per_turn - state_.commands,
-                       limits_.owner, limits_.version);
+    ApiSession session(game, limits_.messages_per_turn - state_.messages, commands_per_turn - commands, limits_.owner,
+                       limits_.version);
     EngineResult result;
     try {
         result = engine_->run(text_, event, session, limits);
@@ -247,17 +273,24 @@ void ScriptHost::dispatch(const EventInfo& event, GameAccess& game) {
         result = of_exception();
     }
     if (gone) {
-        return;
+        return true;
     }
     // At most the limit, although the last look at the count comes a little late: restore() must change nothing.
-    state_.instructions = used + std::min(result.instructions, limits_.instructions_per_turn - used);
+    spent = used + std::min(result.instructions, per_turn - used);
     printed_ += std::min(result.printed, limits.print_lines);
+    if (happening && result.fault == Fault::instructions && limits.instructions < per_event) {
+        // It had less than every other of its kind may have: the turn was too full, not the script at fault.
+        spent = per_turn;
+        OPENMOO2_LOG_INFO("scripting", "event {} in turn {} left out: no room for the whole of it",
+                          to_string(event.event), event.turn);
+        return false;
+    }
     if (result.fault != Fault::none) {
         stop(result.fault, event, result.message, result.traceback);
-        return;
+        return true;
     }
     state_.messages += static_cast<std::uint32_t>(session.messages());
-    state_.commands += static_cast<std::uint32_t>(session.commands().size());
+    commands += static_cast<std::uint32_t>(session.commands().size());
 
     // Only now, after the script has ended well, its commands reach the game, in their order.
     OPENMOO2_LOG_DEBUG("scripting", "event {} in turn {}: {} commands, {} instructions", to_string(event.event),
@@ -269,7 +302,7 @@ void ScriptHost::dispatch(const EventInfo& event, GameAccess& game) {
                 OPENMOO2_LOG_INFO("scripting",
                                   "the script went away with its order {}; what it ordered after it is dropped",
                                   info(command.function).name);
-                return;
+                return true;
             }
             if (!why.empty()) {
                 OPENMOO2_LOG_WARN("scripting", "command {} in turn {} refused: {}", info(command.function).name,
@@ -281,12 +314,12 @@ void ScriptHost::dispatch(const EventInfo& event, GameAccess& game) {
         if (gone) {
             OPENMOO2_LOG_ERROR("scripting", "a command of a script that went away with it could not be carried out: {}",
                                log::untrusted(error.what(), kMaxDetailBytes));
-            return;
+            return true;
         }
         stop(no_memory ? Fault::machine : Fault::error, event,
              std::format("a command could not be carried out: {}", error.what()), "");
-        return;
     }
+    return true;
 }
 
 void ScriptHost::stop(Fault fault, const EventInfo& event, std::string_view message, std::string_view traceback) {

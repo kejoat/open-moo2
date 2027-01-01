@@ -33,13 +33,19 @@ constexpr std::uint64_t kPartCost = 40;   // a part only keeps a value, and a ta
 constexpr int kMaxArguments = 8;
 constexpr std::size_t kMaxArgumentBytes = 256;  // longer texts are refused before they are copied
 
+constexpr std::array<int, kEventCount> no_handlers() {
+    std::array<int, kEventCount> out{};
+    out.fill(LUA_NOREF);
+    return out;
+}
+
 // What the functions of one room share. It outlives the room.
 struct Script {
     ApiSession* session = nullptr;  // only while an event runs
     bool loading = true;            // the text itself runs; only then on() is allowed
     Owner owner = Owner::campaign;
     int version = 1;  // of the list of functions
-    std::array<int, kEventCount> handlers{LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF};
+    std::array<int, kEventCount> handlers = no_handlers();
 };
 
 Script& script_of(lua_State* lua) {
@@ -138,7 +144,8 @@ int call_on(lua_State* lua) {
         return luaL_error(lua, "on() cannot be used while an event runs");
     }
     for (std::size_t i = 0; i < kEventCount; ++i) {
-        if (name == to_string(static_cast<Event>(i)) && has_event(script.owner, static_cast<Event>(i))) {
+        const auto event = static_cast<Event>(i);
+        if (name == to_string(event) && has_event(script.owner, event, script.version)) {
             if (script.handlers.at(i) != LUA_NOREF) {
                 return luaL_error(lua, "on(): '%s' has a function already", lua_tostring(lua, 1));
             }
@@ -214,6 +221,30 @@ void push_event(lua_State* lua, const EventInfo& event) {
     }
     if (event.event == Event::goal_reached) {
         text("goal", event.goal);
+    }
+    const auto number = [lua](const char* name, std::int64_t value) {
+        lua_pushinteger(lua, value);
+        lua_setfield(lua, -2, name);
+    };
+    if (event.event == Event::turn_end && event.left_out >= 0) {
+        number("left_out", event.left_out);
+    }
+    if (event.event == Event::colony_founded || event.event == Event::colony_lost) {
+        number("who", event.who);
+        number("star", event.star);
+        number("planet", event.planet);
+        lua_pushboolean(lua, event.outpost ? 1 : 0);
+        lua_setfield(lua, -2, "outpost");
+    }
+    if (event.event == Event::technology_known) {
+        number("who", event.who);
+        number("technology", event.technology);
+    }
+    if (event.event == Event::battle_fought) {
+        number("star", event.star);
+        number("attacker", event.attacks);
+        number("defender", event.defends);
+        number("winner", event.winner);
     }
 }
 

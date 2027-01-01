@@ -19,6 +19,7 @@
 #include "openmoo2/package/archive.hpp"
 #include "openmoo2/scripting/lua_engine.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "script_moments.hpp"
 #include "script_names.hpp"
 
 namespace openmoo2::mods {
@@ -26,6 +27,7 @@ namespace {
 
 using scripting::Command;
 using scripting::Event;
+using scripting::EventInfo;
 using scripting::Function;
 using scripting::Value;
 
@@ -43,14 +45,36 @@ std::string script_mark(const Mod& mod) {
     return mod.mark;
 }
 
-GameScripts scripts_of(std::span<const std::shared_ptr<const Mod>> mods) {
+GameScripts scripts_of(std::span<const std::shared_ptr<const Mod>> mods, std::uint32_t galaxy_seed) {
     GameScripts out;
     for (const std::shared_ptr<const Mod>& mod : mods) {
         if (!mod->script.empty() && out.size() < kMostScripts) {
-            out.push_back({.mod = mod, .values = first_values(*mod)});
+            out.push_back(
+                {.mod = mod, .values = first_values(*mod), .dice = first_dice(script_mark(*mod), galaxy_seed)});
         }
     }
     return out;
+}
+
+// SplitMix64: each step adds a fixed odd number, so the row begins again only after 2^64 steps. The few numbers that
+// would make the lowest throws a little likelier are passed over. Less than one in 2^32 is such a number, so a handful
+// of tries always does.
+std::int64_t throw_dice(std::uint64_t& dice, std::int64_t from, std::int64_t to) noexcept {
+    const auto next = [&dice] {
+        dice += 0x9E37'79B9'7F4A'7C15U;
+        std::uint64_t z = dice;
+        z = (z ^ (z >> 30U)) * 0xBF58'476D'1CE4'E5B9U;
+        z = (z ^ (z >> 27U)) * 0x94D0'49BB'1331'11EBU;
+        return z ^ (z >> 31U);
+    };
+    constexpr int kMostTries = 8;
+    const std::uint64_t sides = static_cast<std::uint64_t>(to - from) + 1;  // both are at most a thousand million
+    const std::uint64_t uneven = (std::uint64_t{0} - sides) % sides;  // what is left of 2^64 when it is shared out
+    std::uint64_t thrown = next();
+    for (int n = 1; thrown < uneven && n < kMostTries; ++n) {
+        thrown = next();
+    }
+    return from + static_cast<std::int64_t>(thrown % sides);
 }
 
 // ---- in a save ----
@@ -163,9 +187,21 @@ std::optional<ShownNumber> read_shown(const Mod& mod, std::span<const std::strin
                        .number = *number};
 }
 
+// "dice <16 digits>": from the third version of the rules on, and then always.
+constexpr int kDiceSince = 3;
+
+std::optional<std::uint64_t> read_dice(std::string_view word) {
+    constexpr std::size_t kDigits = 16;
+    constexpr int kHex = 16;
+    std::uint64_t out = 0;
+    const auto [end, error] = std::from_chars(word.data(), word.data() + word.size(), out, kHex);
+    return word.size() == kDigits && error == std::errc{} && end == word.data() + word.size() ? std::optional{out}
+                                                                                              : std::nullopt;
+}
+
 // The lines of one script, from "script" on. False = they are not those of this script, or not of this program.
 bool read_lines(GameScript& script, std::span<const std::string> lines) {
-    constexpr std::size_t kWords = 8, kState = 4, kStop = 4, kValue = 3;
+    constexpr std::size_t kWords = 8, kState = 4, kStop = 4, kValue = 3, kDice = 2;
     const std::vector<std::string_view> first = words_of(lines.front());
     if (first.size() != kWords || first[1] != script_mark(*script.mod)) {
         return false;
@@ -184,6 +220,7 @@ bool read_lines(GameScript& script, std::span<const std::string> lines) {
     script.state = *state;
     const std::vector<ScriptVariable>& known = script.mod->variables;
     std::vector<bool> seen(known.size(), false);
+    std::optional<std::uint64_t> dice;
     for (const std::string& line : lines.subspan(1)) {
         const std::vector<std::string_view> w = words_of(line);
         if (w.size() == kStop && w[0] == "stop" && !script.state.stop) {
@@ -202,6 +239,14 @@ bool read_lines(GameScript& script, std::span<const std::string> lines) {
             note_shown(script.shown, *one);
             continue;
         }
+        if (w.size() == kDice && w[0] == "dice" && !dice && script.rules >= kDiceSince) {
+            dice = read_dice(w[1]);
+            if (!dice) {
+                return false;
+            }
+            script.dice = *dice;
+            continue;
+        }
         const auto value = w.size() == kValue && w[0] == "value" ? number_in(w[2]) : std::nullopt;
         const auto at = value ? std::ranges::find(known, w[1], &ScriptVariable::id) : known.end();
         if (at == known.end() || *value < at->limits.min || *value > at->limits.max) {
@@ -214,7 +259,8 @@ bool read_lines(GameScript& script, std::span<const std::string> lines) {
         seen[place] = true;
         script.values[place] = *value;
     }
-    return script.state.stop.has_value() == (script.end == ScriptEnd::fault);
+    return script.state.stop.has_value() == (script.end == ScriptEnd::fault) &&
+           dice.has_value() == (script.rules >= kDiceSince);
 }
 
 }  // namespace
@@ -232,11 +278,18 @@ std::vector<std::uint8_t> script_files(const GameScripts& scripts) {
 
 std::vector<std::string> script_lines(const GameScripts& scripts) {
     std::vector<std::string> out;
+    if (const auto looks = std::ranges::find_if(scripts, [](const GameScript& s) { return s.runs() && s.seen; });
+        looks != scripts.end()) {
+        out = seen_lines(*looks->seen);  // once, before the first script: it is that of all
+    }
     for (const GameScript& s : scripts) {
         out.push_back(std::format("{}{} {} {} {}", kFirstWord, script_mark(*s.mod), s.rules,
                                   kEnds.at(static_cast<std::size_t>(s.end)), scripting::state_words(s.state)));
         if (s.end == ScriptEnd::fault && s.state.stop) {
             out.push_back("stop " + scripting::stop_words(*s.state.stop));
+        }
+        if (s.rules >= kDiceSince) {
+            out.push_back(std::format("dice {:016x}", s.dice));
         }
         for (std::size_t i = 0; i < s.values.size() && i < s.mod->variables.size(); ++i) {
             if (s.values[i] != s.mod->variables[i].start) {
@@ -271,6 +324,8 @@ ReadScripts read_scripts(std::span<const std::uint8_t> files, std::span<const st
         out.lost = std::clamp<std::size_t>(groups.size(), 1, kMostScripts);
         return out;
     }
+    const auto first = std::ranges::find_if(lines, [](const std::string& l) { return l.starts_with(kFirstWord); });
+    const auto seen = read_seen(lines.first(static_cast<std::size_t>(first - lines.begin())));
     // Lines and files that do not belong together: nobody knows whose they are.
     const bool fit = groups.size() == mods.size();
     for (std::size_t i = 0; i < mods.size(); ++i) {
@@ -288,6 +343,7 @@ ReadScripts read_scripts(std::span<const std::uint8_t> files, std::span<const st
             script = {
                 .mod = mods[i], .end = ScriptEnd::other_program, .values = first_values(*mods[i]), .ended_now = true};
         }
+        script.seen = script.runs() && script.rules >= kDiceSince ? seen : nullptr;
         out.scripts.push_back(std::move(script));
     }
     return out;
@@ -313,6 +369,7 @@ public:
             map_.variables.push_back(v.limits);
         }
         state_.variables = script.values;
+        dice_ = script.dice;
         scripting::Limits limits = scripting::kModLimits;
         limits.version = script.rules;
         const std::string why = host_.start(mode, script.mod->script, engine, limits);
@@ -329,20 +386,38 @@ public:
         }
     }
 
+    // Whether it listens to something that is found by comparing with what was seen last.
+    [[nodiscard]] bool compares() const {
+        return script_.runs() && (host_.wants(Event::colony_founded) || host_.wants(Event::colony_lost) ||
+                                  host_.wants(Event::technology_known));
+    }
+    void saw(std::shared_ptr<const SeenGame> seen) { script_.seen = std::move(seen); }
+
     // Tells the script about a moment and takes over what it leaves.
-    void tell(Event event, std::int64_t turn) {
-        if (!step_.machine_fault.empty() || !script_.runs() || !host_.wants(event)) {
+    void tell(EventInfo event) {
+        if (!step_.machine_fault.empty() || !script_.runs() || !host_.wants(event.event)) {
             return;
         }
-        turn_ = turn;
+        turn_ = event.turn;
         owners_.clear();
-        host_.notify({.event = event, .turn = turn}, *this);
+        room_.clear();
+        if (event.event == Event::turn_end && script_.rules >= kDiceSince) {
+            event.left_out = left_out_;
+        }
+        const std::uint64_t dice = dice_;
+        if (!scripting::is_happening(event.event)) {
+            host_.notify(event, *this);
+        } else if (!host_.tell_happening(event, *this)) {
+            ++left_out_;
+            dice_ = dice;  // as if it had not begun
+        }
         if (host_.state().stop && host_.state().stop->fault == scripting::Fault::machine) {
             step_.machine_fault = host_.detail().empty() ? "this PC cannot run it" : host_.detail();
             return;
         }
         script_.state = host_.state();
         script_.values = state_.variables;
+        script_.dice = dice_;
         if (script_.state.stop) {
             ended();
         }
@@ -361,6 +436,13 @@ public:
                 return Unexpected{empire.error()};
             }
             return Value{person(*empire)};
+        }
+        if (question == Function::random) {
+            const std::int64_t from = std::get<std::int64_t>(args[0]), to = std::get<std::int64_t>(args[1]);
+            if (from > to) {
+                return Unexpected{std::format("there is no number from {} to {}", from, to)};
+            }
+            return Value{throw_dice(dice_, from, to)};
         }
         const auto c = condition_of(words(), question, args);
         if (!c) {
@@ -388,6 +470,49 @@ public:
     }
 
     std::string refusal(const Command& command) const override {
+        std::string why = fault_of(command);
+        if (!why.empty() || command.function != Function::add_people || std::get<std::int64_t>(command.args[3]) < 0) {
+            return why;
+        }
+        return full(*order_of(words(), command)) ? "the colony is full" : "";  // the order itself looks again
+    }
+
+    std::string apply(const Command& command) override {
+        if (std::string why = fault_of(command); !why.empty()) {
+            return why;  // an order before it has changed what this one hangs on
+        }
+        if (command.function == Function::show) {  // no change of the game: no line in its journal
+            note_shown(script_.shown, {.empire = static_cast<std::uint8_t>(*empire_of(words(), command.args[0])),
+                                       .name = static_cast<std::uint8_t>(*shown_name(*script_.mod, command.args[1])),
+                                       .number = std::get<std::int64_t>(command.args[2])});
+            return {};
+        }
+        owners_.clear();
+        room_.clear();
+        // What these orders change stands in these tables.
+        const std::array<sim::RecordTable, 4> before{game_.players, game_.colonies, game_.planets, game_.stars};
+        sim::MissionStep step;
+        std::string why = sim::carry_out_order(game_, map_, state_, *order_of(words(), command), step, &rules_);
+        for (sim::MissionNews& news : step.news) {
+            step_.news.push_back({.script = place_, .empire = news.who, .text = std::move(news.text)});
+        }
+        const auto same = [](const sim::RecordTable& a, const sim::RecordTable& b) {
+            return std::ranges::equal(a.bytes(), b.bytes());
+        };
+        const bool changed = !same(before[0], game_.players) || !same(before[1], game_.colonies) ||
+                             !same(before[2], game_.planets) || !same(before[3], game_.stars);
+        for (std::string& line : step.journal) {
+            if (changed && step_.journal.size() < kMostJournalLines) {
+                step_.journal.push_back(std::move(line));
+            }
+        }
+        step_.game_changed = step_.game_changed || step.game_changed;
+        return why;
+    }
+
+private:
+    // Why the order cannot be given, as far as a look at the tables tells.
+    [[nodiscard]] std::string fault_of(const Command& command) const {
         if (command.function == Function::show) {
             const auto empire = empire_of(words(), command.args[0]);
             const auto name = shown_name(*script_.mod, command.args[1]);
@@ -410,40 +535,17 @@ public:
         }
         return sim::campaign_order_fault(game_, map_, state_, *order);
     }
-
-    std::string apply(const Command& command) override {
-        if (std::string why = refusal(command); !why.empty()) {
-            return why;  // an order before it has changed what this one hangs on
-        }
-        if (command.function == Function::show) {  // no change of the game: no line in its journal
-            note_shown(script_.shown, {.empire = static_cast<std::uint8_t>(*empire_of(words(), command.args[0])),
-                                       .name = static_cast<std::uint8_t>(*shown_name(*script_.mod, command.args[1])),
-                                       .number = std::get<std::int64_t>(command.args[2])});
-            return {};
-        }
-        owners_.clear();
-        // What these orders change stands in the records of the empires.
-        const auto now = game_.players.bytes();
-        const std::vector<std::uint8_t> before(now.begin(), now.end());
-        sim::MissionStep step;
-        std::string why = sim::carry_out_order(game_, map_, state_, *order_of(words(), command), step, &rules_);
-        for (sim::MissionNews& news : step.news) {
-            step_.news.push_back({.script = place_, .empire = news.who, .text = std::move(news.text)});
-        }
-        const bool changed = !std::ranges::equal(before, game_.players.bytes());
-        for (std::string& line : step.journal) {
-            if (changed && step_.journal.size() < kMostJournalLines) {
-                step_.journal.push_back(std::move(line));
-            }
-        }
-        step_.game_changed = step_.game_changed || step.game_changed;
-        return why;
-    }
-
-private:
     [[nodiscard]] ScriptWords words() const { return {.mod = *script_.mod, .empires = game_.num_players}; }
     [[nodiscard]] bool person(int empire) const {
         return empire >= 0 && empire < game_.num_players && game_.players.u8(empire, kControl) == kPerson;
+    }
+    // Whether nobody more finds room in the colony of the order, which the game has. Looked up once for a moment.
+    [[nodiscard]] bool full(const sim::CampaignOrder& o) const {
+        if (room_.empty()) {
+            room_ = sim::room_for_people(game_, rules_);
+        }
+        const int planet = planet_at(game_, o.star, o.orbit);
+        return planet < 0 || room_.at(static_cast<std::size_t>(planet)) == 0;
     }
     void ended() {
         script_.end = ScriptEnd::fault;
@@ -472,6 +574,9 @@ private:
     sim::MissionState state_{};
     std::int64_t turn_ = 0;
     mutable std::vector<int> owners_{};  // of this moment: a script may ask a thousand times
+    mutable std::vector<int> room_{};    // the same: for how many people there is room, by planet
+    mutable std::uint64_t dice_ = 0;     // a question throws them
+    std::int64_t left_out_ = 0;          // what happened in this turn without being told
     scripting::ScriptHost host_{};
 };
 
@@ -490,12 +595,27 @@ ScriptsStep run_scripts(GameScripts& scripts, sim::TurnState& game, const sim::T
     }
     const std::int64_t turn = std::max<std::int64_t>(sim::mission_turn(game), 0);
     if (!begins) {
+        // Found before the first script runs: what one of them does adds nothing to it and takes nothing away.
+        const auto looks = std::ranges::find_if(scripts, [](const GameScript& s) { return s.runs() && s.seen; });
+        const std::shared_ptr<const SeenGame> seen = looks == scripts.end() ? nullptr : looks->seen;
+        for (const EventInfo& moment : happenings(game, seen.get(), turn)) {
+            for (const auto& one : all) {
+                one->tell(moment);
+            }
+        }
         for (const auto& one : all) {
-            one->tell(Event::turn_end, turn);
+            one->tell({.event = Event::turn_end, .turn = turn});
         }
     }
     for (const auto& one : all) {
-        one->tell(Event::turn_start, turn + 1);
+        one->tell({.event = Event::turn_start, .turn = turn + 1});
+    }
+    if (step.machine_fault.empty()) {
+        const bool needed = std::ranges::any_of(all, [](const auto& one) { return one->compares(); });
+        const auto now = needed ? std::make_shared<const SeenGame>(see(game)) : nullptr;
+        for (const auto& one : all) {
+            one->saw(one->compares() ? now : nullptr);
+        }
     }
     return step;
 }

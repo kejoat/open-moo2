@@ -45,12 +45,25 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 `script/main.lua` is a text in the language [Lua](https://www.lua.org/manual/5.5/). It acts between two turns: presents, small events, messages. Everything about the language, the limits of the text and "nothing is remembered" is as with campaigns:
 [`scripts.md`](scripts.md) "How it works". What is different:
 
-- **Moments:** `turn_end` and then `turn_start`, for turn 1 only `turn_start`. Battles and goals are not told.
+- **Moments:** what has happened (next point), then `turn_end`, then `turn_start`; for turn 1 only `turn_start`. Goals are not told.
+- **What happens** in the turn or by an order before it. `who`, `star`, `attacker` and the others are numbers from 1; `planet` is the place at the star, 1 to 5 from the inside.
+
+  | Name | Fields besides `turn` |
+  |---|---|
+  | `colony_founded`, `colony_lost` | `who`, `star`, `planet`, `outpost` (`true` for an outpost). A planet that changes hands is both |
+  | `technology_known` | `who`, `technology` |
+  | `battle_fought` | `star`, `attacker`, `defender`, `winner`. 0 is no empire (monsters, the invaders), and nobody for the winner: ask `if event.winner > 0` before you use it as `who` |
+
+  They come in this order. What a script does itself is not told, neither to it nor to another mod. At most 16 of them come to your script in one turn; `event.left_out` in `turn_end` says how many did not.
+- **Dice:** `game.random(1, 6)` is a whole number from 1 to 6. They are the dice of your mod alone. Who loads the game and ends the turn again gets the same throw.
 - **Empires are numbers,** from 1 to `game.empires()`. `game.person(who)` says whether a person plays it.
-- **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12. `API_VERSION` is 2 since `act.show`. A game goes on with the version it was begun with; your script is in its save, so there it finds what it was written for.
+- **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12. `API_VERSION` is 3 since `game.random` and what happens in a turn. A game goes on with the version it was begun with; your script is in its save, so there it finds what it was written for.
 - **What has to last** stands in `variables` of `mod.json`: `{ "id": "debt", "type": "counter", "min": 0, "max": 50, "start": 0 }` or `{ "id": "seen", "type": "flag" }`. With `"each_empire": true` there is one for each empire: `"debt_" .. who`.
 - **Limits:** 500,000 instructions for one moment, 1,250,000 for a turn; 64 orders at one moment, 128 in a turn; one message to a person at one moment, two in a turn. `mod.json`, the texts and the script together at most 512 KiB, because every save holds them.
 - **A message is one line** of at most 600 letters, behind the title of your mod; line breaks become blanks. Write `{money}` and `{research}` for the units: the game puts in what the player's data call them (BC and RP, in the German data MC and FP).
+- **A script that listens to what happens** has 750,000 instructions and 64 orders a turn for `turn_start` and `turn_end`, and 500,000 and 64 for all that happens, 400,000 at most for one of them. So a turn full of battles takes nothing from the end of the turn. What finds no room is left out; that is no mistake.
+- **Research, people, planets:** `act.give_research` needs a field the empire works on. `act.add_people` lets as many settle as find room, a number below 0 takes people, but never the last one; an outpost has none. `act.set_special` knows `"none"`, `"gold"`, `"gems"` and
+  `"artifacts"`, and the game refuses it where natives, a find or a monster are. All of them say `false` when nothing can happen.
 - **Technologies:** not 0 and not the four that change the government; such an order says `false`.
 - **`act.tell(who, text)` shows a text of `text/` to the person who plays the empire.** Your script sees the whole game, that person does not. Do not tell anybody what he cannot know, for example where a strange fleet stands or how much another empire owns. No check can
   find that for you. Tell each person only of his own empire.
@@ -69,6 +82,15 @@ on("turn_end", function(event)
         act.tell(who, "loan")           -- to a computer empire it says no, and nothing happens
       end
     end
+  end
+end)
+```
+
+```lua
+on("colony_founded", function(event)
+  if not event.outpost and game.person(event.who) then
+    act.give_money(event.who, 10 * game.random(3, 8))
+    act.tell(event.who, "settlers")       -- "The guild of the settlers sends a present."
   end
 end)
 ```

@@ -45,6 +45,12 @@ Expected<int, std::string> number_of(Function function, const Value& arg) {
     return static_cast<int>(number);
 }
 
+// The place of a planet, which scripts count from 1. Whether the game has it is the rules' answer.
+void planet_of(sim::CampaignOrder& o, const Value& star, const Value& planet) {
+    o.star = static_cast<int>(std::get<std::int64_t>(star)) - 1;
+    o.orbit = static_cast<int>(std::get<std::int64_t>(planet)) - 1;
+}
+
 // Takes what was found, or keeps the first reason why not.
 struct Taking {
     std::string fault{};
@@ -190,6 +196,24 @@ Expected<sim::CampaignOrder, std::string> order_of(const ScriptWords& words, con
             o.kind = CampaignOrderKind::change_relation;
             take.two(o.who, o.whom, words, args);
             o.amount = std::get<std::int64_t>(args[2]);
+            break;
+        case Function::give_research:
+            o.kind = CampaignOrderKind::give_research;
+            take(o.who, empire_of(words, args[0]));
+            o.amount = std::get<std::int64_t>(args[1]);
+            break;
+        case Function::add_people:
+            o.kind = CampaignOrderKind::add_people;
+            take(o.who, empire_of(words, args[0]));
+            planet_of(o, args[1], args[2]);
+            o.amount = std::get<std::int64_t>(args[3]);
+            break;
+        case Function::set_special:
+            static_assert(scripting::kPlanetSpecials.size() == sim::kPlanetSpecialCount);
+            o.kind = CampaignOrderKind::set_special;
+            planet_of(o, args[0], args[1]);
+            o.number = static_cast<int>(std::ranges::find(scripting::kPlanetSpecials, std::get<std::string>(args[2])) -
+                                        scripting::kPlanetSpecials.begin());
             break;
         default:
             take.fault = "this is no order for a mod";

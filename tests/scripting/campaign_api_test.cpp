@@ -175,7 +175,7 @@ TEST_CASE("script functions: campaigns and mods have each their own", "[scriptin
         }
     }
     CHECK(campaigns == 37);  // what a campaign's script has does not change by what mods get
-    CHECK(mods == 24);
+    CHECK(mods == 28);
 }
 
 // #2804: everything each kind of script can call and listen to, by name. A kind that is not named for a function does
@@ -193,7 +193,8 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
                                "act.show_goal",     "act.end_goal",    "act.end_map",     "act.give_leader",
                                "act.give_building", "act.reveal_star", "act.set_treaty",  "act.lock_treaty",
                                "act.declare_war"};
-    const Names only_mods{"game.empires", "game.person", "act.tell", "act.show"};
+    const Names only_mods{"game.empires", "game.person",       "act.tell",       "act.show",
+                          "game.random",  "act.give_research", "act.add_people", "act.set_special"};
     const Names only_windows{"game.shown",       "game.own",        "game.own_at",  "game.colony", "game.met_empires",
                              "game.relation",    "game.dealings",   "page.heading", "page.text",   "page.table",
                              "page.column",      "page.row",        "page.bar",     "page.number", "page.word",
@@ -205,7 +206,8 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
     };
     const std::vector<std::pair<Names, Names>> expected{
         {sorted(both, only_campaigns), {"turn_start", "turn_end", "battle_start", "battle_round", "goal_reached"}},
-        {sorted(both, only_mods), {"turn_start", "turn_end"}},
+        {sorted(both, only_mods),
+         {"turn_start", "turn_end", "colony_founded", "colony_lost", "technology_known", "battle_fought"}},
         {sorted(all, only_windows), {"page"}}};
     REQUIRE(expected.size() == kOwnerCount);
     FakeCampaign game;
@@ -253,17 +255,33 @@ TEST_CASE("script functions: an older version of the list is the list of then", 
             continue;
         }
         later.push_back(called(row));
-        ApiSession old(game, kMaxMessages, kMaxCommands, Owner::mod, 1);
-        const auto answer = old.call(row.function, valid_args(row, Owner::mod));
-        REQUIRE_FALSE(answer);
-        CHECK_THAT(answer.error(), ContainsSubstring("not for such a script"));
         const auto engine = make_lua_engine();
-        const Limits first{.owner = Owner::mod, .version = 1};
-        CHECK(engine->load("assert(" + called(row) + " == nil and API_VERSION == 1)", first).fault == Fault::none);
-        CHECK(engine->load("assert(" + called(row) + " ~= nil and API_VERSION == 2)", {.owner = Owner::mod}).fault ==
+        for (int version = 1; version < row.since; ++version) {
+            ApiSession old(game, kMaxMessages, kMaxCommands, Owner::mod, version);
+            const auto answer = old.call(row.function, valid_args(row, Owner::mod));
+            REQUIRE_FALSE(answer);
+            CHECK_THAT(answer.error(), ContainsSubstring("not for such a script"));
+            const std::string text = "assert(" + called(row) + " == nil and API_VERSION == " + std::to_string(version);
+            CHECK(engine->load(text + ")", {.owner = Owner::mod, .version = version}).fault == Fault::none);
+        }
+        CHECK(engine->load("assert(" + called(row) + " ~= nil and API_VERSION == 3)", {.owner = Owner::mod}).fault ==
               Fault::none);
     }
-    CHECK(later == std::vector<std::string>{"act.show"});
+    CHECK(later == std::vector<std::string>{"game.random", "act.show", "act.give_research", "act.add_people",
+                                            "act.set_special"});
+    // The moments, too: on() says the same to an older script as it always did.
+    for (std::size_t e = 0; e < kEventCount; ++e) {
+        const auto event = static_cast<Event>(e);
+        const bool first = event == Event::turn_start || event == Event::turn_end;
+        const std::string text = "on('" + std::string(to_string(event)) + "', function() end)";
+        for (const int version : {1, 2}) {
+            CHECK(has_event(Owner::mod, event, version) == first);
+            const EngineResult result = make_lua_engine()->load(text, {.owner = Owner::mod, .version = version});
+            CHECK((result.fault == Fault::none) == first);
+            CHECK((first || result.message.find("there is no event with this name") != std::string::npos));
+        }
+        CHECK(has_event(Owner::mod, event, 3) == (first || is_happening(event)));
+    }
 }
 
 // The room itself: what a script sees in `game`, `act` and `page`, and what on() takes.

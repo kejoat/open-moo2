@@ -37,6 +37,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/map_counts.hpp"
 
 namespace {
 
@@ -120,8 +121,22 @@ struct Played {
     std::vector<mods::ScriptNews> news{};
 };
 
+// What a turn does that scripts are told of: a battle, a technology, and a colony that changes hands.
+void happen(sim::TurnState& game) {
+    const int n = static_cast<int>(game.stardate % 200);
+    game.effects.clear();
+    game.effects.push_back({25, "battles", {1, n % 3, (n + 1) % 3, n % 20, -1, 1}});
+    game.effects.push_back({25, sim::kMapCountEffect, {0, n % 3, (n + 1) % 3, n % 20, -1, 1}});
+    constexpr int kTechnology = 0x117, kKnown = 3;
+    game.players.w8(n % 3, kTechnology + 1 + n, kKnown);
+    game.colonies.w8(n % 3, 0, (n + 1) % 3);
+}
+
 void turn(Played& p, bool begins) {
     p.game.stardate += begins ? 0 : 1;
+    if (!begins) {
+        happen(p.game);
+    }
     const mods::ScriptsStep step = mods::run_scripts(p.scripts, p.game, world().rules, GameMode::remake, begins);
     if (!step.machine_fault.empty()) {
         wrong();
@@ -158,8 +173,8 @@ void play_script(std::string_view text) {
     const mods::GameScripts scripts = mods::scripts_of(std::vector{mod, other});
     const Played whole = play(scripts, false);
     const Played pieces = play(scripts, true);
-    if (!same_game(whole.game, pieces.game) || whole.news != pieces.news ||
-        mods::script_lines(whole.scripts) != mods::script_lines(pieces.scripts)) {
+    if (whole.scripts[0].dice != pieces.scripts[0].dice || !same_game(whole.game, pieces.game) ||
+        whole.news != pieces.news || mods::script_lines(whole.scripts) != mods::script_lines(pieces.scripts)) {
         wrong();
     }
     if (whole.game.rng.seed() != world().game.rng.seed()) {
