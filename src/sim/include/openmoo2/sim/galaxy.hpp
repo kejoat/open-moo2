@@ -112,6 +112,7 @@ struct Ship {
     std::uint8_t kind = 0;     // ship +0x11: 0 ordinary, 1 colony ship, 2 transport, 4 outpost
     std::string name{};        // ship name (monster fleets are labelled with it)
     std::uint8_t parsecs = 0;  // a turn, of the design: 0 = it stands still (decides how monsters are seen)
+    bool raids = false;        // of a raid of a campaign (#2928): seen by whoever has explored its star, too
     std::array<std::uint8_t, kSpecialBytes> specials{};  // installed (ship +0x17)
     std::array<std::uint8_t, kSpecialBytes> damaged{};   // damaged (ship +0x76)
     std::uint16_t slot = 0xFFFF;                         // its place in the ship table of the game

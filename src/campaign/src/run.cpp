@@ -495,6 +495,9 @@ std::vector<std::string> mark_lines(const MapMarks& marks) {
             out.push_back(std::format("ship {} {} {}", slot, (mark & ~sim::kShipBits) - 1,
                                       (mark & sim::kShipHeldBit) != 0 ? "held" : "free"));
         }
+        if ((marks.ships[slot] & sim::kShipRaidBit) != 0) {
+            out.push_back(std::format("raid {}", slot));
+        }
     }
     for (int slot = 0; slot < sim::kMostShipSlots; ++slot) {
         const auto first = static_cast<std::size_t>(sim::refit_mark(slot));
@@ -514,6 +517,10 @@ std::vector<std::string> mark_lines(const MapMarks& marks) {
             constexpr std::size_t kReserved = sim::kReservedMarks;
             if (k == sim::kGuardianAlong && marks.players[k] == sim::kGuardianGift) {
                 out.push_back("guardian 2");
+                continue;
+            }
+            if (k == static_cast<std::size_t>(sim::kRoadTurns)) {
+                out.push_back(std::format("roads {}", marks.players[k]));
                 continue;
             }
             if (k >= kReserved && k < kReserved + sim::kLeaderWords) {
@@ -574,6 +581,22 @@ Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, 
             players.set_mark(sim::kGuardianAlong, sim::kGuardianGift);
             continue;
         }
+        if (key == "raid" || key == "roads") {  // a ship of a raid; so many turns the roads stay closed (#2928)
+            const auto w = words_of(line, 2);
+            std::int64_t n = 0;
+            const bool raid = key == "raid";
+            if (w.empty() || !to_number(w[1], n) || n < (raid ? 0 : 1) ||
+                n > (raid ? sim::kMostShipSlots - 1 : sim::kMissionClosedTurns)) {
+                return bad("map", i, line);
+            }
+            if (raid) {
+                const int slot = static_cast<int>(n);
+                ships.set_mark(slot, ships.mark(slot) | sim::kShipRaidBit);
+            } else {
+                players.set_mark(sim::kRoadTurns, static_cast<std::uint32_t>(n));
+            }
+            continue;
+        }
         if (key != "ship" && key != "treaty" && key != "research" && key != "service" && key != "reserved") {
             continue;
         }
@@ -583,7 +606,9 @@ Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, 
         const bool numbers = !w.empty() && to_number(w[1], a) && to_number(w[2], b);
         if (key == "ship" && numbers && a >= 0 && a < sim::kMostShipSlots && b >= 0 && b < groups &&
             (w[3] == "held" || w[3] == "free")) {
-            ships.set_mark(static_cast<int>(a), sim::ship_mark(static_cast<int>(b), w[3] == "held"));
+            const int slot = static_cast<int>(a);
+            ships.set_mark(
+                slot, sim::ship_mark(static_cast<int>(b), w[3] == "held") | (ships.mark(slot) & sim::kShipRaidBit));
         } else if (key == "treaty" && numbers && a >= 0 && a < sim::kLockRow && b >= 0 && b < sim::kLockRow &&
                    to_number(w[3], until) && until > 0 && until <= kLast) {
             players.set_mark(static_cast<int>(a) * sim::kLockRow + static_cast<int>(b),
@@ -880,8 +905,8 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
         } else if (key == "play_on") {
             ok = read_play_on(line, out);
         } else if (key == "refit" || key == "ship" || key == "treaty" || key == "research" || key == "service" ||
-                   key == "guide" || key == "reserved" || key == "guardian" || key == "date" || key == kAlongWord ||
-                   key.starts_with("script")) {
+                   key == "guide" || key == "reserved" || key == "guardian" || key == "date" || key == "raid" ||
+                   key == "roads" || key == kAlongWord || key.starts_with("script")) {
             ok = true;  // parse_marks, parse_guide_step, parse_date, parse_along and parse_script read them
         } else if (key == "event") {
             const auto w = words_of(line, 3);

@@ -113,7 +113,10 @@ enum class CampaignOrderKind : std::uint8_t {
     give_money,   // empire `who` gets `amount` BC, or loses them (never below 0)
     reveal_star,  // empire `who` has explored `star`
     // The orders below need the rules of the game (campaign_orders.cpp).
-    create_ships,     // `amount` ships of design `number` for `who` at `star`, in group `index` (-1 none), held or not
+    // `amount` ships of design `number` for `who` at `star`, in group `index` (-1 none), held or not. `who` is -1 for a
+    // design of a raid (#2928): those ships belong to the invaders or the monsters, and without `hold` they leave after
+    // the battles of the next turn.
+    create_ships,
     remove_group,     // the ships of group `index` leave the game
     hold_group,       // the ships of group `index` are held where they are (`hold`), or free again
     give_technology,  // `who` knows technology `number`
@@ -143,6 +146,8 @@ enum class CampaignOrderKind : std::uint8_t {
     // (#1809), and the size `index` (0..4, -1 = as it is). Only one without a colony or an outpost.
     change_planet,
     lock_leader,  // hold reserves the leader for the story, otherwise free him
+    // No ship leaves a star for another one for `amount` turns: the game's own event, with a fixed length (#2928).
+    close_roads,
 };
 
 struct CampaignOrder {
@@ -278,6 +283,7 @@ inline constexpr int kMissionLevels = 4;                   // conditions inside 
 inline constexpr std::size_t kMissionOrdersPerTurn = 256;  // what one evaluation carries out at most
 inline constexpr std::int64_t kMissionMoneyMax = 1'000'000'000;
 inline constexpr std::int64_t kMissionShipsPerOrder = 20;
+inline constexpr std::int64_t kMissionClosedTurns = 100;
 inline constexpr std::int64_t kMissionPeople = 42;  // of a new colony, at most
 
 // Something the player is told, in the order it happened.

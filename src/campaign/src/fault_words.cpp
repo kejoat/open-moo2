@@ -112,6 +112,17 @@ constexpr std::array kWords{
           "\"at_start\" beendet sie; ein Ereignis kann das nach einem Spielzug"},
     Words{Fault::hold_of_human, "Only the ships of a computer player can be told to stay.",
           "Nur den Schiffen eines Computergegners kann man befehlen zu bleiben.", "\"hold\": true", "\"hold\": true"},
+    Words{Fault::raid_side, "The ships \"%1\" do not belong to those who get them here.",
+          "Die Schiffe \"%1\" gehören nicht zu denen, die sie hier bekommen.",
+          "\"kind\": \"invader\" goes with \"who\": \"invaders\", \"monster\" with \"monsters\", every other ship with "
+          "an empire",
+          "\"kind\": \"invader\" passt zu \"who\": \"invaders\", \"monster\" zu \"monsters\", jedes andere Schiff zu "
+          "einem "
+          "Reich"},
+    Words{Fault::empire_word, "An empire cannot be called \"%1\". Give it another name.",
+          "Ein Reich kann nicht \"%1\" heißen. Gib ihm einen anderen Namen.",
+          "\"invaders\" and \"monsters\" are those who send a raid",
+          "\"invaders\" und \"monsters\" sind die, von denen ein Überfall kommt"},
     Words{Fault::true_at_once, "\"%1\" comes true after the first turn already: nothing has been counted by then.",
           "\"%1\" ist schon nach dem ersten Spielzug erfüllt: Bis dahin ist noch nichts gezählt.",
           "with \"hold_turns\": 40 it must stay so for 40 turns",

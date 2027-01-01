@@ -332,7 +332,7 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
         colony_count_add(row, defender, -1);
     } else if (lay.special(attacker)) {
         // monster sides and side 8 bomb
-        if (lay.monster(attacker)) {
+        if (lay.monster(attacker) && some_not_raiding(s_.ships, fleet)) {
             env_.monster_update(attacker, col_planet(colony), -1);
         }
         rec_[0] = static_cast<std::uint8_t>(attacker);
@@ -380,8 +380,15 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
     }
     if (lay.is(SpecialOwner::invaders, attacker)) {  // the Antaran raiders leave
         for (int k = n - 1; k >= 0; --k) {
-            env_.antaran_restock(s_.ships.u8(fleet.at(static_cast<std::size_t>(k)), kShHull));
-            env_.remove_ship(fleet.at(static_cast<std::size_t>(k)));
+            const int ship = fleet.at(static_cast<std::size_t>(k));
+            if (ship_raids(s_.ships, ship)) {  // a raid of the story is counted nowhere, and a held one stays
+                if (!ship_held(s_.ships, ship)) {
+                    env_.remove_ship(ship);
+                }
+                continue;
+            }
+            env_.antaran_restock(s_.ships.u8(ship, kShHull));
+            env_.remove_ship(ship);
         }
         auto& np = presence.nonplayer.at(static_cast<std::size_t>(colony_star));
         np = static_cast<std::uint8_t>(np & 0xFE);

@@ -163,6 +163,30 @@ TEST_CASE("campaign run: the lines of a save give the same run and map back", "[
     CHECK(*parse_mission(full) == state);
     REQUIRE(parse_marks(full, 2));
     CHECK(parse_marks(full, 2)->ships == all.ships);
+    // The ships of raids, with and without a group, and the roads the story has closed (#2928).
+    MapMarks raids;
+    raids.ships = {sim::kShipRaidBit, 0, sim::ship_mark(1, true) | sim::kShipRaidBit, sim::ship_mark(0, false)};
+    raids.players.resize(static_cast<std::size_t>(sim::kRoadTurns) + 1);
+    raids.players.back() = 7;
+    const std::vector<std::string> raid_lines = mark_lines(raids);
+    CHECK(raid_lines == std::vector<std::string>{"raid 0", "ship 2 1 held", "raid 2", "ship 3 0 free", "roads 7"});
+    REQUIRE(parse_mission(raid_lines));
+    REQUIRE(parse_marks(raid_lines, 2));
+    CHECK(*parse_marks(raid_lines, 2) == raids);
+    CHECK(*parse_marks(std::vector<std::string>{"raid 2", "roads 7", "raid 0", "ship 3 0 free", "ship 2 1 held"}, 2) ==
+          raids);  // in any order
+    for (std::uint32_t& mark : all.ships) {
+        mark |= sim::kShipRaidBit;
+    }
+    std::vector<std::string> both = mission_lines(state);
+    const std::vector<std::string> doubled = mark_lines(all);
+    both.insert(both.end(), doubled.begin(), doubled.end());
+    REQUIRE(parse_mission(both));
+    CHECK(parse_marks(both, 2)->ships == all.ships);
+    for (const std::string line :
+         {"raid", "raid -1", "raid 2000", "raid x", "raid 1 2", "roads", "roads 0", "roads 101", "roads 5 5"}) {
+        CHECK_FALSE(parse_marks(std::vector<std::string>{line}, 2));
+    }
     for (const std::string line : {"ship 2000 0 held", "ship -1 0 held", "ship 2 0 loose", "ship 2 0", "treaty 0 16 5",
                                    "treaty 0 1 0", "treaty 0 1 99999999999"}) {
         CHECK_FALSE(parse_marks(std::vector<std::string>{line}, 2));

@@ -167,10 +167,22 @@ private:
             problem(line, Fault::no_such_group, {id});
         }
     }
-    // Ships for an empire: the design, and who may be held.
+    // Who sends a raid instead of an empire (#2928). An empire of an older campaign may have the word as its id.
+    static bool raiders(const Map& m, std::string_view who) {
+        return (who == kInvaders || who == kMonsters) && index_of(m.empires, who) < 0;
+    }
+    // Ships for an empire or of a raid: the design, and who may be held.
     void ships(const Map& m, const Effect& e) {
-        if (index_of(m.designs, e.design) < 0) {
+        if (const int design = index_of(m.designs, e.design); design < 0) {
             problem(e.line, Fault::no_such_design, {e.design});
+        } else {
+            using Kind = sim::CampaignDesign::Kind;
+            const Kind kind = m.designs[static_cast<std::size_t>(design)].parts.kind;
+            const bool raid = raiders(m, e.who);
+            if (raid ? kind != (e.who == kInvaders ? Kind::invader : Kind::beast)
+                     : kind == Kind::invader || kind == Kind::beast) {
+                problem(e.line, Fault::raid_side, {e.design});
+            }
         }
         if (e.hold && e.ref.empty()) {
             both(e.line, "\"hold\" needs a \"group\": the order \"free\" names it",
@@ -191,6 +203,9 @@ private:
             banners.insert(c_.banner);
         }
         for (const Empire& e : m.empires) {
+            if (e.id == kInvaders || e.id == kMonsters) {
+                problem(e.line, Fault::empire_word, {e.id}, saved_);  // there it stays an empire
+            }
             if (e.race >= 0 && !races.insert(e.race).second) {
                 problem(e.line, Fault::race_taken, {std::to_string(e.race), e.id});
             }
@@ -300,7 +315,7 @@ private:
 
     void effects(const Map& m, const std::vector<Effect>& list) {
         for (const Effect& e : list) {
-            if (!e.who.empty()) {
+            if (!e.who.empty() && !(e.kind == CampaignOrderKind::create_ships && raiders(m, e.who))) {
                 empire(m, e.who, e.line);
             }
             if (!e.whom.empty()) {
@@ -688,6 +703,8 @@ private:
             const int d = index_of(m.designs, ships->reserve);
             if (d < 0) {
                 problem(ships->reserve_line, Fault::no_such_design, {ships->reserve});
+            } else if (m.designs[static_cast<std::size_t>(d)].parts.raids()) {
+                problem(ships->reserve_line, Fault::raid_side, {ships->reserve});
             } else if (m.designs[static_cast<std::size_t>(d)].parts.hull > ships->max_hull) {
                 both(ships->reserve_line, "the reserve design exceeds max_hull",
                      "Der Reserveentwurf überschreitet max_hull");

@@ -1187,8 +1187,8 @@ void AiFleets::monster_moves() {
     int breeders = -1;
     // Stars that monsters are already flying to are left out.
     for (int i = s.num_ships - 1; i >= 0; --i) {
-        if (!layout_of(s.players).special(sh.i8(i, kShOwner)) || sh.u8(i, kShRoam) == 0) {
-            continue;
+        if (!layout_of(s.players).special(sh.i8(i, kShOwner)) || sh.u8(i, kShRoam) == 0 || ship_raids(sh, i)) {
+            continue;  // a raid of the story goes nowhere by itself
         }
         const int mode = sh.u8(i, kShMode);
         if (mode == 1) {
@@ -1219,7 +1219,8 @@ void AiFleets::monster_moves() {
                 if (dest != -1 && breeders == -1) {
                     breeders = 0;
                     for (int j = s.num_ships - 1; j >= 0; --j) {
-                        if (sh.i8(j, kShOwner) == breeder && sh.u8(j, kShRoam) != 0 && s8(sh.u8(j, kShMode)) < 5) {
+                        if (sh.i8(j, kShOwner) == breeder && sh.u8(j, kShRoam) != 0 && s8(sh.u8(j, kShMode)) < 5 &&
+                            !ship_raids(sh, j)) {
                             ++breeders;
                         }
                     }

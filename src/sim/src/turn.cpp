@@ -3506,6 +3506,24 @@ std::string run_ai_routine(TurnState& ts, const TurnRules& rules, const std::fun
     return run_quietly(ts, rules, [&fn](Ctx& c) { with_ai(c, fn); });
 }
 
+std::array<std::uint8_t, 0x63> raid_design(TurnState& ts, const TurnRules& rules, bool invaders, int which,
+                                           std::array<int, 2>& crew) {
+    std::array<std::uint8_t, 0x63> out{};
+    crew = {};
+    (void)run_quietly(ts, rules, [&](Ctx& c) {
+        if (invaders) {
+            const int level = rules.small.invaders.crew_level;
+            crew = {level, rules.small.crew_level_start[static_cast<std::size_t>(level)] + 1};
+            out = invader_design(layout_of(ts.players), which, ts.difficulty,
+                                 ts.invader_names.at(static_cast<std::size_t>(which)), &rules.design,
+                                 rules.small.fix_invader_bomb_arc);
+            return;
+        }
+        with_fleets(c, [&](AiFleets& fleets, ColonyLoss&) { out = fleets.monster_design(which); });
+    });
+    return out;
+}
+
 std::string run_movement_routine(TurnState& ts, const TurnRules& rules, const std::function<void(Movement&)>& fn) {
     return run_quietly(ts, rules, [&fn](Ctx& c) {
         with_movement(c, [&fn](Movement& m) {
