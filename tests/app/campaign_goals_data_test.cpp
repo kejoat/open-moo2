@@ -30,6 +30,7 @@
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/mod_page_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/titled_box.hpp"
@@ -114,6 +115,7 @@ struct Program {
         session.rules = std::make_shared<content::GameRules>(std::move(*rules));
         session.language = language;
         session.language_chosen = true;
+        ui::set_access_language(language);
         session.comforts = ComfortFeatures{};  // as in the program: the setting is on at first
         session.save_dir = saves;
         app::install_campaigns(options, session);
@@ -355,7 +357,15 @@ TEST_CASE("campaign goals: the key O and the button open the same window (needs 
             }
         }
         p.size = {1280, 540};
+        // Another language, chosen over the open window (F10): its words follow.
+        p.session.language = german ? Language::english : Language::german;
+        ui::set_access_language(p.session.language);
         (void)p.frame();
+        CHECK(words_of(p.goals()->page().parts).find(german ? "To win:" : "Für den Sieg:") != std::string::npos);
+        p.session.language = language;
+        ui::set_access_language(language);
+        (void)p.frame();
+        CHECK(words_of(p.goals()->page().parts) == by_key);
         p.press(ui::Key::character, 'o');  // and closes it
         REQUIRE(p.stack.top()->name() == "galaxy-map");
         (void)p.frame();

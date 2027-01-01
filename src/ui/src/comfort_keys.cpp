@@ -57,7 +57,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 63> kHelp{{
+constexpr std::array<KeyHelp, 64> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
@@ -97,6 +97,8 @@ constexpr std::array<KeyHelp, 63> kHelp{{
     {"Shift + D", "Umschalt + D", "Build screen: fill free designs", "Bauliste: freie Entwürfe füllen",
      &ComfortFeatures::design_fill, "fill_designs"},
     {"O", "O", "Campaign: the goals again", "Kampagne: die Ziele noch einmal", nullptr, kCampaignKeyLine},
+    {"Shift + X", "Umschalt + X", "Campaign, wide: goals beside the map", "Kampagne, breit: Ziele neben der Karte",
+     &ComfortFeatures::campaign_goals, kModPanelsKeyLine},  // the key of the panels, which a campaign has not
     {"M G D V", "M G D V", "List: morale, growth, distance, race", "Liste: Moral, Wachstum, Entfernung, Volk",
      &ComfortFeatures::screen_keys},
     {"N / K", "N / K", "Leaders, wide: names / card", "Anführer, breit: Namen / Steckbrief",

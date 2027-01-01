@@ -16,8 +16,10 @@ namespace openmoo2::ui {
 std::vector<KeyHelp> active_key_help(const ComfortFeatures& on, bool campaign, bool mod_pages) {
     std::vector<KeyHelp> out;
     for (const KeyHelp& line : key_help()) {
-        if ((line.on == nullptr || on.*(line.on)) && (campaign || line.action != kCampaignKeyLine) &&
-            (mod_pages || (line.action != kModPagesKeyLine && line.action != kModPanelsKeyLine))) {
+        const bool strip = line.on == &ComfortFeatures::campaign_goals;  // works with the keys for the screens only
+        const bool of_mods = !strip && (line.action == kModPagesKeyLine || line.action == kModPanelsKeyLine);
+        if ((line.on == nullptr || on.*(line.on)) && (campaign || (line.action != kCampaignKeyLine && !strip)) &&
+            (mod_pages || !of_mods) && (on.screen_keys || !strip)) {
             out.push_back(line);
         }
     }
