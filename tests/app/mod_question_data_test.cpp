@@ -20,6 +20,7 @@
 #include "../test_tmp.hpp"
 #include "new_game_walk.hpp"
 #include "openmoo2/app/mod_choice.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/choice_box.hpp"
@@ -239,6 +240,42 @@ TEST_CASE("question of a mod: asked behind the messages and answered in every wa
     on.turn();
     CHECK(on.count() == 111);
     CHECK(app::mod_asks(on.s));
+}
+
+// Saved while the question of the first turn is open and loaded on another PC: first the question about the script,
+// then that of the mod, then the name of the home star. It was forgotten behind a yes.
+TEST_CASE("question of a mod: saved in the first turn and loaded where its script is new (needs MOO2_LBX_DIR)",
+          "[app][mods][script][ask][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool allowed : {true, false}) {
+        INFO("he says " << (allowed ? "yes" : "no"));
+        OnMap on(dir);
+        on.s.save_dir = on.root / "saves";
+        (void)on.until_asked();
+        REQUIRE(app::save_to_slot(on.s, 3, "first").empty());
+        on.s.scripts_allowed.clear();
+        on.s.options.allowed_scripts.clear();
+        auto first = app::load_into_session(on.game.options, on.s, app::game_save_path(on.s, on.s.save_dir, "SAVE3"));
+        INFO((first ? std::string{} : first.error()));
+        REQUIRE(first.has_value());
+        ui::ScreenStack stack;
+        stack.push(std::move(*first));
+        settle(stack);
+        CHECK(app::mod_question_waits(on.s));
+        press(stack, ui::Key::character, allowed ? 'y' : 'n');
+        CHECK_FALSE(app::mod_question_waits(on.s));
+        const auto* box = dynamic_cast<const ui::ChoiceBoxScreen*>(stack.top());
+        CHECK((box != nullptr) == allowed);
+        CHECK(app::mod_asks(on.s) == allowed);
+        if (allowed) {
+            press(stack, ui::Key::character, '1');
+            CHECK_FALSE(app::mod_asks(on.s));
+        }
+        CHECK(stack.top()->name() == "home-star-prompt");  // its name is asked behind both
+    }
 }
 
 TEST_CASE("question of a mod: its box on every screen, in both languages (needs MOO2_LBX_DIR)",
