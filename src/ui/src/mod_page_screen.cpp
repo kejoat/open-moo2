@@ -306,7 +306,7 @@ void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int
             row.full = part > 0 ? std::max(row.full, std::min(1, room)) : 0;  // a little is not nothing
         } else {
             row.bar_width = 0;  // not known: an empty bar would say 0; or its number is enough
-            row.zero = 0;
+            row.zero = bar.plain ? 0 : row.zero;
         }
         out.push_back(std::move(row));
     }
