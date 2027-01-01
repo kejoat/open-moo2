@@ -1,35 +1,9 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
-		{
-			"id": "Q174",
-			"when": "later",
-			"issue": 2962,
-			"title": "Mods with scripts: may a mod change the rules for just one empire or colony while a game runs?",
-			"asked": "2027-01-01",
-			"about": "Today a mod can set numbers when you start a game. Should its script also be able to change them between turns? Imagine two neighbours, one at war, the other at peace. A mod wants people to grow 20 percent more slowly only where there is war. Your note was compared with our first draft and two other ways: its idea of values for one empire or colony is better than ours, which changed a number for the whole galaxy. With A or B the mod says beforehand what it may change, the game sets limits, and at most 64 changes count in a turn. The numbers are set before you give orders: if you make peace now, the penalty ends next turn. Forecasts and computer players use the same numbers. With all three no script of a mod runs while a turn or a battle is calculated, as you decided (S209).",
-			"options": [
-				{
-					"key": "A",
-					"name": "For single empires and colonies",
-					"means": "Only the empire at war grows more slowly; a colony can get a bonus of its own. Begins with ten things: morale, food, industry, research, pollution, upkeep, taxes, trade goods, housing and growth. You can point at the growth figure and read which mod changed it, by how much and why; the window Mods lists what applies this turn. Your save keeps the changes. More work: about ten pieces."
-				},
-				{
-					"key": "B",
-					"name": "Only for the whole galaxy",
-					"means": "A mod can change many more kinds of numbers, but a cut in growth would hit the peaceful neighbour, too. Less work."
-				},
-				{
-					"key": "C",
-					"name": "No, the rules of the start stay",
-					"means": "As today: a mod can give a reward after a turn, but it cannot change growth as wars begin and end."
-				}
-			],
-			"recommend": "A",
-			"why": "It does what authors really want, the peaceful neighbour is spared, and the screen always tells why a number is different. It takes your idea and adds that one change can cover a whole group, for example every empire at war, so it stays fast in the largest games."
-		}
 	],
 	"solved": [
+		{ "id": "S218", "issue": 2962, "date": "2027-01-01", "title": "Mods with scripts: may a mod change the rules for just one empire or colony while a game runs?", "decision": "A: a mod may change rules for single empires and colonies. It names in advance what it may change, the numbers are set before the orders of a turn and hold for that turn only.", "effect": "Remake only, built in steps: first ten numbers such as growth, food and research. The game sets the limits, names the mod at the changed figure, and saves keep the changes. No script runs during a turn calculation or a battle." },
 		{ "id": "S217", "issue": 2620, "date": "2027-01-01", "title": "Mouse pointers in battle: larger again?", "decision": "No size of its own for battles: every pointer is equally large on all screens. Instead all pointers get larger by default: what was 150 percent becomes the new 100 percent (#2981).", "effect": "Remake only: map, menus and battles show the same pointer, one and a half times as large as before at the default size. Classic is unchanged." },
 		{ "id": "S216", "issue": 2499, "date": "2027-01-01", "title": "Encyclopedia: a stopped picture halts as it stands, after the owner has tried all ways", "decision": "B: it halts as it stands.", "effect": "The program stays as it is; the trial setting for the other ways goes out of the code." },
 		{ "id": "S215", "issue": 2499, "date": "2027-01-01", "title": "Encyclopedia: a stopped picture halts as it stands, and the owner tries both ways", "decision": "B for now: the turning picture halts, nothing jumps. The owner would like to try both ways, to see whether the change to the clear still picture can be made smooth and is worth it.", "effect": "The program stays as it is. A page to try both, with a smooth change as a third way, is made for the owner; after it he decides." },

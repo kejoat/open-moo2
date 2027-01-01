@@ -196,6 +196,8 @@
 {"theme": "comfort", "issues": [2819], "en": "F12 saves a picture of the game, with the mouse pointer", "de": "F12 speichert ein Bild des Spiels, mit dem Mauszeiger"},
 {"theme": "comfort", "issues": [2981], "en": "The mouse pointers are one and a half times as large by default", "de": "Die Mauszeiger sind von Haus aus eineinhalbmal so groß"},
 {"theme": "comfort", "issues": [2426], "en": "New mouse pointers to choose from, for the map, the menus and the battles", "de": "Neue Mauszeiger zur Auswahl, für Karte, Menüs und Schlachten"},
+{"theme": "screen", "issues": [3008], "en": "Old monitor look: a cooler, more neutral colour tone if you like it", "de": "Aussehen eines alten Monitors: auf Wunsch ein kühlerer, neutralerer Farbton"},
+{"theme": "mods", "issues": [2962], "en": "Scripts of mods may change rules for single empires and colonies, turn by turn", "de": "Skripte von Mods dürfen Regeln für einzelne Reiche und Kolonien ändern, Zug für Zug"},
 {"theme": "comfort", "issues": [2440], "en": "The new mouse pointers move a little", "de": "Die neuen Mauszeiger bewegen sich ein wenig"},
 {"theme": "comfort", "issues": [2417], "en": "Encyclopedia and technology tree in calm green, with a soft light on the line under the pointer", "de": "Enzyklopädie und Forschungsbaum in ruhigem Grün, mit einem sanften Licht auf der Zeile unter dem Zeiger"},
 {"theme": "comfort", "issues": [2418], "en": "The encyclopedia can hide technologies you do not have or cannot research yet", "de": "Die Enzyklopädie kann Technologien verbergen, die dir fehlen oder die du noch nicht erforschen kannst"},
