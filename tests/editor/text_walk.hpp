@@ -20,6 +20,7 @@
 #include <optional>
 #include <random>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -43,6 +44,7 @@
 #include "openmoo2/editor/rule_edit.hpp"
 #include "openmoo2/editor/rule_forms.hpp"
 #include "openmoo2/editor/work.hpp"
+#include "openmoo2/formats/zip.hpp"
 #include "text_model.hpp"
 
 namespace openmoo2::test {
@@ -75,6 +77,12 @@ public:
             step();
             say_step();
         }
+        // The rule as a whole: whatever a question has called kept is found among the copies at the end of the way.
+        for (const Seen& version : kept_) {
+            if (fault_.empty() && !lies_there(version, folder_, true)) {
+                fault_ = "at the end: a version that was called kept is not among the copies";
+            }
+        }
         if (fault_.empty()) {
             return {};
         }
@@ -89,6 +97,8 @@ public:
 
 private:
     using Place = std::string;
+    static constexpr int kLooks = 20;  // at something that a virus scanner may hold
+    static constexpr std::chrono::milliseconds kHeld{100};
 
     // The field that has the cursor, and what becomes of its text when it is left empty.
     struct Field {
@@ -279,12 +289,16 @@ private:
             }
         }
     }
-    // A new campaign is saved for the first time, and another program writes there in the same moment.
+    // A new campaign is saved for the first time, and another program writes there in the same moment, or the program
+    // is stopped.
     void first_saving(editor::Work& w) {
         way_.push_back("saves a new campaign for the first time");
         const std::string noted = "\"noted\": \"By somebody else\"";
         std::filesystem::path file;
-        if (chance(2)) {
+        const std::size_t kind = pick(3);
+        w.keep();
+        const Seen own = seen_in(w.document().files());
+        if (kind == 0) {
             const editor::BeforeEachStep other{[&] {
                 const auto folder = std::filesystem::directory_iterator(editor::work_folder(root_))->path();
                 if (file.empty() && std::filesystem::exists(folder / "campaign.json")) {
@@ -292,12 +306,11 @@ private:
                     add_to(file, noted);
                 }
             }};
-            w.keep();
             (void)w.save_now();
             if (file.empty()) {
                 fault_ = "the first saving: nobody could write there in that moment, so nothing was tried";
             }
-        } else {
+        } else if (kind == 1) {
             way_.back() += ", and somebody is there before";
             std::size_t before = 1 + pick(3);
             const editor::BeforeEachStep other{[&] {
@@ -311,19 +324,130 @@ private:
                     file = theirs;
                 }
             }};
-            w.keep();
             (void)w.save_now();
+        } else {
+            way_.back() += ", and the program is stopped";
+            if (cut_off([&w] { (void)w.save_now(); })) {
+                // Once the state is there the list has the campaign, whole, whatever the folder has of it.
+                std::error_code none;  // before the first step there is no such folder yet
+                for (const auto& copies : std::filesystem::directory_iterator(editor::copies_folder(root_), none)) {
+                    const auto folder = editor::work_folder(root_) / copies.path().filename();
+                    const auto cut = editor::cut_off_campaigns(root_);
+                    const bool listed = std::filesystem::exists(folder / "campaign.json") ||
+                                        std::ranges::find(cut, folder) != cut.end();
+                    const auto files = editor::read_work(folder);
+                    if (std::filesystem::exists(copies.path() / "saved.omcampaign") &&
+                        (!listed || !files || seen_in(*files) != own)) {
+                        fault_ = "the first saving was cut off: the campaign is not in the list, or not whole";
+                    }
+                }
+                forget_all();
+                return;
+            }
+        }
+        if (kind == 0 && fault_.empty()) {
+            w.look_outside();
         }
         w.tick(60'000);
         const auto written = campaign::read_folder(w.folder());
         if (!file.empty() && bytes_in(file).find(noted) == std::string::npos) {
             fault_ = "the first saving wrote over what somebody else has written";
+        } else if (!file.empty() && w.lamp() != editor::Work::Lamp::outside) {
+            fault_ = "the first saving: somebody else has written, and nobody is asked";
         } else if (w.lamp() == editor::Work::Lamp::saved &&
                    (!written || seen_in(*written) != seen_in(w.document().files()))) {
             fault_ = "the first saving says saved, and the files say something else";
+        } else if (!lies_there(own, w.folder())) {
+            fault_ = "the first saving: the own version lies nowhere";
         }
+        forget_all();
+    }
+    void forget_all() {
         std::error_code ignored;
         std::filesystem::remove_all(editor::work_folder(root_), ignored);
+        std::filesystem::remove_all(editor::copies_folder(root_), ignored);
+        copies_seen_.clear();
+    }
+    // The files in one of the files beside the folder, read with nothing of the editor; none = it is not whole.
+    static std::optional<Seen> packed(const std::filesystem::path& file) {
+        const std::string bytes = bytes_in(file);
+        const auto zip = formats::ZipArchive::open(std::make_shared<formats::MemorySource>("copy", bytes_of(bytes)));
+        if (!zip) {
+            return std::nullopt;
+        }
+        campaign::PackageFiles files;
+        std::string readme;
+        for (const formats::ZipEntry& entry : zip->entries()) {
+            const auto content = zip->read(entry);
+            if (!content) {
+                return std::nullopt;
+            }
+            std::string text(content->begin(), content->end());
+            if (entry.name == "readme.txt") {
+                readme = std::move(text);
+            } else {
+                files.files.emplace_back(entry.name, std::move(text));
+            }
+        }
+        // What its readme says is there, no more and no less: "file: HASH NAME".
+        std::set<std::string> listed, there;
+        std::istringstream lines(readme);
+        for (std::string line; std::getline(lines, line);) {
+            if (line.starts_with("file: ")) {
+                listed.insert(line.substr(6));
+            }
+        }
+        for (const auto& [name, text] : files.files) {
+            there.insert(sha256_hex(text) + " " + name);
+        }
+        return listed == there && !there.empty() ? std::optional{seen_in(files)} : std::nullopt;
+    }
+    [[nodiscard]] std::filesystem::path beside(const std::filesystem::path& folder) const {
+        return editor::copies_folder(root_) / folder.filename();
+    }
+    // Whether a saving was cut off: the state says itself that it is not done.
+    [[nodiscard]] bool cut_off_there() const {
+        return bytes_in(beside(folder_) / "saved.omcampaign").find("\ndone: no\n") != std::string::npos;
+    }
+    [[nodiscard]] std::optional<Seen> state_there() const { return packed(beside(folder_) / "saved.omcampaign"); }
+    // Whether this version lies somewhere, whole: in the folder, as the state, among the copies.
+    [[nodiscard]] bool lies_there(const Seen& version, const std::filesystem::path& folder,
+                                  bool among_copies = false) const {
+        if (const auto files = campaign::read_parts(folder);
+            !among_copies && files && seen_in(*files).bytes == version.bytes) {
+            return true;
+        }
+        std::error_code none;
+        for (const auto& file : std::filesystem::directory_iterator(beside(folder), none)) {
+            if (file.path().extension() != ".omcampaign" ||
+                (among_copies && file.path().filename() == "saved.omcampaign")) {
+                continue;
+            }
+            // Read anew each time; only what the same bytes hold is worked out once.
+            const std::string sum = sha256_hex(bytes_in(file.path()));
+            auto known = copies_seen_.find(sum);
+            if (known == copies_seen_.end()) {
+                known = copies_seen_.emplace(sum, packed(file.path()).value_or(Seen{})).first;
+            }
+            if (known->second.bytes == version.bytes) {
+                return true;
+            }
+        }
+        return false;
+    }
+    // The rule: whatever has happened, every version that somebody was told is saved lies there whole.
+    void all_lie_there(const std::string& what) {
+        if (!fault_.empty()) {
+            return;
+        }
+        if (!lies_there(disk_, folder_)) {
+            fault_ = what + ": the version that was saved last lies nowhere";
+        }
+        for (const Seen& version : kept_) {
+            if (fault_.empty() && !lies_there(version, folder_)) {
+                fault_ = what + ": a version that was kept lies nowhere any more";
+            }
+        }
     }
     static std::string bytes_in(const std::filesystem::path& file) {
         std::ifstream in(file, std::ios::binary);
@@ -398,8 +522,7 @@ private:
         }
         work_ = std::move(*opened);
         now_ = seen_in(work_->document().files());
-        disk_ = now_;
-        pending_.reset();  // opening has finished it
+        disk_ = own_saved_ = now_;
         field_.reset();
         history_.clear();
     }
@@ -462,19 +585,21 @@ private:
             }
         }
         note(now_ != before || work_->document().steps() != steps_);
+        if (!field_ && steps_ < history_.size() && !history_[steps_]) {
+            history_[steps_] = State{.seen = now_};  // of a full file: now it is known what the field has become
+        }
         look_at_disk(what);
     }
     void look_at_disk(const std::string& what) {
-        // Somebody was stopped with a note of what was to come; whoever saves next finishes it, and only then it shows.
-        if (pending_ && fault_.empty() && work_->lamp() != editor::Work::Lamp::saved && on_disk() == *pending_) {
-            disk_ = *std::exchange(pending_, std::nullopt);
-        }
         if (work_->lamp() != editor::Work::Lamp::saved || !fault_.empty() || outside_) {
             return;
         }
         disk_ = on_disk();
+        own_saved_ = now_;
         if (disk_ != now_) {
             fault_ = std::format("{}: the lamp says saved, and the files say something else", what);
+        } else if (const auto state = state_there(); state && !same_version(*state, now_)) {
+            fault_ = std::format("{}: the lamp says saved, and the state says something else", what);
         } else if (field_ && field_->blank && field_->back != kAnything) {
             fault_ = std::format("{}: the open field is empty, and that was saved", what);
         }
@@ -503,10 +628,13 @@ private:
     // `goals`: it changes what is to be done on the map.
     void other(const std::string& what, Allowed allowed, const std::function<editor::Words()>& act,
                bool goals = false) {
+        Allowed of_field;  // all that is left when the step is refused
+        const std::optional<Field> open = field_;
+        leave(of_field);
+        field_ = open;
         Allowed all = std::move(allowed);
         const auto wanted = std::exchange(all.becomes, {});
         leave(all);
-        const auto of_field = all.becomes;
         for (const auto& [at, words] : wanted) {
             all.becomes[at] = words;
         }
@@ -515,7 +643,7 @@ private:
         refused_ = !fault.empty();
         way_.back() += refused_ ? " (refused: " + fault.en + ")" : "";
         if (refused_) {
-            all.becomes = of_field;  // then nothing of what it was to do has come
+            all = of_field;  // then nothing of what it was to do has come
         }
         look(what, all);
         look_at_refusal(what, fault);
@@ -778,16 +906,14 @@ private:
                 return work_->change_chart("answer", [&](const ChartEdit& e) { return e.add_answer(s.id); }).fault;
             });
         } else if (what == 5 && s.kind == StationKind::choice && s.ways.size() > 2) {
-            allowed.goes = [here](const std::string& p) { return p.starts_with(here + "options/"); };
             const std::size_t gone = pick(s.ways.size());
-            const std::size_t before = now_.names.size();
+            const JsonValue* answer = s.ways[gone].at.empty() ? nullptr : work_->document().find(s.ways[gone].at);
+            const std::string only = here + "options/" + (answer != nullptr ? word_of(*answer, "id") : "none") + "/";
+            allowed.goes = [only](const std::string& p) { return p.starts_with(only); };
             other("an answer goes", allowed, [&] {
                 return work_->change_chart("answer", [&](const ChartEdit& e) { return e.remove_answer(s.id, gone); })
                     .fault;
             });
-            if (fault_.empty() && now_.names.size() + 2 < before) {
-                fault_ = "more than one answer is gone";
-            }
         } else if (what == 6) {
             other("the chart is put in order", allowed,
                   [&] { return work_->change_chart("order", [](const ChartEdit& e) { return e.arrange(); }).fault; });
@@ -826,24 +952,19 @@ private:
         way_.back() += " " + s.id;
         // What the program writes on such a page: one sentence for all, or one for each of the goals there were.
         const std::string general = as_json(own_page(StationKind::ending, s.victory).en);
-        const auto of_program = [&](const std::string& json) {
-            const JsonParseResult read = parse_json(json);
-            if (json == general || !read.value || !read.value->is_string()) {
-                return json == general;
-            }
-            std::string rest = read.value->string;
-            for (std::size_t card = 0; card <= kCards; ++card) {
-                Plan one;  // the last one has no goal: there is a sentence for that, too
-                if (card < kCards) {
-                    one.tasks.push_back({.card = static_cast<Card>(card)});
+        std::set<std::string> generated{general};
+        for (std::size_t one = 0; one <= kCards; ++one) {
+            for (std::size_t two = 0; two <= kCards; ++two) {
+                Plan plan;  // without a goal there is a sentence for that, too
+                for (const std::size_t card : {one, two}) {
+                    if (card < kCards) {
+                        plan.tasks.push_back({.card = static_cast<Card>(card)});
+                    }
                 }
-                const std::string sentence = own_end(one);
-                for (std::size_t at = rest.find(sentence); at != std::string::npos; at = rest.find(sentence)) {
-                    rest.erase(at, sentence.size());
-                }
+                generated.insert(as_json(own_end(plan)));
             }
-            return bare(rest).empty() && !bare(read.value->string).empty();
-        };
+        }
+        const auto of_program = [&](const std::string& json) { return generated.contains(json); };
         Allowed allowed;
         for (std::size_t n = 0; n < s.pages; ++n) {
             const Path named = page_of(work_->document(), s, n).named;
@@ -1021,8 +1142,39 @@ private:
         way_.back() += std::format(" {} ({})", point.button.en, point.text.en);
         Allowed allowed;
         allowed.adds = true;
-        allowed.loose = [here](const std::string& p) { return p.starts_with(here) || p == "package/title"; };
-        allowed.goes = [here](const std::string& p) { return p.starts_with(here); };
+        using Repair = editor::Point::Repair;
+        const Automatic own = automatic();
+        const bool plan = point.repair == Repair::plan || point.repair == Repair::rule;
+        allowed.loose = [own, plan, names = here + "places/"](const std::string& p) {
+            return plan && (p == own.begin || p == own.end || (p.starts_with(names) && p.ends_with("/name")));
+        };
+        // The part it takes out: the station, or what stands at that place of the map.
+        std::string part = point.repair == Repair::remove || plan ? here : "nothing";
+        if (point.repair == Repair::rule) {
+            const JsonValue* v = nullptr;
+            for (std::size_t i = 0; i < work_->chart().stations.size(); ++i) {
+                if (work_->chart().stations[i].id == point.station) {
+                    v = work_->document().find(
+                        {std::string{"campaign.json"}, std::string{"nodes"}, work_->chart().stations[i].node});
+                }
+            }
+            for (const editor::Step& step : point.at) {
+                if (const auto* member = std::get_if<std::string>(&step)) {
+                    v = v != nullptr ? v->find(*member) : nullptr;
+                    part += *member + "/";
+                } else if (v != nullptr && std::get<std::size_t>(step) < v->items.size()) {
+                    v = &v->items[std::get<std::size_t>(step)];
+                    const std::string id = word_of(*v, "id");
+                    part += (id.empty() ? std::to_string(std::get<std::size_t>(step)) : id) + "/";
+                }
+            }
+        }
+        // In a list without ids what stands behind moves up, and its last place goes.
+        const std::string list = part.substr(0, part.find_last_of('/', part.size() - 2) + 1);
+        const bool numbered = part.size() > 1 && part[part.size() - 2] >= '0' && part[part.size() - 2] <= '9';
+        allowed.goes = [part, list, numbered](const std::string& p) {
+            return p.starts_with(part) || (numbered && p.starts_with(list));
+        };
         if (point.repair == editor::Point::Repair::blank) {
             for (const auto& [place, versions] : now_.parts) {
                 for (const auto& [language, words] : versions) {
@@ -1084,17 +1236,29 @@ private:
     // ---- back and forth ----
     void undo(bool forth) {
         const std::size_t steps = work_->document().steps();
-        if (forth ? steps + 1 >= history_.size() : steps == 0) {
+        if (forth && !field_ && steps + 1 < history_.size() && work_->redo_name().empty()) {
+            fault_ = std::format("redo from step {} of {} is not there any more", steps, history_.size() - 1);
+        }
+        if (!fault_.empty() || (forth ? work_->redo_name().empty() : steps == 0)) {
             return;
         }
         const std::string what = forth ? "redo" : "undo";
         Allowed ignored;
+        const bool open = field_.has_value();
         leave(ignored);  // whatever was open is finished in its own step, and that is the state it leads back to
         before_typing_.reset();
+        // In a full file the words of an emptied field may have no room: then its step is the one that is taken back.
         if (!(forth ? work_->redo() : work_->undo())) {
-            fault_ = large_ ? "" : std::format("{} from step {} of {} does nothing", what, steps, history_.size() - 1);
+            if (!(forth && open)) {  // what was filled in when the field was left is a step, and ends Redo
+                fault_ = std::format("{} from step {} of {} does nothing", what, steps, history_.size() - 1);
+            }
             now_ = seen_in(work_->document().files());
             note();
+            return;
+        }
+        const std::size_t after = work_->document().steps();
+        if (after != (forth ? steps + 1 : steps - 1) && !(forth && open && large_ && after + 1 == steps)) {
+            fault_ = std::format("{} from step {} leads to step {}", what, steps, after);
             return;
         }
         now_ = seen_in(work_->document().files());
@@ -1140,41 +1304,90 @@ private:
         }
         return false;
     }
+    // It is saved on a disk that is nearly full: what is said to be saved is there, and else the version of before.
+    void save_without_room() {
+        Allowed left;
+        leave(left);
+        bool said = false;
+        {
+            const DiskFullAfter full{pick(large_ ? 6'000'000 : 60'000)};
+            said = work_->save_now();
+        }
+        way_.back() += said ? ", and it goes" : ", and it does not";
+        look("no room", left);
+        if (said) {
+            disk_ = own_saved_ = now_;  // he was told that everything is kept in one file
+        }
+        all_lie_there("no room on the disk");
+        if (fault_.empty() && !chance(3)) {
+            if (!work_->save_now() || work_->lamp() != editor::Work::Lamp::saved) {
+                fault_ = "with room again it is not saved: " + work_->why().en;
+            }
+            look("room again", {});
+        }
+    }
     void the_program_ends() {
         // By a fault, without a word: what was saved last is there, and no text is empty that was only being typed.
-        const Seen there = on_disk();
-        if (there != disk_) {
-            fault_ = "the program ended: the files are not what was saved last";
+        all_lie_there("the program ended");
+        if (!fault_.empty()) {
             return;
         }
         const bool saving = chance(2);
-        const bool cut = saving && cut_off([this] { (void)work_->save_now(); });
+        bool said = false;
+        const bool cut = saving && cut_off([&] { said = work_->save_now(); });
         const Seen meant = seen_in(work_->document().files());
-        const bool saved = saving && !cut && work_->lamp() == editor::Work::Lamp::saved;
-        way_.back() += cut ? ", in the middle of saving" : saved ? ", after it has saved" : "";
-        // Whoever opens the campaign finishes what was noted, also that of somebody else who was stopped before.
-        const auto pending = editor::Copies{editor::copies_folder(root_) / folder_.filename()}.unfinished();
-        const bool others = pending.has_value() || pending_.has_value();
-        const Seen noted = pending ? seen_in(pending->after) : pending_.value_or(there);
+        way_.back() += cut ? ", in the middle of saving" : said ? ", after it has saved" : "";
+        if (said) {
+            disk_ = meant;
+        }
+        const bool whole = work_->lamp() == editor::Work::Lamp::saved;
         work_.reset();
+        if (cut && same_version(state_there().value_or(Seen{}), meant)) {
+            disk_ = meant;  // the newer version of the same author has taken the place of the older one, whole
+        }
+        all_lie_there("the program ended");
+        if (!fault_.empty()) {
+            return;
+        }
+        // Whoever plays it now, or has it in his list, sees one of the two versions.
+        const auto played = editor::read_work(folder_);
+        const Seen shown = played ? seen_in(*played) : Seen{};
+        if (!played || (!same_version(shown, disk_) && !(cut && same_version(shown, meant)))) {
+            fault_ = "the program ended: the list has neither the old version nor the new one";
+            return;
+        }
+        const bool damaged = whole && !cut && chance(3);
+        if (damaged) {  // the disk has a fault: the folder is whole, and it is told
+            way_.back() += ", and the state is damaged";
+            const std::filesystem::path state = beside(folder_) / "saved.omcampaign";
+            const std::string bytes = bytes_in(state);
+            if (!bytes.empty()) {
+                std::ofstream(state, std::ios::binary | std::ios::trunc) << bytes.substr(0, pick(bytes.size()));
+            }
+        }
+        const Seen before = disk_;
         open();
-        if (fault_.empty() && now_ != meant && now_ != there && now_ != noted) {
-            fault_ = "the program ended while it saved: neither the old state nor the new one is there";
-        } else if (fault_.empty() && saved && now_ != meant && !(others && now_ == noted)) {
-            fault_ = "the program ended after it had saved: the new state is not there";
+        if (!fault_.empty()) {
+            return;
+        }
+        if (work_->lamp() == editor::Work::Lamp::outside) {
+            fault_ = "the program ended, and nobody else was there: somebody is asked for two versions";
+        } else if (!same_version(now_, before) && !(cut && same_version(now_, meant))) {
+            fault_ = "the program ended: neither the old version nor the new one is there";
         }
         note();
     }
-    // Whether one of the copies has such a state.
-    [[nodiscard]] bool kept(const std::function<bool(const Seen&)>& is) const {
-        const editor::Copies copies{editor::copies_folder(root_) / folder_.filename()};
-        return std::ranges::any_of(copies.list(), [&](const editor::Copy& c) {
-            const auto files = editor::Copies::read(c);
-            return files.has_value() && is(seen_in(*files));
-        });
-    }
     void somebody_else() {
         using namespace editor;
+        if (chance(6) && !older_.files.empty()) {
+            put_back_an_older_one();
+            return;
+        }
+        if (chance(3)) {
+            if (const auto files = campaign::read_folder(folder_)) {
+                older_ = *files;
+            }
+        }
         auto other_work = Work::open(folder_, root_, made_up_look());
         if (!other_work) {
             fault_ = "the other one cannot open it: " + other_work.error().en;
@@ -1187,39 +1400,121 @@ private:
             both_close(theirs, meant);
             return;
         }
-        const bool cut = chance(3) && cut_off([&theirs] { (void)theirs.save_now(); });
+        bool said = false;
+        const bool cut = chance(3) && cut_off([&] { said = theirs.save_now(); });
         if (cut) {
             way_.back() += ", who is stopped while saving";
-            other_work->reset();
-            go_on_after_a_cut(meant);
-            return;
-        }
-        if (!theirs.save_now()) {
+            // Before the state was there nobody was told anything, and nothing was changed.
+            if (!same_version(state_there().value_or(Seen{}), meant)) {
+                all_lie_there("somebody else was stopped");
+                return;
+            }
+        } else if (!said && !theirs.save_now()) {
+            fault_ = "somebody else cannot save: " + theirs.why().en;
             return;
         }
         other_work->reset();
-        const Seen there = on_disk();
-        if (there == disk_) {
-            return;
-        }
-        somebody_has_written(there);
+        somebody_has_written(meant);
     }
-    // The files are those of somebody else now, whole.
+    // The version that lies there is one of somebody else now, who has had the one before in front of him.
     void somebody_has_written(const Seen& there) {
         using editor::Work;
-        pending_.reset();
+        if (same_version(there, disk_)) {
+            return;
+        }
         const Seen before = std::exchange(disk_, there);
-        go_on_beside();
+        all_lie_there("somebody else has saved");
+        if (fault_.empty()) {
+            go_on_beside();
+        }
         if (!fault_.empty()) {
             return;
         }
         work_->look_outside();
+        for (int n = 0; n < kLooks && work_->lamp() != Work::Lamp::outside && !same_version(now_, there); ++n) {
+            std::this_thread::sleep_for(kHeld);  // the page looks every two seconds: a file may be held just now
+            work_->look_outside();
+        }
         if (work_->lamp() != Work::Lamp::outside) {
-            fault_ = "somebody else has written, and nobody notices: " + taken(before, there, {}) + " / " +
-                     taken(there, before, {});
+            if (!same_version(now_, there)) {
+                fault_ = "somebody else has written, and nobody notices: " + taken(before, there, {}) + " / " +
+                         taken(there, before, {});
+            }
+            // It is the very version the author has in front of him: saved now, it is his own. Later it would be
+            // another one, and he would rightly be asked.
+            if (fault_.empty()) {
+                save();
+            }
             return;
         }
-        take_or_keep([&](const Seen& s) { return s == there; });
+        take_or_keep(there);
+    }
+    // Somebody puts files back that he had kept, while the program runs or not: nothing says that they are older.
+    void put_back_an_older_one() {
+        const Seen there = seen_in(older_);
+        const bool runs = chance(2);
+        // In the middle of a saving the files of before are those of before: nobody can tell that they were put back.
+        if (work_->lamp() == editor::Work::Lamp::not_saved || same_version(there, disk_)) {
+            return;
+        }
+        way_.back() +=
+            runs ? ", who puts an older version back" : ", who puts an older version back while nobody works";
+        if (!runs) {
+            Allowed left;
+            leave(left);
+            if (!work_->save_now()) {
+                fault_ = "not saved: " + work_->why().en;
+                return;
+            }
+            look("saved", left);
+            work_.reset();
+        }
+        const Seen saved = disk_;
+        std::error_code none;
+        if (cut_off_there()) {
+            // The files of before a saving that was cut off look like that saving: it goes on without a question. But
+            // whatever lay there is a copy first.
+            way_.back() += ", into a saving that was cut off";
+            if (work_ != nullptr) {
+                Allowed left;
+                leave(left);  // saving finishes the field that is open
+            }
+            std::filesystem::remove_all(folder_, none);
+            write(older_);
+            if (work_ == nullptr) {
+                open();
+            }
+            const bool asked = fault_.empty() && !work_->save_now() && work_->lamp() == editor::Work::Lamp::outside;
+            now_ = seen_in(work_->document().files());
+            if (fault_.empty() && !lies_there(there, folder_)) {
+                fault_ = "an older version was put back into a saving that was cut off, and lies nowhere now";
+            }
+            note();
+            if (asked) {
+                take_or_keep(there);
+            }
+            look_at_disk("put back while a saving was cut off");
+            return;
+        }
+        std::filesystem::remove_all(folder_, none);
+        write(older_);
+        if (runs) {
+            somebody_has_written(there);
+            return;
+        }
+        open();
+        if (!fault_.empty()) {
+            return;
+        }
+        note();
+        if (now_ != saved) {
+            fault_ = "an older version was put back, and the page has not what was saved last";
+        } else if (!same_version(saved, there) && work_->lamp() != editor::Work::Lamp::outside) {
+            fault_ = "an older version was put back, and nobody is asked";
+        } else if (work_->lamp() == editor::Work::Lamp::outside) {
+            disk_ = saved;
+            take_or_keep(there);
+        }
     }
     // One to three texts of somebody else.
     void write_something(editor::Work& theirs) {
@@ -1246,48 +1541,6 @@ private:
             outside_ = false;
         }
     }
-    // Somebody was stopped while saving `meant`. Nobody may go on with half of it, and it must not get lost.
-    void go_on_after_a_cut(const Seen& meant) {
-        using Lamp = editor::Work::Lamp;
-        const Seen before = disk_;
-        // Before its first step on the campaign nothing of it was there, and nobody was told that it is saved.
-        const auto note = editor::Copies{editor::copies_folder(root_) / folder_.filename()}.unfinished();
-        const bool noted = note && seen_in(note->after) == meant;
-        const Seen found = on_disk();
-        if (!noted && pending_ && found == *pending_) {
-            // This one has finished what another one before it was stopped at, and got no further: that is there,
-            // whole.
-            somebody_has_written(found);
-            return;
-        }
-        if (meant == before || (found == before && !noted)) {
-            return;
-        }
-        go_on_beside();
-        if (!fault_.empty()) {
-            return;
-        }
-        work_->look_outside();
-        if (work_->lamp() != Lamp::outside) {  // nothing shows yet: the own one saves, if it has anything
-            if (work_->lamp() == Lamp::saved || work_->lamp() == Lamp::untouched) {
-                pending_ = meant;
-                return;
-            }
-            Allowed left;
-            leave(left);
-            (void)work_->save_now();
-            look("saved beside a saving that was cut off", left);
-            if (!fault_.empty()) {
-                return;
-            }
-        }
-        const auto is_meant = [&](const Seen& s) { return s == meant; };
-        if (work_->lamp() == Lamp::outside) {
-            take_or_keep([&](const Seen& s) { return s == meant || (s == before && kept(is_meant)); }, is_meant);
-        } else if (work_->lamp() == Lamp::saved && now_ != meant && !kept(is_meant)) {
-            fault_ = "what somebody was saving when the program was stopped is gone";
-        }
-    }
     // Two programs with different versions close in the same second, after a third one has changed a file.
     void both_close(editor::Work& theirs, const Seen& meant) {
         way_.back() += ", and both close";
@@ -1296,21 +1549,23 @@ private:
             !add_to(folder_ / "text" / "en.json", std::format("\"noted.{}\": \"Noted\"", ++number_))) {
             return;
         }
+        const Seen third = on_disk();
         work_->look_outside();
         theirs.look_outside();
         work_->finish_typing();
         const Seen own = seen_in(work_->document().files());
         std::thread second;
-        std::atomic<bool> begun{false}, done{false};
-        std::size_t steps = 1 + pick(10);
+        std::atomic<bool> begun{false}, done{false}, theirs_kept{false};
+        std::size_t steps = 1 + pick(3);
         const std::thread::id here = std::this_thread::get_id();
         const auto close_theirs = [&] {
             begun = true;
             second = std::thread([&] {
-                (void)theirs.rescue();
+                theirs_kept = theirs.rescue();
                 done = true;
             });
         };
+        bool own_kept = false;
         {
             const editor::BeforeEachStep then{[&] {
                 if (std::this_thread::get_id() != here || begun || --steps != 0) {
@@ -1321,52 +1576,106 @@ private:
                     std::this_thread::sleep_for(std::chrono::milliseconds{1});
                 }
             }};
-            (void)work_->rescue();
+            own_kept = work_->rescue();
             if (!begun) {
                 close_theirs();
             }
             second.join();
         }
-        if (!kept([&](const Seen& s) { return s == own; }) || !kept([&](const Seen& s) { return s == meant; })) {
-            fault_ = "two programs closed in the same second, and one of the versions is not among the copies";
+        if (!own_kept || !theirs_kept) {
+            fault_ = "two programs closed in the same second, and one could not keep its version";
             return;
+        }
+        for (const Seen* version : {&own, &meant, &third}) {
+            if (!lies_there(*version, folder_)) {
+                fault_ = "two programs closed in the same second, and one of the versions lies nowhere";
+                return;
+            }
         }
         work_.reset();
         open();
         note();
+        if (!fault_.empty()) {
+            return;
+        }
+        if (work_->lamp() != editor::Work::Lamp::outside) {
+            if (now_ != third) {
+                fault_ = "a file was changed while two programs closed, and nobody is asked";
+            }
+            return;
+        }
+        take_or_keep(third);
     }
-    // `there` = what may stand on the page after TAKE IT; `kept_of_them` = what has to be among the copies after KEEP
-    // MINE.
-    void take_or_keep(const std::function<bool(const Seen&)>& there,
-                      const std::function<bool(const Seen&)>& kept_of_them = {}) {
+    // The author is asked: `there` is the other version. Sometimes the program is stopped in the middle of the answer.
+    void take_or_keep(const Seen& there) {
         using namespace editor;
         const Seen own = now_;
         Allowed left;
         leave(left);
         const std::size_t steps = work_->document().steps();
-        const bool take = chance(2);
+        const bool wish = chance(2);
+        const auto is_own = [&](const Seen& s) { return taken(own, s, left).empty(); };
+        auto choice = work_->question();
+        for (int n = 0; n < kLooks && !choice && work_->lamp() == Work::Lamp::outside; ++n) {
+            std::this_thread::sleep_for(kHeld);  // a file is held for a moment: the page says so, and asks again
+            choice = work_->question();
+        }
+        // A saving was cut off, and then a file was changed: some are new and some old. That is no version to take.
+        const bool take = wish && choice && !choice->half;
         way_.back() += take ? " TAKE IT" : " KEEP MINE";
-        const Words fault = take ? work_->take_outside() : work_->keep_mine();
+        if (!choice || (!choice->can_take && !choice->half)) {
+            fault_ = "somebody is to be asked, and there is no question: " + work_->take_note().en;
+            return;
+        }
+        if (choice->half && work_->take_outside().empty()) {
+            fault_ = "half of a saving was taken for a version";
+            return;
+        }
+        Words fault;
+        const auto answer = [&] { fault = take ? work_->take_outside() : work_->keep_mine(); };
+        const bool stopping = chance(4);
+        if (!stopping) {
+            answer();
+        }
+        if (stopping && cut_off(answer)) {
+            way_.back() += ", and the program is stopped";
+            const Seen mine = seen_in(work_->document().files()), before = own_saved_;
+            work_.reset();
+            // Neither the other version nor what was saved before may be gone.
+            disk_ = there;
+            all_lie_there("stopped while answering");
+            if (fault_.empty()) {
+                open();
+                note();
+            }
+            if (fault_.empty() && now_ != there && now_ != mine && now_ != before && now_ != own) {
+                fault_ = "stopped while answering: the page has a version that nobody has written";
+            }
+            if (fault_.empty() && work_->lamp() == Work::Lamp::outside) {
+                const auto folder = on_disk();
+                take_or_keep(!same_version(folder, now_) ? folder : state_there().value_or(Seen{}));
+            }
+            return;
+        }
         way_.back() += fault.empty() ? "" : " (refused: " + fault.en + ")";
         now_ = seen_in(work_->document().files());
-        const auto is_own = [&](const Seen& s) { return taken(own, s, left).empty(); };
         if (!take || !fault.empty()) {  // the own version stays, with all that can be undone and done again
             if (!is_own(now_)) {
                 fault_ = way_.back() + ": " + taken(own, now_, left);
-            } else if (fault.empty() && !kept(kept_of_them ? kept_of_them : there)) {
-                fault_ = "KEEP MINE: the other version is not among the copies";
             }
             note(now_ != own || work_->document().steps() != steps);
             look_at_disk("KEEP MINE");
+            if (fault.empty()) {
+                kept_.push_back(there);
+                disk_ = now_;
+                all_lie_there("KEEP MINE");
+            }
             return;
         }
-        disk_ = on_disk();
-        if (disk_ != now_) {
-            fault_ = "TAKE IT: the files are not what the page has taken";
-        } else if (!there(now_)) {
+        if (now_ != there) {
             fault_ = "TAKE IT: the page has something else than the files of the other one";
-        } else if (!kept(is_own)) {
-            fault_ = "TAKE IT: the own version is not among the copies";
+        } else if (work_->lamp() != Work::Lamp::saved || on_disk() != now_) {
+            fault_ = "TAKE IT: the files are not what the page has taken";
         }
         note(work_->document().steps() != steps);
         // One step back leads to the own version, and to nothing else; what was before it is there as well.
@@ -1379,8 +1688,21 @@ private:
             } else if (!work_->redo() || seen_in(work_->document().files()) != theirs) {
                 fault_ = "TAKE IT, undo and redo: that is not what was taken";
             }
+            // After an Undo the one that was taken is the one that was not chosen.
+            kept_.push_back(mine);
+            kept_.push_back(there);
         }
+        disk_ = own_saved_ = there;  // taking it saves it
+        all_lie_there("TAKE IT");
         look_at_disk("TAKE IT");
+        if (fault_.empty() && work_->document().steps() == steps + 1 && chance(2)) {
+            way_.back() += ", and takes that back";
+            (void)work_->undo();
+            now_ = seen_in(work_->document().files());
+            note(false);
+            save();
+            all_lie_there("TAKE IT, undone and saved");
+        }
     }
 
     // ---- a translator ----
@@ -1484,7 +1806,7 @@ private:
             int weight;
             std::function<void()> act;
         };
-        const std::array<Kind, 20> kinds{{{"types in the table", 10, [this] { type_a_row(); }},
+        const std::array<Kind, 21> kinds{{{"types in the table", 10, [this] { type_a_row(); }},
                                           {"translates", 10, [this] { type_a_translation(); }},
                                           {"types in the guide", 6, [this] { type_in_the_guide(); }},
                                           {"types on the chart", 6, [this] { type_on_the_chart(); }},
@@ -1501,7 +1823,8 @@ private:
                                           {"does again", 5, [this] { undo(true); }},
                                           {"waits", 9, [this] { time_passes(); }},
                                           {"saves", 4, [this] { save(); }},
-                                          {"loses the program", 2, [this] { the_program_ends(); }},
+                                          {"saves without room", 2, [this] { save_without_room(); }},
+                                          {"loses the program", 3, [this] { the_program_ends(); }},
                                           {"is not alone", 4, [this] { somebody_else(); }},
                                           {"sends a table", 3, [this] { a_table(); }}}};
         if (chance(150)) {
@@ -1533,9 +1856,12 @@ private:
     bool large_ = false, tell_ = false;
     std::unique_ptr<editor::Work> work_{};
     Seen now_{}, disk_{};
-    std::optional<Seen> pending_{};  // noted by somebody who was stopped before the first file was changed
-    std::vector<std::optional<State>> history_{};  // by the number of steps that can be undone; none = not known
-    std::size_t steps_ = 0;                        // as many as there were when it was noted last
+    std::vector<Seen> kept_{};        // versions somebody was told lie among the copies: they stay there for ever
+    campaign::PackageFiles older_{};  // the folder as it was some time ago
+    mutable std::map<std::string, Seen> copies_seen_{};  // by the hash of the file
+    Seen own_saved_{};                                   // what this author was told is saved
+    std::vector<std::optional<State>> history_{};        // by the number of steps that can be undone; none = not known
+    std::size_t steps_ = 0;                              // as many as there were when it was noted last
     std::optional<Field> field_{};
     std::optional<Seen> before_typing_{};  // of a field that has just been left: its words may have had no room
     std::vector<std::string> way_{};

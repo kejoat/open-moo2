@@ -532,8 +532,7 @@ void ChartScreen::status_spots(std::vector<Spot>& out, const Places& at) const {
                        .label = say(kListWord)});
     }
     if (work().lamp() == editor::Work::Lamp::outside) {
-        out.push_back({.id = kTakeIt, .rect = at.show_me, .label = say({"Take it", "Nehmen"})});
-        out.push_back({.id = kKeepMine, .rect = at.repair, .label = say({"Keep mine", "Meine behalten"})});
+        out.push_back({.id = kChooseVersion, .rect = at.repair, .label = say(editor_parts::kChooseWord)});
         return;
     }
     if (const auto& pick = place_->chart.pick) {

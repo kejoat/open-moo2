@@ -56,6 +56,7 @@ struct Bench {
         INFO((done ? std::string{} : done.error().en));
         REQUIRE(done.has_value());
         std::filesystem::remove_all(folder());
+        std::filesystem::remove_all(editor::copies_folder(root) / folder().filename());  // its state, too
         for (const auto& [name, text] : document.files().files) {
             std::filesystem::create_directories((folder() / name).parent_path());
             std::ofstream(folder() / name, std::ios::binary) << text;

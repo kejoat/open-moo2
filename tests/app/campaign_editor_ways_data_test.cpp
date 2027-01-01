@@ -188,7 +188,17 @@ TEST_CASE("campaign editor: no way out loses work without a word (needs MOO2_LBX
             CHECK((question != nullptr) == row.asked);
         } else if (row.way == Way::escape) {
             p->press(ui::Key::escape);
-            CHECK((p->stack.top()->name() == "campaign-editor") == row.asked);
+            CHECK((p->stack.top()->name() != "campaign-list") == row.asked);
+            if (row.asked) {
+                // A long sentence comes as a box over the editor; the same key closes it, and the next one leaves.
+                for (int n = 0; n < 3 && p->stack.top()->name() != "campaign-editor"; ++n) {
+                    p->press(ui::Key::escape);
+                }
+                REQUIRE(p->stack.top()->name() == "campaign-editor");
+                CHECK(p->editor().work().plan().title == kKept);
+                p->press(ui::Key::escape);
+                CHECK(p->stack.top()->name() == "campaign-list");
+            }
         } else if (row.way == Way::quit) {
             p->stack.request(app::leave_running_campaign(p->session));
             REQUIRE(p->stack.top()->name() == "campaign-editor");

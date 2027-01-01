@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "../test_tmp.hpp"
+#include "kept_copies.hpp"
 #include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/texts.hpp"
@@ -430,7 +431,7 @@ TEST_CASE("chart: a campaign of several maps is opened, changed and saved", "[ed
     }
     work->look_outside();
     REQUIRE(work->lamp() == Work::Lamp::outside);
-    CHECK(work->take_outside().empty());
+    CHECK(test::answer(*work, true).empty());
     CHECK_FALSE(work->has_map());
     CHECK(work->chart().find("siege") != nullptr);
     CHECK(work->plan().title != "");

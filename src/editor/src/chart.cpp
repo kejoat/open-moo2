@@ -53,6 +53,7 @@ std::pair<bool, bool> bring_in(const JsonValue& v) {
 void mark_behind_maps(Chart& chart) {
     std::vector<std::string> open;
     const auto follow = [&](const ChartStation& s) {
+        open.insert(open.end(), s.more_to.begin(), s.more_to.end());
         for (const ChartWay& w : s.ways) {
             open.push_back(w.to);
         }
@@ -80,14 +81,22 @@ Index index_by_id(const Chart& chart) {
     return out;
 }
 // The stations the ways lead to, in their order, by number.
-std::vector<std::size_t> targets(const std::vector<ChartWay>& ways, const Index& index) {
+std::vector<std::size_t> targets(const std::vector<ChartWay>& ways, const Index& index,
+                                 const std::vector<std::string>& more = {}) {
     std::vector<std::size_t> out;
-    for (const ChartWay& w : ways) {
-        if (const auto at = index.find(w.to); !w.to.empty() && at != index.end()) {
+    const auto take = [&](const std::string& to) {
+        if (const auto at = index.find(to); !to.empty() && at != index.end()) {
             out.push_back(at->second);
         }
+    };
+    for (const ChartWay& w : ways) {
+        take(w.to);
     }
+    std::ranges::for_each(more, take);
     return out;
+}
+std::vector<std::size_t> targets(const ChartStation& s, const Index& index) {
+    return targets(s.ways, index, s.more_to);
 }
 
 Path station_path(std::size_t node) {
@@ -251,6 +260,14 @@ struct Reader {
                               .to = text_in(list[i], "to"),
                               .at = longer(station_path(s.node), {std::string{"options"}, i})});
         }
+        // Where the others lead counts all the same: nobody may be told that nothing leads there.
+        std::set<std::string, std::less<>> more;
+        for (std::size_t i = kMostShown; i < list.size(); ++i) {
+            if (std::string to = text_in(list[i], "to"); !to.empty()) {
+                more.insert(std::move(to));
+            }
+        }
+        s.more_to.assign(more.begin(), more.end());
     }
 
     [[nodiscard]] ChartStation station(const JsonValue& v, std::size_t node) const {
@@ -469,7 +486,7 @@ std::vector<bool> reached_from(const Chart& chart, const Index& index, std::vect
             continue;
         }
         seen[at] = true;
-        std::ranges::copy(targets(chart.stations[at].ways, index), std::back_inserter(todo));
+        std::ranges::copy(targets(chart.stations[at], index), std::back_inserter(todo));
     }
     return seen;
 }
@@ -508,7 +525,7 @@ std::set<std::string, std::less<>> before(const Chart& chart, std::string_view s
     const Index index = index_by_id(chart);
     std::vector<std::vector<std::size_t>> from(chart.stations.size());
     for (std::size_t i = 0; i < chart.stations.size(); ++i) {
-        for (const std::size_t to : targets(chart.stations[i].ways, index)) {
+        for (const std::size_t to : targets(chart.stations[i], index)) {
             from[to].push_back(i);
         }
     }
@@ -537,7 +554,7 @@ std::vector<Cell> cells_in_one_line(const Chart& chart) {
     const Index index = index_by_id(chart);
     std::vector<std::vector<std::size_t>> next;
     for (const ChartStation& s : chart.stations) {
-        next.push_back(targets(s.ways, index));
+        next.push_back(targets(s, index));
     }
     const std::vector<int> depth = depths(chart, next);
     std::vector<Cell> out(chart.stations.size());

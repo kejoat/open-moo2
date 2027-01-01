@@ -5,10 +5,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 
 #include "../test_tmp.hpp"
+#include "kept_copies.hpp"
 #include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/safe_file.hpp"
@@ -72,19 +74,24 @@ TEST_CASE("guide: a campaign with the name of a device gets a folder that every 
     fs::remove_all(root);
 }
 
-// A full disk: the folders are made, no file gets into them. Once this was a path too long for Windows, which the
-// program can use now (#2094).
-TEST_CASE("guide: a folder in which nothing can be written goes away again", "[editor][guide][review]") {
+// A full disk: the folder is made, no file gets into it, and it is the same one at every try: nothing is taken away,
+// for somebody else may have put something there. Once this was a path too long for Windows, which the program can use
+// now (#2094).
+TEST_CASE("guide: a folder in which nothing can be written stays the only one", "[editor][guide][review]") {
     const fs::path root = test::unique_root("guide-disk-full");
     const auto work = new_work(root);
     REQUIRE(work->type(Work::Text::title, "t", "Mine").empty());
-    const DiskFullAfter full{0};
-    for (int n = 0; n < 4; ++n) {
-        work->tick(5000);
-        CHECK(work->lamp() == Work::Lamp::not_saved);
+    {
+        const DiskFullAfter full{0};
+        for (int n = 0; n < 4; ++n) {
+            work->tick(5000);
+            CHECK(work->lamp() == Work::Lamp::not_saved);
+        }
+        CHECK(std::distance(fs::directory_iterator(root / "work"), fs::directory_iterator()) == 1);
+        CHECK(fs::is_empty(fs::directory_iterator(root / "work")->path()));
     }
-    CHECK(fs::exists(root / "work"));
-    CHECK(fs::is_empty(root / "work"));
+    CHECK(work->save_now());
+    CHECK(std::distance(fs::directory_iterator(root / "work"), fs::directory_iterator()) == 1);
     fs::remove_all(root);
 }
 
@@ -224,8 +231,7 @@ TEST_CASE("guide: a treaty with a people that signs none is no goal", "[editor][
     CHECK(work->plan().tasks.back().card == Card::destroy);
 }
 
-TEST_CASE("guide: at the end the own version of files changed outside lies among the copies",
-          "[editor][guide][review]") {
+TEST_CASE("guide: at the end the own version of files changed outside is kept beside them", "[editor][guide][review]") {
     const fs::path root = test::unique_root("guide-rescue");
     const auto work = new_work(root);
     REQUIRE(work->type(Work::Text::title, "t", "Mine").empty());
@@ -237,11 +243,12 @@ TEST_CASE("guide: at the end the own version of files changed outside lies among
     CHECK(work->rescue());
     CHECK(work->rescue());  // once is enough
     CHECK(*campaign::read_folder(work->folder())->find("text/en.json") == theirs);
-    int mine = 0;
-    for (const Copy& copy : Copies{copies_folder(root) / work->folder().filename()}.list()) {
-        const auto files = Copies::read(copy);
-        REQUIRE(files.has_value());
-        mine += files->find("text/en.json")->find("Mine and better") != std::string::npos ? 1 : 0;
+    const auto state = read_version(Copies{copies_folder(root) / work->folder().filename()}.state());
+    REQUIRE(state);
+    int mine = state->files.find("text/en.json")->find("Mine and better") != std::string::npos ? 1 : 0;
+    for (const test::Copy& copy : test::copies_in(copies_folder(root) / work->folder().filename())) {
+        const std::string* text = copy.version.files.find("text/en.json");
+        mine += text->find("Mine and better") != std::string::npos ? 1 : 0;
     }
     CHECK(mine == 1);
 }

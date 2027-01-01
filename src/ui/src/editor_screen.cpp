@@ -445,8 +445,7 @@ void EditorScreen::words_spots(std::vector<Spot>& out) const {
 void EditorScreen::status_spots(std::vector<Spot>& out) const {
     const Places at = places();
     if (work().lamp() == Lamp::outside) {
-        out.push_back({.id = kTakeIt, .rect = at.take, .label = say({"Take it", "Übernehmen"})});
-        out.push_back({.id = kKeepMine, .rect = at.repair, .label = say({"Keep mine", "Meine behalten"})});
+        out.push_back({.id = kChooseVersion, .rect = at.repair, .label = say(editor_parts::kChooseWord)});
     } else if (note_.empty() && work().advice().repaired) {
         const editor::Words& button = work().advice().button;
         out.push_back({.id = kRepair, .rect = at.repair, .label = german() ? button.de : button.en});
@@ -465,8 +464,7 @@ std::string EditorScreen::status() const {
         return note_;
     }
     if (work().lamp() == Lamp::outside) {
-        return say({"Another program has changed the files of this campaign.",
-                    "Ein anderes Programm hat die Dateien dieser Kampagne geändert."});
+        return say(editor_parts::kTwoVersions);
     }
     return work().lamp() == Lamp::not_saved ? words(work().why()) : words(work().advice().text);
 }
@@ -893,16 +891,9 @@ Transition EditorScreen::back() {
 
 // To the list, from the first page or by DONE on the last one; the page stays until everything is saved.
 Transition EditorScreen::leave() {
-    desk_->work->finish_typing();
-    if (const editor::Words note = desk_->work->take_note(); !note.empty()) {  // nobody would read it any more
-        tell(said(note));
-        return Transition::stay();
-    }
-    if (!desk_->work->save_now() && !std::exchange(leave_anyway_, true)) {
-        tell(say({"Not saved yet. Once more leaves all the same, and the last changes are lost.",
-                  "Noch nicht gespeichert. Noch einmal verlässt den Editor trotzdem, die letzten Änderungen gehen "
-                  "verloren."}));
-        return Transition::stay();
+    if (const auto first = editor_parts::before_leaving(*desk_, leave_anyway_)) {
+        tell(said(*first));
+        return editor_parts::long_words(host_, say(editor_parts::kBoxTitle), said(*first)).value_or(Transition::stay());
     }
     if (place_->page != EditorPage::name) {
         go(EditorPage::name);  // where the campaign is opened next time
@@ -975,6 +966,8 @@ Transition EditorScreen::press(int id) {
                 return Transition::stay();
             }
             return after_step(say({"Taken over:", "Übernommen:"}), plan().title);
+        case kChooseVersion:
+            return editor_parts::ask_version(*desk_, host_);
         case kKeepMine:
             tell(said(desk.keep_mine()));
             return Transition::stay();
@@ -1356,11 +1349,18 @@ Transition EditorScreen::tick() {
     desk_->work->tick(1000 / ScreenStack::kTicksPerSecond);
     if (const editor::Words note = desk_->work->take_note(); !note.empty()) {
         tell(said(note));
+        // Nobody is taken out of a text he is writing.
+        if (auto box = desk_->work->typing()
+                           ? std::nullopt
+                           : editor_parts::long_words(host_, say(editor_parts::kBoxTitle), said(note))) {
+            return std::move(*box);
+        }
     }
     if (ticks_ % static_cast<std::uint32_t>(kLookOutsideTicks) == 0) {
         desk_->work->look_outside();
     }
-    return Transition::stay();
+    auto version = editor_parts::on_two_versions(*desk_, host_, [this](int id) { return press(id); });
+    return version ? std::move(*version) : Transition::stay();
 }
 
 ClickSound EditorScreen::click_sound(render::Point at) const {

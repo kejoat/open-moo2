@@ -62,9 +62,10 @@ struct ChartStation {
     std::size_t node = 0;  // its number in the file
     Cell cell{};
     std::vector<ChartWay> ways{};
-    std::size_t pages = 0;  // of a scene or an ending
-    bool victory = true;    // an ending
-    bool play_on = true;    // a map: the player may stay on it after the victory (its own word, else the campaign's)
+    std::vector<std::string> more_to{};  // where the answers lead that are too many to be shown
+    std::size_t pages = 0;               // of a scene or an ending
+    bool victory = true;                 // an ending
+    bool play_on = true;  // a map: the player may stay on it after the victory (its own word, else the campaign's)
     // A map: something comes along into it out of an earlier one (#2488), and that not without limits. `behind_map`:
     // another map lies on a way to it, else nothing can come.
     bool brings = false, brings_part = false, behind_map = false;

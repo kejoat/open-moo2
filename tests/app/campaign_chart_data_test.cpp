@@ -218,6 +218,10 @@ TEST_CASE("campaign chart: maps of a campaign with rules of its own are the ones
     p.press(ui::Key::tab);
     p.press(ui::Key::tab);  // START, CHANGE
     p.press(ui::Key::enter);
+    // The files are another version than the editor has saved: the box asks, and they are taken.
+    REQUIRE(p.session.editor_desk.lock()->work->question());
+    p.session.editor_desk.lock()->take_version = true;
+    p.stack.tick();
     editor::Work& work = *p.session.editor_desk.lock()->work;
     // The first map was made under the other rules: the chart says so, and the game would refuse it.
     while (work.look_at_next_map()) {

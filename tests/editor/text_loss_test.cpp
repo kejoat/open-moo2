@@ -21,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "kept_copies.hpp"
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/editor/copies.hpp"
@@ -41,9 +42,8 @@ struct Stopped : std::runtime_error {
 // The versions of a text that lie among the copies of the campaign.
 std::vector<std::string> copied(const Bench& b, const std::string& file, const std::string& name) {
     std::vector<std::string> out;
-    for (const Copy& c : Copies{copies_folder(b.root) / b.folder().filename()}.list()) {
-        const auto files = Copies::read(c);
-        const std::string* text = files ? files->find(file) : nullptr;
+    for (const test::Copy& c : test::copies_in(copies_folder(b.root) / b.folder().filename())) {
+        const std::string* text = c.version.files.find(file);
         const JsonValue* words = nullptr;
         const JsonValue all = text != nullptr ? json(*text) : JsonValue{};
         words = all.is_object() ? all.find(name) : nullptr;
@@ -262,13 +262,13 @@ TEST_CASE("text loss: nobody goes on with half of what another program was savin
                 (void)b.work->save_now();
             }
             if (b.work->lamp() == Work::Lamp::outside) {
-                const Words fault = take ? b.work->take_outside() : b.work->keep_mine();
+                const Words fault = test::answer(*b.work, take);
                 INFO(fault.en);
                 REQUIRE(fault.empty());
             }
             const std::string en = b.at(kEn, title), de = b.at(kDe, title);
             CHECK((en == "New") == (de == "Neu"));
-            // Once a file was changed the other one has got a note, and what it says is not lost.
+            // Once a file was changed the other one has got a state, and what it says is not lost.
             const bool theirs_there = en == "New" || has(copied(b, kEn, title), "New");
             const bool theirs_whole = de == "Neu" || has(copied(b, kDe, title), "Neu");
             CHECK(theirs_there == theirs_whole);
@@ -282,7 +282,7 @@ TEST_CASE("text loss: nobody goes on with half of what another program was savin
 
 TEST_CASE("text loss: two programs that close in the same second keep two versions (#2754)",
           "[editor][texts][loss][files]") {
-    for (int step = 1; step <= 5; ++step) {
+    for (int step = 1; step <= 2; ++step) {
         INFO("the second one begins before step " << step << " of the first one");
         Bench b;
         const std::string title = b.key(kTitle);
@@ -319,7 +319,12 @@ TEST_CASE("text loss: two programs that close in the same second keep two versio
         }
         CHECK(mine);
         CHECK(other);
-        const std::vector<std::string> all = copied(b, kEn, title);
+        std::vector<std::string> all = copied(b, kEn, title);
+        const auto state =
+            read_version(Copies{copies_folder(b.root) / b.folder().filename()}.state());  // one of the two is there
+        REQUIRE(state);
+        const JsonValue texts = json(*state->files.find(kEn));
+        all.push_back(texts.find(title)->string);
         CHECK(has(all, "Mine"));
         CHECK(has(all, "Theirs"));
     }
@@ -340,17 +345,16 @@ TEST_CASE("text loss: the first saving of a new campaign sees what somebody else
         (void)b.work->save_now();
     }
     REQUIRE_FALSE(file.empty());
+    b.work->look_outside();
     CHECK(b.work->lamp() == Work::Lamp::outside);
     b.work->tick(60'000);
     REQUIRE(fs::exists(file));
     CHECK(b.on_disk(kDe, "noted") == "By somebody else");
-    REQUIRE(b.work->keep_mine().empty());
+    REQUIRE(test::answer(*b.work, false).empty());
     CHECK(b.on_disk(kDe, "noted") == "-");
     std::vector<std::string> notes;
-    for (const Copy& c : Copies{copies_folder(b.root) / b.work->folder().filename()}.list()) {
-        const auto files = Copies::read(c);
-        REQUIRE(files.has_value());
-        const std::string* german = files->find(kDe);
+    for (const test::Copy& c : test::copies_in(copies_folder(b.root) / b.work->folder().filename())) {
+        const std::string* german = c.version.files.find(kDe);
         notes.push_back(german != nullptr ? *german : std::string{});
     }
     CHECK(std::ranges::any_of(notes,

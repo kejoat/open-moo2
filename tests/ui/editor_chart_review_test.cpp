@@ -245,7 +245,9 @@ TEST_CASE("chart page review: while a way asks for its target nothing else goes"
         std::filesystem::path file = t.work().folder() / "text" / "en.json";
         std::ofstream(file, std::ios::binary | std::ios::app) << "\n";
         t.desk->work->look_outside();
-        t.click(editor_spot::kTakeIt);
+        REQUIRE(t.desk->work->question());
+        t.desk->take_version = true;
+        t.fields.stack.tick();
         CHECK_FALSE(t.chart().picking().has_value());
     }
 }

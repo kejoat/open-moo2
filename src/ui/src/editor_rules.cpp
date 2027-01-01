@@ -443,8 +443,7 @@ std::string MapRulesScreen::status() const {
         return note_;
     }
     if (work().lamp() == Lamp::outside) {
-        return say({"Another program has changed the files of this campaign.",
-                    "Ein anderes Programm hat die Dateien dieser Kampagne geändert."});
+        return say(editor_parts::kTwoVersions);
     }
     if (work().lamp() == Lamp::not_saved) {
         return said(work().why());
@@ -1299,6 +1298,8 @@ Transition MapRulesScreen::press(int id) {
                 return Transition::stay();
             }
             return after_step(say({"Taken over:", "Übernommen:"}), work().plan().title);
+        case kChooseVersion:
+            return editor_parts::ask_version(*desk_, host_);
         case kKeepMine:
             tell(said(desk.keep_mine()));
             return Transition::stay();
@@ -1988,6 +1989,12 @@ Transition MapRulesScreen::tick() {
     desk_->work->tick(1000 / ScreenStack::kTicksPerSecond);
     if (const editor::Words note = desk_->work->take_note(); !note.empty()) {
         tell(said(note));
+        // Nobody is taken out of a text he is writing.
+        if (auto box = desk_->work->typing()
+                           ? std::nullopt
+                           : editor_parts::long_words(host_, say(editor_parts::kBoxTitle), said(note))) {
+            return std::move(*box);
+        }
     }
     if (ticks_ % static_cast<std::uint32_t>(kLookOutsideTicks) == 0) {
         desk_->work->look_outside();
@@ -1995,7 +2002,8 @@ Transition MapRulesScreen::tick() {
     if (ticks_ % kLookAheadTicks == 0 && !dragging_ && !held_) {
         (void)desk_->work->look_at_next_map();
     }
-    return Transition::stay();
+    auto version = editor_parts::on_two_versions(*desk_, host_, [this](int id) { return press(id); });
+    return version ? std::move(*version) : Transition::stay();
 }
 
 ClickSound MapRulesScreen::click_sound(render::Point at) const {

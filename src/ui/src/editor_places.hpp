@@ -23,7 +23,7 @@ inline constexpr std::int32_t kStatusRule = 377, kStatusText = 385, kStatusPitch
 // The row at the bottom: back, undo, play, next.
 inline constexpr std::array<render::Rect, 4> kFooter{
     {{40, 418, 124, 20}, {184, 418, 124, 20}, {332, 418, 124, 20}, {476, 418, 124, 20}}};
-inline constexpr render::Rect kRepairButton{454, 384, 130, 20}, kTakeItButton{316, 384, 130, 20};
+inline constexpr render::Rect kRepairButton{454, 384, 130, 20};
 
 // Page 1.
 inline constexpr render::Rect kTitleField{kLeft, 146, 440, 18};
@@ -100,7 +100,7 @@ struct Places {
     render::Rect area{};
     std::int32_t area_pitch = kWordsPitch;
     std::size_t area_lines = kEditorLines;
-    render::Rect repair = kRepairButton, take = kTakeItButton;
+    render::Rect repair = kRepairButton;
 
     // Only the page "console": its letters, its frame and the parts nobody clicks.
     std::optional<ReadingFont> font{};       // of the texts

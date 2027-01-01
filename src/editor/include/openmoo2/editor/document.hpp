@@ -110,7 +110,7 @@ public:
     [[nodiscard]] ChangeResult change(std::string name, std::vector<Command> commands);
     // The same, but it belongs to the step before: both are taken back together.
     [[nodiscard]] bool join(std::vector<Command> commands);
-    // Takes the last step back as if it had never been: Redo does not lead to it.
+    // Takes the last step back as if it had never been: Redo leads to where it led before.
     void drop_last();
     // Typing in one field: changes of the same value are one step until finish_typing() or any other change.
     // `before` belongs to the step of the first letter (a text that gets a name of its own).
@@ -170,7 +170,13 @@ private:
     std::vector<FileText> tidy_{};  // each file in our layout, kept up to date
     Handwriting hand_{};
     std::vector<Done> done_{}, undone_{};
-    std::optional<Path> typing_{};  // the value the last step typed into
+    // What the last step has made forgotten, for drop_last(): the steps for Redo, and the oldest one.
+    struct Forgotten {
+        std::vector<Done> undone{};
+        std::optional<Done> oldest{};
+    };
+    std::optional<Forgotten> forgotten_{};  // none = the last step was not made just now
+    std::optional<Path> typing_{};          // the value the last step typed into
 };
 
 inline constexpr std::size_t kMaxSteps = 1000;  // to undo; the oldest are forgotten

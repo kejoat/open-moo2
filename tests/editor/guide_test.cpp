@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "../test_tmp.hpp"
+#include "kept_copies.hpp"
 #include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/texts.hpp"
@@ -454,11 +455,11 @@ TEST_CASE("guide: saved by itself, in a folder with the campaign's name, and ope
         CHECK_FALSE(work->save_now());
     };
     outside("Theirs");
-    CHECK(work->take_outside().empty());
+    CHECK(test::answer(*work, true).empty());
     CHECK(work->plan().title == "Theirs");
     CHECK(work->lamp() == Work::Lamp::saved);
     outside("Again");
-    CHECK(work->keep_mine().empty());
+    CHECK(test::answer(*work, false).empty());
     CHECK(work->lamp() == Work::Lamp::saved);
     CHECK(campaign::read_folder(work->folder())->find("text/en.json")->find("Theirs") != std::string::npos);
     fs::remove_all(root);

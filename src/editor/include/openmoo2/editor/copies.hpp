@@ -1,22 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// Older states of a campaign (docs/design/campaign-editor-steps.md section 3.4, #1498): one folder for each, readable
-// like any campaign, in a folder of their own outside of the campaign. A copy is complete when its campaign.json is
-// there, which is written last; anything else is passed over.
+// The versions of a campaign that are kept beside its folder (docs/design/campaign-editor-steps.md section 3.4, #1498,
+// #2840): each one file (kept_version.hpp), in a folder of their own outside of the campaign. The folders that programs
+// before 0.168 have made there stay as they are.
 #include <cstddef>
-#include <cstdint>
 #include <filesystem>
-#include <functional>
-#include <map>
-#include <optional>
 #include <string>
-#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/editor/document.hpp"
+#include "openmoo2/editor/kept_version.hpp"
 
 namespace openmoo2::editor {
 
@@ -27,50 +24,25 @@ struct Moment {
     [[nodiscard]] std::string text() const;  // "2026-12-27 14:30:05"
 };
 [[nodiscard]] Moment now();
+// When the newest of these files of the folder was written, as Moment::text(); empty = nobody can tell.
+[[nodiscard]] std::string newest_time(const std::filesystem::path& folder, const campaign::PackageFiles& files);
 
-enum class CopyKind : std::uint8_t {
-    day,      // the campaign as a day of work found it; also before a newer program changes it for the first time
-    pack,     // before it is packed
-    outside,  // what another program had written, or what was here when that was taken
-    named,    // the author asked for it; never taken away
-};
-
-struct Copy {
-    std::filesystem::path folder{};
-    CopyKind kind = CopyKind::day;
-    std::string name{};     // of a named one
-    std::string time{};     // Moment::text()
-    std::string program{};  // the version that made it
-};
-
-inline constexpr std::size_t kMostCopies = 10;  // without the named ones; the oldest go
+inline constexpr std::size_t kMostCopies = 10;  // of days; the oldest go. A version that was not chosen always stays.
 
 class Copies {
 public:
-    // The folder of all copies of one campaign; made when the first copy is.
+    // The folder of one campaign; made when the first file is.
     explicit Copies(std::filesystem::path folder) : folder_(std::move(folder)) {}
 
     [[nodiscard]] const std::filesystem::path& folder() const noexcept { return folder_; }
-    // Keeps the files. The error says why not; then nothing may be written over them. For `day` one that is there from
-    // the same day and program is enough.
-    [[nodiscard]] Expected<std::filesystem::path, Words> keep(const campaign::PackageFiles& files, CopyKind kind,
-                                                              const Moment& when, std::string_view name = {});
-    // The complete copies, the newest first.
-    [[nodiscard]] std::vector<Copy> list() const;
-    [[nodiscard]] static Expected<campaign::PackageFiles, Words> read(const Copy& copy);
-
-    // ---- a writing of several files that a stop could cut in two (storage.cpp) ----
-    struct Unfinished {
-        campaign::PackageFiles after{};               // what is being written
-        std::map<std::string, std::string> before{};  // SHA-256 of each file that was there
-        std::string mark{};                           // whoever made the note knows it again by this
-        // Read back: all its files are there as they were written. Else it must never be finished: one that is missing
-        // would be taken for one that is to go.
-        bool whole = true;
-    };
-    [[nodiscard]] Words begin(const Unfinished& writing, const Moment& when);  // why not, empty = noted
-    void finished();
-    [[nodiscard]] std::optional<Unfinished> unfinished() const;
+    // The file with the state of the last saving.
+    [[nodiscard]] std::filesystem::path state() const { return folder_ / "saved.omcampaign"; }
+    // Keeps the files as `day` or `outside`, and reads them again; where they lie. The error says why not: then nothing
+    // may be written over them. Of a day and a program one copy is enough, and one of the same files that is there.
+    [[nodiscard]] Expected<std::filesystem::path, Words> keep(const campaign::PackageFiles& files, VersionKind kind,
+                                                              const Moment& when);
+    // The files that may be copies, the last name first: of one day, the newest. Not the state.
+    [[nodiscard]] std::vector<std::filesystem::path> files() const;
 
 private:
     std::filesystem::path folder_{};
@@ -86,21 +58,5 @@ struct Difference {
 
 // Whether a folder lies in another one or is the same.
 [[nodiscard]] bool is_inside(const std::filesystem::path& folder, const std::filesystem::path& of);
-
-// For tests only: as long as one lives, `step` is called before everything that copies.cpp and storage.cpp do on the
-// disk. It throws where the program is to be stopped.
-class BeforeEachStep {
-public:
-    explicit BeforeEachStep(std::function<void()> step);
-    ~BeforeEachStep();
-    BeforeEachStep(const BeforeEachStep&) = delete;
-    BeforeEachStep& operator=(const BeforeEachStep&) = delete;
-    BeforeEachStep(BeforeEachStep&&) = delete;
-    BeforeEachStep& operator=(BeforeEachStep&&) = delete;
-    static void now();  // called by the two
-
-private:
-    std::function<void()> step_;
-};
 
 }  // namespace openmoo2::editor

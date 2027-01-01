@@ -113,6 +113,7 @@ private:
     [[nodiscard]] Cell room_for(const WayRef& way, std::string_view target, std::vector<Cell>& cells) const;
     // Moves a station one column on, with those behind it on its line and whatever stands in the way.
     void push(std::string_view station, std::vector<Cell>& cells) const;
+    [[nodiscard]] std::optional<Words> hidden_way_to(std::string_view station) const;
     [[nodiscard]] ChartResult add_at(StationKind kind, const std::vector<WayRef>& ways, const std::string& target,
                                      Cell cell, std::vector<Cell> cells, const Document* map) const;
 

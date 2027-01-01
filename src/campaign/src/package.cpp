@@ -63,7 +63,8 @@ bool meant_for_texts(std::string_view file) {
 // Notes a file or folder that is not read.
 void pass_over(PackageFiles& files, const std::string& name) {
     constexpr std::size_t kMost = 10;
-    if (files.passed_over.size() < kMost) {
+    // What a program that was stopped while writing has left behind is nobody's text.
+    if (files.passed_over.size() < kMost && !name.ends_with(".tmp")) {
         files.passed_over.push_back(name);
     }
 }

@@ -91,8 +91,12 @@ std::filesystem::path beside_of_our_own(const std::filesystem::path& file) {
 #else
     const auto process = static_cast<std::uint64_t>(::getpid());
 #endif
-    std::filesystem::path out = file;
-    out += std::format(".{}-{}.tmp", process, calls.fetch_add(1));
+    std::filesystem::path out;
+    std::error_code ec;
+    do {  // a number of a process comes again after a restart, and another computer has its own
+        out = file;
+        out += std::format(".{}-{}.tmp", process, calls.fetch_add(1));
+    } while (std::filesystem::exists(std::filesystem::symlink_status(out, ec)));
     return out;
 }
 
@@ -190,27 +194,51 @@ std::optional<FileProblem> write_beside(const std::filesystem::path& file, std::
     return write_whole(beside(file), file, bytes) ? std::nullopt : std::optional{FileProblem::write};
 }
 
-std::optional<FileProblem> take_place(const std::filesystem::path& file,
-                                      [[maybe_unused]] std::chrono::milliseconds patience) {
-    std::error_code ec;
-    std::filesystem::rename(beside(file), file, ec);
+namespace {
+// Puts the finished `temp` in the place of `file`; `ready`: replace_file_when. After a fault `temp` is gone.
+std::optional<FileProblem> take_place_of(const std::filesystem::path& temp, const std::filesystem::path& file,
+                                         [[maybe_unused]] std::chrono::milliseconds patience,
+                                         const std::function<bool()>& ready = {}) {
+    std::error_code ec, ignore;
+    bool left_alone = false;
+    const auto taken = [&] {
+        left_alone = ready && !ready();
+        if (!left_alone) {
+            std::filesystem::rename(temp, file, ec);
+        }
+        return left_alone || !ec;
+    };
+    bool over = taken();
 #if defined(_WIN32)
     // Windows refuses while somebody has one of the two open, if only to read it: he is through in a moment (#1060).
-    if (ec && may_be_let_go(file)) {
+    if (!over && may_be_let_go(file)) {
         const auto until = std::chrono::steady_clock::now() + patience;
-        while (ec && wait_for_next_try(until)) {
-            std::filesystem::rename(beside(file), file, ec);
+        while (!over && wait_for_next_try(until)) {
+            over = taken();
         }
     }
 #endif
-    if (ec) {
-        OPENMOO2_LOG_DEBUG("core", "'{}' could not be replaced: {}", log::path_str(file), ec.message());
-        drop_beside(file);
-        return FileProblem::replace;
+    if (!over || left_alone) {
+        OPENMOO2_LOG_DEBUG("core", "'{}' is not replaced: {}", log::path_str(file),
+                           left_alone ? std::string{"it has changed"} : ec.message());
+        std::filesystem::remove(temp, ignore);
+        return left_alone ? FileProblem::held : FileProblem::replace;
     }
     (void)flush_folder(file.parent_path());
     written(file);
     return std::nullopt;
+}
+}  // namespace
+
+std::optional<FileProblem> take_place(const std::filesystem::path& file, std::chrono::milliseconds patience) {
+    return take_place_of(beside(file), file, patience);
+}
+
+std::optional<FileProblem> replace_file_when(const std::filesystem::path& file, std::span<const std::uint8_t> bytes,
+                                             const std::function<bool()>& ready, std::chrono::milliseconds patience) {
+    const std::filesystem::path temp = beside_of_our_own(file);
+    return write_whole(temp, file, bytes) ? take_place_of(temp, file, patience, ready)
+                                          : std::optional{FileProblem::write};
 }
 
 void drop_beside(const std::filesystem::path& file) noexcept {
@@ -270,11 +298,11 @@ bool move_to_free_name(const std::filesystem::path& from, const std::filesystem:
     return take_free_name(from, to, ec);
 }
 
-std::optional<FileProblem> create_file(const std::filesystem::path& file, std::span<const std::uint8_t> bytes,
-                                       [[maybe_unused]] std::chrono::milliseconds patience) {
+std::optional<FileProblem> make_file(const std::filesystem::path& file, std::span<const std::uint8_t> bytes,
+                                     [[maybe_unused]] std::chrono::milliseconds patience) {
     std::error_code ec;
     if (std::filesystem::exists(std::filesystem::symlink_status(file, ec))) {
-        return std::nullopt;
+        return FileProblem::held;
     }
     const std::filesystem::path temp = beside_of_our_own(file);
     if (!write_whole(temp, file, bytes)) {
@@ -287,15 +315,22 @@ std::optional<FileProblem> create_file(const std::filesystem::path& file, std::s
         made = take_free_name(temp, file, ec);
     }
 #endif
-    if (!made) {
-        std::error_code ignore;
-        std::filesystem::remove(temp, ignore);
+    if (made) {
+        return std::nullopt;
     }
-    if (ec) {
-        OPENMOO2_LOG_DEBUG("core", "'{}' could not be made: {}", log::path_str(file), ec.message());
-        return FileProblem::replace;
+    std::error_code ignore;
+    std::filesystem::remove(temp, ignore);
+    if (!ec) {
+        return FileProblem::held;
     }
-    return std::nullopt;
+    OPENMOO2_LOG_DEBUG("core", "'{}' could not be made: {}", log::path_str(file), ec.message());
+    return FileProblem::replace;
+}
+
+std::optional<FileProblem> create_file(const std::filesystem::path& file, std::span<const std::uint8_t> bytes,
+                                       std::chrono::milliseconds patience) {
+    const auto problem = make_file(file, bytes, patience);
+    return problem == FileProblem::held ? std::nullopt : problem;
 }
 
 namespace {

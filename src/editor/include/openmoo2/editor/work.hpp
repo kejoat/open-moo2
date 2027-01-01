@@ -35,10 +35,7 @@ namespace openmoo2::editor {
 struct Meant;    // text_rule.hpp
 struct OwnText;  // own_text.hpp
 
-// Where the campaigns made here lie, and their older states, in the player's folder of campaigns.
-[[nodiscard]] std::filesystem::path work_folder(const std::filesystem::path& campaigns);
-[[nodiscard]] std::filesystem::path copies_folder(const std::filesystem::path& campaigns);
-// Where the tables of their texts lie that somebody else translates (text_table.hpp).
+// Where the tables of the texts of the campaigns made here lie that somebody else translates (text_table.hpp).
 [[nodiscard]] std::filesystem::path tables_folder(const std::filesystem::path& campaigns);
 
 class Work {
@@ -50,8 +47,8 @@ public:
         untouched,  // new, and nothing was done yet: nothing lies on the disk
         saved,
         saving,     // changed; written in a moment
-        not_saved,  // why() says the reason; it is tried again
-        outside,    // another program has changed the files: take_outside() or keep_mine()
+        not_saved,  // or not all of it: why() says the reason; it is tried again
+        outside,    // the folder has another version than was saved last: take_outside() or keep_mine()
     };
     enum class Text : std::uint8_t { title, begin, end, place };
 
@@ -169,6 +166,8 @@ public:
     // without words is none. Every other step does it by itself first. True: what was typed had to be taken back, and
     // take_note() says why.
     bool finish_typing();
+    // Whether somebody is in the middle of a text: from its first letter until the field is left.
+    [[nodiscard]] bool typing() const noexcept { return typed_.has_value(); }
     // What the page has to say once: why the typing of a field was taken back when it was left, or that an interrupted
     // saving lies among the copies. Empty = nothing.
     [[nodiscard]] Words take_note() { return std::exchange(taken_back_, {}); }
@@ -189,13 +188,20 @@ public:
     void tick(int milliseconds);
     // The author is done with it: a new campaign that nobody has changed is worth writing, too (#2296).
     void keep() noexcept { lamp_ = lamp_ == Lamp::untouched ? Lamp::saving : lamp_; }
-    // At once, before the campaign is played or left; false = it could not be written, or is changed outside.
+    // At once, before the campaign is played or left; false = it is not on the disk, or another version is there. True
+    // also when the folder has to wait for a file somebody holds: all of it lies in one file then (Storage).
     bool save_now();
     // The program ends, or nobody will come back to this campaign: written now, or, when another program has changed
-    // the files, kept among the copies. False = neither could be done, and why() says the reason.
+    // the files, kept beside theirs; then beside() says how, else it is empty. False = it is kept nowhere, why() says
+    // the reason.
     bool rescue();
+    [[nodiscard]] const Words& beside() const noexcept { return beside_; }
     // The window got the focus: whether somebody else has worked on the files.
     void look_outside();
+    // What the author has to know when lamp() is `outside`. Nothing = there is nothing to choose any more, and the
+    // campaign is saved; or it cannot be told just now, then lamp() stays and take_note() says why. The two answers
+    // count for what this has found last.
+    [[nodiscard]] std::optional<Choice> question();
     Words take_outside();
     Words keep_mine();
     // The folder of the campaign; empty = nothing was written yet.
@@ -255,6 +261,7 @@ private:
     Words type_name(std::string step, std::string_view station, std::string_view place, const std::string& words,
                     const std::string& back);
     void changed();
+    void step_back_in();
     // Writes what the document says now, also in the middle of the typing.
     bool store();
     void listen();
@@ -298,8 +305,9 @@ private:
     std::vector<std::pair<std::string, GalaxyFacts>> made_{};  // the last ones, for undo, redo and the chart
     Lamp lamp_ = Lamp::untouched;
     Words why_{};
-    bool rescued_ = false;                            // this state lies among the copies
+    Words beside_{};
     int waited_ = 0;                                  // milliseconds since the last change
+    int unsaved_ = 0;                                 // and since the first one that is not saved
     std::pair<std::string, FieldKind> same_field_{};  // the goal and the field the last step has set
     std::string same_rule_{};                         // the same for change_rules()
     struct Naming {

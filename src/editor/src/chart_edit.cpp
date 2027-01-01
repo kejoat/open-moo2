@@ -474,14 +474,14 @@ bool ChartEdit::stays_open(const WayRef& way, const ChartStation& gone) const {
 
 ChartResult ChartEdit::add_at(StationKind kind, const std::vector<WayRef>& ways, const std::string& target, Cell cell,
                               std::vector<Cell> cells, const Document* map) const {
-    if (chart_.stations.size() >= campaign::kMaxStations) {
-        return refuse("A campaign has at most 200 stations.", "Eine Kampagne hat höchstens 200 Stationen.");
-    }
     const JsonValue* nodes = document_.find({std::string{kMain}, std::string{kStations}});
     if (nodes == nullptr || !nodes->is_array()) {
         return refuse("This campaign has no place for stations: it was made by hand, and something is missing in it.",
                       "In dieser Kampagne ist kein Platz für Stationen: Sie wurde von Hand gemacht, und etwas fehlt "
                       "darin.");
+    }
+    if (nodes->items.size() >= campaign::kMaxStations) {  // also those the chart leaves out, as two with one id
+        return refuse("A campaign has at most 200 stations.", "Eine Kampagne hat höchstens 200 Stationen.");
     }
     if (!has_words()) {
         return no_words();
@@ -590,10 +590,30 @@ ChartResult ChartEdit::add(StationKind kind, const WayRef& way, std::optional<Ce
     return add_at(kind, {way}, target, place, std::move(cells), map);
 }
 
+// Why the ways to a station cannot be changed here: an answer that is not shown leads there, too. None = they can.
+std::optional<Words> ChartEdit::hidden_way_to(std::string_view station) const {
+    for (const ChartStation& other : chart_.stations) {
+        if (std::ranges::find(other.more_to, station) != other.more_to.end()) {
+            const std::string& name = other.title.empty() ? other.id : other.title;
+            return Words{
+                std::format("An answer of the choice {} that is not shown here leads to it. Change that in the "
+                            "file first.",
+                            name),
+                std::format("Eine Antwort der Entscheidung {}, die hier nicht gezeigt wird, führt dorthin. "
+                            "Ändere das zuerst in der Datei.",
+                            name)};
+        }
+    }
+    return std::nullopt;
+}
+
 ChartResult ChartEdit::add_before(StationKind kind, std::string_view station, const Document* map) const {
     const ChartStation* s = chart_.find(station);
     if (s == nullptr) {
         return not_there();
+    }
+    if (auto hidden = hidden_way_to(station)) {
+        return Unexpected{std::move(*hidden)};
     }
     if (kind == StationKind::ending) {
         return refuse("Behind an ending nothing comes any more. Choose the station it belongs to.",
@@ -615,6 +635,9 @@ ChartResult ChartEdit::remove(std::string_view station) const {
     }
     if (chart_.stations.size() == 1) {
         return refuse("The last station has to stay.", "Die letzte Station muss bleiben.");
+    }
+    if (auto hidden = hidden_way_to(station)) {
+        return Unexpected{std::move(*hidden)};
     }
     ChartChange out;
     std::string target;  // what is looked at afterwards

@@ -29,6 +29,7 @@ namespace {
 constexpr int kSaveAfter = 1000;       // milliseconds without a change
 constexpr int kFirstSaveAfter = 3000;  // the folder gets the name of the campaign: its title is typed to the end first
 constexpr int kTryAgain = 5000;        // after a fault
+constexpr int kLongest = 10'000;       // from the first change that is not saved, also while somebody types
 constexpr int kSearch = 12;            // galaxies looked at for a fair one
 constexpr std::size_t kKeptGalaxies = 256;  // more than a campaign can have maps
 constexpr int kFirstRace = 5, kFirstRival = 10, kRaces = 13;
@@ -135,12 +136,6 @@ void follow(Plan& to, const Plan& was, const Plan& now) {
 
 }  // namespace
 
-std::filesystem::path work_folder(const std::filesystem::path& campaigns) {
-    return campaigns / "work";
-}
-std::filesystem::path copies_folder(const std::filesystem::path& campaigns) {
-    return campaigns / "copies";
-}
 std::filesystem::path tables_folder(const std::filesystem::path& campaigns) {
     return campaigns / "tables";
 }
@@ -210,17 +205,13 @@ Expected<std::unique_ptr<Work>, Words> Work::open(const std::filesystem::path& f
         const campaign::Problem& first = opened.error().front();
         return Unexpected<Words>{{plain_words(first, false), plain_words(first, true)}};
     }
-    const JsonValue* stations = opened->document.find({std::string{parts::kMain}, std::string{parts::kStations}});
-    if (stations != nullptr && stations->items.size() > campaign::kMaxStations) {
-        return Unexpected<Words>{{std::format("This campaign has {} stations; at most {} are possible.",
-                                              stations->items.size(), campaign::kMaxStations),
-                                  std::format("Diese Kampagne hat {} Stationen; höchstens {} sind möglich.",
-                                              stations->items.size(), campaign::kMaxStations)}};
-    }
     std::unique_ptr<Work> out{new Work(std::move(opened->document), std::move(campaigns), std::move(look))};
     out->storage_.emplace(std::move(opened->storage));
     out->taken_back_ = out->storage_->take_note();
-    out->lamp_ = Lamp::saved;
+    // A saving that was cut off goes on by itself; another version in the folder is the author's to judge.
+    out->lamp_ = opened->state == SaveResult::State::saved  ? Lamp::saved
+                 : opened->state == SaveResult::State::kept ? Lamp::saving
+                                                            : Lamp::outside;
     out->renew();
     OPENMOO2_LOG_INFO("editor", "opened {}", log::path_str(folder));
     return out;
@@ -386,7 +377,7 @@ void Work::judge() {
 
 void Work::changed() {
     waited_ = 0;
-    rescued_ = false;
+    unsaved_ = lamp_ == Lamp::saving ? unsaved_ : 0;
     if (lamp_ != Lamp::outside) {
         lamp_ = Lamp::saving;
     }
@@ -540,17 +531,30 @@ bool Work::finish_typing() {
     return !fault.empty();
 }
 
+// A step that was taken back for a new one, which was refused, is there again.
+void Work::step_back_in() {
+    if (document_.redo()) {
+        renew();
+        changed();
+    }
+}
+
 Words Work::set_field(std::string step, const Task& value, FieldKind field) {
     // The step before is taken back when it was about the same field, so this one leads from where it began.
-    if (same_field_ != std::pair{value.id, field}) {
-        finish_typing();
-    } else if (document_.undo()) {
+    const std::pair same{value.id, field};
+    const bool again = same_field_ == same && document_.undo();
+    if (again) {
         renew();
         changed();  // the files hold the value before, also when nothing is different in the end
+    } else {
+        finish_typing();
     }
     Plan to = plan_;
     const auto task = std::ranges::find(to.tasks, value.id, &Task::id);
     if (task == to.tasks.end()) {
+        if (again) {
+            step_back_in();
+        }
         return {"There is no such goal.", "Dieses Ziel gibt es nicht."};
     }
     switch (field) {
@@ -580,6 +584,11 @@ Words Work::set_field(std::string step, const Task& value, FieldKind field) {
     }
     const std::size_t steps = document_.steps();
     Words fault = change(std::move(step), std::move(to));
+    if (!fault.empty() && again) {  // what was taken before stays, with its step
+        step_back_in();
+        same_field_ = same;
+        return fault;
+    }
     // Back at the value it had at first: there is no step to go on with.
     same_field_ = fault.empty() && document_.steps() > steps ? std::pair{value.id, field}
                                                              : std::pair{std::string{}, FieldKind::none};
@@ -923,19 +932,25 @@ Expected<Work::Change, Words> Work::with_words(std::vector<Command> commands) co
 Work::RuleDid Work::change_rules(std::string step, std::string_view station,
                                  const std::function<RuleResult(const RuleEdit&)>& make, const std::string& same) {
     const std::string map{station};
-    if (!same.empty() && same_rule_ == same) {
-        // The step before was about the same: this one leads from where it began.
-        if (document_.undo()) {
-            renew();
-            changed();
-        }
+    // The step before was about the same: this one leads from where it began.
+    const bool again = !same.empty() && same_rule_ == same && document_.undo();
+    if (again) {
+        renew();
+        changed();
     } else {
         finish_typing();
     }
     same_rule_.clear();
+    const auto refused = [&](Words fault) {
+        if (again) {  // what was taken before stays, with its step
+            step_back_in();
+            same_rule_ = same;
+        }
+        return RuleDid{.fault = std::move(fault)};
+    };
     auto made = make(RuleEdit{document_, map, galaxy_of_map(map)});
     if (!made) {
-        return {.fault = made.error()};
+        return refused(made.error());
     }
     if (made->commands.empty()) {
         return {.chosen = std::move(made->chosen), .member = std::move(made->member)};
@@ -944,7 +959,7 @@ Work::RuleDid Work::change_rules(std::string step, std::string_view station,
     if (Words fault = whole ? carry_out(std::move(step), std::move(whole->commands), {.words = std::move(whole->words)})
                             : whole.error();
         !fault.empty()) {
-        return {.fault = std::move(fault)};
+        return refused(std::move(fault));
     }
     renew();
     changed();
@@ -1370,7 +1385,9 @@ std::optional<Words> Work::make_folder() {
     for (int n = 0;; ++n) {
         const std::string name = free_id(id_from(plan_.title), taken);
         folder = root / name;
-        if (std::filesystem::create_directory(folder, ec)) {
+        // A name that still has a state belongs to a campaign whose folder was deleted: that stays what it was.
+        const bool free = !std::filesystem::exists(Copies{copies_folder(campaigns_) / name}.state(), ec);
+        if (free && std::filesystem::create_directory(folder, ec)) {
             break;
         }
         constexpr int kMostTries = 1000;
@@ -1379,18 +1396,7 @@ std::optional<Words> Work::make_folder() {
         }
         taken.push_back(name);
     }
-    auto made = Storage::create(folder, copies_folder(campaigns_) / folder.filename(), document_.files());
-    if (!made) {
-        // It is tried once more in a few seconds, in another folder when this one stays: whatever somebody else has put
-        // there meanwhile is his. An empty folder goes, nothing else.
-        for (const std::filesystem::path& empty : {folder / "text", folder}) {
-            if (std::filesystem::is_directory(std::filesystem::symlink_status(empty, ec))) {
-                std::filesystem::remove(empty, ec);
-            }
-        }
-        return made.error();
-    }
-    storage_.emplace(std::move(*made));
+    storage_.emplace(Storage::for_new(folder, copies_folder(campaigns_) / folder.filename()));
     OPENMOO2_LOG_INFO("editor", "the campaign lies in {}", log::path_str(folder));
     return std::nullopt;
 }
@@ -1402,8 +1408,9 @@ bool Work::save_now() {
 
 // What the storage has to tell goes to the page with everything else.
 void Work::listen() {
-    if (Words said = storage_->take_note(); !said.empty()) {
-        taken_back_ = std::move(said);
+    if (const Words said = storage_->take_note(); !said.empty()) {
+        const std::string gap = taken_back_.empty() ? "" : " ";  // nobody has read the one before yet
+        taken_back_ = {taken_back_.en + gap + said.en, taken_back_.de + gap + said.de};
     }
 }
 
@@ -1414,7 +1421,7 @@ bool Work::store() {
     if (lamp_ == Lamp::outside) {
         return false;
     }
-    waited_ = 0;
+    waited_ = unsaved_ = 0;
     if (!storage_) {
         if (auto fault = make_folder()) {
             why_ = std::move(*fault);
@@ -1426,27 +1433,25 @@ bool Work::store() {
     SaveResult result = storage_->save(document_, now());
     listen();
     why_ = std::move(result.why);
-    lamp_ = result.state == SaveResult::State::saved     ? Lamp::saved
-            : result.state == SaveResult::State::changed ? Lamp::outside
-                                                         : Lamp::not_saved;
-    if (lamp_ != Lamp::saved) {
-        OPENMOO2_LOG_WARN("editor", "not saved: {}", why_.en);
-    }
-    return lamp_ == Lamp::saved;
+    using State = SaveResult::State;
+    lamp_ = result.state == State::saved     ? Lamp::saved
+            : result.state == State::changed ? Lamp::outside
+                                             : Lamp::not_saved;
+    return result.state == State::saved || result.state == State::kept;
 }
 
 bool Work::rescue() {
-    if (save_now() || rescued_) {
+    beside_ = {};
+    if (save_now()) {
         return true;
     }
-    if (lamp_ == Lamp::outside && storage_) {
-        const auto copy = storage_->keep_version(document_, now());
-        rescued_ = copy.has_value();
-        if (!rescued_) {
-            why_ = copy.error();
-        }
+    if (lamp_ != Lamp::outside || !storage_) {
+        return false;
     }
-    return rescued_;
+    const auto kept = storage_->keep_version(document_, now());
+    why_ = kept ? Words{} : kept.error();
+    beside_ = kept ? *kept : Words{};
+    return kept.has_value();
 }
 
 void Work::tick(int milliseconds) {
@@ -1454,19 +1459,40 @@ void Work::tick(int milliseconds) {
         return;
     }
     waited_ += milliseconds;
+    unsaved_ += milliseconds;
     const int wait = lamp_ == Lamp::not_saved ? kTryAgain : storage_ ? kSaveAfter : kFirstSaveAfter;
     // Somebody has just emptied the field to write something else there: if the program ended now, the words of before
     // would be gone (#2741). It is written when the field has words again, or when it is left.
     const bool emptied = typed_ && said_so_far().empty();
-    if (waited_ >= wait && !emptied) {
+    // Who types on and on is not waited for longer than this.
+    if ((waited_ >= wait || (unsaved_ >= kLongest && lamp_ == Lamp::saving)) && !emptied) {
         (void)store();
     }
 }
 
 void Work::look_outside() {
-    if (storage_ && storage_->changed_outside()) {
+    if (!storage_ || lamp_ == Lamp::outside) {
+        return;
+    }
+    if (storage_->changed_outside(document_)) {
         lamp_ = Lamp::outside;
     }
+    listen();
+}
+
+std::optional<Choice> Work::question() {
+    if (!storage_ || lamp_ != Lamp::outside) {
+        return std::nullopt;
+    }
+    finish_typing();  // what is shown is what the answer counts for
+    auto found = storage_->question(document_);
+    listen();
+    if (!found) {
+        taken_back_ = found.error();  // nothing is asked, and nothing is chosen
+        return std::nullopt;
+    }
+    lamp_ = *found ? lamp_ : Lamp::saving;  // the other version is not there any more
+    return std::move(*found);
 }
 
 Words Work::take_outside() {
@@ -1481,8 +1507,9 @@ Words Work::take_outside() {
     if (!taken) {
         return taken.error();
     }
-    lamp_ = Lamp::saved;
+    lamp_ = Lamp::saving;
     renew();
+    (void)store();  // the state says the same from now on
     return {};
 }
 
@@ -1491,7 +1518,7 @@ Words Work::keep_mine() {
         return {};
     }
     finish_typing();
-    const auto theirs = storage_->keep_mine(now());
+    const auto theirs = storage_->keep_mine(document_);
     listen();
     if (!theirs) {
         return theirs.error();

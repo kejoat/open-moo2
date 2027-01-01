@@ -279,8 +279,7 @@ std::string ChartScreen::status() const {
         return note_;
     }
     if (work().lamp() == Lamp::outside) {
-        return say({"Another program has changed the files of this campaign.",
-                    "Ein anderes Programm hat die Dateien dieser Kampagne geändert."});
+        return say(editor_parts::kTwoVersions);
     }
     if (work().lamp() == Lamp::not_saved) {
         return said(work().why());
@@ -929,16 +928,9 @@ Transition ChartScreen::back() {
         place_->from_chart = false;
         return change_screen(place_->chart.from);
     }
-    desk_->work->finish_typing();
-    if (const editor::Words note = desk_->work->take_note(); !note.empty()) {  // nobody would read it any more
-        tell(said(note));
-        return Transition::stay();
-    }
-    if (!desk_->work->save_now() && !std::exchange(leave_anyway_, true)) {
-        tell(say({"Not saved yet. Once more leaves all the same, and the last changes are lost.",
-                  "Noch nicht gespeichert. Noch einmal verlässt den Editor trotzdem, die letzten Änderungen gehen "
-                  "verloren."}));
-        return Transition::stay();
+    if (const auto first = editor_parts::before_leaving(*desk_, leave_anyway_)) {
+        tell(said(*first));
+        return editor_parts::long_words(host_, say(editor_parts::kBoxTitle), said(*first)).value_or(Transition::stay());
     }
     return host_.leave ? host_.leave() : Transition::pop();
 }
@@ -1022,6 +1014,8 @@ Transition ChartScreen::press(int id) {
                 after({.station = station});
             }
             return Transition::stay();
+        case kChooseVersion:
+            return editor_parts::ask_version(*desk_, host_);
         case kKeepMine:
             tell(said(desk.keep_mine()));
             return Transition::stay();
@@ -1676,6 +1670,12 @@ Transition ChartScreen::tick() {
     desk_->work->tick(1000 / ScreenStack::kTicksPerSecond);
     if (const editor::Words note = desk_->work->take_note(); !note.empty()) {
         tell(said(note));
+        // Nobody is taken out of a text he is writing.
+        if (auto box = desk_->work->typing()
+                           ? std::nullopt
+                           : editor_parts::long_words(host_, say(editor_parts::kBoxTitle), said(note))) {
+            return std::move(*box);
+        }
     }
     if (ticks_ % static_cast<std::uint32_t>(kLookOutsideTicks) == 0) {
         desk_->work->look_outside();
@@ -1683,7 +1683,8 @@ Transition ChartScreen::tick() {
     if (ticks_ % kLookAheadTicks == 0 && drag_ == Drag::none && !held_) {
         (void)desk_->work->look_at_next_map();
     }
-    return Transition::stay();
+    auto version = editor_parts::on_two_versions(*desk_, host_, [this](int id) { return press(id); });
+    return version ? std::move(*version) : Transition::stay();
 }
 
 ClickSound ChartScreen::click_sound(render::Point at) const {

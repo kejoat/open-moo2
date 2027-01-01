@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "../test_tmp.hpp"
+#include "kept_copies.hpp"
 #include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/script.hpp"
@@ -1095,7 +1096,7 @@ TEST_CASE("text table review: taking the files of another program and Undo bring
     write_file(english, text);
     b.work->look_outside();
     REQUIRE(b.work->lamp() == Work::Lamp::outside);
-    REQUIRE(b.work->take_outside().empty());
+    REQUIRE(test::answer(*b.work, true).empty());
     CHECK(words_in(b.work->document(), "de").at(key) == "Hallo");
     REQUIRE(b.work->undo());
     CHECK_FALSE(words_in(b.work->document(), "de").contains(key));  // it was emptied, so it is none
