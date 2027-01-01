@@ -422,10 +422,11 @@ void ground(RuleWriter& w) {
         .fact("{t452}", "{t452}", "-10", "-10")
         .say(
             "After a won battle you can land. Every troop ship brings 4 units. The colony puts its tanks in front, "
-            "then its infantry, then a militia: one for every 5 inhabitants who are not conquered.",
+            "then its infantry, then a militia: one for every 5 inhabitants, without conquered ones, natives and "
+            "androids.",
             "Nach einem gewonnenen Kampf kannst du landen. Jedes Truppenschiff bringt 4 Einheiten. Die Kolonie stellt "
-            "ihre Panzer nach vorn, dann die Infanterie, dann eine Miliz: je einen auf 5 Einwohner, die nicht erobert "
-            "sind.")
+            "ihre Panzer nach vorn, dann die Infanterie, dann eine Miliz: je einen auf 5 Einwohner, ohne Eroberte, "
+            "Eingeborene und Androiden.")
         .say(
             "In every round the two units in front throw 1 to 100 and add their strength. The lower one is hit, on a "
             "tie both. Infantry falls at the first hit, a tank at the second. Tanks are 10 stronger than infantry, "
