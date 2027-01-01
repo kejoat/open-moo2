@@ -637,7 +637,7 @@ For older saves the game reads messages from the starting orders, events marked 
 0 to 5, up to eight `weapons` (`number`, `count`, `arc`, `mods`, `ammo`) and eight `specials`. A part that is left out is the best one the
 empire knows. `arc` (beams): `front` (the default), `front_wide`, `back_wide`, `back`, `all`. `ammo` (missiles): 2, 5, 10,
 15 or 20 shots, 5 when left out or any other number. `mods` is a number made of bits: 2 heavy mount or 4 point defence (not
-both); the other bits have no table here yet. Nothing asks whether the empire knows a part or whether the hull has room for it: the ship is a present. The kinds
+both: then the checks warn, and it is a heavy mount); the other bits have no table here yet. Nothing asks whether the empire knows a part or whether the hull has room for it: the ship is a present. The kinds
 `colony_ship`, `outpost_ship` and `transport` are designed by the game itself. `name` is a text key, at most 15 letters (a ruler's
 name at most 14); a longer one is cut, and the checks say so.
 

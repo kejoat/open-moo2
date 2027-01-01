@@ -156,3 +156,21 @@ TEST_CASE("campaign checks: an answer that only one race can give wins the map f
     choices.set(StartOption::race, 5);
     CHECK(lost_map(settled(*r.campaign, choices, Level::normal), Level::normal).empty());
 }
+
+TEST_CASE("campaign checks: a weapon that is heavy mount and point defence at once is told", "[campaign]") {
+    const auto told = [](std::string_view mods) {
+        const ReadResult r =
+            read_campaign(changed({{"\"goals\":",
+                                    "\"designs\": [{ \"id\": \"guard\", \"hull\": 1, \"weapons\": [{ \"number\": 3, "
+                                    "\"count\": 1, \"mods\": " +
+                                        std::string{mods} + " }] }],\n\"goals\":"}}));
+        CHECK(r.campaign.has_value());
+        return sentences_of(r.problems) + sentences_of(r.problems, true);
+    };
+    CHECK(told("2").empty());
+    CHECK(told("4").empty());
+    const std::string both = told("6");
+    INFO(both);
+    CHECK(contains(both, "a weapon is only one of them"));
+    CHECK(contains(both, "Eine Waffe ist nur eines davon"));
+}
