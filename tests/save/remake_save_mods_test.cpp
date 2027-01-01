@@ -17,7 +17,8 @@ using namespace openmoo2::save;
 
 namespace {
 
-// A made-up game with something in many sections, of a fixed version of the program.
+// A made-up game with something in many sections. The version and the switches of the program change with every build,
+// so the save gets fixed ones.
 RemakeSave game() {
     auto parsed = parse_save(test::synthetic_galaxy_save_bytes(3), "s.gam");
     REQUIRE(parsed.has_value());
@@ -30,7 +31,6 @@ RemakeSave game() {
     parsed->header.description = "Synthetic, test";
     Sidecar settings;
     settings.mode = SidecarMode::modern;
-    settings.remake_version = "0.4.2";
     settings.rules_hash = std::string(64, 'a');
     settings.campaign_run = {"campaign test.small 1.0.0 ab", "seed 7", "level hard", "station first 2"};
     settings.campaign_map = {"goal open 1 3", "variable -4"};
@@ -39,6 +39,8 @@ RemakeSave game() {
     settings.scouts = {"1 9 77"};
     auto r = from_original_save(*parsed, settings, kOriginNewGame, "", "s.gam");
     REQUIRE(r.has_value());
+    r->meta.remake_version = "0.4.2";
+    r->meta.options = {"fix.made_up"};
     return *r;
 }
 
@@ -55,9 +57,9 @@ TEST_CASE("remake save: without scripts of mods it is what the program wrote bef
     REQUIRE(bytes.has_value());
     CHECK_FALSE(has_tag(*bytes, "MDEF"));
     CHECK_FALSE(has_tag(*bytes, "MSCR"));
-    // Measured with the program of 62c6d6336b, before #2801. Another number is right only when the format of every
+    // Measured with the program of 729b9f4f6e, before #2801. Another number is right only when the format of every
     // save has changed on purpose.
-    CHECK(save_digest(*bytes) == "4aebac71888a59cc3bd354eff82cd76fc4687eefadfb5ffdbfca7024b5f0085a");
+    CHECK(save_digest(*bytes) == "80543957a3ad00dedbd61dbc4d807c570b23d3431de5e6318634165ee6cf7860");
 }
 
 TEST_CASE("remake save: the scripts of mods are kept", "[save][mods]") {
