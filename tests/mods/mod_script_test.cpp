@@ -15,6 +15,7 @@
 
 #include "../new_game_input.hpp"
 #include "mod_support.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/mods/script.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -637,6 +638,10 @@ TEST_CASE("mod script: a save carries nothing but the script and its words", "[m
     CHECK(test::read_mod(large).mod == nullptr);  // nor does it write such a one
     carried->carried = test::mod_bytes(large);
     CHECK(lost());
+    const std::vector<std::string> log = log::recent_lines();
+    CHECK(std::ranges::any_of(log, [](const std::string& line) {  // before it is read, which would find it, too
+        return line.find("text/") != std::string::npos && line.find("is too large") != std::string::npos;
+    }));
     carried->carried = test::mod_bytes(scripted(on_end("act.add('count', 1)")));
     CHECK_FALSE(lost());
 }
