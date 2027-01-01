@@ -199,9 +199,9 @@ TEST_CASE("campaign card: the lines of the author wait for the result and the st
     const auto package = package_of(test::with(
         test::with(test::small_campaign(), "\"links\": [{ \"on\": \"won\"",
                    R"("result_lines": [{ "text": "title" }, { "on": "lost", "text": "bad.title" },
-{ "when": { "is": "flag", "id": "met" }, "text": "hello" }], "links": [{ "on": "won")"),
+{ "when": { "is": "flag", "variable": "met" }, "text": "hello" }], "links": [{ "on": "won")"),
         "\"points\": 50",
-        R"("points": 50, "card_lines": [{ "when": { "is": "counter", "id": "trust", "at_least": 7 }, "text": "good.title" }])"));
+        R"("points": 50, "card_lines": [{ "when": { "is": "counter", "variable": "trust", "at_least": 7 }, "text": "good.title" }])"));
     const Campaign& c = package->campaign;
     const std::vector<CardLine>& lines = c.station("first")->map.result_lines;
     REQUIRE(lines.size() == 3);
@@ -240,7 +240,7 @@ TEST_CASE("campaign card: mistakes of the author are told", "[campaign][card]") 
     };
     CHECK(lines(R"([{ "on": "fled", "text": "title" }])").find("waits for the result \"fled\"") != std::string::npos);
     CHECK(lines(R"([{ "on": "lost", "text": "title" }])") == good);
-    CHECK(lines(R"([{ "when": { "is": "flag", "id": "nobody" }, "text": "title" }])") != good);
+    CHECK(lines(R"([{ "when": { "is": "flag", "variable": "nobody" }, "text": "title" }])") != good);
     CHECK(said_about(test::with(test::small_campaign(), "\"points\": 50",
                                 R"("points": 50, "card_lines": [{ "on": "won", "text": "title" }])")) != good);
 }
