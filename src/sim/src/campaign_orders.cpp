@@ -727,6 +727,10 @@ private:
         // their first meeting would wipe the treaty out again.
         lock_treaty(g_.players, o.who, o.whom, 0);
         for (const auto& [a, b] : {std::pair{o.who, o.whom}, std::pair{o.whom, o.who}}) {
+            // An explicit treaty or war replaces the agreement the campaign was keeping (#2326).
+            if (g_.players.mark(kCouncilWars + a) == static_cast<std::uint32_t>(b + 1)) {
+                g_.players.set_mark(kCouncilWars + a, 0);
+            }
             g_.players.w8_of(a, dip::kContact, b, 1);
             g_.players.w8_of(a, dip::kWarFlag, b, 1);
             g_.players.w8_of(a, dip::kPending, b, 0xFF);

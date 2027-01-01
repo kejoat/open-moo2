@@ -972,6 +972,12 @@ void council_session_effect(Ctx& c, const CouncilEffect& x) {
             with_diplomacy(c, [&v](Diplomacy& d) { d.break_treaty(v[0], v[1], kBy); });
             break;
         case CouncilEffectKind::declare_war:
+            // Only a refusal sends this effect. A meeting without an answer leaves no debt (#2326).
+            if (c.ts.council.session == council_human_elected &&
+                treaty_locked(c.ts.players, v[0], v[1], c.ts.stardate)) {
+                owe_council_war(c.ts.players, v[0], v[1]);
+                break;
+            }
             with_diplomacy(c, [&v](Diplomacy& d) { d.declare_war(v[0], v[1], kBy); });
             break;
         case CouncilEffectKind::star_handover:
