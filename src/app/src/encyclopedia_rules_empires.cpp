@@ -344,12 +344,15 @@ void speed(RuleWriter& w) {
         .part()
         .say(
             "A fleet can fly to every star within its range of one of your colonies or outposts, or of those of an "
-            "ally. The ship with the shortest range counts for the whole fleet.",
+            "ally.",
             "Eine Flotte kann zu jedem Stern fliegen, der in ihrer Reichweite zu einer deiner Kolonien oder "
-            "Außenposten liegt, oder zu denen eines Verbündeten. Für die ganze Flotte zählt das Schiff mit der "
-            "kürzesten Reichweite.")
+            "Außenposten liegt, oder zu denen eines Verbündeten.")
         .say("That does not work when a black hole lies close to the straight line between them.",
              "Das geht nicht, wenn ein Schwarzes Loch nahe der geraden Linie dazwischen liegt.")
+        .say("If one end of a wormhole is in range and you have been there, the other end is in range, too.",
+             "Liegt ein Ende eines Wurmlochs in Reichweite und warst du schon dort, gilt das auch für das andere Ende.")
+        .say("The ship with the shortest range counts for the whole fleet.",
+             "Für die ganze Flotte zählt das Schiff mit der kürzesten Reichweite.")
         .say("{63}: half as much range again for the ship that has them.",
              "{63}: anderthalbfache Reichweite für das Schiff, das sie hat.")
         .say(
