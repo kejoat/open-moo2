@@ -5,6 +5,7 @@
 // functions with the allowed values of every argument, and the one place that checks each call against it. No Lua in
 // here: whatever runs the script can only hand over plain values. GameAccess is the seam to the game, which the
 // campaign and the mods fill.
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -17,10 +18,6 @@
 
 namespace openmoo2::scripting {
 
-// Version of the list of functions, API_VERSION in a script. Counts up when functions are added; what exists keeps its
-// meaning.
-inline constexpr int kApiVersion = 1;
-
 // Whose script it is. A campaign names empires and places by the ids of its map, a mod only empires, by their number. A
 // window (script/window.lua of a mod, #2804) names neither: it knows only what one person may see.
 enum class Owner : std::uint8_t { campaign, mod, window };
@@ -28,19 +25,24 @@ inline constexpr std::size_t kOwnerCount = 3;
 
 // Who has a function or a moment: one bit for each Owner. What a row does not name a kind of script for, that kind does
 // not have, so a new kind begins with nothing.
-enum class For : std::uint8_t { nobody = 0, campaigns = 1, mods = 2, both = 3, windows = 4 };
+enum class For : std::uint8_t { nobody = 0, campaigns = 1, mods = 2, both = 3, windows = 4, all = 7 };
 [[nodiscard]] constexpr bool includes(For scripts, Owner owner) noexcept {
     return ((static_cast<unsigned>(scripts) >> static_cast<unsigned>(owner)) & 1U) != 0;
 }
+
+// Version of the list of functions, API_VERSION in a script: each kind has its own. Counts up when functions are
+// added; what exists keeps its meaning.
+inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 2, 1};
 
 // A plain value on its way between script and game. There is no kind for fractions: the simulation has none.
 using Value = std::variant<std::monostate, bool, std::int64_t, std::string>;
 
 // Moments a script can react to.
-enum class Event : std::uint8_t { turn_start, turn_end, battle_start, battle_round, goal_reached };
-inline constexpr std::size_t kEventCount = 5;
+enum class Event : std::uint8_t { turn_start, turn_end, battle_start, battle_round, goal_reached, page };
+inline constexpr std::size_t kEventCount = 6;
 [[nodiscard]] std::string_view to_string(Event event) noexcept;
-// Whether such a script can listen to the moment: a mod only to the start and the end of a turn, a window to none yet.
+// Whether such a script can listen to the moment: a mod only to the start and the end of a turn, a window only to
+// being filled.
 [[nodiscard]] bool has_event(Owner owner, Event event) noexcept;
 
 // What the script is told about a moment; fields that do not belong to the event stay empty and are not passed on.
@@ -54,7 +56,8 @@ struct EventInfo {
     std::string goal{};      // goal_reached
 };
 
-// Every function of the list. Questions first, then commands (from message on).
+// Every function of the list. Questions first, then commands (from message on), then the parts of a window (from
+// heading on).
 enum class Function : std::uint8_t {
     turn,
     map,
@@ -80,6 +83,13 @@ enum class Function : std::uint8_t {
     treaty,
     empires,
     person,
+    shown,
+    own,
+    own_at,
+    colony,
+    met_empires,
+    relation,
+    dealings,
     message,
     show_goal,
     end_goal,
@@ -96,8 +106,19 @@ enum class Function : std::uint8_t {
     declare_war,
     change_relation,
     tell,
+    show,
+    heading,
+    text,
+    table,
+    column,
+    row,
+    bar,
+    number,
+    word,
+    empire_name,
+    colony_name,
 };
-inline constexpr std::size_t kFunctionCount = 40;
+inline constexpr std::size_t kFunctionCount = 58;
 
 // Kinds of arguments and results.
 enum class Kind : std::uint8_t {
@@ -118,6 +139,7 @@ struct Param {
     std::int64_t min = 0;
     std::int64_t max = 0;
     std::span<const std::string_view> choices{};
+    bool or_nil = false;  // nil is a value, too: not known
 };
 
 struct FunctionInfo {
@@ -128,8 +150,12 @@ struct FunctionInfo {
     std::span<const Param> params{};
     std::string_view help{};
     For scripts = For::campaigns;
+    bool part = false;  // names a part of a window and is no order: `page` instead of `act`
     [[nodiscard]] constexpr bool is_for(Owner owner) const noexcept { return includes(scripts, owner); }
 };
+
+// Where a script finds the function: "game", "act" or "page".
+[[nodiscard]] std::string_view table_of(const FunctionInfo& row) noexcept;
 
 // The list, in the order of Function.
 [[nodiscard]] std::span<const FunctionInfo> functions() noexcept;
@@ -170,6 +196,8 @@ inline constexpr std::size_t kMaxTextKeyLength = 120;
 // Whether the text is a name as Kind::id allows it.
 [[nodiscard]] bool is_id(std::string_view text) noexcept;
 
+class PageBuilder;  // page.hpp
+
 // The calls of one event: checks every call, answers questions at once and collects commands. Nothing is applied here,
 // so an event that ends with a fault changes nothing.
 class ApiSession {
@@ -178,6 +206,9 @@ public:
     explicit ApiSession(const GameAccess& access, std::size_t messages_left = kMaxMessages,
                         std::size_t commands_left = kMaxCommands, Owner owner = Owner::campaign)
         : access_(access), messages_left_(messages_left), commands_left_(commands_left), owner_(owner) {}
+    // Of a window: its parts go to `page`, and there is no order at all.
+    ApiSession(const GameAccess& access, PageBuilder& page)
+        : access_(access), messages_left_(0), commands_left_(0), owner_(Owner::window), page_(&page) {}
 
     // One call of the script. A command returns true, or false when the campaign would refuse it now, the turn has had
     // too many or the map ends with an earlier one (`refused` says why). An error is a mistake of the script, as a
@@ -195,6 +226,7 @@ private:
     std::size_t messages_left_;
     std::size_t commands_left_;
     Owner owner_;
+    PageBuilder* page_ = nullptr;
     std::vector<Command> commands_;
     std::size_t messages_ = 0;
     bool map_ends_ = false;  // end_map is the last command of an event
