@@ -86,8 +86,15 @@ TEST_CASE("editor, chart: every word has room (needs MOO2_LBX_DIR)", "[ui][edito
     art->metal = metal;
     auto names = std::make_shared<EditorNames>();
     names->races.fill("Wwwwwwwwwww");
-    constexpr std::array<render::Size, 8> kCanvases{
-        {{640, 480}, {854, 480}, {960, 540}, {1280, 720}, {1366, 768}, {1600, 900}, {1920, 1080}, {2560, 720}}};
+    constexpr std::array<render::Size, 9> kCanvases{{{640, 480},
+                                                     {854, 480},
+                                                     {960, 540},
+                                                     {1280, 540},
+                                                     {1280, 720},
+                                                     {1366, 768},
+                                                     {1600, 900},
+                                                     {1920, 1080},
+                                                     {2560, 720}}};
     for (const bool large : {false, true}) {
         AccessSettings access;
         access.large_boxes = large;
