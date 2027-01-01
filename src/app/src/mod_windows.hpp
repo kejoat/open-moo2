@@ -45,8 +45,8 @@ struct ModPages {
     std::uint32_t runs = 0;  // how often a text has run, for the tests
 };
 
-// Whether windows of mods may open at all: the Remake, a game with one person, no campaign, no turn in the middle, and
-// the question about the scripts answered.
+// Whether windows of mods may open at all: a game is running and was not left for the main menu, the Remake, a game
+// with one person, no campaign, no turn in the middle, and the question about the scripts answered.
 [[nodiscard]] bool mod_windows_open(const Session& session);
 // Whether this script has a page that can be opened now.
 [[nodiscard]] bool has_mod_page(const Session& session, std::size_t script);

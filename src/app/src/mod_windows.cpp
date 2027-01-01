@@ -39,8 +39,8 @@ std::string own(const Session& session, std::string_view en, std::string_view de
     return std::string{session.language == Language::german ? de : en};
 }
 
-// The empires of his list of races. An empire without a name in the copy is one he has never heard of, such as one that
-// was gone before he met it: it is not in the list at all.
+// The empires of his list of races: those he has met, those who are gone, whom everybody knows by name also without
+// having met them, and for one who sees all the others, too. One without a name in the copy is left out.
 std::vector<mods::WindowFacts::Empire> empires_of(const Session& session, const save::SaveFile& copy,
                                                   const sim::RacesView& view) {
     std::vector<mods::WindowFacts::Empire> out;
@@ -160,8 +160,8 @@ Expected<mods::WindowFacts, std::string> window_facts(const Session& session) {
 // ---- the pages ----
 
 bool mod_windows_open(const Session& session) {
-    return session.program_is_remake() && !session.campaign && session.save && session.mod_scripts && !session.turn &&
-           !played_by_seats(session) && !mod_question_waits(session);
+    return session.in_game && session.program_is_remake() && !session.campaign && session.save && session.mod_scripts &&
+           !session.turn && !played_by_seats(session) && !mod_question_waits(session);
 }
 
 bool has_mod_page(const Session& session, std::size_t script) {
@@ -265,11 +265,11 @@ std::string end_script_question(const Session& session, const mods::GameScript& 
     return session.language == Language::german
                ? std::format(
                      "Das Skript des Mods {} in diesem Spiel beenden? Was es geändert hat, bleibt. Es läuft in "
-                     "diesem Spiel nicht mehr an.",
+                     "diesem Spiel nicht mehr an. Ein älterer Spielstand hat es noch.",
                      title)
                : std::format(
                      "End the script of the mod {} in this game? What it has changed stays. It will not run "
-                     "again in this game.",
+                     "again in this game. An older save of it still has it.",
                      title);
 }
 

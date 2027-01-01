@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../../src/app/src/mod_scripts.hpp"
+#include "../../src/app/src/mod_windows.hpp"
 #include "../mods/mod_support.hpp"
 #include "../test_tmp.hpp"
 #include "new_game_walk.hpp"
@@ -233,6 +234,7 @@ TEST_CASE("the scripts of mods: every box fits the screen (needs MOO2_LBX_DIR)",
              {app::mod_script_question(s, title, true), app::mod_load_question(s, mods::scripts_of(std::vector{mod})),
               app::mod_load_question(s, mods::scripts_of(std::vector(8, mod))),
               app::mod_script_question(s, "A Loan for Everybody", false),
+              app::end_script_question(s, mods::scripts_of(std::vector{mod}).front()),
               app::mod_load_question(s, mods::scripts_of(std::vector(2, plain)))}) {
             INFO(question);
             render::ParagraphStyle style;
