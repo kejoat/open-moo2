@@ -22,6 +22,7 @@
 #include "../sim/economy_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/colony_breakdown.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/council.hpp"
@@ -722,6 +723,21 @@ TEST_CASE("rule pages: what is easily left out stands there in both languages (#
     has(de, "crews",
         "reparieren sich im Kampf und danach ohne jede Technologie, ebenso eine ganze Flotte mit einem Offizier, der "
         "Ingenieur ist.");
+    // Ten people give two militia units; five natives, androids or conquered people beside five others only one.
+    has(en, "ground", "one for every 5 inhabitants, without conquered ones, natives and androids.");
+    has(de, "ground", "je einen auf 5 Einwohner, ohne Eroberte, Eingeborene und Androiden.");
+    constexpr std::uint32_t kWorker = (1U << 7) | (1U << 9), kConquered = 0x400;
+    for (const std::uint32_t other :
+         {0U, sim::EmpireLayout{}.native() + 0U, sim::EmpireLayout{}.android() + 0U, kConquered}) {
+        CAPTURE(other);
+        Colony c(rules.economy);
+        c.people(10);
+        for (int k = 0; k < 5; ++k) {
+            c.state.colonies.w32(0, 0xC + 4 * k, kWorker | other);
+        }
+        const sim::Economy economy(c.state, c.rules);
+        CHECK(sim::ground::word(sim::garrison_block(c.state, economy, rules.combat, 0), 0xE) == (other == 0 ? 2 : 1));
+    }
     // Whoever is elected: a refusal brings the others to the other candidate, and war with him.
     has(en, "votes",
         "all other empires join the one elected, or the other candidate if that was you, and he is at war");
