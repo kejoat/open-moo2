@@ -207,6 +207,11 @@ public:
     [[nodiscard]] int famous_bonus(int player) const;
     [[nodiscard]] int officer_cost(int player, int leader) const;
     [[nodiscard]] int colony_race_max_pop(int c, int race) const;
+    // How many more people of its owner's race a colony has room for.
+    [[nodiscard]] int room_for_own(int c) const;
+    // People of the owner's race settle in the colony as far as there is room, or below 0 the last ones leave it, all
+    // but one. Draws like a birth. Returns how many came, below 0: went.
+    int change_people(int c, int people);
     [[nodiscard]] bool leader_at_blackout(int leader) const;
 
     // ---- read-outs of the colonies list (docs/re/colonies-list.md) ----
@@ -306,6 +311,7 @@ private:
     // turn step (economy_turn.cpp; production and queue: economy_production.cpp): a colony's growth, integration of
     // conquered pops, ground troops, loss of an empty colony, production; then the pieces they use.
     void apply_pop_growth(int c);
+    void born(int c, int race);
     void apply_integration(int c);
     void produce_ground_military(int c);
     void empty_colony(int c);
