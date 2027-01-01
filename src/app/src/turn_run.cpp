@@ -117,6 +117,7 @@ public:
             }
         }
         test_part_time_ = session.test_turn_time;
+        test_holds_ = session.test_turn_holds;
         if (session.turn && session.turn->again) {
             record_ = session.turn;
         } else {
@@ -408,9 +409,7 @@ private:
             if (record_->broken) {
                 throw TurnLeft{.lost = "the record of the turn is not readable"};
             }
-            if (test_part_time_.count() > 0) {
-                std::this_thread::sleep_for(test_part_time_);
-            }
+            works_longer();
             err = end_turn(session_, hooks);
             if (record_->missed) {
                 err.clear();
@@ -453,13 +452,23 @@ private:
         if (!given_up_.empty()) {
             throw std::runtime_error(given_up_);
         }
-        if (test_part_time_.count() > 0) {  // the screen waits meanwhile, as for a turn that has much to do
+        if (test_part_time_.count() > 0 || test_holds_) {
             lock.unlock();
-            std::this_thread::sleep_for(test_part_time_);
+            works_longer();
             lock.lock();
             if (cancel_) {
                 throw TurnLeft{};
             }
+        }
+    }
+
+    // For tests: the screen waits meanwhile, as for a turn that has much to do.
+    void works_longer() const {
+        if (test_part_time_.count() > 0) {
+            std::this_thread::sleep_for(test_part_time_);
+        }
+        if (test_holds_) {
+            test_holds_();
         }
     }
 
@@ -719,6 +728,7 @@ private:
     // A copy of Session::while_turn_runs: read while the turn works on the session.
     std::function<void(const std::function<TurnStands()>&)> meanwhile_{};
     std::chrono::milliseconds test_part_time_{};  // Session::test_turn_time, for the same reason
+    std::function<void()> test_holds_{};          // likewise, of Session::test_turn_holds
     std::shared_ptr<TurnGuests> guests_{};        // likewise, of Session::guests
     int guests_turn_ = 0;                         // the number they know this turn by; 0 = it has not begun
     std::shared_ptr<const PlayRules> rules_{};    // null without rule tables
