@@ -143,7 +143,14 @@ enum class CampaignOrderKind : std::uint8_t {
     // (#1809), and the size `index` (0..4, -1 = as it is). Only one without a colony or an outpost.
     change_planet,
     lock_leader,  // hold reserves the leader for the story, otherwise free him
+    // Only from scripts of mods (#2802, script_orders.cpp).
+    give_research,  // `amount` RP for the field `who` works on
+    add_people,     // `amount` people settle in the colony of `who` at `star`, `orbit`, or below 0: leave it
+    set_special,    // the planet at `star`, `orbit` has the PlanetSpecial `number` from now on
 };
+// What a planet can have that is nothing but a value of it.
+enum class PlanetSpecial : std::uint8_t { none, gold, gems, artifacts };
+inline constexpr int kPlanetSpecialCount = 4;
 
 struct CampaignOrder {
     CampaignOrderKind kind = CampaignOrderKind::message;
@@ -407,6 +414,9 @@ void restore_bag_leader(RecordTable& leaders, const CampaignOrder& order, const 
 void change_variable(const Mission& mission, MissionState& state, const CampaignOrder& order);
 // The map ends when an order between two evaluations has closed the last goal it hung on.
 void settle_mission(const Mission& mission, MissionState& state);
+// By planet: how many people of its owner's race still find room in the colony there, 0 without one. What add_people
+// will find, for a script that asks often: one look at the whole game.
+[[nodiscard]] std::vector<int> room_for_people(const TurnState& game, const TurnRules& rules);
 // Whether the building stands in a colony once it is finished; the others change the planet and are used up, so
 // give_building refuses them.
 [[nodiscard]] bool building_stays(int number) noexcept;

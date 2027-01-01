@@ -114,6 +114,32 @@ int Economy::new_pop_job(int c, int race) {
     return i;
 }
 
+// One more pop of `race` with a job; the caller has looked whether there is room.
+void Economy::born(int c, int race) {
+    const int pops_now = s_.colonies.u8(c, cPops);
+    const int job = new_pop_job(c, race);
+    const std::uint32_t word = static_cast<std::uint32_t>(race) | layout_of(s_.players).home_bits(owner(c)) |
+                               (static_cast<std::uint32_t>(job & 3) << 7) | kPopWorking;
+    set_pop_word(c, pops_now, word);
+    s_.colonies.w8(c, cPops, pops_now + 1);
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: a pop of race {} is born (job {}), now {}", c, race, job, pops_now + 1);
+}
+
+int Economy::room_for_own(int c) const {
+    return std::max(std::min(colony_race_max_pop(c, owner(c)), kPopPlaces) - s_.colonies.u8(c, cPops), 0);
+}
+
+int Economy::change_people(int c, int people) {
+    const int before = s_.colonies.u8(c, cPops);
+    for (int n = std::min(people, room_for_own(c)); n > 0; --n) {
+        born(c, owner(c));
+    }
+    for (int n = people; n < 0 && s_.colonies.u8(c, cPops) > 1; ++n) {
+        remove_pop(c, s_.colonies.u8(c, cPops) - 1);
+    }
+    return s_.colonies.u8(c, cPops) - before;
+}
+
 // Turn step 1: removal of one unintegrated pop, starvation deaths, then growth: each race adds its growth (thousands of
 // a pop) to its accumulator and a new pop appears at 1000 while the colony has room.
 void Economy::apply_pop_growth(int c) {
@@ -232,13 +258,7 @@ void Economy::apply_pop_growth(int c) {
         while (acc >= 1000) {
             const int pops_now = col.u8(c, cPops);
             if (pops_now < std::min(colony_race_max_pop(c, r), kPopPlaces)) {
-                const int job = new_pop_job(c, r);
-                const std::uint32_t word = static_cast<std::uint32_t>(r) | lay.home_bits(own) |
-                                           (static_cast<std::uint32_t>(job & 3) << 7) | kPopWorking;
-                set_pop_word(c, pops_now, word);
-                col.w8(c, cPops, pops_now + 1);
-                OPENMOO2_LOG_DEBUG("sim", "colony {}: a pop of race {} is born (job {}), now {}", c, r, job,
-                                   pops_now + 1);
+                born(c, r);
                 acc = s16(acc - 1000);
             } else {
                 acc = 999;
