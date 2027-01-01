@@ -20,6 +20,7 @@ picture entry (frame 1 of the button pictures is a delta that is drawn over fram
 Draw order (verified, 307,200 / 307,200 pixels equal): entry 1 (640x480, palette part for all 256 colours), entry 0 frames
 0 to 49 (the opening: the monitor with the buttons moves in; frame 0 is the only full frame, the other 49 are deltas; the menu shows the last), the six
 buttons, the version text. The reference composition is `docs/tools/viewer-compositions/main-menu.txt`.
+The file is the same in the English, German, French, Spanish and Italian 1.31 (hashes compared 2027-01-01): the words painted on the buttons are English in each.
 
 | Button | x | y | Entries (normal / highlighted / greyed) | Size |
 |---|---|---|---|---|
