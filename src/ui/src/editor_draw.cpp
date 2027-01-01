@@ -347,7 +347,7 @@ void EditorScreen::draw_words(NativePainter& painter) {
 }
 
 std::string EditorScreen::lamp_words() const {
-    return say(editor_parts::lamp_words(work().lamp()));
+    return say(editor_parts::lamp_words(work()));
 }
 
 // The line at the bottom, the lamp "saved" and the number of the page.

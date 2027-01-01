@@ -73,7 +73,9 @@ public:
     [[nodiscard]] const Chart& chart() const noexcept { return chart_; }
     // Another number whenever the campaign has changed, for whoever keeps something made from it.
     [[nodiscard]] std::uint64_t version() const noexcept { return version_; }
-    // Everything that is wrong or missing in the campaign; what stops it comes first.
+    // While typing, show the pending check in place of the previous result. PLAY finishes typing first.
+    [[nodiscard]] bool checking() const noexcept { return check_in_ > 0; }
+    // Everything that is wrong or missing in the campaign, empty while checking. What stops it comes first.
     [[nodiscard]] const std::vector<Point>& points() const noexcept { return points_; }
     // How many more the reader has found: a list tells fifty mistakes and fifty warnings.
     [[nodiscard]] std::size_t untold() const noexcept { return untold_; }
@@ -219,7 +221,7 @@ private:
     Work(Document document, std::filesystem::path campaigns, Look look)
         : document_(std::move(document)), campaigns_(std::move(campaigns)), look_(std::move(look)) {}
     // Reads chart and plan again after the document has changed.
-    void renew();
+    void renew(bool defer_check = false);
     [[nodiscard]] Expected<GalaxyFacts, Words> galaxy_of(const Plan& plan);
     [[nodiscard]] const GalaxyFacts* known_galaxy(const Plan& plan) const;
     // The commands for a map and, with another people for the player, for all other maps; `words` = the texts (file and
@@ -273,6 +275,7 @@ private:
     void listen();
     [[nodiscard]] std::optional<Words> make_folder();
     void judge();
+    void finish_check();
     // A step on the goals together with the words of the map that follow them.
     [[nodiscard]] Expected<Change, Words> with_words(std::vector<Command> commands) const;
     // Why an opponent cannot go: something else speaks of it.
@@ -286,6 +289,7 @@ private:
     GalaxyFacts facts_{};
     std::string facts_of_{};  // the mark of the plan they belong to
     std::string rules_{};     // as Look gets them
+    int check_in_ = 0;        // remaining milliseconds of the pause after a letter
     Advice advice_{};
     Chart chart_{};
     std::uint64_t version_ = 0;

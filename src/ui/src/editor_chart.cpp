@@ -257,6 +257,9 @@ std::string ChartScreen::facts_of(const ChartStation& s) const {
 }
 
 Advice::Kind ChartScreen::lamp_of(std::string_view station) const {
+    if (work().checking()) {
+        return Advice::Kind::look;
+    }
     Advice::Kind worst = Advice::Kind::fine;
     for (const Point& p : work().points()) {
         worst = p.station == station ? std::max(worst, p.kind) : worst;
@@ -303,6 +306,9 @@ std::string ChartScreen::status() const {
     if (const ChartWay* way = at ? editor::find_way(chart(), *at) : nullptr;
         way != nullptr && (!way->only_if.en.empty() || way->kind == WayKind::answer)) {
         return way_sentence(*at);
+    }
+    if (work().checking()) {
+        return said(work().advice().text);
     }
     if (const Point* p = point()) {
         const std::size_t count = work().points().size();
