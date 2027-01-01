@@ -355,6 +355,17 @@ TEST_CASE("panels of a mod: a drag that began on the screen is the screen's", "[
     CHECK_FALSE(b.event(Type::mouse_move, {100, 300}));
     CHECK_FALSE(b.event(Type::mouse_up, {100, 300}));
     CHECK(b.event(Type::mouse_down, {100, 300}));
+    // At 4:3 over the tab: the map that is dragged hears of every step, and the release opens nothing.
+    Beside narrow;
+    narrow.stage = {640, 480};
+    narrow.look();
+    const render::Point tab = middle(*narrow.panels.tab());
+    CHECK(narrow.event(Type::mouse_move, tab));  // without a drag it is the tab's
+    CHECK_FALSE(narrow.event(Type::mouse_down, {300, 300}));
+    CHECK_FALSE(narrow.event(Type::mouse_move, tab));
+    CHECK_FALSE(narrow.event(Type::mouse_up, tab));
+    CHECK_FALSE(narrow.panels.open());
+    CHECK(narrow.event(Type::mouse_move, tab));
 }
 
 // The strip is drawn when something of it is another one, not for each picture, and nothing of it on the screen.
