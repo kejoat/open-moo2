@@ -96,5 +96,7 @@ struct KeyHelp {
 [[nodiscard]] std::span<const KeyHelp> key_help() noexcept;
 // KeyHelp::action of the line that only a campaign has.
 inline constexpr std::string_view kCampaignKeyLine = "campaign_goals";
+// The same of the line that only a game with scripts of mods has.
+inline constexpr std::string_view kModPagesKeyLine = "mod_pages";
 
 }  // namespace openmoo2::ui

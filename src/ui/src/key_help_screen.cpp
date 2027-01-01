@@ -13,10 +13,11 @@
 namespace openmoo2::ui {
 
 // The help lines of the keys whose comfort feature is on.
-std::vector<KeyHelp> active_key_help(const ComfortFeatures& on, bool campaign) {
+std::vector<KeyHelp> active_key_help(const ComfortFeatures& on, bool campaign, bool mod_pages) {
     std::vector<KeyHelp> out;
     for (const KeyHelp& line : key_help()) {
-        if ((line.on == nullptr || on.*(line.on)) && (campaign || line.action != kCampaignKeyLine)) {
+        if ((line.on == nullptr || on.*(line.on)) && (campaign || line.action != kCampaignKeyLine) &&
+            (mod_pages || line.action != kModPagesKeyLine)) {
             out.push_back(line);
         }
     }
@@ -79,8 +80,9 @@ std::vector<KeyHelpRow> key_help_rows(std::vector<KeyHelpRow> lines, std::int32_
 }
 
 KeyHelpScreen::KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                             const ComfortFeatures& on, Language language, const KeyBindings& keys, bool campaign)
-    : KeyHelpScreen(std::move(art), std::move(fonts), active_key_help(on, campaign), language, keys) {}
+                             const ComfortFeatures& on, Language language, const KeyBindings& keys, bool campaign,
+                             bool mod_pages)
+    : KeyHelpScreen(std::move(art), std::move(fonts), active_key_help(on, campaign, mod_pages), language, keys) {}
 
 KeyHelpScreen::KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
                              std::vector<KeyHelp> lines, Language language, const KeyBindings& keys)

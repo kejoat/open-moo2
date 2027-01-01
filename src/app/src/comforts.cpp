@@ -642,7 +642,7 @@ void Comforts::open_help() {
     const std::int32_t width = std::min(stack_.canvas().w, ui::kTacticalLargestCanvas.w);
     on.battle_tiles = !ui::battle_tiles_for(width, on).tiles.empty();
     stack_.push(std::make_unique<ui::KeyHelpScreen>(std::move(*art), fonts(), on, session_.language, settings_.keys,
-                                                    session_.campaign != nullptr));
+                                                    session_.campaign != nullptr, has_mod_windows(session_)));
 }
 
 // Closes the main screens with Escape until the galaxy map is on top; nullptr when one stays open.
