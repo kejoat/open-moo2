@@ -30,6 +30,7 @@ struct RuleRef {
 // makes the number or the id appear.
 struct RuleNames {
     std::function<std::string(std::string_view empire)> empire{};
+    std::function<std::string(int race)> race{};  // for whoever makes `empire` himself, of several maps
     std::function<std::string(SlotKind kind, int number)> data{};  // a technology, a building, a leader
     std::function<std::string(int hull)> hull{};                   // of a class of warships
     std::function<std::string(int star)> star{};

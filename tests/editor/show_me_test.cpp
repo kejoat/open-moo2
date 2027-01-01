@@ -827,3 +827,53 @@ TEST_CASE("check list: too many systems are told with the number of each level (
          "Das Ziel verlangt 99 (Normal, Schwer).");
     says(*with_counts("99"), "The goal asks for 99.", "Das Ziel verlangt 99.");
 }
+
+TEST_CASE("check list: a goal and a text are called as the pages call them (#2921)", "[editor][showme]") {
+    const auto base = new_work();
+    const auto late = by_hand(*base, {set_value(node_at(*base, "map", {std::string{"goals"}, std::size_t{0}}),
+                                                json(R"({ "id": "the_hold", "need": "required", "hold_turns": 20,
+        "until_turn": { "easy": 60, "normal": 60, "hard": 4 },
+        "when": { "is": "owns_systems", "who": "player", "count": 2 } })"))});
+    INFO(all_of(*late));
+    REQUIRE(late->points().size() == 1);
+    const Words& goal = late->points().front().text;
+    CHECK(goal.en.starts_with("\"the player holds 2 systems"));
+    CHECK(goal.de.starts_with("\"der Spieler hält 2 Systeme"));
+    CHECK(goal.en.find("the hold") == std::string::npos);
+
+    const std::string scene = added(*base, StationKind::scene, "map");
+    const Path page = node_at(*base, scene, {std::string{"steps"}, std::size_t{0}, std::string{"text"}});
+    const std::string key = key_at(*base, page);
+    const auto empty = by_hand(*base, {set_value(text_at(key), text_value(""))});
+    INFO(all_of(*empty));
+    const auto told = std::ranges::find_if(
+        empty->points(), [](const Point& p) { return p.text.en.find("is empty") != std::string::npos; });
+    REQUIRE(told != empty->points().end());
+    CHECK(told->text.en.find(": page 1\" is empty") != std::string::npos);
+    CHECK(told->text.de.find(": Seite 1\" ist leer") != std::string::npos);
+    CHECK(told->text.en.find(key) == std::string::npos);
+}
+
+TEST_CASE("check list: a goal that speaks of a technology is called with its name (#2921)", "[editor][showme]") {
+    const auto base = new_work();
+    const auto work = by_hand(*base, {set_value(node_at(*base, "map", {std::string{"goals"}, std::size_t{0}}),
+                                                json(R"({ "id": "learn", "need": "required", "hold_turns": 20,
+        "until_turn": { "easy": 60, "normal": 60, "hard": 4 },
+        "when": { "is": "technology", "who": "player", "number": 57 } })"))});
+    const auto said = [&] {
+        const auto p = std::ranges::find_if(work->points(), [](const Point& x) {
+            return x.text.en.find("cannot be reached before") != std::string::npos;
+        });
+        REQUIRE(p != work->points().end());
+        return p->text;
+    };
+    RuleNames names;
+    names.data = [](SlotKind kind, int number) {
+        return kind == SlotKind::technology && number == 57 ? std::string{"Socks"} : std::string{};
+    };
+    work->call_by(names);
+    INFO(said().en << "\n" << said().de);
+    CHECK(said().en.find("Socks") != std::string::npos);
+    CHECK(said().de.find("Socks") != std::string::npos);
+    CHECK(said().en.find("57") == std::string::npos);
+}

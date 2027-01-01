@@ -158,6 +158,9 @@ inline constexpr Bilingual kChooseWord{"Choose", "Entscheiden"};
                                                    const std::string& words);
 inline constexpr Bilingual kBoxTitle{"Campaign", "Kampagne"};
 
+// What the player's data call a people, a technology, a building, a leader and a hull, for the sentences about goals.
+[[nodiscard]] editor::RuleNames data_names(std::shared_ptr<const EditorNames> names);
+
 // The word of the lamp "saved".
 [[nodiscard]] Bilingual lamp_words(editor::Work::Lamp lamp) noexcept;
 

@@ -33,6 +33,8 @@ struct TextRow {
     bool star = false;      // it is the name of a star somewhere, perhaps beside something else
     bool optional = false;  // the player misses nothing without it: the second text of a guide's page
 };
+// The same words for the place in campaign.json that names a text.
+[[nodiscard]] Words where_words(const Path& named);
 struct TextTable {
     std::string campaign{};       // its id
     std::string main{}, other{};  // languages; `other` "" = there is only one
