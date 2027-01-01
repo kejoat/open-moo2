@@ -39,6 +39,7 @@
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 #include "openmoo2/ui/turning_picture.hpp"
+#include "rule_writer.hpp"
 #include "switch_asks.hpp"
 
 namespace openmoo2::app {
@@ -200,7 +201,9 @@ private:
                      {.option_on = [this](std::string_view id) { return rule_option_on(session_, id); },
                       .changed_numbers = session_.rules.identity().own || !active_rule_changes(session_).empty(),
                       .name = [this](int app) { return shown_title(app); },
-                      .modification = [this](int number) { return modification_name(number); }});
+                      .modification = [this](int number) { return modification_name(number); },
+                      .androids = androids_,
+                      .torpedoes = torpedoes_});
         if (!more.empty()) {
             page.text += "\n\n" + more;
         }
@@ -813,6 +816,10 @@ private:
             .word = [this](std::size_t string) { return trimmed(word(string)); },
             .money = std::string{unit()},
         });
+        // Use the same discoveries for our additions to help records as for the rule pages.
+        const RuleWriter writer(*rules_book_);
+        androids_ = writer.androids();
+        torpedoes_ = writer.torpedoes();
         if (session_.save && game_) {
             const auto state = save::to_research_state(*session_.save);
             rules_book_->game =
@@ -870,6 +877,7 @@ private:
     int other_ = -1;
     std::set<int> branch_fields_{};  // fields a research branch leads to, filled at the first question
     std::optional<RulesBook> rules_book_{};
+    bool androids_ = false, torpedoes_ = false;
     ui::Book book_{};
 };
 
