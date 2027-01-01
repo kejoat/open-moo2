@@ -16,6 +16,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
@@ -26,6 +27,9 @@
 
 namespace openmoo2::app {
 
+// How the lines of the numbers that mods change in the tables of the races begin (rule_changes.hpp).
+inline constexpr std::string_view kRaceTables = "race.";
+
 class GameToBe {
 public:
     // Makes the game with these people and puts it into the session, as start_new_game(); its first screen comes back.
@@ -35,7 +39,8 @@ public:
     struct Measure {
         sim::RaceRules costs{};
         sim::RaceLimits limits{};
-        std::vector<sim::PickBlock> races{};  // the picks of the premade races
+        std::vector<sim::PickBlock> races{};      // the picks of the premade races
+        std::vector<std::string> race_changes{};  // the lines of `costs` that the mods of the game have changed
     };
     // What came of a choice. Only `taken` changes something.
     enum class Verdict : std::uint8_t {

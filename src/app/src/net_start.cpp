@@ -20,6 +20,7 @@ namespace openmoo2::app {
 // Every network game of this program compares the mods that are switched on (S51, #2878).
 void NetStart::name_mods(Session& session) const {
     session.mods_on = [&options = options_, &session] { return switched_on_mods(options, session); };
+    session.new_game_options = &options_;  // for the pages behind a room
 }
 
 #if defined(__APPLE__)
@@ -58,6 +59,17 @@ std::shared_ptr<HostedGame> game_at(Session& session, std::uint16_t port) {
     }
     return game;
 }
+// This computer's end of a game at `place`. Nobody is called yet.
+std::shared_ptr<JoinedGame> joined_at(Session& session, const std::string& place, const SeatSecret& secret,
+                                      const std::function<void()>& system) {
+    return std::make_shared<JoinedGame>(
+        session, std::make_shared<net::LibraryConnector>(), place,
+        [system] {
+            system();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        },
+        steady_millis, secret);
+}
 }  // namespace
 
 std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::function<void()> system) {
@@ -70,6 +82,9 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::funct
     }
     if (options_.network_port != 0) {
         session.new_net_game = [&session, port = options_.network_port] { return game_at(session, port); };
+        session.join_net_game = [&session, system](const std::string& place, const SeatSecret& secret) {
+            return joined_at(session, place, secret, system);
+        };
         return {};
     }
     const std::string name = "network game";
@@ -87,13 +102,7 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::funct
     }
     const auto store = session.seats_file.empty() ? nullptr : std::make_shared<SeatStore>(session.seats_file);
     const auto known = store ? store->seat_at(options_.net_place) : std::nullopt;
-    auto game = std::make_shared<JoinedGame>(
-        session, std::make_shared<net::LibraryConnector>(), options_.net_place,
-        [system = std::move(system)] {
-            system();
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        },
-        steady_millis, known.value_or(SeatSecret{}));
+    auto game = joined_at(session, options_.net_place, known.value_or(SeatSecret{}), system);
     game->keep_seat_in(store, known.has_value());
     if (!game->fault().empty()) {
         return game->fault();

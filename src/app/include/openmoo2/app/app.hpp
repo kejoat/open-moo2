@@ -170,6 +170,7 @@ struct SeatNews;       // what waits for a person at another computer (app/door.
 class TurnGuests;      // the people at other computers, for a turn that runs here (app/door.hpp)
 class NetGame;         // a network game in the running program (app/net_game.hpp)
 class HostedGame;      // the same at the computer that decides
+class JoinedGame;      // and at that of a guest
 struct ListedPart;     // a mod as two programs compare it (game_list.hpp)
 
 // How the turn's thread stands when somebody has waited for it (Session::while_turn_runs).
@@ -368,6 +369,10 @@ struct Session {
     // Makes this computer's end of a new network game (Remake, net_room_flow.hpp). Unset = there are none: until piece
     // 6 only a hidden start option and the tests set it (docs/design/network-step-5.md).
     std::function<std::shared_ptr<HostedGame>()> new_net_game{};
+    // Makes this computer's end of a game that is open at `place`; `secret`: of a seat he has had there, zeros = none.
+    // Nobody is called before the main loop gives it a moment. Unset = nobody can join (as new_net_game).
+    std::function<std::shared_ptr<JoinedGame>(const std::string& place, const std::array<std::uint8_t, 16>& secret)>
+        join_net_game{};
     // The options of the program for the pages of a new game behind the room of a network game; they outlive it.
     const Options* new_game_options = nullptr;
     std::uint16_t viewer = 0;  // the player the screens show the game for

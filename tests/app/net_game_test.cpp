@@ -3,6 +3,8 @@
 // A whole game in which everything the people at other computers say and hear goes as bytes over a bad line (#1971,
 // docs/design/network-messages.md): the same game as at one computer, byte for byte. And what strangers can do to the
 // computer that decides: nothing but lose their own line. One program, no network, made-up data.
+#include "openmoo2/app/net_game.hpp"
+
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -20,6 +22,7 @@
 #include "net_computers.hpp"
 #include "openmoo2/app/net_play.hpp"
 #include "openmoo2/app/open_windows.hpp"
+#include "openmoo2/app/seat_store.hpp"
 #include "openmoo2/save/remake_save.hpp"
 
 using namespace net_computers;
@@ -523,10 +526,11 @@ struct OtherHost {
         while (auto line = net.connector.accept()) {
             channel = std::make_unique<net::Channel>(
                 std::move(line), [](std::uint8_t) { return std::optional{net::Channel::kMostBytes}; }, net.now);
+            ++lines;
             say(app::NetKind::hello, app::write_hello(app::own_hello(list)).value());
             say(app::NetKind::list, app::write_list(list).value());
             say(app::NetKind::seat,
-                app::write_seat({.empire = seat, .secret = app::SeatSecret{1}, .turn = app::TurnWord{}}).value());
+                app::write_seat({.empire = seat, .secret = secret, .turn = app::TurnWord{}}).value());
         }
         while (channel) {
             const auto m = channel->poll(net.now);
@@ -553,10 +557,56 @@ struct OtherHost {
     app::GameList list;
     std::unique_ptr<net::Channel> channel{};
     sim::PlayerId seat = 1;
-    int replies = 0;
+    app::SeatSecret secret{1};
+    int replies = 0, lines = 0;
 };
 
 }  // namespace
+
+TEST_CASE("network game: a host cannot give somebody another secret, and not fill his file of seats (#2877)",
+          "[app][net]") {
+    Net net({});
+    TwoTables t(test::make_galaxy_data("openmoo2-net-other-secret"), 2, {});
+    OtherHost host(net, app::make_game_list(*t.host, {}, true));
+    const fs::path folder = test::unique_root("openmoo2-net-other-secret-seats");
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    const auto store = std::make_shared<app::SeatStore>(folder / "network-seats.txt");
+    const auto session = program(t.data, std::nullopt);
+    app::JoinedGame joined(
+        *session, std::shared_ptr<net::Connector>(std::shared_ptr<void>{}, &net.connector), net.place, [] {},
+        [&net] { return net.now; });
+    joined.keep_seat_in(store, false);
+    const auto steps = [&](int count) {
+        for (int n = 0; n < count; ++n) {
+            host.step();
+            joined.frame();
+        }
+    };
+    steps(200);
+    REQUIRE(joined.guest().here());
+    CHECK(store->seat_at(net.place) == app::SeatSecret{1});
+    // Another date with each word: it is not written each time.
+    std::set<std::uint32_t> dates;
+    for (std::uint32_t n = 0; n < 300; ++n) {
+        host.say(app::NetKind::turn, app::write_turn({.stardate = 35000 + n}).value());
+        steps(1);
+        dates.insert(store->guest_seats().at(0).stardate);
+    }
+    CHECK(dates.size() <= 2);
+    // Another secret, or none, over the next line ends that one, and the file keeps his.
+    for (const app::SeatSecret& other : {app::SeatSecret{2}, app::SeatSecret{}}) {
+        host.secret = other;
+        const int before = host.lines;
+        host.channel->end(net::Ended::cut);
+        steps(1000);
+        CHECK(host.lines > before);  // he has come back and was given that one
+        CHECK_FALSE(joined.guest().here());
+        CHECK(joined.guest().secret() == app::SeatSecret{1});
+        CHECK(store->guest_seats().size() == 1);
+        CHECK(store->seat_at(net.place) == app::SeatSecret{1});
+    }
+}
 
 TEST_CASE("network game: a guest takes only what he has asked for and what he can show (#1971)", "[app][net]") {
     Net net({});

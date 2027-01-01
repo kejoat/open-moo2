@@ -18,6 +18,8 @@
 
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/game_list.hpp"
+#include "openmoo2/app/game_to_be.hpp"
+#include "openmoo2/core/data_language.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/net/channel.hpp"
 #include "openmoo2/net/wire.hpp"
@@ -26,7 +28,7 @@ namespace openmoo2::app {
 
 // Changes with every change of a form below. Two programs of the same build have the same one; it is asked first so
 // that programs of all versions can tell each other which they are.
-inline constexpr std::uint16_t kNetForm = 9;
+inline constexpr std::uint16_t kNetForm = 10;
 
 // The numbers go over the line.
 enum class NetKind : std::uint8_t {
@@ -39,8 +41,10 @@ enum class NetKind : std::uint8_t {
     question,   // TurnQuestion
     reply,      // NetReply
     turn,       // TurnWord
+    room,       // RoomWord
+    choice,     // ChoiceWord
 };
-inline constexpr NetKind kLastNetKind = NetKind::turn;
+inline constexpr NetKind kLastNetKind = NetKind::choice;
 // The largest size of a kind; 0 = there is no such kind.
 [[nodiscard]] std::size_t largest_message(NetKind kind) noexcept;
 inline constexpr std::size_t kMostCopy = std::size_t{4} << 20U;  // a copy of the game, before it is made smaller
@@ -100,6 +104,51 @@ struct SeatWord {
 };
 [[nodiscard]] NetBytes write_seat(const SeatWord& seat);
 [[nodiscard]] NetRead<SeatWord> read_seat(std::span<const std::uint8_t> bytes);
+
+// Who sits on a seat of the room, and a seat as everybody sees it.
+enum class RoomWho : std::uint8_t { free, host, joining, here, gone };
+struct RoomSeat {
+    std::uint8_t number = 0;  // of the seat; of the empire when the game is made already
+    RoomWho who = RoomWho::free;
+    bool chosen = false;  // the fields below count
+    std::string name{};
+    std::string race{};  // the name somebody gave his own race, "" = that of the picture's people
+    std::uint8_t race_picture = 0, banner = 0;
+    friend bool operator==(const RoomSeat&, const RoomSeat&) = default;
+};
+// A game that is made when everybody has chosen: its settings, and the numbers of the race tables that its mods
+// have changed (RuleChangeLines).
+struct RoomGame {
+    sim::NewGameSettings settings{};
+    std::vector<std::string> race_changes{};
+    friend bool operator==(const RoomGame&, const RoomGame&) = default;
+};
+// The room while the people gather, to everybody in it when it changes (#2877): who is there and what each has chosen.
+// Of a race of one's own only its name and its picture; the picks stay with the computer that decides.
+struct RoomWord {
+    using Who = RoomWho;
+    using Seat = RoomSeat;
+    using Game = RoomGame;
+    std::vector<Seat> seats{};
+    std::uint8_t you = 0;  // the number of his seat
+    std::uint8_t computers = 0;
+    std::optional<Game> game{};                    // nothing = it is made, and nobody chooses any more
+    DataLanguage letters = DataLanguage::english;  // in whose signs the names are
+    std::uint32_t heard = 0;                       // his last choice over this line that was looked at, 0 = none ...
+    GameToBe::Verdict verdict = GameToBe::Verdict::taken;  // ... and what came of it
+    friend bool operator==(const RoomWord&, const RoomWord&) = default;
+};
+[[nodiscard]] NetBytes write_room(const RoomWord& room);
+[[nodiscard]] NetRead<RoomWord> read_room(std::span<const std::uint8_t> bytes);
+
+// A guest's choice of race, name and banner. Whether a game can have it is for the computer that decides.
+struct ChoiceWord {
+    std::uint32_t number = 0;  // from 1 on, another one for each choice
+    NewGameChoices chosen{};
+    DataLanguage letters = DataLanguage::english;
+};
+[[nodiscard]] NetBytes write_choice(const ChoiceWord& choice);
+[[nodiscard]] NetRead<ChoiceWord> read_choice(std::span<const std::uint8_t> bytes);
 
 [[nodiscard]] NetKind kind_of(const Request& request) noexcept;
 // Lines of his own that do not fit any more go, the oldest messages of his log first.

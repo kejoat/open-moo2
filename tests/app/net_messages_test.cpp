@@ -271,6 +271,10 @@ std::string error_of(NetKind kind, const Bytes& bytes) {
             return of(app::read_reply(bytes));
         case NetKind::turn:
             return of(app::read_turn(bytes));
+        case NetKind::room:
+            return of(app::read_room(bytes));
+        case NetKind::choice:
+            return of(app::read_choice(bytes));
     }
     return "no such kind";
 }
@@ -279,6 +283,44 @@ Bytes made(app::NetBytes bytes) {
     INFO((bytes ? std::string{} : bytes.error()));
     REQUIRE(bytes.has_value());
     return std::move(*bytes);
+}
+
+// A room with every field, and a choice with a race of one's own.
+app::RoomWord some_room() {
+    using Who = app::RoomWord::Who;
+    return {.seats = {{.number = 0, .who = Who::host, .chosen = true, .name = "ANNA", .race_picture = 4, .banner = 2},
+                      {.number = 2,
+                       .who = Who::gone,
+                       .chosen = true,
+                       .name = "BEN",
+                       .race = "OWN",
+                       .race_picture = 12,
+                       .banner = 7},
+                      {.number = 3, .who = Who::here}},
+            .you = 3,
+            .computers = 4,
+            .game = app::RoomWord::Game{.settings = {.difficulty = 4,
+                                                     .galaxy_size = 3,
+                                                     .galaxy_age = 2,
+                                                     .players = 13,
+                                                     .tech_level = 2,
+                                                     .random_events = false,
+                                                     .antarans = false,
+                                                     .random_players = true},
+                                        .race_changes = {"race.stat_cost 0 1 3", "race.stat_cost 8 2 -4"}},
+            .letters = DataLanguage::italian,
+            .heard = 9,
+            .verdict = app::GameToBe::Verdict::no_seat};
+}
+app::ChoiceWord some_choice() {
+    app::ChoiceWord out{.number = 7,
+                        .chosen = {.race = 12, .ruler_name = "BEN", .banner = 7, .custom_name = "OWN"},
+                        .letters = DataLanguage::german};
+    out.chosen.custom_picks.emplace();
+    (*out.chosen.custom_picks)[0] = 6;
+    (*out.chosen.custom_picks)[15] = -1;
+    (*out.chosen.custom_picks)[30] = 1;
+    return out;
 }
 
 // One message of each kind and form.
@@ -293,6 +335,8 @@ std::vector<std::pair<NetKind, Bytes>> all_messages() {
     out.emplace_back(NetKind::reply, made(app::write_reply({.number = 3, .answer = {-1, 249}})));
     out.emplace_back(NetKind::turn,
                      made(app::write_turn({.stardate = 35010, .running = true, .missing = {1, 2}, .seconds = 90})));
+    out.emplace_back(NetKind::room, made(app::write_room(some_room())));
+    out.emplace_back(NetKind::choice, made(app::write_choice(some_choice())));
     using Kind = app::ScreenMark::Kind;
     const app::OwnLines own{
         .log = {"3 event none 0 a line", ""}, .notes = {"@1"}, .waits = {"w"}, .scouts = {"s", "t"}};
@@ -357,6 +401,57 @@ TEST_CASE("network messages: what comes before the game comes back as it was (#1
     const auto answered = app::read_reply(made(app::write_reply(reply)));
     REQUIRE(answered.has_value());
     CHECK(*answered == reply);
+}
+
+TEST_CASE(
+    "network messages: the room and a choice come back as they were, and what no page could show is refused (#2877)",
+    "[app][net]") {
+    const auto room = app::read_room(made(app::write_room(some_room())));
+    REQUIRE(room.has_value());
+    CHECK(*room == some_room());
+    app::RoomWord plain = some_room();
+    plain.game.reset();
+    const auto made_already = app::read_room(made(app::write_room(plain)));
+    REQUIRE(made_already.has_value());
+    CHECK(*made_already == plain);
+    const auto choice = app::read_choice(made(app::write_choice(some_choice())));
+    REQUIRE(choice.has_value());
+    CHECK(choice->number == 7);
+    CHECK(choice->letters == DataLanguage::german);
+    CHECK(choice->chosen.race == 12);
+    CHECK(choice->chosen.banner == 7);
+    CHECK(choice->chosen.ruler_name == "BEN");
+    CHECK(choice->chosen.custom_name == "OWN");
+    CHECK(choice->chosen.custom_picks == some_choice().chosen.custom_picks);
+
+    // A name is cut and cleaned where it is written, and refused where it is read.
+    app::RoomWord odd = some_room();
+    odd.seats[0].name = std::string(100, 'A');
+    odd.seats[1].name = "B\nN";
+    const auto cleaned = app::read_room(made(app::write_room(odd)));
+    REQUIRE(cleaned.has_value());
+    CHECK(cleaned->seats[0].name == std::string(64, 'A'));
+    CHECK(cleaned->seats[1].name == "B?N");
+    app::ChoiceWord bad = some_choice();
+    bad.chosen.ruler_name = "B\x01";
+    CHECK_FALSE(app::write_choice(bad).has_value());
+    bad.chosen.ruler_name = std::string(65, 'A');
+    CHECK_FALSE(app::write_choice(bad).has_value());
+
+    // Numbers of other tables, and lines that are none, do not get into the sheet of a race.
+    const auto refused = [](app::RoomWord word) { return !app::read_room(made(app::write_room(word))).has_value(); };
+    for (const std::vector<std::string>& lines : {std::vector<std::string>{"economy.building_cost 0 7 45"},
+                                                  {"race.stat_cost"},
+                                                  {"race.stat_cost 0 1 3 4"},
+                                                  {"race.stat_cost 1 1 3", "race.stat_cost 0 1 3"}}) {
+        app::RoomWord other = some_room();
+        other.game->race_changes = lines;
+        CAPTURE(lines.front());
+        CHECK(refused(other));
+    }
+    app::RoomWord without_him = some_room();
+    without_him.you = 5;
+    CHECK(refused(without_him));
 }
 
 TEST_CASE("network messages: a program of another version is understood as far as its name (#1971)", "[app][net]") {
@@ -571,7 +666,7 @@ TEST_CASE("network messages: a question has what its window shows and nothing el
 
 TEST_CASE("network messages: every kind has a limit, and no changed byte does harm (#1971)", "[app][net]") {
     CHECK(app::largest_message(static_cast<NetKind>(0)) == 0);
-    CHECK(app::largest_message(static_cast<NetKind>(10)) == 0);
+    CHECK(app::largest_message(static_cast<NetKind>(12)) == 0);
     std::uint32_t luck = 5;
     const auto roll = [&luck](std::size_t below) {
         luck = luck * 1664525U + 1013904223U;

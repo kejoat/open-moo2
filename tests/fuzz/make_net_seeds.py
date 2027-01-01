@@ -8,9 +8,9 @@ import hashlib
 import struct
 from pathlib import Path
 
-HELLO, LIST, SEAT, REQUEST, OWN_LINES, ANSWER, QUESTION, REPLY, TURN = range(1, 10)
+HELLO, LIST, SEAT, REQUEST, OWN_LINES, ANSWER, QUESTION, REPLY, TURN, ROOM, CHOICE = range(1, 12)
 HASH = "a" * 64
-FORM = 9  # kNetForm: the form of the messages below
+FORM = 10  # kNetForm: the form of the messages below
 
 
 def u8(n):
@@ -116,6 +116,11 @@ def messages():
     }
     turn = (u32(7) + u32(35010) + u8(1) + many([u8(1), u8(2)]) + maybe(u8(1)) + maybe(u8(2)) + many([u8(2)])
             + many([u8(3)]) + many([u8(4)]) + maybe(u32(90)) + u8(0) + u8(0) + u32(12))
+    seat = lambda number, who, name, race: (u8(number) + u8(who) + u8(1) + text(name) + text(race) + u8(number) + u8(number))
+    new_game = (u8(2) + u8(1) + u8(1) + u8(5) + u8(1) + u8(1) + u8(0) + u8(0) + many([text("race.stat_cost 0 1 3")]))
+    room = (many([seat(0, 1, "ANNA", ""), seat(1, 3, "BEN", "OWN"), u8(2) + u8(0) * 2 + text("") * 2 + u8(0) * 2]) + u8(1) + u8(2)
+            + maybe(new_game) + u8(1) + u32(4) + u8(1))
+    choice_word = u32(4) + u8(3) + u8(2) + text("BEN") + text("OWN") + maybe(u8(2) + u8(1) + bytes(29)) + u8(1)
     out = {
         "hello": (HELLO, b"OpenMOO2" + u16(FORM) + text("1.0.0") + text("3f2a91c04d")),
         "hello-later": (HELLO, b"OpenMOO2" + u16(FORM + 1) + text("2.0.0") + text("ffff") + b"more"),
@@ -133,7 +138,8 @@ def messages():
         "huge-techs": (ANSWER, answer(3, talk=talk()[:-8] + u32(0xFFFF)) + u16(5)),
         "answer-change": (ANSWER, answer(4, game=copy(b"\7" * 200 + b"new" + b"\7" * 297, b"\7" * 500))),
         "reply": (REPLY, u32(1) + u32(-1) + u32(249)),
-        "turn": (TURN, turn),
+        "turn": (TURN, turn), "room": (ROOM, room), "choice": (CHOICE, choice_word),
+        "room-made": (ROOM, many([seat(0, 1, "ANNA", ""), seat(4, 4, "BEN", "")]) + u8(4) + u8(3) + maybe(None) + u8(0) + u32(0) + u8(0)),
         "huge-list": (LIST, u32(0xFFFFFFFF)), "huge-copy": (ANSWER, answer(1, game=u8(1) + u32(4 << 20) + bytes(17))),
     }
     for name, (kind, fields) in questions.items():

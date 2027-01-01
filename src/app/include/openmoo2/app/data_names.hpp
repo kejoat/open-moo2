@@ -29,6 +29,8 @@ struct Session;
 // The language of our own lines between texts of the open data: German with German data, else English, whatever the
 // program speaks, so that one list has one language (#2487, #2494); the program's before data are open.
 [[nodiscard]] Language list_language(const Session& session);
+// The name that the open data have for the people of a race picture, in the codes of its fonts; "" without data.
+[[nodiscard]] std::string people_name(const Session& session, std::uint8_t picture);
 // `codes` as the map draws them (the fonts of the session's data) as UTF-8, see render::font_text_to_utf8.
 [[nodiscard]] std::string data_name(const Session& session, std::string_view codes);
 

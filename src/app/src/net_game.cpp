@@ -13,8 +13,10 @@
 #include "campaign_script.hpp"
 #include "door_seat.hpp"
 #include "mod_scripts.hpp"
+#include "net_room_flow.hpp"
 #include "net_room_window.hpp"
 #include "net_windows.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
@@ -560,10 +562,31 @@ std::optional<Answer> JoinedGame::ask(const Request& request) {
 void JoinedGame::keep_seat_in(std::shared_ptr<SeatStore> store, bool known) {
     store_ = std::move(store);
     secret_of_before_ = known;  // written again when he sits there: it is the game used last then
+    for (const SeatStore::Guest& seat : store_&& known ? store_->guest_seats() : std::vector<SeatStore::Guest>{}) {
+        if (seat.place == place_ && seat.secret != guest_->secret()) {
+            more_.insert(more_.begin(), seat.secret);
+        }
+    }
 }
 
 JoinedGame::~JoinedGame() {
     session_.door.reset();  // it speaks through this line
+}
+
+bool JoinedGame::other_secret() {
+    if (!secret_of_before_) {
+        return false;
+    }
+    OPENMOO2_LOG_INFO("app", "the seat of an earlier run is none of the game that is open there now; {} more are known",
+                      more_.size());
+    if (more_.empty()) {
+        secret_of_before_ = false;
+        guest_->begin_anew();
+    } else {
+        guest_->begin_anew(more_.back());
+        more_.pop_back();
+    }
+    return true;
 }
 
 void JoinedGame::begin_try() {
@@ -572,6 +595,42 @@ void JoinedGame::begin_try() {
         guest_->compare_with(list_of_program(session_, false));
     }
     guest_->start();
+}
+
+// The seat for the next start, with what the page to join says about it: whose computer that is and the date.
+void JoinedGame::keep_seat(net::Millis now) {
+    if (!store_ || now < keep_again_) {
+        return;
+    }
+    const auto& stands = guest_->turn();
+    if (kept_.secret == SeatSecret{} && stands && stands->gathers && !guest_->room()) {
+        return;  // the room comes in the next moment and says whose computer it is
+    }
+    SeatStore::Guest seat{.place = place_, .secret = guest_->secret(), .host = kept_.host, .stardate = kept_.stardate};
+    if (guest_->room()) {
+        const auto host = std::ranges::find(guest_->room()->seats, RoomWord::Who::host, &RoomWord::Seat::who);
+        if (host != guest_->room()->seats.end() && host->chosen) {
+            seat.host =
+                data_name(session_, render::turned_name(host->name, guest_->room()->letters, names_language(session_)));
+        }
+    }
+    if (const auto& turn = guest_->turn(); turn && !turn->over && turn->stardate != 0) {
+        seat.stardate = turn->stardate;
+    }
+    if (seat == kept_) {
+        return;
+    }
+    keep_again_ = now + HostedGame::kKeepAgain;  // also when it worked: the other side says how often something changes
+    if (store_->keep_seat_at(seat)) {
+        kept_ = std::move(seat);
+        return;
+    }
+    if (!std::exchange(told_unkept_, true)) {
+        session_.data_notice = render::utf8_to_font_text(
+            session_.language == Language::german
+                ? "Dein Platz kann hier nicht gemerkt werden. Nach einem Neustart brauchst du einen neuen Code."
+                : "Your seat cannot be remembered here. After a new start you need a new code.");
+    }
 }
 
 void JoinedGame::frame() {
@@ -592,22 +651,12 @@ void JoinedGame::frame() {
     const net::Millis now = clock_();
     guest_->pump(now);
     if (guest_->here()) {
+        if (guest_->room() || (guest_->turn() && !guest_->turn()->gathers)) {
+            room_ = guest_->room();
+        }
         gone_.reset();
         asked_ = secret_of_before_ = false;
-        if (store_ && guest_->secret() != kept_ && now >= keep_again_) {
-            if (store_->keep_seat_at(place_, guest_->secret())) {
-                kept_ = guest_->secret();
-            } else {
-                keep_again_ = now + HostedGame::kKeepAgain;
-                if (!std::exchange(told_unkept_, true)) {
-                    session_.data_notice = render::utf8_to_font_text(
-                        session_.language == Language::german
-                            ? "Dein Platz kann hier nicht gemerkt werden. Nach einem Neustart brauchst du einen neuen "
-                              "Code."
-                            : "Your seat cannot be remembered here. After a new start you need a new code.");
-                }
-            }
-        }
+        keep_seat(now);
         if (!session_.door && guest_->empire()) {
             session_.door =
                 std::make_shared<Door>([this](const Request& request) { return ask(request); }, *guest_->empire());
@@ -616,10 +665,18 @@ void JoinedGame::frame() {
         return;
     }
     gone_ = gone_.value_or(now);
-    if (guest_->ended() == net::Ended::no_seat && std::exchange(secret_of_before_, false)) {
-        OPENMOO2_LOG_INFO("app", "the seat of an earlier run is none of the game that is open there now");
-        guest_->begin_anew();
+    if (guest_->ended() == net::Ended::no_seat && other_secret()) {
         again_at_ = now;
+        tried_ = false;
+    }
+    if (at_door_) {
+        if (!guest_->joining()) {
+            turned_away_ = std::exchange(tried_, true);
+            if (!turned_away_) {
+                begin_try();
+            }
+        }
+        return;
     }
     // After a minute he is asked first: a try that nobody answers lasts longer than the pause between two of them.
     if (!guest_->joining() && !guest_->final() && !guest_->closed() && !asked_ && now - *gone_ < kTriesFor &&
@@ -627,6 +684,11 @@ void JoinedGame::frame() {
         again_at_ = now + kAgainEvery;
         begin_try();
     }
+}
+
+void JoinedGame::choose(const NewGameChoices& choice) {
+    chosen_ = choice;
+    guest_->choose(choice, names_language(session_));
 }
 
 // The other computer says whose turn it is. A word from before he sat down does not know of that yet, so his turn can
@@ -663,6 +725,13 @@ ui::Transition JoinedGame::goes_on(const std::string& name) {
     if (!over_ && guest_->question() != nullptr) {
         return ui::Transition::replace(guest_windows_screen(session_, name)).fading(true, false);
     }
+    if (!over_ && guest_->here() && guest_->room() && session_.assets) {
+        if (auto room = joined_room_screen(session_, name)) {
+            return ui::Transition::replace(std::move(*room)).fading(true, false);
+        } else if (!std::exchange(no_room_told_, true)) {
+            OPENMOO2_LOG_WARN("app", "the room cannot be shown, the console takes its place: {}", room.error());
+        }
+    }
     const net::Millis now = clock_();
     if (over_ || !session_.door || !guest_->may_sit() || now < sit_at_ ||
         (guest_->turn() == old_ && now < old_until_)) {
@@ -682,7 +751,7 @@ ui::Transition JoinedGame::goes_on(const std::string& name) {
 }
 
 std::string JoinedGame::sign() const {
-    if (over_ || guest_->here() || !gone_) {
+    if (over_ || guest_->here() || !gone_ || at_door_) {
         return {};
     }
     const bool german = session_.language == Language::german;
@@ -703,7 +772,7 @@ ui::OthersView JoinedGame::others() const {
 }
 
 std::optional<ui::Transition> JoinedGame::calls() {
-    if (over_) {
+    if (over_ || at_door_) {
         return std::nullopt;
     }
     if (gone_ && !asked_ && !guest_->joining() &&

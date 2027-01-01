@@ -95,6 +95,9 @@ public:
     using ArtFor = std::function<std::shared_ptr<const NetRoomArt>(const std::vector<NetRoomView::Seat>& seats)>;
     void set_art_source(ArtFor source) { art_for_ = std::move(source); }
 
+    // Asked in every tick: what comes in the place of the room, `stay` as long as the people gather.
+    void watch(std::function<Transition()> next) { next_ = std::move(next); }
+
     [[nodiscard]] std::string_view name() const noexcept override { return "net-room"; }
     // The people in it come and go in real time.
     [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
@@ -141,6 +144,7 @@ private:
     Look look_;
     Act act_;
     ArtFor art_for_{};
+    std::function<Transition()> next_{};
     std::set<std::pair<std::uint8_t, std::uint8_t>> asked_{};  // the banners that art_for_ was asked for
     NetRoomView view_;
     std::size_t first_ = 0;

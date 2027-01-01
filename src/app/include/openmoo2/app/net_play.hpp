@@ -183,6 +183,9 @@ private:
     void take_seat(Line& line, const SeatWord& word, net::Millis now);
     void send_seat(Line& line, net::Millis now);
     void answer_held(Line& line, net::Millis now);
+    void look_at_choice(Line& line, net::Millis now);
+    [[nodiscard]] RoomWord room_for_guest(const Line& line, const NetRoom& room) const;
+    void tell_room(Line& line, const NetRoom& room, net::Millis now);
     // The windows and the question that wait for the guest of this line, one after the other.
     void send_waiting(Line& line, net::Millis now);
     void tell_stand(net::Millis now, bool only_here = false);
@@ -285,11 +288,13 @@ public:
     bool reply(std::uint32_t number, std::pair<int, int> answer);
     // He goes; he can come back with his secret.
     void leave();
-    // Without it: the seat of an earlier run is none of this game.
-    void begin_anew();
+    // The seat of an earlier run is none of this game: with another secret of his, or as somebody new.
+    void begin_anew(const SeatSecret& secret = {});
 
     [[nodiscard]] bool here() const noexcept;
     [[nodiscard]] std::optional<sim::PlayerId> empire() const noexcept { return empire_; }
+    // Whether he has had a seat since his program was started, also in a game that was not made yet.
+    [[nodiscard]] bool seated() const noexcept { return seated_; }
     [[nodiscard]] const SeatSecret& secret() const noexcept { return secret_; }  // to be kept for the next run
     [[nodiscard]] net::Ended ended() const noexcept { return ended_; }
     // Another try would end alike: other programs, other rules, no seat, or he sits at another computer now.
@@ -302,6 +307,17 @@ public:
     // The turns (stardate x 10) in which somebody at the host played for him while he was gone, until he has read them.
     [[nodiscard]] const std::vector<std::uint32_t>& played() const noexcept { return played_; }
     void forget_played() noexcept { played_.clear(); }
+    // The room as the other computer has told it last over this line, while the people gather there; else nothing.
+    [[nodiscard]] const std::optional<RoomWord>& room() const noexcept { return gathering_; }
+    // His choice of race, name and banner. It goes again over a new line until the other computer has looked at it.
+    void choose(const NewGameChoices& choice, DataLanguage letters);
+    [[nodiscard]] bool choice_waits() const noexcept { return choice_.has_value(); }
+    // The switches of the game at the other computer, out of its list: the sheet of a race goes by them.
+    [[nodiscard]] const std::vector<std::string>& switches() const noexcept { return switches_; }
+    // What came of it. Once.
+    [[nodiscard]] std::optional<GameToBe::Verdict> take_verdict() noexcept {
+        return std::exchange(verdict_, std::nullopt);
+    }
     // Whether he may sit down now: it is his turn, nobody plays for him, and he has read all windows of the last one.
     [[nodiscard]] bool may_sit() const;
     // Whether an answer of his came too late. True once.
@@ -343,9 +359,15 @@ private:
     bool missed_ = false;                // take_missed()
     Sha256Digest mark_{};                // of the last question
     std::optional<sim::PlayerId> empire_{};
+    bool seated_ = false;
     std::optional<Hello> host_{};
     std::optional<TurnWord> turn_{};
     std::vector<std::uint32_t> played_{};
+    std::optional<RoomWord> gathering_{};
+    std::optional<ChoiceWord> choice_{};  // that nobody there has looked at yet
+    std::uint32_t choices_ = 0;
+    std::vector<std::string> switches_{};
+    std::optional<GameToBe::Verdict> verdict_{};
     std::vector<ListDifference> differences_{};
     net::Ended ended_ = net::Ended::no;
     bool closed_ = false;
