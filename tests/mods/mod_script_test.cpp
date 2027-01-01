@@ -7,6 +7,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <format>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -146,7 +147,7 @@ TEST_CASE("mod script: the file brings a script with its flags and counters", "[
     CHECK_FALSE(mod->variables[13].counter);
     CHECK(mod->variables[14].start == 3);
     CHECK(mod->variables[14].limits.min == -5);
-    CHECK(mods::script_mark(*mod) == sha256_hex(mod->script));
+    CHECK(mods::script_mark(*mod) == sha256_hex(std::span<const std::uint8_t>{mod->carried}));
     CHECK_FALSE(mod->carried.empty());
     // A mod without one has nothing of it.
     const auto plain = test::read_mod(test::mod_files("test.plain", R"("council.interval": 20)"));
@@ -307,7 +308,10 @@ TEST_CASE("mod script: a wrong name or number never reaches the game", "[mods][s
         CHECK(step.news[0].stopped);
     }
     for (const char* refused : {"act.give_money(4, 5)", "act.give_technology(1, 212)", "act.change_relation(2, 2, 5)",
-                                "act.set_flag('none', true)", "act.add('seen', 1)", "act.tell(1, 'no_text')",
+                                "act.set_flag('none', true)", "act.add('seen', 1)",
+                                // no technology, and the four that change the government for good
+                                "act.give_technology(1, 0)", "act.give_technology(1, 42)", "act.give_technology(1, 65)",
+                                "act.give_technology(1, 77)", "act.give_technology(1, 92)", "act.tell(1, 'no_text')",
                                 "act.tell(2, 'hello')", "act.tell(4, 'hello')"}) {
         INFO(refused);
         Played p(on_end("local ok, why = " + std::string{refused} +
@@ -345,6 +349,24 @@ act.set_flag('seen', true))"));
         CHECK(q.stopped());
         CHECK(step.news.size() == 1);
     }
+}
+
+// The journal holds the player's own orders and has an end.
+TEST_CASE("mod script: the journal gets the changes, and not more than it can bear", "[mods][script]") {
+    Played idle(on_end("for i = 1, 60 do act.give_money(1, 0) end"));
+    idle.set_money(0, 100);
+    CHECK(idle.turn().journal.empty());
+    Played broke(on_end("for i = 1, 60 do act.give_money(1, -5) end"));  // below 0 nothing more is taken
+    broke.set_money(0, 12);
+    CHECK(broke.turn().journal.size() == 3);
+    std::vector<std::shared_ptr<const mods::Mod>> all;
+    for (int n = 0; n < 8; ++n) {
+        all.push_back(mod_of(on_end("for i = 1, 60 do act.give_money(1, 1) end"), std::format("test.m{}", n)));
+    }
+    Played busy(all);
+    busy.set_money(0, 0);
+    CHECK(busy.turn().journal.size() == mods::kMostJournalLines);
+    CHECK(busy.money(0) == 480);  // all of them are carried out
 }
 
 // ---- several at once ----
@@ -594,19 +616,29 @@ TEST_CASE("mod script: whatever stands in a save, it is read, and the script end
     CHECK(read(std::vector<std::uint8_t>(mods::kMostScriptFiles + 1, 0), good).scripts.empty());
 }
 
-TEST_CASE("mod script: numbers and sounds in the file of a save do nothing", "[mods][script][saves][security]") {
-    // A stranger's save with a whole mod in it: only its script counts.
+// A save is loaded before the player is asked about its scripts. What does not belong there is not even read.
+TEST_CASE("mod script: a save carries nothing but the script and its words", "[mods][script][saves][security]") {
     auto carried = std::make_shared<mods::Mod>(*mod_of(on_end("act.add('count', 1)")));
     auto whole = scripted(on_end("act.add('count', 1)"));
     whole.emplace_back("rules/numbers.json", R"({"set": {"council.interval": 20}})");
     carried->carried = test::mod_bytes(whole);
-    const mods::ReadScripts read = again(mods::scripts_of(std::vector<std::shared_ptr<const mods::Mod>>{carried}));
-    REQUIRE(read.scripts.size() == 1);
-    Played p({read.scripts[0].mod});
-    const auto before = p.game;
-    (void)p.turn();
-    CHECK(p.value("count") == 4);
-    CHECK(same_game(p.game, before));
+    const auto lost = [&carried] {
+        const mods::ReadScripts read = again(mods::scripts_of(std::vector<std::shared_ptr<const mods::Mod>>{carried}));
+        return read.scripts.empty() && read.lost == 1;
+    };
+    CHECK(lost());
+    // More than this program ever writes, also when it is packed well.
+    test::ModFiles large = scripted(on_end("act.add('count', 1)"));
+    for (auto& [name, text] : large) {
+        if (name.starts_with("text/")) {
+            text += std::string(300'000, ' ');
+        }
+    }
+    CHECK(test::read_mod(large).mod == nullptr);  // nor does it write such a one
+    carried->carried = test::mod_bytes(large);
+    CHECK(lost());
+    carried->carried = test::mod_bytes(scripted(on_end("act.add('count', 1)")));
+    CHECK_FALSE(lost());
 }
 
 // ---- the trial of the tool ----

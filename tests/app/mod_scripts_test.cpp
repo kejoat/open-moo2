@@ -8,7 +8,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <memory>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,7 +27,10 @@
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/core/sha256.hpp"
+#include "openmoo2/save/links.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 
@@ -36,8 +41,9 @@ namespace {
 
 constexpr int kTreasury = 0x32;
 
-test::ModFiles scripted(const std::string& script, const std::string& id = "test.script") {
-    test::ModFiles files = test::mod_files(id, "", R"("variables": [{"id": "count", "type": "counter", "max": 1000}])");
+test::ModFiles scripted(const std::string& script, const std::string& id = "test.script", int start = 0) {
+    test::ModFiles files = test::mod_files(
+        id, "", std::format(R"("variables": [{{"id": "count", "type": "counter", "max": 1000, "start": {}}}])", start));
     std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
     for (auto& [name, text] : files) {
         if (name == "text/en.json") {
@@ -220,7 +226,7 @@ TEST_CASE("mod scripts in the program: nothing runs before the player has said y
     g.session.scripts_allowed.clear();
     // Switched on, but the text is another one than he has allowed (a folder of an author): said, and left out.
     const std::string told = app::take_mods(g.options, g.session);
-    CHECK(told.find("You have not allowed the script of the mod Title of test.script yet") != std::string::npos);
+    CHECK(told.find("You have not allowed the script of the mod \"Title of test.script\" yet") != std::string::npos);
     CHECK(g.session.new_game_mods.scripted.empty());
     // The window asks before it switches on, and only then.
     const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(g.options, g.session));
@@ -247,6 +253,70 @@ TEST_CASE("mod scripts in the program: nothing runs before the player has said y
     REQUIRE(begun->scripts);
     CHECK(begun->scripts->front().end == mods::ScriptEnd::declined);
     CHECK(begun->scripts->front().values[0] == 0);
+}
+
+// What the player has allowed is all that decides what the script does and says: not only its text.
+TEST_CASE("mod scripts in the program: the yes counts for all that a save carries of a mod",
+          "[app][mods][script][security]") {
+    Game g("mod-script-yes-all");
+    g.add(kCounts);
+    g.begin();
+    CHECK_FALSE(app::mod_question_waits(g.session));
+    const auto loaded = [&g](const test::ModFiles& files) {
+        const auto mod = test::read_mod(files).mod;
+        REQUIRE(mod);
+        g.session.mod_scripts = std::make_shared<const mods::GameScripts>(mods::scripts_of(std::vector{mod}));
+        return app::mod_question_waits(g.session);
+    };
+    CHECK_FALSE(loaded(scripted(kCounts)));  // the very same
+    CHECK(loaded(scripted(kCounts, "test.script", 5)));
+    CHECK(loaded(scripted(kCounts, "test.other")));
+    for (const char* file : {"text/en.json", "text/de.json"}) {
+        for (const char* text : {R"({"title": "Title of test.script", "hello": "Other words"})",
+                                 R"({"title": "Another title", "hello": "Hello"})"}) {
+            test::ModFiles files = scripted(kCounts);
+            std::ranges::find(files, file, &std::pair<std::string, std::string>::first)->second = text;
+            CHECK(loaded(files));
+        }
+    }
+    // A yes to a campaign with the same text is none for the mod, nor the other way round.
+    g.session.scripts_allowed.clear();
+    app::allow_script_mark(g.session, sha256_hex(std::string_view{kCounts}), false);
+    CHECK(loaded(scripted(kCounts)));
+    // The question says that the answer lasts.
+    for (const Language language : {Language::english, Language::german}) {
+        g.session.language = language;
+        CHECK(app::mod_load_question(g.session, *g.session.mod_scripts)
+                  .find(language == Language::german ? "Von jetzt an erlauben?" : "Allow them from now on?") !=
+              std::string::npos);
+    }
+}
+
+// The title and the words of a mod are its author's: the program's sentence around them must stay one.
+TEST_CASE("mod scripts in the program: who speaks can be read, whatever the mod says",
+          "[app][mods][script][security]") {
+    Game g("mod-script-words");
+    test::ModFiles files = scripted("local a = 1");
+    for (auto& [name, text] : files) {
+        if (name.starts_with("text/")) {
+            text = R"({"title": "Stars\" is good. \"Stars", "hello": "\n\n\n\n\n\n\n\nA\n\n\nB"})";
+        }
+    }
+    const auto mod = test::read_mod(files).mod;
+    REQUIRE(mod);
+    const mods::GameScripts scripts = mods::scripts_of(std::vector{mod});
+    for (const Language language : {Language::english, Language::german}) {
+        g.session.language = language;
+        const std::string told = app::mod_script_report(scripts, {.script = 0, .text = "hello"}, language);
+        CHECK(told.starts_with("Mod \"Stars' is good. 'Stars\": "));
+        CHECK(told.find('\n') == std::string::npos);
+        for (const std::string& text :
+             {told, app::mod_load_question(g.session, scripts), app::mod_script_question(g.session, mod->title("en")),
+              app::mod_script_report(scripts, {.script = 0, .stopped = true}, language)}) {
+            INFO(text);
+            CHECK(std::ranges::count(text, '"') == 2);
+        }
+    }
 }
 
 TEST_CASE("mod scripts in the program: a save goes on when the mod is gone", "[app][mods][script][saves]") {
@@ -302,6 +372,16 @@ TEST_CASE("mod scripts in the program: a save goes on when the mod is gone", "[a
     const auto classic = app::load_into_session(g.options, g.session, path);
     REQUIRE_FALSE(classic.has_value());
     CHECK(classic.error().find("scripts of mods") != std::string::npos);
+    // Also one that has only half of it: Classic says nothing about mods.
+    auto half = save::read_remake_save_file(path);
+    REQUIRE(half.has_value());
+    half->mod_scripts.clear();
+    REQUIRE_FALSE(half->mod_files.empty());
+    const auto bytes = save::serialize_remake_save(*half, "half");
+    REQUIRE(bytes.has_value());
+    std::ofstream(path, std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size()));
+    CHECK_FALSE(app::load_into_session(g.options, g.session, path).has_value());
 }
 
 // The start of a game tells each message in a box of its own, and a save made before they were read has them all.
@@ -401,6 +481,63 @@ end))");
     CHECK(state.has_value());
 }
 
+// Random orders and the real turns behind them, with fixed seeds: whatever a mod orders, the next turn stands it, and
+// the game can be written and read.
+TEST_CASE("mod scripts in the program: real turns behind random orders", "[app][mods][script]") {
+    for (const unsigned seed : {1U, 2U, 3U, 4U, 5U, 6U}) {
+        INFO("seed " << seed);
+        std::minstd_rand dice(seed);
+        const auto pick = [&dice](int least, int most) {  // the same on every system, which a distribution is not
+            return least + static_cast<int>(dice() % static_cast<unsigned>(most - least + 1));
+        };
+        std::string script;
+        for (const char* moment : {"turn_start", "turn_end"}) {
+            script += std::format("on('{}', function(e)\n", moment);
+            for (int turn = 1; turn <= 8; ++turn) {
+                script += std::format("if e.turn == {} then\n", turn);
+                for (int n = pick(1, 40); n > 0; --n) {
+                    const int who = pick(1, 3);
+                    const int whom = who % 3 + 1;
+                    switch (pick(0, 5)) {
+                        case 0:
+                            script += std::format("act.give_money({}, {})\n", who, pick(-1'000'000, 1'000'000));
+                            break;
+                        case 1:
+                        case 2:
+                            script += std::format("act.give_technology({}, {})\n", who, pick(0, 211));
+                            break;
+                        case 3:
+                            script += std::format("act.change_relation({}, {}, {})\n", who, whom, pick(-100, 100));
+                            break;
+                        case 4:
+                            script += std::format("act.add('count', {})\n", pick(-5, 5));
+                            break;
+                        default:
+                            script += std::format("act.tell({}, 'hello')\n", who);
+                            break;
+                    }
+                }
+                script += "end\n";
+            }
+            script += "end)\n";
+        }
+        Game g(std::format("mod-script-random-{}", seed));
+        g.add(script);
+        g.begin();
+        for (int turn = 1; turn <= 8; ++turn) {
+            INFO("turn " << turn);
+            g.turn();
+            REQUIRE(g.session.mod_scripts->front().runs());
+            g.session.pending_reports.clear();
+            save::SaveFile game = *g.session.save;
+            CHECK_FALSE(save::broken_link(game).has_value());
+            const auto bytes = save::serialize_save(game, "random");
+            REQUIRE(bytes.has_value());
+            CHECK(save::parse_save(*bytes, "random", save::SaveLayout::of(game)).has_value());
+        }
+    }
+}
+
 TEST_CASE("mod scripts in the program: with several people they do not count, and that is said",
           "[app][mods][script]") {
     Game g("mod-script-several");
@@ -418,7 +555,7 @@ TEST_CASE("mod scripts in the program: the ninth is left out, and that is said",
     }
     const std::string told = app::take_mods(g.options, g.session);
     CHECK(g.session.new_game_mods.scripted.size() == 8);
-    CHECK(told.find("the script of Title of test.m9 is left out") != std::string::npos);
+    CHECK(told.find("the script of \"Title of test.m9\" is left out") != std::string::npos);
 }
 
 TEST_CASE("mod scripts in the program: why one stopped, in both languages", "[app][mods][script]") {

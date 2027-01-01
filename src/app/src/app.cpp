@@ -1369,7 +1369,8 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         save_read->sidecar->campaign_files.clear();
     }
     // The scripts of its mods (#2801). Classic has none, as it has no numbers of mods.
-    if (session.program_is_classic() && save_read->sidecar && !save_read->sidecar->mod_scripts.empty()) {
+    if (session.program_is_classic() && save_read->sidecar &&
+        (!save_read->sidecar->mod_scripts.empty() || !save_read->sidecar->mod_files.empty())) {
         OPENMOO2_LOG_WARN("app", "{}: refused, Classic plays no game with the scripts of mods", options.load);
         return Unexpected<std::string>{
             session.language == Language::german

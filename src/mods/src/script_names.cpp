@@ -8,6 +8,8 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/sim/research.hpp"
+
 namespace openmoo2::mods {
 namespace {
 
@@ -167,6 +169,13 @@ Expected<sim::CampaignOrder, std::string> order_of(const ScriptWords& words, con
             o.kind = CampaignOrderKind::give_technology;
             take(o.who, empire_of(words, args[0]));
             take(o.number, number_of(command.function, args[1]));
+            if (take.fault.empty() && (o.number == 0 || sim::government_technology(o.number))) {
+                take.fault = o.number == 0 ? std::string{"there is no technology 0"}
+                                           : std::format(
+                                                 "technology {} changes the government of an empire: a mod "
+                                                 "cannot give it",
+                                                 o.number);
+            }
             break;
         case Function::change_relation:
             o.kind = CampaignOrderKind::change_relation;
