@@ -13,6 +13,7 @@
 #include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/battle_windows.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
+#include "openmoo2/ui/soft_effects.hpp"
 #include "openmoo2/ui/tactical_boarding.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
 
@@ -799,6 +800,9 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& given, const 
     }
     if (frame.beams) {
         draw_beam_frame(surface, *art.map, art.panel, setup, *frame.beams);
+    } else if (soft_effects()) {
+        draw_soft_shields(surface, *art.map, setup, false);
+        draw_soft_webs(surface, *art.map, setup, true);
     }
     surface.clear_clip();
     if (!given.box_apart) {

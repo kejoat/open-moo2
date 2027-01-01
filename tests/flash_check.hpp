@@ -93,6 +93,11 @@ public:
     [[nodiscard]] double worst_near() const noexcept { return near_; }
     // The most flashes in a second that more than a quarter of a view has made together.
     [[nodiscard]] int rate() const noexcept { return rate_; }
+    // The same in the smaller view, and the most flashes in a second that any single place has made.
+    [[nodiscard]] int rate_near() const noexcept { return rate_near_; }
+    [[nodiscard]] int most() const noexcept { return most_; }
+    // The largest part of the smaller view that has flashed more than twice within a second.
+    [[nodiscard]] double third() const noexcept { return third_; }
     // When worst() was reached.
     [[nodiscard]] std::int64_t worst_at() const noexcept { return worst_at_; }
     // How much lighter or darker (of 1) the whole picture was for a tenth of a second or less than before and after.
@@ -194,6 +199,11 @@ private:
         while (most_seen_at_once(flashes, rate_ + 1, kView * 4 / 3, kView) > kMostOfView) {
             ++rate_;
         }
+        while (most_seen_at_once(flashes, rate_near_ + 1, kNearView, kNearView) > kMostOfView) {
+            ++rate_near_;
+        }
+        third_ = std::max(third_, most_seen_at_once(flashes, kMostFlashes, kNearView, kNearView));
+        most_ = std::max(most_, *std::ranges::max_element(flashes));
     }
 
     // The largest part of a view of wide x high cells that has flashed `least` times or more.
@@ -228,6 +238,9 @@ private:
     int fresh_ = 0;  // pictures of this size
     int moved_ = 0;
     int rate_ = 0;
+    int rate_near_ = 0;
+    int most_ = 0;
+    double third_ = 0;
     double worst_ = 0;
     double near_ = 0;
     std::int64_t worst_at_ = 0;

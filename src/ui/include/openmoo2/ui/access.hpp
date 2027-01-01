@@ -59,11 +59,9 @@ inline constexpr int kCalmFlashPercent = 55;
 inline constexpr int kEpilepsyFlashPercent = 80;
 [[nodiscard]] int access_flash_percent() noexcept;
 
-// With the switch `epilepsy` (#2498) something that flickers shows another picture only when this number goes up: every
-// 13 ticks of the 60 a second, whatever the speed of the animations and of the battle. Any place then changes less than
-// five times a second and flashes twice at most, however large it is; the guideline WCAG 2.3.1 allows three times.
-inline constexpr int kSlowTicks = 13;
-[[nodiscard]] int access_slow_step() noexcept;
+// The ticks of the 60 a second so far, whatever the speed of the animations and of the battle: what flows with the
+// switch `epilepsy` (soft_effects.hpp) and the rests of the game menu go by it.
+[[nodiscard]] std::uint32_t access_clock() noexcept;
 // One tick of the 60 a second; the screen stack calls it.
 void tick_access_clock() noexcept;
 

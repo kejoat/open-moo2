@@ -67,6 +67,9 @@ struct RemakeGameMenu {
 inline constexpr std::int32_t kGameMenuSliderWidth = 156;
 inline constexpr std::int32_t kGameMenuSliderMax = 155;
 inline constexpr std::int32_t kGameMenuSlideSteps = 14;
+// With the switch "Epilepsy friendly": ticks of the 60 a second between two ways of the panel. Of 20 to 60 the
+// fewest with which no quarter of a view flashes more than twice a second, however quickly it opens and closes (#2641).
+inline constexpr std::uint32_t kGameMenuRest = 55;
 inline constexpr std::size_t kSaveNameKeys = 30;          // characters the name field takes
 inline constexpr std::int32_t kSaveNameWidth = 200;       // and the pixels they may fill
 inline constexpr std::int32_t kSaveNameCursorTicks = 16;  // the cursor is on and off for this long each
@@ -187,6 +190,7 @@ public:
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool opaque() const noexcept override { return art_->main_menu; }
     [[nodiscard]] bool gives_place() const noexcept override { return !art_->main_menu; }  // to a page of settings
+    [[nodiscard]] std::optional<LiveBox> live_box() const override;
     // Classic: a key pressed while the panel moves counts afterwards, in the window that is open then (#2603).
     [[nodiscard]] bool only_works() const override { return closing_ || state_.slide.has_value(); }
     Transition handle(const InputEvent& event) override;
@@ -280,6 +284,13 @@ private:
     bool holding_ = false;  // the left button is down
     std::int32_t slide_step_ = 0;
     bool closing_ = false;
+    // With `epilepsy` the panel rests between two ways (kGameMenuRest).
+    [[nodiscard]] bool resting() const noexcept;
+    static void note_moved() noexcept;
+    Transition while_moving(const InputEvent& event);
+    bool rested_ = false;             // this way has begun, or will begin, later than without the switch
+    bool turn_back_ = false;          // a key meanwhile: it closes as soon as it is open, or the other way
+    std::vector<InputEvent> kept_{};  // input for the menu, once it is open
     std::int32_t ticks_ = 0;
     FrameSides sides_;
     std::optional<MenuColours> colours_{};  // over a running game: the menu's colours on the palette below

@@ -62,7 +62,8 @@ struct TacticalBeamOp {
     int ship = -1;            // shield
     int facing = 0;           // shield, field: 0..15, where the shot comes from
     int diameter = 0;         // shield
-    bool under_fire = false;  // shield, field: shots keep it in the row it repeats (hit_picture)
+    bool under_fire = false;  // shield, field: shots keep it in the row it repeats
+    int left = 0;             // shield, field: pictures until it is over, this one included (soft_effects.hpp)
     int value = 0;            // number
     bool absorbed = false;
     bool killed = false;                  // number: people

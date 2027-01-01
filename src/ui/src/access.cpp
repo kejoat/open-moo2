@@ -75,8 +75,8 @@ int access_flash_percent() noexcept {
     return g_flash_percent;
 }
 
-int access_slow_step() noexcept {
-    return static_cast<int>(g_clock / kSlowTicks);
+std::uint32_t access_clock() noexcept {
+    return g_clock;
 }
 
 void tick_access_clock() noexcept {

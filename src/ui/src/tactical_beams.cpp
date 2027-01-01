@@ -919,6 +919,24 @@ std::vector<TacticalBeamFrame> Plan::run_fighters(const std::vector<Point>& unit
 
 }  // namespace
 
+// Tells each shield and field how many pictures it still lasts. Nothing in the original's look asks for it.
+static std::vector<TacticalBeamFrame> with_ends(std::vector<TacticalBeamFrame> frames) {
+    for (const Op::Kind kind : {Op::Kind::shield, Op::Kind::field}) {
+        int left = 0;
+        for (std::size_t k = frames.size(); k-- > 0;) {
+            bool there = false;
+            for (Op& op : frames[k].ops) {
+                if (op.kind == kind) {
+                    op.left = left + 1;
+                    there = true;
+                }
+            }
+            left = there ? left + 1 : 0;
+        }
+    }
+    return frames;
+}
+
 // The public entry points.
 int TacticalBeamArt::frames(int entry) const {
     const auto it = pictures.find(entry);
@@ -926,16 +944,16 @@ int TacticalBeamArt::frames(int entry) const {
 }
 
 std::vector<TacticalBeamFrame> plan_beams(const TacticalVolley& volley, const TacticalBeamArt* art) {
-    return Plan(volley, art).run();
+    return with_ends(Plan(volley, art).run());
 }
 
 std::vector<TacticalBeamFrame> plan_fighter_attack(const TacticalVolley& volley, const std::vector<Point>& units,
                                                    const TacticalBeamArt* art) {
-    return Plan(volley, art).run_fighters(units);
+    return with_ends(Plan(volley, art).run_fighters(units));
 }
 
 std::vector<TacticalBeamFrame> plan_stack_hit(const TacticalVolley& volley, const TacticalBeamArt* art) {
-    return Plan(volley, art).run_stack_hit();
+    return with_ends(Plan(volley, art).run_stack_hit());
 }
 
 }  // namespace openmoo2::ui

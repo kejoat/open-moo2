@@ -1361,7 +1361,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #access_no_fades = false
 
-## Less flashing: shields and burning webs in battles change slowly and are a little darker. Includes "Calm
+## Less flashing: shields and burning webs in battles flow softly instead of flickering. Includes "Calm
 ## pictures". No promise of medical safety.
 ## Values: true or false. Default: false. Example: access_epilepsy = true
 ## Only in the Remake.

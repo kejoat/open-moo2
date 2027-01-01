@@ -28,6 +28,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/news_screen.hpp"
 #include "seat_table.hpp"
@@ -354,7 +355,8 @@ test::FlashCheck run_with(app::Options o, const fs::path& folder, bool wide, int
 }  // namespace
 
 // "Epilepsy friendly" keeps what was over the guideline under it, in its view and in the smaller one of a large monitor
-// close by (#2498). Without the switch each place is over it: the test looks at the right moment.
+// close by (#2498), and no more than twice a second over a quarter of either (#2641). Without the switch each place is
+// over the guideline: the test looks at the right moment.
 TEST_CASE(
     "flashes: with \"Epilepsy friendly\" shields, webs and the game menu stay under the limit (needs MOO2_LBX_DIR)",
     "[app][flash][data]") {
@@ -365,9 +367,10 @@ TEST_CASE(
         SKIP("MOO2_LBX_DIR, OPENMOO2_SPEECH_SAVE or OPENMOO2_TACTICAL_BATTLES is not set");
     }
     const auto told = [](const std::string& name, const test::FlashCheck& check) {
-        std::cout << std::format("flashes: {}: {} a second, {:.3f} of a view, near {:.3f}\n", name, check.rate(),
-                                 check.worst(), check.worst_near());
+        std::cout << std::format("flashes: {}: {} a second, near {}, {:.3f} of a view, near {:.3f}\n", name,
+                                 check.rate(), check.rate_near(), check.worst(), check.worst_near());
     };
+    constexpr int kMost = 2;  // flashes a second with the switch
     content::DataFiles files{content::from_utf8(data)};
     ui::Assets assets(files);
     const sim::TacticalState state = test::battle_before(content::from_utf8(battles) / "cap-colT.case");
@@ -388,6 +391,7 @@ TEST_CASE(
             const std::string name = std::format("shield of planet size {}, {} %, switch {}", size, speed, on);
             CAPTURE(name);
             told(name, check);
+            CHECK((!on || std::max(check.rate(), check.rate_near()) <= kMost));
             const bool over = !on && size == 4;  // the largest planet
             CHECK((check.worst_near() > kMostOfView) == over);
             CHECK((check.worst() > kMostOfView) == over);
@@ -410,17 +414,19 @@ TEST_CASE(
                                     "at 5 key a\nat 60 key a\n", 600, 15 * kTicks);
         told(name, check);
         CHECK(check.moved() > 100);
+        CHECK((!on || std::max(check.rate(), check.rate_near()) <= kMost));
         CHECK((check.worst() > kMostOfView) == !on);
         CHECK((check.worst_near() > kMostOfView) == !on);
     }
-    for (const bool on : {false, true}) {
+    for (const bool on : {false, true}) {  // it rolls in both, with a rest between with the switch
         const std::string name = std::format("the game menu closed and opened, switch {}", on);
         CAPTURE(name);
         const auto check = run_with(
             game, root / std::format("menu-{}", on), false, 100, on,
             "at 25 key enter\nat 180 key g\nat 230 key escape\nat 250 key g\nat 290 key escape\n", 100, 5 * kTicks);
         told(name, check);
-        CHECK(check.moved() > 2);
+        CHECK(check.moved() > 2 * ui::kGameMenuSlideSteps);
+        CHECK((!on || std::max(check.rate(), check.rate_near()) <= kMost));
         CHECK((check.worst() > kMostOfView) == !on);
         CHECK((check.worst_near() > kMostOfView) == !on);
     }
