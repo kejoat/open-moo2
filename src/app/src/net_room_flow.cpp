@@ -323,9 +323,10 @@ ui::Transition ask_play_for(Session& session, const NetRoom::Seat& seat) {
                    words(session,
                          " is gone. If you play for them, you see everything of their empire. They get the seat again "
                          "when they come back, and read in which turns you played.",
-                         " ist nicht da. Spielst du dafür, dann siehst du alles von diesem Reich. Beim Zurückkommen "
-                         "ist der Platz wieder da, und es steht dort, in welchen Runden du gespielt hast."));
-    return ask(session, title, text, {words(session, "Play for ", "Spielen für ") + seat.person.name},
+                         " ist nicht da. Vertrittst du diese Person, dann siehst du alles von ihrem Reich. Sie bekommt "
+                         "den Platz "
+                         "beim Zurückkommen wieder und liest, in welchen Spielzügen du gespielt hast."));
+    return ask(session, title, text, {words(session, "Play for ", "Vertreten: ") + seat.person.name},
                [&session, empire = seat.person.empire](std::size_t /*option*/) {
                    const auto now = seat_of(session, empire);
                    if (now && now->buttons.play_for == Block::none) {
