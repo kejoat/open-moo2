@@ -1183,7 +1183,6 @@ std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Pa
                                       const campaign::Run& run, const CampaignSeat& seat) {
     const Words words{session, package, run, seat};
     const campaign::Station& station = *package.campaign.station(run.station);
-    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
     std::vector<CampaignBox> out;
     for (const campaign::Page& page : campaign::pages_now(package.campaign, run, station.ending.epilogue)) {
         out.push_back({words.say(station.title), words.say(page.text)});
