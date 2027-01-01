@@ -39,16 +39,18 @@ render::TextStyle hint_style() {
     return style;
 }
 
-// A line in parts that fit the box: a word without a blank, the path of a folder, can be wider. Broken after the last
-// folder that fits, else between two letters; of a very long one the middle is left out (#2923).
+// A single word in parts that fit the box: the path of a folder can be wider. Broken after the last folder that fits,
+// else between two letters; of a very long one the middle is left out (#2923).
 void add_broken(std::vector<std::string>& out, const render::FontSet& fonts, const render::TextStyle& style,
                 std::string line) {
     constexpr std::size_t kMostParts = 8, kBegin = 4;
     std::vector<std::string> parts;
-    while (render::text_width(fonts, style, line) > kHintTextWidth) {
+    // As wrap_text() has it: the gap after the last letter does not count.
+    const std::int32_t most = kHintTextWidth + style.hspace.value_or(fonts.faces[style.font].hspace);
+    while (render::text_width(fonts, style, line) > most) {
         std::size_t fits = 1;
         while (fits < line.size() &&
-               render::text_width(fonts, style, std::string_view{line}.substr(0, fits + 1)) <= kHintTextWidth) {
+               render::text_width(fonts, style, std::string_view{line}.substr(0, fits + 1)) <= most) {
             ++fits;
         }
         const std::size_t folder = line.find_last_of("/\\", fits - 1);
@@ -66,8 +68,7 @@ void add_broken(std::vector<std::string>& out, const render::FontSet& fonts, con
 }
 
 // The text in lines that fit the box, in the codes of the fonts.
-std::vector<std::string> hint_lines(const render::FontSet& fonts, const render::TextStyle& style,
-                                    std::string_view text) {
+std::vector<std::string> lines_of(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text) {
     std::vector<std::string> out;
     while (true) {
         const auto nl = text.find('\n');
@@ -78,7 +79,11 @@ std::vector<std::string> hint_lines(const render::FontSet& fonts, const render::
                 joined += joined.empty() ? "" : " ";
                 joined += word;
             }
-            add_broken(out, fonts, style, std::move(joined));
+            if (line.words.size() > 1) {  // it fits: the blanks have no letter's gap there, so it may measure more here
+                out.push_back(std::move(joined));
+            } else {
+                add_broken(out, fonts, style, std::move(joined));
+            }
         }
         if (nl == std::string_view::npos) {
             return out;
@@ -123,7 +128,7 @@ void draw_box(Surface& surface, const render::FontSet& fonts, render::TextStyle 
 class Hint {
 public:
     Hint(const render::FontSet& fonts, std::string_view text)
-        : fonts_(fonts), pitch_(fonts.faces[kFont].height + 3), lines_(hint_lines(fonts, style_, text)) {}
+        : fonts_(fonts), pitch_(fonts.faces[kFont].height + 3), lines_(lines_of(fonts, style_, text)) {}
 
     [[nodiscard]] render::Size size() const { return text_size(fonts_, style_, lines_, pitch_); }
     // At its own size, or drawn beside the picture and every pixel repeated.
@@ -154,6 +159,10 @@ private:
 };
 
 }  // namespace
+
+std::vector<std::string> hint_lines(const render::FontSet& fonts, std::string_view utf8) {
+    return lines_of(fonts, hint_style(), utf8);
+}
 
 std::int32_t pointer_gap(int percent, std::int32_t arrow_rows) noexcept {
     constexpr std::int32_t kRows = 24;
