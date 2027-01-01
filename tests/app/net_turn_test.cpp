@@ -77,7 +77,7 @@ struct Ready {
     // His program begins, or begins anew with its secret.
     void joins(Net::Thinks thinks) {
         const auto before = net.guests.find(1);
-        const app::SeatSecret secret = before != net.guests.end() ? before->second->secret() : app::SeatSecret{};
+        const app::SeatKey secret = before != net.guests.end() ? before->second->secret() : app::SeatKey{};
         net.guests[1] = net.make_guest(1, own, std::move(thinks), secret);
         REQUIRE(net.guests[1]->join());
     }
@@ -558,13 +558,13 @@ TEST_CASE("network turn: whoever comes back finds a way past those who only knoc
         }
     };
     r.net.steps(2000);
-    const app::SeatSecret secret = r.net.guests.at(1)->secret();
+    const app::SeatKey secret = r.net.guests.at(1)->secret();
     const auto back = r.net.make_guest(1, r.own, {}, secret);
     CHECK(back->join());
     CHECK(back->empire() == sim::PlayerId{1});
-    // Who says nothing is gone after three seconds.
+    // Who says nothing is gone after five seconds.
     r.net.each_step = {};
-    r.net.steps(3100);
+    r.net.steps(5100);
     const auto stands = [](const auto& line) {
         while (line->receive()) {
         }
@@ -1011,12 +1011,10 @@ TEST_CASE("network turn: a loaded game in which the computer plays his empire ha
     host.turn_over(turn);
     CHECK_FALSE(host.play_here(1));
     // Neither he nor somebody new gets a seat there.
-    const app::SeatSecret secret = r.net.guests.at(1)->secret();
-    for (const app::SeatSecret& word : {secret, app::SeatSecret{}}) {
-        const auto again = r.net.make_guest(1, r.own, {}, word);
-        CHECK_FALSE(again->join());
-        CHECK(again->ended() == Ended::no_seat);
-    }
+    const auto again = r.net.make_guest(1, r.own, {}, r.net.guests.at(1)->secret());
+    CHECK_FALSE(again->join());
+    CHECK(again->ended() == Ended::no_seat);
+    CHECK_FALSE(r.net.host->code(1).has_value());
     // A game with him is open again: his seat has waited.
     another_game(session);
     session.save = his;
@@ -1035,18 +1033,18 @@ TEST_CASE("network turn: a seat is his before he has sat down for the first time
         const auto guest = r.net.make_guest(1, r.own);
         return std::pair{guest->join(), guest->ended()};
     };
-    SECTION("he has heard his secret, and his line breaks while he waits for his turn") {
+    SECTION("his line breaks while he waits for his turn") {
         r.joins(kSilent);
         r.net.steps(100);
         cut_off(r);
         r.net.connector.weather().cut = 0;
         REQUIRE(r.net.connector.listen().has_value());
-        CHECK(somebody_new() == std::pair{false, Ended::no_seat});
+        CHECK(somebody_new() == std::pair{false, Ended::wrong_code});
         CHECK(host.play_here(1));
         r.joins(kSilent);  // with his secret
         CHECK(r.net.guests.at(1)->empire() == sim::PlayerId{1});
     }
-    SECTION("the word with the secret has never reached him: the seat is free") {
+    SECTION("the word that he sits there has never reached him: his code was used all the same, and he has the seat") {
         auto guest = r.net.make_guest(1, r.own);
         REQUIRE(guest->start());
         for (int n = 0; n < 1000 && !host.guests().at(1).here; ++n) {
@@ -1055,11 +1053,23 @@ TEST_CASE("network turn: a seat is his before he has sat down for the first time
         }
         REQUIRE(host.guests().at(1).here);
         REQUIRE_FALSE(guest->here());
+        const app::SeatKey secret = guest->secret();
+        CHECK(secret.seat_secret());
         guest.reset();  // his program ends in this moment
         r.net.steps(100);
         CHECK_FALSE(host.guests().at(1).here);
-        CHECK_FALSE(host.play_here(1));
-        CHECK(somebody_new().first);
+        CHECK_FALSE(host.code(1).has_value());
+        CHECK(somebody_new() == std::pair{false, Ended::wrong_code});
+        if (GENERATE(false, true)) {
+            r.net.guests[1] = r.net.make_guest(1, r.own, {}, secret);
+            CHECK(r.net.guests[1]->join());
+        } else {  // a new code ends it
+            REQUIRE(host.offer_anew(1));
+            CHECK(somebody_new().first);
+            const auto late = r.net.make_guest(1, r.own, {}, secret);
+            CHECK_FALSE(late->join());
+            CHECK(late->ended() == Ended::no_seat);
+        }
     }
 }
 

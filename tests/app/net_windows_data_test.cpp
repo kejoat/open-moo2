@@ -69,9 +69,9 @@ std::string battle_save() {
     return save;
 }
 
-app::SeatSecret counted_secret() {
+app::Luck counted_luck() {
     static std::uint8_t number = 0;
-    app::SeatSecret out{};
+    app::Luck out{};
     out[0] = out[4] = ++number;
     out[15] = 9;
     return out;
@@ -188,7 +188,7 @@ struct Two {
           guest_language(german ? Language::german : Language::english),
           line(std::make_shared<bad_line::Connector>(now, weather, 5)),
           host(opened(save, folder)) {
-        hosted = std::make_shared<app::HostedGame>(host->session, line, clock(), counted_secret);
+        hosted = std::make_shared<app::HostedGame>(host->session, line, clock(), counted_luck);
         host->session.net_game = hosted;
         const auto place = hosted->open({1});
         REQUIRE(place.has_value());
@@ -216,8 +216,8 @@ struct Two {
             guest->net_game.reset();  // before the session it speaks of
         }
     }
-    // The program of the guest starts, or starts anew.
-    void begin_guest(app::SeatSecret secret) {
+    // The program of the guest starts, or starts anew with his secret.
+    void begin_guest(const app::SeatKey& secret) {
         end_guest();
         guest = program(content::from_utf8(guest_data), std::nullopt);
         guest->language = guest_language;
@@ -226,7 +226,9 @@ struct Two {
             now += 5;
             host_round();
         };
-        joined = std::make_shared<app::JoinedGame>(*guest, line, address, meanwhile, clock(), secret);
+        joined = std::make_shared<app::JoinedGame>(
+            *guest, line, address, meanwhile, clock(),
+            secret != app::SeatKey{} ? secret : *net::known_from_word(hosted->host()->code(1).value()));
         REQUIRE(joined->fault().empty());
         guest->net_game = joined;
         guest_screens = std::make_unique<ui::ScreenStack>();

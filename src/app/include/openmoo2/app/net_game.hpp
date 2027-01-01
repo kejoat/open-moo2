@@ -75,8 +75,8 @@ void show_net_game(Session& session, ui::ScreenStack& screens, const std::string
 using NetClock = std::function<net::Millis()>;
 // A clock that only goes forward.
 [[nodiscard]] net::Millis steady_millis();
-// Sixteen bytes nobody can guess, from the operating system. Throws std::exception when it has none.
-[[nodiscard]] SeatSecret random_secret();
+// From the operating system. Throws std::exception when it has none.
+[[nodiscard]] Luck random_luck();
 
 // What this program compares before people play together (S51): its rules, and the mods that are switched on now
 // (Session::mods_on, #2878). `hosts`: with the rules of the running game.
@@ -90,8 +90,10 @@ public:
 
     // `session` has to outlive it; it goes with Session::net_game at the latest.
     HostedGame(Session& session, std::shared_ptr<net::Connector> connector, NetClock clock = steady_millis,
-               std::function<SeatSecret()> secret = random_secret, NetPatience patience = {});
+               std::function<Luck()> luck = random_luck, NetPatience patience = {});
     ~HostedGame() override;
+    // What the lines of this connector can tell; before open().
+    void know_lines(LineWays ways) { ways_ = std::move(ways); }
 
     // Where the secrets of the seats wait for the next start; before open(). Without it nothing is kept.
     void keep_seats_in(std::shared_ptr<SeatStore> store) { store_ = std::move(store); }
@@ -143,8 +145,9 @@ private:
     Session& session_;
     std::shared_ptr<net::Connector> connector_;
     NetClock clock_;
-    std::function<SeatSecret()> secret_;
+    std::function<Luck()> luck_;
     NetPatience patience_;
+    LineWays ways_{};
     HostTable table_;
     std::shared_ptr<NetHost> host_{};
     std::string place_{};
@@ -154,7 +157,7 @@ private:
     bool unkept_ = false;                              // the last try has failed ...
     net::Millis keep_again_ = 0;                       // ... and the next one waits until then
     crash::StacksOnly no_secret_in_a_report_{};
-    // Whose seats are at other computers in a game that was just loaded or begun, with their secrets; zeros = free. The
+    // Whose seats are at other computers in a game that was just loaded or begun, with their secrets; empty = free. The
     // lines and the seats change with the next frame(): until then the load can still fail, and nothing has happened.
     struct NewSeats {
         std::shared_ptr<const void> game{};  // Session::own_files
@@ -164,6 +167,7 @@ private:
     std::optional<NewSeats> new_seats_{};
     std::string seats_of_{};  // the number of the game that the seats of host_ belong to
     bool may_return_ = false;
+    [[nodiscard]] Expected<std::string, std::string> listen();
     void settle_seats();
     void compare_anew();
     // Takes the lines from now on. `list`: what is compared.
@@ -194,16 +198,17 @@ public:
     static constexpr net::Millis kTriesFor = 60'000;  // then he is asked whether it goes on
 
     // `place`: where the other computer is. `meanwhile`: what the program does again and again while an order waits for
-    // its answer; it has to let a little time pass. `secret`: that of an earlier run. Only from the main menu of the
+    // its answer; it has to let a little time pass. `key`, `grow`: as for NetGuest. Only from the main menu of the
     // Remake: with a running game of one's own, or in Classic, it is over at once (fault()). What the session still
     // knows of a game played before goes.
     JoinedGame(Session& session, std::shared_ptr<net::Connector> connector, std::string place,
-               std::function<void()> meanwhile, NetClock clock = steady_millis, SeatSecret secret = {},
-               NetPatience patience = {});
+               std::function<void()> meanwhile, NetClock clock = steady_millis, const SeatKey& key = {},
+               NetPatience patience = {}, net::LineGrows grow = {});
     ~JoinedGame() override;
 
     // Where his secret waits for the next start. `known`: the one given to the constructor comes from there; when this
-    // game has no such seat, he asks once as somebody new.
+    // game has no such seat, he tries those of his other games at this address. None of them is ever sent: each try
+    // proves one, and one that fails tells the other side nothing.
     void keep_seat_in(std::shared_ptr<SeatStore> store, bool known);
     // The page to join shows what happens until he has a seat (net_join_flow.hpp): one try alone, no box and no sign.
     void wait_at_door() { at_door_ = true; }
@@ -262,7 +267,7 @@ private:
     void look_who_plays();
     [[nodiscard]] std::optional<ui::Transition> called_for();
     void keep_seat(net::Millis now);
-    [[nodiscard]] bool other_secret();  // whether there is another way to ask for a seat after "no seat"
+    [[nodiscard]] bool other_secret();  // whether he has another one to try after "no seat"
     void begin_try();                   // a line to the other computer, with the mods that are switched on now
     void tell_missed();
     Session& session_;
@@ -276,8 +281,8 @@ private:
     net::Millis changes_since_ = 0;
     bool no_room_told_ = false;  // that the pictures of the room are missing
     std::shared_ptr<SeatStore> store_{};
-    SeatStore::Guest kept_{};         // what the store has got last in this run
-    std::vector<SeatSecret> more_{};  // of his other games at this address, the one used last at the end
+    SeatStore::Guest kept_{};      // what the store has got last in this run
+    std::vector<SeatKey> more_{};  // of his other games at this address, the one used last at the end
     bool at_door_ = false, tried_ = false, turned_away_ = false;  // wait_at_door()
     net::Millis keep_again_ = 0;                                  // the next try after one that failed
     bool told_unkept_ = false;                                    // he has read that his seat is not kept

@@ -30,6 +30,7 @@
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "script_question.hpp"
+#include "seat_keys.hpp"
 #include "two_tables.hpp"
 
 using namespace two_tables;
@@ -153,8 +154,8 @@ TEST_CASE("saved seats: whoever sits down here in the middle of that turn hears 
     app::Session& session = *g.t.host;
     // The way of the program: the host has the seat of somebody whose line is gone, and plays for them (S186).
     const auto host = std::make_shared<app::NetHost>(
-        g.t.table, app::GameList{}, app::NetWait{}, [] { return net::Millis{0}; }, [] { return app::SeatSecret{1}; });
-    host->give_away(1, app::SeatSecret{5});
+        g.t.table, app::GameList{}, app::NetWait{}, [] { return net::Millis{0}; }, app::Luck{1});
+    host->give_away(1, test::seat_key(5));
     session.guests = host;
     REQUIRE(host->play_here(1));
     CHECK(session.seats_elsewhere.contains(1));

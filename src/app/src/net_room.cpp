@@ -20,21 +20,21 @@ NetRoom::Buttons buttons(Who who, bool running) {
     }
     switch (who) {
         case Who::free:
-            return {.remove = Block::free, .new_code = Block::free, .mine = Block::none, .play_for = Block::none};
+            return {.remove = Block::free, .new_code = Block::none, .mine = Block::none, .play_for = Block::none};
         case Who::here:
             return {.remove = Block::none, .new_code = Block::here, .mine = Block::here, .play_for = Block::here};
         case Who::gone:
             return {.remove = Block::none, .new_code = Block::none, .mine = Block::gone, .play_for = Block::none};
         case Who::mine:
             return blocked(Block::mine);
-        // REMOVE in every state in which somebody has the seat, or holds it on the way to it.
+        // REMOVE in every state in which somebody has the seat, or holds it on the way to it; NEW CODE in every one in
+        // which nobody sits there.
         case Who::joining:
-            return {
-                .remove = Block::none, .new_code = Block::joining, .mine = Block::joining, .play_for = Block::joining};
+            return {.remove = Block::none, .new_code = Block::none, .mine = Block::joining, .play_for = Block::joining};
         case Who::stand_in:
         case Who::back:
             return {.remove = Block::none,
-                    .new_code = Block::stand_in,
+                    .new_code = who == Who::back ? Block::here : Block::none,
                     .mine = Block::stand_in,
                     .play_for = Block::stand_in};
     }
@@ -47,7 +47,7 @@ NetRoom::Buttons buttons_to_be(Who who, const GameToBe& game, sim::PlayerId seat
     const Block place = game.can_remove(seat) ? Block::none : seat == 0 ? Block::mine : Block::two_people;
     switch (who) {
         case Who::free:
-            return {.remove = place, .new_code = Block::free, .mine = Block::none, .play_for = Block::no_game};
+            return {.remove = place, .new_code = Block::none, .mine = Block::none, .play_for = Block::no_game};
         case Who::mine:
             return {.remove = place, .play_for = Block::no_game, .choose = Block::none};
         case Who::here:
@@ -57,8 +57,7 @@ NetRoom::Buttons buttons_to_be(Who who, const GameToBe& game, sim::PlayerId seat
                     .mine = who == Who::gone ? Block::gone : Block::here,
                     .play_for = Block::no_game};
         default:
-            return {
-                .remove = Block::none, .new_code = Block::joining, .mine = Block::joining, .play_for = Block::no_game};
+            return {.remove = Block::none, .new_code = Block::none, .mine = Block::joining, .play_for = Block::no_game};
     }
 }
 
@@ -86,13 +85,20 @@ NetRoom NetHost::waiting_room() const {
         if (it != seats_.end()) {
             const Seat& seat = it->second;
             const bool here = line_of(it->first) != nullptr;
+            const bool his = has_person(seat);
+            if (const auto offer = words_.offer_of(seat.door); !his) {
+                row.code = words_.word(seat.door);
+                row.closed = offer == net::WordHost::Offer::closed;
+                row.wrong_codes = words_.wrong_tries(seat.door);
+            }
             if (seat.stand_in) {
                 row.who = here ? Who::back : Who::stand_in;
-            } else if (seat.taken) {
-                row.who = here ? Who::here : Who::gone;
-            } else if (here) {
-                row.who = Who::joining;
-                if (out.begin == Block::none || out.begin == Block::choice) {
+            } else if (his) {
+                row.who = here && seat.confirmed           ? Who::here
+                          : comes(seat) && !seat.confirmed ? Who::joining
+                                                           : Who::gone;
+                // Whoever has the seat and never sat there, such as with another version: the game waits for them.
+                if (!seat.confirmed && (out.begin == Block::none || out.begin == Block::choice)) {
                     out.begin = Block::joining;
                 }
             } else {
@@ -102,7 +108,7 @@ NetRoom NetHost::waiting_room() const {
                 }
             }
             row.gone_since = seat.gone_since;
-            row.ended = seat.taken ? seat.ended : net::Ended::no;
+            row.ended = his ? seat.ended : net::Ended::no;
             row.other_data = here && seat.other_data;
         }
         row.buttons = next != nullptr ? buttons_to_be(row.who, *next, row.person.empire) : buttons(row.who, running);

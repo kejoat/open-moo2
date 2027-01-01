@@ -11,6 +11,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -54,15 +55,10 @@ public:
                 step();
                 return now;
             },
-            [this] { return now; },
-            [this] {
-                app::SeatSecret out{};
-                out[0] = out[4] = ++secrets;
-                out[15] = 7;
-                return out;
-            },
-            patience);
-        host->listen([this] { return connector.accept(); });
+            [this] { return now; }, luck(), patience);
+        // Every line from another place: what one address may do is tried in word_door_test.cpp and net_code_test.cpp.
+        host->listen([this] { return connector.accept(); },
+                     {.address = [this](const net::Connection&) { return net::Origin{std::to_string(++lines)}; }});
     }
     // A new program of empire `e`, which may bring the secret of the one before.
     void join(TwoTables& t, std::uint16_t e, app::Session& session, const app::AskPerson& ask) {
@@ -70,13 +66,16 @@ public:
             open(t);
         }
         const auto before = guests.find(e);
-        const app::SeatSecret secret = before != guests.end() ? before->second->secret() : app::SeatSecret{};
+        const app::SeatKey secret = before != guests.end() ? before->second->secret() : app::SeatKey{};
         if (before == guests.end()) {
             host->give_away(static_cast<sim::PlayerId>(e));
         }
         app::GameList own = app::make_game_list(session, {}, false);
         guests[e] = make_guest(e, std::move(own), ask, secret);
         for (int n = 0; n < 20 && !guests[e]->join(); ++n) {
+            if (guests[e]->ended() == Ended::wrong_code) {  // the line broke at the proof: he types it again
+                guests[e]->begin_anew(key_for(e));
+            }
         }
         INFO(net::to_string(guests[e]->ended()));
         REQUIRE(guests[e]->here());
@@ -88,8 +87,30 @@ public:
             }
         };
     }
+    // Where the numbers of a host begin: other ones each time.
+    app::Luck luck() {
+        app::Luck out{};
+        out[0] = out[4] = ++hosts;
+        return out;
+    }
+    // The code of this seat, as its person types it; a wrong one when the seat has none.
+    [[nodiscard]] app::SeatKey key_for(std::uint16_t e) const {
+        const auto code = host ? host->code(static_cast<sim::PlayerId>(e)) : std::nullopt;
+        return *net::known_from_word(code.value_or("ABCDEFGH"));
+    }
+    // The line of a program of somebody's own, which proves this key and then says what it likes.
+    [[nodiscard]] std::unique_ptr<net::Connection> dial(const app::SeatKey& key) {
+        net::WordGuest word(connector, [this] { return now; });
+        const auto letters = key.data();
+        REQUIRE((word.use(key) ||
+                 word.use(std::string_view{reinterpret_cast<const char*>(letters.data()), letters.size()})));
+        auto line = word.connect(place);
+        REQUIRE(line);
+        return line;
+    }
+    // `secret`: of his seat; without one he types the code of seat `e`.
     std::unique_ptr<app::NetGuest> make_guest(std::uint16_t e, app::GameList own, Thinks ask = {},
-                                              app::SeatSecret secret = {}) {
+                                              app::SeatKey secret = {}) {
         asks[e] = std::move(ask);
         return std::make_unique<app::NetGuest>(
             [this] {
@@ -105,7 +126,7 @@ public:
                 }
                 return now;
             },
-            secret);
+            secret != app::SeatKey{} ? secret : key_for(e));
     }
     // Ten milliseconds in which everybody looks after his line, but who waits himself.
     void step() {
@@ -161,7 +182,8 @@ public:
     std::function<void()> each_step{};  // what else happens meanwhile
     bool comes_back = true;
     int connections = 0;
-    std::uint8_t secrets = 0;
+    std::uint8_t hosts = 0;
+    int lines = 0;
 };
 
 // The first person is through, so that the second may sit down.

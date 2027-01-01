@@ -5,15 +5,18 @@
 // between the lines of the guests and the HostTable, `NetGuest` between the Door of one person and his line. Both know
 // nothing of what carries the packets, read no clock and start no thread.
 //
-// A line goes through: hello from both sides, the two lists, the seat, then requests, answers and questions. A line
-// that breaks, or that brings anything that is no message of this moment, ends with a reason; the game and the other
-// guests do not notice. The guest comes back with his secret and gets the same seat, the answer he missed and the
+// Before the first message both sides prove to each other that they know the same: the code of a seat, or later the
+// secret that took its place (net/word_door.hpp). There is no way around that, and a line belongs to the seat it has
+// proved. Then it goes through: hello from both sides, the two lists, the seat, then requests, answers and questions. A
+// line that breaks, or that brings anything that is no message of this moment, ends with a reason; the game and the
+// other guests do not notice. The guest comes back with his secret and gets the same seat, the answer he missed and the
 // question that waits for him.
 //
 // The host looks after its lines at every moment (docs/design/network-step-5.md section 2): between two turns out of
 // pump(), during one as the turn's TurnGuests. Only one thread calls it, that of the window.
 //
 // HostedGame and JoinedGame in net_game.hpp use these ends.
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -31,8 +34,22 @@
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/net/channel.hpp"
 #include "openmoo2/net/connection.hpp"
+#include "openmoo2/net/word_door.hpp"
 
 namespace openmoo2::app {
+
+// What opens a seat: the eight letters of its code, or the secret of 32 bytes that takes their place once its person is
+// in. Empty = nothing. Never into a log, a save or a message.
+using SeatKey = net::Known;
+
+// Sixteen bytes of chance, such as for the number of a game. They open nothing.
+using Luck = std::array<std::uint8_t, 16>;
+
+// What a line can tell and do besides carrying packets. Without `address` all lines count as coming from one place.
+struct LineWays {
+    net::WordHost::Address address{};
+    net::LineGrows grow{};  // the proof is there: from now on large packets may come
+};
 
 // Lets a little time pass, looks after everything else of the program, and gives the time. Whoever waits calls it
 // again and again.
@@ -53,9 +70,11 @@ struct NetPatience {
 // The computer that decides.
 class NetHost final : public TurnGuests {
 public:
-    static constexpr std::size_t kMostAtTheDoor = 8;  // connections without a seat
     static constexpr int kMostRequestsPerSecond = 50;
     static constexpr int kMostMessagesAtOnce = 8;  // of one guest in one pump()
+    // Bytes that one seat may say at once, and in a second after that, over all its lines. In a turn an honest program
+    // says at most twice 2 MiB, its own notes and log; each message costs this computer the reading.
+    static constexpr std::int64_t kMostSaid = std::int64_t{8} << 20U, kSaidPerSecond = std::int64_t{256} << 10U;
     // What waits for one person of the windows that only tell something; beyond it the oldest go.
     static constexpr std::size_t kMostWindows = 64, kMostWindowBytes = std::size_t{32} << 20U;
     // What is sent to one person of windows and questions: so many at once, then one for each time. Less than a guest
@@ -63,19 +82,19 @@ public:
     static constexpr int kMostAtOnce = 100;
     static constexpr net::Millis kWindowEvery = 600;
 
-    // `table` has to live as long as something is called here. `clock` gives the time and does nothing else. `secret`:
-    // 16 bytes nobody can guess, new ones every time. `wait`: for the questions of a turn that runs without windows
+    // `table` has to live as long as something is called here. `clock` gives the time and does nothing else. `luck`:
+    // where the numbers of the questions and games begin. `wait`: for the questions of a turn that runs without windows
     // (HostTable::hooks); it must call pump().
-    NetHost(HostTable& table, GameList list, NetWait wait, std::function<net::Millis()> clock,
-            std::function<SeatSecret()> secret, NetPatience patience = {});
+    NetHost(HostTable& table, GameList list, NetWait wait, std::function<net::Millis()> clock, const Luck& luck,
+            NetPatience patience = {});
     ~NetHost() override;
     NetHost(const NetHost&) = delete;
     NetHost& operator=(const NetHost&) = delete;
 
     // This seat waits for a guest from now on; and it is no longer one for a guest.
     // `kept`: the secret of whoever had it before this program was started (SeatStore): he is gone and may come back;
-    // zeros = the seat is free.
-    void give_away(sim::PlayerId empire, const SeatSecret& kept = {});
+    // empty, or one that can be none = the seat is free and has a code.
+    void give_away(sim::PlayerId empire, const SeatKey& kept = {});
     // `why`: what the guest there hears.
     void take_back(sim::PlayerId empire, net::Ended why = net::Ended::no_seat);
     // In a game whose load is not over yet, or that could not be loaded: whoever sits elsewhere by this host's seats,
@@ -84,11 +103,14 @@ public:
     void chairs_again();
     // The list from now on: another game, other mods. Whoever sits there stays.
     void compare_with(GameList list) { list_ = std::move(list); }
-    // NEW CODE: whoever had the seat has it no more, and it is free for somebody new. False: he is here, or somebody
-    // plays for him, or it is no seat of a guest.
+    // NEW CODE: whoever had the seat or its code has it no more, and it is free for somebody new. False: he sits there
+    // now, or it is no seat of a guest.
     bool offer_anew(sim::PlayerId empire);
+    // The code of a free seat, to be read out to one person; nothing = somebody has the seat, or the offer is closed
+    // after too many wrong codes.
+    [[nodiscard]] std::optional<std::string> code(sim::PlayerId empire) const;
     // The secrets of the seats that somebody has, for the next start. Never into a log or a save.
-    [[nodiscard]] std::map<sim::PlayerId, SeatSecret> secrets() const;
+    [[nodiscard]] std::map<sim::PlayerId, SeatKey> secrets() const;
     // Somebody here plays for a person who is gone (S186). The seat stays theirs: they come back with their secret, get
     // it as soon as nobody sits at the game for them and no turn runs, and hear in which turns somebody played. `free`:
     // also when nobody has the seat, which waits for somebody new meanwhile (S206). False: somebody is on the line, or
@@ -108,7 +130,10 @@ public:
     void tell_empires();
 
     // Who has come is asked for in every pump(), so also while a turn is calculated (net::Connector::accept).
-    void listen(std::function<std::unique_ptr<net::Connection>()> next) { next_ = std::move(next); }
+    void listen(std::function<std::unique_ptr<net::Connection>()> next, LineWays ways = {}) {
+        door_.next = std::move(next);
+        ways_ = std::move(ways);
+    }
     // Reads and answers what is there, and tells everybody where the game stands when that has changed. To be called
     // often. Nothing of the game is touched while a turn runs.
     void pump(net::Millis now);
@@ -149,7 +174,7 @@ public:
     };
     [[nodiscard]] std::map<sim::PlayerId, Guest> guests() const;
     [[nodiscard]] const TurnWord& told() const noexcept { return word_; }  // what everybody has heard last
-    // The connections that have ended without a seat, the last ones: why, and what differed.
+    // The connections that have proved a seat and ended before they sat there, the last ones: why, and what differed.
     struct Refused {
         net::Ended why = net::Ended::no;
         Hello hello{};
@@ -164,23 +189,36 @@ private:
     struct Line;
     struct Open;  // the question that waits
     void arrived(std::unique_ptr<net::Connection> line, net::Millis now);
+    // What WordHost asks for the next line. A host calls nobody.
+    struct Below final : net::Connector {
+        Expected<std::string, std::string> listen() override { return std::string{}; }
+        void stop_listening() override {}
+        std::unique_ptr<net::Connection> accept() override { return next ? next() : nullptr; }
+        std::unique_ptr<net::Connection> connect(const std::string& /*place*/) override { return nullptr; }
+        std::function<std::unique_ptr<net::Connection>()> next{};
+    };
     struct Seat {
-        SeatSecret secret{};
-        // His secret has reached him. Before that his seat is free again once his line is gone.
-        bool taken = false;
+        // Its number at the door. Whoever the seat is offered to next gets another one, so a line of before never
+        // counts for it. What is known of its code and its secret stands in `words_` alone.
+        int door = 0;
+        // Somebody has sat there: he has heard that the seat is his.
+        bool confirmed = false;
         std::optional<net::Millis> gone_since{};
         bool other_data = false;
         net::Ended ended = net::Ended::no;    // why his last line ended
         bool stand_in = false;                // play_here()
         std::vector<std::uint32_t> played{};  // the turns in which somebody played for him, until he has heard of them
         std::uint32_t heard = 0;              // the last question for which his answer counted
+        std::int64_t may_say = kMostSaid;     // kMostSaid, as it was ...
+        net::Millis may_say_at = 0;           // ... at this time
         bool person = true;                   // in this game a person plays the empire (HostTable::has_person)
     };
     void look_after(Line& line, net::Millis now);
     void give_to_line(sim::PlayerId empire);
     static void note_stand_in(Seat& seat, std::uint32_t stardate);
     void take(Line& line, const net::Message& message, net::Millis now);
-    void take_seat(Line& line, const SeatWord& word, net::Millis now);
+    void take_seat(Line& line, net::Millis now);
+    [[nodiscard]] bool may_say(const Line& line, std::size_t bytes, net::Millis now);
     void send_seat(Line& line, net::Millis now);
     void answer_held(Line& line, net::Millis now);
     void look_at_choice(Line& line, net::Millis now);
@@ -190,6 +228,8 @@ private:
     void send_waiting(Line& line, net::Millis now);
     void tell_stand(net::Millis now, bool only_here = false);
     [[nodiscard]] bool has_seat(const Line& line) const;
+    void offer(Seat& seat, const SeatKey& kept = {});
+    [[nodiscard]] bool has_person(const Seat& seat) const;  // its code was used, or its secret was kept
     void tell(Line& line, net::Millis now);
     [[nodiscard]] bool is_behind(sim::PlayerId empire) const;
     [[nodiscard]] TurnWord word_for(sim::PlayerId empire) const;
@@ -204,14 +244,17 @@ private:
     void forget_ended();
     void remember_refusal(Refused refusal);
     [[nodiscard]] Line* line_of(sim::PlayerId empire) const;
+    [[nodiscard]] bool comes(const Seat& seat) const;  // a line that has proved it stands, seated or not
 
     HostTable& table_;
     GameList list_;
     NetWait wait_;
     std::function<net::Millis()> clock_;
-    std::function<std::unique_ptr<net::Connection>()> next_{};
-    std::function<SeatSecret()> secret_;
     NetPatience patience_;
+    Below door_{};
+    LineWays ways_{};
+    net::WordHost words_;
+    int doors_ = 0;  // Seat::door of the last one
     std::vector<std::unique_ptr<Line>> lines_{};
     std::map<sim::PlayerId, Seat> seats_{};
     std::unique_ptr<Open> open_{};
@@ -258,8 +301,10 @@ class NetGuest {
 public:
     using Connect = std::function<std::unique_ptr<net::Connection>()>;
 
-    // `secret`: that of an earlier run of the program, zeros = he is new.
-    NetGuest(Connect connect, GameList list, NetWait wait, SeatSecret secret = {}, NetPatience patience = {});
+    // `key`: the code somebody has read out to him, or the secret of his seat from an earlier run. Without one nobody
+    // is called. `grow`: LineWays::grow.
+    NetGuest(Connect connect, GameList list, NetWait wait, const SeatKey& key, NetPatience patience = {},
+             net::LineGrows grow = {});
     ~NetGuest();
     NetGuest(const NetGuest&) = delete;
     NetGuest& operator=(const NetGuest&) = delete;
@@ -288,14 +333,15 @@ public:
     bool reply(std::uint32_t number, std::pair<int, int> answer);
     // He goes; he can come back with his secret.
     void leave();
-    // The seat of an earlier run is none of this game: with another secret of his, or as somebody new.
-    void begin_anew(const SeatSecret& secret = {});
+    // The seat of an earlier run is none of this game, or the code was wrong: with another key.
+    void begin_anew(const SeatKey& key);
 
     [[nodiscard]] bool here() const noexcept;
     [[nodiscard]] std::optional<sim::PlayerId> empire() const noexcept { return empire_; }
     // Whether he has had a seat since his program was started, also in a game that was not made yet.
     [[nodiscard]] bool seated() const noexcept { return seated_; }
-    [[nodiscard]] const SeatSecret& secret() const noexcept { return secret_; }  // to be kept for the next run
+    // To be kept for the next run; empty = his code has not been accepted yet.
+    [[nodiscard]] SeatKey secret() const { return words_.secret().value_or(SeatKey{}); }
     [[nodiscard]] net::Ended ended() const noexcept { return ended_; }
     // Another try would end alike: other programs, other rules, no seat, or he sits at another computer now.
     [[nodiscard]] bool final() const noexcept;
@@ -333,6 +379,19 @@ private:
     void forget_question();
     void forget_reply();
     void send(NetKind kind, NetBytes bytes, net::Millis now);
+    [[nodiscard]] net::Ended why_ended(net::Ended seen) const;
+    void use(const SeatKey& key);
+    // What WordGuest asks for a line. A guest listens to nobody.
+    struct Below final : net::Connector {
+        explicit Below(Connect c) : connect_(std::move(c)) {}
+        Expected<std::string, std::string> listen() override { return Unexpected<std::string>{"a guest"}; }
+        void stop_listening() override {}
+        std::unique_ptr<net::Connection> accept() override { return nullptr; }
+        std::unique_ptr<net::Connection> connect(const std::string& /*place*/) override {
+            return connect_ ? connect_() : nullptr;
+        }
+        Connect connect_;
+    };
 
     // Windows a host may send: so many at once, then one for each time. Each costs the reading of a copy.
     static constexpr int kMostQuestions = 128;
@@ -341,11 +400,11 @@ private:
 
     enum class Stage : std::uint8_t { hello, list, seat, playing };
     net::Millis join_until_ = 0;
-    Connect connect_;
+    Below door_;
     GameList list_;
     NetWait wait_;
-    SeatSecret secret_;
     NetPatience patience_;
+    net::WordGuest words_;
     std::unique_ptr<net::Channel> channel_{};
     Stage stage_ = Stage::hello;
     CopyMemory copies_{};

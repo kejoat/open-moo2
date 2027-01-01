@@ -45,11 +45,11 @@ struct NetRoomView {
         std::uint8_t banner = 0;  // the colour
         std::string name{};
         std::string race_name{};
-        std::string state{};            // free, here, gone ...
-        std::string more{};             // below it: the code, since when, a warning
+        std::string state{};            // here, gone ..., or the code of a free seat
+        std::string more{};             // below it: free, since when, a warning
         bool there = false;             // somebody plays it now: a bright line
         bool no_banner = false;         // nothing is chosen yet: no banner, and the line is silver
-        std::vector<Button> buttons{};  // two at most
+        std::vector<Button> buttons{};  // three at most
         friend bool operator==(const Seat&, const Seat&) = default;
     };
     std::string title{};
@@ -137,6 +137,7 @@ private:
     [[nodiscard]] std::vector<Place> places() const;
     [[nodiscard]] std::optional<Place> at(render::Point p) const;
     [[nodiscard]] std::int32_t pitch() const noexcept;
+    [[nodiscard]] std::int32_t seat_button_width() const noexcept;
     void look_for_banners();
     void draw_seat(NativePainter& painter, const NetRoomView::Seat& seat, std::int32_t top) const;
 
