@@ -762,7 +762,7 @@ private:
                 page.name = std::move(rule.name);
                 page.text = std::move(rule.text);
                 page.facts = std::move(rule.facts);
-                page.also = std::move(rule.also);
+                page.also = rule.also + key_of(rule.names, data_language_);
                 page.group = group;
                 add(std::move(page));
             }

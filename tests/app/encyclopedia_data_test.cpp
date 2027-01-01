@@ -558,7 +558,7 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         CHECK(b.in_area(ui::BookArea::races).size() == 13);
         CHECK(b.in_area(ui::BookArea::abilities).size() == 35);
         CHECK(b.in_area(ui::BookArea::how_to).size() == 16);
-        CHECK(b.in_area(ui::BookArea::rules).size() == 44);
+        CHECK(b.in_area(ui::BookArea::rules).size() == 45);
         if (language == Language::german) {  // our own pages are found by their umlauts too
             CHECK(std::ranges::any_of(b.pages, [](const ui::BookPage& p) {
                 return ui::text_matches(p.key,
@@ -631,6 +631,32 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
             CHECK(b.pages[i].text.find("):") == std::string::npos);
             CHECK(b.pages[i].text.find_first_of("[(") != 0);
         }
+        // Our pages name the modifications of weapons as the data does, the right one in each place: the long mount
+        // halves the distance (1), point defence doubles it (2), auto fire shoots three times (7), one has four
+        // warheads (9).
+        const auto mod_names = session.assets->tech_names();
+        REQUIRE(mod_names);
+        const auto says = [&](int number, std::string_view english_words, std::string_view german_words) {
+            std::string name = (**mod_names)[466 + static_cast<std::size_t>(number)];
+            name.erase(name.find_last_not_of(' ') + 1);
+            const std::string words =
+                name + render::utf8_to_font_text(language == Language::german ? german_words : english_words);
+            CAPTURE(words);
+            CHECK(std::ranges::any_of(b.pages, [&words](const ui::BookPage& p) {
+                return p.area == ui::BookArea::rules &&
+                       (p.text.find(words) != std::string::npos ||
+                        std::ranges::any_of(p.facts, [&words](const ui::BookFact& f) {
+                            return (f.label + " " + f.value).find(words) != std::string::npos;
+                        }));
+            }));
+        };
+        says(1, "\": only half of the distance", "\": Nur die halbe Entfernung");
+        says(2, "\": 25 points easier", "\": trifft um 25 Punkte leichter");
+        says(7, "\": three shots", "\": drei Schüsse");
+        says(9, ": 4 warheads", ": 4 Sprengköpfe");
+        CHECK(std::ranges::any_of(b.matches(render::font_text_to_utf8(
+                                      (**mod_names)[466 + 9], static_cast<DataLanguage>(session.assets->language()))),
+                                  [&b](std::size_t i) { return b.pages[i].id == "missile-modifications"; }));
         const auto gravity = b.page_of_record(340);
         REQUIRE(gravity);
         CHECK(b.pages[*gravity].facts.size() == 3);

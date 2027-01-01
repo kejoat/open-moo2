@@ -42,7 +42,8 @@ struct RulePage {
     std::string name{};  // font codes, as the next ones
     std::string text{};
     std::vector<ui::BookFact> facts{};
-    std::string also{};  // UTF-8: more words the search finds it by
+    std::string also{};   // UTF-8: more words the search finds it by
+    std::string names{};  // names of the data it is found by as well, in its codes
 };
 struct RuleHeading {
     std::string name{};

@@ -87,6 +87,11 @@ RuleWriter& RuleWriter::page(std::string_view id, std::string_view english, std:
     return *this;
 }
 
+RuleWriter& RuleWriter::found_by_modification(int number) {
+    now().names += " " + book_.modification(number);
+    return *this;
+}
+
 RuleWriter& RuleWriter::part() {
     new_part_ = true;
     return *this;

@@ -21,6 +21,7 @@
 #include "../sim/economy_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/espionage.hpp"
 #include "openmoo2/sim/rule_numbers.hpp"
 #include "openmoo2/ui/text_input.hpp"
@@ -81,6 +82,10 @@ app::PlayRules rules_of(int other) {
     }
     r.combat.ground_armour[1][2] += other;
     more(r.tactical.planet_shield, 3);
+    for (std::size_t mod = 8; mod < 14; ++mod) {
+        r.design.weapon_mod[mod][1] += other * 10;
+        r.design.weapon_mod[mod][2] += other * (mod == 9 ? 20 : 10);
+    }
     r.events.first_turn += other * 10;
     r.events.late_turn += other * 10;
     r.events.slot_period += other;
@@ -206,7 +211,7 @@ TEST_CASE("rule pages: both languages, links that lead somewhere, nothing left o
         return out;
     };
     const std::vector<std::string> order = ids_of(Language::english);
-    CHECK(order.size() == 44);
+    CHECK(order.size() == 45);
     CHECK(ids_of(Language::german) == order);  // an open page stays when the language changes
     const Switches ids(order.begin(), order.end());
     for (const Language language : {Language::english, Language::german}) {
@@ -488,6 +493,14 @@ TEST_CASE("rule pages: the numbers of battles and of the end are those of the ru
                 std::format("T{}T: takes {} off every hit", rules.tactical.shield_tech[k],
                             rules.combat.shield_level[k]));
         }
+        const auto& mirv = rules.design.weapon_mod[9];
+        has(en, "missile-modifications",
+            other == 0
+                ? std::format("M9M: 4 warheads, each with its own damage; cost and space +{}%", mirv[1])
+                : std::format("M9M: 4 warheads, each with its own damage; cost +{}%, space +{}%", mirv[1], mirv[2]));
+        has(en, "missile-modifications",
+            std::format("M13M: strikes the drive, past the armour; cost and space +{}%",
+                        rules.design.weapon_mod[13][1]));
         has(en, "bombing", std::format("T134T: takes {} off", rules.tactical.planet_shield[0]));
         has(en, "bombing", std::format("T129T: takes {} off", rules.tactical.planet_shield[1]));
         has(en, "bombing", std::format("T130T: takes {} off", rules.tactical.planet_shield[2]));
@@ -519,6 +532,34 @@ TEST_CASE("rule pages: the numbers of battles and of the end are those of the ru
         has(mine, "invaders", "In this game they are switched off.");
         has(mine, "invaders", std::format("Their first means: in turn {}", i.delay[2] + i.period));
     }
+}
+
+// The rules' own routines for what the page about modifications says: bit n of the word is modification n.
+TEST_CASE("rule pages: the modifications of missiles do what the page says (#2817)", "[app][book]") {
+    const app::PlayRules rules = rules_of(0);
+    constexpr int kFast = 1 << 12, kOverloaded = 1 << 14, kHalfEvasion = 1 << 10, kMissile = 14, kTorpedo = 18;
+    sim::CombatState state(2, 1, 1, 1);
+    sim::Combat combat(state, rules.combat);
+    combat.hooks.best_drive = [](int) { return 1; };
+    state.ordnance[0] = 100;
+    CHECK(combat.missile_speed(kMissile, kFast, 0) == combat.missile_speed(kMissile, 0, 0) + 4);
+    CHECK(combat.missile_start_damage(kTorpedo, kOverloaded, 0) ==
+          combat.missile_start_damage(kTorpedo, 0, 0) * 150 / 100);
+    state.ships.w16(1, sim::sf::missile_defence, 70);
+    CHECK(combat.missile_evasion(1, 0, 0, kMissile) == 70);
+    CHECK(combat.missile_evasion(1, 0, kHalfEvasion, kMissile) == 35);
+    // Which weapons take which: bits 9 to 13 for missiles, 8, 10 and 14 for all torpedoes, 12 for one of them.
+    const auto mask = [&rules](int weapon) { return rules.design.weapon_flags[static_cast<std::size_t>(weapon)][2]; };
+    for (const int missile : {14, 15, 16, 17}) {
+        CHECK(mask(missile) == 0x3E00);
+    }
+    int fast = 0;
+    for (const int torpedo : {18, 19, 20}) {
+        CHECK((mask(torpedo) & 0x4500) == 0x4500);
+        CHECK((mask(torpedo) & 0x2A00) == 0);
+        fast += (mask(torpedo) & kFast) != 0 ? 1 : 0;
+    }
+    CHECK(fast == 1);
 }
 
 // The sentences follow the switches of the game, as the older pages did (#706, #1692).
@@ -614,12 +655,14 @@ TEST_CASE("rule pages: the search finds them by the words players use (#2817)", 
                    ui::text_matches(p.also, word)));
         }
     };
-    check(Language::english,
-          {{"starv", "food"},        {"tax", "income"},       {"buy", "buying"},       {"assimil", "conquered"},
-           {"rebel", "conquered"},   {"debt", "deficit"},     {"nebula", "obstacles"}, {"wormhole", "obstacles"},
-           {"invasion", "ground"},   {"militia", "ground"},   {"fuel", "speed"},       {"sabotage", "spies"},
-           {"alliance", "treaties"}, {"victory", "ending"},   {"antares", "invaders"}, {"comet", "events"},
-           {"jammer", "missiles"},   {"marines", "boarding"}, {"housing", "growth"},   {"waste", "pollution"}});
+    check(Language::english, {{"starv", "food"},        {"tax", "income"},         {"buy", "buying"},
+                              {"assimil", "conquered"}, {"rebel", "conquered"},    {"debt", "deficit"},
+                              {"nebula", "obstacles"},  {"wormhole", "obstacles"}, {"invasion", "ground"},
+                              {"militia", "ground"},    {"fuel", "speed"},         {"sabotage", "spies"},
+                              {"alliance", "treaties"}, {"victory", "ending"},     {"antares", "invaders"},
+                              {"comet", "events"},      {"jammer", "missiles"},    {"warhead", "missile-modifications"},
+                              {"marines", "boarding"},  {"housing", "growth"},     {"waste", "pollution"}});
+    CHECK(Reader(rules).pages().at("missile-modifications").names.find(" M9M") != std::string::npos);
     check(Language::german,
           {{"hunger", "food"},        {"steuer", "income"},    {"kaufen", "buying"},    {"assimil", "conquered"},
            {"aufstand", "conquered"}, {"schulden", "deficit"}, {"nebel", "obstacles"},  {"wurmloch", "obstacles"},
