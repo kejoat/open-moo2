@@ -1887,8 +1887,11 @@ ui::Transition open_campaign_goals(Session& session, ui::Screen* map) {
         OPENMOO2_LOG_WARN("app", "campaign: the goals come as plain boxes: {}", art.error());
         return show_campaign_boxes(session, goal_boxes(session, *session.campaign), std::move(then));
     }
-    return ui::Transition::push(std::make_unique<ui::ModPageScreen>(
-        std::move(*art), goals_page(session, *session.campaign), session.language, ui::GoalsWindow{std::move(then)}));
+    auto window = std::make_unique<ui::ModPageScreen>(std::move(*art), goals_page(session, *session.campaign),
+                                                      session.language, ui::GoalsWindow{std::move(then)});
+    window->set_page_source(
+        [&session] { return session.campaign ? goals_page(session, *session.campaign) : ui::ModPage{}; });
+    return ui::Transition::push(std::move(window));
 }
 
 void arm_recap(Session& session, ui::Screen& map) {
