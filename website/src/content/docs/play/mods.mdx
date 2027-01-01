@@ -31,7 +31,8 @@ The numbers of a mod count from the next new game on. The game you are playing k
 
 ## The window
 
-- The signs at the right say what is in a mod: rules, names, sounds, pictures. Pictures do not count yet; a mod with some works, but without them.
+- The signs at the right say what is in a mod: rules, names, sounds, pictures, script. Pictures do not count yet; a mod with some works, but without them.
+- **A script** is a small program by the mod's author. It acts between the turns: it can give you money, for example, or tell you something. It counts from the next new game on, in a game with one person.
 - **Names** from a mod appear in windows, news and help pages. A race's new name also replaces its plural in the help pages, and you can search for it in the encyclopedia.
   A long race name gets narrower letters on its button and ends in `...` if it still needs more room. A name written in lower case in a sentence keeps that spelling.
   Colony ships, outpost ships and transports have the mod's names wherever they are still to be built. Finished ships and names you typed yourself keep their names.
@@ -40,8 +41,8 @@ The numbers of a mod count from the next new game on. The game you are playing k
   In the ship window, long names shrink to fit beside damage signs and hit points. The column edge cuts off any excess.
 - Below the list stands what the chosen mod does. DETAILS shows who made it, its licence, every note, and its check number.
   The start of that number also stands beside author and version; a click on it opens DETAILS.
-- **A dimmed mod does not work.** The text says why: a mistake in the file, a wrong name (some programs save it as `.ommod.zip`), it needs a
-  newer version of the game, or scripts, which come later. While it is switched on, every new game names it.
+- **A dimmed mod does not work.** The text says why: a mistake in the file, a wrong name (some programs save it as `.ommod.zip`), or it needs a
+  newer version of the game. While it is switched on, every new game names it.
 - UP and DOWN change the order. When two mods want the same number, name or sound, the **lower one wins**; the text says so.
   A mod that needs another one always counts after it, also when it stands higher; the author
   of a mod can also ask to come after another one.
@@ -63,7 +64,7 @@ changed you switch on to use it, and off again to do without it. A mod that you 
 
 ## Is it safe?
 
-- A mod holds no program. The game reads the file without unpacking it, checks its size, names and numbers, and refuses all of it when one thing is wrong.
+- A mod can do nothing outside the game. Before its script counts, you are asked; even then it reaches no files, no network and no other program. The game reads the file without unpacking it, checks its size, names and numbers, and refuses all of it when one thing is wrong.
 - Numbers have limits. A strange mod can make a dull or a very hard game, but not break your computer or your other saves.
 - The project does not check, collect or host mods of others. To compare a file with a friend's, compare the check numbers in DETAILS.
 - To start without any mod: `openmoo2 --no-mods`.

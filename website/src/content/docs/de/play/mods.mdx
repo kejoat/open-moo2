@@ -31,8 +31,9 @@ Die Zahlen eines Mods zählen ab dem nächsten neuen Spiel. Das Spiel, das du ge
 
 ## Das Fenster
 
-- Die Zeichen rechts sagen, was in einem Mod steckt: Regeln, Namen, Töne, Bilder. Bilder zählen noch nicht; ein Mod mit welchen
+- Die Zeichen rechts sagen, was in einem Mod steckt: Regeln, Namen, Töne, Bilder, Skript. Bilder zählen noch nicht; ein Mod mit welchen
   funktioniert, aber ohne sie.
+- **Ein Skript** ist ein kleines Programm vom Autor des Mods. Es handelt zwischen den Spielzügen: Es kann dir zum Beispiel Geld geben oder etwas mitteilen. Es gilt ab dem nächsten neuen Spiel, in einem Spiel mit einer Person.
 - **Namen** eines Mods stehen in den Fenstern, in den Nachrichten und auf den Hilfeseiten. Der neue Name eines Volkes ersetzt auf den Hilfeseiten auch die Mehrzahl. Im Lexikon kannst du danach suchen.
   Ein langer Volksname bekommt auf dem Knopf schmalere Buchstaben und am Ende `...`, wenn der Platz immer noch nicht reicht. Kleingeschriebene Namen im Satz bleiben unverändert.
   Kolonie-, Außenposten- und Transportschiffe tragen die Namen des Mods, solange sie noch gebaut werden. Fertige Schiffe behalten ihren Namen, und was du selbst getippt hast, bleibt erhalten.
@@ -42,7 +43,7 @@ Die Zahlen eines Mods zählen ab dem nächsten neuen Spiel. Das Spiel, das du ge
 - Unter der Liste steht, was der gewählte Mod tut. DETAILS zeigt, wer ihn gemacht hat, seine Lizenz, alle Hinweise und seine Prüfzahl.
   Der Anfang dieser Zahl steht auch neben Autor und Version; ein Klick darauf öffnet DETAILS.
 - **Ein grauer Mod funktioniert nicht.** Der Text sagt, warum: ein Fehler in der Datei, ein falscher Name (manche Programme speichern ihn als
-  `.ommod.zip`), er braucht eine neuere Version des Spiels, oder Skripte, die später kommen. Solange er eingeschaltet ist, nennt ihn jedes neue Spiel.
+  `.ommod.zip`), oder er braucht eine neuere Version des Spiels. Solange er eingeschaltet ist, nennt ihn jedes neue Spiel.
 - HÖHER und TIEFER ändern die Reihenfolge. Wollen zwei Mods dieselbe Zahl, denselben Namen oder denselben Ton, **gewinnt der untere**; der Text sagt es.
   Ein Mod, der einen anderen braucht, zählt immer nach ihm, auch wenn er höher steht; der Autor
   eines Mods kann auch verlangen, nach einem anderen zu kommen.
@@ -66,7 +67,7 @@ dort aus. Einen geänderten schaltest du ein, damit er zählt, und wieder aus, w
 
 ## Ist das sicher?
 
-- Ein Mod enthält kein Programm. Das Spiel liest die Datei, ohne sie zu entpacken, prüft Größe, Namen und Zahlen und lehnt alles ab, wenn eines davon
+- Ein Mod kann nichts außerhalb des Spiels tun. Bevor sein Skript zählt, wirst du gefragt; auch dann kommt es an keine Dateien, kein Netzwerk und kein anderes Programm. Das Spiel liest die Datei, ohne sie zu entpacken, prüft Größe, Namen und Zahlen und lehnt alles ab, wenn eines davon
   falsch ist.
 - Zahlen haben Grenzen. Ein seltsamer Mod kann ein langweiliges oder sehr schweres Spiel ergeben, aber weder deinen Computer noch deine anderen
   Spielstände beschädigen.
