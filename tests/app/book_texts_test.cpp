@@ -212,3 +212,16 @@ TEST_CASE("book texts: both pages of slow fighters correct the speed of the game
         CHECK(german.find("Ihr Grundtempo ist niedriger, als oben steht") != std::string::npos);
     }
 }
+
+TEST_CASE("book texts: a single race lives, with androids before it or without (#2930)", "[app][book]") {
+    int found = 0;
+    for (const app::OwnSentence& s : app::own_sentences()) {
+        for (const bool androids : {false, true}) {
+            const std::string words{s.words(Language::english, androids, true)};
+            CAPTURE(words);
+            CHECK(words.find("race live.") == std::string::npos);
+            found += words.ends_with("a pollution-tolerant race lives.") ? 1 : 0;
+        }
+    }
+    CHECK(found == 2);
+}
