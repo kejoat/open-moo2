@@ -138,6 +138,7 @@ Expected<mods::WindowFacts, std::string> window_facts(const Session& session) {
     out.turn = std::max<std::int64_t>(sim::mission_turn(*state), 0) + 1;
     out.person = static_cast<std::uint8_t>(person);
     out.own_name = data_name(session, shown_race(session, *copy, static_cast<int>(person)));
+    out.units = units_of(session);
     out.now = sim::turn_numbers(*state, static_cast<int>(person));
     out.treasury = colonies->empire.reserve;
     for (const sim::ColoniesListRow& row : colonies->rows) {

@@ -190,6 +190,22 @@ TEST_CASE("mod scripts in the program: the yes counts for all that a save carrie
 }
 
 // The title and the words of a mod are its author's: the program's sentence around them must stay one.
+TEST_CASE("mod scripts in the program: a message has the money of the player's data", "[app][mods][script]") {
+    Game g("openmoo2-mod-script-money");
+    test::ModFiles files = scripted("on('turn_end', function() act.tell(1, 'hello') end)");
+    for (auto& [name, text] : files) {
+        if (name.starts_with("text/")) {
+            text = R"({"title": "Loan", "hello": "Here are 200 {money}."})";
+        }
+    }
+    g.add(files, "test.script");
+    (void)g.begin();
+    const mods::ScriptNews news{.script = 0, .text = "hello"};
+    CHECK(app::mod_script_report(*g.session.mod_scripts, news, Language::german, {.money = "MC"})
+              .ends_with("Here are 200 MC."));
+    CHECK(app::units_of(g.session).money == "BC");  // this session has made-up English data
+}
+
 TEST_CASE("mod scripts in the program: who speaks can be read, whatever the mod says",
           "[app][mods][script][security]") {
     Game g("mod-script-words");
