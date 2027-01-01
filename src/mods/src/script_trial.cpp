@@ -145,6 +145,33 @@ package::Problem problem_of(std::string_view words, std::uint32_t line = 0, bool
         .warning = warning, .file = std::string{file}, .line = line, .text = {std::string{words}, std::string{words}}};
 }
 
+// What the orders of a mod can name, for the same two: as many colonies as the facts have.
+OrderFacts made_up_orders(const WindowFacts& facts, bool large) {
+    constexpr std::int64_t kLarge = 1000, kGoods = 202;
+    constexpr int kStars = 200, kFleets = 30, kLeaders = 8, kChoices = 12;
+    OrderFacts out{.tax = large ? 50 : 0, .items = {{1, "Building"}, {kGoods, "Goods"}}};
+    for (std::size_t i = 0; i < facts.colonies.size(); ++i) {
+        out.colonies.push_back({.list = large ? std::vector<std::int64_t>{1, kGoods} : std::vector<std::int64_t>{},
+                                .can_build = {1, kGoods},
+                                .buildings = {1},
+                                .price = large ? std::optional{kLarge} : std::nullopt,
+                                .people = {1, large ? kLarge : 0, 0}});
+    }
+    for (int i = 0; i < (large ? kChoices : 1); ++i) {
+        out.choices.push_back({.name = "Technology", .technology = i + 1, .cost = kLarge, .chosen = i == 0});
+    }
+    for (int i = 0; i < (large ? kStars : 1); ++i) {
+        out.stars.push_back({.name = "Star", .colonies = i == 0 ? 1 : 0, .explored = true, .open = i % 2 == 0});
+    }
+    for (int i = 0; large && i < kFleets; ++i) {
+        out.fleets.push_back({.star = i + 1, .ships = kLarge, .armed = 1, .settlers = 1, .transports = 1});
+    }
+    for (int i = 0; large && i < kLeaders; ++i) {
+        out.leaders.push_back({.name = "Leader", .level = 1, .governs = i % 2 == 0, .colony = i % 2 == 0 ? 1 : 0});
+    }
+    return out;
+}
+
 // Facts for a window without a game: an empire of a newcomer, and one that has everything.
 WindowFacts made_up_facts(const Mod& mod, bool large, std::vector<ShownNumber>& shown) {
     constexpr std::int32_t kLarge = 1000;
@@ -152,6 +179,9 @@ WindowFacts made_up_facts(const Mod& mod, bool large, std::vector<ShownNumber>& 
     WindowFacts out{.turn = large ? kTurns : std::int64_t{1}, .own_name = "People"};
     if (!large) {
         out.colonies.push_back({.name = "Colony", .population = 1, .most_population = 1});
+        if (mod.wants_orders()) {
+            out.orders = made_up_orders(out, false);
+        }
         return out;
     }
     const auto at = [](std::int32_t turn) {
@@ -178,12 +208,53 @@ WindowFacts made_up_facts(const Mod& mod, bool large, std::vector<ShownNumber>& 
     for (std::size_t n = 0; n < mod.shown.size(); ++n) {
         shown.push_back({.empire = 0, .name = static_cast<std::uint8_t>(n), .number = -kLarge});
     }
+    if (mod.wants_orders()) {
+        out.orders = made_up_orders(out, true);
+    }
     return out;
+}
+
+// A mistake in window.lua, with what was tried.
+void tell_window_fault(ScriptReport& out, std::string_view detail, std::string_view en, std::string_view de) {
+    const scripting::ScriptPlace place = scripting::place_of(detail);
+    package::Problem problem = problem_of(place.words, place.line, false, kWindowFile);
+    problem.text.en += en;
+    problem.text.de += de;
+    package::tell(out.problems, std::move(problem));
+}
+
+// What the windows were found to have.
+struct Found {
+    bool page = false, panel = false;
+    std::vector<WindowPress> buttons{};  // each once
+};
+
+// Runs the function for orders with both facts: for a button, or for the start of a turn. False = a mistake was found.
+bool try_orders(const Mod& mod, const WindowPress& press, ScriptReport& out, bool& listens) {
+    const std::string what =
+        press.button.empty() ? std::string{"my_turn"} : std::format("press, button \"{}\"", press.button);
+    for (const bool large : {false, true}) {
+        std::vector<ShownNumber> shown;
+        const WindowFacts facts = made_up_facts(mod, large, shown);
+        const WindowOrders asked = ask_orders(mod, shown, facts, press);
+        out.window_instructions = std::max(out.window_instructions, asked.instructions);
+        if (asked.fault == scripting::Fault::machine) {
+            throw scripting::MachineFault(asked.detail);
+        }
+        if (asked.fault != scripting::Fault::none) {
+            tell_window_fault(out, asked.detail,
+                              std::format(" (tried with a {} empire, {})", large ? "large" : "new", what),
+                              std::format(" (mit einem {} Reich ausprobiert, {})", large ? "großen" : "neuen", what));
+            return false;
+        }
+        listens = asked.listens;
+    }
+    return true;
 }
 
 // Fills one window of the mod with both: its page, or its panel beside a screen. False = a mistake was found.
 // `his`: the colony beside a panel is one of his own.
-bool try_window(const Mod& mod, std::string_view panel, bool his, ScriptReport& out, bool& listens) {
+bool try_window(const Mod& mod, std::string_view panel, bool his, ScriptReport& out, Found& found) {
     const std::string where = panel.empty() ? std::string{} : std::format(", panel \"{}\"", panel);
     const bool stranger = panel == "colony" && !his;
     for (const bool large : {false, true}) {
@@ -200,24 +271,31 @@ bool try_window(const Mod& mod, std::string_view panel, bool his, ScriptReport& 
             throw scripting::MachineFault(filled.detail);
         }
         if (filled.fault != scripting::Fault::none) {
-            const scripting::ScriptPlace place = scripting::place_of(filled.detail);
-            package::Problem problem = problem_of(place.words, place.line, false, kWindowFile);
-            problem.text.en += std::format(" (tried with a {} empire{})", large ? "large" : "new", where);
-            problem.text.en += stranger ? " It is the colony of another empire: event.colony is nil." : "";
-            problem.text.de += std::format(" (mit einem {} Reich ausprobiert{})", large ? "großen" : "neuen", where);
-            problem.text.de += stranger ? " Es ist die Kolonie eines anderen Reichs: event.colony ist nil." : "";
-            package::tell(out.problems, std::move(problem));
+            tell_window_fault(
+                out, filled.detail,
+                std::format(" (tried with a {} empire{}){}", large ? "large" : "new", where,
+                            stranger ? " It is the colony of another empire: event.colony is nil." : ""),
+                std::format(" (mit einem {} Reich ausprobiert{}){}", large ? "großen" : "neuen", where,
+                            stranger ? " Es ist die Kolonie eines anderen Reichs: event.colony ist nil." : ""));
             return false;
         }
-        listens = filled.listens;
+        (panel.empty() ? found.page : found.panel) = filled.listens;
+        for (const WindowPart& part : filled.parts) {
+            const auto same = [&part](const WindowPress& b) {
+                return b.button == part.button && b.number == part.number;
+            };
+            if (part.kind == WindowPart::Kind::button && std::ranges::none_of(found.buttons, same)) {
+                found.buttons.push_back({.button = part.button, .number = part.number});
+            }
+        }
     }
     return true;
 }
 
 // All windows of the mod; a moment without its function, and a function that is never asked, are told.
 void try_windows(const Mod& mod, ScriptReport& out) {
-    bool page = false;
-    if (!try_window(mod, {}, true, out, page)) {
+    Found found;
+    if (!try_window(mod, {}, true, out, found)) {
         return;
     }
     const auto tell = [&out](BothWords words) {
@@ -226,25 +304,46 @@ void try_windows(const Mod& mod, ScriptReport& out) {
         package::tell(out.problems, std::move(problem));
     };
     const bool named = std::ranges::find(mod.panels, true) != mod.panels.end();
-    bool panel = false;
     for (std::size_t s = 0; s < kPanelScreens.size(); ++s) {
         // Without a name in mod.json one try finds out whether there is a function for it.
-        if ((mod.panels[s] || (!named && s == 0)) && !try_window(mod, kPanelScreens[s], true, out, panel)) {
+        if ((mod.panels[s] || (!named && s == 0)) && !try_window(mod, kPanelScreens[s], true, out, found)) {
             return;
         }
-        if (mod.panels[s] && kPanelScreens[s] == "colony" && !try_window(mod, kPanelScreens[s], false, out, panel)) {
+        if (mod.panels[s] && kPanelScreens[s] == "colony" && !try_window(mod, kPanelScreens[s], false, out, found)) {
             return;
         }
     }
-    if (named && !panel) {
+    if (named && !found.panel) {
         tell({"it has no function for the moment \"panel\", and mod.json names \"panels\"",
               "es hat keine Funktion für den Moment \"panel\", und mod.json nennt \"panels\""});
-    } else if (!named && panel) {
+    } else if (!named && found.panel) {
         tell({"mod.json names no \"panels\", so its function for the moment \"panel\" is never asked",
               "mod.json nennt keine \"panels\", also wird seine Funktion für den Moment \"panel\" nie gefragt"});
-    } else if (!page && !panel) {
+    } else if (!found.page && !found.panel && !mod.orders[1]) {
         tell({"it has no function for the moment \"page\" and shows nothing",
               "es hat keine Funktion für den Moment \"page\" und zeigt nichts"});
+    }
+    // The orders: every button that was seen, and the start of a turn.
+    bool press = false, turn = false;
+    for (const WindowPress& button : found.buttons) {
+        if (mod.orders[0] && !try_orders(mod, button, out, press)) {
+            return;
+        }
+    }
+    if (mod.orders[1] && !try_orders(mod, {}, out, turn)) {
+        return;
+    }
+    if (!found.buttons.empty() && !mod.orders[0]) {
+        tell({"it has buttons, and mod.json does not name \"press\" in \"orders\": a press of them does nothing",
+              "es hat Knöpfe, und mod.json nennt \"press\" nicht in \"orders\": Ein Druck darauf tut nichts"});
+    } else if (mod.orders[0] && !press) {
+        tell({"mod.json names \"press\" in \"orders\", and there is no button, or no function for the moment \"press\"",
+              "mod.json nennt \"press\" in \"orders\", und es gibt keinen Knopf oder keine Funktion für den Moment "
+              "\"press\""});
+    }
+    if (mod.orders[1] && !turn) {
+        tell({"mod.json names \"my_turn\" in \"orders\", and it has no function for this moment",
+              "mod.json nennt \"my_turn\" in \"orders\", und es hat keine Funktion für diesen Moment"});
     }
 }
 

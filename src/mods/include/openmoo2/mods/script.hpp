@@ -98,6 +98,9 @@ struct GameScript {
     std::uint64_t dice = 0;  // where its own row of numbers stands (throw_dice)
     // The same one for all scripts of a game; null when this one does not listen to such things, or has not looked yet.
     std::shared_ptr<const SeenGame> seen{};
+    // The last turn of the player that is settled (#2847): at its start the script has given its orders, or might not
+    // give any. So it acts at most once in a turn, however often the game is loaded. Only of a mod that asks for it.
+    std::int64_t settled = 0;
     bool ended_now = false;  // read_scripts() has just ended it: the player is to be told. Not in a save
     [[nodiscard]] bool runs() const noexcept { return mod != nullptr && end == ScriptEnd::none; }
     // The question that still wants an answer; null = none. It goes with its script.

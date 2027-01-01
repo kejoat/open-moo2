@@ -300,6 +300,14 @@ bool read_lines(GameScript& script, std::span<const std::string> lines) {
             script.dice = *dice;
             continue;
         }
+        if (w.size() == 2 && w[0] == "settled") {
+            const auto turn = number_in(w[1]);
+            if (script.settled != 0 || !script.mod->orders[1] || !turn || *turn < 1 || *turn > kMostCounter) {
+                return false;
+            }
+            script.settled = *turn;
+            continue;
+        }
         const auto value = w.size() == kValue && w[0] == "value" ? number_in(w[2]) : std::nullopt;
         const auto at = value ? std::ranges::find(known, w[1], &ScriptVariable::id) : known.end();
         if (at == known.end() || *value < at->limits.min || *value > at->limits.max) {
@@ -354,6 +362,9 @@ std::vector<std::string> script_lines(const GameScripts& scripts) {
         }
         if (s.runs() && s.asked) {
             out.push_back(question_line(*s.asked));
+        }
+        if (s.settled > 0 && s.mod->orders[1]) {
+            out.push_back(std::format("settled {}", s.settled));
         }
     }
     return out;

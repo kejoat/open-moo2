@@ -10,6 +10,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/scripting/lua_engine.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "script_names.hpp"
 
 namespace openmoo2::mods {
@@ -20,6 +21,7 @@ using scripting::PageValue;
 using scripting::Value;
 
 constexpr std::string_view kUnknown = "-";
+constexpr std::size_t kLongestDetail = 500;
 
 // Letters of a UTF-8 text.
 std::size_t letters(std::string_view text) {
@@ -56,6 +58,53 @@ const T* entry(const std::vector<T>& list, const Value& number) {
     return n >= 1 && static_cast<std::uint64_t>(n) <= list.size() ? &list[static_cast<std::size_t>(n) - 1] : nullptr;
 }
 
+bool has(const std::vector<std::int64_t>& rising, std::int64_t number) {
+    return std::ranges::binary_search(rising, number);
+}
+
+// The place of a word in the list of answers that its parameter has: a job.
+std::size_t place_of_word(Function function, std::size_t param, const Value& arg) {
+    const auto& words = scripting::info(function).params[param].choices;
+    return static_cast<std::size_t>(std::ranges::find(words, std::get<std::string>(arg)) - words.begin());
+}
+
+// A checked order of the list as the program takes it on.
+WindowOrder window_order(const scripting::Command& c) {
+    using Kind = WindowOrder::Kind;
+    const auto number = [&c](std::size_t i) { return std::get<std::int64_t>(c.args[i]); };
+    const auto place = [&number](std::size_t i) { return static_cast<std::size_t>(number(i)); };
+    switch (c.function) {
+        case Function::tax:
+            return {.kind = Kind::tax, .amount = number(0)};
+        case Function::research:
+            return {.kind = Kind::research, .thing = place(0)};
+        case Function::build:
+            return {.kind = Kind::build, .thing = place(0), .amount = number(1)};
+        case Function::unbuild:
+            return {.kind = Kind::unbuild, .thing = place(0), .amount = number(1)};
+        case Function::buy:
+            return {.kind = Kind::buy, .thing = place(0)};
+        case Function::people:
+            return {.kind = Kind::people,
+                    .thing = place(0),
+                    .from = place_of_word(c.function, 1, c.args[1]),
+                    .to = place_of_word(c.function, 2, c.args[2]),
+                    .amount = number(3)};
+        case Function::send:
+            return {.kind = Kind::send, .thing = place(0), .to = place(1)};
+        case Function::post:
+            return {.kind = Kind::post, .thing = place(0), .to = place(1)};
+        case Function::war:
+            return {.kind = Kind::war, .thing = place(0)};
+        case Function::scrap:
+            return {.kind = Kind::scrap, .thing = place(0)};
+        case Function::sell:
+            return {.kind = Kind::sell, .thing = place(0), .amount = number(1)};
+        default:
+            return {.kind = Kind::dismiss, .thing = place(0)};
+    }
+}
+
 // What window.lua may ask, answered from the facts alone.
 class WindowAccess final : public scripting::GameAccess {
 public:
@@ -78,6 +127,9 @@ public:
         if (command.args.empty()) {
             return {};
         }
+        if (!scripting::info(command.function).part) {
+            return order_fault(command);
+        }
         const Value& first = command.args.front();
         const std::string& language = mod_.head.default_language;
         if (const auto* name = std::get_if<std::string>(&first); name != nullptr && !mod_.words.has(*name, language)) {
@@ -90,7 +142,10 @@ public:
             entry(facts_.empires, first) == nullptr) {
             return std::format("he knows {} empires", facts_.empires.size());
         }
-        return {};
+        return facts_.orders ? name_fault(*facts_.orders, command.function, first)
+               : scripting::info(command.function).since >= kSinceOrders && command.function != Function::button
+                   ? std::string{kNoOrders}
+                   : std::string{};
     }
     // A window has no orders: its parts never come here.
     std::string apply(const scripting::Command& /*command*/) override { return "a window gives no orders"; }
@@ -115,7 +170,148 @@ private:
             case Function::dealings:
                 return dealings(entry(facts_.empires, args[0]), std::get<std::string>(args[1]));
             default:
+                if (!facts_.orders) {
+                    return Unexpected{std::string{kNoOrders}};
+                }
+                return of_orders(*facts_.orders, question, args);
+        }
+    }
+
+    // ---- what a mod that asks for orders may know besides ----
+
+    static constexpr int kSinceOrders = 3;
+    static constexpr std::string_view kNoOrders = "mod.json names no \"orders\"";
+
+    [[nodiscard]] static Value yes_or_no(bool yes) { return Value{std::int64_t{yes ? 1 : 0}}; }
+    [[nodiscard]] static Expected<Value, std::string> of_orders(const OrderFacts& o, Function question,
+                                                                std::span<const Value> args) {
+        switch (question) {
+            case Function::tax_now:
+                return Value{o.tax};
+            case Function::choices:
+                return Value{static_cast<std::int64_t>(o.choices.size())};
+            case Function::fleets:
+                return Value{static_cast<std::int64_t>(o.fleets.size())};
+            case Function::stars:
+                return Value{static_cast<std::int64_t>(o.stars.size())};
+            case Function::leaders:
+                return Value{static_cast<std::int64_t>(o.leaders.size())};
+            case Function::choice:
+                return choice(entry(o.choices, args[0]), std::get<std::string>(args[1]));
+            case Function::fleet:
+                return fleet(entry(o.fleets, args[0]), std::get<std::string>(args[1]));
+            case Function::star:
+                return star(entry(o.stars, args[0]), std::get<std::string>(args[1]));
+            case Function::leader:
+                return leader(entry(o.leaders, args[0]), std::get<std::string>(args[1]));
+            default:
+                return of_building(entry(o.colonies, args[0]), question, args);
+        }
+    }
+    [[nodiscard]] static Expected<Value, std::string> of_building(const OrderFacts::Colony* c, Function question,
+                                                                  std::span<const Value> args) {
+        switch (question) {
+            case Function::item:
+                return c == nullptr                         ? Value{}
+                       : entry(c->list, args[1]) == nullptr ? Value{}
+                                                            : Value{*entry(c->list, args[1])};
+            case Function::can_build:
+                return Value{c != nullptr && has(c->can_build, std::get<std::int64_t>(args[1]))};
+            case Function::has_building:
+                return Value{c != nullptr && has(c->buildings, std::get<std::int64_t>(args[1]))};
+            case Function::price:
+                return c == nullptr ? Value{} : or_nil(c->price);
+            case Function::people_at:
+                return c == nullptr ? Value{} : Value{c->people.at(place_of_word(question, 1, args[1]))};
+            default:
                 return Unexpected{std::string{"this is no question for a window"}};
+        }
+    }
+    [[nodiscard]] static Value choice(const OrderFacts::Choice* c, std::string_view what) {
+        return c == nullptr           ? Value{}
+               : what == "technology" ? Value{c->technology}
+               : what == "cost"       ? Value{c->cost}
+                                      : yes_or_no(c->chosen);
+    }
+    [[nodiscard]] static Value fleet(const OrderFacts::Fleet* f, std::string_view what) {
+        return f == nullptr         ? Value{}
+               : what == "star"     ? Value{f->star}
+               : what == "ships"    ? Value{f->ships}
+               : what == "armed"    ? Value{f->armed}
+               : what == "settlers" ? Value{f->settlers}
+                                    : Value{f->transports};
+    }
+    [[nodiscard]] static Value star(const OrderFacts::Star* s, std::string_view what) {
+        return s == nullptr         ? Value{}
+               : what == "colonies" ? Value{s->colonies}
+               : what == "armed"    ? Value{s->armed}
+               : what == "explored" ? yes_or_no(s->explored)
+                                    : yes_or_no(s->open);
+    }
+    [[nodiscard]] static Value leader(const OrderFacts::Leader* l, std::string_view what) {
+        return l == nullptr        ? Value{}
+               : what == "level"   ? Value{l->level}
+               : what == "governs" ? yes_or_no(l->governs)
+                                   : Value{l->colony};
+    }
+    // Whether a name for a place of a text is not there.
+    [[nodiscard]] static std::string name_fault(const OrderFacts& o, Function part, const Value& number) {
+        const bool missing = part == Function::choice_name   ? entry(o.choices, number) == nullptr
+                             : part == Function::star_name   ? entry(o.stars, number) == nullptr
+                             : part == Function::leader_name ? entry(o.leaders, number) == nullptr
+                             : part == Function::item_name   ? !o.items.contains(std::get<std::int64_t>(number))
+                                                             : false;
+        return missing ? std::string{"it is not in the list"} : std::string{};
+    }
+    // Why the order cannot be given by what he knows; the game has the last word when it is given.
+    [[nodiscard]] std::string order_fault(const scripting::Command& command) const {
+        if (!facts_.orders) {
+            return std::string{kNoOrders};
+        }
+        const OrderFacts& o = *facts_.orders;
+        const std::vector<Value>& args = command.args;
+        const auto number = [&args](std::size_t i) { return std::get<std::int64_t>(args[i]); };
+        const auto no = [](bool wrong, std::string_view why) { return wrong ? std::string{why} : std::string{}; };
+        const OrderFacts::Colony* const c = entry(o.colonies, args[0]);
+        constexpr std::string_view kNoColony = "he has no such colony";
+        switch (command.function) {
+            case Function::tax:
+                return no(number(0) % sim::kTaxRateStep != 0, "the tax rate goes in tens");
+            case Function::research:
+                return no(entry(o.choices, args[0]) == nullptr, "there is no such research target");
+            case Function::build:
+                return c == nullptr ? std::string{kNoColony}
+                                    : no(!has(c->can_build, number(1)) || c->list.size() >= OrderFacts::kMostItems,
+                                         "the colony cannot build it, or its list is full");
+            case Function::unbuild:
+                return c == nullptr ? std::string{kNoColony}
+                                    : no(entry(c->list, args[1]) == nullptr, "nothing stands there in its list");
+            case Function::buy:
+            case Function::people:
+                return no(c == nullptr, kNoColony);
+            case Function::send: {
+                const auto* to = entry(o.stars, args[1]);
+                return entry(o.fleets, args[0]) == nullptr
+                           ? std::string{"he has no such fleet"}
+                           : no(to == nullptr || !to->open, "a mod may not send a fleet there");
+            }
+            case Function::post: {
+                const auto* who = entry(o.leaders, args[0]);
+                return who == nullptr || !who->governs
+                           ? std::string{"he has no such colony leader"}
+                           : no(number(1) != 0 && entry(o.colonies, args[1]) == nullptr, kNoColony);
+            }
+            case Function::war:
+                return no(entry(facts_.empires, args[0]) == nullptr, "he knows no such empire");
+            case Function::scrap:
+                return no(entry(o.fleets, args[0]) == nullptr, "he has no such fleet");
+            case Function::sell:
+                return c == nullptr ? std::string{kNoColony}
+                                    : no(!has(c->buildings, number(1)), "the building does not stand there");
+            case Function::dismiss:
+                return no(entry(o.leaders, args[0]) == nullptr, "he has no such leader");
+            default:
+                return "this is no order for a window";
         }
     }
     [[nodiscard]] Expected<Value, std::string> shown(const Value& arg) const {
@@ -188,7 +384,7 @@ public:
 
 private:
     WindowPart one(const scripting::PagePart& part) {
-        WindowPart out{.kind = part.kind, .most = part.most};
+        WindowPart out{.kind = part.kind, .most = part.most, .button = part.button, .number = part.number};
         if (part.kind != WindowPart::Kind::table) {
             out.text = taken(filled(part), kLongestWindowText);
         }
@@ -231,8 +427,24 @@ private:
                                                        : std::string{kUnknown};
             case PageValue::Kind::colony:
                 return place < facts_.colonies.size() ? facts_.colonies[place].name : std::string{kUnknown};
+            case PageValue::Kind::choice:
+                return named(&OrderFacts::choices, place);
+            case PageValue::Kind::star:
+                return named(&OrderFacts::stars, place);
+            case PageValue::Kind::leader:
+                return named(&OrderFacts::leaders, place);
+            case PageValue::Kind::item: {
+                const bool known = facts_.orders && facts_.orders->items.contains(value.number);
+                return known ? facts_.orders->items.at(value.number) : std::string{kUnknown};
+            }
         }
         return std::string{kUnknown};
+    }
+    // The name of a thing in one of the lists that the orders have.
+    template <class T>
+    [[nodiscard]] std::string named(std::vector<T> OrderFacts::* list, std::size_t place) const {
+        return facts_.orders && place < ((*facts_.orders).*list).size() ? ((*facts_.orders).*list)[place].name
+                                                                        : std::string{kUnknown};
     }
     // {1} to {9} of the text by its values, in one pass: what stands in a value is never looked through again. A place
     // without a value is not known.
@@ -276,6 +488,49 @@ private:
 
 }  // namespace
 
+std::int64_t item_number(std::int16_t code) noexcept {
+    constexpr std::int16_t kFirstShip = -100;
+    return code > 0 ? code : code <= kFirstShip ? kItemShip : kItemSpecial - code;
+}
+
+std::optional<std::int16_t> item_code(std::int64_t number) noexcept {
+    if (number > 0 && number < kItemSpecial) {
+        return static_cast<std::int16_t>(number);
+    }
+    return number > kItemSpecial && number < kItemShip ? std::optional{static_cast<std::int16_t>(kItemSpecial - number)}
+                                                       : std::nullopt;
+}
+
+bool binds(WindowOrder::Kind kind) noexcept {
+    return kind >= WindowOrder::Kind::war;
+}
+
+WindowOrders ask_orders(const Mod& mod, std::span<const ShownNumber> shown, const WindowFacts& facts,
+                        const WindowPress& press) {
+    WindowOrders out;
+    const bool pressed = !press.button.empty();
+    if (mod.window.empty() || !facts.orders || !mod.orders.at(pressed ? 0 : 1)) {
+        return out;
+    }
+    const auto engine = scripting::make_lua_engine();
+    const WindowAccess access(mod, shown, facts);
+    const scripting::EventInfo moment{.event = pressed ? scripting::Event::press : scripting::Event::my_turn,
+                                      .turn = facts.turn,
+                                      .button = press.button,
+                                      .number = press.number};
+    const scripting::CollectedOrders collected = scripting::collect_orders(*engine, mod.window, access, moment);
+    out.fault = collected.result.fault;
+    out.instructions = collected.result.instructions;
+    out.listens = collected.listens;
+    out.detail = scripting::clean_text(collected.result.message, kLongestDetail);
+    for (const scripting::Command& c : collected.orders) {
+        out.orders.push_back(window_order(c));
+    }
+    OPENMOO2_LOG_DEBUG("mods", "window of {}: {} orders named, {} instructions, {}", log::untrusted(mod.head.id),
+                       out.orders.size(), out.instructions, scripting::to_string(out.fault));
+    return out;
+}
+
 std::string with_units(std::string_view text, const Units& units) {
     std::string out;
     while (!text.empty()) {
@@ -318,7 +573,6 @@ FilledWindow fill_window(const Mod& mod, std::span<const ShownNumber> shown, con
     out.fault = page.result.fault;
     out.instructions = page.result.instructions;
     out.listens = page.listens;
-    constexpr std::size_t kLongestDetail = 500;
     out.detail = scripting::clean_text(page.result.message, kLongestDetail);
     out.parts = Writer(mod, facts, language).parts(page.page);
     OPENMOO2_LOG_DEBUG("mods", "window of {}: {} parts, {} instructions, {}", log::untrusted(mod.head.id),

@@ -67,6 +67,15 @@ std::string PageBuilder::add(Function part, std::span<const Value> args) {
                           .word = text_name(),
                           .value = number_or_unknown(args[1]),
                           .most = std::get<std::int64_t>(args[2])});
+        case Function::button:
+            if (buttons_ >= kMostPageButtons) {
+                return std::format("more than {} buttons in one window", kMostPageButtons);
+            }
+            ++buttons_;
+            return begin({.kind = Part::button,
+                          .word = text_name(),
+                          .button = std::get<std::string>(args[1]),
+                          .number = std::get<std::int64_t>(args[2])});
         case Function::column:
             if (!in_table || !page_.back().rows.empty()) {
                 return "columns are named behind page.table() and before the first row";
@@ -94,23 +103,54 @@ std::string PageBuilder::add(Function part, std::span<const Value> args) {
             return put(in_list(PageValue::Kind::empire));
         case Function::colony_name:
             return put(in_list(PageValue::Kind::colony));
+        case Function::choice_name:
+            return put(in_list(PageValue::Kind::choice));
+        case Function::star_name:
+            return put(in_list(PageValue::Kind::star));
+        case Function::leader_name:
+            return put(in_list(PageValue::Kind::leader));
+        case Function::item_name:
+            return put(in_list(PageValue::Kind::item));
         default:
             return "this is no part of a window";
     }
+}
+
+// Runs the text for a window. What this PC cannot do is a fault of its own, not one of the script.
+namespace {
+EngineResult run_window(ScriptEngine& engine, std::string_view text, const EventInfo& moment, ApiSession& session,
+                        const Limits& limits) {
+    try {
+        return engine.run(text, moment, session, limits);
+    } catch (const MachineFault& fault) {
+        return {.fault = Fault::machine, .message = fault.what()};
+    } catch (const std::bad_alloc&) {
+        return {.fault = Fault::machine, .message = "this PC has no memory left"};
+    }
+}
+bool listens_to(const EngineResult& result, Event event) {
+    return ((result.events >> static_cast<unsigned>(event)) & 1U) != 0;
+}
+}  // namespace
+
+CollectedOrders collect_orders(ScriptEngine& engine, std::string_view text, const GameAccess& facts,
+                               const EventInfo& moment) {
+    CollectedOrders out;
+    ApiSession session(facts, moment.event == Event::press ? OrderMoment::press : OrderMoment::my_turn);
+    out.result = run_window(engine, text, moment, session, kOrderLimits);
+    out.listens = listens_to(out.result, moment.event);
+    if (out.result.fault == Fault::none) {
+        out.orders = session.commands();
+    }
+    return out;
 }
 
 FilledPage fill_page(ScriptEngine& engine, std::string_view text, const GameAccess& facts, const EventInfo& moment) {
     FilledPage out;
     PageBuilder builder;
     ApiSession session(facts, builder);
-    try {
-        out.result = engine.run(text, moment, session, moment.event == Event::panel ? kPanelLimits : kWindowLimits);
-    } catch (const MachineFault& fault) {
-        out.result = {.fault = Fault::machine, .message = fault.what()};
-    } catch (const std::bad_alloc&) {
-        out.result = {.fault = Fault::machine, .message = "this PC has no memory left"};
-    }
-    out.listens = ((out.result.events >> static_cast<unsigned>(moment.event)) & 1U) != 0;
+    out.result = run_window(engine, text, moment, session, moment.event == Event::panel ? kPanelLimits : kWindowLimits);
+    out.listens = listens_to(out.result, moment.event);
     if (out.result.fault == Fault::none) {
         out.page = builder.take();
     }

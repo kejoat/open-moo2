@@ -9,8 +9,11 @@
 //       limits, and what is written again is read as the same.
 //   'f': the archive of a save with the scripts in it.
 //   'w': window.lua of a mod (#2804, #2846), its page and two panels, filled with the facts of a small and of a large
-//   empire. Twice the same page
-//       comes out, inside of every limit, and the same when only something changes that the player may not know.
+//       empire. Twice the same page comes out, inside of every limit, and the same when only something changes that the
+//       player may not know.
+//   'o': window.lua of a mod that orders something for the player (#2847), behind a button and at the start of a turn.
+//       Every order names a thing that is in the facts, there are never more than 64, and what binds stands alone and
+//       only behind a button.
 // Seeds: small texts of our own (tests/fuzz/mod-script-seeds).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -53,7 +56,8 @@ constexpr std::string_view kMod = R"({
 "format": "openmoo2-mod", "format_version": "1.0",
 "package": { "id": "test.fuzz", "version": "1.0.0", "title": "title", "authors": [{ "name": "A" }], "licence": "CC0", "languages": ["en"], "default_language": "en" },
 "variables": [{ "id": "met", "type": "flag" }, { "id": "trust", "type": "counter", "min": -5, "max": 50, "start": 5 },
-{ "id": "debt", "type": "counter", "max": 9, "each_empire": true }], "shown": ["sum", "left"] })";
+{ "id": "debt", "type": "counter", "max": 9, "each_empire": true }], "shown": ["sum", "left"],
+"orders": ["press", "my_turn"] })";
 constexpr std::string_view kOther =
     "on('turn_end', function() act.add('trust', 1) act.give_money(1, game.counter('trust')) end)";
 
@@ -258,6 +262,88 @@ mods::WindowFacts facts_of(bool large) {
     return out;
 }
 
+// The things that orders can name, as many as the facts have colonies.
+mods::OrderFacts orders_of(const mods::WindowFacts& facts, bool large) {
+    mods::OrderFacts out{.tax = 20, .items = {{3, "Item"}, {202, "Goods"}}};
+    for (std::size_t i = 0; i < facts.colonies.size(); ++i) {
+        out.colonies.push_back({.list = std::vector<std::int64_t>(i % 8, 3),
+                                .can_build = {3, 202},
+                                .buildings = {5},
+                                .price = 100,
+                                .people = {1, 2, 3}});
+    }
+    for (int i = 0; large && i < 20; ++i) {
+        out.choices.push_back({.name = "Choice", .technology = i, .cost = 100, .chosen = i == 3});
+        out.stars.push_back({.name = "Star", .colonies = i, .explored = true, .open = i % 3 == 0});
+        out.fleets.push_back({.star = i + 1, .ships = 2, .armed = 1});
+        out.leaders.push_back({.name = "Leader", .level = 1, .governs = i % 2 == 0});
+    }
+    return out;
+}
+
+// Whether the order names a thing that is there, and nothing that his facts do not allow.
+bool in_facts(const mods::WindowOrder& o, const mods::WindowFacts& facts) {
+    using Kind = mods::WindowOrder::Kind;
+    const mods::OrderFacts& all = *facts.orders;
+    const auto within = [](std::size_t place, std::size_t count) { return place >= 1 && place <= count; };
+    const bool colony = within(o.thing, all.colonies.size());
+    switch (o.kind) {
+        case Kind::tax:
+            return o.amount >= 0 && o.amount <= 50 && o.amount % 10 == 0;
+        case Kind::research:
+            return within(o.thing, all.choices.size());
+        case Kind::build:
+            return colony && (o.amount == 3 || o.amount == 202) && all.colonies[o.thing - 1].list.size() < 7;
+        case Kind::unbuild:
+            return colony && within(static_cast<std::size_t>(o.amount), all.colonies[o.thing - 1].list.size());
+        case Kind::buy:
+            return colony;
+        case Kind::people:
+            return colony && o.from < 3 && o.to < 3 && o.amount >= 1 && o.amount <= 42;
+        case Kind::send:
+            return within(o.thing, all.fleets.size()) && within(o.to, all.stars.size()) && all.stars[o.to - 1].open;
+        case Kind::post:
+            return within(o.thing, all.leaders.size()) && all.leaders[o.thing - 1].governs &&
+                   o.to <= all.colonies.size();
+        case Kind::war:
+            return within(o.thing, facts.empires.size());
+        case Kind::scrap:
+            return within(o.thing, all.fleets.size());
+        case Kind::sell:
+            return colony && o.amount == 5;
+        case Kind::dismiss:
+            return within(o.thing, all.leaders.size());
+    }
+    return false;
+}
+
+void order(std::string_view window) {
+    const auto mod = mod_of("local a = 1", window);
+    if (!mod) {
+        return;
+    }
+    for (const bool large : {false, true}) {
+        mods::WindowFacts facts = facts_of(large);
+        facts.orders = orders_of(facts, large);
+        for (const mods::WindowPress& press : {mods::WindowPress{.button = "go", .number = -3}, mods::WindowPress{}}) {
+            const mods::WindowOrders asked = mods::ask_orders(*mod, {}, facts, press);
+            const mods::WindowOrders again = mods::ask_orders(*mod, {}, facts, press);
+            if (asked.orders != again.orders || asked.instructions != again.instructions ||
+                asked.fault == scripting::Fault::machine || asked.orders.size() > 64 ||
+                (asked.fault != scripting::Fault::none && !asked.orders.empty())) {
+                wrong();
+            }
+            for (const mods::WindowOrder& o : asked.orders) {
+                if (!in_facts(o, facts) ||
+                    (mods::binds(o.kind) && (press.button.empty() || asked.orders.size() != 1))) {
+                    wrong();
+                }
+            }
+        }
+    }
+    (void)mods::try_script(*mod);
+}
+
 void fill(std::string_view window) {
     const auto mod = mod_of("local a = 1", window);
     if (!mod) {
@@ -321,6 +407,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         use(read_again({data + 1, size - 1}, mods::script_lines(two)));
     } else if (data[0] == 'w') {
         fill(rest);
+    } else if (data[0] == 'o') {
+        order(rest);
     } else {
         play_script(rest);
     }

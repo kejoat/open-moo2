@@ -1,0 +1,5 @@
+lscript MARK 2 runs 3 0 0 0
+value trust 9
+settled 4
+script MARK 2 runs 3 0 0 0
+settled 99

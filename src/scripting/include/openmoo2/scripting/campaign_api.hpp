@@ -34,7 +34,7 @@ enum class For : std::uint8_t { nobody = 0, campaigns = 1, mods = 2, both = 3, w
 // Version of the list of functions, API_VERSION in a script: each kind has its own. Counts up when functions are
 // added; what exists keeps its meaning. A saved game goes on with the version its scripts began with: each row says
 // since which one it is there, so an older script finds exactly the list it was written for.
-inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 3, 2};
+inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 3, 3};
 [[nodiscard]] constexpr int newest_version(Owner owner) noexcept {
     return kApiVersions[static_cast<std::size_t>(owner)];
 }
@@ -64,12 +64,14 @@ enum class Event : std::uint8_t {
     colony_lost,
     technology_known,
     battle_fought,
+    press,    // a button of its window was pressed (#2847)
+    my_turn,  // the player's turn begins, and the mod may act by itself
 };
-inline constexpr std::size_t kEventCount = 12;
+inline constexpr std::size_t kEventCount = 14;
 [[nodiscard]] std::string_view to_string(Event event) noexcept;
 // Whether such a script can listen to the moment, with the newest list or with an older one: a mod to the start and the
 // end of a turn, to the answer to its question and to what happens (is_happening), a window only to being filled, as a
-// page or as a panel.
+// page or as a panel, and to the two moments in which it may order something for the player.
 [[nodiscard]] bool has_event(Owner owner, Event event) noexcept;
 [[nodiscard]] bool has_event(Owner owner, Event event, int version) noexcept;
 // The moments of a mod that come as often as something happens: none in one turn, a hundred in another (#2802).
@@ -100,10 +102,12 @@ struct EventInfo {
     std::int64_t defends = 0;
     std::int64_t winner = 0;
     std::int64_t left_out = -1;  // turn_end of a mod: moments of this turn that it was not told; -1 = no such field
+    std::string button{};     // press: the name that the script gave the button
+    std::int64_t number = 0;  // press: the number beside it
 };
 
 // Every function of the list. Questions first, then commands (from message on), then the parts of a window (from
-// heading on).
+// heading on). Then what came with the orders for the player (#2847): questions, orders, parts.
 enum class Function : std::uint8_t {
     turn,
     map,
@@ -168,8 +172,39 @@ enum class Function : std::uint8_t {
     word,
     empire_name,
     colony_name,
+    tax_now,
+    choices,
+    choice,
+    item,
+    can_build,
+    has_building,
+    price,
+    people_at,
+    fleets,
+    fleet,
+    stars,
+    star,
+    leaders,
+    leader,
+    tax,
+    research,
+    build,
+    unbuild,
+    buy,
+    people,
+    send,
+    post,
+    war,
+    scrap,
+    sell,
+    dismiss,
+    button,
+    choice_name,
+    item_name,
+    star_name,
+    leader_name,
 };
-inline constexpr std::size_t kFunctionCount = 63;
+inline constexpr std::size_t kFunctionCount = 94;
 
 // Kinds of arguments and results.
 enum class Kind : std::uint8_t {
@@ -206,6 +241,9 @@ struct FunctionInfo {
     For scripts = For::campaigns;
     bool part = false;  // names a part of a window and is no order: `page` instead of `act`
     int since = 1;      // the version of its list in which it came
+    // An order for the player that he cannot take back or that costs him something for good: only behind a button,
+    // alone, and behind a question of the program.
+    bool binds = false;
     [[nodiscard]] constexpr bool is_for(Owner owner) const noexcept { return includes(scripts, owner); }
     [[nodiscard]] constexpr bool is_for(Owner owner, int version) const noexcept {
         return is_for(owner) && since <= version;
@@ -257,6 +295,9 @@ inline constexpr std::size_t kMaxTextKeyLength = 120;
 
 class PageBuilder;  // page.hpp
 
+// The moments in which a window may order something for the player.
+enum class OrderMoment : std::uint8_t { press, my_turn };
+
 // The calls of one event: checks every call, answers questions at once and collects commands. Nothing is applied here,
 // so an event that ends with a fault changes nothing.
 class ApiSession {
@@ -278,6 +319,15 @@ public:
           owner_(Owner::window),
           version_(newest_version(Owner::window)),
           page_(&page) {}
+    // Of a window that may order something for the player: there are no parts. What binds needs a press, and stands
+    // alone in it.
+    ApiSession(const GameAccess& access, OrderMoment moment)
+        : access_(access),
+          messages_left_(0),
+          commands_left_(kMaxCommands),
+          owner_(Owner::window),
+          version_(newest_version(Owner::window)),
+          orders_(moment) {}
 
     // One call of the script. A command returns true, or false when the campaign would refuse it now, the turn has had
     // too many or the map ends with an earlier one (`refused` says why). An error is a mistake of the script, as a
@@ -297,11 +347,14 @@ private:
     Owner owner_;
     int version_;  // of the list of functions
     PageBuilder* page_ = nullptr;
+    std::optional<OrderMoment> orders_{};  // of a window
     std::vector<Command> commands_;
     std::size_t messages_ = 0;
     std::size_t questions_ = 0;
     bool map_ends_ = false;  // end_map is the last command of an event
     std::string refused_;
+    // Why a window may not give this order now; empty = it may.
+    [[nodiscard]] std::string_view order_out_of_place(const FunctionInfo& row) const noexcept;
     // Words of the game for the author, into the log: the first of an event, a script can ask thousands of times.
     void note(const FunctionInfo& row, std::string_view words);
     bool noted_ = false;

@@ -5,6 +5,7 @@
 // never sees the game: it can ask for what stands in WindowFacts and for nothing else, and the program fills them from
 // the copy of the game that this one person may see (save::copy_for). What comes out are finished parts with the
 // program's own names in them; who draws them knows neither script nor game.
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -28,6 +29,57 @@ struct Units {
 };
 // The text with both put in; everything else in braces stays.
 [[nodiscard]] std::string with_units(std::string_view text, const Units& units);
+
+// The number a script has for an item of a building list: 1 to 48 a building, as in main.lua; the others are 200 and
+// the number of the queue's own code: 202 trade goods, 203 housing, 207 a spy, 211 a transport, 212 a colony ship, 215
+// freighters, 216 the largest warship, 217 an outpost ship, 250 to 254 his designs. 300 = a ship that is being built or
+// refitted already: it has no number with which another one could be ordered.
+inline constexpr std::int64_t kItemSpecial = 200;
+inline constexpr std::int64_t kItemShip = 300;
+[[nodiscard]] std::int64_t item_number(std::int16_t code) noexcept;
+// The code for a number that act.build may name; nothing = there is none.
+[[nodiscard]] std::optional<std::int16_t> item_code(std::int64_t number) noexcept;
+
+// What a mod that asks for orders may know besides (#2847): the things that its orders can name. Only he whose copy of
+// the game it was made from knows them, too.
+struct OrderFacts {
+    struct Choice {  // a line of the box of the research targets
+        std::string name{};
+        std::int64_t technology = 0, cost = 0;
+        bool chosen = false;
+    };
+    struct Colony {                             // the same places as in WindowFacts::colonies
+        std::vector<std::int64_t> list{};       // its building list, from the first item on
+        std::vector<std::int64_t> can_build{};  // rising
+        std::vector<std::int64_t> buildings{};  // rising
+        std::optional<std::int64_t> price{};    // of the first item, BC; empty = it cannot be bought
+        std::array<std::int64_t, 3> people{};   // farmers, workers, scientists
+    };
+    struct Star {
+        std::string name{};
+        std::int64_t colonies = 0, armed = 0;  // his
+        bool explored = false;
+        bool open = false;  // a mod may send a fleet there: explored, nobody else's colony, no danger that he knows of
+    };
+    struct Fleet {
+        std::int64_t star = 0;  // place in `stars`, from 1
+        std::int64_t ships = 0, armed = 0, settlers = 0, transports = 0;
+    };
+    struct Leader {
+        std::string name{};
+        std::int64_t level = 0;
+        bool governs = false;     // colonies; the others serve on ships
+        std::int64_t colony = 0;  // the place of the first of his colonies there, 0 = in the pool or on the way
+    };
+    static constexpr std::size_t kMostItems = 7;  // places in a building list
+    std::int64_t tax = 0;
+    std::vector<Choice> choices{};
+    std::vector<Colony> colonies{};
+    std::vector<Star> stars{};
+    std::vector<Fleet> fleets{};
+    std::vector<Leader> leaders{};
+    std::map<std::int64_t, std::string> items{};  // the names of all items that stand in the lists above
+};
 
 // Everything a window can learn. Lists have the numbers 1, 2, 3 ... for the script: never the number of a record, for
 // gaps between those tell how much there is that the player does not know (docs/design/player-copy.md). All names
@@ -53,6 +105,7 @@ struct WindowFacts {
     std::vector<Empire> empires{};
     std::vector<sim::TurnNumbers> turns{};  // the record of his empire, rising
     std::size_t colony_on_screen = 0;       // its place in `colonies` from 1; 0 = the screen shows none of his
+    std::optional<OrderFacts> orders{};     // for a mod that asks for orders
 };
 
 // One part as it is drawn.
@@ -69,6 +122,8 @@ struct WindowPart {
     std::vector<std::vector<Cell>> rows{};  // table: each as long as `columns`
     std::optional<std::int64_t> value{};    // bar; empty = not known
     std::int64_t most = 1;                  // bar
+    std::string button{};                   // button: what comes back with a press of it
+    std::int64_t number = 0;
     bool operator==(const WindowPart&) const = default;
 };
 
@@ -90,5 +145,50 @@ struct FilledWindow {
 // or "de".
 [[nodiscard]] FilledWindow fill_window(const Mod& mod, std::span<const ShownNumber> shown, const WindowFacts& facts,
                                        std::string_view language, std::string_view panel = {});
+
+// ---- orders for the player (#2847) ----
+
+// One order that the script has named, checked against the facts: every number is a place in a list of them, from 1, or
+// what its kind says.
+struct WindowOrder {
+    enum class Kind : std::uint8_t {
+        tax,       // amount = percent
+        research,  // thing = a choice
+        build,     // thing = a colony, amount = the number of the item
+        unbuild,   // thing = a colony, amount = the place in its list, from 1
+        buy,       // thing = a colony
+        people,    // thing = a colony, from and to = a job (0 farmers, 1 workers, 2 scientists), amount of them
+        send,      // thing = a fleet, to = a star
+        post,      // thing = a leader, to = a colony, 0 = the pool
+        war,       // thing = an empire that he knows
+        scrap,     // thing = a fleet
+        sell,      // thing = a colony, amount = a building
+        dismiss,   // thing = a leader
+    };
+    Kind kind = Kind::tax;
+    std::size_t thing = 0, from = 0, to = 0;
+    std::int64_t amount = 0;
+    bool operator==(const WindowOrder&) const = default;
+};
+inline constexpr std::size_t kWindowOrderKinds = 12;
+// He cannot take it back, or it costs him something for good: it needs a press and a question of the program.
+[[nodiscard]] bool binds(WindowOrder::Kind kind) noexcept;
+
+// Which button was pressed; without a name the turn of the player begins.
+struct WindowPress {
+    std::string button{};
+    std::int64_t number = 0;
+};
+struct WindowOrders {
+    std::vector<WindowOrder> orders{};  // in the order in which they were named; empty after a fault
+    scripting::Fault fault = scripting::Fault::none;
+    std::string detail{};
+    std::uint64_t instructions = 0;
+    bool listens = false;
+};
+// Asks window.lua what it wants ordered. Nothing is ordered here, and nothing that is not in the facts can be named.
+// Without `facts.orders` or for a mod that does not ask for the moment in mod.json nothing runs.
+[[nodiscard]] WindowOrders ask_orders(const Mod& mod, std::span<const ShownNumber> shown, const WindowFacts& facts,
+                                      const WindowPress& press);
 
 }  // namespace openmoo2::mods
