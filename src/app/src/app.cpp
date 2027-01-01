@@ -6975,8 +6975,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (ui::PointerSetPtr looks = pointers_of(style, session, own_pointer_files)) {
             return looks;
         }
-        const bool original = options.presentation != Presentation::classic && style != PointerStyle::system &&
-                              surface.pointer_images() != nullptr;
+        const bool original = !classic_mode && style != PointerStyle::system && surface.pointer_images() != nullptr;
         return original ? kOnlyOriginal : nullptr;
     };
     // Classic: the game draws one of the original's pointers itself; else the player sees the system's or that of a
