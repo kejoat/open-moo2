@@ -699,7 +699,9 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                 CHECK_FALSE(page.key.empty());
                 CHECK_FALSE(page.text.empty());
                 const std::string other = session.assets->language() == 1 ? " BC" : " MC";
-                const bool own = page.area == ui::BookArea::rules;  // the other texts are the game's
+                const bool own = page.area == ui::BookArea::rules;     // the other texts are the game's
+                CHECK(page.text.find("<rule:") == std::string::npos);  // every mark has become a link (#2816, #2817)
+                CHECK((!own || page.text.find('<') == std::string::npos));
                 CHECK_FALSE((own && page.text.find(other) != std::string::npos));
                 CHECK(page.record != 228);  // the placeholder "no modification"
                 for (const ui::BookFact& fact : page.facts) {

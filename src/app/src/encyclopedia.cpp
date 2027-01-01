@@ -24,6 +24,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/research_state.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/design_editor.hpp"
@@ -783,11 +784,14 @@ private:
         });
         if (session_.save && game_) {
             const auto state = save::to_research_state(*session_.save);
-            rules_book_->game = RulesBook::Game{.stars = session_.save->star_count,
-                                                .size = session_.save->header.raw[save::kGalaxySizeOffset],
-                                                .empires = state ? state->num_players : 0,
-                                                .civilization = game_->civilization_level,
-                                                .invaders = game_->invader_attacks != 0};
+            rules_book_->game =
+                RulesBook::Game{.stars = session_.save->star_count,
+                                .size = session_.save->header.raw[save::kGalaxySizeOffset],
+                                .empires = state ? state->num_players : 0,
+                                .civilization = game_->civilization_level,
+                                .invaders = game_->invader_attacks != 0,
+                                .tactical = game_->tactical_combat_off == 0,
+                                .several_people = save::game_mode(*session_.save) != save::GameMode::single};
         }
     }
 

@@ -9,6 +9,7 @@
 //   {wN}       word N of the data's text table
 //   " BC"      the unit of money of the player's data
 // The marks <rN|words> and <rule:ID|words> stay for the pass that makes the links.
+#include <array>
 #include <initializer_list>
 #include <optional>
 #include <string>
@@ -61,8 +62,13 @@ private:
 // A number, one with its sign, a share in percent with its sign.
 [[nodiscard]] std::string num(std::int64_t value);
 [[nodiscard]] std::string signed_num(std::int64_t value);
-// Quarters, halves or tenths with the sign of decimals of the language: tenths(25, ...) = "2.5".
-[[nodiscard]] std::string tenths(std::int64_t value, Language language);
+// A decimal number with the sign of the language: decimal(25, 10, ...) = "2.5", decimal(-5, 100, ...) = "-0.05"; no
+// zeros at its end.
+[[nodiscard]] std::string decimal(std::int64_t value, int parts, Language language);
+
+// By government 0..7: a trait of the race or the technology that brings it.
+inline constexpr std::array<std::string_view, 8> kForms{"{t474}", "{42}", "{t475}", "{92}",
+                                                        "{t476}", "{65}", "{t477}", "{77}"};
 
 // The pages of each part of the list.
 void colony_pages(RuleWriter& w);

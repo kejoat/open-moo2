@@ -24,26 +24,28 @@ void contact(RuleWriter& w) {
            "kennen")
         .say(
             "Two empires meet when a colony or an outpost of one lies within one and a half times the "
-            "<rule:speed|range> of the other's ships. Ships that meet do not count. So better fuel cells and colonies "
+            "<rule:speed|range> (rounded down) of the other's ships. Ships that meet do not count. So better fuel "
+            "cells and colonies "
             "farther out lead to new contacts.",
-            "Zwei Reiche lernen sich kennen, wenn eine Kolonie oder ein Außenposten des einen in der anderthalbfachen "
-            "<rule:speed|Reichweite> der Schiffe des anderen liegt. Schiffe, die sich begegnen, zählen nicht. Bessere "
+            "Zwei Reiche lernen sich kennen, wenn eine Kolonie oder ein Außenposten des einen in der anderthalbfachen, "
+            "abgerundeten <rule:speed|Reichweite> der Schiffe des anderen liegt. Schiffe, die sich begegnen, zählen "
+            "nicht. Bessere "
             "Treibstoffzellen und Kolonien weiter draußen führen also zu neuen Kontakten.")
         .say(
             "Without contact there are no talks, no <rule:treaties|treaties> and no <rule:spies|spies>. If neither "
-            "reaches the other any more, the contact breaks off: trade and research treaties end, and all spies come "
-            "home.",
+            "reaches the other any more, the contact breaks off: trade and research treaties end, and your spies come "
+            "home, as many as find room there.",
             "Ohne Kontakt gibt es keine Gespräche, keine <rule:treaties|Verträge> und keine <rule:spies|Spione>. "
-            "Erreicht keiner mehr den anderen, bricht der Kontakt ab: Handels- und Forschungsverträge enden, und alle "
-            "Spione kehren heim.");
+            "Erreicht keiner mehr den anderen, bricht der Kontakt ab: Handels- und Forschungsverträge enden, und deine "
+            "Spione kehren heim, so viele dort Platz finden.");
 }
 
 void treaties(RuleWriter& w) {
     constexpr int kPeace = 30;  // turns a peace is protected, then it ends (Diplomacy::make_peace)
     w.page("treaties", "Treaties", "Verträge", "pact alliance peace war tribute diplomacy",
            "Pakt Nichtangriffspakt Bündnis Frieden Krieg Tribut Diplomatie")
-        .fact("Peace", "Frieden", "%1 turns, then no treaty, but no war",
-              "%1 Spielzüge, dann kein Vertrag, aber kein Krieg", {num(kPeace)})
+        .fact("Peace", "Frieden", "%1 turns, longer with a tribute; then no treaty, but no war",
+              "%1 Spielzüge, mit Tribut länger; dann kein Vertrag, aber kein Krieg", {num(kPeace)})
         .fact("Pact", "Nichtangriffspakt", "holds until somebody breaks it", "gilt, bis ihn jemand bricht")
         .fact("Alliance", "Bündnis", "the same; you share your range", "ebenso; ihr teilt eure Reichweite")
         .fact("Tribute", "Tribut", "5% or 10% of the income, every turn", "5 % oder 10 % der Einnahmen, jeden Spielzug")
@@ -86,44 +88,51 @@ void trade(RuleWriter& w) {
     constexpr int kPeople = 40;  // inhabitants of the smaller empire in the example
     constexpr int kValue = kPeople / 2, kStep = kValue / 5;
     w.page("trade", "Trade and research treaties", "Handels- und Forschungsverträge",
-           "treaty income partner profit agreement", "Vertrag Abkommen Einnahmen Partner Gewinn lohnt")
-        .fact("Trade, {t476}", "Handel, {t476}", "%1% of the value", "%1 % des Werts", {num(s.treaty_trade_pct[4])})
-        .fact("Trade, {65}", "Handel, {65}", "%1% of the value", "%1 % des Werts", {num(s.treaty_trade_pct[5])})
-        .fact("Research, {42}", "Forschung, {42}", "%1% of the value", "%1 % des Werts",
-              {num(s.treaty_research_pct[1])})
-        .fact("Trade, {t467}", "Handel, {t467}", "%1 percentage points", "%1 Prozentpunkte",
-              {signed_num(s.treaty_trade_famous_pct)})
-        .fact("Research, {t474}", "Forschung, {t474}", "%1% of the value", "%1 % des Werts",
-              {num(s.treaty_research_pct[0])})
-        .fact("Research, {t476}", "Forschung, {t476}", "%1% of the value", "%1 % des Werts",
-              {num(s.treaty_research_pct[4])})
-        .fact("Research, {65}", "Forschung, {65}", "%1% of the value", "%1 % des Werts",
-              {num(s.treaty_research_pct[5])})
+           "treaty income partner profit agreement", "Vertrag Abkommen Einnahmen Partner Gewinn lohnt");
+    // Every form of government whose share is not the usual one.
+    const auto shares = [&w](std::string_view english, std::string_view german, const auto& percent) {
+        for (std::size_t g = 0; g < percent.size(); ++g) {
+            if (percent[g] != 100) {
+                const std::string form{kForms[g]};
+                w.fact(std::string{english} + form, std::string{german} + form, "%1% of the value", "%1 % des Werts",
+                       {num(percent[g])});
+            }
+        }
+    };
+    shares("Trade, ", "Handel, ", s.treaty_trade_pct);
+    w.fact("Trade, {t467}", "Handel, {t467}", "%1 percentage points", "%1 Prozentpunkte",
+           {signed_num(s.treaty_trade_famous_pct)});
+    shares("Research, ", "Forschung, ", s.treaty_research_pct);
+    w.say(
+         "Both cost money at first and pay off later. Their value follows from the smaller of the two "
+         "empires: it is half the number of its inhabitants, without natives and androids, and it grows "
+         "with them.",
+         "Beide kosten zuerst Geld und zahlen sich später aus. Ihr Wert richtet sich nach dem kleineren "
+         "der beiden Reiche: Er ist die Hälfte seiner Einwohnerzahl ohne Eingeborene und Androiden und "
+         "wächst mit ihr.")
         .say(
-            "Both cost money at first and pay off later. Their value follows from the smaller of the two empires: it "
-            "is half the number of its inhabitants, without natives and androids, and it grows with them.",
-            "Beide kosten zuerst Geld und zahlen sich später aus. Ihr Wert richtet sich nach dem kleineren der beiden "
-            "Reiche: Er ist die Hälfte seiner Einwohnerzahl ohne Eingeborene und Androiden und wächst mit ihr.")
-        .say(
-            "Example: the smaller empire has %1 inhabitants, so the value is %2. A trade treaty begins at -%2 BC a "
-            "turn and gets better by %3 every turn. After 5 turns it costs nothing any more, after 10 it brings its "
-            "full %2 BC a turn.",
-            "Beispiel: Das kleinere Reich hat %1 Einwohner, der Wert ist also %2. Ein Handelsvertrag beginnt bei -%2 "
-            "BC je Spielzug und wird jeden Spielzug um %3 besser. Nach 5 Spielzügen kostet er nichts mehr, nach 10 "
-            "bringt er die vollen %2 BC je Spielzug.",
+            "Example with a share of 100%: the smaller empire has %1 inhabitants, so the value is %2. A "
+            "trade treaty begins at -%2 BC a turn and gets better by %3 every turn. After 5 turns it costs "
+            "nothing any more, after 10 it brings its full %2 BC a turn.",
+            "Beispiel mit einem Anteil von 100 %: Das kleinere Reich hat %1 Einwohner, der Wert ist also %2. "
+            "Ein Handelsvertrag beginnt bei -%2 BC je Spielzug und wird jeden Spielzug um %3 besser. Nach 5 "
+            "Spielzügen kostet er nichts mehr, nach 10 bringt er die vollen %2 BC je Spielzug.",
             {num(kPeople), num(kValue), num(kStep)})
         .say("A research treaty goes the same way, but in the end it brings research points.",
              "Ein Forschungsvertrag läuft genauso, bringt am Ende aber Forschungspunkte.")
         .say("{7} count for its value, though.", "{7} zählen für seinen Wert aber mit.")
         .part()
         .say(
-            "Each side gets its own share, depending on its <rule:governments|government>; one that is not in the "
-            "table gets 100%. A treaty that ended starts "
-            "again with its costs, so change partners rarely. Pirates at a colony of one of you halve the trade.",
-            "Jede Seite bekommt ihren eigenen Anteil, je nach <rule:governments|Regierungsform>; eine, die nicht in "
-            "der Tabelle steht, bekommt 100 %. Wer einen beendeten "
-            "Vertrag neu schließt, zahlt wieder von vorn, also wechsle selten. Piraten bei einer Kolonie der einen "
-            "oder der anderen Seite halbieren den Handel.");
+            "Each side gets its own share: the table names every <rule:governments|government> that does not "
+            "get 100%, and a leader with a gift for trade adds to it.",
+            "Jede Seite bekommt ihren eigenen Anteil: Die Tabelle nennt jede "
+            "<rule:governments|Regierungsform>, die nicht 100 % bekommt, und ein Anführer mit Talent für den "
+            "Handel erhöht ihn.")
+        .say(
+            "A treaty that ended starts again with its costs, so change partners rarely. Pirates at a colony "
+            "of one of you halve the trade.",
+            "Wer einen beendeten Vertrag neu schließt, zahlt wieder von vorn, also wechsle selten. Piraten "
+            "bei einer Kolonie der einen oder der anderen Seite halbieren den Handel.");
 }
 
 void mood(RuleWriter& w) {
@@ -184,7 +193,7 @@ void spies(RuleWriter& w) {
          "Spione zu Hause bewachen dein Reich. Spione, die du zu einem anderen schickst, stehlen Technologien, "
          "zerstören Gebäude oder verstecken sich; sie bewachen nichts. Jeder kostet 1 BC je Spielzug, und an einem "
          "Ort sind höchstens %1.",
-         {num(w.rules().endgame.max_spies)})
+         {num(sim::kMaxSpies)})
         .part()
         .say(
             "Every turn both sides throw 1 to 100 and add their points: those of the spies there, of technologies, of "
@@ -261,18 +270,20 @@ void votes(RuleWriter& w) {
         .fact("Of %1 votes", "Von %1 Stimmen", "%2 elect a ruler", "%2 wählen einen Herrscher",
               {num(kAll), num((kAll * c.need_mul + c.need_add) / c.need_div)})
         .say(
-            "The two empires with the most votes stand for election. Whoever gets two thirds of all votes is elected. "
-            "Abstaining is allowed, but these votes count in the total as well.",
-            "Die beiden Reiche mit den meisten Stimmen stehen zur Wahl. Gewählt ist, wer zwei Drittel aller Stimmen "
-            "bekommt. Enthaltungen sind erlaubt, zählen in der Gesamtzahl aber mit.")
+            "The two empires with the most votes stand for election. Whoever gets enough of all votes is elected; the "
+            "table shows how many that are. Abstaining is allowed, but these votes count in the total as well.",
+            "Die beiden Reiche mit den meisten Stimmen stehen zur Wahl. Gewählt ist, wer genug von allen Stimmen "
+            "bekommt; die Tabelle zeigt, wie viele das sind. Enthaltungen sind erlaubt, zählen in der Gesamtzahl aber "
+            "mit.")
         .part()
         .say(
-            "An empire at war with you never votes for you. An ally does, or votes for nobody when it leans to the "
-            "other candidate as well. With all others their "
+            "Each candidate votes for himself. An empire at war with you never votes for you. An ally does, or votes "
+            "for nobody when it leans to the other candidate as well. With all others their "
             "<rule:mood|mood> and a throw of the dice decide. It helps when you have a pact, trade or research with "
             "them, when they voted for you last time, and when they are at war with the other candidate. The trait "
             "{r463} helps, {r462} hurts a lot.",
-            "Ein Reich, das mit dir Krieg führt, wählt dich nie. Ein Verbündeter wählt dich, oder niemanden, wenn er "
+            "Jeder Kandidat wählt sich selbst. Ein Reich, das mit dir Krieg führt, wählt dich nie. Ein Verbündeter "
+            "wählt dich, oder niemanden, wenn er "
             "auch zum anderen Kandidaten neigt. Bei allen "
             "anderen entscheiden ihre <rule:mood|Stimmung> und das Los. Es hilft, wenn ihr einen Pakt, Handel oder "
             "Forschung vereinbart habt, wenn sie dich letztes Mal gewählt haben und wenn sie mit dem anderen "
@@ -340,7 +351,7 @@ void obstacles(RuleWriter& w) {
            "nebula black hole wormhole gate flux slow", "Nebel Schwarzes Loch Wurmloch Tor Störung langsam")
         .fact("Nebula", "Nebel", "only 1 parsec a turn inside", "innen nur 1 Parsec je Spielzug")
         .fact("Black hole", "Schwarzes Loch", "no way closer than %1 parsecs", "kein Weg näher als %1 Parsec",
-              {tenths(m.black_hole_radius * 10 / kUnits, w.book().language)})
+              {decimal(m.black_hole_radius * 10 / kUnits, 10, w.book().language)})
         .fact("Wormhole", "Wurmloch", "1 turn, however far", "1 Spielzug, egal wie weit")
         .fact("{170}", "{170}", "1 turn between your own stars", "1 Spielzug zwischen deinen Sternen")
         .fact("{99}", "{99}", "+3 parsecs between your own stars", "+3 Parsec zwischen deinen Sternen")
@@ -403,14 +414,15 @@ void crews(RuleWriter& w) {
     w.fact("{t473}", "{t473}", "always one level higher", "immer eine Stufe höher")
         .say(
             "Every ship in service gains 1 experience a turn, up to %1. A battle you win by hand brings more: half of "
-            "the size of all ships the enemy lost. Some leaders train all crews of the empire.",
+            "the size of all ships the enemy lost, at least 1. Some leaders train all crews of the empire.",
             "Jedes Schiff im Dienst gewinnt je Spielzug 1 Erfahrung, bis %1. Ein Kampf, den du selbst führst und "
-            "gewinnst, bringt mehr: die Hälfte der Größe aller Schiffe, die der Feind verloren hat. Manche Anführer "
+            "gewinnst, bringt mehr: die Hälfte der Größe aller Schiffe, die der Feind verloren hat, mindestens 1. "
+            "Manche Anführer "
             "schulen alle Mannschaften des Reichs.",
             {num(s.crew_xp_cap)})
-        .say("{163}: ships built there begin one level higher, and those in orbit learn twice as fast.",
-             "{163}: Dort gebaute Schiffe beginnen eine Stufe höher, und wer dort im Orbit liegt, lernt doppelt so "
-             "schnell.")
+        .say("{163}: ships built there begin one level higher, and those in orbit gain 1 experience more a turn.",
+             "{163}: Dort gebaute Schiffe beginnen eine Stufe höher, und wer dort im Orbit liegt, gewinnt je Spielzug "
+             "1 Erfahrung mehr.")
         .part()
         .say(
             "Every warship in orbit at one of your colonies is repaired completely at the end of the turn and gets new "
