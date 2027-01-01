@@ -340,7 +340,7 @@ most, together with those of mods), so a changed script asks again. It is for th
 does without a script and without a question, and no order of a script reaches further than they do. Whoever names the folder on the command line (`--campaign`) has decided; mostly that is its author. `prepare_campaign_map()` and
 `end_turn()` look once more, so a door that forgets to ask leads to a sentence and not to a script.
 
-**Words of the campaign.** Before every text of `act.message` the program writes "Campaign" and the title. A stop is told in the program's own words.
+**Words of the campaign.** Before every text of `act.message` the program writes "Campaign" and the title, and again on every further page of a long one (`spoken_box_pages()`). A stop is told in the program's own words.
 
 **Several people.** A map of a campaign has exactly one human, and there is no campaign in a network game. When that changes, points 4 and the knowledge of section 8 have to be decided anew.
 
@@ -448,7 +448,7 @@ The functions of piece 1 (from the program, `functions_markdown(Owner::mod)`; a 
 
 Not for a mod: technology 0 and the four technologies that change the government of an empire, which nobody can take back.
 
-**Words of a mod.** Before every message the program writes the title of the mod in quotation marks; quotation marks inside a title are shown as `'` (`quoted_title()`), and a message is one line of at most 600 letters.
+**Words of a mod.** Before every message the program writes the title of the mod in quotation marks; quotation marks inside a title are shown as `'`, never two in a row (`quoted_title()`), and a message is one line of at most 600 letters.
 
 **What a message gives away.** A script sees everything, so `act.tell` can tell a person something that person may not know, for example where a strange fleet stands. No check of the program can see that in a text.
 It is the author's duty: the page for authors says so in plain words, and the sample tells each person only of his own empire (#2805).

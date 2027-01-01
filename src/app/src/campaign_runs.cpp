@@ -916,7 +916,7 @@ std::optional<StoredRun> run_behind(const Session& session, const fs::path& save
     return std::nullopt;
 }
 
-constexpr std::size_t kLongestTitle = 80;  // of a campaign in a question
+constexpr std::size_t kLongestTitle = 80;  // of a campaign or a station in a question
 
 std::string finished_run_question(const Session& session, const fs::path& save) {
     const auto saved = session.program_is_remake() ? run_in_save(save) : std::nullopt;
@@ -947,7 +947,8 @@ std::string finished_run_question(const Session& session, const fs::path& save) 
 std::string run_question(const Session& session, const StoredRun& run) {
     const auto package = campaign_of_run(run.file);
     const std::string where =
-        package ? station_words(session, **package, run.file, run.file.current) : run.file.last().station;
+        quoted_title(package ? station_words(session, **package, run.file, run.file.current) : run.file.last().station,
+                     kLongestTitle);
     const std::string title =
         quoted_title(package ? campaign_title(session, **package) : run.file.last().campaign, kLongestTitle);
     return session.language == Language::german

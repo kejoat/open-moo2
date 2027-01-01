@@ -19,14 +19,15 @@
 #include "new_game_walk.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/content/paths.hpp"
-#include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/mods_screen.hpp"
+#include "screen_picture.hpp"
 
 using namespace openmoo2;
 using namespace new_game_walk;
+using test::picture;
 namespace fs = std::filesystem;
 
 namespace {
@@ -48,23 +49,6 @@ test::ModFiles scripted(const std::string& script, const std::string& title) {
     }
     files.emplace_back("script/main.lua", script);
     return files;
-}
-
-void picture(ui::ScreenStack& stack, const std::string& name) {
-    const std::string folder = content::environment_variable("OPENMOO2_SCREEN_DUMP");
-    if (folder.empty()) {
-        return;
-    }
-    ui::Surface surface;
-    stack.draw(surface);
-    const formats::Palette pal = surface.rgb_palette();
-    std::vector<std::uint8_t> rgb;
-    for (const std::uint8_t i : surface.pixels().pixels()) {
-        rgb.insert(rgb.end(), {pal.colors[i].r, pal.colors[i].g, pal.colors[i].b});
-    }
-    const auto png = formats::encode_png_rgb(640, 480, rgb);
-    std::ofstream(fs::path{folder} / (name + ".png"), std::ios::binary)
-        .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
 }
 
 void end_turns(app::Session& session, int count) {

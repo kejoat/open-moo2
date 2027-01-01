@@ -52,6 +52,10 @@ void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
 inline constexpr std::size_t kTitledBoxLines = 20;
 [[nodiscard]] std::vector<std::string> titled_box_pages(const render::FontSet& fonts, std::string_view text,
                                                         std::size_t lines = kTitledBoxLines);
+// The same for a message that begins with `head`, which says who speaks: every further piece begins with it, too, on
+// lines of its own, and still fits the box.
+[[nodiscard]] std::vector<std::string> spoken_box_pages(const render::FontSet& fonts, std::string_view text,
+                                                        std::string_view head, std::size_t lines = kTitledBoxLines);
 
 // What a window that is one of several does when it is over: a further one takes its place, another game begins as it
 // is, everything else only closes it.

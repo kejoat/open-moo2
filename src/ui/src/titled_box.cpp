@@ -161,6 +161,24 @@ std::vector<std::string> titled_box_pages(const render::FontSet& fonts, std::str
     return pages.empty() ? std::vector<std::string>{std::string{}} : pages;
 }
 
+std::vector<std::string> spoken_box_pages(const render::FontSet& fonts, std::string_view text, std::string_view head,
+                                          std::size_t lines) {
+    std::vector<std::string> pages = titled_box_pages(fonts, text, lines);
+    if (head.empty() || pages.size() < 2) {
+        return pages;
+    }
+    render::ParagraphStyle body;
+    body.font = kNoticeFont;
+    body.outline_style = 0;
+    const std::string before = std::string{head} + ":";
+    const std::size_t taken = render::layout_paragraph(fonts, body, before, kNoticeTextWidth).lines.size();
+    pages = titled_box_pages(fonts, text, lines > taken ? lines - taken : 1);
+    for (std::size_t i = 1; i < pages.size(); ++i) {
+        pages[i].insert(0, before + "\n");
+    }
+    return pages;
+}
+
 Transition in_my_place(Transition next) {
     if (next.kind == Transition::Kind::push && next.next) {
         const bool out = next.fade_out, in = next.fade_in;

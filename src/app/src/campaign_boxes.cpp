@@ -348,17 +348,15 @@ std::string usual_defeat(const Session& session, const CampaignGame& game) {
     return {};
 }
 
-// A message of the map: who speaks and the author's text. One of a script, and one in which nobody speaks (#2534), has
-// the title of the campaign before it, so that nobody takes it for a message of the program.
-std::string message_text(const Session& session, const Words& words, const sim::MissionNews& news) {
+// Who speaks in a message of the map. For one of a script, and one in which nobody speaks (#2534), it is the campaign
+// with its title, so that nobody takes it for a message of the program.
+std::string message_head(const Session& session, const Words& words, const sim::MissionNews& news) {
     constexpr std::size_t kLongestTitle = 80;
     const std::string who =
         !news.script && news.who >= 0 && words.names.empire ? words.names.empire(news.who) : std::string{};
-    if (who.empty()) {
-        return std::format("{} {}: {}", campaign_words(session, "Campaign", "Kampagne"),
-                           quoted_title(words.say(words.context.campaign->title), kLongestTitle), words.say(news.text));
-    }
-    return std::format("{}: {}", who, words.say(news.text));
+    return who.empty() ? std::format("{} {}", campaign_words(session, "Campaign", "Kampagne"),
+                                     quoted_title(words.say(words.context.campaign->title), kLongestTitle))
+                       : who;
 }
 
 std::vector<CampaignBox> briefing_pages(const CampaignGame& game, const Words& words) {
@@ -495,7 +493,8 @@ ui::Transition show_campaign_boxes(Session& session, const std::vector<CampaignB
     auto pages = std::make_shared<std::vector<CampaignBox>>();
     for (const CampaignBox& box : boxes) {
         const auto first = pages->size();
-        for (std::string& text : ui::titled_box_pages(**fonts, render::utf8_to_font_text(box.text))) {
+        for (std::string& text :
+             ui::spoken_box_pages(**fonts, render::utf8_to_font_text(box.text), render::utf8_to_font_text(box.head))) {
             pages->push_back({render::utf8_to_font_text(box.title), std::move(text)});
         }
         if (!box.details.empty()) {
@@ -808,7 +807,10 @@ std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGa
     }
     for (const sim::MissionNews& n : game.opening) {
         if (n.kind == sim::MissionNews::Kind::message) {
-            out.push_back({words.say(game.station().title), message_text(session, words, n)});
+            const std::string head = message_head(session, words, n);
+            out.push_back({.title = words.say(game.station().title),
+                           .text = std::format("{}: {}", head, words.say(n.text)),
+                           .head = head});
         } else if (n.kind == sim::MissionNews::Kind::script_stopped) {
             out.push_back({campaign_words(session, "Campaign", "Kampagne"), script_stopped_text(session, game.script)});
         }
@@ -1146,15 +1148,15 @@ std::vector<std::string> news_reports(const Session& session, const CampaignGame
     // Who may stay on the map he has won does not read its result, which names the goals (#2364). An answer that closes
     // the last goal takes the question away, too.
     const bool asked = game.map_ended() && !guide_speaks(game) && sim::asks_to_play_on(game.mission, game.state);
-    std::vector<std::string> texts;
+    std::vector<std::pair<std::string, std::string>> texts;  // who speaks or what it is, and the text behind it
     for (const sim::MissionNews& n : news) {
         using Kind = sim::MissionNews::Kind;
         if (n.kind == Kind::message) {
-            texts.push_back(message_text(session, words, n));
+            texts.emplace_back(message_head(session, words, n), words.say(n.text));
             continue;
         }
         if (n.kind == Kind::script_stopped) {
-            texts.push_back(script_stopped_text(session, game.script));
+            texts.emplace_back(std::string{}, script_stopped_text(session, game.script));
             continue;
         }
         if ((game.map_ended() && !asked) || n.index < 0 || static_cast<std::size_t>(n.index) >= map.goals.size() ||
@@ -1167,15 +1169,15 @@ std::vector<std::string> news_reports(const Session& session, const CampaignGame
         const std::string head = n.kind == Kind::goal_reached ? campaign_words(session, "Goal reached", "Ziel erreicht")
                                  : n.kind == Kind::goal_failed ? campaign_words(session, "Goal missed", "Ziel verfehlt")
                                                                : campaign_words(session, "New goal", "Neues Ziel");
-        texts.push_back(std::format(
-            "{}: {}", head,
-            campaign::goal_sentence(words.texts, map.goals[static_cast<std::size_t>(n.index)], words.context)));
+        texts.emplace_back(
+            head, campaign::goal_sentence(words.texts, map.goals[static_cast<std::size_t>(n.index)], words.context));
     }
     std::vector<std::string> out;
     const auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no fonts"}};
-    for (const std::string& text : texts) {
-        const std::string codes = render::utf8_to_font_text(text);
-        const auto pages = fonts ? ui::titled_box_pages(**fonts, codes) : std::vector<std::string>{codes};
+    for (const auto& [head, text] : texts) {
+        const std::string codes = render::utf8_to_font_text(head.empty() ? text : std::format("{}: {}", head, text));
+        const auto pages = fonts ? ui::spoken_box_pages(**fonts, codes, render::utf8_to_font_text(head))
+                                 : std::vector<std::string>{codes};
         out.insert(out.end(), pages.begin(), pages.end());
     }
     return out;

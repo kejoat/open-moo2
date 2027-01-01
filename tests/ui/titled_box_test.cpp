@@ -41,6 +41,31 @@ ui::InputEvent enter() {
 
 }  // namespace
 
+TEST_CASE("titled box: every page of a message says who speaks (#2879)", "[ui][box]") {
+    const render::FontSet fonts = test_fonts();
+    CHECK(ui::spoken_box_pages(fonts, "WHO: A", "WHO") == std::vector<std::string>{"WHO: A"});
+    CHECK(ui::spoken_box_pages(fonts, "WHO: A\n---\nB\n---\nC", "WHO") ==
+          std::vector<std::string>{"WHO: A", "WHO:\nB", "WHO:\nC"});
+    CHECK(ui::spoken_box_pages(fonts, "A\n---\nB", "") == std::vector<std::string>{"A", "B"});
+    // Line breaks turn the page, too. With a name of several lines every page still fits its box.
+    std::string name, lines;
+    for (int i = 0; i < 40; ++i) {
+        name += i == 0 ? "NAME" : " NAME";
+        lines += "\nLINE";
+    }
+    const std::vector<std::string> pages = ui::spoken_box_pages(fonts, name + ": A" + lines, name);
+    CHECK(pages.size() > 2);
+    std::size_t found = 0;
+    for (const std::string& page : pages) {
+        CHECK(page.starts_with(&page == &pages.front() ? "NAME" : name + ":\n"));
+        CHECK(ui::titled_box_pages(fonts, page).size() == 1);
+        for (std::size_t at = page.find("LINE"); at != std::string::npos; at = page.find("LINE", at + 1)) {
+            ++found;
+        }
+    }
+    CHECK(found == 40);
+}
+
 TEST_CASE("titled box: a long text goes on in the next box, nothing is lost", "[ui][box]") {
     const render::FontSet fonts = test_fonts();
     CHECK(ui::titled_box_pages(fonts, "") == std::vector<std::string>{""});

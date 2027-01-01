@@ -24,6 +24,7 @@ struct CampaignBox {
     std::string text{};
     std::string details{};
     std::size_t skip = 0;
+    std::string head{};  // who speaks, with which the text begins: on every further page of it, too
 };
 // Shows the boxes one after the other, then does what `then` says. Without the pictures of the boxes `then` comes at
 // once. `place`: over a map, or in the middle of another screen.
