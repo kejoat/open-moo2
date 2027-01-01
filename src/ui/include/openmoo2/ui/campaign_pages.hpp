@@ -188,6 +188,7 @@ class CampaignResultScreen final : public CampaignPage {
 public:
     CampaignResultScreen(std::shared_ptr<const MetalArt> art, CampaignResultPage page, Hooks hooks);
     [[nodiscard]] std::string_view name() const noexcept override { return "campaign-result"; }
+    [[nodiscard]] bool reads_on() const noexcept override { return page_.leave.empty(); }  // with one button
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     void draw(Surface& surface) override;
     [[nodiscard]] const CampaignResultPage& page() const noexcept { return page_; }

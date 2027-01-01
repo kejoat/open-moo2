@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "campaign_support.hpp"
@@ -266,6 +267,9 @@ TEST_CASE("campaign card: who served at the end of every map", "[campaign][card]
     CHECK(leaders_all_the_way(run) == std::vector<int>{1, 2, 64});
     run.numbers[1].leaders = {0b100U, 0U, 0U};
     CHECK(leaders_all_the_way(run) == std::vector<int>{2});
+    std::swap(run.numbers[0], run.numbers[1]);  // who came later was not there on every map
+    CHECK(leaders_all_the_way(run) == std::vector<int>{2});
+    std::swap(run.numbers[0], run.numbers[1]);
     run.numbers[1].leaders.reset();
     CHECK(leaders_all_the_way(run).empty());
     run.results.pop_back();
