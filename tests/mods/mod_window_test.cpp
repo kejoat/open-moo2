@@ -4,6 +4,7 @@
 // shows, their lines in a save, the answers out of plain facts, and the finished texts. The game behind the facts is
 // tests/app/mod_windows_test.cpp.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <format>
@@ -431,4 +432,74 @@ TEST_CASE("mod window: a game with unknown rules of scripts goes on without the 
         CHECK(read.scripts[0].end == mods::ScriptEnd::other_program);
         CHECK(read.scripts[0].ended_now);  // the player is told
     }
+}
+
+// ---- panels (#2846) ----
+
+TEST_CASE("mod panel: the file names the screens it stands beside", "[mods][script][window][panel]") {
+    const std::string window = "on('panel', function() end)";
+    const auto with = [&window](const std::string& list) {
+        return with_window(std::string{kQuiet}, window, R"("panels": )" + list);
+    };
+    CHECK(mod_of(with("[]"))->panels == std::array<bool, 4>{});
+    CHECK(mod_of(with(R"(["fleets", "map"])"))->panels == std::array<bool, 4>{true, false, false, true});
+    CHECK_THAT(mistake(with(R"(["map", "map"])")), ContainsSubstring("stands twice"));
+    CHECK_THAT(mistake(with(R"(["battle"])")), ContainsSubstring("\"battle\""));
+    CHECK_THAT(mistake(with("[7]")), ContainsSubstring("must be \"map\""));
+    CHECK_FALSE(mistake(with(R"("map")")).empty());
+    CHECK_FALSE(mistake(with(R"(["map", "colony", "colonies", "fleets", "map"])")).empty());
+    CHECK_THAT(mistake(with_window(std::string{kQuiet}, "", R"("panels": ["map"])")),
+               ContainsSubstring("script/window.lua"));
+}
+
+TEST_CASE("mod panel: it hears beside which screen it stands, and has a share of work of its own",
+          "[mods][script][window][panel]") {
+    const auto mod = mod_of(
+        with_window(std::string{kQuiet},
+                    "on('page', function(e) page.text('head') assert(e.screen == nil and e.colony == nil) end)\n"
+                    "on('panel', function(e) page.text('trick') page.number(e.turn) page.number(e.colony or -1)\n"
+                    "assert(e.screen == 'colony' and API_VERSION >= 2) end)"));
+    mods::WindowFacts on_screen = facts();
+    const auto text = [&](std::string_view panel) {
+        const mods::FilledWindow out = mods::fill_window(*mod, {}, on_screen, "en", panel);
+        INFO(out.detail);
+        REQUIRE(out.fault == scripting::Fault::none);
+        CHECK(out.listens);
+        return out.parts.at(0).text;
+    };
+    CHECK(text({}) == "Your debt");
+    CHECK(text("colony") == "9-1");  // not one of his
+    on_screen.colony_on_screen = 2;
+    CHECK(text("colony") == "92");
+    // A page may work more than a panel.
+    const auto busy = mod_of(with_window(std::string{kQuiet},
+                                         "local function work() for i = 1, 100000 do local a = i * 2 end end\n"
+                                         "on('page', work) on('panel', work)"));
+    CHECK(mods::fill_window(*busy, {}, on_screen, "en").fault == scripting::Fault::none);
+    const mods::FilledWindow over = mods::fill_window(*busy, {}, on_screen, "en", "map");
+    CHECK(over.fault == scripting::Fault::instructions);
+    CHECK(over.parts.empty());
+}
+
+TEST_CASE("mod panel: the trial of the tool looks at each of them", "[mods][script][window][panel]") {
+    const auto tried = [](const std::string& window, const std::string& more) {
+        return mods::try_script(*mod_of(with_window(std::string{kQuiet}, window, more))).problems;
+    };
+    const std::string on_map = R"("panels": ["map"])", two = R"("panels": ["map", "colony"])";
+    CHECK(tried("on('panel', function() page.text('head') end)", on_map).empty());
+    CHECK(tried("on('panel', function() page.text('head') end) on('page', function() page.text('head') end)", two)
+              .empty());
+    const auto colony = tried("on('panel', function(e) if e.screen == 'colony' then\nerror('no') end end)", two);
+    REQUIRE(colony.size() == 1);
+    CHECK(colony[0].line == 2);
+    CHECK_FALSE(colony[0].warning);
+    CHECK_THAT(colony[0].sentence(Language::english), ContainsSubstring("panel \"colony\""));
+    const auto deaf = tried("on('page', function() page.text('head') end)", on_map);
+    REQUIRE(deaf.size() == 1);
+    CHECK(deaf[0].warning);
+    CHECK_THAT(deaf[0].sentence(Language::english), ContainsSubstring("no function for the moment \"panel\""));
+    const auto unnamed = tried("on('panel', function() page.text('head') end)", R"("shown": ["debt"])");
+    REQUIRE(unnamed.size() == 1);
+    CHECK(unnamed[0].warning);
+    CHECK_THAT(unnamed[0].sentence(Language::english), ContainsSubstring("names no \"panels\""));
 }

@@ -76,9 +76,9 @@ std::optional<ScriptStop> read_stop(std::span<const std::string_view> words) {
     const auto turn = saved_number(words[2]);
     for (std::size_t i = 0; i < kEventCount; ++i) {
         const auto event = static_cast<Event>(i);
-        // The moment of a window is none that a save knows.
-        if (event != Event::page && to_string(event) == words[1] && turn && fault != kFaultNames.end() &&
-            fault != kFaultNames.begin()) {
+        // The moments of a window are none that a save knows.
+        if (event != Event::page && event != Event::panel && to_string(event) == words[1] && turn &&
+            fault != kFaultNames.end() && fault != kFaultNames.begin()) {
             return ScriptStop{.fault = static_cast<Fault>(fault - kFaultNames.begin()), .event = event, .turn = *turn};
         }
     }

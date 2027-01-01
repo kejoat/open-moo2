@@ -202,15 +202,17 @@ TEST_CASE("comfort keys: the list shows the keys that are switched on, in both l
     everything.run_turns = everything.battle_wait_all = true;
     const auto all = ui::active_key_help(everything, true, true);
     CHECK(all.size() == ui::key_help().size());
-    // The third: the goals of a campaign, only while one is played (#1066). The fourth: the pages of mods, only in a
-    // game with their scripts (#2804).
-    CHECK(all.size() == fresh.size() + 4);
+    // The third: the goals of a campaign, only while one is played (#1066). The fourth and fifth: the pages and the
+    // panels of mods, only in a game with their scripts (#2804, #2846).
+    CHECK(all.size() == fresh.size() + 5);
     const auto goals = [](const ui::KeyHelp& line) { return line.action == ui::kCampaignKeyLine; };
     CHECK(std::ranges::none_of(fresh, goals));
     CHECK(std::ranges::count_if(all, goals) == 1);
     CHECK(std::ranges::count(fresh, "X", &ui::KeyHelp::keys_english) == 0);
     CHECK(std::ranges::count(ui::active_key_help({}, true), "X", &ui::KeyHelp::keys_english) == 0);
     CHECK(std::ranges::count(ui::active_key_help({}, false, true), "X", &ui::KeyHelp::keys_english) == 1);
+    CHECK(std::ranges::count(fresh, "Shift + X", &ui::KeyHelp::keys_english) == 0);
+    CHECK(std::ranges::count(ui::active_key_help({}, false, true), "Shift + X", &ui::KeyHelp::keys_english) == 1);
     CHECK(std::ranges::count(all, "1 to 5", &ui::KeyHelp::keys_english) == 1);
     CHECK(std::ranges::count(fresh, "Right click", &ui::KeyHelp::keys_english) == 1);  // #1524
     const auto few = ui::active_key_help(ComfortFeatures::none());

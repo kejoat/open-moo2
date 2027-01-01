@@ -48,7 +48,8 @@ public:
 
 FilledPage filled(const std::string& body, const GameAccess& facts = Facts{}) {
     const auto engine = make_lua_engine();
-    return fill_page(*engine, "on('page', function(event) " + body + "\nend)", facts, 7);
+    return fill_page(*engine, "on('page', function(event) " + body + "\nend)", facts,
+                     {.event = Event::page, .turn = 7});
 }
 std::string fault(const std::string& body) {
     const FilledPage page = filled(body);
@@ -98,13 +99,15 @@ TEST_CASE("window script: it has no orders and nothing of the other scripts", "[
     CHECK_THAT(fault("page.heading = nil"), ContainsSubstring("read-only"));
     const auto engine = make_lua_engine();
     // A text that listens to a turn is none for a window, and one without `page` shows nothing.
-    const FilledPage turn = fill_page(*engine, "on('turn_end', function() end)", Facts{}, 1);
+    const FilledPage turn =
+        fill_page(*engine, "on('turn_end', function() end)", Facts{}, {.event = Event::page, .turn = 1});
     CHECK(turn.result.fault == Fault::error);
-    const FilledPage silent = fill_page(*engine, "local a = 1", Facts{}, 1);
+    const FilledPage silent = fill_page(*engine, "local a = 1", Facts{}, {.event = Event::page, .turn = 1});
     CHECK(silent.result.fault == Fault::none);
     CHECK_FALSE(silent.listens);
     CHECK(silent.page.empty());
-    CHECK_THAT(fill_page(*engine, "\nerror('here')", Facts{}, 1).result.message, ContainsSubstring("window.lua:2:"));
+    CHECK_THAT(fill_page(*engine, "\nerror('here')", Facts{}, {.event = Event::page, .turn = 1}).result.message,
+               ContainsSubstring("window.lua:2:"));
     CHECK(place_of("window.lua:2: here").line == 2);
 }
 
@@ -166,7 +169,8 @@ TEST_CASE("window script: the largest table there can be fits into its work", "[
 TEST_CASE("window script: every filling begins from nothing", "[scripting][window]") {
     const std::string text = "n = (n or 0) + 1 on('page', function() n = n + 1 page.text('a') page.number(n) end)";
     const auto engine = make_lua_engine();
-    const FilledPage first = fill_page(*engine, text, Facts{}, 1), second = fill_page(*engine, text, Facts{}, 1);
+    const FilledPage first = fill_page(*engine, text, Facts{}, {.event = Event::page, .turn = 1}),
+                     second = fill_page(*engine, text, Facts{}, {.event = Event::page, .turn = 1});
     CHECK(first.page == second.page);
     CHECK(first.result.instructions == second.result.instructions);
     CHECK(first.page.at(0).places.at(0).number == 2);
@@ -176,5 +180,7 @@ TEST_CASE("window script: what the game throws is no error of the script", "[scr
     Facts facts;
     facts.throws = true;
     const auto engine = make_lua_engine();
-    CHECK_THROWS_AS(fill_page(*engine, "on('page', function() pcall(game.turn) end)", facts, 1), std::runtime_error);
+    CHECK_THROWS_AS(
+        fill_page(*engine, "on('page', function() pcall(game.turn) end)", facts, {.event = Event::page, .turn = 1}),
+        std::runtime_error);
 }

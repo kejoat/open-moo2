@@ -74,6 +74,7 @@ openmoo2_add_module(app
         src/campaign_script.cpp
         src/mod_scripts.cpp
         src/mod_windows.cpp
+        src/mod_panels.cpp
         src/campaign_start.cpp
         src/menus.cpp
         src/mod_choice.cpp

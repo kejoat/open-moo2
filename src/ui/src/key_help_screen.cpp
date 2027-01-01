@@ -17,7 +17,7 @@ std::vector<KeyHelp> active_key_help(const ComfortFeatures& on, bool campaign, b
     std::vector<KeyHelp> out;
     for (const KeyHelp& line : key_help()) {
         if ((line.on == nullptr || on.*(line.on)) && (campaign || line.action != kCampaignKeyLine) &&
-            (mod_pages || line.action != kModPagesKeyLine)) {
+            (mod_pages || (line.action != kModPagesKeyLine && line.action != kModPanelsKeyLine))) {
             out.push_back(line);
         }
     }

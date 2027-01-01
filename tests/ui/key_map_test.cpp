@@ -896,3 +896,27 @@ TEST_CASE("keys: who uses X for something else keeps it, and the pages of the mo
     }
     CHECK(pressed("game-scripts", 'e', keys)->character == 'e');
 }
+
+// Shift + X is the key of the panels of mods on the four screens that can have one (#2846), and of nothing elsewhere.
+TEST_CASE("keys: the panels of the mods have their key on their four screens", "[ui][keys][panel]") {
+    const auto asked = [](std::string_view screen, bool shift) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = ui::Key::character;
+        e.character = 'x';
+        e.shift = shift;
+        const auto bound = ui::apply_key_bindings(screen, e, KeyBindings{});
+        REQUIRE(bound.has_value());
+        return ui::comfort_action(screen, *bound, ComfortFeatures{});
+    };
+    for (const std::string_view screen : {"galaxy-map", "colony", "colonies-list", "fleets"}) {
+        INFO(screen);
+        CHECK(asked(screen, true) == ui::ComfortAction::mod_panels);
+        CHECK(asked(screen, false) != ui::ComfortAction::mod_panels);
+    }
+    for (const std::string_view screen : {"leaders", "races", "info", "planets-list", "tactical", "main-menu", "build",
+                                          "fleet-panel", "confirm-box", "game-menu"}) {
+        INFO(screen);
+        CHECK(asked(screen, true) != ui::ComfortAction::mod_panels);
+    }
+}

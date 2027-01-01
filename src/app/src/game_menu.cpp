@@ -573,12 +573,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         std::string declined = std::move(session.options.declined_states);
         std::string folder = std::move(session.options.load_folder);
         std::string scripts = std::move(session.options.allowed_scripts);
+        std::string panels = std::move(session.options.mod_panels);
         session.options = values;
         session.options.last_slot = last_slot;
         session.options.new_game = new_game;
         session.options.declined_states = std::move(declined);
         session.options.load_folder = std::move(folder);
         session.options.allowed_scripts = std::move(scripts);
+        session.options.mod_panels = std::move(panels);
         if (session.remember_options) {
             session.remember_options(session.options);
         }
