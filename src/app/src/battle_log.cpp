@@ -63,7 +63,7 @@ std::array<int, 2> told_sides(const Session& session, const BattleQuestion& q) {
         case Kind::attacked:
             return {q.defender, -1};
         case Kind::report:
-            return {q.summary.attacker, q.summary.defender};
+            return {q.summary.attacker, q.attacker_only ? -1 : q.summary.defender};
         case Kind::bombed:
             return {q.attacker, owner_now(q, q.colony)};
         case Kind::invasion:
@@ -270,6 +270,9 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
         OPENMOO2_LOG_DEBUG("app", "message log: battle line, kind {} for player {}", static_cast<int>(q.kind), reader);
     };
     if (!played_by_seats(session) || !session.seats) {
+        if (q.attacker_only && session.viewer != q.summary.attacker) {
+            return;
+        }
         add(session.log, session.viewer);
         return;
     }
