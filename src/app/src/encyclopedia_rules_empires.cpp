@@ -298,11 +298,12 @@ void votes(RuleWriter& w) {
               "dich.");
     }
     w.part().say(
-        "If you are elected and accept, you have won. If somebody else is elected, you can accept and lose, or "
-        "refuse: then all other empires join the ruler, and he is at war with you.",
-        "Wirst du gewählt und nimmst an, hast du gewonnen. Wird ein anderer gewählt, kannst du annehmen und "
-        "verlierst, oder ablehnen: Dann schließen sich alle anderen Reiche dem Herrscher an, und er führt Krieg "
-        "gegen dich.");
+        "If you are elected and accept, you have won. If somebody else is elected and you accept, you have lost. If "
+        "you refuse, all other empires join the one elected, or the other candidate if that was you, and he is at war "
+        "with you.",
+        "Wirst du gewählt und nimmst an, hast du gewonnen. Wird ein anderer gewählt und du nimmst an, hast du "
+        "verloren. Lehnst du ab, schließen sich alle anderen Reiche dem Gewählten an, oder dem anderen Kandidaten, "
+        "wenn du das warst, und er führt Krieg gegen dich.");
 }
 
 void speed(RuleWriter& w) {
