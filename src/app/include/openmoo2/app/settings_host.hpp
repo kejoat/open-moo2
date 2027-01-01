@@ -22,6 +22,7 @@
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/pointer_film.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/settings_pages.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 
@@ -68,9 +69,12 @@ struct SettingsHost {
     // Nothing but the galaxy map lies under the settings: only there the rules of a running game can be changed
     // (running_rules.hpp).
     std::function<bool()> over_map{};
-    // The windows of a new game lie under the settings: only then the mods read for it count (#158).
+    // A new game is being set up under the settings: only then the mods read for it count (#158).
     std::function<bool()> setting_up{};
 };
+// By the windows of a new game, or by the room in which people at other computers gather for one: that one takes the
+// place of the windows.
+[[nodiscard]] bool sets_up_new_game(const ui::ScreenStack& stack, const Session& session);
 
 // Every row a page can have: ui::settings_rows(), the window's, the program's and the rules'.
 [[nodiscard]] std::vector<ui::SettingRow> all_setting_rows(const Session& session, const SettingsHost& host,

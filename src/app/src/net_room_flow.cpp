@@ -369,8 +369,16 @@ void take_here(Session& session, std::uint16_t empire) {
 
 void offer_anew(Session& session, std::uint16_t empire) {
     const auto seat = seat_of(session, empire);
-    if (seat && seat->buttons.new_code == Block::none) {
-        (void)hosted(session)->host()->offer_anew(static_cast<sim::PlayerId>(empire));
+    if (!seat || seat->buttons.new_code != Block::none) {
+        return;
+    }
+    HostedGame* const game = hosted(session);
+    if (seat->who == NetRoom::Who::mine) {  // MINE is taken back: the seat waits for somebody elsewhere again
+        game->next_game()->forget(static_cast<sim::PlayerId>(empire));
+        game->host()->give_away(static_cast<sim::PlayerId>(empire));
+        game->host()->look_anew();
+    } else {
+        (void)game->host()->offer_anew(static_cast<sim::PlayerId>(empire));
     }
 }
 

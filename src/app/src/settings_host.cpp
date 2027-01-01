@@ -757,4 +757,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
     return std::unique_ptr<ui::Screen>{std::move(window)};
 }
 
+bool sets_up_new_game(const ui::ScreenStack& stack, const Session& session) {
+    return stack.has("new-game-options") || (session.net_game != nullptr && !session.in_game);
+}
+
 }  // namespace openmoo2::app
