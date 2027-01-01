@@ -930,6 +930,20 @@ TEST_CASE("rule pages: the text of a race pick loses the prices of the data (#28
     }
 }
 
+// What the independent test of version 0.168.0 found (#2909 to #2915).
+TEST_CASE("rule pages: what was missing or wrong in play (#2909)", "[app][book]") {
+    const app::PlayRules rules = rules_of(0);
+    Reader reader(rules);
+    Reader german(rules, Language::german);
+    const auto en = reader.pages();
+    const auto de = german.pages();
+    // A black hole in between (Movement::near_supply asks for it in contact and range alike).
+    has(en, "contact", "nor does a colony when a black hole lies close to the straight line to it.");
+    has(de, "contact", "ebenso wenig eine Kolonie, zu der die gerade Linie nahe an einem Schwarzen Loch vorbeiführt.");
+    has(en, "speed", "That does not work when a black hole lies close to the straight line between them.");
+    has(de, "speed", "Das geht nicht, wenn ein Schwarzes Loch nahe der geraden Linie dazwischen liegt.");
+}
+
 // Players look for a rule by many words; each finds its page (the list shows the name).
 TEST_CASE("rule pages: the search finds them by the words players use (#2817)", "[app][book]") {
     using Words = std::vector<std::pair<std::string, std::string>>;
