@@ -109,6 +109,10 @@ struct SettledSidecar {
 };
 SettledSidecar settle_sidecar(const std::filesystem::path& path);
 
+// The files that stand beside a save and belong to it: its sidecar, and the one of before when a saving has not ended.
+// Only those that are there.
+[[nodiscard]] std::vector<std::filesystem::path> files_beside(const std::filesystem::path& save);
+
 // Moves a save with its sidecar over another one, whose sidecar goes with it. Whenever the program ends, one whole game
 // is there. Returns why the save had to stay where it is, empty on success.
 [[nodiscard]] std::string move_save_with_sidecar(const std::filesystem::path& from, const std::filesystem::path& to);

@@ -352,6 +352,15 @@ bool told_to_wait(const Session& session, const SaveSlot& slot) {
 
 }  // namespace
 
+ui::Transition save_notice(Session& session, std::string text) {
+    return session.assets ? notice(session, std::move(text)) : ui::Transition::stay();
+}
+
+ui::Transition ask_before_deleting(Session& session, std::string text, std::function<ui::Transition()> yes) {
+    auto box = session.assets ? question_box(session, std::move(text), std::move(yes), {}, false, true) : nullptr;
+    return box ? ui::Transition::push(std::move(box)) : ui::Transition::stay();
+}
+
 ui::Transition open_saved_game(const Options& options, Session& session, const std::filesystem::path& file) {
     return into_game(load_slot(options, session, read_save_slot(file, 0), false));
 }

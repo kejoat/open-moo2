@@ -26,6 +26,8 @@
 #include "../long_folder.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
+#include "../ui/galaxy_fixture.hpp"
+#include "openmoo2/app/deleted_saves.hpp"
 #include "openmoo2/app/errand.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/kept_games.hpp"
@@ -40,6 +42,8 @@
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/ui/load_screen.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "running_game.hpp"
 
 using namespace openmoo2;
@@ -693,7 +697,7 @@ TEST_CASE("load page: the only save of a playthrough goes while the list is open
     put(g.root / "SAVE2.GAM", 8, 35002, 2);
     ui::LoadScreen screen(nullptr, app::make_load_host(g.options, g.session, false, true), Language::english);
     REQUIRE(screen.page() == ui::LoadPage::games);
-    click_on(screen, ui::load_button_rect(0));
+    click_on(screen, ui::load_button_rect(screen.page(), ui::LoadButton::load));
     REQUIRE(screen.page() == ui::LoadPage::saves);
     REQUIRE(screen.saves().lines.size() == 1);
     SECTION("the file is gone") {
@@ -715,7 +719,7 @@ TEST_CASE("load page: a save that another program holds keeps its line in its pl
     put(g.root / "SAVE1.GAM", 7, 35001, 1);
     put(g.root / "SAVE2.GAM", 8, 35002, 2);
     ui::LoadScreen screen(nullptr, app::make_load_host(g.options, g.session, false, true), Language::english);
-    click_on(screen, ui::load_button_rect(0));
+    click_on(screen, ui::load_button_rect(screen.page(), ui::LoadButton::load));
     REQUIRE(screen.saves().lines.size() == 1);
     // Written again since it was read, so it has to be read once more, and cannot be.
     fs::last_write_time(g.root / "SAVE1.GAM", fs::file_time_type::clock::now() - 30min);
@@ -1120,4 +1124,171 @@ TEST_CASE("load page: the program's word is for its own spelling, another one sh
     }
     const auto host = app::make_load_host(g.options, g.session, false, true);
     CHECK(tags_of(host->saves()) == std::vector<std::string>{"closed.gam", "Closed"});
+}
+
+// ---- deleting (#2973, #2976) ----
+
+namespace {
+
+// A game whose data have the boxes of a question and of a notice, without a picture of the game.
+Game asking_game(const std::string& name) {
+    Game g = quiet_game(name);
+    const auto part = test::square_picture(1, 3);
+    const auto spot = test::RleFrame(0).run(0, {3}).done();
+    const auto button = test::make_picture(1, 1, {spot, spot});
+    test::write_galaxy_file(g.data / "CONFIRM.LBX", test::make_lbx({part, button, button}));
+    test::write_galaxy_file(g.data / "TEXTBOX.LBX", test::make_lbx({part, part, part, button}));
+    REQUIRE(app::open_galaxy_map(g.options, g.session).has_value());
+    return g;
+}
+
+// The page in a stack, so that its boxes can be answered.
+struct OpenPage {
+    ui::ScreenStack stack{};
+    ui::LoadScreen* page = nullptr;
+    explicit OpenPage(Game& g, Language language = Language::english) {
+        auto made =
+            std::make_unique<ui::LoadScreen>(nullptr, app::make_load_host(g.options, g.session, false, true), language);
+        page = made.get();
+        stack.push(std::move(made));
+    }
+    void click(render::Rect at) {
+        ui::InputEvent e;
+        e.button = ui::MouseButton::left;
+        e.clicks = 1;
+        e.pos = {at.x + at.w / 2, at.y + at.h / 2};
+        e.type = ui::InputEvent::Type::mouse_down;
+        stack.handle(e);
+        e.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(e);
+    }
+    void button(ui::LoadButton b) { click(ui::load_button_rect(page->page(), b)); }
+    void row(std::size_t visible) { click(ui::load_row_rect(page->page(), visible)); }
+    void key(char c) {
+        ui::InputEvent e;
+        e.key = ui::Key::character;
+        e.character = c;
+        stack.handle(e);
+        stack.tick();
+    }
+    // The text of the question that is open; empty = none is.
+    [[nodiscard]] std::string question() {
+        const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(stack.top());
+        return box == nullptr ? std::string{} : box->text();
+    }
+};
+
+// The names of the files that stand in the folder itself.
+std::vector<std::string> names_in(const fs::path& dir) {
+    std::vector<std::string> out;
+    for (const auto& e : fs::directory_iterator(dir)) {
+        if (e.is_regular_file()) {
+            out.push_back(content::to_utf8(e.path().filename()));
+        }
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("load page: a save is deleted after a question that names it, NO changes nothing (#2976)",
+          "[app][load-page][delete-saves]") {
+    Game g = asking_game("openmoo2-delete-save");
+    put(g.root / "SAVE1.GAM", 7, 35001, 1, "keep me");
+    put(g.root / "SAVE2.GAM", 7, 35002, 2, "forget me");
+    put(g.root / "SAVE2.GAM.backup", 8, 35003, 3, "another game");
+    const auto before = state_of_folder(g.root);
+    OpenPage open(g);
+    REQUIRE(open.page->page() == ui::LoadPage::saves);
+    open.button(ui::LoadButton::remove);
+    open.row(1);
+    const std::string asked = open.question();
+    CHECK(asked.find("forget me") != std::string::npos);
+    CHECK(asked.find("Slot 2") != std::string::npos);
+    CHECK(asked.find("3500.2") != std::string::npos);
+    CHECK(asked.find("keep me") == std::string::npos);
+    SECTION("NO") {
+        open.key('n');
+        CHECK(open.question().empty());
+        CHECK(state_of_folder(g.root) == before);
+        CHECK(open.page->saves().lines.size() == 2);
+    }
+    SECTION("Enter alone is no YES") {
+        ui::InputEvent e;
+        e.key = ui::Key::enter;
+        open.stack.next_key_counts();
+        open.stack.handle(e);
+        CHECK(state_of_folder(g.root) == before);
+    }
+    SECTION("YES") {
+        open.key('y');
+        CHECK(names_in(g.root) == std::vector<std::string>{"SAVE1.GAM", "SAVE2.GAM.backup"});
+        REQUIRE(open.page->saves().lines.size() == 1);
+        CHECK(open.page->saves().lines[0].row.name == "keep me");
+        // It is whole where it is now, and loads from there.
+        const fs::path there = fs::directory_iterator(g.root / app::kDeletedFolder)->path();
+        g.session.options.load_folder = content::to_utf8(there);
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        (void)host->take_place(place_named(*host, "Last Folder"));
+        REQUIRE(host->saves().lines.size() == 1);
+        CHECK(host->saves().lines[0].row.name == "forget me");
+        CHECK_FALSE(host->saves().lines[0].can_go);  // only the own folder changes
+    }
+    SECTION("another program has written there meanwhile") {
+        put(g.root / "SAVE2.GAM", 7, 35009, 0, "a later one");
+        open.key('y');
+        CHECK(names_in(g.root) == std::vector<std::string>{"SAVE1.GAM", "SAVE2.GAM", "SAVE2.GAM.backup"});
+        CHECK(open.stack.top() != open.page);  // a box says so
+    }
+}
+
+TEST_CASE("load page: a slot with both formats loses the file of its line alone, and the question says so (#2976)",
+          "[app][load-page][delete-saves]") {
+    Game g = asking_game("openmoo2-delete-both");
+    put(g.root / "SAVE3.GAM", 7, 35001, 5, "older");
+    REQUIRE(app::save_to_slot(g.session, 3, "newer").empty());
+    OpenPage open(g);
+    open.button(ui::LoadButton::remove);
+    open.row(0);
+    CHECK(open.question().find("older file of this slot stays") != std::string::npos);
+    open.key('y');
+    REQUIRE(open.page->saves().lines.size() == 1);
+    CHECK(open.page->saves().lines[0].row.name == "older");
+    CHECK(open.page->saves().lines[0].tag == "Slot 3");
+}
+
+TEST_CASE("load page: nothing can be deleted in the other places (#2976)", "[app][load-page][delete-saves]") {
+    Game g = asking_game("openmoo2-delete-places");
+    const fs::path original = g.root.parent_path() / "original";
+    put(original / "SAVE2.GAM", 7, 35002, 9);
+    put(g.root / "SAVE1.GAM", 7, 35001, 1);
+    put(g.root / "KEPT1.GAM", 7, 35002, 2);
+    g.session.original_save_dirs = {original};
+    g.session.options.load_folder = content::to_utf8(original);
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    CHECK(host->saves().lines.at(0).can_go);
+    for (const char* place : {"Backups", "Original Game", "Last Folder"}) {
+        INFO(place);
+        (void)host->take_place(place_named(*host, place));
+        REQUIRE(host->saves().lines.size() == 1);
+        CHECK_FALSE(host->saves().lines[0].can_go);
+        CHECK(host->delete_save(0).kind == ui::Transition::Kind::stay);
+    }
+}
+
+TEST_CASE("load page: a deletion the program did not end is put back before the list is read (#2973)",
+          "[app][load-page][delete-saves]") {
+    Game g = quiet_game("openmoo2-delete-stopped");
+    put(g.root / "SAVE1.GAM", 7, 35001, 1);
+    put(g.root / "SAVE2.GAM", 7, 35002, 2);
+    {
+        const app::AfterEachMove ends([](const fs::path& /*from*/) { return false; });
+        (void)app::delete_saves(
+            std::vector<app::SaveToDelete>{{g.root / "SAVE1.GAM", app::stamp_of_save(g.root / "SAVE1.GAM")},
+                                           {g.root / "SAVE2.GAM", app::stamp_of_save(g.root / "SAVE2.GAM")}});
+    }
+    REQUIRE(names_in(g.root).size() == 1);
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    CHECK(host->saves().lines.size() == 2);
 }

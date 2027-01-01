@@ -260,6 +260,15 @@ SettledSidecar settle_sidecar(const std::filesystem::path& path) {
     return {.file = as_it_is()};
 }
 
+std::vector<std::filesystem::path> files_beside(const std::filesystem::path& save) {
+    std::vector<std::filesystem::path> out{sidecar_path(save), sidecar_of_before(save)};
+    std::erase_if(out, [](const std::filesystem::path& file) {
+        std::error_code ec;
+        return !std::filesystem::is_regular_file(file, ec);
+    });
+    return out;
+}
+
 std::string move_save_with_sidecar(const std::filesystem::path& from, const std::filesystem::path& to) {
     std::error_code ec;
     if (!leave_to_twin(to)) {

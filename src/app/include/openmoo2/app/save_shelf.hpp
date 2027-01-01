@@ -3,7 +3,8 @@
 #pragma once
 // The saves of one place for the Remake's page LOAD (#1800, docs/design/load-page.md): which files belong to it, in
 // what order, and what is in them; and what a folder of the computer holds. All of it runs beside the picture (Errand),
-// reads only and remembers what was read, so the page opens at once with hundreds of saves, too.
+// reads only and remembers what was read, so the page opens at once with hundreds of saves, too. One exception: a
+// deletion that the end of the program broke off is put back first (deleted_saves.hpp).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -15,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/app/deleted_saves.hpp"
 #include "openmoo2/app/errand.hpp"
 #include "openmoo2/app/save_slots.hpp"
 
@@ -61,6 +63,7 @@ struct ReadSave {
     std::array<std::string, 2> map_words{};  // of a campaign, by Language: "map 2, <title>", UTF-8
     GameHead head{};
     std::filesystem::file_time_type written{};
+    SaveStamp stamp{};  // of the files as they were read
 };
 
 // What was read since the program started. A file is read again when its size or its time is another one, or those of
@@ -75,15 +78,9 @@ public:
     [[nodiscard]] std::size_t files_read() const;  // for tests: how many were really opened
 
 private:
-    struct Stamp {
-        std::uintmax_t size = 0, companion_size = 0;
-        std::filesystem::file_time_type time{}, companion_time{};
-        friend bool operator==(const Stamp&, const Stamp&) = default;
-    };
-    [[nodiscard]] static Stamp stamp_of(const std::filesystem::path& file);
     std::optional<DataLanguage> names_{};
     mutable std::mutex mutex_{};
-    std::map<std::filesystem::path, std::pair<Stamp, ReadSave>> known_{};
+    std::map<std::filesystem::path, std::pair<SaveStamp, ReadSave>> known_{};
     std::size_t read_ = 0;
     std::function<void()> delay_{};
 };

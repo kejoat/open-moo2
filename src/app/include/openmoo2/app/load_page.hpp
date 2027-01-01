@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The Remake's page LOAD (#1800, docs/design/load-page.md): the saves of the player's own folder, his backups, those of
-// the original game or of any folder of the computer. It only reads: no file is written, moved or deleted there.
+// the original game or of any folder of the computer. It only reads, but for what the player deletes in his own folder.
 #include <memory>
 #include <string>
 

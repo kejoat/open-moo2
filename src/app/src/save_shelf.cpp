@@ -71,26 +71,6 @@ bool wait_for_errands(std::chrono::milliseconds most) noexcept {
 
 // ---- what was read ------------------------------------------------------------------------------------------------
 
-SaveHeads::Stamp SaveHeads::stamp_of(const fs::path& file) {
-    Stamp out;
-    std::error_code ec;
-    const auto size = [&ec](const fs::path& of) {
-        const std::uintmax_t n = fs::file_size(of, ec);
-        return ec ? 0 : n;
-    };
-    // Not the zero of the clock for a file that is not there: on Linux that lies in the future.
-    const auto time = [&ec](const fs::path& of) {
-        const auto t = fs::last_write_time(of, ec);
-        return ec ? fs::file_time_type::min() : t;
-    };
-    const fs::path companion = save::sidecar_path(file);
-    out.size = size(file);
-    out.time = time(file);
-    out.companion_size = size(companion);
-    out.companion_time = time(companion);
-    return out;
-}
-
 // What the page with the playthroughs shows of a game.
 static GameHead head_of(const save::LoadedSave& loaded) {
     const save::SaveFile& s = loaded.save;
@@ -145,7 +125,7 @@ ReadSave SaveHeads::read(const fs::path& file) {
     if (delay_) {
         delay_();
     }
-    const Stamp stamp = stamp_of(file);
+    const SaveStamp stamp = stamp_of_save(file);
     {
         const std::scoped_lock lock(mutex_);
         if (const auto known = known_.find(file); known != known_.end() && known->second.first == stamp) {
@@ -157,6 +137,7 @@ ReadSave SaveHeads::read(const fs::path& file) {
     std::optional<save::LoadedSave> loaded;
     out.slot = read_save_slot(file, 0, names_, &loaded);
     out.written = stamp.time;
+    out.stamp = stamp;
     if (loaded) {
         out.head = head_of(*loaded);
     }
@@ -171,7 +152,7 @@ ReadSave SaveHeads::read(const fs::path& file) {
     const auto now = fs::file_time_type::clock::now();
     const bool held = out.slot.state == SlotState::damaged && out.slot.trouble == SaveTrouble::held;
     if (!held && out.slot.state != SlotState::empty && stamp.time < now - kYoung &&
-        stamp.companion_time < now - kYoung && stamp == stamp_of(file)) {
+        stamp.companion_time < now - kYoung && stamp == stamp_of_save(file)) {
         const std::scoped_lock lock(mutex_);
         if (known_.size() >= kMostKnown) {
             known_.clear();
@@ -395,6 +376,10 @@ Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<S
     OPENMOO2_LOG_DEBUG("app", "saves of place {} are read", static_cast<int>(place));
     return Errand<Shelf>([place, folders = std::move(folders), heads = std::move(heads)](Errand<Shelf>::Room& room) {
         const content::NoDriveBoxes quiet;
+        if (place == SavePlace::current || place == SavePlace::backups) {
+            undo_half_deletions(folders.own);
+            undo_half_deletions(folders.automatic);
+        }
         std::vector<Wanted> files = files_of_place(place, folders, room);
         // The newest first, so that the playthroughs come in the order they were played.
         for (Wanted& w : files) {

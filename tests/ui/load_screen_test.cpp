@@ -4,6 +4,7 @@
 #include "openmoo2/ui/load_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 #include <optional>
 #include <string>
@@ -30,6 +31,7 @@ struct Told {
     bool can_take = true;
     bool more = false;
     std::optional<std::size_t> taken{};  // where the taken playthrough stands now
+    bool can_go = true;                  // saves and playthroughs may be changed
     [[nodiscard]] std::string last() const { return calls.empty() ? std::string{} : calls.back(); }
 };
 
@@ -44,13 +46,19 @@ public:
     LoadLines saves() override {
         LoadLines out;
         for (std::size_t i = 0; i < told_.count; ++i) {
-            out.lines.push_back({.row = {SaveRow::State::ready, "save", "", "", 0}, .bright = told_.bright == i});
+            out.lines.push_back({.row = {SaveRow::State::ready, "save", "", "", 0},
+                                 .bright = told_.bright == i,
+                                 .can_go = told_.can_go});
         }
         return out;
     }
     Transition load(std::size_t line) override {
         told_.calls.push_back("load " + std::to_string(line));
         return Transition::quit();
+    }
+    Transition delete_save(std::size_t line) override {
+        told_.calls.push_back("delete " + std::to_string(line));
+        return Transition::stay();
     }
     std::vector<LoadPlace> places() override { return {{"own", ""}, {"backups", ""}, {"choose", ""}}; }
     LoadPage take_place(std::size_t place) override {
@@ -99,6 +107,15 @@ Transition click(LoadScreen& screen, render::Rect at, int clicks = 1, MouseButto
     return down.kind != Transition::Kind::stay ? std::move(down) : std::move(up);
 }
 
+// The left button, the middle one and CANCEL of the page that is open.
+render::Rect button(const LoadScreen& page, int which) {
+    const bool folders = page.page() == LoadPage::folders;
+    return load_button_rect(page.page(), which == 2   ? LoadButton::cancel
+                                         : which == 1 ? (folders ? LoadButton::up : LoadButton::folder)
+                                         : folders    ? LoadButton::open
+                                                      : LoadButton::load);
+}
+
 }  // namespace
 
 TEST_CASE("load page: a click on a save loads it, LOAD the bright one, CANCEL closes", "[ui][load-page]") {
@@ -107,10 +124,10 @@ TEST_CASE("load page: a click on a save loads it, LOAD the bright one, CANCEL cl
     CHECK(click(*page, load_row_rect(LoadPage::saves, 2)).kind == Transition::Kind::quit);
     CHECK(told.last() == "load 2");
     CHECK(click(*page, load_row_rect(LoadPage::saves, 3)).kind == Transition::Kind::stay);  // nothing is there
-    CHECK(click(*page, load_button_rect(0)).kind == Transition::Kind::quit);
+    CHECK(click(*page, button(*page, 0)).kind == Transition::Kind::quit);
     CHECK(told.last() == "load 1");
     CHECK(page->handle(key(Key::character, 'l')).kind == Transition::Kind::quit);
-    CHECK(click(*page, load_button_rect(2)).kind == Transition::Kind::pop);
+    CHECK(click(*page, button(*page, 2)).kind == Transition::Kind::pop);
     CHECK(page->handle(key(Key::escape)).kind == Transition::Kind::pop);
     CHECK(click(*page, load_row_rect(LoadPage::saves, 0), 1, MouseButton::right).kind == Transition::Kind::pop);
     CHECK(told.calls.size() == 3);
@@ -119,19 +136,19 @@ TEST_CASE("load page: a click on a save loads it, LOAD the bright one, CANCEL cl
 TEST_CASE("load page: without a save that opens LOAD does nothing", "[ui][load-page]") {
     Told told{.count = 2, .bright = std::nullopt};
     const auto page = make(told);
-    CHECK(click(*page, load_button_rect(0)).kind == Transition::Kind::stay);
+    CHECK(click(*page, button(*page, 0)).kind == Transition::Kind::stay);
     CHECK(page->handle(key(Key::character, 'l')).kind == Transition::Kind::stay);
     CHECK(told.calls.empty());
-    CHECK(page->click_sound({load_button_rect(0).x + 5, load_button_rect(0).y + 5}) == ClickSound::none);
+    CHECK(page->click_sound({button(*page, 0).x + 5, button(*page, 0).y + 5}) == ClickSound::none);
 }
 
 TEST_CASE("load page: FOLDER leads to the places, and one of them to the folders", "[ui][load-page]") {
     Told told;
     const auto page = make(told);
-    click(*page, load_button_rect(1));
+    click(*page, button(*page, 1));
     REQUIRE(page->page() == LoadPage::places);
-    click(*page, load_button_rect(0));  // this page has CANCEL alone
-    click(*page, load_button_rect(1));
+    click(*page, button(*page, 0));  // this page has CANCEL alone
+    click(*page, button(*page, 1));
     CHECK(page->page() == LoadPage::places);
     CHECK(told.calls.empty());
     click(*page, load_row_rect(LoadPage::places, 1));
@@ -143,12 +160,12 @@ TEST_CASE("load page: FOLDER leads to the places, and one of them to the folders
     click(*page, load_row_rect(LoadPage::folders, 1));
     CHECK(told.last() == "enter 1");
     CHECK(page->page() == LoadPage::folders);
-    click(*page, load_button_rect(1));
+    click(*page, button(*page, 1));
     CHECK(told.last() == "up");
     page->handle(key(Key::backspace));
     CHECK(told.calls.size() == 5);
     SECTION("OPEN takes the folder") {
-        click(*page, load_button_rect(0));
+        click(*page, button(*page, 0));
         CHECK(told.last() == "take");
         CHECK(page->page() == LoadPage::saves);
     }
@@ -161,7 +178,7 @@ TEST_CASE("load page: FOLDER leads to the places, and one of them to the folders
         told.can_take = false;
         told.more = true;
         page->tick();
-        click(*page, load_button_rect(0));
+        click(*page, button(*page, 0));
         click(*page, load_row_rect(LoadPage::folders, 2));
         CHECK(told.last() == "up");
         CHECK(page->page() == LoadPage::folders);
@@ -205,7 +222,7 @@ TEST_CASE("load page: the second half of a double click that opened a page does 
     CHECK(click(*page, load_row_rect(LoadPage::saves, 0), 2).kind == Transition::Kind::stay);
     CHECK(told.calls.empty());
     CHECK(click(*page, load_row_rect(LoadPage::saves, 0)).kind == Transition::Kind::quit);
-    click(*page, load_button_rect(1));
+    click(*page, button(*page, 1));
     click(*page, load_row_rect(LoadPage::places, 2));
     REQUIRE(page->page() == LoadPage::folders);
     told.calls.clear();
@@ -284,10 +301,10 @@ TEST_CASE("playthroughs: a click chooses, LOAD or a double click opens, CANCEL c
     CHECK(page->chosen_game() == 1);
     CHECK(page->page() == LoadPage::games);
     CHECK(told.calls.empty());
-    click(*page, load_button_rect(0));
+    click(*page, button(*page, 0));
     CHECK(told.last() == "game 1");
     REQUIRE(page->page() == LoadPage::saves);
-    CHECK(click(*page, load_button_rect(2)).kind == Transition::Kind::stay);  // back to the playthroughs
+    CHECK(click(*page, button(*page, 2)).kind == Transition::Kind::stay);  // back to the playthroughs
     REQUIRE(page->page() == LoadPage::games);
     CHECK(page->chosen_game() == 1);
     // A double click on another one; the second click must be on the same.
@@ -306,13 +323,13 @@ TEST_CASE("playthroughs: coming back the one he was in is bright, also when anot
           "[ui][load-page]") {
     Told told{.games = 3};
     const auto page = make(told);
-    click(*page, load_button_rect(0));
+    click(*page, button(*page, 0));
     REQUIRE(page->page() == LoadPage::saves);
     CHECK(told.last() == "game 0");
     told.taken = 1;  // the running game was saved before a load that failed, and stands first now
-    click(*page, load_button_rect(2));
+    click(*page, button(*page, 2));
     REQUIRE(page->page() == LoadPage::games);
-    click(*page, load_button_rect(0));
+    click(*page, button(*page, 0));
     CHECK(told.last() == "game 1");
 }
 
@@ -320,19 +337,19 @@ TEST_CASE("playthroughs: the one he was in becomes bright when it is read again 
           "[ui][load-page]") {
     Told told{.games = 3};
     const auto page = make(told);
-    click(*page, load_button_rect(0));
+    click(*page, button(*page, 0));
     REQUIRE(page->page() == LoadPage::saves);
     told.taken.reset();  // the folder is still being read
-    click(*page, load_button_rect(2));
+    click(*page, button(*page, 2));
     REQUIRE(page->page() == LoadPage::games);
-    click(*page, load_button_rect(1));  // FOLDER, and CANCEL again: what is owed stays owed
+    click(*page, button(*page, 1));  // FOLDER, and CANCEL again: what is owed stays owed
     REQUIRE(page->page() == LoadPage::places);
-    click(*page, load_button_rect(2));
+    click(*page, button(*page, 2));
     REQUIRE(page->page() == LoadPage::games);
     told.taken = 2;
     told.more = true;
     page->tick();
-    click(*page, load_button_rect(0));
+    click(*page, button(*page, 0));
     CHECK(told.last() == "game 2");
 }
 
@@ -340,16 +357,16 @@ TEST_CASE("playthroughs: another place begins with its own ones (#1802)", "[ui][
     Told told{.games = 2};
     const auto page = make(told);
     click(*page, load_row_rect(LoadPage::games, 1));
-    click(*page, load_button_rect(1));
+    click(*page, button(*page, 1));
     REQUIRE(page->page() == LoadPage::places);
     page->handle(key(Key::escape));
     CHECK(page->page() == LoadPage::games);  // where FOLDER was pressed
-    click(*page, load_button_rect(1));
+    click(*page, button(*page, 1));
     click(*page, load_row_rect(LoadPage::places, 1));
     CHECK(page->page() == LoadPage::games);
     CHECK(page->chosen_game() == 0);
     told.games = 1;  // a place with one playthrough goes straight to its saves
-    click(*page, load_button_rect(1));
+    click(*page, button(*page, 1));
     click(*page, load_row_rect(LoadPage::places, 0));
     CHECK(page->page() == LoadPage::saves);
     CHECK(page->handle(key(Key::escape)).kind == Transition::Kind::pop);
@@ -368,7 +385,7 @@ TEST_CASE("playthroughs: once shown they stay, also when there is only one after
         CHECK(told.calls.empty());  // no save has slipped under the click
     }
     SECTION("CANCEL comes back to them, so other files stay in reach") {
-        click(*page, load_button_rect(0));
+        click(*page, button(*page, 0));
         REQUIRE(page->page() == LoadPage::saves);
         told.reading = false;
         told.more = true;
@@ -398,4 +415,88 @@ TEST_CASE("lost press: playthroughs (#1507, #1802)", "[ui][lost-press]") {
     Told told{.games = 9};
     lost_press::check<LoadScreen>([&told] { return make(told); },
                                   {.acts = [&told] { return static_cast<int>(told.calls.size()); }});
+}
+
+TEST_CASE("load page: DELETE asks for the save that is clicked next, and loads none (#2976)", "[ui][load-page]") {
+    Told told;
+    const auto page = make(told);
+    const render::Rect remove = load_button_rect(LoadPage::saves, LoadButton::remove);
+    click(*page, remove);
+    REQUIRE(page->deleting());
+    CHECK(told.calls.empty());
+    SECTION("a click on a save") {
+        CHECK(click(*page, load_row_rect(LoadPage::saves, 2)).kind == Transition::Kind::stay);
+        CHECK(told.calls == std::vector<std::string>{"delete 2"});
+        CHECK_FALSE(page->deleting());
+        click(*page, load_row_rect(LoadPage::saves, 2));  // and the next click loads again
+        CHECK(told.last() == "load 2");
+    }
+    SECTION("LOAD and FOLDER wait meanwhile") {
+        click(*page, button(*page, 0));
+        click(*page, button(*page, 1));
+        CHECK(page->page() == LoadPage::saves);
+        CHECK(told.calls.empty());
+    }
+    SECTION("CANCEL, Escape, the right button and DELETE itself give it up, and the page stays") {
+        const int way = GENERATE(0, 1, 2, 3);
+        CAPTURE(way);
+        Transition out = Transition::stay();
+        if (way == 0) {
+            out = click(*page, button(*page, 2));
+        } else if (way == 1) {
+            out = page->handle(key(Key::escape));
+        } else if (way == 2) {
+            out = click(*page, load_row_rect(LoadPage::saves, 1), 1, MouseButton::right);
+        } else {
+            out = click(*page, remove);
+        }
+        CHECK(out.kind == Transition::Kind::stay);
+        CHECK_FALSE(page->deleting());
+        CHECK(told.calls.empty());
+    }
+}
+
+TEST_CASE("load page: where nothing may be changed DELETE does nothing (#2976)", "[ui][load-page]") {
+    Told told{.can_go = false};
+    const auto page = make(told);
+    click(*page, load_button_rect(LoadPage::saves, LoadButton::remove));
+    page->handle(key(Key::del));
+    page->handle(key(Key::character, 'd'));
+    CHECK_FALSE(page->deleting());
+    CHECK(told.calls.empty());
+}
+
+TEST_CASE("load page: a save is deleted with keys alone (#2976)", "[ui][load-page][marks]") {
+    Told told{.count = 25, .bright = 0};
+    auto made = make(told);
+    LoadScreen& page = *made;
+    test::KeyWalk walk(std::move(made));
+    walk.press({Key::del});
+    REQUIRE(page.deleting());
+    CHECK(test::arrows_reach_all(page.mark_fields()));
+    walk.press({Key::down, Key::down, Key::enter});  // the first one shows the mark
+    CHECK(told.calls == std::vector<std::string>{"delete 1"});
+}
+
+TEST_CASE("load page: every button of a page has a key of its own in both languages", "[ui][load-page]") {
+    // LADEN and LÖSCHEN begin with the same letter.
+    Told told;
+    const auto page = make(told, Language::german);
+    page->handle(key(Key::character, 's'));
+    CHECK(page->deleting());
+    page->handle(key(Key::character, 's'));
+    page->handle(key(Key::character, 'l'));
+    CHECK(told.last() == "load 1");
+}
+
+TEST_CASE("load page: the buttons of every page stand apart and inside the window", "[ui][load-page]") {
+    for (const LoadPage page : {LoadPage::games, LoadPage::saves, LoadPage::places, LoadPage::folders}) {
+        std::int32_t last = kLoadPanel.rect().x;
+        for (const LoadButton b : load_buttons(page)) {
+            const render::Rect r = load_button_rect(page, b);
+            CHECK(r.x >= last + 10);
+            last = r.x + r.w;
+        }
+        CHECK(last + 10 <= kLoadPanel.rect().x + kLoadPanel.rect().w);
+    }
 }

@@ -32,8 +32,12 @@ constexpr std::int32_t kScrollRight = 17;
 constexpr std::int32_t kNameDown = 3, kLineDown = 17;  // the two lines of a save
 constexpr std::int32_t kDateRight = 104;
 constexpr std::int32_t kFolderTextLeft = 26;
-constexpr std::int32_t kButtonWidth = 96;
-constexpr std::array<std::int32_t, 3> kButtonCentre{69, 179, 289};
+// The row of buttons: the widest a button gets, the gap between two, and the room at both ends, from the panel's edge.
+constexpr std::int32_t kButtonWidth = 96, kButtonGap = 14, kButtonEdge = 21;
+constexpr std::array kGamesButtons{LoadButton::load, LoadButton::folder, LoadButton::cancel};
+constexpr std::array kSavesButtons{LoadButton::load, LoadButton::remove, LoadButton::folder, LoadButton::cancel};
+constexpr std::array kPlacesButtons{LoadButton::cancel};
+constexpr std::array kFoldersButtons{LoadButton::open, LoadButton::up, LoadButton::cancel};
 
 // The second line of a save and the tags: the small letters of the original's list.
 constexpr TextLook kSmall{.font = 1, .shade = {15, 5, 0}, .body = {52, 28, 0}, .hspace = 1};
@@ -138,8 +142,32 @@ render::Rect load_row_rect(LoadPage page, std::size_t visible_row) noexcept {
             pitch - rule};
 }
 
-render::Rect load_button_rect(std::size_t index) noexcept {
-    return kLoadPanel.button(kButtonCentre.at(std::min(index, kButtonCentre.size() - 1)), kButtonWidth);
+std::span<const LoadButton> load_buttons(LoadPage page) noexcept {
+    switch (page) {
+        case LoadPage::games:
+            return kGamesButtons;
+        case LoadPage::saves:
+            return kSavesButtons;
+        case LoadPage::places:
+            return kPlacesButtons;
+        case LoadPage::folders:
+            return kFoldersButtons;
+    }
+    return {};
+}
+
+// All of one width, over the whole row; a button alone stands at the right like the last one of several.
+render::Rect load_button_rect(LoadPage page, LoadButton button) noexcept {
+    const auto row = load_buttons(page);
+    const auto found = std::ranges::find(row, button);
+    if (found == row.end()) {
+        return {};
+    }
+    const auto count = static_cast<std::int32_t>(row.size()), at = static_cast<std::int32_t>(found - row.begin());
+    const std::int32_t room = kLoadPanel.rect().w - 2 * kButtonEdge;
+    const std::int32_t width = std::min((room - (count - 1) * kButtonGap) / count, kButtonWidth);
+    const std::int32_t first = kButtonEdge + width / 2, last = kLoadPanel.rect().w - kButtonEdge - width / 2;
+    return kLoadPanel.button(count == 1 ? last : first + (last - first) * at / (count - 1), width);
 }
 
 LoadScreen::LoadScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<LoadHost> host, Language language)
@@ -147,7 +175,7 @@ LoadScreen::LoadScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<LoadH
       host_(std::move(host)),
       language_(language),
       scroller_(scroll_rect(), load_rows(LoadPage::saves).visible),
-      buttons_({load_button_rect(0), load_button_rect(1), load_button_rect(2)}) {
+      buttons_({}) {
     open(host_->first_page());
 }
 
@@ -156,10 +184,11 @@ LoadScreen::LoadScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<LoadH
 void LoadScreen::open(LoadPage page) {
     OPENMOO2_LOG_DEBUG("ui", "load page: page {}", static_cast<int>(page));
     page_ = page;
+    deleting_ = false;
+    set_buttons();
     through_games_ = through_games_ || page == LoadPage::games;
     forget_mark();
     scroller_.let_go();
-    buttons_.let_go();
     clicked_here_ = false;
     clicked_.reset();
     scroller_.set_place(scroll_rect(), load_rows(page).visible);
@@ -198,11 +227,46 @@ void LoadScreen::refresh() {
         return;
     }
     scroller_.set_total(line_count());
-    const bool folders = page_ == LoadPage::folders;
-    buttons_.enable(0, folders                    ? folder_.can_take
-                       : page_ == LoadPage::games ? !games_.games.empty()
-                                                  : page_ == LoadPage::saves && bright_line().has_value());
-    buttons_.enable(1, folders ? folder_.has_parent : page_ != LoadPage::places);
+    enable(LoadButton::load,
+           !deleting_ && (page_ == LoadPage::games ? !games_.games.empty() : bright_line().has_value()));
+    enable(LoadButton::folder, !deleting_);
+    enable(LoadButton::open, folder_.can_take);
+    enable(LoadButton::up, folder_.has_parent);
+    const bool any = std::ranges::any_of(saves_.lines, &LoadLine::can_go);
+    enable(LoadButton::remove, any);
+    if (deleting_ && !any) {
+        choose_to_delete(false);
+    }
+}
+
+// The buttons of the page that opens; none is held.
+void LoadScreen::set_buttons() {
+    std::vector<render::Rect> places;
+    for (const LoadButton button : load_buttons(page_)) {
+        places.push_back(load_button_rect(page_, button));
+    }
+    buttons_ = ButtonRow{std::move(places)};
+}
+
+void LoadScreen::enable(LoadButton button, bool on) {
+    const auto row = load_buttons(page_);
+    if (const auto at = std::ranges::find(row, button); at != row.end()) {
+        buttons_.enable(static_cast<std::size_t>(at - row.begin()), on);
+    }
+}
+
+// DELETE on the page of the saves: a click there loads, so what shall go is clicked after it.
+void LoadScreen::choose_to_delete(bool on) {
+    OPENMOO2_LOG_DEBUG("ui", "load page: a save to delete is chosen: {}", on);
+    deleting_ = on;
+    forget_mark();
+    refresh();
+}
+
+// After the host was asked to delete: with or without a box, what it shows may be another thing now.
+Transition LoadScreen::asked(Transition box) {
+    choose_to_delete(false);
+    return box;
 }
 
 // The playthrough he was in is bright again, as soon as the host knows where it stands now.
@@ -249,6 +313,10 @@ Transition LoadScreen::tick() {
 
 // CANCEL, Escape and the right button: one page back.
 Transition LoadScreen::back() {
+    if (deleting_) {
+        choose_to_delete(false);
+        return Transition::stay();
+    }
     if (page_ == LoadPage::games || (page_ == LoadPage::saves && !through_games_)) {
         return Transition::pop();
     }
@@ -268,37 +336,42 @@ Transition LoadScreen::load(std::size_t line) {
     return next;
 }
 
-Transition LoadScreen::press(std::size_t button) {
-    if (button >= buttons_.count() || !buttons_.enabled(button)) {
+Transition LoadScreen::press(LoadButton button) {
+    const auto row = load_buttons(page_);
+    const auto at = std::ranges::find(row, button);
+    if (at == row.end() || !buttons_.enabled(static_cast<std::size_t>(at - row.begin()))) {
         return Transition::stay();
     }
-    if (button == 2) {
-        return back();
-    }
-    if (page_ == LoadPage::folders) {
-        if (button == 0) {
+    switch (button) {
+        case LoadButton::load:
+            if (page_ == LoadPage::games) {
+                open_game();
+            } else if (const auto bright = bright_line()) {
+                return load(*bright);
+            }
+            break;
+        case LoadButton::remove:
+            choose_to_delete(!deleting_);
+            break;
+        case LoadButton::folder:
+            before_places_ = page_;
+            open(LoadPage::places);
+            break;
+        case LoadButton::cancel:
+            return back();
+        case LoadButton::open:
             host_->take_folder();
             chosen_ = 0;
             owes_taken_ = false;  // another place
             through_games_ = false;
             open(host_->first_page());
-        } else {
+            break;
+        case LoadButton::up:
             host_->leave_folder();
             open(LoadPage::folders);
-        }
-        return Transition::stay();
+            break;
     }
-    if (button == 1) {
-        before_places_ = page_;
-        open(LoadPage::places);
-        return Transition::stay();
-    }
-    if (page_ == LoadPage::games) {
-        open_game();
-        return Transition::stay();
-    }
-    const auto bright = bright_line();
-    return bright ? load(*bright) : Transition::stay();
+    return Transition::stay();
 }
 
 Transition LoadScreen::click_row(std::size_t line) {
@@ -306,6 +379,9 @@ Transition LoadScreen::click_row(std::size_t line) {
         case LoadPage::games:
             break;  // click_game
         case LoadPage::saves:
+            if (deleting_) {
+                return saves_.lines[line].can_go ? asked(host_->delete_save(line)) : Transition::stay();
+            }
             return load(line);
         case LoadPage::places:
             if (const LoadPage next = host_->take_place(line); next == LoadPage::folders) {
@@ -319,7 +395,7 @@ Transition LoadScreen::click_row(std::size_t line) {
             break;
         case LoadPage::folders:
             if (folder_.lines[line].kind == FolderLine::Kind::save) {
-                return press(0);  // the player has found what he was looking for
+                return press(LoadButton::open);  // the player has found what he was looking for
             }
             host_->enter_folder(line);
             open(LoadPage::folders);
@@ -357,12 +433,42 @@ std::optional<std::size_t> LoadScreen::row_at(render::Point at) const noexcept {
     return std::nullopt;
 }
 
-std::array<Bilingual, 3> LoadScreen::button_words() const noexcept {
-    constexpr Bilingual kCancel{"Cancel", "Abbrechen"};
-    if (page_ == LoadPage::folders) {
-        return {{{"Open", "Wählen"}, {"Up", "Höher"}, kCancel}};
+Bilingual LoadScreen::word_of(LoadButton button) const noexcept {
+    switch (button) {
+        case LoadButton::load:
+            return {"Load", "Laden"};
+        case LoadButton::remove:
+            return {"Delete", "Löschen"};
+        case LoadButton::folder:
+            return {"Folder", "Ordner"};
+        case LoadButton::cancel:
+            return {"Cancel", "Abbrechen"};
+        case LoadButton::open:
+            return {"Open", "Wählen"};
+        case LoadButton::up:
+            return {"Up", "Höher"};
     }
-    return {{{"Load", "Laden"}, {"Folder", "Ordner"}, kCancel}};
+    return {};
+}
+
+// The key of a button: the first letter of its word that no button before it has. So LÖSCHEN is not L beside LADEN.
+char LoadScreen::key_of(LoadButton button) const noexcept {
+    std::string taken;
+    for (const LoadButton b : load_buttons(page_)) {
+        char key = 0;
+        for (const char c : word_of(b).in(language_)) {
+            const char small = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+            if (small >= 'a' && small <= 'z' && taken.find(small) == std::string::npos) {
+                key = small;
+                break;
+            }
+        }
+        if (b == button) {
+            return key;
+        }
+        taken += key;
+    }
+    return 0;
 }
 
 // The mark has the arrows, Enter and the page keys; here are the letters of the buttons, Escape and Backspace.
@@ -371,12 +477,14 @@ Transition LoadScreen::key(const InputEvent& e) {
         return back();
     }
     if (e.key == Key::backspace && page_ == LoadPage::folders) {
-        return press(1);
+        return press(LoadButton::up);
     }
-    if (e.key == Key::character && !e.ctrl && !e.alt) {
-        const auto words = button_words();
-        for (std::size_t b = 0; b < words.size(); ++b) {
-            if (e.character == static_cast<char>(words.at(b).in(language_).front() - 'A' + 'a')) {
+    if (e.key == Key::del) {
+        return press(LoadButton::remove);
+    }
+    if (e.key == Key::character && !e.ctrl && !e.alt && e.character != 0) {
+        for (const LoadButton b : load_buttons(page_)) {
+            if (e.character == key_of(b)) {
                 return press(b);
             }
         }
@@ -397,7 +505,7 @@ Transition LoadScreen::handle(const InputEvent& e) {
     }
     const bool button_held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
-        return press(*clicked);
+        return press(load_buttons(page_)[*clicked]);
     }
     if (button_held || buttons_.active() || scroller_.handle(e) || !down) {
         return Transition::stay();
@@ -554,8 +662,9 @@ void LoadScreen::draw_saves(NativePainter& painter) const {
             continue;
         }
         const LoadLine& line = saves_.lines[i];
-        const TextLook& name = line.bright ? kLit : kLabel;
-        const TextLook& small = line.bright ? kSmallLit : kSmall;
+        const bool bright = line.bright && !deleting_;
+        const TextLook& name = deleting_ && !line.can_go ? kDim : bright ? kLit : kLabel;
+        const TextLook& small = bright ? kSmallLit : kSmall;
         constexpr std::int32_t kGap = 8;
         const std::int32_t room = right - left - painter.line_width(name, line.row.name) - kGap;
         painter.line(name, {left, y + kNameDown}, line.row.name);
@@ -568,7 +677,10 @@ void LoadScreen::draw_saves(NativePainter& painter) const {
         const PixelImage& icon = art_->icons.at(std::min<std::size_t>(line.row.icon, art_->icons.size() - 1));
         painter.image(icon, {right - icon.size.w, y + kLineDown - 2});
     }
-    draw_note(painter, saves_.path, saves_.note, empty);
+    constexpr Bilingual kWhich{"Which saved game shall be deleted? Click it.",
+                               "Welcher Spielstand soll gelöscht werden? Klick ihn an."};
+    draw_note(painter, deleting_ ? std::string_view{} : saves_.path, deleting_ ? kWhich.in(language_) : saves_.note,
+              empty);
 }
 
 void LoadScreen::draw_places(NativePainter& painter) const {
@@ -650,11 +762,12 @@ void LoadScreen::draw(Surface& surface) {
             break;
     }
     draw_scroll_bar(surface, art.scroll, scroller_);
-    const auto words = button_words();
-    for (std::size_t b = page_ == LoadPage::places ? 2 : 0; b < words.size(); ++b) {
+    const auto row = load_buttons(page_);
+    for (std::size_t b = 0; b < row.size(); ++b) {
         draw_socket(painter, art, buttons_.rect(b));
-        draw_button(painter, art.button, buttons_.rect(b), words.at(b).in(language_), buttons_.held() == b,
-                    buttons_.enabled(b));
+        // DELETE stays down while the save is chosen.
+        const bool down = buttons_.held() == b || (deleting_ && row[b] == LoadButton::remove);
+        draw_button(painter, art.button, buttons_.rect(b), word_of(row[b]).in(language_), down, buttons_.enabled(b));
     }
 }
 
