@@ -234,7 +234,8 @@ MapRulesScreen::Field MapRulesScreen::open_field() const {
                                                                 : nullptr;
         slot = form != nullptr ? form->slot(p.member) : nullptr;
     }
-    return slot == nullptr ? Field{} : Field{slot, part, part->find(editor::member_in(*part, *slot))};
+    part = slot != nullptr ? editor::part_of(work().document(), *part, *slot) : nullptr;
+    return part == nullptr ? Field{} : Field{slot, part, part->find(editor::member_in(*part, *slot))};
 }
 
 std::optional<IdKind> MapRulesScreen::id_kind(const Field& f) const {
@@ -393,11 +394,18 @@ void MapRulesScreen::store(const Typed& t) {
             }
             Path named{std::string{"campaign.json"}, std::string{"nodes"}, s->node};
             named.insert(named.end(), p.part.begin(), p.part.end());
+            const Field f = open_field();
+            const bool count = f.slot != nullptr && f.slot->of_count && in_map(p.part) != nullptr;
+            if (count) {  // the name of a count stands with it, for every map
+                named = editor::count_path(work().document(), *in_map(p.part));
+            }
             named.emplace_back(p.member);
             const bool message = in_map(p.part) != nullptr && in_map(p.part)->find("do") != nullptr;
-            fault = desk.type_text(say({"the words", "der Text"}), named, t.text,
-                                   message ? editor::Words{"A message has come in.", "Eine Nachricht ist eingetroffen."}
-                                           : editor::Words{"This is to be done.", "Das ist zu tun."});
+            fault =
+                desk.type_text(say({"the words", "der Text"}), named, t.text,
+                               count     ? editor::Words{"Count", "Zahl"}
+                               : message ? editor::Words{"A message has come in.", "Eine Nachricht ist eingetroffen."}
+                                         : editor::Words{"This is to be done.", "Das ist zu tun."});
             break;
         }
         case What::note: {

@@ -6,6 +6,8 @@
 // screen is laid out for the rest. Where the rest would be narrower than 4:3 there is only a tab on the screen's left
 // frame; the panel opens over the picture then, as a box does, and closes with the same key. It gets finished parts, as
 // the page of a mod does. Knows neither scripts nor the game.
+// In a campaign mods have no panels, and the same strip shows its open goals beside the map (#2927): all the height, a
+// button to the window of the goals, and its words stay while a box is open. It is there in a wide window only.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +15,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/render/geometry.hpp"
@@ -58,7 +61,8 @@ struct ModPanelBlock {
     std::vector<Line> lines{};
     std::int32_t height = 0;
 };
-[[nodiscard]] ModPanelBlock mod_panel_block(const ModPage& page, const LookWidth& measure);
+// `height`: so many pixels instead of so many lines; 0 = the lines.
+[[nodiscard]] ModPanelBlock mod_panel_block(const ModPage& page, const LookWidth& measure, std::int32_t height = 0);
 // Which blocks stand together in a height, one sheet after the other. A block never goes on to the next one.
 [[nodiscard]] std::vector<std::vector<std::size_t>> mod_panel_sheets(const std::vector<ModPanelBlock>& blocks,
                                                                      std::int32_t height);
@@ -74,10 +78,15 @@ public:
     // are. `on`: this screen has a panel that the player has switched on. `free`: nothing lies over the screen and no
     // turn runs; else no word of a mod is seen and no click is taken.
     void look(std::string_view screen, bool on, bool free, render::Size stage, std::int32_t factor);
+    // The strip is that of the goals, and this stands on its button (UTF-8); empty = it is that of the mods. Before
+    // look().
+    void set_goals(std::string button);
+    // Whether that button was clicked since the last question.
+    [[nodiscard]] bool take_goals_click() noexcept { return std::exchange(goals_click_, false); }
     // The columns of the stage that the panels have now; 0 = none.
     [[nodiscard]] std::int32_t strip() const noexcept { return strip_; }
     // Whether the words of a panel are to be seen, so that they have to be filled.
-    [[nodiscard]] bool wants_pages() const noexcept { return on_ && free_ && open(); }
+    [[nodiscard]] bool wants_pages() const noexcept { return on_ && (free_ || goals()) && open(); }
     // Another `number` for other pages.
     void set_pages(std::vector<ModPage> pages, std::uint64_t number);
 
@@ -115,12 +124,14 @@ public:
     [[nodiscard]] std::optional<render::Rect> tab() const noexcept;
     [[nodiscard]] std::optional<render::Rect> body() const noexcept;
     [[nodiscard]] render::Rect fold_button() const noexcept;
-    [[nodiscard]] render::Rect more_button() const noexcept;  // empty with one sheet
+    [[nodiscard]] render::Rect more_button() const noexcept;   // empty with one sheet
+    [[nodiscard]] render::Rect goals_button() const noexcept;  // empty for the mods
     // How often the strip has been drawn anew, for the tests.
     [[nodiscard]] std::uint32_t drawings() const noexcept { return drawings_; }
 
 private:
-    enum class Part : std::uint8_t { body, fold, next, tab, beside };
+    enum class Part : std::uint8_t { body, fold, next, tab, beside, goals };
+    [[nodiscard]] bool goals() const noexcept { return !goals_button_.empty(); }
     [[nodiscard]] std::optional<Part> part_at(render::Point at) const noexcept;
     // A place as the panels count: in dots of the boxes, of the strip or of the picture.
     [[nodiscard]] render::Point in_dots(render::Point stage, render::Point picture) const noexcept;
@@ -150,6 +161,8 @@ private:
     Surface canvas_{};            // the strip in the colours of its own pictures
     bool dirty_ = true;           // and has to be drawn
     std::uint32_t drawings_ = 0;
+    std::string goals_button_{};
+    bool goals_click_ = false;
 };
 
 }  // namespace openmoo2::ui

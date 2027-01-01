@@ -100,6 +100,10 @@ struct RulePlace {
 // A place as the author calls it: its name, else that of its star.
 [[nodiscard]] std::string place_words(const Document& document, std::string_view station, std::string_view place,
                                       const RuleNames& names);
+// Where a field of this part stands: in the part itself, or in the count it names; null = there is none.
+[[nodiscard]] const JsonValue* part_of(const Document& document, const JsonValue& part, const Slot& slot);
+// The way to that count in the document; empty = there is none.
+[[nodiscard]] Path count_path(const Document& document, const JsonValue& part);
 // The number of a field: the same on all levels, or one for each.
 struct RuleNumber {
     std::array<std::int64_t, 3> values{};  // easy, normal, hard

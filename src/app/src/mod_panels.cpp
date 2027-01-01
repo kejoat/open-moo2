@@ -8,8 +8,10 @@
 #include <string_view>
 #include <utility>
 
+#include "campaign_boxes.hpp"
 #include "mod_scripts.hpp"
 #include "mod_windows.hpp"
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
@@ -86,7 +88,16 @@ bool game_has_panels(const Session& session) {
            });
 }
 
+bool goals_beside_map(const Session& session) {
+    return session.campaign && session.in_game && session.program_is_remake() && session.comforts.campaign_goals &&
+           !played_by_seats(session) && !guide_speaks(*session.campaign);
+}
+
 std::size_t PanelsBeside::beside() const {
+    if (session_.campaign) {
+        const ui::Screen* const map = goals_beside_map(session_) ? stack_.base() : nullptr;
+        return map != nullptr && map->name() == ui::kModPanelScreens.front().screen ? 1 : 0;
+    }
     // The two first questions are all that a game without mods or without a panel is asked.
     if (!session_.mod_scripts || session_.options.mod_panels.empty()) {
         return 0;
@@ -94,8 +105,7 @@ std::size_t PanelsBeside::beside() const {
     const ui::Screen* const base = stack_.base();
     const auto screen = base != nullptr ? ui::mod_panel_screen(base->name()) : std::nullopt;
     // While a turn runs the strip stays, and only its words go: the map beside it does not move.
-    const bool has = screen && session_.in_game && session_.program_is_remake() && !session_.campaign &&
-                     !played_by_seats(session_) &&
+    const bool has = screen && session_.in_game && session_.program_is_remake() && !played_by_seats(session_) &&
                      std::ranges::any_of(*session_.mod_scripts, [&](const mods::GameScript& s) {
                          return script_has_panel(s, *screen) && panel_switched_on(session_, *s.mod, *screen);
                      });
@@ -113,12 +123,16 @@ void PanelsBeside::look(render::Size stage, std::int32_t factor) {
         }
     }
     const ui::Screen* const base = stack_.base();
-    const bool free = screen != 0 && stack_.top() == base && !session_.run.active && mod_windows_open(session_);
+    const bool goals = screen != 0 && session_.campaign;
+    panels_.set_goals(goals ? campaign_words(session_, "Goals", "Ziele") : std::string{});
+    const bool free = screen != 0 && stack_.top() == base && !session_.run.active &&
+                      (goals ? !session_.turn : mod_windows_open(session_));
     panels_.look(base == nullptr ? std::string_view{} : base->name(), screen != 0, free, stage, factor);
     if (screen == 0) {
         filled_for_.reset();
         game_.reset();
         scripts_.reset();
+        campaign_.reset();
     }
 }
 
@@ -135,6 +149,7 @@ void PanelsBeside::fill() {
     const auto colony = colony_on_screen();
     For now{.game = session_.save.get(),
             .scripts = session_.mod_scripts.get(),
+            .campaign = session_.campaign.get(),
             .viewer = session_.viewer,
             .language = session_.language,
             .screen = screen,
@@ -146,6 +161,12 @@ void PanelsBeside::fill() {
     filled_for_ = std::move(now);
     game_ = session_.save;
     scripts_ = session_.mod_scripts;
+    campaign_ = session_.campaign;
+    if (campaign_) {
+        ++runs_;
+        panels_.set_pages({goals_beside(session_, *campaign_)}, ++number_);
+        return;
+    }
     panels_.set_pages(filled(screen, colony), ++number_);
 }
 
@@ -199,6 +220,20 @@ std::vector<ui::ModPage> PanelsBeside::filled(std::size_t screen, std::optional<
             "neu lädst.");
     }
     return out;
+}
+
+bool PanelsBeside::mouse(const ui::InputEvent& event, render::Point stage, render::Point picture) {
+    if (stack_.fading()) {  // nothing is clicked now, but a button that is let go is let go
+        if (event.type == ui::InputEvent::Type::mouse_up) {
+            panels_.press_lost();
+        }
+        return false;
+    }
+    const bool taken = panels_.mouse(event, stage, picture);
+    if (panels_.take_goals_click() && session_.campaign) {  // as the key O
+        stack_.request(open_campaign_goals(session_, stack_.top()));
+    }
+    return taken;
 }
 
 bool PanelsBeside::next() {

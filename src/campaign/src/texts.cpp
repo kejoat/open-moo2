@@ -483,6 +483,9 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
         }
     };
     short_text(campaign.title, {}, true);
+    for (const Variable& v : campaign.variables) {
+        short_text(v.show, {}, false);
+    }
     for (const Station& s : campaign.stations) {
         short_text(s.title, s.id, true);
         for (const auto& goal : s.map.goals) {

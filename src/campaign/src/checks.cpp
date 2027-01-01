@@ -1653,6 +1653,9 @@ std::vector<TextUse> used_texts(const Campaign& campaign) {
     for (const std::string* key : {&campaign.title, &campaign.summary, &campaign.ruler}) {
         uses.add(*key, 0, {});
     }
+    for (const Variable& v : campaign.variables) {  // the names of the counters the player sees
+        uses.add(v.show, v.line, {});
+    }
     // Each scene is read for the first station that shows it only: 200 maps may show the same 200 long ones.
     std::vector<bool> read(campaign.scenes.size(), false);
     for (const Station& s : campaign.stations) {

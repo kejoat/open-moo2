@@ -392,3 +392,75 @@ TEST_CASE("panels of a mod: the strip is kept between two changes", "[ui][mods][
     b.panels.draw_strip(stage, 10);
     CHECK(b.panels.drawings() == 2);
 }
+
+// ---- the goals of a campaign in the same strip (#2927) ----
+
+TEST_CASE("goals beside the map: only in a wide window, and never a tab where there is no room",
+          "[ui][campaign][goals][panel]") {
+    Beside b;
+    b.panels.set_goals("Goals");
+    for (const render::Size stage : {render::Size{640, 480}, {768, 480}, {960, 720}}) {
+        b.stage = stage;
+        b.look();
+        CHECK(b.panels.strip() == 0);
+        CHECK_FALSE(b.panels.tab().has_value());
+        CHECK_FALSE(b.panels.wants_pages());
+        CHECK_FALSE(b.panels.next());  // the key stays free
+        CHECK_FALSE(b.click({4, 220}));
+    }
+    b.stage = {1280, 540};
+    b.look();
+    CHECK(b.panels.strip() == kModPanelWidth);
+    CHECK(b.panels.next());
+    b.look();
+    CHECK(b.panels.strip() == 0);
+    CHECK(b.panels.tab().has_value());  // there the strip comes back
+    CHECK(b.panels.next());
+    b.look();
+    CHECK(b.panels.strip() == kModPanelWidth);
+}
+
+TEST_CASE("goals beside the map: all the height, and its end stays above the button", "[ui][campaign][goals][panel]") {
+    for (const std::size_t texts : {std::size_t{1}, std::size_t{20}, std::size_t{60}}) {
+        for (const std::int32_t height : {300, 406, 646}) {
+            const ModPanelBlock block = mod_panel_block(page_of(texts), six_wide, height);
+            CAPTURE(texts, height, block.lines.size());
+            CHECK(block.height <= height);
+            CHECK((block.lines.back().row.pieces.at(0).text == "...") ==
+                  (texts * 20 + 22 > static_cast<std::size_t>(height)));
+        }
+    }
+    CHECK(mod_panel_block(page_of(60), six_wide, 646).lines.size() > kModPanelLines);
+    CHECK(mod_panel_block(page_of(60), six_wide).lines.size() == kModPanelLines);  // a mod has its twelve as before
+}
+
+TEST_CASE("goals beside the map: the button tells once, and nothing under a box", "[ui][campaign][goals][panel]") {
+    Beside b;
+    b.look();
+    CHECK(b.panels.goals_button().empty());  // the panels of mods have none
+    b.panels.set_goals("Goals");
+    b.look();
+    b.panels.set_pages({page_of(3)}, 1);
+    const render::Rect button = b.panels.goals_button();
+    REQUIRE_FALSE(button.empty());
+    CHECK(render::intersect(button, *b.panels.body()) == button);
+    CHECK(b.click(middle(button)));
+    CHECK(b.panels.take_goals_click());
+    CHECK_FALSE(b.panels.take_goals_click());
+    // Let go beside it: no click.
+    CHECK(b.event(Type::mouse_down, middle(button)));
+    CHECK(b.event(Type::mouse_up, {100, 100}));
+    CHECK_FALSE(b.panels.take_goals_click());
+    CHECK(b.event(Type::mouse_down, middle(button), MouseButton::right));
+    CHECK(b.event(Type::mouse_up, middle(button), MouseButton::right));
+    CHECK_FALSE(b.panels.take_goals_click());
+    // A box lies over the map: the words stay, clicks go past it.
+    b.look(true, false);
+    CHECK(b.panels.strip() == kModPanelWidth);
+    CHECK(b.panels.wants_pages());
+    CHECK_FALSE(b.event(Type::mouse_down, middle(button)));
+    CHECK_FALSE(b.panels.covers(middle(button), {0, 0}));
+    b.panels.set_goals({});
+    b.look(true, false);
+    CHECK_FALSE(b.panels.wants_pages());  // a word of a mod is never below a box
+}

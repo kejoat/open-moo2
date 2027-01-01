@@ -140,6 +140,7 @@ Between two maps the story can go on without one. Two kinds of stations do that:
 | something to remember | `"variables"` at the top: `{ "id": "beaten", "type": "flag" }` is yes or no, `{ "id": "trust", "type": "counter", "min": 0, "max": 10, "start": 1 }` a number |
 | to change it on a map | `then` of a goal or an event: `{ "do": "set_flag", "variable": "beaten", "value": true }` or `{ "do": "add", "variable": "trust", "value": -2 }` |
 | to change it between two maps | the same in `then` of a sequence or an option. Nothing else is possible there; ships and money come with `at_start` of the next map |
+| that the player sees a number | `"show": "count.trust"` in the counter: the text with its name. It stands beside the map (wide window) and in the window of the goals. With `"bar": true` a bar stands beside the number, full at `max`, which must be above 0; below 0 it goes to the left |
 | a way that hangs on it | `when` of a link, with `flag`, `counter` or `difficulty`, also `chosen` and `race_pick`. **The first link that fits is taken, and the last one has no `when`** |
 | a page that hangs on it | `when` of a page of the briefing or the epilogue, or of a step |
 | an option that is not always open | `needs`, and `needs_text` says why it is closed. It stays in sight, dim. One option at least has no `needs` |

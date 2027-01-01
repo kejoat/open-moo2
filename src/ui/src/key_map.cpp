@@ -120,12 +120,13 @@ InputEvent with_key(InputEvent event, const KeyChord& chord) noexcept {
 bool letter_of_window(std::string_view screen, const KeyChord& key) noexcept {
     if (key.kind == KeyChord::Kind::space) {
         return !key.shift && (screen == "message-log" || screen == "build-lists" || screen == "replay" ||
-                              screen == "mod-page" || screen == "game-scripts");
+                              screen == "mod-page" || screen == "game-scripts" || screen == "campaign-goals");
     }
     const std::string_view letters = screen == "message-log"                        ? "a01234567"
                                      : screen == "notes" || screen == "build-lists" ? "en"
                                      : screen == "replay"                           ? "+-"
                                      : screen == "mod-page"                         ? "m"
+                                     : screen == "campaign-goals"                   ? "o"
                                      : screen == "game-scripts"                     ? "em1234"
                                                                                     : "";
     const bool sign = key.code == '+' || key.code == '-';

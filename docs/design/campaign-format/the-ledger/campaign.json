@@ -17,8 +17,8 @@
   "difficulty": { "game_levels": { "easy": 0, "normal": 1, "hard": 3 } },
   "rules": { "preset": "recommended" },
   "variables": [
-    { "id": "debt", "type": "counter", "min": 0, "max": 1000, "start": 200 },
-    { "id": "missed", "type": "counter", "min": 0, "max": 10 },
+    { "id": "debt", "type": "counter", "min": 0, "max": 200, "start": 200, "show": "count.debt", "bar": true },
+    { "id": "missed", "type": "counter", "min": 0, "max": 10, "show": "count.missed" },
     { "id": "battles", "type": "counter", "min": 0, "max": 1000 }
   ],
   "script": "script/main.lua",

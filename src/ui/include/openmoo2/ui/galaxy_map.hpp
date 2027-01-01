@@ -364,6 +364,7 @@ public:
     using StartPrompt = std::function<Transition(GalaxyMapScreen&)>;
     void set_start_prompt(StartPrompt prompt) { start_prompt_ = std::move(prompt); }
     [[nodiscard]] bool has_start_prompt() const noexcept { return static_cast<bool>(start_prompt_); }
+    [[nodiscard]] const StartPrompt& start_prompt() const noexcept { return start_prompt_; }
 
     // Whether the map draws its picture of the TURN button. The original's main screen does so, but the windows after a
     // turn, the dialogs of a battle and the name prompt of a new game open before it has run: they stand over a map
