@@ -221,3 +221,48 @@ TEST_CASE("campaign presents: a full table of colonies refuses one more and chan
     CHECK_FALSE(map.order(settle(0, places.front())).empty());
     CHECK(before == std::vector{s.colonies.bytes(), s.planets.bytes(), s.stars.bytes(), s.players.bytes()});
 }
+
+TEST_CASE("campaign presents: no treaty means neither trade nor research", "[save][campaign]") {
+    for (const bool war : {false, true}) {
+        INFO("with a war in between " << war);
+        auto game = new_game(1);
+        sim::TurnState& s = *game;
+        Map map(s);
+        const auto treaty = [&](sim::TreatyKind kind) {
+            map.must({.kind = Order::set_treaty, .who = 0, .whom = 1, .treaty = kind});
+        };
+        const auto stands = [&](int field) {
+            CHECK(s.players.u8_of(0, field, 1) == s.players.u8_of(1, field, 0));
+            return static_cast<int>(s.players.u8_of(0, field, 1));
+        };
+        treaty(sim::TreatyKind::non_aggression);
+        treaty(sim::TreatyKind::trade);
+        treaty(sim::TreatyKind::research);
+        CHECK(stands(kTreaty) == 1);  // trade and research stand beside a pact
+        CHECK(stands(kTrade) == 1);
+        CHECK(stands(kResearch) == 1);
+        treaty(sim::TreatyKind::alliance);  // and another pact leaves them alone
+        CHECK(stands(kTrade) == 1);
+        CHECK(stands(kResearch) == 1);
+        if (war) {
+            map.must({.kind = Order::declare_war, .who = 0, .whom = 1});
+        }
+        treaty(sim::TreatyKind::none);
+        CHECK(stands(kTreaty) == 0);
+        CHECK(stands(kTrade) == 0);
+        CHECK(stands(kResearch) == 0);
+        sim::MissionCondition asks;
+        asks.kind = sim::ConditionKind::treaty;
+        asks.who = 0;
+        asks.whom = 1;
+        for (const sim::TreatyKind kind : {sim::TreatyKind::trade, sim::TreatyKind::research}) {
+            asks.treaty = kind;
+            CHECK_FALSE(sim::holds(s, map.m, map.state, asks));
+        }
+        treaty(sim::TreatyKind::trade);  // it can begin again
+        CHECK(stands(kTrade) == 1);
+        const sim::TurnReport report = sim::run_turn(s, all_rules());
+        INFO(report.error);
+        CHECK(report.ok);
+    }
+}

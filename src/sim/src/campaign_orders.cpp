@@ -888,7 +888,7 @@ private:
             }
             return {};
         }
-        return run_diplomacy_routine(g_, r_, [&](Diplomacy& diplomacy) {
+        std::string error = run_diplomacy_routine(g_, r_, [&](Diplomacy& diplomacy) {
             if (o.kind == CampaignOrderKind::declare_war) {
                 diplomacy.declare_war(o.who, o.whom);
                 return;
@@ -900,6 +900,24 @@ private:
             const int kind = o.treaty == TreatyKind::alliance ? 2 : o.treaty == TreatyKind::non_aggression ? 1 : 0;
             diplomacy.set_treaty(o.who, o.whom, kind);
         });
+        if (error.empty() && o.kind == CampaignOrderKind::set_treaty && o.treaty == TreatyKind::none) {
+            end_agreements(o.who, o.whom);
+        }
+        return error;
+    }
+    // Trade and research of the two end by the author's word: nobody broke them, so nobody minds.
+    void end_agreements(int a, int b) {
+        bool stood = false;
+        for (const auto& [x, y] : {std::pair{a, b}, std::pair{b, a}}) {
+            for (const int field : {dip::kTrade, dip::kResearch}) {
+                stood = stood || g_.players.u8_of(x, field, y) != 0;
+                g_.players.w8_of(x, field, y, 0);
+            }
+        }
+        if (stood) {
+            recalculate_empire(g_, r_, a);
+            recalculate_empire(g_, r_, b);
+        }
     }
 
     // The empire's sums and the marks of the map after its ships changed.
