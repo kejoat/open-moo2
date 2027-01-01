@@ -1,0 +1,7 @@
+won("page", function()
+  page.table() page.column("hello") page.column("hello") page.column("hello")
+  for i = 1, game.met_empires() do
+    page.row() page.empire_name(i) page.number(game.dealings(i, "trade"))
+    if game.relation(i) == "war" then page.word("sum") else page.number(nil) end
+  end
+end)

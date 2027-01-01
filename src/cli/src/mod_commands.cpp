@@ -21,6 +21,7 @@
 #include "openmoo2/mods/order.hpp"
 #include "openmoo2/mods/script.hpp"
 #include "openmoo2/package/archive.hpp"
+#include "openmoo2/scripting/page.hpp"
 
 namespace openmoo2::cli {
 namespace {
@@ -223,6 +224,10 @@ CommandResult run_check(const CommandContext& ctx) {
         r.text += std::format("  {}: {}; at most {} of {} instructions in an event of the trial\n", mods::kScriptFile,
                               moments.empty() ? "listens to nothing" : "listens to " + moments, script.instructions,
                               scripting::kModLimits.instructions);
+        if (script.window_instructions > 0) {
+            r.text += std::format("  {}: at most {} of {} instructions to fill its page\n", mods::kWindowFile,
+                                  script.window_instructions, scripting::kWindowLimits.instructions);
+        }
         if (script.cut_short) {
             r.text += "note: the script does so much work that not everything was tried\n";
         }
@@ -245,8 +250,12 @@ CommandResult run_check(const CommandContext& ctx) {
         json_quote(mod.sha256), json_quote(mod.content), numbers, sounds, names,
         mod.script.empty()
             ? std::string{"null"}
-            : std::format("{{\"bytes\": {}, \"moments\": [{}], \"instructions\": {}, \"all_tried\": {}}}",
-                          mod.script.size(), moments, script.instructions, script.cut_short ? "false" : "true"),
+            : std::format("{{\"bytes\": {}, \"moments\": [{}], \"instructions\": {}, \"all_tried\": {}, "
+                          "\"window\": {}}}",
+                          mod.script.size(), moments, script.instructions, script.cut_short ? "false" : "true",
+                          mod.window.empty() ? std::string{"null"}
+                                             : std::format("{{\"bytes\": {}, \"instructions\": {}}}", mod.window.size(),
+                                                           script.window_instructions)),
         problems_json(checked->read.problems), others);
     return r;
 }
