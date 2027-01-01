@@ -245,7 +245,8 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
         }
         if (seat.closed) {
             button(Action::new_code, "Offer again", "Neu anbieten", seat.buttons.new_code);
-        } else if (seat.who != Who::mine && seat.who != Who::here && seat.who != Who::back) {
+        } else if (seat.who == Who::mine ? room.to_be && seat.buttons.new_code == Block::none
+                                         : seat.who != Who::here && seat.who != Who::back) {
             button(Action::new_code, "New code", "Neuer Code", seat.buttons.new_code);
         }
         if (seat.who == Who::free) {

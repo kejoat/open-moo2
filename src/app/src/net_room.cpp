@@ -49,7 +49,10 @@ NetRoom::Buttons buttons_to_be(Who who, const GameToBe& game, sim::PlayerId seat
         case Who::free:
             return {.remove = place, .new_code = Block::none, .mine = Block::none, .play_for = Block::no_game};
         case Who::mine:
-            return {.remove = place, .play_for = Block::no_game, .choose = Block::none};
+            return {.remove = place,
+                    .new_code = seat == 0 ? Block::mine : Block::none,
+                    .play_for = Block::no_game,
+                    .choose = Block::none};
         case Who::here:
         case Who::gone:
             return {.remove = Block::none,
