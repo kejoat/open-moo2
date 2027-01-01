@@ -105,6 +105,9 @@ EditorScreen::~EditorScreen() = default;
 
 std::unique_ptr<Screen> open_editor_page(std::shared_ptr<const EditorArt> art, std::shared_ptr<const EditorNames> names,
                                          std::shared_ptr<EditorDesk> desk, Language language, EditorHost host) {
+    if (names != nullptr) {
+        desk->work->call_by(editor_parts::data_names(names));
+    }
     if (desk->place.page == EditorPage::chart) {
         return std::make_unique<ChartScreen>(std::move(art), std::move(names), std::move(desk), language,
                                              std::move(host));

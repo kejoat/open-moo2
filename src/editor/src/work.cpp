@@ -362,6 +362,13 @@ bool Work::look_at_next_map() {
     return false;
 }
 
+void Work::call_by(RuleNames names) {
+    if (!names_.data && names.data) {  // they stay the same while the editor is open
+        names_ = std::move(names);
+        judge();
+    }
+}
+
 // The guide's own checks know a repair, so they go first; what the game itself refuses stops the start in any case.
 void Work::judge() {
     const std::vector<Finding> found = document_.check(&untold_);
@@ -374,7 +381,7 @@ void Work::judge() {
     });
     points_ = points_of(
         document_, chart_, found, plans_, [this](const Plan& p) { return known_galaxy(p); },
-        typed_ && typed_->asks ? std::string_view{map_} : std::string_view{});
+        typed_ && typed_->asks ? std::string_view{map_} : std::string_view{}, names_);
     advice_ = has_map_ && !facts_.stars.empty() ? advice_for(plan_, facts_) : Advice{};
     if (only_in_file(document_, plan_, advice_)) {
         advice_.repaired.reset();

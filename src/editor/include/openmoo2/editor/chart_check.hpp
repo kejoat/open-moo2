@@ -14,6 +14,7 @@
 #include "openmoo2/editor/advice.hpp"
 #include "openmoo2/editor/chart.hpp"
 #include "openmoo2/editor/document.hpp"
+#include "openmoo2/editor/rules.hpp"
 
 namespace openmoo2::editor {
 
@@ -58,9 +59,11 @@ struct Point {
 using KnownGalaxy = std::function<const GalaxyFacts*(const Plan&)>;
 
 // `found` = what the reader says, `plans` = the maps the guide can show. What stops the campaign comes first. `naming`
-// = the map on which the name of a star is being typed: a blank at its end goes when the field is left.
+// = the map on which the name of a star is being typed: a blank at its end goes when the field is left. `names`: of the
+// player's data, for what a goal speaks of.
 [[nodiscard]] std::vector<Point> points_of(const Document& document, const Chart& chart,
                                            const std::vector<Finding>& found, const std::vector<Plan>& plans,
-                                           const KnownGalaxy& known, std::string_view naming = {});
+                                           const KnownGalaxy& known, std::string_view naming = {},
+                                           const RuleNames& names = {});
 
 }  // namespace openmoo2::editor

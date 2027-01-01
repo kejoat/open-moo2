@@ -375,6 +375,24 @@ std::optional<editor::Words> before_leaving(EditorDesk& desk, bool& anyway) {
                                   work.why().de)};
 }
 
+editor::RuleNames data_names(std::shared_ptr<const EditorNames> names) {
+    const auto of = [](const auto& list, int number) {
+        return number >= 0 && static_cast<std::size_t>(number) < list.size() ? list[static_cast<std::size_t>(number)]
+                                                                             : std::string{};
+    };
+    editor::RuleNames out;
+    out.race = [names, of](int race) { return of(names->races, race); };
+    out.data = [names, of](editor::SlotKind kind, int number) {
+        return of(kind == editor::SlotKind::technology ? names->technologies
+                  : kind == editor::SlotKind::building ? names->buildings
+                                                       : names->leaders,
+                  number);
+    };
+    out.hull = [names, of](int hull) { return of(names->hulls, hull); };
+    out.money = names->money;
+    return out;
+}
+
 Bilingual lamp_words(editor::Work::Lamp lamp) noexcept {
     constexpr std::array<Bilingual, 5> kLamps{{{"", ""},
                                                {"saved", "gespeichert"},
