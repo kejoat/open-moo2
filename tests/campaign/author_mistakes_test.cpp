@@ -208,3 +208,15 @@ TEST_CASE("campaign checks: technology 0 is none", "[campaign][script]") {
     CHECK(orders("act.give_technology('player', 1)").empty());
     CHECK(orders("local x = game.has_technology('player', 1)").empty());
 }
+
+TEST_CASE("campaign checks: a population is at least one", "[campaign]") {
+    const auto least = [](std::string_view kind, std::string_view number) {
+        return changed({{kTreasury, "{ \"is\": \"" + std::string{kind} +
+                                        "\", \"who\": \"player\", \"at_least\": " + std::string{number} + " }"}});
+    };
+    says(least("population", "-50"), "-50 does not fit here (at_least): it is a whole number from 1", "von 1 bis");
+    says(least("population", "0"), "0 does not fit here (at_least): it is a whole number from 1", "von 1 bis");
+    opens(least("population", "1"));
+    opens(least("treasury", "-50"));  // debts
+    opens(least("income", "-50"));
+}

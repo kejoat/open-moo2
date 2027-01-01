@@ -181,7 +181,7 @@ std::vector<Form> make_conditions() {
          .title = {"Somebody has people", "Jemand hat Einwohner"},
          .sentence = {"{who} has a population of {at_least}[ at {place}]",
                       "{who} hat eine Bevölkerung von {at_least}[ bei {place}]"},
-         .slots = {who(), share(at_least(amount("at_least", {}, {}, 20), -kFar, 1)), maybe_place()}});
+         .slots = {who(), share(amount("at_least", {}, {}, 20)), maybe_place()}});
     add({.name = "building",
          .group = places,
          .title = {"Somebody has a building", "Jemand hat ein Gebäude"},
