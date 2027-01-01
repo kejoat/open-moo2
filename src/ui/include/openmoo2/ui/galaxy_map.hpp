@@ -46,8 +46,7 @@ inline constexpr std::int32_t kMapOrigin = 21;  // screen x and y of the view's 
 // The buttons of the map: the original's own mouse fields, read from its running program (2026-12-22, English and
 // German 1.31; docs/re/input-fields.md).
 inline constexpr render::Rect kGameButton{249, 5, 59, 17};  // the GAME plate of the upper frame
-// Where the light of GAME lies (#2513): the plate with the metal beside it, as far to the left of the word as to the
-// right. The original's own field ends two columns earlier.
+// The bounds around GAME (#2513), centred on the word. The moving face lies inside these bounds (#2937).
 inline constexpr render::Rect kGameLight{249, 5, 61, 17};
 inline constexpr render::Rect kColoniesButton{17, 434, 63, 38};
 inline constexpr render::Rect kPlanetsButton{91, 434, 64, 38};
@@ -633,10 +632,10 @@ private:
     BarButtons bar_buttons_{};
     std::shared_ptr<const BarParts> bar_parts_{};
     void mend_frame();  // art_ from given_, with our words in the bar (#2626, Remake)
-    // The buttons of the bar as they are painted, for the light; worked out anew for another layout.
-    mutable std::vector<MapLayout::BarShape> bar_shapes_{};
-    mutable MapLayout shapes_of_{};
-    const MapLayout::BarShape& bar_shape(std::size_t k) const;
+    // In picture order, then the two extra buttons. Another frame or size needs fresh masks.
+    std::array<MapLayout::BarShape, kMapButtons + kBarButtons.size()> faces_{};
+    std::optional<MapLayout> faces_of_{};
+    void make_faces();
     void look_at_bar();  // whether it is the long one now
     void make_frame();   // the pictures for a canvas larger than the original's
     IconHit icon_hit_{};

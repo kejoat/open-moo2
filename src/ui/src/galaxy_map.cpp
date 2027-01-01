@@ -1313,6 +1313,8 @@ constexpr std::array<std::size_t, kPaintedBar> kBarPictures{2, 3, 4, 7, 8, 9};
 void GalaxyMapScreen::mend_frame() {
     art_ = given_;
     plates_.reset();
+    faces_of_.reset();
+    bar_parts_.reset();
     wide_frame_.reset();
     if (!art_ || !art_->frame || !(art_->frame->size == kScreenSize) || !bar_buttons_.shown) {
         return;
@@ -1337,6 +1339,15 @@ void GalaxyMapScreen::mend_frame() {
     }
     art_ = std::move(art);
     plates_ = std::move(plates);
+    // The long bar is made of the clean plates: our wider words reach columns it lays its metal from.
+    const GalaxyMapArt& clean = *plates_;
+    std::array<std::shared_ptr<const render::Sprite>, kPaintedBar> pressed;
+    std::array<render::Point, kPaintedBar> at;
+    for (std::size_t k = 0; k < kPaintedBar; ++k) {
+        pressed.at(k) = clean.pressed.at(kBarPictures.at(k));
+        at.at(k) = kMapButtonPictureAt.at(kBarPictures.at(k));
+    }
+    bar_parts_ = BarParts::from(clean.frame.get(), pressed, at);
 }
 
 void GalaxyMapScreen::set_art(std::shared_ptr<const GalaxyMapArt> art) {
@@ -1634,19 +1645,7 @@ bool GalaxyMapScreen::in_window(std::size_t star) const {
 
 void GalaxyMapScreen::set_bar_buttons(BarButtons buttons) {
     bar_buttons_ = std::move(buttons);
-    bar_parts_.reset();
     mend_frame();
-    if (art_ && bar_buttons_.shown) {
-        // The long bar is made of the clean plates: our wider words reach columns it lays its metal from.
-        const GalaxyMapArt& clean = plates_ ? *plates_ : *art_;
-        std::array<std::shared_ptr<const render::Sprite>, kPaintedBar> pressed;
-        std::array<render::Point, kPaintedBar> at;
-        for (std::size_t k = 0; k < kPaintedBar; ++k) {
-            pressed.at(k) = clean.pressed.at(kBarPictures.at(k));
-            at.at(k) = kMapButtonPictureAt.at(kBarPictures.at(k));
-        }
-        bar_parts_ = BarParts::from(clean.frame.get(), pressed, at);
-    }
     look_at_bar();
 }
 
@@ -2031,28 +2030,67 @@ bool GalaxyMapScreen::walk_mark(MarkStep step) {
     return true;
 }
 
-const MapLayout::BarShape& GalaxyMapScreen::bar_shape(std::size_t k) const {
-    if (bar_shapes_.empty() || shapes_of_ != map_layout_) {
-        bar_shapes_.clear();
-        shapes_of_ = map_layout_;
-        for (std::size_t n = 0; n < (map_layout_.long_bar ? kLongBar : kPaintedBar); ++n) {
-            bar_shapes_.push_back(map_layout_.bar_shape(n));
+// Compare the finished pictures once per layout. In particular the middle of a wide button is made anew, and
+// DESIGN and CODEX combine ends from different buttons. TURN has a picture of its own over the frame.
+void GalaxyMapScreen::make_faces() {
+    faces_ = {};
+    faces_of_ = map_layout_;
+    render::Framebuffer8 original;
+    if (!wide_frame_) {
+        original.resize(kScreenSize);
+        render::draw_sprite(original, *art_->frame, {}, nullptr);
+    }
+    const auto& frame = wide_frame_ ? wide_frame_->pixels : original;
+    for (std::size_t k = 0; k < kMapButtons; ++k) {
+        if (!art_->pressed[k]) {
+            continue;
+        }
+        const auto& pressed = wide_frame_ ? wide_pressed_[k] : *art_->pressed[k];
+        const render::Point at = wide_frame_ ? render::Point{} : kMapButtonPictureAt[k];
+        const render::Rect field = kMapButtonFields[k];
+        const auto found = std::ranges::find(kBarPictures, k);
+        if (found != kBarPictures.end()) {
+            const auto n = static_cast<std::size_t>(found - kBarPictures.begin());
+            const auto bounds = map_layout_.bar_shape(map_layout_.long_bar ? long_bar_place(n) : n);
+            faces_[k] = bounds.moving_face(frame, pressed, at);
+        } else if (field == kTurnButton && art_->turn_button) {
+            // Use the ordinary plate even when a different word is written on it during a run of turns.
+            const auto place = map_layout_.place(field);
+            render::Framebuffer8 turn({place.w, place.h});
+            render::draw_sprite(turn, *art_->turn_button, {}, nullptr);
+            const MapLayout::BarShape bounds{{0, 0, place.w, place.h}};
+            faces_[k] = bounds.moving_face(turn, *art_->pressed[k], {});
+            faces_[k].area = place;
+        } else if (field == kGameButton) {
+            const MapLayout::BarShape bounds{map_layout_.place(kGameLight)};
+            faces_[k] = bounds.moving_face(frame, pressed, at, true);
         }
     }
-    return bar_shapes_.at(k);
+    for (std::size_t k = 0; map_layout_.long_bar && k < kBarButtons.size(); ++k) {
+        const auto bounds = map_layout_.bar_shape(long_bar_place(kBarButtons[k]));
+        faces_[kMapButtons + k] = bounds.moving_face(frame, bar_pressed_[k], {});
+    }
 }
 
 MarkFields GalaxyMapScreen::mark_fields() const {
     MarkFields out;
-    const auto button = [&](const render::Rect& field, bool works) {
-        if (works) {
-            out.add_button(map_layout_.place(field));
+    // The light follows the moving face. A missing picture must never turn it into a rectangle over the frame.
+    const auto plate = [&](std::size_t k) {
+        const auto& shape = faces_.at(k);
+        if (faces_of_ == map_layout_) {
+            out.parts.push_back({.place = out.places.size(),
+                                 .area = shape.plate ? shape.area : render::Rect{},
+                                 .keeps = shape.plate,
+                                 .keeps_at = {shape.area.x, shape.area.y},
+                                 .only = true,
+                                 .plate = true});
         }
+        out.add_button(k < kMapButtons ? map_layout_.place(kMapButtonFields.at(k))
+                                       : map_layout_.bar_button(kBarButtons.at(k - kMapButtons)));
     };
     if (game_handler_) {
         out.begin_area();
-        out.parts.push_back({.place = out.places.size(), .area = map_layout_.place(kGameLight)});
-        button(kGameButton, true);
+        plate(0);
     }
     // The stars and fleets in sight; the others are reached with the arrows, which move the map along.
     const render::Point middle = middle_of_map();
@@ -2093,7 +2131,7 @@ MarkFields GalaxyMapScreen::mark_fields() const {
                 numbers = out.places.size();
                 out.begin_area();
             }
-            button(kValueBoxes[k], true);
+            out.add_button(map_layout_.place(kValueBoxes[k]));
         }
     }
     if (colonies_handler_ || planets_handler_ || fleets_handler_ || leaders_handler_ || diplomacy_handler_ ||
@@ -2103,37 +2141,27 @@ MarkFields GalaxyMapScreen::mark_fields() const {
             out.areas.back().up = map_layout_.place(kZoomInButton);
             out.areas.back().down = map_layout_.place(kZoomOutButton);
         }
-        // A click counts in an upright field inside each button, the light covers the slanted plate (#2432).
-        const auto plate = [&](const render::Rect& field, std::size_t k) {
-            const MapLayout::BarShape& shape = bar_shape(k);
-            out.parts.push_back({.place = out.places.size(),
-                                 .area = shape.area,
-                                 .keeps = shape.plate,
-                                 .keeps_at = {shape.area.x, shape.area.y},
-                                 .only = true});
-            out.add_button(field);
-        };
-        const auto painted = [&](const render::Rect& field, std::size_t k, bool works) {
+        const auto painted = [&](std::size_t k, bool works) {
             if (works) {
-                plate(map_layout_.place(field), map_layout_.long_bar ? long_bar_place(k) : k);
+                plate(kBarPictures.at(k));
             }
         };
-        painted(kColoniesButton, 0, static_cast<bool>(colonies_handler_));
-        painted(kPlanetsButton, 1, static_cast<bool>(planets_handler_));
-        painted(kFleetsButton, 2, static_cast<bool>(fleets_handler_));
+        painted(0, static_cast<bool>(colonies_handler_));
+        painted(1, static_cast<bool>(planets_handler_));
+        painted(2, static_cast<bool>(fleets_handler_));
         if (map_layout_.long_bar) {
-            plate(map_layout_.bar_button(BarButton::design), long_bar_place(BarButton::design));
+            plate(kMapButtons);
         }
-        painted(kLeadersButton, 3, static_cast<bool>(leaders_handler_));
-        painted(kRacesButton, 4, static_cast<bool>(diplomacy_handler_));
-        painted(kInfoButton, 5, static_cast<bool>(info_handler_));
+        painted(3, static_cast<bool>(leaders_handler_));
+        painted(4, static_cast<bool>(diplomacy_handler_));
+        painted(5, static_cast<bool>(info_handler_));
         if (map_layout_.long_bar) {
-            plate(map_layout_.bar_button(BarButton::codex), long_bar_place(BarButton::codex));
+            plate(kMapButtons + 1);
         }
     }
     if (turn_handler_) {
         out.begin_area();
-        button(kTurnButton, true);
+        plate(1);
     }
     return out;
 }
@@ -2806,6 +2834,9 @@ void GalaxyMapScreen::draw(Surface& surface) {
     if (art_) {
         if (art_->frame && !map_layout_.original() && !wide_frame_) {
             make_frame();
+        }
+        if (plates_ && faces_of_ != map_layout_) {
+            make_faces();
         }
         viewport_.painter = &painter_;
         if (!area_painter_) {

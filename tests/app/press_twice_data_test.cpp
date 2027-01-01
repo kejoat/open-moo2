@@ -50,8 +50,10 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -1386,14 +1388,15 @@ render::Rect painted_button(const ui::Screen& top, const render::Framebuffer8& p
 // The light of a button of the map's bar ends where the painted button does (#2513): below the rail, whose dots are
 // darker than the rim, and at both ends before the dark dots of the joint. In the rows of the round corners it ends at
 // the curve round the dark slot: at most one more dot is between them (#2594).
-void check_outline(const render::Framebuffer8& plain, const formats::Vga6Palette& colours, const ui::LitPart& part) {
+void check_outline(const render::Framebuffer8& plain, const formats::Vga6Palette& colours,
+                   const ui::MapLayout::BarShape& part) {
     const auto light = [&](std::int32_t x, std::int32_t y) { return int{colours.at(plain.at({x, y})).g}; };
     const render::Rect& a = part.area;
     int rim = 0;
     int rail = 0;
     for (std::int32_t y = 0; y < a.h; ++y) {
         const auto inside = [&](std::int32_t x) {
-            return part.keeps->bytes.at(static_cast<std::size_t>(y * a.w + x)) != 0;
+            return part.plate->bytes.at(static_cast<std::size_t>(y * a.w + x)) != 0;
         };
         std::int32_t first = 0;
         std::int32_t last = a.w - 1;
@@ -1635,6 +1638,142 @@ TEST_CASE("mark light: the words on the encyclopedia's and the tree's buttons st
     }
 }
 
+namespace {
+
+// Keep the surrounding joint in the local comparison. A pointer and either zoom shortcut leave the plate alone.
+void compare_plate(const render::Framebuffer8& plain, const render::Framebuffer8& seen, const render::Rect& area,
+                   const formats::Vga6Palette& palette, const fs::path& folder, const std::string& name, bool lit) {
+    const auto crop = [&](const auto& pixels) {
+        render::Framebuffer8 out({area.w + 10, area.h + 8});
+        out.blit(pixels, {5 - area.x, 4 - area.y});
+        return out;
+    };
+    const auto before = crop(plain);
+    const auto after = crop(seen);
+    if (!lit) {
+        CAPTURE(name);
+        CHECK(std::ranges::equal(before.pixels(), after.pixels()));
+    }
+    if (!folder.empty()) {
+        test::keep_picture(folder / (name + "-off.ppm"), before, palette);
+        test::keep_picture(folder / (name + "-on.ppm"), after, palette);
+    }
+}
+
+// Compare two draws of the same instant, including the rest of the screen and the transparent corners.
+void check_face(const render::Framebuffer8& plain, const render::Framebuffer8& lit, const ui::LitPart& part,
+                const formats::Vga6Palette& palette, const fs::path& folder, const std::string& name) {
+    const auto& a = part.area;
+    REQUIRE(part.keeps);
+    REQUIRE(part.keeps->size == render::Size{a.w, a.h});
+    int inside = 0, changed = 0, outside = 0;
+    for (std::int32_t y = 0; y < plain.height(); ++y) {
+        for (std::int32_t x = 0; x < plain.width(); ++x) {
+            const bool moves =
+                a.contains({x, y}) && part.keeps->bytes.at(static_cast<std::size_t>((y - a.y) * a.w + x - a.x)) != 0;
+            const auto before = plain.at({x, y});
+            const auto after = lit.at({x, y});
+            if (moves) {
+                ++inside;
+                if (palette.at(before) != palette.at(after)) {
+                    ++changed;
+                }
+            } else if (before != after) {
+                ++outside;
+            }
+        }
+    }
+    CAPTURE(name, inside, changed, outside);
+    CHECK(inside > a.w * a.h / 3);
+    CHECK(outside == 0);
+    CHECK(100 * changed >= 95 * inside);
+    compare_plate(plain, lit, a, palette, folder, name, true);
+    if (!folder.empty()) {
+        std::ofstream(folder / "faces.txt", std::ios::app)
+            << name << " " << inside << " " << changed << " " << outside << "\n";
+    }
+}
+
+// Restore the drawing switches even if a check fails.
+struct RestoreLook {
+    AccessSettings saved = ui::access_look();
+    Language language = ui::access_language();
+    ~RestoreLook() { ui::set_access_look(saved, language); }
+};
+
+}  // namespace
+
+TEST_CASE("mark light: only the moving faces of map buttons light up (#2937, needs MOO2_LBX_DIR)",
+          "[app][galaxy][map_bar][mark][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string reports = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");
+    if (dir.empty() || reports.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_TURN_WINDOW_CASES is not set");
+    }
+    const auto pictures = content::from_utf8(content::environment_variable("OPENMOO2_MARK_PICTURES"));
+    const Files files = one_game(dir, reports, "openmoo2-map-light");
+    RestoreLook restore;
+    World w(files, {.start = Start::map});
+    for (const bool large : {false, true}) {
+        ui::set_access_look(AccessSettings{.large_boxes = large}, restore.language);
+        for (const render::Size size : {render::Size{640, 480}, render::Size{960, 720}, render::Size{1280, 540}}) {
+            CAPTURE(large, size.w);
+            w.stack.set_canvas(size);
+            w.run(kSettle);
+            REQUIRE(w.stack.top()->name() == "galaxy-map");
+            (void)picture_of(w, false);
+            const auto fields = w.stack.top()->mark_fields();
+            const std::string prefix = std::to_string(size.w) + (large ? "-large-" : "-normal-");
+            formats::Vga6Palette colours{};
+            const auto point = [&](render::Rect field, render::Rect area, const std::string& name,
+                                   const render::Framebuffer8& plain) {
+                ui::InputEvent move;
+                move.type = ui::InputEvent::Type::mouse_move;
+                move.pos = {field.x + field.w / 2, field.y + field.h / 2};
+                w.stack.handle(move);
+                REQUIRE_FALSE(w.stack.marked_place());
+                const auto hover = picture_of(w, true);
+                compare_plate(plain, hover, area, colours, pictures, name + "-pointer", false);
+            };
+            std::size_t count = 0;
+            for (const ui::LitPart& part : fields.parts) {
+                if (!part.plate || !part.only) {
+                    continue;
+                }
+                const auto field = fields.places.at(part.place);
+                const std::string name = prefix + std::to_string(count++);
+                CAPTURE(name);
+                w.go_to(part.place);
+                REQUIRE(w.stack.marked_place() == field);
+                const auto plain = picture_of(w, false, &colours);
+                const auto lit = picture_of(w, true);
+                check_face(plain, lit, part, colours, pictures, name + "-key");
+                point(field, part.area, name, plain);
+            }
+            CHECK(count == (size.w == 1280 ? 10U : 8U));
+            // Zoom has two shortcuts and no stop. The light stays on the first button of the bar.
+            const auto bar = std::ranges::find_if(fields.areas, [](const auto& a) { return a.up && a.down; });
+            REQUIRE(bar != fields.areas.end());
+            for (const bool plus : {true, false}) {
+                const auto zoom = plus ? *bar->up : *bar->down;
+                const auto name = prefix + (plus ? "plus" : "minus");
+                CHECK(std::ranges::find(fields.places, zoom) == fields.places.end());
+                // A zoom changes how many stars precede the bar. Resolve its stable name again at the new scale.
+                const auto current = w.stack.top()->mark_fields().named(fields.names.at(bar->first));
+                REQUIRE(current);
+                w.go_to(*current);
+                w.press(plus ? Key::up : Key::down);
+                w.run(kSettle);
+                REQUIRE(w.stack.marked_place() == fields.places.at(bar->first));
+                const auto plain = picture_of(w, false, &colours);
+                const auto lit = picture_of(w, true);
+                compare_plate(plain, lit, zoom, colours, pictures, name + "-key", false);
+                point(zoom, zoom, name, plain);
+            }
+        }
+    }
+}
+
 TEST_CASE(
     "mark light: in every window it covers the painted button, with equal room on both sides (needs MOO2_LBX_DIR)",
     "[app][mark][data]") {
@@ -1792,9 +1931,15 @@ TEST_CASE(
                 CAPTURE(canvas.w, words(light), words(word.rect()));
                 CHECK(word.x1 - light.x > kMetal);
                 CHECK(word.x1 - light.x == light.x + light.w - 1 - word.x2);
+                // The old outline still guards the joints against reflections. The actual mask ends inside it.
+                const ui::MapLayout* layout = top.shown_map();
+                REQUIRE(layout);
+                std::size_t index = 0;
                 for (const ui::LitPart& part : fields.parts) {
                     if (part.only && part.keeps && part.area.h == ui::kBarButtonRows) {
-                        check_outline(plain, colours, part);
+                        const auto guard = layout->bar_shape(index++);
+                        REQUIRE(guard.area == part.area);
+                        check_outline(plain, colours, guard);
                         ++outlines;
                     }
                 }
