@@ -674,6 +674,16 @@ TEST_CASE("rule pages: they say what the switches of the game make of the rules 
     has(Reader(changed).pages(), "hitting", "only by half, as its rules say.");
 }
 
+// What a careful reading of every sentence against the rules found (#2893 to #2903).
+TEST_CASE("rule pages: what is easily left out stands there in both languages (#2893)", "[app][book]") {
+    const app::PlayRules rules = rules_of(0);
+    const auto en = Reader(rules).pages();
+    const auto de = Reader(rules, Language::german).pages();
+    // Who cannot flee ("battles: ..." in tests/sim/battles_test.cpp holds the rule).
+    has(en, "retreat", "without a warship cannot flee: they are all destroyed, unless the battle was about a colony");
+    has(de, "retreat", "ohne Kriegsschiff können nicht fliehen: Sie werden alle zerstört, außer wenn");
+}
+
 // What a game does not have is not promised: the council with several people, invaders, battles by hand.
 TEST_CASE("rule pages: they promise only what the running game has (#2817)", "[app][book]") {
     const app::PlayRules rules = rules_of(0);
