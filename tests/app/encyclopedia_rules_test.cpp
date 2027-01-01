@@ -26,6 +26,7 @@
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/espionage.hpp"
 #include "openmoo2/sim/rule_numbers.hpp"
+#include "openmoo2/ui/info_own_pages.hpp"
 #include "openmoo2/ui/text_input.hpp"
 
 using namespace openmoo2;
@@ -477,8 +478,8 @@ TEST_CASE("rule pages: the numbers of empires, ships and leaders are those of th
         // The council.
         const sim::CouncilRules& c = rules.council;
         has(en, "council",
-            std::format("in turn {} at the earliest, at most every {} turns, and only while at least {} ", c.first_turn,
-                        c.interval, c.min_empires));
+            std::format("in turn {} at the earliest, at most every {} turns, and only while at least {} ",
+                        ui::shown_turn(c.first_turn), c.interval, c.min_empires));
         has(en, "votes", std::format("for every {} inhabitants begun", c.vote_divisor));
         has(en, "votes", std::format("With {} people: 5 votes", 4 * c.vote_divisor + 1));
         has(de, "votes", std::format("Von 30 Stimmen: {} wählen", (30 * c.need_mul + c.need_add) / c.need_div));
@@ -541,10 +542,11 @@ TEST_CASE("rule pages: the numbers of battles and of the end are those of the ru
         has(en, "ground", std::format("T187T: +{}", rules.combat.ground_armour[1][2]));
         has(en, "ground", std::format("T124T: +{}", rules.combat.ground_shield[1][2]));
         has_not(en, "ground", "T145T");  // the first rifle adds nothing
-        has(en, "events", std::format("begin in turn {} at the earliest.", rules.events.first_turn));
-        has(en, "events", std::format("Exploding stars come from turn {} on.", rules.events.late_turn));
+        has(en, "events", std::format("begin in turn {} at the earliest.", ui::shown_turn(rules.events.first_turn)));
+        has(en, "events", std::format("Exploding stars come from turn {} on.", ui::shown_turn(rules.events.late_turn)));
         const sim::InvaderRules& i = rules.small.invaders;
-        has(en, "invaders", std::format("Average start: first means in turn {}", i.delay[1] + i.period));
+        has(en, "invaders",
+            std::format("Average start: first means in turn {}", ui::shown_turn(i.delay[1] + i.period)));
         has(en, "invaders", std::format("Up to {} ships", i.wave_ships));
         has(en, "invaders",
             std::format("on the easiest {}%, on the middle one {}%, on the hardest {}%", i.human_weight_pct[0],
@@ -564,7 +566,7 @@ TEST_CASE("rule pages: the numbers of battles and of the end are those of the ru
         has(mine, "score", std::format("in this game you begin with {} and lose one every turn.", time));
         has(mine, "council", "Stars it needs: 35 of 71");
         has(mine, "invaders", "In this game they are switched off.");
-        has(mine, "invaders", std::format("Their first means: in turn {}", i.delay[2] + i.period));
+        has(mine, "invaders", std::format("Their first means: in turn {}", ui::shown_turn(i.delay[2] + i.period)));
     }
 }
 
@@ -650,12 +652,16 @@ TEST_CASE("rule pages: they say what the switches of the game make of the rules 
     has(with({"opt.events.come_again"}), "events", "a rest of 20 turns");
     has_not(none, "events", "comets");
     has(with({"fix.events.flux_test"}), "events",
-        "The same goes for comets. Wandering monsters come from turn 100 on.");
+        "The same goes for comets. Wandering monsters come from turn 101 on.");
     has(none, "retreat", "first all ships of the attacker act");
     has(with({"opt.combat.ship_initiative"}), "retreat", "by their initiative");
     has(none, "breakthrough", "also those above the cost.");
     has(with({"opt.research.keep_surplus"}), "breakthrough", "count for the next field");
     has(none, "score", "Guardian of Orion beaten: 100");
+    // The counter of a game begins at 0, the screens call its first turn 1.
+    has(none, "council", "It meets in turn 26 at the earliest, at most every 25 turns");
+    has(none, "events", "begin in turn 51 at the earliest");
+    has(Reader(rules, Language::german).pages(), "council", "frühestens in Spielzug 26, höchstens alle 25 Spielzüge");
     has(none, "votes", "The colony on the planet of Orion helps whoever owns it.");
     has(Reader(rules, Language::german).pages(), "votes", "Die Kolonie auf dem Planeten von Orion hilft dem");
     // What a loser may keep, who stops a take-over, and what a captured ship may do.
