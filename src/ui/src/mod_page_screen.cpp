@@ -88,8 +88,16 @@ std::vector<std::string> lines_of(std::string_view text, const TextLook& look, s
     return out;
 }
 
+// The same look in the small letters.
+TextLook small_look(TextLook look) {
+    constexpr std::size_t kSmallFont = 1;
+    look.font = kSmallFont;
+    return look;
+}
+
 // The columns of a table: how wide each is, where it begins and whether numbers stand in it.
 struct Columns {
+    bool fits = true;  // the numbers side by side
     std::vector<std::int32_t> width{}, x{};
     std::vector<bool> numbers{};
 };
@@ -127,6 +135,12 @@ Columns columns_of(const ModPagePart& part, std::int32_t width, const LookWidth&
     };
     const auto gaps = static_cast<std::int32_t>(std::max<std::size_t>(count, 1) - 1);
     const std::int32_t room = width - gaps * kLeastGap;
+    if (sum(0) > room) {  // not even the numbers alone: each column has the same share
+        out.fits = false;
+        for (std::int32_t& w : least) {
+            w = std::min(w, std::max(room, 0) / static_cast<std::int32_t>(count));
+        }
+    }
     std::int32_t low = 0, high = width;
     while (low < high) {  // the largest width that lets all of them stand side by side
         const std::int32_t middle = low + (high - low + 1) / 2;
@@ -151,20 +165,29 @@ Columns columns_of(const ModPagePart& part, std::int32_t width, const LookWidth&
 using Row = ModPageRow;
 
 void add_table(std::vector<Row>& out, const ModPagePart& part, std::int32_t width, const LookWidth& measure) {
-    const Columns at = columns_of(part, width, measure);
+    const LookWidth small = [&measure](const TextLook& look, std::string_view text) {
+        return measure(small_look(look), text);
+    };
+    Columns at = columns_of(part, width, measure);
+    const bool tight = !at.fits;
+    const LookWidth& wide = tight ? small : measure;
+    if (tight) {
+        at = columns_of(part, width, small);
+    }
     const auto piece = [&](std::size_t c, const std::string& text, const TextLook& look, bool right, bool value) {
+        const bool whole = !value || wide(look, text) <= at.width[c];
         return Row::Piece{.x = right ? at.x[c] + at.width[c] : at.x[c],
-                          .text = fitted(text, look, at.width[c], measure),
+                          .text = whole ? fitted(text, look, at.width[c], wide) : std::string{"..."},
                           .right = right,
                           .value = value};
     };
-    Row head{.kind = Row::Kind::columns};
+    Row head{.kind = Row::Kind::columns, .small = tight};
     for (std::size_t c = 0; c < part.columns.size(); ++c) {
         head.pieces.push_back(piece(c, part.columns[c], book_look::kLabel, at.numbers[c], false));
     }
     out.push_back(std::move(head));
     for (const std::vector<ModPagePart::Cell>& cells : part.rows) {
-        Row row{.kind = Row::Kind::cells};
+        Row row{.kind = Row::Kind::cells, .small = tight};
         for (std::size_t c = 0; c < std::min(cells.size(), part.columns.size()); ++c) {
             const ModPagePart::Cell& cell = cells[c];
             row.pieces.push_back(piece(c, cell.text, cell.number ? book_look::kValue : book_look::kText,
@@ -392,7 +415,8 @@ void ModPageScreen::draw_row(NativePainter& painter, const ModPageRow& row, rend
                                : row.kind == Row::Kind::columns ? book_look::kLabel
                                : piece.value                    ? book_look::kValue
                                                                 : book_look::kText;
-        painter.text(look, {at.x + piece.x, at.y}, piece.text, piece.right ? TextPlace::right : TextPlace::left);
+        painter.text(row.small ? small_look(look) : look, {at.x + piece.x, at.y}, piece.text,
+                     piece.right ? TextPlace::right : TextPlace::left);
     }
 }
 

@@ -75,8 +75,11 @@ struct ModPageRow {
     // A bar: the whole of it and how much is full; below 0 in another colour, and the number beside it says so, too.
     std::int32_t bar_x = 0, bar_width = 0, full = 0;
     bool below_zero = false;
+    bool small = false;  // of a table too wide for the usual letters
 };
-// The page as rows of this width. A number is never cut, a text that finds no room ends with "...".
+// The page as rows of this width. A text that finds no room ends with "...". A number is never cut, which would make
+// another one of it: a table of too many long ones gets small letters, and where even they are too wide, "..." stands
+// in the place of the whole number.
 [[nodiscard]] std::vector<ModPageRow> mod_page_rows(const ModPage& page, std::int32_t width, const LookWidth& measure);
 
 class ModPageScreen final : public Screen {
