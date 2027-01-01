@@ -863,12 +863,13 @@ TEST_CASE("settings: the old monitor rows and what the program says about them (
             monitor.push_back(i);
         }
     }
-    REQUIRE(monitor.size() == 6);
+    REQUIRE(monitor.size() == 7);
     const ui::SettingRow& look = rows[monitor.front()];
     CHECK(look.kind == ui::SettingKind::choice);
     CHECK(ui::step_setting(v, look, 0));
     CHECK(v.monitor.preset == MonitorPreset::light);
-    const ui::SettingRow& curve = rows[monitor.back()];
+    const ui::SettingRow& curve = rows[monitor[5]];
+    CHECK(rows[monitor.back()].key == "monitor_tone");
     CHECK(curve.get(v) == 0);
     CHECK(ui::step_setting(v, curve, 1));
     CHECK(v.monitor.preset == MonitorPreset::own);
@@ -1184,8 +1185,8 @@ TEST_CASE("settings wheel: the window gets one change for each picture (#2982)",
                        kSizes};
     row.window = true;
     row.falls = true;
-    Fixture f(start, nullptr, {.title = {"Page", "Seite"}, .rows = {row}});
     row.reset = std::function<void(ComfortSettings&)>{};  // or the page asks for its default, too
+    Fixture f(start, nullptr, {.title = {"Page", "Seite"}, .rows = {row}});
     const render::Point at = on_value(f.at(), f.line_of("resolution"));
     f.screen.handle(wheel_at(at, 3));
     f.screen.handle(wheel_at(at, 3));

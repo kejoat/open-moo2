@@ -185,7 +185,7 @@ The letters are the same in both languages.
 
 ## Every setting
 
-141 rows on six pages: 132 settings of `openmoo2.ini`, seven lines that open a window and two that act at once (next piece of music, tips again). The player's own keys stand behind "change the keys",
+142 rows on six pages: 133 settings of `openmoo2.ini`, seven lines that open a window and two that act at once (next piece of music, tips again). The player's own keys stand behind "change the keys",
 42 keys have no row of their own (`new_game_*` counted as one). No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
@@ -214,9 +214,10 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 16 | glow | `monitor_glow` | F |
 |  | 17 | dark corners | `monitor_corners` | F |
 |  | 18 | curve | `monitor_curve` | F |
-| Pictures | 19 | scenes from the player's own pictures (#904, #1021) | `own_pictures` | - |
+|  | 19 | colour tone (#3008) | `monitor_tone` | new |
+| Pictures | 20 | scenes from the player's own pictures (#904, #1021) | `own_pictures` | - |
 
-19 rows, 5 headings.
+20 rows, 5 headings.
 
 ### Sound
 

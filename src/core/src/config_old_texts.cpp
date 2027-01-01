@@ -294,6 +294,7 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# Remake. --pointer wins.",
     "# Values: auto, original or system. Default: auto. Example: pointer = original",
     "# Values: off, crisp or fill. Default: fill. Example: widescreen = crisp",
+    "# The look: a ready one, or own = the five values below. --monitor-look wins.",
 });
 
 }  // namespace

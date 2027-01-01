@@ -53,6 +53,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"graphics", "Old monitor", "monitor_glow"},
     {"graphics", "Old monitor", "monitor_corners"},
     {"graphics", "Old monitor", "monitor_curve"},
+    {"graphics", "Old monitor", "monitor_tone"},
 
     {"graphics", "Pictures", "own_pictures"},
 

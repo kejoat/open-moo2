@@ -16,14 +16,27 @@ struct MonitorValues {
     int glow = 0;       // bright parts bleed into their surroundings
     int corners = 0;    // darker corners and edges
     int curve = 0;      // the picture bulges like a tube (the mouse follows)
+    int tone = 0;       // cooler, more neutral colours (#3008)
+    // Whether a part is on that the graphics card's shaders draw; the tone needs none.
     [[nodiscard]] bool enabled() const noexcept { return scanlines + stripes + glow + corners + curve > 0; }
     friend bool operator==(const MonitorValues&, const MonitorValues&) = default;
 };
 
+// The part of each colour's light a tone leaves: at 100 as measured on a picture of an old monitor (#2993), in between
+// in even steps. The measured values are divided by that of blue: the rest was the darkening by scanlines, which are a
+// value of their own.
+struct ToneParts {
+    float red = 1, green = 1, blue = 1;
+};
+[[nodiscard]] constexpr ToneParts tone_parts(int tone) noexcept {
+    const auto left = [tone](float less) { return 1 - less * static_cast<float>(tone) / 100; };
+    return {left(0.15F), left(0.12F), 1};
+}
+
 enum class MonitorPreset : std::uint8_t { off, light, strong, own };
 
-inline constexpr MonitorValues kMonitorLight{30, 0, 20, 20, 0};
-inline constexpr MonitorValues kMonitorStrong{60, 50, 50, 40, 40};
+inline constexpr MonitorValues kMonitorLight{30, 0, 20, 20, 0, 0};
+inline constexpr MonitorValues kMonitorStrong{60, 50, 50, 40, 40, 0};
 
 struct MonitorSettings {
     MonitorPreset preset = MonitorPreset::off;
@@ -62,10 +75,11 @@ struct MonitorPart {
     std::string_view key;  // settings file
     int MonitorValues::* member;
 };
-inline constexpr std::array<MonitorPart, 5> kMonitorParts{{{"monitor_scanlines", &MonitorValues::scanlines},
+inline constexpr std::array<MonitorPart, 6> kMonitorParts{{{"monitor_scanlines", &MonitorValues::scanlines},
                                                            {"monitor_stripes", &MonitorValues::stripes},
                                                            {"monitor_glow", &MonitorValues::glow},
                                                            {"monitor_corners", &MonitorValues::corners},
-                                                           {"monitor_curve", &MonitorValues::curve}}};
+                                                           {"monitor_curve", &MonitorValues::curve},
+                                                           {"monitor_tone", &MonitorValues::tone}}};
 
 }  // namespace openmoo2

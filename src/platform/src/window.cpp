@@ -790,8 +790,9 @@ void Window::start_monitor_look() {
     }
     impl_->monitor_state = MonitorState::on;
     OPENMOO2_LOG_INFO(
-        "platform", "old monitor look: scanlines {}, stripes {}, glow {}, corners {}, curve {} (renderer '{}')",
-        values.scanlines, values.stripes, values.glow, values.corners, values.curve, impl_->renderer_name);
+        "platform",
+        "old monitor look: scanlines {}, stripes {}, glow {}, corners {}, curve {}, tone {} (renderer '{}')",
+        values.scanlines, values.stripes, values.glow, values.corners, values.curve, values.tone, impl_->renderer_name);
 }
 
 // Before a frame is drawn: the renderer may be made anew.
@@ -1328,8 +1329,25 @@ static std::optional<render::Rgba32Image> read_window(SDL_Renderer* renderer) {
     return image;
 }
 
+// The colour tone lies over everything else: each colour of the finished window is multiplied, which every renderer can
+// do without a shader.
+void Window::draw_tone() {
+    if (impl_->monitor.tone <= 0) {
+        return;
+    }
+    SDL_Renderer* renderer = impl_->renderer.get();
+    const ToneParts tone = tone_parts(impl_->monitor.tone);
+    if (!SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_MOD) ||
+        !SDL_SetRenderDrawColorFloat(renderer, tone.red, tone.green, tone.blue, 1.0F) ||
+        !SDL_RenderFillRect(renderer, nullptr)) {
+        detail::warn_sdl_error("colour tone", std::format("{} percent", impl_->monitor.tone));
+    }
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+}
+
 // The test picture, if one is asked for, and the frame goes to the screen.
 void Window::finish_frame() {
+    draw_tone();
     SDL_Renderer* renderer = impl_->renderer.get();
     if (impl_->grab) {
         const auto shown = read_window(renderer);
