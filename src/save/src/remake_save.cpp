@@ -1630,9 +1630,8 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (const std::string fault = rule_changes_fault(save.rule_changes.lines()); !fault.empty()) {
         e = e ? e : make_error(RemakeErrorCode::bad_value, name, 0, fault);
     }
-    for (const auto* lines :
-         {&save.campaign_run, &save.campaign_map, &save.campaign_briefing, &save.campaign_more, &save.campaign_pick,
-          &save.mod_scripts}) {
+    for (const auto* lines : {&save.campaign_run, &save.campaign_map, &save.campaign_briefing, &save.campaign_more,
+                              &save.campaign_pick, &save.mod_scripts}) {
         for (const std::string& line : *lines) {
             e = e ? e : check(is_wait_line(line), name, "a line of the campaign is not printable ASCII");
         }
