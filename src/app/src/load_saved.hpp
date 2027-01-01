@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What every list of saves does with the save the player has chosen, and how it draws one (game_menu.cpp).
+#include <functional>
 #include <string>
 
 #include "openmoo2/app/app.hpp"
@@ -21,6 +22,13 @@ void cut_to_row(const Session& session, std::string& name);
 // several people.
 [[nodiscard]] ui::Transition load_chosen(const Options& options, Session& session, const SaveSlot& slot, bool own,
                                          bool several);
+
+// A box with one sentence over a list of saves; the text in the codes of the game's fonts.
+[[nodiscard]] ui::Transition save_notice(Session& session, std::string text);
+// The question before something of the player goes: NO is marked, and Enter alone is none. Nothing happens when the box
+// cannot be shown.
+[[nodiscard]] ui::Transition ask_before_deleting(Session& session, std::string text,
+                                                 std::function<ui::Transition()> yes);
 
 // From a list of the menus into the game: the picture fades out and the map fades in; a message about a failure does
 // not.

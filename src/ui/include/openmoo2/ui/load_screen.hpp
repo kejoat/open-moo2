@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The Remake's page LOAD (#1800, #1802, docs/design/load-page.md) in the look of the original's dialogs
-// (native-look.md): first the playthroughs, when there are several, then the saves of one, ten in sight, with LOAD,
-// FOLDER and CANCEL below them; behind FOLDER the choice of the place, and a page that goes through the folders of the
+// (native-look.md): first the playthroughs, when there are several, then the saves of one, ten in sight, with their
+// buttons below them; behind FOLDER the choice of the place, and a page that goes through the folders of the
 // computer. Classic keeps the original's list (game_menu.hpp). The screen
 // knows no files: a LoadHost of the app tells what there is, piece by piece while it is still being read.
 #include <array>
@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,6 +57,7 @@ struct LoadLine {
     SaveRow row{};
     std::string tag{};    // which file it is: "Slot 3", "Quick", a name
     bool bright = false;  // what LOAD takes
+    bool can_go = false;  // DELETE may take it
 };
 struct LoadLines {
     std::string title{};  // the place
@@ -83,7 +85,8 @@ struct FolderLines {
     bool can_take = false;    // OPEN takes this folder
 };
 
-// What the app does for the page. Nothing here waits for a drive, and nothing changes a file.
+// What the app does for the page. Nothing here waits for a drive, and only what the player has said YES to changes a
+// file.
 class LoadHost {
 public:
     LoadHost() = default;
@@ -107,6 +110,8 @@ public:
     [[nodiscard]] virtual LoadLines saves() = 0;
     // The save on this line: into the game, or a box that says what is wrong.
     [[nodiscard]] virtual Transition load(std::size_t line) = 0;
+    // The question whether the save on this line shall go; the YES deletes it.
+    [[nodiscard]] virtual Transition delete_save(std::size_t line) = 0;
     [[nodiscard]] virtual std::vector<LoadPlace> places() = 0;
     // Takes a place; the page that follows.
     [[nodiscard]] virtual LoadPage take_place(std::size_t place) = 0;
@@ -125,15 +130,17 @@ struct LoadNote {
 [[nodiscard]] LoadNote load_note(const NativePainter& painter, bool path_shown, bool list_empty, std::string_view note);
 
 // ---- places (screen pixels) ----
-inline constexpr MetalPanel kLoadPanel{{141, 22}, {kMetalPieceWidth, kMetalPieceHeight}};
+inline constexpr MetalPanel kLoadPanel{{101, 22}, {2 * kMetalPieceWidth, kMetalPieceHeight}};
 struct LoadRows {
     std::int32_t pitch = 1;
     std::size_t visible = 1;
 };
 [[nodiscard]] LoadRows load_rows(LoadPage page) noexcept;
 [[nodiscard]] render::Rect load_row_rect(LoadPage page, std::size_t visible_row) noexcept;
-// 0 left, 1 middle, 2 right. The page with the places has the right one alone.
-[[nodiscard]] render::Rect load_button_rect(std::size_t index) noexcept;
+// The buttons of a page from left to right, and where each of them stands; an empty place for one the page has not.
+enum class LoadButton : std::uint8_t { load, remove, folder, cancel, open, up };
+[[nodiscard]] std::span<const LoadButton> load_buttons(LoadPage page) noexcept;
+[[nodiscard]] render::Rect load_button_rect(LoadPage page, LoadButton button) noexcept;
 
 class LoadScreen final : public Screen {
 public:
@@ -160,6 +167,8 @@ public:
     [[nodiscard]] const std::vector<LoadPlace>& places() const noexcept { return places_; }
     [[nodiscard]] const FolderLines& folder() const noexcept { return folder_; }
     [[nodiscard]] std::size_t first_line() const noexcept { return scroller_.first(); }
+    // DELETE was pressed: the next click on a save asks whether it shall go, instead of loading it.
+    [[nodiscard]] bool deleting() const noexcept { return deleting_; }
 
 private:
     void open(LoadPage page);
@@ -167,7 +176,11 @@ private:
     void light_taken();
     [[nodiscard]] std::size_t line_count() const noexcept;
     Transition back();
-    Transition press(std::size_t button);
+    Transition press(LoadButton button);
+    void set_buttons();
+    void enable(LoadButton button, bool on);
+    void choose_to_delete(bool on);
+    [[nodiscard]] Transition asked(Transition box);
     Transition click_row(std::size_t line);
     Transition load(std::size_t line);
     [[nodiscard]] std::optional<std::size_t> bright_line() const noexcept;
@@ -175,7 +188,8 @@ private:
     Transition key(const InputEvent& event);
     Transition click_game(std::size_t game, const InputEvent& event);
     void open_game();
-    [[nodiscard]] std::array<Bilingual, 3> button_words() const noexcept;
+    [[nodiscard]] Bilingual word_of(LoadButton button) const noexcept;
+    [[nodiscard]] char key_of(LoadButton button) const noexcept;
     void draw_games(NativePainter& painter) const;
     void draw_saves(NativePainter& painter) const;
     void draw_places(NativePainter& painter) const;
@@ -195,7 +209,8 @@ private:
     std::vector<LoadPlace> places_{};
     FolderLines folder_{};
     ListScroller scroller_;
-    ButtonRow buttons_;
+    ButtonRow buttons_;  // in the order of load_buttons(page_)
+    bool deleting_ = false;
     // False: the second click of a double click that opened this page belongs to the page before.
     bool clicked_here_ = false;
 };

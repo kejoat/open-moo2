@@ -43,6 +43,7 @@ openmoo2_add_module(app
         src/game_menu.cpp
         src/load_page.cpp
         src/save_shelf.cpp
+        src/deleted_saves.cpp
         src/game_sound.cpp
         src/game_to_be.cpp
         src/first_start.cpp

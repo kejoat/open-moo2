@@ -1058,7 +1058,7 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             } else {
                 const auto* page = dynamic_cast<const ui::LoadScreen*>(p.stack.top());
                 REQUIRE(page != nullptr);
-                click_in(p.stack, ui::load_button_rect(1));  // FOLDER
+                click_in(p.stack, ui::load_button_rect(page->page(), ui::LoadButton::folder));  // FOLDER
                 REQUIRE(page->page() == ui::LoadPage::places);
                 click_in(p.stack, ui::load_row_rect(ui::LoadPage::places, 1));
                 // Two games, and a campaign with two branches (#1802).
@@ -1066,7 +1066,7 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
                 REQUIRE(page->games().games.size() == 3);
                 const auto open_game = [&](std::size_t game) {
                     click_in(p.stack, ui::load_row_rect(ui::LoadPage::games, game));
-                    click_in(p.stack, ui::load_button_rect(0));
+                    click_in(p.stack, ui::load_button_rect(page->page(), ui::LoadButton::load));
                     REQUIRE(page->page() == ui::LoadPage::saves);
                     CHECK(page->saves().title == (language == Language::german ? "Sicherungen" : "Backups"));
                 };
@@ -1600,7 +1600,7 @@ TEST_CASE("menus: LOAD shows the playthroughs first in the Remake, Classic keeps
             ui::Surface picture;
             p.stack.draw(picture);
             dump(picture, language == Language::german ? "playthroughs-de" : "playthroughs-en");
-            click_in(p.stack, ui::load_button_rect(0));
+            click_in(p.stack, ui::load_button_rect(page->page(), ui::LoadButton::load));
             CHECK(page->page() == ui::LoadPage::saves);
             CHECK(page->saves().lines.size() == 3);
         }
@@ -1630,7 +1630,7 @@ TEST_CASE("menus: LOAD says the whole sentence of a folder that cannot be used (
             p.stack.push(std::move(*list));
             const auto* page = dynamic_cast<const ui::LoadScreen*>(p.stack.top());
             REQUIRE(page != nullptr);
-            click_in(p.stack, ui::load_button_rect(1));
+            click_in(p.stack, ui::load_button_rect(page->page(), ui::LoadButton::folder));
             REQUIRE(page->page() == ui::LoadPage::places);
             return page;
         };
@@ -1766,7 +1766,7 @@ TEST_CASE("menus: the words of a save without a name, of a closed folder and of 
         p.stack.push(std::move(*list));
         const auto* page = dynamic_cast<const ui::LoadScreen*>(p.stack.top());
         REQUIRE(page != nullptr);
-        click_in(p.stack, ui::load_button_rect(1));
+        click_in(p.stack, ui::load_button_rect(page->page(), ui::LoadButton::folder));
         const auto last =
             std::ranges::find(page->places(), german ? "Letzter Ordner" : "Last Folder", &ui::LoadPlace::title);
         REQUIRE(last != page->places().end());
@@ -1791,7 +1791,7 @@ TEST_CASE("menus: the words of a save without a name, of a closed folder and of 
         CHECK(drawn == render::utf8_to_font_text(note));
         // With a path above it there is one line.
         const app::ListBreaksOff after(1);
-        click_in(p.stack, ui::load_button_rect(1));
+        click_in(p.stack, ui::load_button_rect(page->page(), ui::LoadButton::folder));
         click_in(p.stack, ui::load_row_rect(ui::LoadPage::places, page->places().size() - 1));
         REQUIRE(page->page() == ui::LoadPage::folders);
         REQUIRE(page->folder().lines.size() == 1);
