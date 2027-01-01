@@ -209,7 +209,7 @@ std::string cannot_be_read(const Session& session, std::string_view why) {
         "This file is damaged, or it is no campaign. Get it once more from where you found it. The log file of the "
         "program says what exactly is wrong.",
         "Diese Datei ist beschädigt, oder sie ist keine Kampagne. Hol sie dir noch einmal dort, wo du sie gefunden "
-        "hast. Was genau nicht stimmt, steht in der Protokolldatei des Programms.");
+        "hast. Was genau nicht stimmt, steht in der Logdatei des Programms.");
 }
 // A whole archive with a campaign the game refuses. One for a newer OpenMOO2 has no mistake and says so.
 std::string cannot_be_played(const Session& session, const std::vector<campaign::Problem>& problems) {
@@ -226,7 +226,7 @@ std::string cannot_be_played(const Session& session, const std::vector<campaign:
         "This campaign has mistakes in it and cannot be played. Only its author can repair it. The log file of the "
         "program says what exactly is wrong.",
         "In dieser Kampagne stecken Fehler, man kann sie nicht spielen. Nur ihr Autor kann sie berichtigen. Was genau "
-        "nicht stimmt, steht in der Protokolldatei des Programms.");
+        "nicht stimmt, steht in der Logdatei des Programms.");
 }
 
 // Release the archive before inspecting other files. Only the original bytes and the playable texts stay. The error is

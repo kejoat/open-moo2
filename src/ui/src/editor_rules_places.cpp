@@ -651,7 +651,7 @@ std::vector<MapRulesScreen::Spot> MapRulesScreen::make_spots(bool all) const {
         out.push_back(
             {.id = taking() ? kPick : kList, .kind = Spot::Kind::map, .rect = at.list, .enabled = !rows().empty()});
         if (taking()) {
-            out.push_back({.id = kClosePick, .rect = at.close, .label = say({"Close", "Zurück"})});
+            out.push_back({.id = kClosePick, .rect = at.close, .label = say({"Close", "Schließen"})});
         }
     }
     if (at.sentences.w > 0 && !taking()) {
