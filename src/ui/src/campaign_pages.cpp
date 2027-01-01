@@ -87,7 +87,20 @@ CampaignPage::CampaignPage(std::shared_ptr<const MetalArt> art, std::array<std::
       hooks_(std::move(hooks)),
       escape_(escape),
       scroller_({}, 1),
-      buttons_(std::vector<render::Rect>(words_[1].empty() ? std::size_t{1} : std::size_t{2})) {}
+      buttons_(std::vector<render::Rect>(words_[1].empty() ? std::size_t{1} : std::size_t{2})) {
+    panel_ = {{}, {kResultPieces * kMetalPieceWidth, 0}};  // until the first picture knows how much there is to say
+    panel_.at = {(kScreenSize.w - panel_.rect().w) / 2, (kScreenSize.h - panel_.rect().h) / 2};
+    place_buttons();
+}
+
+void CampaignPage::place_buttons() {
+    constexpr std::int32_t kButton = 170, kApart = 103;
+    const std::int32_t middle = panel_.rect().w / 2;
+    for (std::size_t i = 0; i < buttons_.count(); ++i) {
+        const std::int32_t at = buttons_.count() == 1 ? middle : i == 0 ? middle - kApart : middle + kApart;
+        buttons_.move(i, panel_.button(at, kButton));
+    }
+}
 
 Transition CampaignPage::press(std::size_t button) const {
     const auto& hook = button == 0 ? hooks_.go : hooks_.other;
@@ -153,7 +166,7 @@ Transition CampaignPage::handle(const InputEvent& e) {
 MarkFields CampaignPage::mark_fields() const {
     MarkFields out;
     out.light = MarkLight::orange;
-    if (buttons_.count() > 1 && arranged_) {
+    if (buttons_.count() > 1) {
         out.chosen = buttons_.rect(chosen_);
     }
     return out;
@@ -196,12 +209,7 @@ void CampaignPage::arrange(NativePainter& painter, std::int32_t pieces_wide, std
     scroller_.set_place({list.x + list.w - kScrollBarWidth - 2, top, kScrollBarWidth, list.y + list.h - 4 - top},
                         static_cast<std::size_t>(rows()));
     scroller_.set_total(lines_.size());
-    constexpr std::int32_t kButton = 170, kApart = 103;
-    const std::int32_t middle = panel_.rect().w / 2;
-    for (std::size_t i = 0; i < buttons_.count(); ++i) {
-        const std::int32_t at = buttons_.count() == 1 ? middle : i == 0 ? middle - kApart : middle + kApart;
-        buttons_.move(i, panel_.button(at, kButton));
-    }
+    place_buttons();
 }
 
 const TextLook& CampaignPage::look_of(Piece::Look look) noexcept {
