@@ -18,6 +18,7 @@
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/sim/turn_small.hpp"
 
 using namespace openmoo2;
@@ -594,11 +595,25 @@ TEST_CASE("turn links: refusing one's own election delays war until the treaty u
         CHECK((t.players.u8(0, kTreaty + 1) >= 4) == (answer == 1));
         CHECK(t.players.u8(1, kTreaty) == t.players.u8(0, kTreaty + 1));
         CHECK(t.players.mark(kCouncilWars + 1) == 0);
+        // The person is told why, once, and nobody else.
+        const auto told = [&t] {
+            std::vector<std::pair<int, int>> out;
+            for (const TurnEffect& e : t.effects) {
+                const auto m = message_of(e);
+                if (m && m->second.kind == static_cast<int>(MessageKind::election_war)) {
+                    out.emplace_back(m->first, m->second.u8(2));
+                }
+            }
+            return out;
+        };
+        CHECK(told() == (answer == 1 ? std::vector<std::pair<int, int>>{{0, 1}} : std::vector<std::pair<int, int>>{}));
         // Peace made later is not undone by the same refusal.
         t.players.w8(0, kTreaty + 1, 0);
         t.players.w8(1, kTreaty, 0);
+        t.effects.clear();
         REQUIRE(run_only(t, rules, kStepDiplomacyAttitudeDrift).ok);
         CHECK(t.players.u8(0, kTreaty + 1) == 0);
+        CHECK(told().empty());
     }
 }
 

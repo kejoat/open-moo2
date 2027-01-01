@@ -224,6 +224,12 @@ TEST_CASE("turn summary: a colony's production with the next item and the click"
     const SummaryMessage sold = summary_message(s, 0, record({0, 50, 6, 1, 0xFE, 0xFF, 0xFF, 0xFF}));
     REQUIRE(sold.parts.size() == 1);
     CHECK(sold.parts[0] == SummaryPart{kOwnSpyWithoutRoom, {place(2)}});
+    // The war after a refused election names the other empire (#2326).
+    const SummaryMessage war = summary_message(s, 0, record({23, 0, 1}));
+    REQUIRE(war.parts.size() == 1);
+    CHECK(war.parts[0].r_string == kOwnElectionWar);
+    CHECK(war.parts[0].values.front().kind == SummaryValue::Kind::race);
+    CHECK(summary_records(s, 0, record({23, 0, 1})).empires == std::vector<int>{1});
 }
 
 TEST_CASE("turn summary: a finished refit has its own sentence (#933)", "[sim][info]") {

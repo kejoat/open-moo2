@@ -154,6 +154,7 @@ EventKind record_kind(const sim::Message& m) {
         case K::spy_caught:
             return EventKind::spy;
         case K::treaty:
+        case K::election_war:
             return EventKind::diplomacy;
         case K::artifacts:
             return EventKind::research;
@@ -313,6 +314,7 @@ StopCause record_cause(const sim::Message& record) noexcept {
         case K::spy_caught:
             return StopCause::spy;
         case K::treaty:
+        case K::election_war:
             return StopCause::diplomacy;
         case K::leader_dismissed:
             return StopCause::leader;

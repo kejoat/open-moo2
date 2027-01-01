@@ -41,6 +41,7 @@ struct SummaryValue {
 inline constexpr int kOwnSettlersStarClosed = -2;  // number, planet
 inline constexpr int kOwnSettlersColonyGone = -3;  // number, planet
 inline constexpr int kOwnSpyWithoutRoom = -4;      // planet
+inline constexpr int kOwnElectionWar = -5;         // race
 
 // One format with its values in the order of the format; the parts of a message follow each other without a blank (the
 // formats of the later parts start with blanks).

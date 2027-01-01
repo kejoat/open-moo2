@@ -278,6 +278,7 @@ a ship, everything behind +5 of kind 15 (routine 0x101768) and behind +6 of kind
 | 20 | 136 | technologies found in ancient artifacts | first small step | +2 star, +3, +4 technologies |
 | 21 | 137 | a joke: only at stardate 3502.4 when the computer's date is 1 April (kept in both modes; a recording takes that turn as it was, #941) | event messages, all empires | |
 | 22 | 138 | a leader dismissed for lack of money | money recovery | +2 leader |
+| 23 | none | Remake only, in a campaign (#2326): the war that a locked treaty had held back after the reader refused their own election; the original and older versions print nothing for it | diplomacy attitude drift (step 10) | +2 the other empire |
 
 Quirks: the text for an expired peace never appears, because its test (0x4DD2B) compares the address of the counter instead of the counter with 0, so a peace does not
 end there either (*read* again 2026-12-24; the routine equals the model in the oracle, [`diplomacy.md`](diplomacy.md));
