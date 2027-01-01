@@ -92,7 +92,7 @@ public:
 
     // The room that the code of a free seat has beside three buttons: for the widest one there can be, so that none is
     // ever shortened (somebody reads it out).
-    static constexpr std::int32_t kCodeRoom = 124;
+    static constexpr std::int32_t kCodeLeft = 232, kCodeRoom = 124;
 
     // Pictures for other seats, asked for when somebody chooses a banner the room does not have yet; null = it stays
     // without.

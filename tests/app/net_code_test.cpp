@@ -299,6 +299,31 @@ TEST_CASE("network codes: NEW CODE works in every state of a seat in which nobod
     }
 }
 
+TEST_CASE("network codes: whoever has lost the seat is turned away at the door and hears nothing of the game (#2595)",
+          "[app][net][code]") {
+    Opened o("openmoo2-net-code-lost", 3);
+    o.open();
+    Program& guest = o.joins(typed(code_of(o, 1)));
+    const app::SeatKey secret = Opened::line_of(guest).secret();
+    ends(o, guest);
+    const auto comes_back = [&] {
+        Program& late = o.joins(secret);
+        const bool nothing = Opened::line_of(late).refused_at_door() && !Opened::line_of(late).host();
+        ends(o, late);
+        return nothing;
+    };
+    SECTION("the seat is no one for a guest any more") {
+        o.game().host()->take_back(1);
+        CHECK(comes_back());
+    }
+    SECTION("it is offered to somebody else") {
+        REQUIRE(o.game().host()->offer_anew(1));
+        CHECK(comes_back());
+        CHECK(Opened::line_of(o.joins(typed(code_of(o, 1)))).here());
+        CHECK(comes_back());
+    }
+}
+
 TEST_CASE("network codes: a line that broke needs no code, also when it broke in the middle of a turn (#2595)",
           "[app][net][code][hotseat]") {
     Opened o("openmoo2-net-code-back", 2);
