@@ -42,8 +42,8 @@ void contact(RuleWriter& w) {
 
 void treaties(RuleWriter& w) {
     constexpr int kPeace = 30;  // turns a peace is protected, then it ends (Diplomacy::make_peace)
-    w.page("treaties", "Treaties", "Verträge", "pact alliance peace war tribute diplomacy",
-           "Pakt Nichtangriffspakt Bündnis Frieden Krieg Tribut Diplomatie")
+    w.page("treaties", "Treaties", "Verträge", "peace war pact alliance tribute diplomacy",
+           "Frieden Krieg Pakt Nichtangriffspakt Bündnis Tribut Diplomatie")
         .fact("Peace", "Frieden", "%1 turns, longer with a tribute; then no treaty, but no war",
               "%1 Spielzüge, mit Tribut länger; dann kein Vertrag, aber kein Krieg", {num(kPeace)})
         .fact("Pact", "Nichtangriffspakt", "holds until somebody breaks it", "gilt, bis ihn jemand bricht")
@@ -137,7 +137,7 @@ void trade(RuleWriter& w) {
 
 void mood(RuleWriter& w) {
     w.page("mood", "What others think of you", "Was andere von dir halten",
-           "relations attitude diplomacy like hate friend", "Beziehung Verhältnis Stimmung Diplomatie mögen Freund")
+           "relations attitude diplomacy like hate friend", "Stimmung Beziehung Verhältnis Diplomatie mögen Freund")
         .say(
             "Every computer empire has a mood towards you. It decides about their answers, their "
             "<rule:votes|votes> and about war.",
@@ -308,8 +308,9 @@ void votes(RuleWriter& w) {
 void speed(RuleWriter& w) {
     constexpr int kNoLimit = 255;
     const sim::MovementRules& m = w.rules().movement;
-    w.page("speed", "Speed and range", "Geschwindigkeit und Reichweite", "drive fuel parsec supply far fast travel",
-           "Antrieb Treibstoff Parsec Nachschub weit schnell Tempo Reise");
+    w.page("speed", "Speed and range", "Geschwindigkeit und Reichweite",
+           "drive fuel parsec supply far fast travel navigator",
+           "Antrieb Treibstoff Parsec Nachschub weit schnell Tempo Reise Navigator");
     for (std::size_t k = 0; k < m.drive_tech.size(); ++k) {
         const std::string label = technology_mark(m.drive_tech[k]);
         w.fact(label, label, "%1 parsecs a turn", "%1 Parsec je Spielzug", {num(m.drive_parsecs[k])});

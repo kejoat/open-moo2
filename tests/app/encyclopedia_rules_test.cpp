@@ -563,6 +563,9 @@ TEST_CASE("rule pages: the modifications of missiles do what the page says (#281
     for (int tech = 1; tech < sim::kResearchApps; ++tech) {
         known.players.w8(0, 0x117 + tech, 3);
     }
+    for (int last = 0; last < 8; ++last) {  // and the field at the end of every branch some times over
+        known.players.w8(0, 0x21C + last, 5);
+    }
     const sim::ShipDesign design(rules.design, known);
     const std::string text = whole(Reader(rules).pages().at("missile-modifications"));
     const auto listed = [&text](std::string_view before) {  // the numbers the sentence names
@@ -699,9 +702,9 @@ TEST_CASE("rule pages: the gravity of a planet and what it costs (#2813)", "[app
     const app::RulePage en = app::gravity_lines(book);
     REQUIRE(en.facts.size() == 3);
     CHECK(en.facts[0].label == "W687W:");
-    CHECK(en.facts[0].value == "-25 % (R452R: 0 %)");
-    CHECK(en.facts[1].value == "0 % (R452R: -25 %)");
-    CHECK(en.facts[2].value == "-50 % (R453R: 0 %)");
+    CHECK(en.facts[0].value == "-25% (R452R: 0%)");
+    CHECK(en.facts[1].value == "0% (R452R: -25%)");
+    CHECK(en.facts[2].value == "-50% (R453R: 0%)");
     CHECK(en.text.find("\"T131T\"") != std::string::npos);
     Reader hides(rules, Language::german);
     hides.hidden = {131};

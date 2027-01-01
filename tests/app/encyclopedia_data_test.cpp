@@ -217,6 +217,9 @@ TEST_CASE("encyclopedia: the page about the breakthrough follows the rule for su
         REQUIRE(book.has_value());
         int found = 0;
         for (const ui::BookPage& p : (*book)->pages) {
+            if (p.area != ui::BookArea::technologies) {  // leaders have levels, too
+                continue;
+            }
             for (const ui::BookFact& fact : p.facts) {
                 if (fact.value.find(session.language == Language::german ? "je Stufe" : "per level") !=
                     std::string::npos) {
@@ -660,6 +663,18 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         const auto gravity = b.page_of_record(340);
         REQUIRE(gravity);
         CHECK(b.pages[*gravity].facts.size() == 3);
+        // The German data calls it otherwise than most people do.
+        CHECK((language != Language::german || std::ranges::count(b.matches("schwerkraft"), *gravity) == 1));
+        // A word that a page's own search words begin with leads there first, before pages that have it inside another.
+        const bool german = language == Language::german;
+        for (const auto& [words, id] :
+             {std::pair{german ? "frieden" : "peace", "treaties"}, std::pair{german ? "flucht" : "flee", "retreat"}}) {
+            CAPTURE(words);
+            const auto found = b.matches(words);
+            const auto at = std::ranges::find_if(found, [&b, id](std::size_t i) { return b.pages[i].id == id; });
+            REQUIRE(at != found.end());
+            CHECK(at - found.begin() < 3);
+        }
         CHECK(with_sentences[0] > 200);  // technologies
         CHECK(with_sentences[1] > 35);   // buildings
         CHECK(with_sentences[2] > 60);   // parts of ships
@@ -701,7 +716,10 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                 const std::string other = session.assets->language() == 1 ? " BC" : " MC";
                 const bool own = page.area == ui::BookArea::rules;     // the other texts are the game's
                 CHECK(page.text.find("<rule:") == std::string::npos);  // every mark has become a link (#2816, #2817)
-                CHECK((!own || page.text.find('<') == std::string::npos));
+                for (std::size_t at = 0; own && (at = page.text.find("<r", at)) != std::string::npos; ++at) {
+                    // The sign alone is a letter in the French and the Spanish data.
+                    CHECK_FALSE((at + 2 < page.text.size() && page.text[at + 2] >= '0' && page.text[at + 2] <= '9'));
+                }
                 CHECK_FALSE((own && page.text.find(other) != std::string::npos));
                 CHECK(page.record != 228);  // the placeholder "no modification"
                 for (const ui::BookFact& fact : page.facts) {
@@ -906,11 +924,22 @@ TEST_CASE("encyclopedia: the links are the names of pages in the texts, with any
             }
         }
         CHECK(in_texts > 900);
-        // The pages about planets hold no help for the columns of a list, only the sentence of ours.
+        // The pages about planets hold no help for the columns of a list, only the sentence of ours; the one about
+        // gravity says how its numbers count before that (#2813).
         for (const ui::BookPage& page : pages) {
             if (page.area == ui::BookArea::planets) {
-                CHECK(page.text.starts_with(language == Language::german ? "Mehr " : "More "));
-                CHECK(page.links.size() == 3);
+                CAPTURE(page.name, page.text);
+                const std::size_t more = page.text.find(render::utf8_to_font_text(
+                    language == Language::german ? "Mehr über Planeten" : "More about planets"));
+                CHECK((page.record == 340 ? more != std::string::npos && more > 100 : more == 0));
+                CHECK_FALSE(page.text.starts_with('\n'));
+                std::set<std::size_t> others;
+                for (const ui::BookLink& link : page.links) {
+                    if (pages.at(link.page).area == ui::BookArea::planets) {
+                        others.insert(link.page);
+                    }
+                }
+                CHECK(others.size() == 3);
             }
         }
         // The words of a missile's text for modifications without a page of their own lead to our page about them, and

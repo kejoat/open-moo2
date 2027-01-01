@@ -261,8 +261,8 @@ void missile_modifications(RuleWriter& w) {
 }
 
 void retreat(RuleWriter& w) {
-    w.page("retreat", "Order of a battle and retreat", "Ablauf und Rückzug", "initiative turn flee withdraw rounds end",
-           "Initiative Reihenfolge fliehen zurückziehen Runden Ende Kampf");
+    w.page("retreat", "Order of a battle and retreat", "Ablauf und Rückzug", "flee initiative turn withdraw rounds end",
+           "Flucht fliehen Initiative Reihenfolge zurückziehen Runden Ende Kampf");
     only_by_hand(w);
     if (w.on(sim::kShipInitiativeRule)) {
         w.say(

@@ -536,7 +536,7 @@ private:
         for (std::size_t row = 0; row < sim::kDesignComputers; ++row) {
             const std::span<const std::int32_t> s{d.computer[row].data(), d.computer[row].size()};
             part(s[0], "computer", "Computer",
-                 {{tr("Attack:", "Angriff:"), std::format("+{} %", s[7])},
+                 {{tr("Attack:", "Angriff:"), std::format("+{}", s[7]) + tr("%", " %")},
                   {tr("Cost:", "Kosten:"), industry(by_hull(s.subspan(1, 6)))}},
                  computers);
         }
@@ -548,8 +548,8 @@ private:
         }
         for (std::size_t row = 0; row < sim::kDesignArmours; ++row) {
             const auto& a = d.armour[row];
-            part(a[0], "armour", "Panzerung", {{tr("Hit points:", "Trefferpunkte:"), std::format("+{} %", a[1])}},
-                 armours);
+            part(a[0], "armour", "Panzerung",
+                 {{tr("Hit points:", "Trefferpunkte:"), std::format("+{}", a[1]) + tr("%", " %")}}, armours);
         }
         constexpr std::int32_t kNoLimit = 255;  // the table's mark for a range without end
         for (std::size_t row = 0; row < sim::kDesignFuels; ++row) {
@@ -635,14 +635,15 @@ private:
                     page.facts.push_back({word(ui::kPlanetClimateWords[c]) + ":",
                                           tr("food ", "Nahrung ") + std::format("{}", e.climate_food[c]) +
                                               tr(", population ", ", Bevölkerung ") +
-                                              std::format("{} %", e.climate_pop_percent[c])});
+                                              std::format("{}", e.climate_pop_percent[c]) + tr("%", " %")});
                     page.kinds.push_back(trimmed(word(ui::kPlanetClimateWords[c])));
                 }
                 page.shows = ui::BookShows::climates;
             } else if (record == kGravityRecord) {  // #2813
                 RulePage lines = gravity_lines(*rules_book_);
                 page.facts = std::move(lines.facts);
-                page.text += "\n\n" + lines.text;
+                page.text = std::move(lines.text);
+                page.also = lines.also + " " + page.also;  // beside the name of the data
             } else if (record == kMineralRecord) {
                 for (std::size_t m = 0; m < e.mineral_industry.size(); ++m) {
                     page.facts.push_back({word(ui::kPlanetMineralWords[m]) + ":",
