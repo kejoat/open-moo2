@@ -210,9 +210,12 @@ void spies(RuleWriter& w) {
             "Gebäude, wenn sie 70 voraus sind. Ein Wurf von 100 gelingt immer.")
         .say(
             "A second pair of throws, in which the guards get 20 points more, shows who is caught: the side that is "
-            "80 behind loses a spy. Hidden spies are harder to catch.",
+            "80 behind loses a spy. Here, too, a throw of 100 always succeeds, so even the best spy can be caught. "
+            "Hidden "
+            "spies are harder to catch.",
             "Ein zweites Paar Würfe, bei dem die Wachen 20 Punkte mehr haben, zeigt, wer erwischt wird: Wer 80 "
-            "zurückliegt, verliert einen Spion. Versteckte Spione sind schwerer zu fassen.")
+            "zurückliegt, verliert einen Spion. Auch hier gelingt ein Wurf von 100 immer, also kann es auch den besten "
+            "Spion treffen. Versteckte Spione sind schwerer zu fassen.")
         .part()
         .say(
             "The dearer a technology, the likelier it is stolen; never one from the field you are researching. As the "
