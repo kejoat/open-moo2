@@ -836,13 +836,26 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
     return r;
 }
 
+// Whether one of the paying monsters at the star came by itself: a raid of the story (#2928) asks for nothing.
+bool BattleSearch::takes_money(int star) const {
+    const int payee = layout_of(s_.players).code(kPayingMonster);
+    for (int i = 0; i < s_.num_ships; ++i) {
+        if (s_.ships.i8(i, kShOwner) == payee && s_.ships.u16(i, kShTrip) == (star & 0xFFFF) &&
+            !ship_raids(s_.ships, i)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // 0xE9CD3: one monster leaves (the lowest slot when several came together); the others stay and do not attack in this
 // turn, because the side's mark at the star goes.
 void BattleSearch::pay_monster(int player, int from, int to) {
     const int payee = layout_of(s_.players).code(kPayingMonster);
     int ship = -1;
     for (int i = s_.num_ships - 1; i >= 0; --i) {
-        if (s_.ships.i8(i, kShOwner) == payee && s_.ships.u16(i, kShTrip) == (from & 0xFFFF)) {
+        if (s_.ships.i8(i, kShOwner) == payee && s_.ships.u16(i, kShTrip) == (from & 0xFFFF) &&
+            !ship_raids(s_.ships, i)) {
             ship = i;
         }
     }
@@ -915,7 +928,8 @@ void BattleSearch::run() {
             s_.players.w8(defender, kPlLastAttacker, attacker);
         }
         // A monster that can be paid to leave.
-        if (layout_of(s_.players).is(kPayingMonster, attacker) && colony != -1 && human(defender)) {
+        if (layout_of(s_.players).is(kPayingMonster, attacker) && colony != -1 && human(defender) &&
+            takes_money(star)) {
             const int answer = env_.monster_popup(defender, star);
             // The dialog only offers what can be paid and another star.
             if (answer >= 0 && answer < num_stars_ && answer != star &&

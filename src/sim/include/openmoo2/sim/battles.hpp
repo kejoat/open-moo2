@@ -180,6 +180,7 @@ private:
     void determine_retreat(int star, int side, int colony);
     // The side keeps a colony at the star when it loses the battle for `colony` (-1 none): its ships stay.
     [[nodiscard]] bool keeps_colony(int star, int side, int colony);
+    [[nodiscard]] bool takes_money(int star) const;
     // A hyperspace flux runs and takes the ships of this side that withdraw.
     [[nodiscard]] bool flux_takes(int side) const;
     void kill_noncombat(const std::vector<int>& fleet);

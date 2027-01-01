@@ -410,6 +410,62 @@ TEST_CASE("campaign: given empires, designs and the effects on ships, treaties a
     wrong(make, with(designs, "\"id\": \"settlers\"", "\"id\": \"guard\""), "two of the design guard");
 }
 
+TEST_CASE("campaign: raids and closed roads are read, and their mistakes are named (#2928)", "[campaign][raids]") {
+    using Kind = sim::CampaignDesign::Kind;
+    using Order = sim::CampaignOrderKind;
+    const std::string designs = R"("designs": [{ "id": "small", "kind": "invader", "hull": 4, "name": "hello" },
+{ "id": "beast", "kind": "monster", "monster": 0 }, { "id": "guard", "hull": 1 }],)";
+    const auto with_effects = [&](const std::string& effects, const std::string& ships) {
+        return with(small_campaign(), "\"goals\": [", ships + "\"at_start\": [" + effects + "], \"goals\": [");
+    };
+    const std::string raid =
+        R"({ "do": "create_ships", "who": "invaders", "place": "gate", "design": "small", "count": { "easy": 1, "normal": 2, "hard": 3 }, "group": "raid", "hold": true })";
+    const std::string beasts = R"({ "do": "create_ships", "who": "monsters", "place": "gate", "design": "beast" })";
+    const std::string road =
+        R"({ "do": "game_event", "event": "closed_road", "turns": { "easy": 1, "normal": 5, "hard": 100 } })";
+    const ReadResult r = read_campaign(with_effects(
+        raid + ", " + beasts + ", " + road + R"(, { "do": "order", "group": "raid", "order": "free" })", designs));
+    INFO(sentences_of(r.problems));
+    REQUIRE(r.campaign);
+    const Map& map = r.campaign->station("first")->map;
+    const sim::Mission mission = make_mission(*r.campaign, map, Level::hard);
+    REQUIRE(mission.at_start.size() == 4);
+    CHECK(mission.designs[0].kind == Kind::invader);
+    CHECK(mission.designs[0].hull == 4);
+    CHECK(mission.designs[1].kind == Kind::beast);
+    CHECK(mission.designs[1].monster == 0);
+    CHECK(mission.at_start[0].kind == Order::create_ships);
+    CHECK(mission.at_start[0].who == -1);
+    CHECK(mission.at_start[0].amount == 3);
+    CHECK(mission.at_start[0].hold);
+    CHECK(mission.at_start[1].who == -1);
+    CHECK(mission.at_start[1].index == -1);
+    CHECK(mission.at_start[2].kind == Order::close_roads);
+    CHECK(mission.at_start[2].amount == 100);
+
+    const auto wrong = [&](const std::string& effect, const std::string& ships_of_map, std::string_view sentence) {
+        const std::string text = told(with_effects(effect, ships_of_map));
+        INFO(text);
+        CHECK(contains(text, sentence));
+    };
+    wrong(with(raid, "invaders", "monsters"), designs, "The ships \"small\" do not belong to those who get them");
+    wrong(with(raid, "invaders", "rival"), designs, "The ships \"small\" do not belong to those who get them");
+    wrong(with(raid, "\"small\"", "\"guard\""), designs, "The ships \"guard\" do not belong to those who get them");
+    wrong(with(raid, "invaders", "pirates"), designs, "There is no empire \"pirates\"");
+    wrong(R"({ "do": "give_money", "who": "invaders", "amount": 5 })", designs, "There is no empire \"invaders\"");
+    wrong(with(raid, "\"group\": \"raid\", ", ""), designs, "\"hold\" needs a \"group\"");
+    wrong(raid, with(designs, "\"hull\": 4", "\"hull\": 5"), "from 0 to 4");
+    wrong(raid, with(designs, "\"monster\": 0", "\"monster\": 5"), "from 0 to 4");
+    wrong(raid, with(designs, ", \"hull\": 4", ""), "needs \"hull\"");
+    wrong(raid, with(designs, "\"monster\": 0", "\"hull\": 0"), "does not know \"hull\"");
+    wrong(with(road, "100", "101"), designs, "from 1 to 100");
+    wrong(with(road, "closed_road", "plague"), designs, "closed_road");
+    wrong(R"({ "do": "game_event", "event": "closed_road" })", designs, "needs \"turns\"");
+    // Nobody can have one of the two words as his id.
+    const std::string taken = with(small_campaign(), "\"id\": \"third\"", "\"id\": \"monsters\"");
+    CHECK(contains(told(taken), "An empire cannot be called \"monsters\""));
+}
+
 TEST_CASE("campaign: the guide of a map is read, and its mistakes are named (#532)", "[campaign]") {
     const std::string ships =
         R"("designs": [{ "id": "scout", "hull": 0 }], "at_start": [{ "do": "remove_ships", "who": "player" },

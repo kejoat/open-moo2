@@ -689,6 +689,74 @@ TEST_CASE("campaign game: held ships and a locked treaty through turns, a save a
     CHECK(s.save->campaign_marks.empty());
 }
 
+TEST_CASE("campaign game: a raid and closed roads through an undo, a save and the replay (#2928)",
+          "[app][campaign][saves][raids]") {
+    Game g = running_game("campaign-raid", save::SidecarMode::modern);
+    app::Session& s = g.session;
+    s.comforts.replays = true;
+    s.comforts.undo_orders = true;
+    set_money(s, 200);
+    const std::string start =
+        R"("designs": [{ "id": "beast", "kind": "monster", "monster": 1 }, { "id": "small", "kind": "invader", "hull": 0 }],
+"at_start": [{ "do": "create_ships", "who": "monsters", "place": "gate", "design": "beast", "count": 2, "group": "raid", "hold": true },
+{ "do": "create_ships", "who": "invaders", "place": "gate", "design": "small" },
+{ "do": "game_event", "event": "closed_road", "turns": 3 }],
+"goals": [)";
+    put_campaign(s, test::with(test::with(patient(), "\"star\": 3", "\"star\": 12"), "\"goals\": [", start));
+    const auto raiders = [&s] {
+        return std::ranges::count_if(s.save->campaign_marks.ships,
+                                     [](std::uint32_t mark) { return (mark & sim::kShipRaidBit) != 0; });
+    };
+    const auto roads = [&s] {
+        const auto state = save::to_turn_state(*s.save, "s");
+        REQUIRE(state.has_value());
+        return sim::closed_turns(state->players);
+    };
+    CHECK(raiders() == 3);
+    CHECK(roads() == 3);
+    REQUIRE(app::end_turn(s).empty());
+    CHECK(raiders() == 2);  // the one without "hold" is gone
+    CHECK(roads() == 2);
+
+    // An order that is taken back brings back the same raid, no other one.
+    const save::CampaignMarks marks = s.save->campaign_marks;
+    const app::ReplayBytes before = app::replay_image(*s.save);
+    s.undo.observe(s);
+    REQUIRE(app::issue_command(s, {.player = 0, .order = sim::SetTaxRate{.percent = 20}}).ok());
+    s.undo.observe(s);
+    CHECK(app::replay_image(*s.save) != before);
+    CHECK(s.save->campaign_marks == marks);
+    REQUIRE(s.undo.take_back(s).has_value());
+    CHECK(s.save->campaign_marks == marks);
+    CHECK(app::replay_image(*s.save) == before);
+
+    REQUIRE(app::save_to_slot(s, 5, "raid").empty());
+    REQUIRE(app::end_turn(s).empty());
+    CHECK(roads() == 1);
+    const app::ReplayBytes image = app::replay_image(*s.save);
+    const auto end = s.save;
+    auto player = app::ReplayPlayer::open(s);
+    INFO((player ? std::string{} : player.error()));
+    REQUIRE(player.has_value());
+    while ((*player)->step()) {
+    }
+    CHECK((*player)->problem().empty());
+    CHECK(app::replay_image(*(*player)->session().save) == image);
+
+    REQUIRE(app::load_into_session(g.options, s, app::game_save_path(s, s.save_dir, "SAVE5")).has_value());
+    CHECK(s.save->campaign_marks == marks);
+    REQUIRE(app::end_turn(s).empty());
+    // The same turn again; the name of the save differs.
+    CHECK(s.save->campaign_marks == end->campaign_marks);
+    CHECK(s.save->header.rng_seed == end->header.rng_seed);
+    CHECK(s.save->tail == end->tail);  // the events
+    REQUIRE(s.save->ships.size() == end->ships.size());
+    for (std::size_t k = 0; k < end->ships.size(); ++k) {
+        INFO("ship slot " << k);
+        CHECK(s.save->ships[k].raw == end->ships[k].raw);
+    }
+}
+
 // Another empire says that it goes to war while the campaign holds the peace: nothing comes of it, and the recording,
 // which does not know the campaign, has to say the same (#1164).
 TEST_CASE("campaign game: an order that a locked treaty stops is played again as it was (#1164)",

@@ -1097,7 +1097,7 @@ bool Events::monster_about(int k) const {
     const int owner = layout_of(w_.players).code(SpecialOwner::monster_1) + k - 19;
     for (int i = 0; i < w_.num_ships; ++i) {
         const int mode = w_.ships.u8(i, shMode);
-        if (w_.ships.u8(i, shOwner) == owner && w_.ships.u8(i, shWanders) == 1 &&
+        if (w_.ships.u8(i, shOwner) == owner && w_.ships.u8(i, shWanders) == 1 && !ship_raids(w_.ships, i) &&
             (mode == kInOrbit || mode == kInFlight || mode == kOrdered)) {
             return true;
         }
@@ -1306,6 +1306,12 @@ void Events::effect_of(int k) {
         }
         push(EventEffectKind::ship_lost, {target});
         done();
+    } else if (k == 9 && closed_turns(pl) != 0) {
+        // The story has closed the roads (#2928): for exactly so many turns, without a draw.
+        pl.set_mark(kRoadTurns, closed_turns(pl) - 1);
+        if (closed_turns(pl) == 0) {
+            done();
+        }
     } else if (k == 9) {
         if (st(k) == ev_running) {
             if (timer(k) > r_.end_after && rnd(r_.end_chance) == 1) {

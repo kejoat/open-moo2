@@ -176,6 +176,13 @@ int best_scan_value(const GameState& state, const Empire& viewer_empire, PlayerI
 // monsters that can move compare a stealth value with the best scan value; those that stand guard are seen when the
 // viewer has explored the star they are at.
 bool ship_seen(const GameState& state, PlayerId viewer, const Ship& ship, int best, const ViewOptions& options) {
+    const auto explored = [&] {
+        return ship.star_or_trip < state.galaxy.stars.size() && state.layout.empire(viewer) &&
+               ((state.galaxy.stars[ship.star_or_trip].explored_by >> viewer) & 1U) != 0;
+    };
+    if (ship.raids && state.layout.special(ship.owner) && explored()) {
+        return true;  // the story speaks of it, so it is there on the map, too (#2928)
+    }
     if (!state.layout.from_guardian(ship.owner) || ship.parsecs != 0) {
         int stealth = 0;
         if (state.layout.is(SpecialOwner::invaders, ship.owner)) {
@@ -197,8 +204,7 @@ bool ship_seen(const GameState& state, PlayerId viewer, const Ship& ship, int be
     }
     // The original reads the explored bits at the star number stored in the ship, whatever its state; a moving
     // monster (number 500 or more) is therefore never seen this way.
-    return ship.star_or_trip < state.galaxy.stars.size() && state.layout.empire(viewer) &&
-           ((state.galaxy.stars[ship.star_or_trip].explored_by >> viewer) & 1U) != 0;
+    return explored();
 }
 
 // One fleet of the map.

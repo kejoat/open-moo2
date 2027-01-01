@@ -43,14 +43,24 @@ struct DesignSpec {
 
 // A ship an author of a campaign made (docs/design/campaign.md section 5, #621): a design with drive and armour. -1 =
 // the best the empire knows. It is a present: nothing asks whether the empire knows the parts or whether the hull has
-// room for them. The kinds are the ship records' (kind byte): a warship, or one of the three ships the game designs
-// itself, for which only the name counts.
+// room for them. The first kinds are the ship records' (kind byte): a warship, or one of the three ships the game
+// designs itself, for which only the name counts. The last two are ships of a raid (#2928), designed by the game as
+// well: of the invaders with the size `hull` 0..4, or the monster `monster` 0..4.
 struct CampaignDesign {
-    enum class Kind : std::uint8_t { warship = 0, colony_ship = 1, transport = 2, outpost_ship = 4 };
+    enum class Kind : std::uint8_t {
+        warship = 0,
+        colony_ship = 1,
+        transport = 2,
+        outpost_ship = 4,
+        invader = 16,
+        beast = 17
+    };
+    [[nodiscard]] bool raids() const noexcept { return kind == Kind::invader || kind == Kind::beast; }
     Kind kind = Kind::warship;
     std::string name{};  // in the game's characters; empty = the game's own name of the class
     int hull = 0;        // 0..5
     int picture = 0;     // 0..7 of the hull class
+    int monster = 0;     // 0..4, Kind::beast
     int drive = -1;
     int armour = -1;
     int shield = -1;
