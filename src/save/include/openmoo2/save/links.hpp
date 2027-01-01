@@ -13,7 +13,7 @@
 
 namespace openmoo2::save {
 
-// From `colonist` on no records of their own: entries of a list inside a record.
+// From `colonist` on no records of their own: entries of a list inside a record, and the forms of government.
 enum class RecordKind : std::uint8_t {
     star,
     planet,
@@ -24,7 +24,8 @@ enum class RecordKind : std::uint8_t {
     colonist,
     people_kind,
     building,
-    traveller
+    traveller,
+    government
 };
 
 // Record `record` of a kind names number `number` of another kind, and there are only `count` of those. With `holds` it

@@ -113,6 +113,7 @@ TEST_CASE("save links: the last possible numbers are fine (#991)", "[save][links
     }
     empire_1[0x59E] = static_cast<std::uint8_t>(s.star_count - 1);
     empire_1[0x5A1] = 66;
+    empire_1[0x89F] = 7;
     put16(s.ships[4].raw, 0x74, 66);
     for (const int owner :
          {0, 7, 8, 14}) {  // also an empire that is not in the game, the invaders and the last monster
@@ -127,6 +128,7 @@ TEST_CASE("save links: the last possible numbers are fine (#991)", "[save][links
     hire(s, 14, false, 5, 5000);
     s.stars[3].raw[0x42 + s.player_count] = 200;
     put16(s.players[s.player_count].raw, 0x40, 999);
+    s.players[s.player_count].raw[0x89F] = 99;
     CHECK_FALSE(broken_link(s).has_value());
 }
 
@@ -215,6 +217,11 @@ TEST_CASE("save links: every damaged link is found", "[save][links]") {
     SECTION("leader offered to an empire") {
         s.players[1].raw[0x5A1] = 67;
         want = {.kind = empire, .record = 1, .names = leader, .number = 67, .count = 67};
+    }
+    SECTION("government of an empire") {  // #2880
+        const int form = GENERATE(8, 9, 127, 128, 255);
+        s.players[1].raw[0x89F] = static_cast<std::uint8_t>(form);
+        want = {.kind = empire, .record = 1, .names = government, .number = form, .count = 8};
     }
     SECTION("colonists on their way") {
         const int n = GENERATE(26, 1000, -1);

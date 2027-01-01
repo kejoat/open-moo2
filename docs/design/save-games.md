@@ -84,12 +84,14 @@ the file with the record, the number and the limit ("colony 3 has 99 colonists, 
 | leader in service, on the way or offered | empire; the ship or the star of the post | an empire of the game, or none for an idle one; a ship slot or star, or none |
 | empire in the game | home planet, the star its computer player gathers at, the leader offered to it | a planet, star or leader, or none |
 | empire in the game | number of colonists on their way, the planet of each | 0 to 25; a planet of the game |
+| empire in the game | form of government (#2880) | 0 to 7: the turn stops at any other, as the table of the defence against spies has no row for it |
 | ship in use | star or journey; officer; owner | a star of the game; a leader, or none; an empire's number, the invaders, the guardian or a monster |
 
 The counts of the tables, the nebulae and the size of the galaxy are checked where they are read (`save.cpp`, `game_state.cpp`). Numbers of messages and spy reports that lead too far are cut to their lists, a wrong place in the history graph writes
 nothing, and a wrong number for the player at the computer becomes the first human.
 
-**Not looked at:** the targets of events and messages, because their meaning changes with the kind; and numbers that choose a row of the rule tables (kind of planet, race, hull, weapon). The tables read 0 outside. Tried on
+**Not looked at:** the targets of events and messages, because their meaning changes with the kind; and numbers that choose a row of the rule tables (kind of planet, race, hull, weapon). The tables read 0 outside. Of a race that is its number, its colour, the character of
+its computer player and the 30 picks behind the government: a test gives each of them impossible values, and the turn runs (#2880). In 9,600 different saves of the original (2027-01-01) the government is always 0 to 7. Tried on
 2026-12-24 with 2,162 files with one changed number each, of every kind: 246 were refused, all others played four turns, and the program never ended.
 
 **Measured** on 2026-12-24: none of 6,953 different recorded saves of the original has an impossible number, and none of 326 Remake saves of our tests (10 with more than 8 empires, 7 with more than 72 stars). The original itself checks only the format number when it loads (*static*); what it does
