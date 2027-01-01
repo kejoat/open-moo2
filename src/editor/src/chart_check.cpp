@@ -312,8 +312,8 @@ void count_systems(const Document& document, const Chart& chart, const Plan& pla
         }
         at.emplace_back(std::string{"when"});
         std::optional<Path> wrong;
-        std::int64_t asked = 0;
-        Words levels;
+        // What is asked for, and on which levels: each may have a number of its own (#2920).
+        std::vector<std::pair<std::int64_t, Words>> asked;
         bool every = true;
         for (std::size_t i = 0; i < all_levels().size(); ++i) {
             const Level& level = all_levels()[i];
@@ -326,24 +326,34 @@ void count_systems(const Document& document, const Chart& chart, const Plan& pla
                 continue;
             }
             wrong = wrong ? wrong : found;
-            asked = std::max(
-                asked, number_in(*document.find(*found), *condition_form("owns_systems")->slot("count")).values[i]);
-            levels.en += (levels.en.empty() ? "" : ", ") + level.name.en;
-            levels.de += (levels.de.empty() ? "" : ", ") + level.name.de;
+            const std::int64_t number =
+                number_in(*document.find(*found), *condition_form("owns_systems")->slot("count")).values[i];
+            auto same = std::ranges::find(asked, number, &std::pair<std::int64_t, Words>::first);
+            if (same == asked.end()) {
+                same = asked.insert(asked.end(), {number, Words{}});
+            }
+            same->second.en += (same->second.en.empty() ? "" : ", ") + level.name.en;
+            same->second.de += (same->second.de.empty() ? "" : ", ") + level.name.de;
         }
         if (!wrong) {
             continue;
         }
-        const auto of = [&](const std::string& names) { return every ? std::string{} : " (" + names + ")"; };
+        const auto numbers = [&](bool german) {
+            std::string out_of;
+            for (const auto& [number, levels] : asked) {
+                out_of += (out_of.empty() ? "" : ", ") + std::to_string(number);
+                out_of += every && asked.size() == 1 ? "" : " (" + (german ? levels.de : levels.en) + ")";
+            }
+            return out_of;
+        };
         wrong->emplace_back(std::string{"count"});
-        out.push_back(
-            {.kind = Advice::Kind::look,
-             .text = {on_map(std::format("Systems you can settle in this galaxy: {}. The goal asks for {}{}.", systems,
-                                         asked, of(levels.en))),
-                      on_map(std::format("Besiedelbare Systeme in dieser Galaxie: {}. Das Ziel verlangt {}{}.", systems,
-                                         asked, of(levels.de)))},
-             .station = plan.map,
-             .where = std::move(*wrong)});
+        out.push_back({.kind = Advice::Kind::look,
+                       .text = {on_map(std::format("Systems you can settle in this galaxy: {}. The goal asks for {}.",
+                                                   systems, numbers(false))),
+                                on_map(std::format("Besiedelbare Systeme in dieser Galaxie: {}. Das Ziel verlangt {}.",
+                                                   systems, numbers(true)))},
+                       .station = plan.map,
+                       .where = std::move(*wrong)});
         in_rules.tell(out.back());
     }
 }
