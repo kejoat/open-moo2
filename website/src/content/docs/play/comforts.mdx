@@ -119,7 +119,7 @@ Point at the lines below the attack window to read what was counted. A battle yo
 | Fill ship designs | F or FILL on the design screen [fills the rest of the ship](/open-moo2/rules/ships/#let-the-remake-fill-your-designs), Shift + D on the build screen all free designs | on | `design_fill` |
 | Mouse pointer | that of the system, of the original, of your own race, of one of the 13 races, or [your own pictures](#mouse-pointers). While a long turn is calculated each of them shows that you have to wait. The original's becomes a small clock and the others show their waiting picture; all but the system's do so too while quiet turns follow each other by themselves, and while a game is loaded if you move the mouse | the system's | `pointer` |
 | Size of the pointer | 50 to 200 percent. At the same setting all kinds of pointers are about equally large; the point that clicks stays. At 100% the system's is a plain arrow, one and a half times as large as on your desktop | 100% | `pointer_size` |
-| Moving pointers | the pointers of the races move a little: on a click, over a ship and while you wait. A click still counts at once | on | `pointer_moves` |
+| Moving pointers | the pointers of the races move a little: on a click, over a ship and while you wait. A click still counts at once. As other animations: they stand still while the animations are off and with Calm pictures or Epilepsy friendly. Always: also then. Never | as other animations | `pointer_moves` |
 | Mouse wheel scrolls lists | in the lists of the original's screens; the windows of the Remake always scroll | on | `wheel_lists` |
 | Scroll the map at the edge | the zoomed map moves while the pointer touches the edge | off | `edge_scroll` |
 | Seamless map zoom | the wheel glides to any size, nearly three times as close, and everything on the map grows | off | `seamless_zoom` |
@@ -127,7 +127,7 @@ Point at the lines below the attack window to read what was counted. A battle yo
 
 ### Mouse pointers
 
-Turning off **Moving pointers** or enabling **Calm pictures** or **Epilepsy friendly** stops a click animation immediately, even when the pointer changes to the waiting picture.
+Setting **Moving pointers** to never or, unless it says always, enabling **Calm pictures** or **Epilepsy friendly** stops a click animation immediately, even when the pointer changes to the waiting picture.
 
 Each race has pointers of its own: for every day, for an attack, the scanner, boarding, the way a ship would turn, a place you cannot
 reach, and waiting. The questions at the pointer (what, from, to, who) stay those of the original.
@@ -217,7 +217,7 @@ All off at first. The first start offers them too. The first line sets the first
 | Blue and orange lines | instead of green and red | `access_line_colours` |
 | Larger boxes | small windows, help texts, messages and tooltips two or three times as large, where there is room; also the words somebody speaks in the rooms of a campaign | `access_large_boxes` |
 | Messages wait for you | they stay until a key or click; a battle on AUTO waits for it, too, after a boarding | `access_messages_stay` |
-| Calm pictures | highlights and warnings stay lit instead of blinking; flashes in battles are weaker. The pictures of the encyclopedia and the mouse pointers of the races stand still. In the tutorial a still ring of light stands round the star it speaks of. Films and moving scenes go on. | `access_calm` |
+| Calm pictures | highlights and warnings stay lit instead of blinking; flashes in battles are weaker. The pictures of the encyclopedia and the mouse pointers of the races stand still; the pointers go on if Moving pointers says always. In the tutorial a still ring of light stands round the star it speaks of. Films and moving scenes go on. | `access_calm` |
 | No fades | screens change at once | `access_no_fades` |
 | Epilepsy friendly | less flashing: shields under fire and burning webs in battles keep the original's pictures, but these flow softly into each other instead of flickering, and a game menu that is opened and closed again and again rests for just under a second between two ways; it includes "Calm pictures". The original's films go on. It reduces flashing but is no promise of medical safety. | `access_epilepsy` |
 

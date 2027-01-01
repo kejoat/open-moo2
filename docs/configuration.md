@@ -907,9 +907,11 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 #pointer_size = 100
 
 ## The pointers of the races move a little: on a click, over a ship and while you wait. No click waits for it.
-## Values: true or false. Default: true. Example: pointer_moves = false
+## auto = as the other animations: they stand still while the animations are off, the pictures are calm or the
+## game is epilepsy friendly. always = also then.
+## Values: auto, always or never. Default: auto. Example: pointer_moves = always
 ## Only in the Remake.
-#pointer_moves = true
+#pointer_moves = auto
 
 ## The mouse wheel scrolls the lists of the original's screens. The windows OpenMOO2 adds always scroll.
 ## Values: true or false. Default: true. Example: wheel_lists = false

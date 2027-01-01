@@ -36,7 +36,7 @@ public:
         int number = 0;                // the original's number for the place of the mouse
         bool battle = false;           // it is one of a battle
         std::int32_t hot = 0;          // the dot of the original's picture that clicks (ui::Screen::pointer_hot)
-        bool moves = true;             // ComfortSettings::pointer_moves
+        bool moves = true;             // pointers_move() of ComfortSettings::pointer_moves
         std::int32_t rows = 1;         // of the game's picture, in dots of the original's pointer,
         std::int32_t rows_shown = 1;   // and the pixels of the window they take
         int percent = 100;             // ComfortSettings::pointer_size
