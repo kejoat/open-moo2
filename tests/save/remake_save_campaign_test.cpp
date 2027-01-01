@@ -77,6 +77,16 @@ TEST_CASE("remake save: what a briefing was told with stands in a part that olde
     CHECK(again->campaign_briefing == save.campaign_briefing);
     CHECK(again->unknown_sections.empty());
     CHECK(remake_settings_sidecar(*again).campaign_more == save.campaign_more);
+    // The ships that came along have a section of their own: a program that does not know it keeps the other (#2885).
+    save.campaign_came = {"map first 2 0", "ship 5"};
+    const auto came = serialize_remake_save(save, "c.omsave");
+    REQUIRE(came.has_value());
+    CHECK(has_tag(*came, "came"));
+    const auto with_came = parse_remake_save(*came, "c.omsave");
+    REQUIRE(with_came.has_value());
+    CHECK(with_came->campaign_came == save.campaign_came);
+    CHECK(with_came->campaign_more == save.campaign_more);
+    CHECK(remake_settings_sidecar(*with_came).campaign_came == save.campaign_came);
     save.campaign_briefing = {"value\n"};
     CHECK_FALSE(serialize_remake_save(save, "c.omsave").has_value());
 }

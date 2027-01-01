@@ -501,6 +501,9 @@ TEST_CASE("campaign fleet: a first-turn save keeps the ship, group and briefing,
     CHECK(s.campaign->state.groups == std::vector<std::int64_t>{1});
     const auto state = state_of(s);
     CHECK(state.players.u8(0, 0x326) == 'P');
+    for (int i = 0; i < state.num_ships; ++i) {  // it keeps a better drive after a load, too (#2885)
+        CHECK(sim::ship_brought(state.ships, i) == (sim::ship_group(state.ships, i) == 0));
+    }
     int arrivals = 0;
     for (int i = 0; i < state.num_ships; ++i) {
         if (sim::ship_group(state.ships, i) == 0) {

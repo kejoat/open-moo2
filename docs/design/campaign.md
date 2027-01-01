@@ -640,6 +640,7 @@ name at most 14); a longer one is cut, and the checks say so.
 
 New drives come to every ship in orbit by themselves, as in every game. A ship **of a group** keeps what its author gave it when that
 is no drive at all or a better one than its empire has; a ship without a group gets the drive of its empire at the end of the turn.
+A ship that came along from an earlier map keeps a better one with and without a group (#2885); a weaker one is improved as in every game.
 On a map with `"tactical_combat": false` the game gives every warship the parts of its class each turn, as the original does without
 battles by hand: of an author's design only the hull, the picture and the name stay.
 
@@ -1027,7 +1028,8 @@ The first 99 bytes are the design. A ship in refit uses the copy made when the o
 come from the live record. The three support kinds use the game's own design for their kind with the saved name,
 drive and armour. The Guardian's prize and captured Antaran ships are known by their picture (`fixed_design()`), not
 by their parts: each turn end gives ships at home the empire's best drive, and a battle without tactics renews every
-part (#2860). Nobody can refit them. 0.167 and 0.168 know them only with the parts of their first day, so a run file
+part (#2860). So it is on the map where they were won or captured; a better drive they bring to a later map stays there
+as with every ship that comes along (#2885). Nobody can refit them. 0.167 and 0.168 know them only with the parts of their first day, so a run file
 with one has the minor version 3, and a save has the critical part `PRIZ`: those programs say that a newer one wrote it. Each part is checked for itself; only these ships may have a weapon that fires to all
 four sides by its own arc number. A plan is checked as BUILD does it, but without the shots that a starting design has
 for weapons other than missiles (#2861): they give no shots in a battle.
@@ -1037,7 +1039,7 @@ for weapons other than missiles (#2861): they give no shots in a battle.
 | 00–0F | Name and terminator | Keep up to 15 letters. Change font codes with the data language for every entrance, arrival and plan. An unnamed ship gets `?`. |
 | 10, 11 | Hull, kind | Keep the warship class or support kind for the size limit and the ship's role. |
 | 12, 15 | Shield, computer | Keep the equipment. A locked part waits. Only a plan needs local knowledge. |
-| 13, 16 | Drive, armour | A ship keeps both. BUILD fits the local pair to plans, so locks on the old pair do not block a plan. |
+| 13, 16 | Drive, armour | A ship keeps both; a weaker drive is improved at the end of a turn. Which ships came along stands as `ship <slot>` in the section `came` (`kShipBroughtBit`, #2885). BUILD fits the local pair to plans, so locks on the old pair do not block a plan. |
 | 14 | Parsecs | Derive from the fitted drive or the fixed design so movement uses valid values. |
 | 17–1B | Special systems | Keep the installed bits, including AI devices beyond the eight player slots. Check their numbers and locks. |
 | 1C–5B, eight groups of eight | +0–1 weapon, +2 mounted, +3 working | Keep the weapon and mount count. Restore every mount because damage is repaired. |

@@ -199,3 +199,27 @@ TEST_CASE("campaign run: an end of the author's own gives no medal and no points
         CHECK(out.turns == 3);
     }
 }
+
+TEST_CASE("campaign run: which ships came along stands beside the lines an older program reads (#2885)",
+          "[campaign][bag]") {
+    const Run run{.station = "first", .attempts = 2};
+    std::vector<std::uint32_t> ships(8);
+    ships[2] = sim::ship_mark(0, false);
+    ships[5] = sim::kShipBroughtBit;
+    ships[7] = sim::ship_mark(1, true) | sim::kShipBroughtBit;
+    CHECK(mark_lines({.ships = ships, .players = {}}) == std::vector<std::string>{"ship 2 0 free", "ship 7 1 held"});
+    CHECK(more_lines(run, {}, nullptr).empty());  // 0.169 drops that section at a line it does not know
+    const auto lines = came_lines(run, ships);
+    CHECK(lines == std::vector<std::string>{"map first 2 0", "ship 5", "ship 7"});
+    CHECK(parse_came(lines, run) == std::vector<int>{5, 7});
+    CHECK(came_lines(run, {1, 2}).empty());
+    for (const char* const wrong : {"ship 7", "ship 6", "ship -1", "ship 2000000", "ship", "ship x", "hired 0 1"}) {
+        CAPTURE(wrong);
+        auto more = lines;
+        more.emplace_back(wrong);
+        CHECK(parse_came(more, run).empty());
+    }
+    Run other = run;
+    ++other.attempts;
+    CHECK(parse_came(lines, other).empty());
+}

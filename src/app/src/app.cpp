@@ -1363,6 +1363,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         save_read->sidecar->campaign_map.clear();
         save_read->sidecar->campaign_briefing.clear();
         save_read->sidecar->campaign_more.clear();
+        save_read->sidecar->campaign_came.clear();
         save_read->sidecar->campaign_pick.clear();
         save_read->sidecar->campaign_files.clear();
     }
