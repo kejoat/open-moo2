@@ -174,7 +174,8 @@ ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRule
     v.beam_defense = defence;
     v.missile_evasion = missile;
     if (design.race_traits_shown) {
-        add_race_traits(v, players, p, design.race_parsecs, fixed);
+        // Without the fix the ship window of 1.31 leaves the parsecs of the trait out: the same number here (#2872).
+        add_race_traits(v, players, p, fixed ? design.race_parsecs : 0, fixed);
     }
     // The weapon and special system lines of the filled slots.
     for (int k = 0; k < kDesignScreenWeaponSlots; ++k) {
