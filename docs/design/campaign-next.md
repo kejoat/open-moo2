@@ -39,7 +39,8 @@ In short:
 | The file of a run, going on and beginning again between two maps | built (step 2, #2103) |
 | A campaign as one file: read, listed, started, `campaign pack` and `info`, its number in the run | built (first half of step 8, #465) |
 | Dropping a campaign on the window, checking for duplicates, replacing a file or keeping both, the hint for .zip | built (#2526) |
-| Official campaigns, a new difficulty between maps, medals on a card, a best list | not there |
+| The page after each map and the card at the end: ranks, medals, lines with a condition, the way not seen | built (step 12, #2929) |
+| Official campaigns, a new difficulty between maps, a best list | not there |
 | A guide on a map, the effect `remove_ships`, the screens of a new game at the start | built (#532) |
 
 **Found while reading, not written down before:**
@@ -209,7 +210,7 @@ or more of agent work, as in `campaign.md` section 15; its steps are named in br
 | 9 | The map acts: raids, orders, closed road, leaders (6) | L | 4 |
 | 10 | Stars as a story needs them (new) | M | 0 |
 | 11 | A council of the campaign's own (new) | M | 9 |
-| 12 | Result and score card, best list (12) | M | 2, 6 |
+| 12 (built, #2929; list of the best and picture open) | Result and score card, best list (12) | M | 2, 6 |
 | 13 | A series, and the first campaign with all peoples at once (14, **decided**) | S for the series; the campaign is the largest work of this plan, in texts and maps | 1b, 2 to 12 |
 | 14 | From a link (#464; the way to load is **decided**) | S to M | 8 |
 | 15 | The same file for everybody in a network game (#465) | S | 8, the network part (#23) |
@@ -398,7 +399,9 @@ the check warns of a "not" that is true from the first turn on.
 - **What can go wrong:** a candidate is gone before the vote: the next largest empire stands. The game's own meetings are off on such a map. More than six voters: rules of S60.
 - **Tests:** won, lost, refused; every extra vote; the same result in the screen and without it.
 
-### Step 12. Result and score card
+### Step 12. Result and score card (built but for the list of the best and the picture, #2929)
+
+How it came out stands in [`campaign.md`](campaign.md) section 29, for authors in [`../campaign-start-guide.md`](../campaign-start-guide.md) section 16.
 
 - **Player:** after each map one short page: turns, goals, medal, what goes along; at the end the card: the way with the stations not seen, one line per map, the sums, points, rank; own best list
   for each campaign; the card as a picture. Proposed look: the draft of 2026-12-19. **Author:** `ranks` (five names), medals per map, and lines with a condition, written like an epilogue.

@@ -14,6 +14,12 @@
   "start": "well",
   "player": { "race": 7 },
   "research": { "endless": false, "locked": [170] },
+  "ranks": [
+    { "points": 0, "name": "rank.porter" },
+    { "points": 150, "name": "rank.guide" },
+    { "points": 300, "name": "rank.leader" },
+    { "points": 450, "name": "rank.master" }
+  ],
   "nodes": [
     {
       "id": "well",
@@ -25,13 +31,16 @@
       "empires": [{ "id": "you", "control": "human" }, { "id": "stranger", "control": "computer" }],
       "briefing": { "pages": [{ "text": "well.briefing" }] },
       "goals": [
-        { "id": "fill", "need": "required", "when": { "is": "treasury", "who": "you", "at_least": 300 } },
+        { "id": "fill", "need": "required", "points": 60, "when": { "is": "treasury", "who": "you", "at_least": 300 } },
         {
           "id": "learn",
           "need": "optional",
+          "points": 40,
           "when": { "is": "technologies", "who": "you", "count": 5, "since": "start" }
         }
       ],
+      "medals": { "gold_turns": 40, "silver_turns": 60 },
+      "result_lines": [{ "text": "well.behind" }],
       "links": [{ "on": "won", "to": "pass" }]
     },
     {
@@ -48,7 +57,8 @@
         "leaders": { "choose": 2 }
       },
       "briefing": { "pages": [{ "text": "pass.briefing" }] },
-      "goals": [{ "id": "rest", "need": "required", "when": { "is": "owns_systems", "who": "you", "count": 3 } }],
+      "goals": [{ "id": "rest", "need": "required", "points": 80, "when": { "is": "owns_systems", "who": "you", "count": 3 } }],
+      "medals": { "gold_turns": 50, "silver_turns": 80 },
       "links": [{ "on": "won", "to": "coast" }]
     },
     {
@@ -65,7 +75,7 @@
       ],
       "bring": { "money": {}, "technologies": {}, "leaders": {} },
       "briefing": { "pages": [{ "text": "coast.briefing" }] },
-      "goals": [{ "id": "settle", "need": "required", "when": { "is": "owns_systems", "who": "you", "count": 5 } }],
+      "goals": [{ "id": "settle", "need": "required", "points": 120, "when": { "is": "owns_systems", "who": "you", "count": 5 } }],
       "triggers": [
         {
           "id": "drawing",
@@ -76,6 +86,7 @@
           ]
         }
       ],
+      "medals": { "gold_turns": 80, "silver_turns": 120 },
       "links": [{ "on": "won", "to": "sea" }]
     },
     {
@@ -84,7 +95,12 @@
       "title": "sea.title",
       "at": [3, 0],
       "result": "victory",
-      "epilogue": [{ "text": "sea.text" }]
+      "points": 100,
+      "epilogue": [{ "text": "sea.text" }],
+      "card_lines": [
+        { "when": { "is": "difficulty", "level": "hard" }, "text": "sea.hard" },
+        { "text": "sea.card" }
+      ]
     }
   ]
 }

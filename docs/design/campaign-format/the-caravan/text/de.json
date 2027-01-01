@@ -3,11 +3,18 @@
   "summary": "Drei Karten hintereinander. Was du sparst und lernst und wen du anwirbst, kommt mit: erst ein Teil davon, dann alles.",
   "well.title": "Der Brunnen",
   "well.briefing": "Fülle die Truhen der Karawane, {ruler}.\n\nWas du unterwegs lernst, ist so viel wert wie Geld. Die nächste Straße ist lang.",
+  "well.behind": "Die Truhen sind voll. Hinter dir wird der Brunnen schon kleiner.",
   "pass.title": "Der Pass",
   "pass.briefing": "Der Pass ist eng. Du nimmst die Hälfte des Geldes mit, mindestens 50 BC und höchstens so viel, wie der Schwierigkeitsgrad erlaubt. Nur zwei Gefährten können mit.\n\nHalte drei Sternsysteme, damit die Karawane rasten kann.",
   "coast.title": "Die Küste",
   "coast.briefing": "Die anderen haben dich eingeholt, und nichts ging verloren.\n\nHinter fünf weiteren Sternsystemen liegt das Meer.",
   "coast.drawing": "In einer Truhe, die seit Jahren niemand geöffnet hat, liegt eine alte Zeichnung: {technology:170}.\nVon jetzt an können deine Leute das erforschen.",
   "sea.title": "Das Meer",
-  "sea.text": "Die Karawane legt ihre Last ab. Von jetzt an tragen andere sie weiter, auf Schiffen."
+  "sea.text": "Die Karawane legt ihre Last ab. Von jetzt an tragen andere sie weiter, auf Schiffen.",
+  "sea.card": "Drei Rasten, eine Karawane, und niemand blieb zurück.",
+  "sea.hard": "Von dieser Reise erzählt man noch in jedem Gasthaus am Weg.",
+  "rank.porter": "Träger",
+  "rank.guide": "Wegweiser",
+  "rank.leader": "Führer der Karawane",
+  "rank.master": "Meister der Straße"
 }

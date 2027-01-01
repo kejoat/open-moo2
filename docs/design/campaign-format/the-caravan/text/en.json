@@ -3,11 +3,18 @@
   "summary": "Three maps in a row. What you save, learn and whom you hire comes along, a part of it at first, then everything.",
   "well.title": "The well",
   "well.briefing": "Fill the chests of the caravan, {ruler}.\n\nWhat you learn on the way is worth as much as money. The next road is long.",
+  "well.behind": "The chests are full. Behind you the well is already getting smaller.",
   "pass.title": "The pass",
   "pass.briefing": "The pass is narrow. You take half the money, with a minimum of 50 BC and a limit that depends on the difficulty. Only two companions can come.\n\nHold three star systems, so that the caravan can rest.",
   "coast.title": "The coast",
   "coast.briefing": "The others have caught up with you, and nothing was lost.\n\nBehind five more star systems lies the sea.",
   "coast.drawing": "In a chest that nobody has opened for years lies an old drawing: {technology:170}.\nFrom now on your people can research it.",
   "sea.title": "The sea",
-  "sea.text": "The caravan puts down its load. From now on others will carry it, on ships."
+  "sea.text": "The caravan puts down its load. From now on others will carry it, on ships.",
+  "sea.card": "Three stops, one caravan, and nobody was left behind.",
+  "sea.hard": "They still talk about this crossing in every inn along the way.",
+  "rank.porter": "Porter",
+  "rank.guide": "Guide",
+  "rank.leader": "Leader of the caravan",
+  "rank.master": "Master of the road"
 }

@@ -545,3 +545,39 @@ bevor du dich entscheidest. Begonnene Spiele behalten ihre eigene Kopie.
 - **Dein Ordner bleibt deine Arbeit.** Ein Ordner hat eine andere Zahl als die Datei und kann sich jederzeit ändern. Wer deine Kampagne begonnen hat, spielt sie zu Ende, wie sie war, auch wenn du eine neuere weitergibst.
 - **Mit einem Skript** ([`modding/scripts.de.md`](modding/scripts.de.md)) wird der Spieler gefragt, bevor es zum ersten Mal läuft.
 - **Höchstens** 64 MiB, und alle Texte zusammen 4 MiB. `openmoo2-tool campaign check my-campaign.omcampaign` sagt, ob man eine Datei spielen kann, die du bekommen hast, und warum nicht.
+
+## 16. Die Seite nach einer Karte und die Urkunde am Ende
+
+Nach jeder Karte liest der Spieler **eine Seite**: Sieg oder Niederlage, die Ziele und was aus ihnen wurde, Spielzüge, Medaille, Punkte, Kämpfe, was mitkommen kann. Am Ende der Kampagne kommt hinter dem
+Nachwort **die Urkunde**: sein Rang und seine Punkte, sein Weg mit einem `?` für jeden Weg, den er nicht gesehen hat, eine Zeile für jede Karte, die Summen. Beide gibt es von selbst. Du bestimmst, was bewertet wird, und kannst
+eigene Worte dazuschreiben. Das Beispiel [`the-caravan`](design/campaign-format/the-caravan/campaign.json) hat alles davon.
+
+```json
+"ranks": [{ "points": 0, "name": "rank.porter" }, { "points": 300, "name": "rank.leader" }],
+
+"medals": { "gold_turns": 40, "silver_turns": { "easy": 80, "normal": 60, "hard": 50 } },
+"result_lines": [
+  { "text": "well.behind" },
+  { "on": "lost", "text": "well.lost" },
+  { "when": { "is": "flag", "variable": "friends" }, "text": "well.friends" }
+],
+
+"card_lines": [{ "when": { "is": "difficulty", "level": "hard" }, "text": "sea.hard" }, { "text": "sea.card" }]
+```
+
+| Feld | Wo | Was es tut |
+|---|---|---|
+| `points` | ein Ziel, ein Ende | so viele Punkte, wenn das Ziel erreicht ist oder das Ende kommt |
+| `medals` | eine Karte | Bronze für einen Sieg, Silber innerhalb von `silver_turns`, Gold innerhalb von `gold_turns` mit allen Zielen, die der Spieler sah. Jeder Spielzug, der bis `silver_turns` übrig bleibt, gibt 2 Punkte, höchstens 100 |
+| `ranks` | ganz oben in der Datei | 1 bis 5 Namen, jeder mit den Punkten, ab denen er gilt, aufsteigend. Verglichen werden die Punkte der ganzen Kampagne nach den Prozenten des Schwierigkeitsgrads: 80 bei leicht, 100 bei normal, 130 bei schwer. Mit weniger Punkten, als der erste verlangt, gibt es keinen Rang |
+| `result_lines` | eine Karte | bis zu 10 Zeilen auf ihrer Seite. `on` = nur bei diesem Ergebnis, wie in einem Link: `won`, `lost` oder ein Name aus `end_map`. Ohne `on` steht die Zeile nach jedem Ergebnis außer einer Niederlage. `when` fragt nach der Geschichte, wie sie am Ende der Karte ist |
+| `card_lines` | ein Ende | bis zu 10 Zeilen auf der Urkunde, mit `when` |
+
+- **Keine Medaillen, keine Spalte.** Eine Kampagne, in der keine Karte `medals` hat, zeigt keine, und eine, in der nichts Punkte gibt, hat keine Punkte, keine Summe und keinen Rang.
+- **Ohne `ranks`** hat das Spiel fünf eigene Namen: Kadett, Leutnant, Kapitän, Kommodore, Admiral. Sie gelten ab 0, 25, 50, 75 und 100 Prozent der Punkte, die die Ziele der Karten auf diesem Weg und sein Ende zusammen haben.
+- **Eine Niederlage** gibt keine Medaille. Ihre Seite sagt, warum die Karte verloren ist. Geht die Geschichte nicht weiter, hat die Seite zwei Knöpfe: noch einmal und aufhören.
+- **Ein neuer Versuch kostet nichts,** aber die Urkunde nennt die Versuche und die Spielzüge, die sie gebraucht haben.
+- **Die Spielzeit** wird gezeigt und nie bewertet.
+- **Die nicht gesehenen Wege** werden nur gezählt, ihre Titel stehen nicht da. Was die Antworten am Anfang verschlossen haben, zählt nicht.
+- Mit `"saving": "never"` gibt es keine Punkte, keine Medaillen und keine Urkunde.
+- **Im Editor:** Auf dem Bild der Geschichte hat eine Karte Silber und Gold mit ihren Spielzügen, ein Ende seine Punkte, die Seite Kampagne die eigenen Ränge. Jedes davon legt seine Texte in die Tabelle der Texte. Zeilen mit einer Bedingung schreibst du in die Datei.

@@ -544,3 +544,39 @@ Games already begun keep their own copy.
 - **Your folder stays your work.** A folder has another number than the file, and it may change at any time. Who has begun your campaign plays it to its end as it was, also when you give away a newer one.
 - **With a script** ([`modding/scripts.md`](modding/scripts.md)) the player is asked before it runs for the first time.
 - **At most** 64 MiB, and all texts together 4 MiB. `openmoo2-tool campaign check my-campaign.omcampaign` says whether a file you got can be played, and why not.
+
+## 16. The page after a map and the card at the end
+
+After every map the player reads **one page**: victory or defeat, the goals and what became of them, turns, medal, points, battles, what can come along. At the end of the campaign, behind the
+epilogue, comes **the card**: his rank and his points, the way he took with a `?` for each way he has not seen, a line for each map, the sums. Both are there by themselves. You decide what is judged, and you can add words of
+your own. The sample [`the-caravan`](design/campaign-format/the-caravan/campaign.json) has all of it.
+
+```json
+"ranks": [{ "points": 0, "name": "rank.porter" }, { "points": 300, "name": "rank.leader" }],
+
+"medals": { "gold_turns": 40, "silver_turns": { "easy": 80, "normal": 60, "hard": 50 } },
+"result_lines": [
+  { "text": "well.behind" },
+  { "on": "lost", "text": "well.lost" },
+  { "when": { "is": "flag", "variable": "friends" }, "text": "well.friends" }
+],
+
+"card_lines": [{ "when": { "is": "difficulty", "level": "hard" }, "text": "sea.hard" }, { "text": "sea.card" }]
+```
+
+| Field | Where | What it does |
+|---|---|---|
+| `points` | a goal, an ending | so many points when the goal is reached or the ending comes |
+| `medals` | a map | bronze for a victory, silver within `silver_turns`, gold within `gold_turns` with every goal the player saw. Each turn saved before `silver_turns` gives 2 points, 100 at most |
+| `ranks` | the top of the file | 1 to 5 names, each with the points it begins with, rising. They are compared with the points of the whole campaign after the per cent of the difficulty: 80 on easy, 100 on normal, 130 on hard. With fewer points than the first one asks for there is no rank |
+| `result_lines` | a map | up to 10 lines on its page. `on` = only for this result, as in a link: `won`, `lost`, or a name of `end_map`. Without `on` the line stands after every result but a defeat. `when` asks for the story as it is when the map has ended |
+| `card_lines` | an ending | up to 10 lines on the card, with `when` |
+
+- **No medals, no column.** A campaign in which no map has `medals` shows none, and one in which nothing gives points has no points, no sum and no rank.
+- **Without `ranks`** the game has five names of its own: Cadet, Lieutenant, Captain, Commodore, Admiral. They begin at 0, 25, 50, 75 and 100 per cent of the points that the goals of the maps on this way and its ending have together.
+- **A defeat** gives no medal. Its page says why the map is lost. When the story does not go on, the page has two buttons, try again and leave.
+- **Trying again costs nothing,** but the card tells the attempts and the turns they took.
+- **Playing time** is shown and never judged.
+- **The ways not seen** are only counted, their titles are not told. What the answers at the start have closed does not count.
+- With `"saving": "never"` there are no points, no medals and no card.
+- **In the editor:** on the chart a map has Silver and Gold with their turns, an ending its points, the page Campaign the ranks of your own. Each puts its texts into the table of texts. Lines with a condition are written in the file.
