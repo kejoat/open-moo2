@@ -208,6 +208,7 @@ openmoo2_add_module(ui
         src/ship_design_screen.cpp
         src/ship_design_edit.cpp
         src/design_boxes.cpp
+        src/design_frame.cpp
         src/star_system_popup.cpp
         src/battle_dialogs.cpp
         src/bombing_report_screen.cpp

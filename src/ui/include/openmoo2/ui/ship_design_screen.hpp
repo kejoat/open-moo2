@@ -223,6 +223,9 @@ public:
     [[nodiscard]] bool on_fill_button(render::Point at) const { return !box_open() && hit(at).part == Part::fill; }
     // False: the game designs the ships itself, the screen only shows them.
     [[nodiscard]] bool builds() const noexcept { return static_cast<bool>(store_); }
+    // Remake (#2989): the boxes for shields, computers and special systems look like the weapon box. Without the call
+    // they are the original's.
+    void set_own_boxes(bool on) noexcept { own_boxes_ = on; }
     // Shared with the program, which keeps it for the next opening; call it before the first input.
     void set_memory(std::shared_ptr<DesignScreenMemory> memory);
 
@@ -302,6 +305,7 @@ private:
     Open open_;
     Store store_;
     Fill fill_{};
+    bool own_boxes_ = false;
     sim::DesignSpec start_{};  // what the slot held: the number keys only leave an unchanged design
 
     DesignPlaces places_{};

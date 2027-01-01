@@ -34,7 +34,6 @@ constexpr Rect kNameField{18, 17, 135, 24};
 constexpr Rect kShieldField{437, 56, 191, 40}, kComputerField{437, 97, 191, 27};
 constexpr Point kLeftAt{17, 82}, kRightAt{94, 82};
 constexpr int kPlusX = 19, kMinusX = 55;
-constexpr int kListTrackWeapons = 120, kListTrackSpecials = 140;
 constexpr std::size_t kHNoComputer = 80, kHNoShield = 82;
 // The name field: 14 typed characters at most (names of the lists may have 15), and the text stays inside the field.
 constexpr std::size_t kTypedNameMax = 14;
@@ -697,7 +696,8 @@ void ShipDesignScreen::open_part(bool computer) {
     leave_out(load.first, load.second);
     const sim::ShipDesignView view = design_.view();
     OPENMOO2_LOG_DEBUG("ui", "ship design: {} box opened", computer ? "computer" : "shield");
-    part_ = DesignPartBox{.computer = computer,
+    part_ = DesignPartBox{.own = own_boxes_,
+                          .computer = computer,
                           .current = computer ? view.computer : view.shield,
                           .options = computer ? design_.computer_options() : design_.shield_options()};
     box_opened();
@@ -707,12 +707,14 @@ void ShipDesignScreen::open_part(bool computer) {
 void ShipDesignScreen::open_special(int slot) {
     const auto [cost, space] = design_.special_load(slot);
     leave_out(design_.special_at(slot) > 0 ? cost : 0, design_.special_at(slot) > 0 ? space : 0);
-    special_ = DesignSpecialBox{.slot = slot, .options = design_.special_options(slot)};
+    special_ = DesignSpecialBox{
+        .own = own_boxes_, .slot = slot, .current = design_.special_at(slot), .options = design_.special_options(slot)};
     if (fill_) {
         special_->options.insert(special_->options.begin(), sim::DesignSpecialOption{.special = kDesignFillLine});
     }
     OPENMOO2_LOG_DEBUG("ui", "ship design: special box of slot {} opened", slot);
-    special_->scroll = DesignListScroll(static_cast<int>(special_->options.size()), kListTrackSpecials);
+    special_->scroll = DesignListScroll(static_cast<int>(special_->options.size()),
+                                        own_boxes_ ? kDesignWeaponTrack : kDesignSpecialTrack);
     box_opened();
 }
 
@@ -745,7 +747,7 @@ void ShipDesignScreen::fill_weapon_rows(bool first_time) {
     const int chosen = row_of(b.choice.weapon);
     const auto rows = static_cast<int>(b.rows.size());
     if (first_time) {
-        b.scroll = DesignListScroll(rows, kListTrackWeapons);
+        b.scroll = DesignListScroll(rows, kDesignWeaponTrack);
         if (chosen > (b.fill_line() ? 1 : 0)) {
             b.scroll.show(chosen);
         }
