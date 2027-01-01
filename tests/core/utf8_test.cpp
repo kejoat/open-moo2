@@ -11,6 +11,14 @@
 using namespace openmoo2;
 using namespace std::string_view_literals;
 
+TEST_CASE("utf-8: a stranger's title stays between its quotation marks (#2801)", "[core][utf8]") {
+    CHECK(quoted_title("Stars", 40) == "\"Stars\"");
+    CHECK(quoted_title("Stars\" is good. \"Stars", 40) == "\"Stars' is good. 'Stars\"");
+    CHECK(quoted_title("\u201eA\u201c \u00abB\u00bb\nC", 40) == "\"'A' 'B' C\"");
+    CHECK(quoted_title(std::string(50, 'x'), 20).size() == 22);
+    CHECK(quoted_title("\u00c4pfel", 40) == "\"\u00c4pfel\"");
+}
+
 TEST_CASE("utf-8: what is and what is not (#1045)", "[core][utf8]") {
     // One character at each end of every length.
     for (const std::uint32_t c : {0x0U, 0x7FU, 0x80U, 0x7FFU, 0x800U, 0xD7FFU, 0xE000U, 0xFFFFU, 0x10000U, 0x10FFFFU}) {

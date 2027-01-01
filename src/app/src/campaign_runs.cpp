@@ -25,6 +25,7 @@
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/campaign_stations_screen.hpp"
@@ -913,6 +914,8 @@ std::optional<StoredRun> run_behind(const Session& session, const fs::path& save
     return std::nullopt;
 }
 
+constexpr std::size_t kLongestTitle = 80;  // of a campaign in a question
+
 std::string finished_run_question(const Session& session, const fs::path& save) {
     const auto saved = session.program_is_remake() ? run_in_save(save) : std::nullopt;
     if (!saved) {
@@ -923,15 +926,16 @@ std::string finished_run_question(const Session& session, const fs::path& save) 
             continue;
         }
         const auto package = campaign_of_run(run.file);
-        const std::string title = package ? campaign_title(session, **package) : run.file.last().campaign;
+        const std::string title =
+            quoted_title(package ? campaign_title(session, **package) : run.file.last().campaign, kLongestTitle);
         OPENMOO2_LOG_INFO("app", "continue: {} is of a run that is over, the player is asked", log::path_str(save));
         return session.language == Language::german
                    ? std::format(
-                         "Du hast die Kampagne \"{}\" zu Ende gespielt. Willst du trotzdem deinen letzten "
+                         "Du hast die Kampagne {} zu Ende gespielt. Willst du trotzdem deinen letzten "
                          "Spielstand davon laden?",
                          title)
                    : std::format(
-                         "You have played the campaign \"{}\" to its end. Do you want to load your last save "
+                         "You have played the campaign {} to its end. Do you want to load your last save "
                          "of it all the same?",
                          title);
     }
@@ -942,13 +946,14 @@ std::string run_question(const Session& session, const StoredRun& run) {
     const auto package = campaign_of_run(run.file);
     const std::string where =
         package ? station_words(session, **package, run.file, run.file.current) : run.file.last().station;
-    const std::string title = package ? campaign_title(session, **package) : run.file.last().campaign;
+    const std::string title =
+        quoted_title(package ? campaign_title(session, **package) : run.file.last().campaign, kLongestTitle);
     return session.language == Language::german
                ? std::format(
-                     "Vielleicht hast du zuletzt die Kampagne \"{}\" gespielt: {}. Die Uhr ging einmal falsch. Dort "
+                     "Vielleicht hast du zuletzt die Kampagne {} gespielt: {}. Die Uhr ging einmal falsch. Dort "
                      "weiterspielen?",
                      title, where)
-               : std::format("You may have played the campaign \"{}\" last: {}. The clock was wrong once. Go on there?",
+               : std::format("You may have played the campaign {} last: {}. The clock was wrong once. Go on there?",
                              title, where);
 }
 
