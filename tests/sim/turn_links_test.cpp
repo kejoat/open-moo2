@@ -570,6 +570,38 @@ TEST_CASE("turn links: a treaty the campaign keeps survives the turns after a re
     }
 }
 
+// Only an actual refusal owes a war. The council also remembers an election nobody answered.
+TEST_CASE("turn links: refusing one's own election delays war until the treaty unlocks (#2326)",
+          "[sim][turn][council][campaign]") {
+    const TurnRules rules = classic_rules();
+    for (const int answer : {1, 2}) {
+        CAPTURE(answer);
+        TurnState t = council_game(4);
+        t.players.w16(0, kPopulation, 300);
+        t.players.w16(1, kPopulation, 61);
+        t.players.w8(0, kTreaty + 1, 2);
+        t.players.w8(1, kTreaty, 2);
+        lock_treaty(t.players, 0, 1, 35032);
+        REQUIRE(run_only(t, rules, kStepCouncilTrigger, human_votes({.vote = 0, .answer = answer})).ok);
+        REQUIRE(t.council.session == council_human_elected);
+        CHECK(t.players.mark(kCouncilWars + 1) == (answer == 1 ? 1U : 0U));
+        CHECK(t.players.u8(0, kTreaty + 1) == 2);
+        REQUIRE(t.stardate == 35031);  // run_only advances the date, too
+        REQUIRE(run_only(t, rules, kStepDiplomacyAttitudeDrift).ok);
+        CHECK(t.players.u8(0, kTreaty + 1) == 2);
+        REQUIRE(t.stardate == 35032);
+        REQUIRE(run_only(t, rules, kStepDiplomacyAttitudeDrift).ok);
+        CHECK((t.players.u8(0, kTreaty + 1) >= 4) == (answer == 1));
+        CHECK(t.players.u8(1, kTreaty) == t.players.u8(0, kTreaty + 1));
+        CHECK(t.players.mark(kCouncilWars + 1) == 0);
+        // Peace made later is not undone by the same refusal.
+        t.players.w8(0, kTreaty + 1, 0);
+        t.players.w8(1, kTreaty, 0);
+        REQUIRE(run_only(t, rules, kStepDiplomacyAttitudeDrift).ok);
+        CHECK(t.players.u8(0, kTreaty + 1) == 0);
+    }
+}
+
 TEST_CASE("turn links: after a refused ruling nothing counts that was asked before the meeting (#1715)",
           "[sim][turn][council][fixes]") {
     constexpr int kMessage = 0x657, kPeace = 0x53, kTrade = 0x63, kNews = 0x5F;

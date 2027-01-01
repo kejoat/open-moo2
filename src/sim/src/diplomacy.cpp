@@ -1174,6 +1174,22 @@ void Diplomacy::attitude_drift() {
             }
         }
     }
+    // A campaign can postpone the other candidate's declaration. Use the same terms as at the
+    // council, exactly once, even if a later meeting has changed the election result (#2326).
+    auto& players = s_.core.players;
+    for (int candidate = 0; candidate < cnt; ++candidate) {
+        const auto owed = players.mark(kCouncilWars + candidate);
+        if (owed == 0 || owed > static_cast<std::uint32_t>(cnt)) {
+            continue;
+        }
+        const int person = static_cast<int>(owed) - 1;
+        if (!locked(candidate, person)) {
+            players.set_mark(kCouncilWars + candidate, 0);
+            if (u8(candidate, kElim) == 0 && u8(person, kElim) == 0) {
+                declare_war(candidate, person, EndedBy::second);
+            }
+        }
+    }
     if (s16(s_.mode) == 3) {  // total war after a refused ruling
         for (int i = 0; i < cnt; ++i) {
             for (int j = 0; j < cnt; ++j) {

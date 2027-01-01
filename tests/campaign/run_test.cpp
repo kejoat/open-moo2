@@ -152,6 +152,21 @@ TEST_CASE("campaign run: the lines of a save give the same run and map back", "[
     REQUIRE(parse_marks(section, 2));
     CHECK(*parse_marks(section, 2) == marks);
     CHECK_FALSE(parse_marks(section, 1));  // a group the map does not have
+    // An election alone in an old save leaves the treaty alone. A deferred declaration survives a round trip.
+    section.push_back("council_war 1 0");
+    REQUIRE(parse_mission(section));
+    const auto pending = parse_marks(section, 2);
+    REQUIRE(pending);
+    CHECK(pending->players.at(sim::kCouncilWars + 1) == 1);
+    auto expected = more;
+    expected.push_back("council_war 1 0");
+    CHECK(mark_lines(*pending) == expected);
+    for (const std::string bad : {"council_war 1 0", "council_war 0 0", "council_war -1 1", "council_war 0 16",
+                                  "council_war 2", "council_war 2 0 1"}) {
+        auto wrong = section;
+        wrong.push_back(bad);
+        CHECK_FALSE(parse_marks(wrong, 2));
+    }
     // A group can hold every ship of the largest game (#1382): the map of such a save is still read.
     MapMarks all;
     all.ships.assign(static_cast<std::size_t>(sim::kMostShipSlots), sim::ship_mark(1, true));
