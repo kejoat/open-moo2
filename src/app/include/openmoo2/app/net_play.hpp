@@ -83,10 +83,10 @@ public:
     // The secrets of the seats that somebody has, for the next start. Never into a log or a save.
     [[nodiscard]] std::map<sim::PlayerId, SeatSecret> secrets() const;
     // Somebody here plays for a person who is gone (S186). The seat stays theirs: they come back with their secret, get
-    // it as soon as nobody sits at the game for them and no turn runs, and hear in which turns somebody played. So a
-    // free seat waits for somebody new (S206). False: somebody is on the line, or it is no seat of a guest. Never while
-    // the turn's thread works: it reads who sits where.
-    bool play_here(sim::PlayerId empire);
+    // it as soon as nobody sits at the game for them and no turn runs, and hear in which turns somebody played. `free`:
+    // also when nobody has the seat, which waits for somebody new meanwhile (S206). False: somebody is on the line, or
+    // it is no seat of a guest. Never while the turn's thread works: it reads who sits where.
+    bool play_here(sim::PlayerId empire, bool free = false);
 
     // While the people gather in the room (`on`) nobody sits down at the game, also not whoever comes back; everybody
     // hears that it has not begun. Between two turns only.
