@@ -618,7 +618,7 @@ For older saves the game reads messages from the starting orders, events marked 
 | `remove_group` | `group` | the ships that are left leave the game; officers stay employed. A ship in refit leaves the build list of its yard, too, and the next item gets the production; a player's list that is empty then makes trade goods (#2264) |
 | `remove_ships` | `who` | the same for all ships of an empire that belong to no group: the ones a new game gives (#532) |
 | `order` | `group`, `order`: `stay` or `free` | see below |
-| `create_colony` | `who`, `place`, `orbit`, `count` | a colony with so many people, at most as many as the planet takes. Without `orbit` the free planet with the most room |
+| `create_colony` | `who`, `place`, `orbit`, `count` | a colony with so many people, at most as many as the planet takes. Without `orbit` the free planet with the most room. It works with every `tech_level` and as often as the game has room for colonies; an own outpost there becomes the colony |
 | `change_planet` | `place`, `orbit`, `climate` (0 to 9, from hostile to a paradise), `minerals` (0 to 4), `size` (0 to 4, may be missing) | a planet without a colony or an outpost is another one from then on: food, room for people and production follow. Its gravity and special stay, and its size without `size`. The fingerprint of the galaxy is that of the galaxy before it (#1809) |
 | `give_building` | `who`, `place`, `orbit`, `number` | a building that stays (not 11, 17, 37, 44, 48, which are used up); without `orbit` in the largest colony there. Number 45 slows foreign ships near the star: fleets on their way there show the new number of turns at once (#2262) |
 | `give_leader` | `who`, `number` | a free leader (0 to 66) starts serving the empire |
