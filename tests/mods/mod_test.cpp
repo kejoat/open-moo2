@@ -642,8 +642,8 @@ TEST_CASE("mods: no mod is left out because of one that does not count either (#
     CHECK(says(told.left_out[0].why.en, "in a circle: t.a > t.k > t.a"));
 }
 
-// Every number of a pair of tables looked through all numbers of the mod: four times as many took sixteen times as
-// long.
+// Every number of a pair of tables looked through all numbers of the mod: a mod with as many as are allowed took many
+// times as long as eleven small ones with as many together.
 TEST_CASE("mod: many numbers do not make it slow", "[mods]") {
     const auto files = [](int parts) {  // each part has the same places, so most are told as written twice
         test::ModFiles out = mod_files("test.many", "");
@@ -656,13 +656,18 @@ TEST_CASE("mod: many numbers do not make it slow", "[mods]") {
         }
         return out;
     };
-    const auto few = files(100), many = files(400);
-    (void)test::read_mod(few);  // the tables are read once
+    constexpr int kSmall = 11;
+    const auto few = files(40), many = files(40 * kSmall);  // 45 numbers in each: 19,800 of 20,000
+    (void)test::read_mod(few);                              // the tables are read once
     double less = 1e9, more = 1e9;
     for (int n = 0; n < 3; ++n) {
-        less = std::min(less, test::worked_seconds_of([&] { (void)test::read_mod(few); }));
+        less = std::min(less, test::worked_seconds_of([&] {
+                            for (int k = 0; k < kSmall; ++k) {
+                                (void)test::read_mod(few);
+                            }
+                        }));
         more = std::min(more, test::worked_seconds_of([&] { (void)test::read_mod(many); }));
     }
     INFO(less << " s and " << more << " s");
-    CHECK(more < 8 * less + 0.05);
+    CHECK(more < 3 * less + 0.05);
 }
