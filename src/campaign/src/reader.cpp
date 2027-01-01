@@ -1951,17 +1951,20 @@ private:
         if (const JsonValue* m = v.find("ships"); m != nullptr && object(*m, kShips)) {
             only(*m, kShips, {"choose", "max_hull", "at_least", "reserve", "group"});
             auto& ships = out.ships.emplace();
+            const std::size_t before = problems_.size();
             ships.choose = number_in(*m, "choose", 0, kShipLimit, ships.choose);
             ships.at_least = number_in(*m, "at_least", 0, kShipLimit, ships.at_least);
+            const bool read = problems_.size() == before;  // a number that is none cannot be compared with the other
             ships.max_hull = whole_in(*m, "max_hull", kMaxHull, kMaxHull);
             if (m->find("group")) {
                 ships.group = id_in(*m, "group", kShips);
             }
-            if (m->find("reserve")) {
+            if (const JsonValue* reserve = m->find("reserve")) {
                 ships.reserve = id_in(*m, "reserve", kShips);
+                ships.reserve_line = reserve->line;
             }
             for (std::size_t i = 0; i < kLevels; ++i) {
-                if (ships.at_least.values[i] > ships.choose.values[i]) {
+                if (read && ships.at_least.values[i] > ships.choose.values[i]) {
                     both(m->line, "ships: at_least exceeds choose", "Schiffe: at_least ist größer als choose");
                     break;
                 }

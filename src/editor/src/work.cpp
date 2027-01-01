@@ -300,6 +300,7 @@ bool Work::show_map(std::string_view station) {
         renew();
         for (std::size_t i = 0; i < std::min(before.size(), chart_.stations.size()); ++i) {
             chart_.stations[i].ships_off = before[i].ships_off;
+            chart_.stations[i].bring_off = before[i].bring_off;
         }
     }
     return true;
@@ -770,6 +771,26 @@ Work::Did Work::toggle_fleet(std::string step, const std::string& station, bool 
     if (const auto s = std::ranges::find(chart_.stations, station, &ChartStation::id);
         off && did.fault.empty() && s != chart_.stations.end()) {
         s->ships_off = std::move(off);
+    }
+    return did;
+}
+
+Work::Did Work::toggle_bring(std::string step, const std::string& station) {
+    std::optional<JsonValue> off;
+    const Did did = change_chart(std::move(step), [&](const ChartEdit& edit) {
+        const ChartStation* s = chart_.find(station);
+        if (s != nullptr && s->brings) {
+            if (const JsonValue* bring = document_.find(
+                    {std::string{parts::kMain}, std::string{parts::kStations}, s->node, std::string{"bring"}})) {
+                off = *bring;
+            }
+        }
+        return edit.set_bring(station, s != nullptr && !s->brings,
+                              s != nullptr && s->bring_off ? &*s->bring_off : nullptr);
+    });
+    if (const auto s = std::ranges::find(chart_.stations, station, &ChartStation::id);
+        off && did.fault.empty() && s != chart_.stations.end()) {
+        s->bring_off = std::move(off);
     }
     return did;
 }

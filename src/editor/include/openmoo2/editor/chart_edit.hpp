@@ -69,7 +69,8 @@ public:
     [[nodiscard]] ChartResult set_play_on(std::string_view station, bool allowed) const;
     // Whether money, technologies and leaders come along into the map (#2488): all of them, or nothing. Limits are
     // written by hand; they go when it is switched off.
-    [[nodiscard]] ChartResult set_bring(std::string_view station, bool all) const;
+    // `limits`: a "bring" whose money, technologies and leaders come back; null = without limits.
+    [[nodiscard]] ChartResult set_bring(std::string_view station, bool all, const JsonValue* limits = nullptr) const;
     // `ships` = what "ships" says when it is switched on; none = all that fit.
     [[nodiscard]] ChartResult toggle_fleet(std::string_view station, bool designs,
                                            const JsonValue* ships = nullptr) const;

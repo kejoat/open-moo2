@@ -19,7 +19,7 @@ struct Target {
     enum class Where : std::uint8_t {
         file,      // no page can change it: `file` and `line`
         campaign,  // the title of the campaign
-        station,   // the station as a whole
+        station,   // the station as a whole; `member` "reserved_leaders" = its row with the leader `number`
         way,       // its way `number`; with no station one of the start
         title,
         page,    // `number` of a scene or an ending, or the question of a choice

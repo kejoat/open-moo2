@@ -74,6 +74,8 @@ struct ChartStation {
     // every step, so the next one of any kind forgets them, and they never speak of something that is gone since. A
     // look at another map is no step (Work::show_map).
     std::optional<JsonValue> ships_off{};
+    // The same of the money, the technologies and the leaders with their limits (Work::toggle_bring).
+    std::optional<JsonValue> bring_off{};
     bool by_hand = false;  // it has parts that this page keeps as they are
 };
 

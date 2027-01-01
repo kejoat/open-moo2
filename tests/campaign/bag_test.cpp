@@ -32,12 +32,13 @@ bool has(std::string_view text, std::string_view part) {
 // Two maps behind each other; into the second one comes what `bring` says ("" = the word is not there).
 std::string two_maps(const std::string& bring) {
     std::string json = test::with(test::small_campaign(), "\"to\": \"good\"", "\"to\": \"second\"");
-    return test::with(json, "{ \"id\": \"good\"",
-                      R"({ "id": "second", "kind": "map", "title": "first.title",
+    return test::with(
+        json, "{ \"id\": \"good\"",
+        R"({ "id": "second", "kind": "map", "title": "first.title",
 "galaxy": { "source": "generated", "seed": 7, "size": 0 },
 "empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
 )" + (bring.empty() ? bring : "\"bring\": " + bring + ",\n") +
-                          R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
+            R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
 "links": [{ "on": "won", "to": "good" }] },
 { "id": "good")");
 }
@@ -190,6 +191,47 @@ TEST_CASE("campaign fleet: the other way cannot tie an officer to a ship", "[cam
     CHECK(left.bag.leaders == run.bag.leaders);
     CHECK(left.bag.ships.front().officer == -1);
     CHECK(after_fork(story, run, 1).bag == run.bag);
+}
+
+TEST_CASE("campaign fleet: what a later map takes, this one not counted (#2863)", "[campaign][bag]") {
+    Campaign story;
+    Station fork{.id = "fork", .kind = StationKind::fork};
+    fork.fork.options = {{.id = "a", .to = "first"}, {.id = "b", .to = "last"}};
+    story.stations = {fork, {.id = "first"}, {.id = "last"}};
+    auto& first = story.stations[1];
+    auto& last = story.stations[2];
+    first.links.push_back({.to = "last"});
+    first.map.bring.ships.emplace();
+    first.map.bring.designs = true;
+    last.map.bring.leaders.emplace();
+    const auto all = taken_behind(story, "fork", Level::normal);
+    CHECK((all.leaders && all.ships && all.designs));
+    const auto behind = taken_behind(story, "first", Level::normal);
+    CHECK((behind.leaders && !behind.ships && !behind.designs));
+    const auto none = taken_behind(story, "last", Level::normal);
+    CHECK_FALSE((none.leaders || none.ships || none.designs));
+    last.map.bring.leaders->choose = Number{{1, 1, 0}};
+    CHECK(taken_behind(story, "first", Level::normal).leaders);
+    CHECK_FALSE(taken_behind(story, "first", Level::hard).leaders);
+}
+
+TEST_CASE("campaign fleet: a mistake of the ships is told once and at its line (#2868, #2869)", "[campaign][bag]") {
+    const auto of = [](std::string_view ships) {
+        return read_campaign(two_maps("{\"ships\":" + std::string{ships} + "}"));
+    };
+    for (const std::string choose : {"501", "-1", "2.5", "\"three\"", R"({"easy":5,"normal":5,"hard":501})"}) {
+        CAPTURE(choose);
+        const auto read = of("{\"choose\":" + choose + R"(,"at_least":2,"reserve":"x"})");
+        CHECK_FALSE(read.campaign);
+        CHECK_FALSE(has(sentences_of(read.problems), "exceeds choose"));
+    }
+    CHECK(has(sentences_of(of(R"({"choose":1,"at_least":2,"reserve":"x"})").problems), "exceeds choose"));
+    const auto lines = of("{\n\"choose\":3,\n\"at_least\":1,\n\"reserve\":\"nobody\"}");
+    const auto found = std::ranges::find(lines.problems, Fault::no_such_design, &Problem::fault);
+    REQUIRE(found != lines.problems.end());
+    const auto bring = of(R"({"choose":501})");
+    REQUIRE_FALSE(bring.problems.empty());
+    CHECK(found->line == bring.problems.front().line + 3);
 }
 
 TEST_CASE("campaign fleet: more than 500 ships cannot be asked for (#2525)", "[campaign][bag]") {

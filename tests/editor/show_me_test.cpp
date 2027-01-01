@@ -167,14 +167,53 @@ TEST_CASE("show me: ships without a reserve and a reserved leader are changed at
     const auto ships = by_hand(*base, {set_value(node_at(*base, "map", {std::string{"bring"}}),
                                                  json(R"({ "ships": { "at_least": 0, "reserve": "nobody" } })"))});
     const Target reserve = target(*ships, "nobody");
-    CHECK(reserve.where == Where::station);
-    CHECK(reserve.station == "map");
+    CHECK(reserve.where == Where::file);  // no row has the name of a design (#2867)
+    CHECK(reserve.file == "campaign.json");
+    CHECK(reserve.line > 0);
     const auto twice =
         by_hand(*base, {set_value(node_at(*base, "map", {std::string{"reserved_leaders"}}), json("[3, 3]"))});
     const Target leader = target(*twice, "twice");
     CHECK(leader.where == Where::station);
     CHECK(leader.station == "map");
+    CHECK(leader.member == "reserved_leaders");  // the row stands at the leader who is meant (#2867)
+    CHECK(leader.number == 3);
+    for (const std::string wrong : {"[67]", "[-1]", "5", "[true]"}) {
+        CAPTURE(wrong);
+        const auto list =
+            by_hand(*base, {set_value(node_at(*base, "map", {std::string{"reserved_leaders"}}), json(wrong))});
+        REQUIRE_FALSE(list->points().empty());
+        const Target file = list->target_of(list->points().front());
+        CHECK(file.where == Where::file);  // the row cannot mend it
+        CHECK(file.line > 0);
+    }
     REQUIRE(twice->change_chart("off", [](const ChartEdit& e) { return e.toggle_leader("map", 3); }).fault.empty());
+}
+
+TEST_CASE("show me: a leader who could be hired earlier: the title of that map, and his row (#2866, #2867)",
+          "[editor][showme]") {
+    const auto base = new_work();
+    REQUIRE(base->tell_story("s", Story::two_maps).fault.en.empty());
+    std::string first, second;
+    for (const ChartStation& s : base->chart().stations) {
+        if (s.kind == StationKind::map) {
+            (s.behind_map ? second : first) = s.id;
+        }
+    }
+    REQUIRE((!first.empty() && !second.empty()));
+    const auto story = by_hand(*base, {set_value(text_at(key_at(*base, node_at(*base, first, {std::string{"title"}}))),
+                                                 text_value("The deep well")),
+                                       set_value(node_at(*base, second, {std::string{"at_start"}}),
+                                                 json(R"([{ "do": "give_leader", "who": "player", "number": 12 }])"))});
+    const auto found = std::ranges::find_if(
+        story->points(), [](const Point& p) { return p.text.en.find("already join") != std::string::npos; });
+    INFO(all_of(*story));
+    REQUIRE(found != story->points().end());
+    CHECK(found->text.en.find("\"The deep well\"") != std::string::npos);
+    CHECK(found->text.de.find("\"The deep well\"") != std::string::npos);
+    const Target row = story->target_of(*found);
+    CHECK(row.where == Where::station);
+    CHECK(row.member == "reserved_leaders");
+    CHECK(row.number == 12);
 }
 
 TEST_CASE("show me: the name of the campaign, the start, a station nobody comes to", "[editor][showme]") {

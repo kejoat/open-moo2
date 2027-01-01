@@ -9,6 +9,7 @@
 
 #include "json_parts.hpp"
 #include "openmoo2/editor/plan.hpp"
+#include "openmoo2/editor/rule_forms.hpp"
 #include "own_text.hpp"
 
 namespace openmoo2::editor {
@@ -136,10 +137,21 @@ Target in_station(const Document& document, const ChartStation& s, bool guided, 
     // Lists that are changed on the station as a whole, and the switches for what comes along into a map (#2488,
     // #2525), which a first map does not have. The row of a map also takes a leader out of its list (#2543).
     const bool has_switch = s.behind_map || s.brings || s.brings_ships || s.brings_designs;
-    if ((at.size() == kNode + 1 &&
-         (member == "options" || member == "steps" || member == "epilogue" || (member == "bring" && has_switch))) ||
-        (member == "reserved_leaders" && s.kind == StationKind::map)) {
+    const JsonValue* const part = document.find(at);
+    if (at.size() == kNode + 1 && (member == "options" || member == "steps" || member == "epilogue" ||
+                                   // A "bring" that is no list of parts has no switch: only the file can change it.
+                                   (member == "bring" && has_switch && part != nullptr && part->is_object()))) {
         return {.where = Where::station};
+    }
+    if (member == "reserved_leaders" && s.kind == StationKind::map) {
+        // One of the list that the row can show; any other mistake in the list is for the file.
+        if (at.size() == kNode + 2 && part != nullptr && part->is_integer() && part->integer >= 0 &&
+            part->integer <= kMostLeader) {
+            return {.where = Where::station,
+                    .number = static_cast<std::size_t>(part->integer),
+                    .member = std::string{member}};
+        }
+        return {};
     }
     switch (s.kind) {
         case StationKind::map:
@@ -207,6 +219,10 @@ Target target_of(const Document& document, const Chart& chart, const Guided& gui
         }
     } else if (point.where.empty() && point.file.empty() && chart.find(point.station) != nullptr) {
         out.where = Where::station;
+    }
+    if (out.where == Where::station && point.leader >= 0 && point.leader <= kMostLeader) {
+        out.member = "reserved_leaders";
+        out.number = static_cast<std::size_t>(point.leader);
     }
     if (out.where == Where::file) {
         out.file = !point.file.empty() ? point.file : std::string{word_at(point.where, 0)};
