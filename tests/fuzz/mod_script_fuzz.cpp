@@ -8,6 +8,8 @@
 //   'l': the lines of a save about two scripts. Whatever they say, they are read; what runs on has values inside its
 //       limits, and what is written again is read as the same.
 //   'f': the archive of a save with the scripts in it.
+//   'w': window.lua of a mod (#2804), filled with the facts of a small and of a large empire. Twice the same page
+//       comes out, inside of every limit, and the same when only something changes that the player may not know.
 // Seeds: small texts of our own (tests/fuzz/mod-script-seeds).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -30,6 +32,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/zip.hpp"
 #include "openmoo2/mods/script.hpp"
+#include "openmoo2/mods/window.hpp"
 #include "openmoo2/package/archive.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
@@ -47,7 +50,7 @@ constexpr std::string_view kMod = R"({
 "format": "openmoo2-mod", "format_version": "1.0",
 "package": { "id": "test.fuzz", "version": "1.0.0", "title": "title", "authors": [{ "name": "A" }], "licence": "CC0", "languages": ["en"], "default_language": "en" },
 "variables": [{ "id": "met", "type": "flag" }, { "id": "trust", "type": "counter", "min": -5, "max": 50, "start": 5 },
-{ "id": "debt", "type": "counter", "max": 9, "each_empire": true }] })";
+{ "id": "debt", "type": "counter", "max": 9, "each_empire": true }], "shown": ["sum", "left"] })";
 constexpr std::string_view kOther =
     "on('turn_end', function() act.add('trust', 1) act.give_money(1, game.counter('trust')) end)";
 
@@ -85,11 +88,12 @@ std::span<const std::uint8_t> bytes_of(std::string_view text) {
 }
 
 // A mod with this script; null = no text a script may have.
-std::shared_ptr<const mods::Mod> mod_of(std::string_view script) {
+std::shared_ptr<const mods::Mod> mod_of(std::string_view script, std::string_view window = "local a = 1") {
     const std::vector<formats::ZipFile> files{
         {.name = "mod.json", .bytes = bytes_of(kMod)},
         {.name = "script/main.lua", .bytes = bytes_of(script)},
-        {.name = "text/en.json", .bytes = bytes_of(R"({ "title": "T", "hello": "H" })")}};
+        {.name = "script/window.lua", .bytes = bytes_of(window)},
+        {.name = "text/en.json", .bytes = bytes_of(R"({ "title": "T", "hello": "H", "sum": "{1} and {2}" })")}};
     const auto archive = package::Archive::read_bytes(mods::mod_format(), formats::write_stored_zip(files), "fuzz");
     if (!archive) {
         return nullptr;
@@ -179,6 +183,12 @@ void use(mods::ReadScripts read) {
         if (!s.mod || s.values.size() != s.mod->variables.size()) {
             wrong();
         }
+        for (const mods::ShownNumber& n : s.shown) {
+            if (n.name >= s.mod->shown.size() || n.empire >= 13 || n.number > mods::kMostCounter ||
+                n.number < -mods::kMostCounter) {
+                wrong();
+            }
+        }
         for (std::size_t i = 0; i < s.values.size(); ++i) {
             const sim::MissionVariable& limit = s.mod->variables[i].limits;
             if (s.values[i] < limit.min || s.values[i] > limit.max) {
@@ -192,6 +202,55 @@ void use(mods::ReadScripts read) {
     }
     sim::TurnState game = world().game;
     (void)mods::run_scripts(read.scripts, game, world().rules, GameMode::remake);
+}
+
+// An empire without anything, and one with more of everything than a page can hold.
+mods::WindowFacts facts_of(bool large) {
+    mods::WindowFacts out{.turn = large ? 400 : 1, .person = 1, .own_name = "People {1}"};
+    for (std::int32_t i = 0; large && i < 400; ++i) {
+        out.turns.push_back({.turn = i, .income = i - 200});
+        out.colonies.push_back({.name = "Colony", .population = i});
+        if (i < 12) {
+            out.empires.push_back({.name = "Empire", .relation = static_cast<std::uint8_t>(i), .trade = i});
+        }
+    }
+    return out;
+}
+
+void fill(std::string_view window) {
+    const auto mod = mod_of("local a = 1", window);
+    if (!mod) {
+        return;
+    }
+    const std::vector<mods::ShownNumber> his{{.empire = 1, .name = 0, .number = 7}};
+    const std::vector<mods::ShownNumber> with_others{{.empire = 0, .name = 0, .number = 666},
+                                                     {.empire = 0, .name = 1, .number = 666},
+                                                     {.empire = 1, .name = 0, .number = 7}};
+    for (const bool large : {false, true}) {
+        const mods::WindowFacts facts = facts_of(large);
+        const mods::FilledWindow page = mods::fill_window(*mod, his, facts, "en");
+        const mods::FilledWindow again = mods::fill_window(*mod, with_others, facts, "en");
+        if (page.parts != again.parts || page.fault != again.fault || page.detail != again.detail ||
+            page.instructions != again.instructions) {
+            wrong();  // the numbers of another person are not his
+        }
+        if (page.fault == scripting::Fault::machine || (page.fault != scripting::Fault::none && !page.parts.empty()) ||
+            page.parts.size() > scripting::kMostPageParts) {
+            wrong();
+        }
+        std::size_t rows = 0;
+        for (const mods::WindowPart& part : page.parts) {
+            rows += part.rows.size();
+            if (part.columns.size() > scripting::kMostPageColumns || part.text.find('\n') != std::string::npos ||
+                std::ranges::any_of(part.rows, [&](const auto& r) { return r.size() != part.columns.size(); })) {
+                wrong();
+            }
+        }
+        if (rows > scripting::kMostPageRows) {
+            wrong();
+        }
+    }
+    (void)mods::try_script(*mod);
 }
 
 }  // namespace
@@ -217,6 +276,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         use(read_again(mods::script_files(two), lines));
     } else if (data[0] == 'f') {
         use(read_again({data + 1, size - 1}, mods::script_lines(two)));
+    } else if (data[0] == 'w') {
+        fill(rest);
     } else {
         play_script(rest);
     }

@@ -1,0 +1,1 @@
+won('page', function() pcall(page.row) page.heading('nothing') end)

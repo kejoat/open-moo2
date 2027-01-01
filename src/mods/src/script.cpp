@@ -18,6 +18,7 @@
 #include "openmoo2/formats/zip.hpp"
 #include "openmoo2/package/archive.hpp"
 #include "openmoo2/scripting/lua_engine.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "script_names.hpp"
 
 namespace openmoo2::mods {
@@ -91,7 +92,8 @@ std::shared_ptr<const Mod> carried_mod(std::vector<std::uint8_t> bytes, const Ru
     std::uint64_t bytes_in = 0;
     for (const package::PackedFile& f : (*archive)->files()) {
         bytes_in += f.size;
-        const bool own = f.name == mod_format().main_file || f.name == kScriptFile || f.name.starts_with("text/");
+        const bool own = f.name == mod_format().main_file || f.name == kScriptFile || f.name == kWindowFile ||
+                         f.name.starts_with("text/");
         if (!own || bytes_in > kMostCarried) {
             OPENMOO2_LOG_WARN("mods", "a script of the save cannot be read: {} does not belong there, or is too large",
                               log::untrusted(f.name));
@@ -133,6 +135,34 @@ std::vector<std::shared_ptr<const Mod>> carried_mods(std::span<const std::uint8_
     return out;
 }
 
+// Keeps the numbers in the order of a save: by empire, then by name.
+void note_shown(std::vector<ShownNumber>& all, const ShownNumber& one) {
+    const auto place = [](const ShownNumber& n) { return std::pair{n.empire, n.name}; };
+    const auto at = std::ranges::lower_bound(all, place(one), {}, place);
+    if (at != all.end() && place(*at) == place(one)) {
+        at->number = one.number;
+    } else {
+        all.insert(at, one);
+    }
+}
+
+// "shown <empire> <name> <number>"; nothing = this program cannot have written it, or not for this script.
+std::optional<ShownNumber> read_shown(const Mod& mod, std::span<const std::string_view> words) {
+    constexpr std::size_t kWords = 4;
+    if (words.size() != kWords) {
+        return std::nullopt;
+    }
+    const auto empire = number_in(words[1]), number = number_in(words[3]);
+    const auto name = std::ranges::find(mod.shown, words[2]);
+    if (!empire || *empire < 1 || *empire > sim::kMostEmpires || name == mod.shown.end() || !number ||
+        *number < -kMostCounter || *number > kMostCounter) {
+        return std::nullopt;
+    }
+    return ShownNumber{.empire = static_cast<std::uint8_t>(*empire - 1),
+                       .name = static_cast<std::uint8_t>(name - mod.shown.begin()),
+                       .number = *number};
+}
+
 // The lines of one script, from "script" on. False = they are not those of this script, or not of this program.
 bool read_lines(GameScript& script, std::span<const std::string> lines) {
     constexpr std::size_t kWords = 8, kState = 4, kStop = 4, kValue = 3;
@@ -156,6 +186,15 @@ bool read_lines(GameScript& script, std::span<const std::string> lines) {
             if (!script.state.stop) {
                 return false;
             }
+            continue;
+        }
+        if (!w.empty() && w[0] == "shown") {
+            const auto one = read_shown(*script.mod, w);
+            const auto same = [&one](const ShownNumber& n) { return n.empire == one->empire && n.name == one->name; };
+            if (!one || std::ranges::any_of(script.shown, same)) {
+                return false;
+            }
+            note_shown(script.shown, *one);
             continue;
         }
         const auto value = w.size() == kValue && w[0] == "value" ? number_in(w[2]) : std::nullopt;
@@ -198,6 +237,9 @@ std::vector<std::string> script_lines(const GameScripts& scripts) {
             if (s.values[i] != s.mod->variables[i].start) {
                 out.push_back(std::format("value {} {}", s.mod->variables[i].id, s.values[i]));
             }
+        }
+        for (const ShownNumber& n : s.shown) {
+            out.push_back(std::format("shown {} {} {}", n.empire + 1, s.mod->shown.at(n.name), n.number));
         }
     }
     return out;
@@ -339,6 +381,14 @@ public:
     }
 
     std::string refusal(const Command& command) const override {
+        if (command.function == Function::show) {
+            const auto empire = empire_of(words(), command.args[0]);
+            const auto name = shown_name(*script_.mod, command.args[1]);
+            return !empire            ? empire.error()
+                   : !name            ? name.error()
+                   : !person(*empire) ? std::format("no person plays empire {}", *empire + 1)
+                                      : std::string{};
+        }
         const auto order = order_of(words(), command);
         if (!order) {
             return order.error();
@@ -357,6 +407,12 @@ public:
     std::string apply(const Command& command) override {
         if (std::string why = refusal(command); !why.empty()) {
             return why;  // an order before it has changed what this one hangs on
+        }
+        if (command.function == Function::show) {  // no change of the game: no line in its journal
+            note_shown(script_.shown, {.empire = static_cast<std::uint8_t>(*empire_of(words(), command.args[0])),
+                                       .name = static_cast<std::uint8_t>(*shown_name(*script_.mod, command.args[1])),
+                                       .number = std::get<std::int64_t>(command.args[2])});
+            return {};
         }
         owners_.clear();
         // What these orders change stands in the records of the empires.

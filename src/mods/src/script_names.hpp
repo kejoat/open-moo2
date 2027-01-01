@@ -24,6 +24,8 @@ struct ScriptWords {
                                                                         std::span<const scripting::Value> args);
 [[nodiscard]] Expected<sim::CampaignOrder, std::string> order_of(const ScriptWords& words,
                                                                  const scripting::Command& command);
+// The place of a name in "shown" of mod.json.
+[[nodiscard]] Expected<int, std::string> shown_name(const Mod& mod, const scripting::Value& arg);
 // The empire of an argument, from 0.
 [[nodiscard]] Expected<int, std::string> empire_of(const ScriptWords& words, const scripting::Value& arg);
 

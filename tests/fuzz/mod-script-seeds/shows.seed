@@ -1,0 +1,1 @@
+son("turn_end", function(e) act.show(1, "sum", e.turn * 3) if not act.show(2, "left", 1) then act.add("trust", 1) end end)

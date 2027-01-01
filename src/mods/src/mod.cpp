@@ -36,7 +36,7 @@ using package::Place;
 using package::Problem;
 
 const package::Format& mod_format() noexcept {
-    static constexpr std::array<Place, 16> kPlaces{{
+    static constexpr std::array<Place, 17> kPlaces{{
         {.ending = ".json", .only = "mod"},
         {.ending = ".txt", .only = "readme"},
         {.ending = ".txt", .only = "licence"},
@@ -52,6 +52,7 @@ const package::Format& mod_format() noexcept {
         {.folder = "music/", .ending = formats::kSoundEndings[2], .most = package::kMostEntryBytes},
         {.folder = "pictures/", .ending = ".png", .most = package::kMostEntryBytes, .inside = true},
         {.folder = "script/", .ending = ".lua", .only = "main"},
+        {.folder = "script/", .ending = ".lua", .only = "window"},
         // Known only so that a script in the wrong place gets a sentence of its own.
         {.folder = "scripts/", .ending = ".lua"},
     }};
@@ -184,30 +185,48 @@ private:
         return std::move(*text);
     }
 
-    // script/main.lua: only its signs are looked at. Nothing of it runs before the player has said yes.
+    // The text of one of the two scripts; only its signs are looked at. Nothing of it runs before the player has said
+    // yes.
+    std::string script_text(std::string_view name) {
+        auto text = file(std::string{name});
+        if (!text) {
+            return {};
+        }
+        if (text->empty()) {
+            mistake(std::string{name}, 0, "the script is empty", "das Skript ist leer");
+            return {};
+        }
+        if (const std::string why = scripting::check_script_text(*text); !why.empty()) {
+            const scripting::ScriptPlace place = scripting::place_of(why);
+            mistake(std::string{name}, place.line, std::string{place.words}, std::string{place.words});
+            return {};
+        }
+        return std::move(*text);
+    }
+    // script/main.lua, and script/window.lua that fills the windows.
     void script_file() {
+        const bool window = archive_.has(kWindowFile);
+        if (!mod_->shown.empty() && !window) {
+            mistake(std::string{mod_format().main_file}, 0,
+                    std::format("\"shown\" is for the windows of a mod, and there is no {}", kWindowFile),
+                    std::format("\"shown\" ist für die Fenster eines Mods, und es gibt keine Datei {}", kWindowFile));
+        }
         if (!archive_.has(kScriptFile)) {
             if (!mod_->variables.empty()) {
                 mistake(std::string{mod_format().main_file}, 0,
                         std::format("\"variables\" are for a script, and there is no {}", kScriptFile),
                         std::format("\"variables\" sind für ein Skript, und es gibt keine Datei {}", kScriptFile));
             }
+            if (window) {
+                mistake(std::string{kWindowFile}, 0, std::format("a mod with this file needs {}, too", kScriptFile),
+                        std::format("ein Mod mit dieser Datei braucht auch {}", kScriptFile));
+            }
             return;
         }
-        auto text = file(std::string{kScriptFile});
-        if (!text) {
-            return;
+        mod_->script = script_text(kScriptFile);
+        if (window) {
+            mod_->window = script_text(kWindowFile);
         }
-        if (text->empty()) {
-            mistake(std::string{kScriptFile}, 0, "the script is empty", "das Skript ist leer");
-            return;
-        }
-        if (const std::string why = scripting::check_script_text(*text); !why.empty()) {
-            const scripting::ScriptPlace place = scripting::place_of(why);
-            mistake(std::string{kScriptFile}, place.line, std::string{place.words}, std::string{place.words});
-            return;
-        }
-        mod_->script = std::move(*text);
     }
     // What a save takes along of a mod with a script.
     void carry() {
@@ -265,6 +284,26 @@ private:
         for (const JsonValue& e : fields.list(v, "variables", 0, kMostVariables)) {
             if (fields.object(e, "variables")) {
                 variable(e, fields);
+            }
+        }
+    }
+    // "shown": ["debt", "left"]: what act.show may note and window.lua may ask for.
+    void shown(const JsonValue& v, const Fields& fields) {
+        for (const JsonValue& e : fields.list(v, "shown", 0, kMostShown)) {
+            if (!e.is_string() || !scripting::is_id(e.string)) {
+                fields.mistake(
+                    e.line,
+                    std::format("a name in \"shown\" must be small letters, digits and _, a letter first, at "
+                                "most {} characters, not {}",
+                                scripting::kMaxIdLength, json_excerpt(e)),
+                    std::format("ein Name in \"shown\" darf nur Kleinbuchstaben, Ziffern und _ haben, zuerst "
+                                "einen Buchstaben, höchstens {} Zeichen, nicht {}",
+                                scripting::kMaxIdLength, json_excerpt(e)));
+            } else if (std::ranges::find(mod_->shown, e.string) != mod_->shown.end()) {
+                fields.mistake(e.line, std::format("\"{}\" stands twice in \"shown\"", e.string),
+                               std::format("\"{}\" steht zweimal in \"shown\"", e.string));
+            } else {
+                mod_->shown.push_back(e.string);
             }
         }
     }
@@ -331,8 +370,8 @@ private:
     }
 
     void whole_file(const JsonValue& v, const Fields& fields) {
-        constexpr std::array<std::string_view, 7> kKnown{"$schema", "format",   "format_version", "package",
-                                                         "after",   "not_with", "variables"};
+        constexpr std::array<std::string_view, 8> kKnown{"$schema", "format",   "format_version", "package",
+                                                         "after",   "not_with", "variables",      "shown"};
         fields.only(v, {}, kKnown);
         mod_->head = package::read_head(v, fields);
         const package::Head& head = mod_->head;
@@ -366,6 +405,7 @@ private:
             }
         }
         variables(v, fields);
+        shown(v, fields);
     }
     // The id of another mod.
     std::string other_mod(const JsonValue& v, const Fields& fields) const {
@@ -385,8 +425,8 @@ private:
             scripts = scripts || name.starts_with("scripts/");
         }
         if (scripts) {
-            mistake("scripts", 0, std::format("a mod has one script, and its file is {}", kScriptFile),
-                    std::format("ein Mod hat ein Skript, und seine Datei heißt {}", kScriptFile));
+            mistake("scripts", 0, std::format("the scripts of a mod are {} and {}", kScriptFile, kWindowFile),
+                    std::format("die Skripte eines Mods heißen {} und {}", kScriptFile, kWindowFile));
             return;
         }
         for (const package::PackedFile& f : archive_.files()) {

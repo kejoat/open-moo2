@@ -42,12 +42,22 @@ enum class ScriptEnd : std::uint8_t {
     declined,       // the player has said no to it in this game
 };
 
+// A number that the script has shown one person (act.show): it stays until the script overwrites it. Only the windows
+// of that person read it.
+struct ShownNumber {
+    std::uint8_t empire = 0;  // from 0
+    std::uint8_t name = 0;    // place in Mod::shown
+    std::int64_t number = 0;
+    friend bool operator==(const ShownNumber&, const ShownNumber&) = default;
+};
+
 // One script of a game with what it remembers.
 struct GameScript {
     std::shared_ptr<const Mod> mod{};  // of a loaded game: made of what the save holds, never of a file in the folder
     ScriptEnd end = ScriptEnd::none;
     scripting::ScriptState state{};
     std::vector<std::int64_t> values{};  // by Mod::variables
+    std::vector<ShownNumber> shown{};    // by empire and name, each once
     bool ended_now = false;              // read_scripts() has just ended it: the player is to be told. Not in a save
     [[nodiscard]] bool runs() const noexcept { return mod != nullptr && end == ScriptEnd::none; }
 };
@@ -100,12 +110,14 @@ struct ScriptsStep {
 // ---- for authors ----
 
 // What openmoo2-tool mod check says about a script. It is run: first its text, then its functions with made-up answers,
-// in a hundred turns. That finds misspelt words and faults in what is reached; it proves nothing about the rest.
+// in a hundred turns; window.lua is filled with small and large facts and with none. That finds misspelt words and
+// faults in what is reached; it proves nothing about the rest.
 struct ScriptReport {
     std::vector<package::Problem> problems{};
-    std::vector<std::string> events{};  // the moments it listens to
-    std::uint64_t instructions = 0;     // the most that one event took
-    bool cut_short = false;             // the trial had calculated enough: not everything was tried
+    std::vector<std::string> events{};      // the moments it listens to
+    std::uint64_t instructions = 0;         // the most that one event took
+    std::uint64_t window_instructions = 0;  // the most that filling its window took; 0 = it has none
+    bool cut_short = false;                 // the trial had calculated enough: not everything was tried
 };
 [[nodiscard]] ScriptReport try_script(const Mod& mod);
 

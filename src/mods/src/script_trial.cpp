@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "openmoo2/mods/script.hpp"
+#include "openmoo2/mods/window.hpp"
 #include "openmoo2/scripting/lua_engine.hpp"
 #include "script_names.hpp"
 
@@ -61,6 +62,15 @@ public:
         return Value{large_ ? kLarge : std::int64_t{0}};
     }
     std::string refusal(const scripting::Command& command) const override {
+        if (command.function == Function::show) {
+            const auto empire = empire_of(words(), command.args[0]);
+            const auto name = shown_name(mod_, command.args[1]);
+            if (!empire || !name) {
+                wrong.push_back(!empire ? empire.error() : name.error());
+                return wrong.back();
+            }
+            return *empire == 0 ? std::string{} : std::string{"no person plays this empire"};
+        }
         const auto order = order_of(words(), command);
         if (!order) {
             wrong.push_back(order.error());
@@ -81,11 +91,74 @@ private:
 };
 
 // A problem of the script's file; the words of Lua have no German.
-package::Problem problem_of(std::string_view words, std::uint32_t line = 0, bool warning = false) {
-    return {.warning = warning,
-            .file = std::string{kScriptFile},
-            .line = line,
-            .text = {std::string{words}, std::string{words}}};
+package::Problem problem_of(std::string_view words, std::uint32_t line = 0, bool warning = false,
+                            std::string_view file = kScriptFile) {
+    return {
+        .warning = warning, .file = std::string{file}, .line = line, .text = {std::string{words}, std::string{words}}};
+}
+
+// Facts for a window without a game: an empire of a newcomer, and one that has everything.
+WindowFacts made_up_facts(const Mod& mod, bool large, std::vector<ShownNumber>& shown) {
+    constexpr std::int32_t kLarge = 1000;
+    constexpr int kColonies = 250, kKnown = 12;
+    WindowFacts out{.turn = large ? kTurns : std::int64_t{1}, .own_name = "People"};
+    if (!large) {
+        out.colonies.push_back({.name = "Colony", .population = 1, .most_population = 1});
+        return out;
+    }
+    const auto at = [](std::int32_t turn) {
+        return sim::TurnNumbers{.turn = turn,
+                                .income = -kLarge,
+                                .production = kLarge,
+                                .research = kLarge,
+                                .food = -kLarge,
+                                .population = kLarge,
+                                .command_used = kLarge,
+                                .command_points = kLarge};
+    };
+    for (std::int32_t turn = 0; turn + 1 < kTurns; ++turn) {
+        out.turns.push_back(at(turn));
+    }
+    out.now = at(static_cast<std::int32_t>(kTurns) - 1);
+    out.treasury = -kLarge;
+    for (int i = 0; i < kColonies; ++i) {
+        out.colonies.push_back({"Colony", kLarge, kLarge, kLarge, -kLarge, kLarge, -kLarge});
+    }
+    for (int i = 0; i < kKnown; ++i) {
+        out.empires.push_back({"Empire", static_cast<std::uint8_t>(i % 8), kLarge, -kLarge, std::nullopt});
+    }
+    for (std::size_t n = 0; n < mod.shown.size(); ++n) {
+        shown.push_back({.empire = 0, .name = static_cast<std::uint8_t>(n), .number = -kLarge});
+    }
+    return out;
+}
+
+// Fills the window of the mod with both, in each of its languages' words.
+void try_window(const Mod& mod, ScriptReport& out) {
+    for (const bool large : {false, true}) {
+        std::vector<ShownNumber> shown;
+        const WindowFacts facts = made_up_facts(mod, large, shown);
+        const FilledWindow filled = fill_window(mod, shown, facts, mod.head.default_language);
+        out.window_instructions = std::max(out.window_instructions, filled.instructions);
+        if (filled.fault == scripting::Fault::machine) {
+            throw scripting::MachineFault(filled.detail);
+        }
+        if (filled.fault != scripting::Fault::none) {
+            const scripting::ScriptPlace place = scripting::place_of(filled.detail);
+            package::Problem problem = problem_of(place.words, place.line, false, kWindowFile);
+            problem.text.en += large ? " (tried with a large empire)" : " (tried with a new empire)";
+            problem.text.de += large ? " (mit einem großen Reich ausprobiert)" : " (mit einem neuen Reich ausprobiert)";
+            package::tell(out.problems, std::move(problem));
+            return;
+        }
+        if (!filled.listens) {
+            package::Problem problem = problem_of({}, 0, true, kWindowFile);
+            problem.text = {"it has no function for the moment \"page\" and shows nothing",
+                            "es hat keine Funktion für den Moment \"page\" und zeigt nichts"};
+            package::tell(out.problems, std::move(problem));
+            return;
+        }
+    }
 }
 
 // The trials of one mod.
@@ -192,6 +265,9 @@ ScriptReport try_script(const Mod& mod) {
     }
     try {
         Trials(mod, out).run();
+        if (!mod.window.empty()) {
+            try_window(mod, out);
+        }
     } catch (const scripting::MachineFault& fault) {
         package::Problem problem = problem_of({});
         problem.text = {std::format("this PC cannot run it: {}", fault.what()),
