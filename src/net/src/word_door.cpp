@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "code_word.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2::net {
 
@@ -155,18 +156,26 @@ void WordHost::count_wrong(const std::string& device, const Known& used) {
         wrong_.erase(std::ranges::min_element(wrong_, {}, [](const auto& w) { return w.second.last; }));
     }
     Wrong& his = wrong_[device];
-    ++his.times;
     his.last = clock_();
     // Nobody can guess the secret of a seat; only a word is worth less with every try.
-    if (const auto number = used.word() ? seat_with(used) : std::nullopt) {
+    if (!names_word(used.name)) {
+        ++his.secrets;
+        return;
+    }
+    ++his.words;
+    if (const auto number = seat_with(used)) {
         Seat& seat = seats_[*number];
-        if (++seat.wrong >= kWrongOfWord) {
+        ++seat.wrong;
+        if (seat.wrong == 1 || seat.wrong % kWarnFrom == 0) {
+            OPENMOO2_LOG_WARN("net", "{} wrong codes for seat {} so far", seat.wrong, *number);
+        }
+        if (seat.wrong >= kWrongOfWord) {
             seat.word.reset();
             seat.closed = true;
         }
     }
 }
-bool WordHost::shut_out(const std::string& device) {
+bool WordHost::shut_out(const std::string& device, const KnownName& name) {
     const auto found = wrong_.find(device);
     if (found == wrong_.end()) {
         return false;
@@ -175,7 +184,7 @@ bool WordHost::shut_out(const std::string& device) {
         wrong_.erase(found);
         return false;
     }
-    return found->second.times >= kWrongOfAddress;
+    return names_word(name) ? found->second.words >= kWrongOfAddress : found->second.secrets >= kWrongSecretsOfAddress;
 }
 
 bool WordHost::make_room() {
@@ -225,7 +234,8 @@ void WordHost::let_visitors_in() {
         // has one comes back, whatever others at his address have typed.
         const auto finds = [this, his = visitor.get()](const KnownName& name) {
             const auto known = find(name);
-            if ((!known || known->word()) && shut_out(his->from.device)) {  // asked at the name and at the proof
+            // Asked at the name and at the proof.
+            if ((!known || known->word()) && shut_out(his->from.device, name)) {
                 his->line->refuse(WordEnd::busy);
             }
             return known;

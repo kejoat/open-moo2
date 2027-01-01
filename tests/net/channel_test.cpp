@@ -32,10 +32,15 @@ std::optional<std::size_t> any_kind(std::uint8_t kind) {
 // Two programs and the line between them.
 struct Pair {
     explicit Pair(bad_line::Weather weather, std::uint32_t seed = 7, Channel::Largest largest = any_kind)
-        : connector(now, weather, seed) {
+        : connector(now, raw(weather), seed) {
         const auto place = connector.listen();
         there = std::make_unique<Channel>(connector.connect(*place), largest, now);
         here = std::make_unique<Channel>(connector.accept(), largest, now);
+    }
+    // Channel puts everything right that such a line does.
+    static bad_line::Weather raw(bad_line::Weather weather) {
+        weather.raw = true;
+        return weather;
     }
     Millis now = 0;
     bad_line::Connector connector;

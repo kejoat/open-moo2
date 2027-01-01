@@ -65,15 +65,6 @@ Sha256Digest mark_of(const NetQuestion& question) {
     return sha.finish();
 }
 
-// Compares every byte, so that the time tells nothing about how many were right.
-bool same_secret(const SeatSecret& a, const SeatSecret& b) noexcept {
-    unsigned other = 0;
-    for (std::size_t n = 0; n < a.size(); ++n) {
-        other |= static_cast<unsigned>(a[n] ^ b[n]);
-    }
-    return other == 0;
-}
-
 std::optional<std::size_t> room_for(std::uint8_t kind, std::initializer_list<NetKind> allowed) {
     const auto wanted = static_cast<NetKind>(kind);
     return std::ranges::find(allowed, wanted) != allowed.end() ? std::optional{largest_message(wanted)} : std::nullopt;
@@ -83,7 +74,7 @@ std::optional<std::size_t> room_for(std::uint8_t kind, std::initializer_list<Net
 
 bool is_final(Ended why) noexcept {
     return why == Ended::other_version || why == Ended::other_parts || why == Ended::no_seat ||
-           why == Ended::other_game || why == Ended::replaced;
+           why == Ended::other_game || why == Ended::replaced || why == Ended::wrong_code;
 }
 
 // ---- the computer that decides ----
@@ -93,13 +84,14 @@ struct NetHost::Line {
     Stage stage = Stage::hello;
     std::unique_ptr<net::Channel> channel{};
     Millis since = 0;
-    std::optional<sim::PlayerId> empire{};
+    int door = 0;                           // the seat it has proved (Seat::door)
+    std::optional<sim::PlayerId> empire{};  // once he sits there
     Hello hello{};
     std::vector<ListDifference> differences{};
     CopyMemory copies{};
     std::uint32_t last_sent = 0;     // the number of the window or question sent last
     std::optional<TurnWord> told{};  // where the game stands, as he has heard it last over this line
-    std::uint32_t seat_word = 0;     // the number of the message with his secret, 0 = none that counts
+    std::uint32_t seat_word = 0;     // the number of the message that gave him the seat, 0 = none yet
     std::optional<Request> held{};   // it waits for its answer; his program asks one after the other
     Millis second = 0;               // the second that is counted, and the requests answered in it
     int in_second = 0;
@@ -142,18 +134,24 @@ struct NetHost::Open {
     BattleQuestion of{};  // as the turn has it (takes)
 };
 
-NetHost::NetHost(HostTable& table, GameList list, NetWait wait, std::function<Millis()> clock,
-                 std::function<SeatSecret()> secret, NetPatience patience)
+NetHost::NetHost(HostTable& table, GameList list, NetWait wait, std::function<Millis()> clock, const Luck& start,
+                 NetPatience patience)
     : table_(table),
       list_(std::move(list)),
       wait_(std::move(wait)),
       clock_(std::move(clock)),
-      secret_(std::move(secret)),
       patience_(patience),
+      words_(
+          door_, [this] { return now_; },
+          [this](const net::Connection& line) { return ways_.address ? ways_.address(line) : net::Origin{}; },
+          [this](net::Connection& line) {
+              if (ways_.grow) {
+                  ways_.grow(line);
+              }
+          }),
       games_(table.games()) {
     // Questions count from another number at every start of the program: a guest whose program stayed open would take
     // a question for the one he has answered to the program before, and say the same again unasked (#2377).
-    const SeatSecret start = secret_();
     for (std::size_t n = 0; n < 4; ++n) {
         questions_ = questions_ << 8U | start[n];
     }
@@ -168,34 +166,60 @@ NetHost::~NetHost() {
     close();
 }
 
-void NetHost::give_away(sim::PlayerId empire, const SeatSecret& kept) {
-    seats_[empire] = {.secret = kept, .taken = !same_secret(kept, SeatSecret{})};
+// The seat waits for whoever has the secret, or for somebody new with the code it gets now.
+void NetHost::offer(Seat& seat, const SeatKey& kept) {
+    words_.take_back(seat.door);
+    seat.door = ++doors_;
+    seat.confirmed = words_.keep(seat.door, kept);
+    if (!seat.confirmed && words_.offer(seat.door).empty()) {
+        OPENMOO2_LOG_ERROR("app", "a seat has no code: libsodium does not start");
+    }
+}
+
+bool NetHost::has_person(const Seat& seat) const {
+    return words_.offer_of(seat.door) == net::WordHost::Offer::used;
+}
+
+std::optional<std::string> NetHost::code(sim::PlayerId empire) const {
+    const auto it = seats_.find(empire);
+    return it != seats_.end() ? words_.word(it->second.door) : std::nullopt;
+}
+
+void NetHost::give_away(sim::PlayerId empire, const SeatKey& kept) {
+    Seat& seat = seats_[empire];
+    seat = {.door = seat.door};
+    offer(seat, kept);
     give_to_line(empire);
 }
 
 bool NetHost::offer_anew(sim::PlayerId empire) {
     const auto it = seats_.find(empire);
-    if (it == seats_.end() || line_of(empire) != nullptr || it->second.stand_in) {
+    if (it == seats_.end() || (line_of(empire) != nullptr && it->second.confirmed)) {
         return false;
     }
-    OPENMOO2_LOG_INFO("app", "the seat of empire {} is offered anew: the old secret does not count any more", empire);
+    Seat& seat = it->second;
+    OPENMOO2_LOG_INFO("app", "the seat of empire {} is offered anew: the old code and secret do not count any more",
+                      empire);
     for (const auto& line : lines_) {
-        if (line->empire == empire) {
-            line->seat_word = 0;  // it says nothing about the seat any more
+        if (line->door == seat.door) {
+            line->channel->end(Ended::no_seat);  // somebody on the way to it
         }
     }
-    const bool person = it->second.person;
-    it->second = {};
-    it->second.person = person;
-    table_.forget_choice(empire);
+    const bool nobody_yet = !has_person(seat);
+    // Somebody here goes on playing the empire, and the computer as well: that is no matter of the guest.
+    seat = {.door = seat.door, .stand_in = seat.stand_in, .person = seat.person};
+    offer(seat);
+    if (!nobody_yet) {
+        table_.forget_choice(empire);
+    }
     return true;
 }
 
-std::map<sim::PlayerId, SeatSecret> NetHost::secrets() const {
-    std::map<sim::PlayerId, SeatSecret> out;
+std::map<sim::PlayerId, SeatKey> NetHost::secrets() const {
+    std::map<sim::PlayerId, SeatKey> out;
     for (const auto& [empire, seat] : seats_) {
-        if (seat.taken) {
-            out[empire] = seat.secret;
+        if (const auto secret = has_person(seat) ? words_.secret(seat.door) : std::nullopt) {
+            out[empire] = *secret;
         }
     }
     return out;
@@ -219,13 +243,15 @@ void NetHost::give_to_line(sim::PlayerId empire) {
 }
 
 void NetHost::take_back(sim::PlayerId empire, Ended why) {
-    for (const auto& line : lines_) {
-        if (line->empire == empire) {
-            line->channel->end(why);  // one that has ended keeps its reason
-            line->seat_word = 0;      // the next one on this seat is somebody else
+    if (const auto it = seats_.find(empire); it != seats_.end()) {
+        for (const auto& line : lines_) {
+            if (line->door == it->second.door) {
+                line->channel->end(why);  // one that has ended keeps its reason
+            }
         }
+        words_.take_back(it->second.door);
+        seats_.erase(it);
     }
-    seats_.erase(empire);
     windows_.erase(empire);
     in_turn_.erase(empire);
     if (open_ && open_->empire == empire) {
@@ -238,7 +264,7 @@ void NetHost::take_back(sim::PlayerId empire, Ended why) {
 
 bool NetHost::play_here(sim::PlayerId empire, bool free) {
     const auto it = seats_.find(empire);
-    if (it == seats_.end() || (!it->second.taken && !free) || line_of(empire) != nullptr || !it->second.person) {
+    if (it == seats_.end() || (!has_person(it->second) && !free) || line_of(empire) != nullptr || !it->second.person) {
         return false;
     }
     if (it->second.stand_in) {
@@ -310,6 +336,12 @@ NetHost::Line* NetHost::line_of(sim::PlayerId empire) const {
     return nullptr;
 }
 
+bool NetHost::comes(const Seat& seat) const {
+    return std::ranges::any_of(lines_, [&seat](const auto& line) {
+        return line->door == seat.door && line->channel->ended() == Ended::no && !line->channel->finishing();
+    });
+}
+
 std::map<sim::PlayerId, NetHost::Guest> NetHost::guests() const {
     std::map<sim::PlayerId, Guest> out;
     for (const auto& [empire, seat] : seats_) {
@@ -330,9 +362,8 @@ void NetHost::send(Line& line, NetKind kind, NetBytes bytes, Millis now) {
 
 void NetHost::arrived(std::unique_ptr<net::Connection> connection, Millis now) {
     now_ = std::max(now_, now);
-    const auto at_the_door = static_cast<std::size_t>(
-        std::ranges::count_if(lines_, [](const auto& line) { return line->stage != Line::Stage::playing; }));
     auto line = std::make_unique<Line>();
+    line->door = net::WordHost::seat_of(*connection).value_or(0);  // 0 is no seat
     line->since = line->second = now_;
     line->channel = std::make_unique<net::Channel>(
         std::move(connection), [self = line.get()](std::uint8_t kind) { return self->room(kind); }, now_);
@@ -340,19 +371,12 @@ void NetHost::arrived(std::unique_ptr<net::Connection> connection, Millis now) {
         line->channel->end(Ended::left);  // he hears at once that there is no game any more
         return;
     }
-    if (at_the_door >= kMostAtTheDoor) {
-        // The one who has waited longest without a right first word goes, so there is always a way in for a guest who
-        // comes back.
-        const auto oldest = std::ranges::find_if(lines_, [](const auto& other) {
-            return other->stage == Line::Stage::hello && other->channel->ended() == Ended::no;
-        });
-        OPENMOO2_LOG_WARN("app", "{} connections wait already: one goes", at_the_door);
-        if (oldest == lines_.end()) {
-            remember_refusal({.why = Ended::full});
-            line->channel->end(Ended::full);
-            return;
+    // For each seat one line is on its way at most, and the newest one counts. So nobody with a seat can keep the
+    // others out, and there are never more lines than seats, and as many again.
+    for (const auto& other : lines_) {
+        if (other->door == line->door && other->stage != Line::Stage::playing) {
+            other->channel->end(Ended::replaced);
         }
-        (*oldest)->channel->end(Ended::full);
     }
     send(*line, NetKind::hello, write_hello(own_hello(list_)), now_);
     lines_.push_back(std::move(line));
@@ -367,7 +391,7 @@ void NetHost::pump(Millis now) {
         here_.turn += here_.council ? 0 : passed;
     }
     now_ = std::max(now_, now);
-    while (auto line = next_ ? next_() : nullptr) {
+    while (auto line = words_.accept()) {
         arrived(std::move(line), now_);
     }
     if (games_ != table_.games()) {
@@ -417,14 +441,15 @@ void NetHost::forget_ended() {
                           net::to_string(why), line->channel->told() ? ", said by the other side" : "",
                           line->channel->detail().empty() ? "" : ", " + line->channel->detail());
         note_seat(*line);
-        if (line->empire) {
-            if (const auto seat = seats_.find(*line->empire); seat != seats_.end() && !line_of(*line->empire)) {
-                seat->second.ended = why;
-                if (seat->second.taken && !seat->second.gone_since) {
-                    seat->second.gone_since = now_;
-                }
+        // Also when he never sat down, such as with other mods: the seat is his since he has proved its code.
+        const auto seat = std::ranges::find_if(seats_, [&line](const auto& s) { return s.second.door == line->door; });
+        if (seat != seats_.end() && !line_of(seat->first)) {
+            seat->second.ended = why;
+            if (!seat->second.gone_since) {
+                seat->second.gone_since = now_;
             }
-        } else {
+        }
+        if (!line->empire) {
             remember_refusal({.why = why, .hello = line->hello, .differences = std::move(line->differences)});
         }
     }
@@ -452,19 +477,38 @@ void NetHost::look_after(Line& line, Millis now) {
 // Whether this line has come to its end at the door: somebody sits there, and has shown that the seat has arrived.
 bool NetHost::has_seat(const Line& line) const {
     const auto seat = line.empire ? seats_.find(*line.empire) : seats_.end();
-    return line.stage == Line::Stage::playing && seat != seats_.end() && seat->second.taken;
+    return line.stage == Line::Stage::playing && seat != seats_.end() && seat->second.door == line.door &&
+           seat->second.confirmed;
 }
 
-// The seat is his as soon as his secret has arrived, also when he has not asked for anything yet, and when his line has
-// ended in the same moment.
+// He sits there as soon as the word about it has arrived, also when he has not asked for anything yet, and when his
+// line has ended in the same moment.
 void NetHost::note_seat(const Line& line) {
     if (const auto seat = line.empire ? seats_.find(*line.empire) : seats_.end();
-        seat != seats_.end() && line.seat_word != 0 && line.channel->arrived(line.seat_word)) {
-        seat->second.taken = true;
+        seat != seats_.end() && seat->second.door == line.door && line.seat_word != 0 &&
+        line.channel->arrived(line.seat_word)) {
+        seat->second.confirmed = true;
     }
 }
 
+// Whether the seat of this line has room for so many bytes more, and takes them off.
+bool NetHost::may_say(const Line& line, std::size_t bytes, Millis now) {
+    const auto it = std::ranges::find_if(seats_, [&line](const auto& s) { return s.second.door == line.door; });
+    if (it == seats_.end()) {
+        return true;  // the line ends by itself
+    }
+    Seat& seat = it->second;
+    const Millis passed = std::min<Millis>(now - seat.may_say_at, kMostSaid * 1000 / kSaidPerSecond);
+    seat.may_say = std::min(kMostSaid, seat.may_say + passed * kSaidPerSecond / 1000);
+    seat.may_say_at = now;
+    seat.may_say -= static_cast<std::int64_t>(bytes);
+    return seat.may_say >= 0;
+}
+
 void NetHost::take(Line& line, const net::Message& message, Millis now) {
+    if (!may_say(line, message.bytes.size(), now)) {
+        return line.channel->end(Ended::too_much, "more than one person can say");
+    }
     // What cannot be read ends this line and nothing else.
     const auto broken = [&line](const std::string& why) { line.channel->end(Ended::broken_message, why); };
     switch (static_cast<NetKind>(message.kind)) {
@@ -500,7 +544,7 @@ void NetHost::take(Line& line, const net::Message& message, Millis now) {
             if (!word || word->empire) {
                 return broken(word ? "a guest does not say which empire he plays" : word.error());
             }
-            return take_seat(line, *word, now);
+            return take_seat(line, now);
         }
         case NetKind::request:
         case NetKind::own_lines: {
@@ -533,33 +577,30 @@ void NetHost::take(Line& line, const net::Message& message, Millis now) {
         default:
             return broken("a message only the host sends");
     }
-    if (line.empire) {
-        seats_[*line.empire].taken = true;
+    if (const auto seat = line.empire ? seats_.find(*line.empire) : seats_.end();
+        seat != seats_.end() && seat->second.door == line.door) {
+        seat->second.confirmed = true;
     }
 }
 
-void NetHost::take_seat(Line& line, const SeatWord& word, Millis now) {
-    const bool is_new = same_secret(word.secret, SeatSecret{});
+// The seat is the one that the line has proved, never another one that is free.
+void NetHost::take_seat(Line& line, Millis now) {
     const auto it = std::ranges::find_if(seats_, [&](const auto& entry) {
         const auto& [empire, seat] = entry;
-        return seat.person &&
-               (is_new ? !seat.taken && line_of(empire) == nullptr &&
-                             std::ranges::find(word_.fallen, empire) == word_.fallen.end()
-                       : !same_secret(seat.secret, SeatSecret{}) && same_secret(seat.secret, word.secret));
+        return seat.door == line.door && seat.person &&
+               (seat.confirmed || std::ranges::find(word_.fallen, empire) == word_.fallen.end());
     });
     if (it == seats_.end()) {
         line.channel->finish(Ended::no_seat, now);
         return;
     }
     auto& [empire, seat] = *it;
+    const bool is_new = !seat.confirmed;
     if (Line* old = line_of(empire)) {
         old->channel->end(Ended::replaced);  // his program has noticed the cut before this one did
     }
     if (is_new) {
-        seat.secret = secret_();
         seat.played.clear();  // of nobody, or of whoever had the seat before
-    } else {
-        seat.taken = true;  // Coming back with the secret proves the first seat arrived.
     }
     seat.ended = Ended::no;
     seat.gone_since.reset();
@@ -571,16 +612,13 @@ void NetHost::take_seat(Line& line, const SeatWord& word, Millis now) {
     send_seat(line, now);
 }
 
-// Which empire they play, as long as the game is not made only that they have a seat; their secret, and where the game
-// stands.
+// Which empire they play, as long as the game is not made only that they have a seat; and where the game stands.
 void NetHost::send_seat(Line& line, Millis now) {
     const Seat& seat = seats_.at(*line.empire);
     line.told = word_for(*line.empire);
     send(line, NetKind::seat,
-         write_seat({.empire = table_.next_game() ? std::nullopt : line.empire,
-                     .secret = seat.secret,
-                     .played = seat.played,
-                     .turn = line.told}),
+         write_seat(
+             {.empire = table_.next_game() ? std::nullopt : line.empire, .played = seat.played, .turn = line.told}),
          now);
     line.seat_word = line.channel->last_sent();
 }
@@ -1096,12 +1134,38 @@ std::pair<int, int> NetHost::ask(sim::PlayerId empire, const TurnQuestion& quest
 
 // ---- the program of a guest ----
 
-NetGuest::NetGuest(Connect connect, GameList list, NetWait wait, SeatSecret secret, NetPatience patience)
-    : connect_(std::move(connect)),
+NetGuest::NetGuest(Connect connect, GameList list, NetWait wait, const SeatKey& key, NetPatience patience,
+                   net::LineGrows grow)
+    : door_(std::move(connect)),
       list_(std::move(list)),
       wait_(std::move(wait)),
-      secret_(secret),
-      patience_(patience) {}
+      patience_(patience),
+      words_(door_, [this] { return now_; }, std::move(grow)) {
+    use(key);
+}
+
+// One that can be none changes nothing: then nobody is called.
+void NetGuest::use(const SeatKey& key) {
+    if (!words_.use(key)) {
+        const auto letters = key.data();
+        (void)words_.use(std::string_view{reinterpret_cast<const char*>(letters.data()), letters.size()});
+    }
+}
+
+// What the line said, or why it did not come to a first message. After his proof of a code every end is a wrong code:
+// then the person types again, and no program tries by itself.
+Ended NetGuest::why_ended(Ended seen) const {
+    switch (words_.why()) {
+        case net::WordEnd::wrong_word:
+            return words_.secret() ? Ended::no_seat : Ended::wrong_code;
+        case net::WordEnd::other_version:
+            return Ended::other_version;
+        case net::WordEnd::busy:
+            return Ended::full;
+        default:
+            return seen;
+    }
+}
 
 NetGuest::~NetGuest() {
     leave();
@@ -1122,9 +1186,9 @@ void NetGuest::leave() {
     }
 }
 
-void NetGuest::begin_anew(const SeatSecret& secret) {
+void NetGuest::begin_anew(const SeatKey& key) {
     leave();
-    secret_ = secret;
+    use(key);
     ended_ = Ended::no;
 }
 
@@ -1163,9 +1227,10 @@ bool NetGuest::start() {
     }
     leave();
     closed_ = false;
-    auto line = connect_ ? connect_() : nullptr;
+    (void)words_.try_again();  // a secret that was refused before; a code is typed again
+    auto line = words_.connect({});
     if (!line) {
-        ended_ = Ended::cut;
+        ended_ = why_ended(Ended::cut);
         return false;
     }
     stage_ = Stage::hello;
@@ -1243,7 +1308,7 @@ void NetGuest::pump(Millis now) {
         channel_->end(Ended::silent, "no seat within the time");
     }
     if (channel_->ended() != Ended::no) {
-        ended_ = channel_->ended();
+        ended_ = why_ended(channel_->ended());
         closed_ = ended_ == Ended::left;  // his own goodbye does not come this way
         OPENMOO2_LOG_INFO("app", "the line to the other computer has ended: {}{}{}", net::to_string(ended_),
                           channel_->detail().empty() ? "" : ", ", channel_->detail());
@@ -1279,7 +1344,7 @@ void NetGuest::take(const net::Message& message, Millis now) {
             }
             switches_ = list->options;
             stage_ = Stage::seat;
-            return send(NetKind::seat, write_seat({.secret = secret_}), now);
+            return send(NetKind::seat, write_seat({}), now);
         }
         case NetKind::seat: {
             auto word = read_seat(message.bytes);
@@ -1291,13 +1356,7 @@ void NetGuest::take(const net::Message& message, Millis now) {
                                   ? std::format("the seat of empire {} instead of {}", *word->empire, *empire_)
                                   : std::format("a seat for a game to come instead of that of empire {}", *empire_));
             }
-            // Only somebody who came without one gets a secret: a host that gives another one each time would push his
-            // seats at other computers out of his file.
-            if (word->secret == SeatSecret{} || (secret_ != SeatSecret{} && word->secret != secret_)) {
-                return broken("another secret for the seat that he has");
-            }
             empire_ = word->empire;
-            secret_ = word->secret;
             std::ranges::for_each(word->played, [this](std::uint32_t date) { note_played(date); });
             stage_ = Stage::playing;
             seated_ = true;

@@ -35,6 +35,7 @@
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/ui/net_join_screen.hpp"
 #include "openmoo2/ui/text_edit.hpp"
+#include "seat_keys.hpp"
 
 using namespace net_programs;
 using What = app::ListDifference::What;
@@ -95,7 +96,8 @@ TEST_CASE("network mods: whoever has other mods switched on than the host is ref
     CHECK(Opened::line_of(guest).ended() == net::Ended::other_parts);
     CHECK(kinds(Opened::line_of(guest).differences()) == std::vector{What::mod_missing});
     CHECK(Opened::line_of(guest).differences()[0].id == "test.yards");
-    CHECK(o.who(1) == Who::free);
+    CHECK(o.who(1) == Who::gone);  // the seat is his, only his mods do not fit
+    CHECK(o.game().host()->secrets().at(1) == Opened::line_of(guest).secret());
     REQUIRE(o.game().waiting_room().refused.size() == 1);
     CHECK(kinds(o.game().waiting_room().refused[0].differences) == std::vector{What::mod_missing});
     // An older one is another one.
@@ -123,6 +125,7 @@ TEST_CASE("network mods: whoever has other mods switched on than the host is ref
     Program& late = o.joins();
     CHECK(kinds(Opened::line_of(late).differences()) == std::vector{What::mod_extra});
     his = {};
+    o.press(Action::new_code, 2);
     CHECK(Opened::line_of(o.joins()).here());
 }
 
@@ -390,7 +393,7 @@ TEST_CASE("network new game: a seat in the middle goes to a computer player, and
     CHECK(o.game().waiting_room().computers == 3);
     CHECK(Opened::line_of(ben).ended() == net::Ended::no_seat);
     REQUIRE(Opened::line_of(cleo).here());
-    const app::SeatSecret hers = Opened::line_of(cleo).secret();
+    const app::SeatKey hers = Opened::line_of(cleo).secret();
     // Her line breaks just before the game begins: she comes back with her secret and is the second empire.
     o.ends_program(cleo);
     o.rounds(20);
@@ -489,7 +492,7 @@ TEST_CASE("network new game: REMOVE works in every state of a seat that somebody
     o.round();
     // Somebody takes the seat and never says that it has arrived.
     app::NetGuest silent([&] { return o.line->connect("the next room"); }, app::make_game_list(*o.session, {}, false),
-                         [&] { return o.now; });
+                         [&] { return o.now; }, o.free_code());
     REQUIRE(silent.start());
     for (int n = 0; n < 200 && o.who(1) != Who::joining; ++n) {
         o.round();
@@ -719,7 +722,7 @@ TEST_CASE("network choice: whoever has a slow line keeps it while somebody else 
     Program& ben = o.joins();
     // His program gets and says nothing for ten seconds.
     app::NetGuest slow([&] { return o.line->connect("the next room"); }, app::make_game_list(*o.session, {}, false),
-                       [&] { return o.now; });
+                       [&] { return o.now; }, o.free_code());
     REQUIRE(slow.start());
     for (int n = 0; n < 200 && !slow.room(); ++n) {
         o.round();
@@ -822,7 +825,7 @@ struct AtPage {
             o.dress_guest(*session);
         }
         session->main_menu = [] { return ui::Transition::restart(std::make_unique<Menu>()); };
-        session->join_net_game = [this](const std::string& place, const app::SeatSecret& secret) {
+        session->join_net_game = [this](const std::string& place, const app::SeatKey& secret) {
             called.push_back(place);
             return std::make_shared<app::JoinedGame>(
                 *session, std::make_shared<ByAddress>(o.line), place,
@@ -855,12 +858,24 @@ struct AtPage {
         return *shown;
     }
     void click(const render::Rect& at) { click_at(*program.screens, {at.x + at.w / 2, at.y + at.h / 2}); }
-    // Types an address and presses JOIN, then waits until the page knows what came of it.
-    void joins(const std::string& address) {
+    // The code that the host reads out; a wrong one as long as there is none.
+    [[nodiscard]] std::string code() {
+        auto* const game = dynamic_cast<app::HostedGame*>(o.session->net_game.get());
+        for (const Room::Seat& seat : game != nullptr ? game->waiting_room().seats : std::vector<Room::Seat>{}) {
+            if (seat.code) {
+                return *seat.code;
+            }
+        }
+        return "ABCDEFGH";
+    }
+    // Types an address and a code and presses JOIN, then waits until the page knows what came of it.
+    void joins(const std::string& address, const std::string& typed_code) {
         page().type(address);
+        page().type_code(typed_code);
         click(ui::NetJoinScreen::join_rect());
         waits();
     }
+    void joins(const std::string& address) { joins(address, code()); }
     void waits() {
         for (int n = 0; n < 4000; ++n) {
             round();
@@ -907,6 +922,16 @@ TEST_CASE("network page: an address is four numbers and a port, and nobody is ca
     CHECK(p.message().find("This is no address") == 0);
     p.joins("192.168.1.20");
     CHECK(p.message().find("Games on other computers") == 0);
+    // Without a code, or with something that can be none, nobody is called either, and the code's field waits for it.
+    p.joins(kHere, "");
+    CHECK(p.message().find("Please type your code, too") == 0);
+    CHECK(p.page().types_code());
+    for (const char* none : {"ABCD", "ABCDEFGHJ", "ABCD EFG1", "ABCD EFGI", "OBCD EFGH"}) {
+        CAPTURE(none);
+        p.joins(kHere, none);
+        CHECK(p.message().find("This is no code") == 0);
+        CHECK(p.page().typed_code() == none);  // it can be corrected
+    }
     CHECK(p.called.empty());
     CHECK_FALSE(p.session->net_game);
     // CANCEL leads back to the menu.
@@ -957,21 +982,36 @@ TEST_CASE("network page: each reason has its sentence, and the page stays for an
                              p.session->mods.front().substr(std::string{"test.looks:"}.size()) +
                              ") on, the host has not.");
     stays();
+    CHECK(p.page().typed_code().empty());  // it has done its work: the seat is his, and needs none any more
+    CHECK(o.who(1) == Who::gone);
     p.session->mods.clear();
-    // No seat is free.
+    // He has lost the seat: somebody else has got a new code for it.
+    o.press(Action::new_code, 1);
+    o.round();
     Program& ben = o.joins();
     REQUIRE(Opened::line_of(ben).here());
-    p.joins(kHere);
-    CHECK(p.message() == "There is no seat for you in this game.");
+    p.joins(kHere, "");
+    CHECK(p.message() == "There is no seat for you in this game. Whoever opened it can give you a new code.");
     stays();
     // German has a sentence of its own for it.
     p.session->language = Language::german;
-    p.joins(kHere);
-    CHECK(p.message() == "In diesem Spiel ist kein Platz f\xC3\xBCr dich.");
+    p.joins(kHere, "");
+    CHECK(p.message() ==
+          "In diesem Spiel ist kein Platz f\xC3\xBCr dich. Wer es ge\xC3\xB6"
+          "ffnet hat, kann dir einen neuen Code geben.");
     p.session->language = Language::english;
-    // And when there is room he gets in by the same button.
+    // And when there is room he gets in by the same button, after a wrong code with the right one.
     o.press(Action::add);
-    p.joins(kHere);
+    o.round();
+    const std::string right = p.code(), wrong = right.substr(0, 7) + (right[7] == 'A' ? "B" : "A");
+    p.joins(kHere, wrong);
+    CHECK(p.message() == "The code is not right, or the line broke. Please type it again.");
+    stays();
+    CHECK(p.page().typed_code() == wrong);
+    CHECK(p.page().types_code());
+    CHECK(o.game().waiting_room().seats.at(2).wrong_codes == 1);
+    CHECK(p.code() == right);
+    p.joins(kHere, right.substr(0, 4) + "-" + right.substr(4, 2) + " " + right.substr(6));
     CHECK(p.program.shown() == "net-room");
     CHECK(o.who(2) == Who::here);
 }
@@ -998,7 +1038,7 @@ TEST_CASE("network page: the room of a guest, and back to it with one click afte
     p.rounds(40);
     CHECK(room->view().seats[1].name == "CLEO");
     CHECK_FALSE(room->view().seats[1].no_banner);
-    const app::SeatSecret secret = p.line().secret();
+    const app::SeatKey secret = p.line().secret();
 
     // His program ends before the game has begun, and he comes back by the list.
     p.starts();
@@ -1046,9 +1086,7 @@ TEST_CASE("network page: another game at the same address keeps the seat of the 
     Opened o("openmoo2-net-page-games", 0);
     AtPage p(o, "openmoo2-net-page-games-seats");
     app::SeatStore store(p.store);
-    app::SeatSecret first{}, second{};
-    first[0] = 1;
-    second[0] = 2;
+    const app::SeatKey first = test::seat_key(1), second = test::seat_key(2);
     REQUIRE(store.keep_seat_at({.place = kHere, .secret = first, .host = "ANNA", .stardate = 35120}));
     REQUIRE(store.keep_seat_at({.place = kHere, .secret = second, .host = "BEN", .stardate = 35010}));
     // What is no address is not shown, whoever has written it into the file.
@@ -1059,17 +1097,21 @@ TEST_CASE("network page: another game at the same address keeps the seat of the 
     // The game that is open there is the older of the two: he types the address and gets its seat.
     o.gather(choice(4, 2, "ANNA"));
     o.game().host()->give_away(1, first);
-    p.joins(kHere);
+    p.joins(kHere, "");
     REQUIRE(p.program.shown() == "net-room");
     CHECK(p.line().secret() == first);
     CHECK(store.guest_seats().size() == 3);
-    // In one that he does not know he is somebody new, and both seats stay his.
+    // In one that he does not know he needs a code, and both seats stay his.
     p.starts();
     o.rounds(20);
     REQUIRE(p.page().view().places.size() == 2);
     o.game().host()->give_away(1);
     p.click(ui::NetJoinScreen::place_rect(1));
     p.waits();
+    REQUIRE(p.program.shown() == "net-join");
+    CHECK(p.message().starts_with("There is no seat for you in this game."));
+    CHECK(o.game().waiting_room().seats.at(1).wrong_codes == 0);  // nobody has guessed
+    p.joins(kHere);
     REQUIRE(p.program.shown() == "net-room");
     CHECK(p.line().secret() != first);
     CHECK(p.line().secret() != second);
@@ -1089,7 +1131,7 @@ TEST_CASE("network page: whoever loses the seat reads why, and can go to another
     }
     const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(p.program.screens->top());
     REQUIRE(box != nullptr);
-    CHECK(box->words().text == "There is no seat for you in this game.");
+    CHECK(box->words().text == "There is no seat for you in this game. Whoever opened it can give you a new code.");
     REQUIRE(box->options().size() == 2);
     CHECK(box->options()[0].text == "Another address");
     p.rounds(60);
@@ -1102,8 +1144,7 @@ TEST_CASE("network page: whoever loses the seat reads why, and can go to another
     CHECK_FALSE(p.session->net_game);
     CHECK(p.page().typed() == kHere);
     // The seat is free: he joins as somebody new, and leaves the room by its button.
-    p.click(ui::NetJoinScreen::join_rect());
-    p.waits();
+    p.joins(kHere);
     REQUIRE(p.program.shown() == "net-room");
     ui::InputEvent escape;
     escape.type = ui::InputEvent::Type::key_down;
@@ -1171,27 +1212,29 @@ TEST_CASE("lost press: the page to join a network game (#1507, #2877)", "[ui][lo
         return std::make_unique<ui::NetJoinScreen>(
             std::make_shared<ui::NetRoomArt>(), kHere,
             [] { return ui::NetJoinView{.places = {{.address = kHere}}, .join = "Join", .cancel = "Cancel"}; },
-            ui::NetJoinScreen::Acts{.join = [act](const std::string&) { return act(); },
+            ui::NetJoinScreen::Acts{.join = [act](const std::string&, const std::string&) { return act(); },
                                     .again = [act](std::size_t) { return act(); },
                                     .cancel = act});
     };
     const auto middle = [](const render::Rect& r) { return render::Point{r.x + r.w / 2, r.y + r.h / 2}; };
     lost_press::check<ui::NetJoinScreen>(
         make, {.points = {middle(ui::NetJoinScreen::join_rect()), middle(ui::NetJoinScreen::cancel_rect()),
-                          middle(ui::NetJoinScreen::place_rect(0)), middle(ui::NetJoinScreen::field())},
+                          middle(ui::NetJoinScreen::place_rect(0)), middle(ui::NetJoinScreen::field()),
+                          middle(ui::NetJoinScreen::code_field())},
                .acts = [&acts] { return acts; },
                .shows = lost_press::nothing});
 }
 
 TEST_CASE("network page: the keyboard types the address, Enter joins and Escape cancels (#2877)", "[ui][net]") {
-    std::string joined;
+    std::string joined, with;
     int cancelled = 0;
     bool busy = false;
     ui::NetJoinScreen screen(std::make_shared<ui::NetRoomArt>(), {},
                              [&busy] { return ui::NetJoinView{.join = "Join", .busy = busy}; },
                              {.join =
-                                  [&joined](const std::string& address) {
+                                  [&joined, &with](const std::string& address, const std::string& code) {
                                       joined = address;
+                                      with = code;
                                       return ui::Transition::stay();
                                   },
                               .cancel =
@@ -1220,6 +1263,29 @@ TEST_CASE("network page: the keyboard types the address, Enter joins and Escape 
     screen.type("127.0.0.1");
     key(ui::Key::enter);
     CHECK(joined == "127.0.0.1");
+    CHECK(with.empty());
+    // Tab goes to the code and back; small letters are the same as capital ones.
+    key(ui::Key::tab);
+    CHECK(screen.types_code());
+    for (const char c : std::string{"krtm abcd"}) {
+        key(ui::Key::other, c);
+    }
+    CHECK(screen.typed_code() == "KRTM ABCD");
+    CHECK(screen.typed() == "127.0.0.1");
+    key(ui::Key::enter);
+    CHECK(with == "KRTM ABCD");
+    key(ui::Key::tab);
+    CHECK_FALSE(screen.types_code());
+    // And so does a click.
+    ui::InputEvent press;
+    press.type = ui::InputEvent::Type::mouse_down;
+    press.button = ui::MouseButton::left;
+    press.pos = {ui::NetJoinScreen::code_field().x + 5, ui::NetJoinScreen::code_field().y + 5};
+    (void)screen.handle(press);
+    press.type = ui::InputEvent::Type::mouse_up;
+    (void)screen.handle(press);
+    CHECK(screen.types_code());
+    key(ui::Key::tab);
     busy = true;
     joined.clear();
     (void)screen.tick();
@@ -1336,7 +1402,15 @@ void page_walk(std::uint32_t seed, int games, std::map<std::string, int>& done) 
                             static_cast<std::size_t>(roll(static_cast<int>(person.page().view().places.size())))));
                         ++done["clicks on a place"];
                     } else {
+                        // The code of a free seat, one that is nearly right, or none at all.
+                        std::string code = person.code();
+                        const int how = roll(8);
+                        if (how == 0) {
+                            code.back() = code.back() == 'A' ? 'B' : 'A';
+                            ++done["wrong codes"];
+                        }
                         person.page().type(kHere);
+                        person.page().type_code(how == 1 ? std::string{} : code);
                         person.click(ui::NetJoinScreen::join_rect());
                         ++done["typed addresses"];
                     }
@@ -1393,9 +1467,9 @@ void page_walk(std::uint32_t seed, int games, std::map<std::string, int>& done) 
                     expected.push_back(*next.choice(seat));
                 }
                 const auto before = o.game().host()->secrets();
-                std::set<app::SeatSecret> kept;
+                std::set<net::KnownName> kept;
                 for (const auto& [seat, secret] : before) {
-                    kept.insert(secret);
+                    kept.insert(secret.name);
                 }
                 o.fails = roll(3) == 0 ? (roll(2) == 0 ? Fails::at_once : Fails::late) : Fails::no;
                 o.press(Action::begin);
@@ -1410,10 +1484,10 @@ void page_walk(std::uint32_t seed, int games, std::map<std::string, int>& done) 
                         CHECK(o.made[n].banner == expected[n].banner);
                         CHECK(o.made[n].ruler_name == expected[n].ruler_name);
                     }
-                    std::set<app::SeatSecret> now;
+                    std::set<net::KnownName> now;
                     for (const auto& [empire, secret] : o.game().host()->secrets()) {
                         CHECK(empire < expected.size());
-                        now.insert(secret);
+                        now.insert(secret.name);
                     }
                     CHECK(now == kept);
                     ++done["games"];
@@ -1468,8 +1542,8 @@ TEST_CASE("network page: three people walk through the page, the room and the ga
     }
     INFO(story);
     for (const char* what :
-         {"bad lines", "cancelled", "clicks on a place", "typed addresses", "new starts", "races", "changed races",
-          "boxes", "taken by others", "removed", "games", "failed games", "buttons of the host"}) {
+         {"bad lines", "cancelled", "clicks on a place", "typed addresses", "wrong codes", "new starts", "races",
+          "changed races", "boxes", "taken by others", "removed", "games", "failed games", "buttons of the host"}) {
         CAPTURE(what);
         CHECK(done[what] > 0);
     }

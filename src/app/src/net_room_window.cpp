@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/app/game_list.hpp"
+#include "openmoo2/net/word_door.hpp"
 #include "openmoo2/render/text.hpp"
 
 namespace openmoo2::app {
@@ -41,7 +42,7 @@ Known known(const NetRoom::Seat& seat, net::Millis now, bool german) {
     const std::string gone = seat.gone_since ? since(now - *seat.gone_since, german) : std::string{};
     switch (seat.who) {
         case Who::free:
-            return {"free", "frei", seat.code ? "Code " + *seat.code : std::string{}};
+            return {"free", "frei", {}};
         case Who::mine:
             return {"mine", "hier", german ? "an diesem Computer" : "at this computer"};
         case Who::joining:
@@ -178,6 +179,8 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
     ui::NetRoomView out;
     out.title = words("Game in the home network", "Spiel im Heimnetz");
     out.place = words("Address for the others:  ", "Adresse für die anderen:  ") + place;
+    bool free_codes = false, closed = false;
+    int guessed = 0;  // the most wrong codes of one seat
     for (const NetRoom::Seat& seat : room.seats) {
         Known what = known(seat, now, german);
         ui::NetRoomView::Seat line{.empire = seat.person.empire,
@@ -192,6 +195,24 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
             line.name = render::utf8_to_font_text(words("No race yet", "Noch kein Volk"));
             line.no_banner = true;
         }
+        if (seat.code) {
+            // What is to be read out stands in the large letters, in two groups of four.
+            const std::string code = seat.code->substr(0, 4) + " " + seat.code->substr(4);
+            free_codes = true;
+            if (seat.who == Who::free) {
+                line.more = line.state;
+                line.state = code;
+            } else {
+                line.more = "Code " + code;
+            }
+        } else if (seat.closed) {
+            line.state = words("closed", "zu");
+        }
+        if (seat.closed || seat.wrong_codes >= net::WordHost::kWarnFrom) {
+            guessed = std::max(guessed, seat.wrong_codes);
+            closed = closed || seat.closed;
+            line.more = std::format("{} {}", seat.wrong_codes, words("wrong codes", "falsche Codes"));
+        }
         // Each state has its own buttons; they are dark while a turn runs.
         const auto button = [&](Action action, std::string_view en, std::string_view de, Block block) {
             line.buttons.push_back({.action = action, .word = words(en, de), .enabled = block == Block::none});
@@ -203,7 +224,9 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
         if ((seat.who != Who::free && seat.who != Who::mine) || (room.to_be && seat.buttons.remove != Block::mine)) {
             button(Action::remove, "Remove", "Entfernen", seat.buttons.remove);
         }
-        if (seat.who == Who::gone) {
+        if (seat.closed) {
+            button(Action::new_code, "Offer again", "Neu anbieten", seat.buttons.new_code);
+        } else if (seat.who != Who::mine && seat.who != Who::here && seat.who != Who::back) {
             button(Action::new_code, "New code", "Neuer Code", seat.buttons.new_code);
         }
         if (seat.who == Who::free) {
@@ -218,6 +241,12 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
                                           "Plätze nicht gemerkt: Entfernte können nach einem Neustart wieder da sein.")
                   : room.unkept   ? words("Seats not remembered: after a new start everybody needs a new code.",
                                           "Plätze nicht gemerkt: Nach einem Neustart braucht jeder einen neuen Code.")
+                  : closed        ? words("Too many wrong codes: that seat takes nobody until you offer it again.",
+                                          "Zu viele falsche Codes: Der Platz nimmt niemanden, bis du ihn neu anbietest.")
+                  : guessed > 0   ? words("Somebody is guessing codes. Nobody finds one in so few tries.",
+                                          "Jemand rät Codes. In so wenigen Versuchen findet niemand einen.")
+                  : free_codes    ? words("Each code is for one seat. Read it out to the person who is to have it.",
+                                          "Jeder Code gehört zu einem Platz. Lies ihn der Person vor, die ihn bekommt.")
                                   : words("Battles with players at other computers are calculated.",
                                           "Kämpfe mit Spielern an anderen Computern werden berechnet.");
     for (const NetRoom::Refusal& refusal : room.refused) {  // the newest one that says something

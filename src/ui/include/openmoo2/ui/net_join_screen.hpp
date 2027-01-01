@@ -28,10 +28,10 @@ struct NetJoinView {
         std::string more{};  // whose game it is, and when he was there last
         friend bool operator==(const Place&, const Place&) = default;
     };
-    std::string title{}, address{}, last{}, none{};  // the headings; `none`: what stands there without a place
-    std::vector<Place> places{};                     // the one used last first
-    std::string about{};                             // what the other computer can see
-    std::string message{};                           // what happens now, or why it did not work
+    std::string title{}, address{}, code{}, last{}, none{};  // the headings; `none`: what stands there without a place
+    std::vector<Place> places{};                             // the one used last first
+    std::string about{};                                     // what the other computer can see
+    std::string message{};                                   // what happens now, or why it did not work
     std::string join{}, cancel{};
     bool busy = false;  // somebody is called: nothing but CANCEL can be pressed
     friend bool operator==(const NetJoinView&, const NetJoinView&) = default;
@@ -39,9 +39,9 @@ struct NetJoinView {
 
 class NetJoinScreen final : public Screen {
 public:
-    static constexpr std::size_t kMostPlaces = 5, kMostAddress = 64;
+    static constexpr std::size_t kMostPlaces = 5, kMostAddress = 64, kMostCode = 16;
     struct Acts {
-        std::function<Transition(const std::string& address)> join{};
+        std::function<Transition(const std::string& address, const std::string& code)> join{};
         std::function<Transition(std::size_t place)> again{};  // one of the places joined last
         std::function<Transition()> cancel{};
         std::function<Transition()> next{};  // in every tick: what comes in the place of the page
@@ -57,9 +57,9 @@ public:
     Transition tick() override;
     void press_lost() override {
         pressed_.reset();
-        edit_.end_drag();
+        end_drag();
     }
-    void other_opens() override { edit_.end_drag(); }
+    void other_opens() override { end_drag(); }
     [[nodiscard]] bool drag_from(render::Point press) const override;  // marking letters
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
@@ -71,8 +71,14 @@ public:
     [[nodiscard]] const NetJoinView& view() const noexcept { return view_; }
     [[nodiscard]] const std::string& typed() const noexcept { return typed_; }
     void type(std::string address);  // the field gets this, as if somebody had typed it
+    // The code in capital letters, whatever was typed.
+    [[nodiscard]] const std::string& typed_code() const noexcept { return code_; }
+    void type_code(std::string code);
+    void ask_code() { types_code_ = true; }  // what is typed from now on is the code
+    [[nodiscard]] bool types_code() const noexcept { return types_code_; }
     // Where things are, for clicks.
     [[nodiscard]] static render::Rect field() noexcept;
+    [[nodiscard]] static render::Rect code_field() noexcept;
     [[nodiscard]] static render::Rect join_rect() noexcept;
     [[nodiscard]] static render::Rect cancel_rect() noexcept;
     [[nodiscard]] static render::Rect place_rect(std::size_t place) noexcept;
@@ -89,10 +95,15 @@ private:
     [[nodiscard]] std::optional<Spot> at(render::Point p) const;
     Transition press(const Spot& spot);
     Transition key(const InputEvent& e);
+    void end_drag() {
+        edit_.end_drag();
+        code_edit_.end_drag();
+    }
 
     std::shared_ptr<const NetRoomArt> art_;
-    std::string typed_;
-    TextEdit edit_{};
+    std::string typed_, code_{};
+    TextEdit edit_{}, code_edit_{};
+    bool types_code_ = false;
     Look look_;
     Acts acts_;
     NetJoinView view_;

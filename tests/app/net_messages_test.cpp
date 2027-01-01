@@ -329,7 +329,6 @@ std::vector<std::pair<NetKind, Bytes>> all_messages() {
     out.emplace_back(NetKind::hello, made(app::write_hello({.version = "1.2.3", .build = "3f2a91c04d"})));
     out.emplace_back(NetKind::list, made(app::write_list(some_list())));
     out.emplace_back(NetKind::seat, made(app::write_seat({.empire = sim::PlayerId{4},
-                                                          .secret = {1, 2, 3},
                                                           .played = {35010, 35020},
                                                           .turn = app::TurnWord{.stardate = 35020, .heard = 7}})));
     out.emplace_back(NetKind::reply, made(app::write_reply({.number = 3, .answer = {-1, 249}})));
@@ -376,10 +375,8 @@ TEST_CASE("network messages: what comes before the game comes back as it was (#1
     REQUIRE(list.has_value());
     CHECK(*list == some_list());
     CHECK(app::read_list(made(app::write_list({}))).has_value());
-    const app::SeatWord seat{.empire = sim::PlayerId{4},
-                             .secret = {1, 2, 3},
-                             .played = {35010, 35030},
-                             .turn = app::TurnWord{.stardate = 35030, .heard = 9}};
+    const app::SeatWord seat{
+        .empire = sim::PlayerId{4}, .played = {35010, 35030}, .turn = app::TurnWord{.stardate = 35030, .heard = 9}};
     const auto sat = app::read_seat(made(app::write_seat(seat)));
     REQUIRE(sat.has_value());
     CHECK(*sat == seat);

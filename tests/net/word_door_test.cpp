@@ -611,6 +611,44 @@ TEST_CASE("code word: somebody who has a seat does not guess at the words of oth
     CHECK(room.host.word(2) == word);
 }
 
+TEST_CASE("code word: secrets of other games are no guesses at a word, but not heard without end (#2595)",
+          "[net][word]") {
+    Room room;
+    const std::string word = room.host.offer(1);
+    Room elsewhere;
+    (void)elsewhere.join(elsewhere.guest, elsewhere.host.offer(1));
+    const Known other = elsewhere.guest.secret().value();
+    const auto tries = [&room, &other] {
+        WordGuest person(room.wire, [&room] { return room.now; });
+        REQUIRE(person.use(other));
+        room.out.push_back(person.connect(kPlace));
+        room.look();
+        return person.why();
+    };
+    for (int n = 0; n < WordHost::kWrongSecretsOfAddress; ++n) {
+        REQUIRE(tries() == WordEnd::wrong_word);
+    }
+    CHECK(room.host.wrong_tries(1) == 0);
+    CHECK(tries() == WordEnd::busy);
+    // His words are heard all the same, and count for themselves.
+    WordGuest wrong(room.wire, [&room] { return room.now; });
+    (void)room.join(wrong, other_word(word));
+    CHECK(wrong.why() == WordEnd::wrong_word);
+    CHECK(room.host.wrong_tries(1) == 1);
+    (void)room.join(room.guest, word);
+    CHECK(room.in.size() == 1);
+    // A right secret is heard from there, too, and after ten minutes the others again.
+    for (int n = 0; n < WordHost::kWrongSecretsOfAddress; ++n) {
+        (void)tries();
+    }
+    REQUIRE(room.guest.try_again());
+    room.out.push_back(room.guest.connect(kPlace));
+    room.look();
+    CHECK(room.in.size() == 2);
+    room.now += WordHost::kWrongTime;
+    CHECK(tries() == WordEnd::wrong_word);
+}
+
 TEST_CASE("code word: a secret out of a file is looked at before it is used", "[net][word]") {
     Room room;
     (void)room.join(room.guest, room.host.offer(1));

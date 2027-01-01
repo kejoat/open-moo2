@@ -62,7 +62,13 @@ struct Known {
     // Whether it can be the secret of a seat. To be asked of everything that comes out of a file: one full of zeros
     // after a power cut would be a secret that everybody knows.
     [[nodiscard]] bool seat_secret() const noexcept;
+    // Also two that are empty. In the same time wherever they differ.
+    friend bool operator==(const Known& a, const Known& b) noexcept { return a.size == 0 ? b.size == 0 : a.same(b); }
 };
+
+// What a person has typed: eight letters without I and O, as the program makes them. Small letters, blanks and dashes
+// are all right. Nothing = that is no code word.
+[[nodiscard]] std::optional<Known> known_from_word(std::string_view typed);
 
 // Why a line has ended, for the sentence the person reads.
 enum class WordEnd : std::uint8_t {
@@ -94,6 +100,9 @@ public:
     static constexpr int kSureOfSeat = 2;                 // the newest lines that have named a seat's secret do not go
     static constexpr int kWrongOfAddress = 5;             // then no word is heard from there ...
     static constexpr Millis kWrongTime = 10 * 60 * 1000;  // ... for so long after the last one
+    // Somebody with seats in several games tries one secret after the other: that is no guessing, and it does not count
+    // as a wrong word. So many of an address are heard, because each costs this computer a calculation.
+    static constexpr int kWrongSecretsOfAddress = 60;
     // A word never changes by itself, or a stranger could spoil the word an honest guest has just heard. One offer is
     // one word with so many wrong tries in all (1 in 2.3 million for a stranger), then the offer is closed.
     static constexpr int kWrongOfWord = 2000;
@@ -142,13 +151,14 @@ private:
     };
     struct Visitor;
     struct Wrong {
-        int times = 0;
+        int words = 0, secrets = 0;
         Millis last = 0;
     };
     [[nodiscard]] std::optional<Known> find(const KnownName& name) const;
     [[nodiscard]] std::optional<int> seat_with(const Known& known) const;
     void count_wrong(const std::string& device, const Known& used);
-    [[nodiscard]] bool shut_out(const std::string& device);
+    // Whether a name of this kind is heard from there no more, unless it is that of a seat's secret.
+    [[nodiscard]] bool shut_out(const std::string& device, const KnownName& name);
     [[nodiscard]] std::optional<Known> new_word() const;
     void let_visitors_in();
     // Sends one away who has proved nothing. False: there is none.

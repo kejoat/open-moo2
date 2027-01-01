@@ -43,9 +43,9 @@ using Room = app::NetRoom;
 using Who = Room::Who;
 using Block = Room::Block;
 
-inline app::SeatSecret counted_secret() {
+inline app::Luck counted_luck() {
     static std::uint8_t number = 0;
-    app::SeatSecret out{};
+    app::Luck out{};
     out[0] = out[4] = ++number;
     out[15] = 7;
     return out;
@@ -161,8 +161,11 @@ struct Opened {
     void dress(app::Session& s) {
         s.save_dir = saves;
         s.new_net_game = [this, &s] {
-            auto game = std::make_shared<app::HostedGame>(s, line, [this] { return now; }, counted_secret);
+            auto game = std::make_shared<app::HostedGame>(s, line, [this] { return now; }, counted_luck);
             game->keep_seats_in(store);
+            game->know_lines({.address = [this](const net::Connection&) {
+                return net::Origin{from.empty() ? "line " + std::to_string(++lines) : from};
+            }});
             return game;
         };
         s.main_menu = [] { return ui::Transition::restart(std::make_unique<Menu>()); };
@@ -219,8 +222,17 @@ struct Opened {
                 return first;
             });
     }
-    // Somebody at another computer joins with the program there. `secret`: of an earlier run.
-    Program& joins(const app::SeatSecret& secret = {}) {
+    // The code of the first seat that has one, as the host reads it out; a wrong one when there is none.
+    [[nodiscard]] app::SeatKey free_code() {
+        for (const Room::Seat& seat : game().waiting_room().seats) {
+            if (seat.code) {
+                return *net::known_from_word(*seat.code);
+            }
+        }
+        return *net::known_from_word("ABCDEFGH");
+    }
+    // Somebody at another computer joins with the program there. `secret`: of an earlier run, else with a code.
+    Program& joins(const app::SeatKey& secret = {}) {
         Guest& guest = guests.emplace_back();
         guest.session = program(data, std::nullopt);
         guest.program.session = guest.session.get();
@@ -233,7 +245,7 @@ struct Opened {
                 now += 5;
                 host.round();
             },
-            [this] { return now; }, secret);
+            [this] { return now; }, secret != app::SeatKey{} ? secret : free_code());
         REQUIRE(game->fault().empty());
         guest.session->net_game = std::move(game);
         guest.program.screens->push(app::others_play_screen(*guest.session, "one door"));
@@ -348,6 +360,8 @@ struct Opened {
     Program host{};
     bool saved = false;  // leave_saved() has written the game
     int saves_asked = 0;
+    std::string from{};  // where all lines come from; "" = each from another place
+    int lines = 0;
     std::function<void(app::Session&)> dress_guest{};  // what a test gives the program of a guest before it joins
 };
 

@@ -4,6 +4,8 @@
 #include "net_start.hpp"
 
 #include <chrono>
+#include <cstddef>
+#include <format>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -12,7 +14,10 @@
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/seat_store.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/private_file.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/net/library_line.hpp"
 
 namespace openmoo2::app {
@@ -34,7 +39,7 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& /*stack*/, std::f
                ? "network games do not work on macOS yet"
                : "";
 }
-void NetStart::frame() {}
+void NetStart::frame(const Session& /*session*/) {}
 #else
 
 struct NetStart::Library {
@@ -52,23 +57,28 @@ NetStart::~NetStart() = default;
 namespace {
 // This computer's end of a game that others can join at `port` of 127.0.0.1. Nothing listens yet.
 std::shared_ptr<HostedGame> game_at(Session& session, std::uint16_t port) {
-    auto game =
-        std::make_shared<HostedGame>(session, std::make_shared<net::LibraryConnector>(net::LibraryWay{.port = port}));
+    // Before the proof the library itself ends a line with a packet that is larger than any of it.
+    auto game = std::make_shared<HostedGame>(
+        session, std::make_shared<net::LibraryConnector>(
+                     net::LibraryWay{.port = port, .first_packets = static_cast<int>(net::kLargestProof)}));
+    game->know_lines({.address = net::address_of, .grow = net::take_large});
     if (!session.seats_file.empty()) {
         game->keep_seats_in(std::make_shared<SeatStore>(session.seats_file));
     }
     return game;
 }
 // This computer's end of a game at `place`. Nobody is called yet.
-std::shared_ptr<JoinedGame> joined_at(Session& session, const std::string& place, const SeatSecret& secret,
+std::shared_ptr<JoinedGame> joined_at(Session& session, const std::string& place, const SeatKey& key,
                                       const std::function<void()>& system) {
     return std::make_shared<JoinedGame>(
-        session, std::make_shared<net::LibraryConnector>(), place,
+        session,
+        std::make_shared<net::LibraryConnector>(net::LibraryWay{.first_packets = static_cast<int>(net::kLargestProof)}),
+        place,
         [system] {
             system();
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         },
-        steady_millis, secret);
+        steady_millis, key, NetPatience{}, net::take_large);
 }
 }  // namespace
 
@@ -82,8 +92,8 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::funct
     }
     if (options_.network_port != 0) {
         session.new_net_game = [&session, port = options_.network_port] { return game_at(session, port); };
-        session.join_net_game = [&session, system](const std::string& place, const SeatSecret& secret) {
-            return joined_at(session, place, secret, system);
+        session.join_net_game = [&session, system](const std::string& place, const SeatKey& key) {
+            return joined_at(session, place, key, system);
         };
         return {};
     }
@@ -101,8 +111,12 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::funct
         return {};
     }
     const auto store = session.seats_file.empty() ? nullptr : std::make_shared<SeatStore>(session.seats_file);
-    const auto known = store ? store->seat_at(options_.net_place) : std::nullopt;
-    auto game = joined_at(session, options_.net_place, known.value_or(SeatSecret{}), system);
+    const auto code = net::known_from_word(code_of_option(system));
+    const auto known = store && !code ? store->seat_at(options_.net_place) : std::nullopt;
+    if (!code && !known) {
+        return "--join needs the code of a seat (--code), or a seat of before in the file beside the settings";
+    }
+    auto game = joined_at(session, options_.net_place, code ? *code : *known, system);
     game->keep_seat_in(store, known.has_value());
     if (!game->fault().empty()) {
         return game->fault();
@@ -113,9 +127,43 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::funct
     return {};
 }
 
-void NetStart::frame() {
+// --code: the word itself, or the first one of the file that the other program writes.
+std::string NetStart::code_of_option(const std::function<void()>& system) const {
+    if (!options_.net_code.starts_with('@')) {
+        return options_.net_code;
+    }
+    const auto file = content::from_utf8(options_.net_code.substr(1));
+    constexpr int kTries = 600;
+    for (int n = 0; n < kTries; ++n) {
+        if (const auto text = read_file_text(file, 4096); text && text->find(' ') != std::string::npos) {
+            const std::size_t from = text->find(' ') + 1;
+            return text->substr(from, text->find('\n') - from);
+        }
+        system();
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return {};
+}
+
+// A line for each free seat: its empire and its code.
+void NetStart::write_codes(const Session& session) {
+    const auto* const game = dynamic_cast<const HostedGame*>(session.net_game.get());
+    if (options_.net_codes.empty() || game == nullptr) {
+        return;
+    }
+    std::string now;
+    for (const NetRoom::Seat& seat : game->waiting_room().seats) {
+        now += seat.code ? std::format("{} {}\n", seat.person.empire, *seat.code) : std::string{};
+    }
+    if (now != codes_ && !replace_private_file(content::from_utf8(options_.net_codes), bytes_of(now))) {
+        codes_ = now;
+    }
+}
+
+void NetStart::frame(const Session& session) {
     if (library_) {
         net::LineLibrary::look_after();  // also for lines that have ended and still say why
+        write_codes(session);
     }
 }
 #endif

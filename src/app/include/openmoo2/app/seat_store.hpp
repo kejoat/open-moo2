@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The secrets of the seats of network games for the next start of the program (#2766, docs/design/network-library.md
-// section 11): `network-seats.txt` beside the settings, for the person's own account only (core/private_file.hpp).
-// At the computer that decides one entry for each seat of a game, at that of a guest one for each place where he has a
-// seat. Never in a save, the log, a crash report or a recording. An entry that is damaged does not count: that seat
-// needs a new code.
+// The secrets of the seats of network games for the next start of the program (#2766, #2595, docs/design/
+// network-library.md section 11): `network-seats.txt` beside the settings, for the person's own account only
+// (core/private_file.hpp). At the computer that decides one entry for each seat of a game, at that of a guest one for
+// each place where he has a seat. Never in a save, the log, a crash report or a recording. An entry that is damaged
+// does not count: that seat needs a new code.
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -16,13 +16,13 @@
 #include <utility>
 #include <vector>
 
-#include "openmoo2/app/net_messages.hpp"
+#include "openmoo2/app/net_play.hpp"
 
 namespace openmoo2::app {
 
 class SeatStore {
 public:
-    using Seats = std::map<sim::PlayerId, SeatSecret>;
+    using Seats = std::map<sim::PlayerId, SeatKey>;
     static constexpr std::size_t kMostGames = 16;   // of each kind; the one that was used longest ago goes
     static constexpr std::size_t kMostAtPlace = 4;  // of them for a guest at one address, which cannot push others out
 
@@ -40,7 +40,7 @@ public:
     // stardate x 10 of the last look at the game; 0 = it had not begun yet.
     struct Guest {
         std::string place{};
-        SeatSecret secret{};
+        SeatKey secret{};
         std::string host{};
         std::uint32_t stardate = 0;
         friend bool operator==(const Guest&, const Guest&) = default;
@@ -48,7 +48,7 @@ public:
     // The one used last first. There can be more than one at the same address: one for each game there.
     [[nodiscard]] std::vector<Guest> guest_seats() const;
     // That used last at this address.
-    [[nodiscard]] std::optional<SeatSecret> seat_at(const std::string& place) const;
+    [[nodiscard]] std::optional<SeatKey> seat_at(const std::string& place) const;
     // Another game at the same address keeps its seat, unless it has never begun.
     bool keep_seat_at(const Guest& seat);
 
@@ -58,6 +58,6 @@ private:
 
 // 32 hexadecimal digits, the number of a game.
 [[nodiscard]] bool is_game_id(std::string_view text) noexcept;
-[[nodiscard]] std::string game_id_from(const SeatSecret& luck);
+[[nodiscard]] std::string game_id_from(const Luck& luck);
 
 }  // namespace openmoo2::app

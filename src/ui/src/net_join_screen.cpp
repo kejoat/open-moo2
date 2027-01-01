@@ -18,7 +18,8 @@ using namespace net_box;
 
 // Where its parts stand, 640 x 480.
 constexpr std::int32_t kLeft = 62, kRight = 584;
-constexpr std::int32_t kAddressTop = 96, kFieldLeft = 214;
+constexpr std::int32_t kAddressTop = 96, kFieldLeft = 142, kFieldRight = 358;
+constexpr std::int32_t kCodeLeft = 384, kCodeFieldLeft = 450;
 constexpr std::int32_t kLastTop = 130, kPlacesTop = 148, kPlacePitch = 26;
 constexpr std::int32_t kAboutTop = 292, kMessageTop = 334, kLinePitch = 14;
 constexpr std::int32_t kButtonsTop = 410, kButtonWidth = 150, kButtonsGap = 24;
@@ -27,7 +28,17 @@ constexpr std::int32_t kButtonsTop = 410, kButtonWidth = 150, kButtonsGap = 24;
 constexpr TextLook kTyped{.font = 3, .shade = {12, 12, 11}, .body = {58, 58, 54}};
 
 FieldPlace typed_place() noexcept {
-    return {{kFieldLeft, kAddressTop}, kRight - kFieldLeft - 8};
+    return {{kFieldLeft, kAddressTop}, kFieldRight - kFieldLeft - 8};
+}
+FieldPlace code_place() noexcept {
+    return {{kCodeFieldLeft, kAddressTop}, kRight - kCodeFieldLeft - 8};
+}
+
+// A code is the same in small letters; on the screen it looks as the one that is read out.
+std::string in_capitals(std::string text) {
+    std::ranges::transform(text, text.begin(),
+                           [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; });
+    return text;
 }
 
 }  // namespace
@@ -42,6 +53,10 @@ NetJoinScreen::NetJoinScreen(std::shared_ptr<const NetRoomArt> art, std::string 
 
 render::Rect NetJoinScreen::field() noexcept {
     return typed_place().field();
+}
+
+render::Rect NetJoinScreen::code_field() noexcept {
+    return code_place().field();
 }
 
 render::Rect NetJoinScreen::join_rect() noexcept {
@@ -64,6 +79,11 @@ render::Rect NetJoinScreen::rect_of(const Spot& spot) noexcept {
 void NetJoinScreen::type(std::string address) {
     typed_ = std::move(address);
     edit_ = TextEdit{};
+}
+
+void NetJoinScreen::type_code(std::string code) {
+    code_ = in_capitals(std::move(code));
+    code_edit_ = TextEdit{};
 }
 
 std::vector<NetJoinScreen::Spot> NetJoinScreen::spots() const {
@@ -107,18 +127,20 @@ MarkFields NetJoinScreen::mark_fields() const {
 }
 
 ClickSound NetJoinScreen::click_sound(render::Point p) const {
-    return at(p) ? ClickSound::button : field().contains(p) && !view_.busy ? ClickSound::field : ClickSound::none;
+    return at(p)                                                              ? ClickSound::button
+           : (field().contains(p) || code_field().contains(p)) && !view_.busy ? ClickSound::field
+                                                                              : ClickSound::none;
 }
 
 bool NetJoinScreen::drag_from(render::Point press) const {
-    return !view_.busy && field().contains(press);
+    return !view_.busy && (field().contains(press) || code_field().contains(press));
 }
 
 Transition NetJoinScreen::press(const Spot& spot) {
     OPENMOO2_LOG_DEBUG("ui", "page to join: button {}, place {}", static_cast<int>(spot.what), spot.place);
     switch (spot.what) {
         case What::join:
-            return acts_.join ? acts_.join(typed_) : Transition::stay();
+            return acts_.join ? acts_.join(typed_, code_) : Transition::stay();
         case What::cancel:
             return acts_.cancel ? acts_.cancel() : Transition::pop();
         case What::place:
@@ -127,7 +149,7 @@ Transition NetJoinScreen::press(const Spot& spot) {
     return Transition::stay();
 }
 
-// Enter joins, Escape is CANCEL, all else is typed.
+// Enter joins, Escape is CANCEL, Tab goes to the other field, all else is typed.
 Transition NetJoinScreen::key(const InputEvent& e) {
     if (e.key == Key::escape) {
         return press({.what = What::cancel});
@@ -138,7 +160,16 @@ Transition NetJoinScreen::key(const InputEvent& e) {
     if (e.key == Key::enter) {
         return typed_.empty() ? Transition::stay() : press({.what = What::join});
     }
-    (void)edit_.key(typed_, e, own_text_rule(text_tools(), kMostAddress), text_tools());
+    if (e.key == Key::tab) {
+        types_code_ = !types_code_;
+        return Transition::stay();
+    }
+    if (types_code_) {
+        (void)code_edit_.key(code_, e, own_text_rule(text_tools(), kMostCode), text_tools());
+        code_ = in_capitals(std::move(code_));
+    } else {
+        (void)edit_.key(typed_, e, own_text_rule(text_tools(), kMostAddress), text_tools());
+    }
     return Transition::stay();
 }
 
@@ -147,10 +178,19 @@ Transition NetJoinScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
-    if (!view_.busy && !pressed_ && edit_.mouse(e, field(), typed_, [this](render::Point p) {
-            return typed_line_at(typed_place(), typed_, edit_, look_width(art_->base.fonts.get(), kTyped), p);
-        })) {
-        return Transition::stay();
+    if (!view_.busy && !pressed_) {
+        const auto takes = [&](TextEdit& edit, const std::string& text, const FieldPlace& place) {
+            return edit.mouse(e, place.field(), text, [&](render::Point p) {
+                return typed_line_at(place, text, edit, look_width(art_->base.fonts.get(), kTyped), p);
+            });
+        };
+        const bool code = takes(code_edit_, code_, code_place());
+        if (code || takes(edit_, typed_, typed_place())) {
+            if (e.type == InputEvent::Type::mouse_down) {
+                types_code_ = code;
+            }
+            return Transition::stay();
+        }
     }
     const auto spot = at(e.pos);
     if (e.type == InputEvent::Type::mouse_move) {
@@ -193,16 +233,21 @@ void NetJoinScreen::draw(Surface& surface) {
         write(surface, fonts, {.font = font}, place, render::utf8_to_font_text(utf8), room);
     };
     line(3, {kLeft, kAddressTop}, view_.address, kFieldLeft - kLeft - 12);
-    // The field: a dark place in the metal with an edge, lit while somebody can type.
-    const render::Rect field_rect = field();
-    const std::uint8_t edge = painter.colour(view_.busy ? formats::Vga6{18, 18, 17} : formats::Vga6{36, 36, 33});
-    surface.pixels().fill_rect({field_rect.x - 1, field_rect.y - 1, field_rect.w + 2, field_rect.h + 2}, edge);
-    surface.pixels().fill_rect(field_rect, painter.colour({3, 3, 4}));
-    if (view_.busy) {
-        painter.text(kTyped, typed_place().at, typed_);
-    } else {
-        draw_typed_line(painter, kTyped, typed_place(), typed_, edit_);
-    }
+    line(3, {kCodeLeft, kAddressTop}, view_.code, kCodeFieldLeft - kCodeLeft - 12);
+    // A field: a dark place in the metal with an edge, lit while somebody can type there.
+    const auto typed_field = [&](const FieldPlace& place, const std::string& text, const TextEdit& edit, bool here) {
+        const render::Rect r = place.field();
+        const std::uint8_t edge = painter.colour(here ? formats::Vga6{36, 36, 33} : formats::Vga6{18, 18, 17});
+        surface.pixels().fill_rect({r.x - 1, r.y - 1, r.w + 2, r.h + 2}, edge);
+        surface.pixels().fill_rect(r, painter.colour({3, 3, 4}));
+        if (here) {
+            draw_typed_line(painter, kTyped, place, text, edit);
+        } else {
+            painter.text(kTyped, place.at, text);
+        }
+    };
+    typed_field(typed_place(), typed_, edit_, !view_.busy && !types_code_);
+    typed_field(code_place(), code_, code_edit_, !view_.busy && types_code_);
     line(3, {kLeft, kLastTop}, view_.places.empty() ? view_.none : view_.last, kRight - kLeft);
     for (std::size_t n = 0; n < std::min(view_.places.size(), kMostPlaces); ++n) {
         const render::Rect row = place_rect(n);
