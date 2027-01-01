@@ -237,7 +237,7 @@ void BookLinker::page(std::size_t at, std::span<const LinkSentence> sentences, s
             in_more.push_back({.page = pages[i], .at = more.size(), .size = book_.pages[pages[i]].name.size()});
             more += book_.pages[pages[i]].name + notes[i];
         }
-        more += s.after;
+        more += more.ends_with('.') && s.after.starts_with('.') ? s.after.substr(1) : s.after;  // "Comm.." (#2919)
     }
     for (const LinkWords& w : words) {
         const auto rule = std::ranges::find(book_.pages, w.rule, &ui::BookPage::id);
