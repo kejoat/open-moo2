@@ -153,12 +153,17 @@ Expected<std::string, std::string> HostedGame::listen() {
         return connector_->listen();
     }
     look_for_address_ = clock_() + kLookForAddress;
-    where_ = {.addresses = home_.addresses(net::Reach::home), .chosen = kThisComputer};
+    where_ = {.chosen = kThisComputer};
+    wanted_.reset();
+    at_home_ = 0;
     Expected<std::string, std::string> place = Unexpected<std::string>{"this computer has no address"};
-    for (const std::uint32_t address : where_.addresses) {
-        if (place = home_.open_at(address, net::Reach::home); place) {
-            where_.chosen = address;
-            return place;
+    for (const net::Card& card : home_.cards(net::Reach::home)) {
+        where_.addresses.push_back(card.address);
+        if (!place) {
+            if (place = home_.open_at(card.address, net::Reach::home); place) {
+                where_.chosen = at_home_ = card.address;
+                wanted_ = card;
+            }
         }
     }
     // In no network: the room is open all the same, and says so.
@@ -169,40 +174,85 @@ Expected<std::string, std::string> HostedGame::open_at(std::uint32_t address, bo
     if (!host_ || !home_.open_at) {
         return Unexpected<std::string>{"this game is open on this computer alone"};
     }
-    const net::Reach most = others ? net::Reach::others : net::Reach::home;
-    where_.addresses = home_.addresses(most);
-    where_.others = others;
-    if (std::ranges::find(where_.addresses, address) == where_.addresses.end()) {
-        address = where_.addresses.empty() ? kThisComputer : where_.addresses.front();
+    if (where_.lost && address == where_.chosen &&
+        net::may_listen_on(address, others ? net::Reach::others : net::Reach::home)) {
+        return move_to(address, others);  // the switch alone: the address is still for the person here to choose
     }
-    const bool moves = address != where_.chosen;
-    auto place = home_.open_at(address, most);
-    host_->only(most);
-    OPENMOO2_LOG_INFO("app", "the network game: people of other homes may join: {}, another address: {}{}", others,
-                      moves, place ? std::string{} : ", failed: " + place.error());
+    const std::vector<net::Card> cards = home_.cards(others ? net::Reach::others : net::Reach::home);
+    const auto card_of = [&cards](std::uint32_t a) { return std::ranges::find(cards, a, &net::Card::address); };
+    auto card = card_of(address);
+    if (card == cards.end()) {
+        card = card_of(at_home_);
+    }
+    if (card == cards.end()) {
+        card = cards.begin();
+    }
+    auto place = move_to(card != cards.end() ? card->address : kThisComputer, others);
+    if (!place && card_of(where_.chosen) != cards.end()) {
+        where_.failed = false;  // the game goes on where it was
+        return place;
+    }
     if (place) {
-        where_.chosen = address;
-        place_ = *place;
+        wanted_ = card != cards.end() ? std::optional{*card} : std::nullopt;
+        where_.lost = false;
         moved_at_.reset();
+        shut_at_.reset();
+    } else if (card != cards.end()) {
+        wanted_ = *card;  // tried again until it works
     }
     return place;
 }
 
-// The network can give this computer another address at any time. Nobody finds the game at the old one then.
+Expected<std::string, std::string> HostedGame::move_to(std::uint32_t address, bool others) {
+    const net::Reach most = others ? net::Reach::others : net::Reach::home;
+    const bool moves = address != where_.chosen, switched = others != where_.others;
+    where_.addresses.clear();
+    for (const net::Card& card : home_.cards(most)) {
+        where_.addresses.push_back(card.address);
+    }
+    where_.others = others;
+    auto place = home_.open_at(address, most);
+    host_->only(most);
+    where_.failed = !place;
+    if (moves || switched || !place) {
+        OPENMOO2_LOG_INFO("app", "the network game: people of other homes may join: {}, another address: {}{}", others,
+                          moves, place ? std::string{} : ", failed: " + place.error());
+    }
+    if (place) {
+        where_.chosen = address;
+        place_ = *place;
+        if (net::reach_of(address) == net::Reach::home) {
+            at_home_ = address;
+        }
+    }
+    return place;
+}
+
+// The network can take this computer's address at any time. It goes back to the wanted one as soon as that is there,
+// and by itself only to another one of the same network. Into any other network, such as that of a company or a virtual
+// machine, only the person here leads it: till then the room says that nobody can join.
 void HostedGame::look_for_address() {
     const net::Millis now = clock_();
     if (!home_.open_at || now < look_for_address_) {
         return;
     }
     look_for_address_ = now + kLookForAddress;
-    auto addresses = home_.addresses(where_.others ? net::Reach::others : net::Reach::home);
-    if (addresses == where_.addresses) {
+    const std::vector<net::Card> cards = home_.cards(where_.others ? net::Reach::others : net::Reach::home);
+    where_.addresses.clear();
+    for (const net::Card& card : cards) {
+        where_.addresses.push_back(card.address);
+    }
+    const auto there = [&cards](const auto& fits) { return std::ranges::find_if(cards, fits); };
+    auto next = there([this](const net::Card& c) { return wanted_ && c.address == wanted_->address; });
+    if (next == cards.end()) {
+        next = there([this](const net::Card& c) { return wanted_ && net::same_network(c, *wanted_); });
+    }
+    where_.lost = next == cards.end() && !cards.empty();
+    if (next == cards.end() || (next->address == where_.chosen && !where_.failed)) {
         return;
     }
-    where_.addresses = std::move(addresses);
-    // None at all: the cable is out, and most likely it comes back with the same one.
-    if (!where_.addresses.empty() && std::ranges::find(where_.addresses, where_.chosen) == where_.addresses.end() &&
-        open_at(where_.addresses.front(), where_.others)) {
+    const bool another = next->address != where_.chosen;
+    if (move_to(next->address, where_.others) && another) {
         moved_at_ = now;
     }
 }
@@ -333,8 +383,14 @@ void HostedGame::close_for_good() {
 }
 
 void HostedGame::frame() {
+    if (host_ && (ends_at_ || game_is_gone())) {
+        ends();
+        return;
+    }
     if (host_) {
         settle_seats();
+    }
+    if (host_) {
         // Switched on or off in the window Mods while the game is open. A new game that waits has the mods it was set
         // up with, whatever is switched now: whoever joins it needs those.
         if (!next_game() && mods_listed_ != session_.mods) {
@@ -402,6 +458,27 @@ void HostedGame::game_ended() {
     }
 }
 
+// The port closes at once. The lines stay for a moment, so that everybody hears that the game is over: what is under
+// way, such as a copy of the game, goes first.
+void HostedGame::ends() {
+    const net::Millis now = clock_();
+    if (!ends_at_) {
+        OPENMOO2_LOG_INFO("app", "no game runs here any more: the network game ends");
+        ends_at_ = now + kLastWords;
+        connector_->stop_listening();
+        where_.others = false;
+        host_->only(net::Reach::here);
+    }
+    host_->pump(now);
+    if (now >= *ends_at_ || host_->all_said()) {
+        close_for_good();
+    }
+}
+
+bool HostedGame::game_is_gone() const {
+    return !session_.in_game && !next_game() && !making_;
+}
+
 NetRoom HostedGame::waiting_room() const {
     NetRoom out = host_ ? host_->waiting_room() : NetRoom{};
     out.unkept = unkept_ && !out.seats.empty();
@@ -410,12 +487,20 @@ NetRoom HostedGame::waiting_room() const {
     out.can_change = host_ && home_.open_at;
     out.others = where_.others;
     out.alone = out.can_change && where_.addresses.empty();
+    out.lost = where_.lost;
+    out.failed = where_.failed;
     out.moved = moved_at_ && now() - *moved_at_ < kMovedFor;
+    out.shut = shut_at_ && now() - *shut_at_ < kMovedFor;
     return out;
 }
 
 void HostedGame::game_changed() {
     if (!host_) {
+        return;
+    }
+    if (ends_at_) {      // the one that was open had ended: nothing of it touches this one
+        store_.reset();  // its seats stand in the file already
+        close_for_good();
         return;
     }
     if (making_) {
@@ -489,6 +574,7 @@ void HostedGame::settle_seats() {
         host_->chairs_again();
         return;
     }
+    const net::Millis now_is = clock_();
     const SeatStore::Seats now = host_->secrets();
     for (const auto& [empire, guest] : known) {
         const auto his = next->seats.find(empire), here = now.find(empire);
@@ -505,6 +591,15 @@ void HostedGame::settle_seats() {
                               secret != SeatKey{} ? "they can come back" : "the seat is free");
             host_->give_away(empire, secret);
         }
+    }
+    if (!next->same && host_->guests().empty()) {
+        OPENMOO2_LOG_INFO("app", "nobody sits elsewhere in this game: the network game ends");
+        close_for_good();
+        return;
+    }
+    if (!next->same && where_.others) {  // that was for the game before
+        (void)open_at(where_.chosen, false);
+        shut_at_ = now_is;
     }
     seats_of_ = session_.net_game_id;
     compare_anew();  // this game has its own switches
@@ -873,7 +968,9 @@ std::optional<ui::Transition> JoinedGame::calls() {
 }
 
 std::optional<ui::Transition> JoinedGame::called_for() {
-    if (gone_ && !asked_ && !guest_->joining() &&
+    // The other computer says that the game is over, and then the line goes: that is one thing, and one box.
+    const bool ended = (guest_->here() || guest_->closed()) && guest_->turn() && guest_->turn()->over;
+    if (gone_ && !asked_ && !ended && !heard_end_ && !guest_->joining() &&
         (guest_->final() || guest_->closed() || clock_() - *gone_ >= kTriesFor)) {
         asked_ = true;
         auto box = no_connection_box(session_, *guest_);
@@ -899,7 +996,6 @@ std::optional<ui::Transition> JoinedGame::called_for() {
         tell_missed();
     }
     // The boxes about an end stay until he has answered: a question that is still open goes silently.
-    const bool ended = guest_->here() && guest_->turn() && guest_->turn()->over;
     if (ended && !std::exchange(heard_end_, true)) {
         window_.reset();
         if (auto box = game_over_box(session_)) {
@@ -943,7 +1039,7 @@ void JoinedGame::tell_missed() {
 }
 
 void JoinedGame::try_again() {
-    asked_ = false;
+    asked_ = heard_end_ = false;
     gone_ = clock_();
     begin_try();
     again_at_ = clock_() + kAgainEvery;

@@ -33,14 +33,19 @@ using AddressBytes = std::array<std::uint8_t, 16>;
 struct Card {
     std::uint32_t address = 0;  // IPv4
     bool gateway = false;       // a way out of the network leads through it: most likely the one the others are in
+    int bits = 0;               // that are the same in all addresses of its network; 0 = not known
     friend bool operator==(const Card&, const Card&) = default;
 };
 // Whether a game may be open at this address: one that only this computer reaches, one at home, and when people of
 // other homes may come also one of a network between homes (100.64/10, such as a private network over the internet has
 // it). Never one that everybody on the internet reaches by itself.
 [[nodiscard]] bool may_listen_on(std::uint32_t ipv4, Reach most) noexcept;
-// The addresses under which others can find this computer by that rule, the most likely one first.
+// The cards under whose addresses others can find this computer by that rule, the most likely one first, each address
+// once. And their addresses alone.
+[[nodiscard]] std::vector<Card> own_cards(std::vector<Card> cards, Reach most = Reach::home);
 [[nodiscard]] std::vector<std::uint32_t> own_addresses(std::vector<Card> cards, Reach most = Reach::home);
+// Whether both are of one network. Of one that is not known: no.
+[[nodiscard]] bool same_network(const Card& a, const Card& b) noexcept;
 // The cards of this computer that are on. Asks the system alone; nothing goes out.
 [[nodiscard]] std::vector<Card> cards_of_this_computer();
 

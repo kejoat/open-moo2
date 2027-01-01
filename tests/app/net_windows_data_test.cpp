@@ -822,7 +822,8 @@ TEST_CASE("network windows: a guest hears at once that the game was closed (#249
 }
 
 TEST_CASE(
-    "network windows: a guest hears that the game is over, and can wait for the next one (#2493, needs MOO2_LBX_DIR)",
+    "network windows: a guest hears that the game is over, and can go back to it or leave (#2493, #2595, needs "
+    "MOO2_LBX_DIR)",
     "[app][net][hotseat][data]") {
     const fs::path save = content::from_utf8(battle_save());
     const fs::path folder = test::unique_root("openmoo2-net-guest-over");
@@ -844,20 +845,13 @@ TEST_CASE(
     p.rest();
     CHECK(p.there() == "hand-over");
     look(p, "console-over");
-    const auto* console = dynamic_cast<const ui::HandOverScreen*>(p.guest_screens->top());
-    REQUIRE(console != nullptr);
-    CHECK(console->others().line == "The game is over");
-    // A game runs there again (a load puts nobody at the computer, as here): his map opens.
-    p.host->session.in_game = true;
-    app::leave_computer(p.host->session);
-    p.until_there("galaxy-map");
-    // And once more: he hears it again, and goes to the main menu.
+    // Nothing is open there any more (#2595): after a minute of tries he is asked again, and goes to the main menu.
+    CHECK_FALSE(p.host->session.net_game);
     int menus = 0;
     p.guest->main_menu = [&] {
         ++menus;
         return ui::Transition::restart(app::others_play_screen(*p.guest, "menu"));
     };
-    p.host->session.in_game = false;
     p.until("the box again", [&] { return p.there() == "choice-box"; });
     p.rest();
     p.key_there('2');

@@ -85,8 +85,8 @@ using NetClock = std::function<net::Millis()>;
 
 // The addresses of this computer, for a game that is open for other computers (#2595). Unset: for this one alone.
 struct HomeWays {
-    // Those at which a game may be open, the most likely one first (net::own_addresses).
-    std::function<std::vector<std::uint32_t>(net::Reach most)> addresses{};
+    // The cards at whose address a game may be open, the most likely one first (net::own_cards).
+    std::function<std::vector<net::Card>(net::Reach most)> cards{};
     // From now on the game is open there, and others may come from so far (net::LibraryConnector::open_at).
     std::function<Expected<std::string, std::string>(std::uint32_t address, net::Reach most)> open_at{};
 };
@@ -95,7 +95,8 @@ struct HomeWays {
 class HostedGame final : public NetGame {
 public:
     static constexpr net::Millis kLookForAddress = 10'000;  // whether this computer has got another one
-    static constexpr net::Millis kMovedFor = 600'000;       // so long the room says that it has
+    static constexpr net::Millis kMovedFor = 600'000;       // so long the room says that it has, or who may not join
+    static constexpr net::Millis kLastWords = 1500;         // the lines after the end of the game, at most
     static constexpr net::Millis kTurnAgain = 5000;         // a turn out of a save that waits for a file is tried again
     static constexpr net::Millis kKeepAgain = 5000;         // seats that could not be written
 
@@ -112,10 +113,13 @@ public:
         std::vector<std::uint32_t> addresses{};  // to choose from
         std::uint32_t chosen = 0;
         bool others = false;  // people of other homes may come. Never kept for the next game
+        bool lost = false;    // the chosen one is gone, and none of its network has come: the person chooses
+        bool failed = false;  // it could not be opened at the address it should be; tried again and again
     };
     [[nodiscard]] const Where& where() const noexcept { return where_; }
-    // Another address, or other people. An address that is none of this computer now gives way to the first one. The
-    // error is a sentence for the log. People of other homes are kept out from that moment on all the same.
+    // Another address, or other people, as the person here wants it. An address that is none of this computer now, or
+    // that goes with the switch, gives way to the last one at home, or to the first one. The error is a sentence for
+    // the log; the game goes on where it was then. People of other homes are kept out from that moment on all the same.
     [[nodiscard]] Expected<std::string, std::string> open_at(std::uint32_t address, bool others);
 
     // Where the secrets of the seats wait for the next start; before open(). Without it nothing is kept.
@@ -194,7 +198,17 @@ private:
     Where where_{};
     net::Millis look_for_address_ = 0;       // at this time again
     std::optional<net::Millis> moved_at_{};  // when the address was changed by the network
+    std::optional<net::Millis> shut_at_{};   // when another game has switched other homes off
+    // The card the person wants: that of the start, or the one chosen since. The game goes back to it when it is there
+    // again, and by itself only to another address of its network.
+    std::optional<net::Card> wanted_{};
+    std::uint32_t at_home_ = 0;  // the last address of the home network it was open at
+    [[nodiscard]] Expected<std::string, std::string> move_to(std::uint32_t address, bool others);
     void look_for_address();
+    // No game runs here any more, and none waits to be made: the network game ends with it.
+    [[nodiscard]] bool game_is_gone() const;
+    std::optional<net::Millis> ends_at_{};  // it has ended; the lines go at this time at the latest
+    void ends();
     [[nodiscard]] Expected<std::string, std::string> listen();
     void settle_seats();
     void compare_anew();

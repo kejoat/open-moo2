@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The network cards of this computer as the system lists them (address.hpp). No packet is sent for it.
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -67,7 +68,8 @@ std::vector<Card> cards_of_this_computer() {
         for (const auto* one = card->FirstUnicastAddress; one != nullptr; one = one->Next) {
             if (one->Address.lpSockaddr != nullptr && one->Address.lpSockaddr->sa_family == AF_INET) {
                 out.push_back({.address = ipv4_of(*reinterpret_cast<const sockaddr_in*>(one->Address.lpSockaddr)),
-                               .gateway = card->FirstGatewayAddress != nullptr});
+                               .gateway = card->FirstGatewayAddress != nullptr,
+                               .bits = one->OnLinkPrefixLength});
             }
         }
     }
@@ -108,8 +110,12 @@ std::vector<Card> cards_of_this_computer() {
     for (const ifaddrs* card = all.get(); card != nullptr; card = card->ifa_next) {
         const bool runs = (card->ifa_flags & IFF_UP) != 0 && (card->ifa_flags & IFF_LOOPBACK) == 0;
         if (runs && card->ifa_addr != nullptr && card->ifa_addr->sa_family == AF_INET) {
-            out.push_back({.address = ipv4_of(*reinterpret_cast<const sockaddr_in*>(card->ifa_addr)),
-                           .gateway = std::ranges::find(out_of_it, std::string{card->ifa_name}) != out_of_it.end()});
+            out.push_back(
+                {.address = ipv4_of(*reinterpret_cast<const sockaddr_in*>(card->ifa_addr)),
+                 .gateway = std::ranges::find(out_of_it, std::string{card->ifa_name}) != out_of_it.end(),
+                 .bits = card->ifa_netmask == nullptr
+                             ? 0
+                             : std::popcount(ipv4_of(*reinterpret_cast<const sockaddr_in*>(card->ifa_netmask)))});
         }
     }
     return out;

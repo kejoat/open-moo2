@@ -43,10 +43,12 @@ std::string network_hint_text(Language language) {
     return language == Language::german
                ? "Alles, was über die Leitung geht, ist verschlüsselt. Ihr seht gegenseitig eure Adressen im Netzwerk. "
                  "Der Computer, der das Spiel öffnet, berechnet es und kann alles darin sehen. Windows fragt "
-                 "vielleicht, ob OpenMOO2 das Netzwerk benutzen darf: Private Netzwerke genügen."
+                 "vielleicht, ob OpenMOO2 das Netzwerk benutzen darf: Private Netzwerke genügen, wenn dein Heimnetz "
+                 "dort als privat gilt."
                : "Everything that goes over the line is encrypted. Each of you sees the address of the other in the "
                  "network. The computer that opens the game calculates it and can see everything in it. Windows may "
-                 "ask whether OpenMOO2 may use the network: private networks are enough.";
+                 "ask whether OpenMOO2 may use the network: private networks are enough if it knows your home network "
+                 "as one.";
 }
 
 ui::Transition after_network_hint(Session& session, std::function<ui::Transition()> then) {

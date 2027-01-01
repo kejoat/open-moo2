@@ -23,10 +23,12 @@ namespace {
 
 // Channel cuts its messages to this size; the library cuts them again to what a network carries.
 constexpr std::size_t kPacket = std::size_t{32} << 10U;
-constexpr int kMostAtTheDoor = 64;  // that nobody has accepted yet
-constexpr int kBuffer = 4 << 20;    // bytes that wait here to be sent
-constexpr int kRate = 1 << 20;      // bytes in a second: the library measures nothing, it sends at the rate it is told
-constexpr int kSilence = 15000;     // ms, as Channel::kSilentAfter
+constexpr int kMostAtTheDoor = 64;                   // that nobody has accepted yet
+constexpr int kPortTries = 11;                       // of one port ...
+constexpr std::chrono::milliseconds kPortAgain{25};  // ... with this between two of them
+constexpr int kBuffer = 4 << 20;                     // bytes that wait here to be sent
+constexpr int kRate = 1 << 20;   // bytes in a second: the library measures nothing, it sends at the rate it is told
+constexpr int kSilence = 15000;  // ms, as Channel::kSilentAfter
 
 constexpr std::size_t kMostLeaving = 64;                       // closed lines that still send
 constexpr SteamNetworkingMicroseconds kLastWords = 3'000'000;  // for so long
@@ -340,9 +342,16 @@ Expected<std::string, std::string> LibraryConnector::listen() {
     here.Clear();
     here.SetIPv4(way_.address, way_.port);
     const auto how = settings(way_.first_packets);
-    const HSteamListenSocket socket = library_runs ? SteamAPI_ISteamNetworkingSockets_CreateListenSocketIP(
-                                                         sockets(), here, static_cast<int>(how.size()), how.data())
-                                                   : k_HSteamListenSocket_Invalid;
+    // The library gives a closed port back a little later, in its own thread: a game that is opened again at once waits
+    // for that, for a quarter of a second at most.
+    HSteamListenSocket socket = k_HSteamListenSocket_Invalid;
+    for (int n = 0; library_runs && socket == k_HSteamListenSocket_Invalid && n < kPortTries; ++n) {
+        if (n > 0) {
+            std::this_thread::sleep_for(kPortAgain);
+        }
+        socket = SteamAPI_ISteamNetworkingSockets_CreateListenSocketIP(sockets(), here, static_cast<int>(how.size()),
+                                                                       how.data());
+    }
     if (socket == k_HSteamListenSocket_Invalid) {
         return Unexpected{"nothing listens on " + place};
     }
@@ -355,14 +364,23 @@ Expected<std::string, std::string> LibraryConnector::open_at(std::uint32_t addre
         let_in(most);
         return listen();
     }
-    const std::optional<std::uint32_t> before = door_ ? std::optional{way_.address} : std::nullopt;
-    stop_listening();
+    // First the new port, then the old one goes: it stays when the new one cannot be opened.
+    const std::uint32_t before = way_.address;
+    auto old = std::exchange(door_, nullptr);
     way_.address = address;
     way_.reach = most;
     auto place = listen();
-    if (!place && before) {
-        way_.address = *before;
-        (void)listen();
+    std::swap(old, door_);  // `old` is the new one now
+    if (place) {
+        stop_listening();
+        door_ = std::move(old);
+        return place;
+    }
+    way_.address = before;
+    if (may_listen_on(before, most)) {
+        let_in(most);
+    } else {
+        stop_listening();
     }
     return place;
 }

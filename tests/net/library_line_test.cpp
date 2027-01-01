@@ -448,6 +448,61 @@ TEST_CASE("library line: whoever is farther away than allowed is not let in, and
     CHECK(line->open());
 }
 
+// A game that is closed and opened again at once: the library gives the port back a little later (#2595).
+TEST_CASE("library line: the port of a game that has just ended can be opened again at once (#2595)", "[net][line]") {
+    NEEDS_PORTS();
+    const net::LineLibrary library;
+    auto first = listening();
+    const std::string place = first->listen().value();
+    const auto port = static_cast<std::uint16_t>(std::stoi(place.substr(place.find(':') + 1)));
+    for (int n = 0; n < 5; ++n) {
+        CAPTURE(n);
+        first->stop_listening();
+        auto next = std::make_unique<net::LibraryConnector>(net::LibraryWay{.port = port});
+        const auto again = next->listen();
+        INFO((again ? std::string{} : again.error()));
+        REQUIRE(again.has_value());
+        first = std::move(next);
+    }
+}
+
+TEST_CASE("library line: when another address cannot be opened the game goes on at the old one (#2595)",
+          "[net][line][network]") {
+    NEEDS_NETWORK();
+    const net::LineLibrary library;
+    const auto homes = net::own_addresses(net::cards_of_this_computer());
+    REQUIRE_FALSE(homes.empty());
+    const auto other = listening({.address = homes.front(), .reach = net::Reach::home});
+    const std::string taken = other->listen().value();
+    const auto port = static_cast<std::uint16_t>(std::stoi(taken.substr(taken.find(':') + 1)));
+    net::LibraryConnector host({.port = port});
+    const auto here = host.listen();
+    REQUIRE(here.has_value());
+    const auto gets_in = [&](const std::string& place) {
+        net::LibraryConnector guest({.reach = net::Reach::home});
+        const auto line = guest.connect(place);
+        std::unique_ptr<net::Connection> came;
+        return line && until(
+                           5000,
+                           [&] {
+                               if (!came) {
+                                   came = host.accept();
+                               }
+                               (void)other->accept();
+                           },
+                           [&] { return came != nullptr; });
+    };
+    CHECK_FALSE(host.open_at(homes.front(), net::Reach::home).has_value());
+    CHECK(gets_in(here.value()));
+    // With the port free it moves, and nobody new comes in at the old address.
+    other->stop_listening();
+    const auto moved = host.open_at(homes.front(), net::Reach::home);
+    INFO((moved ? std::string{} : moved.error()));
+    REQUIRE(moved.has_value());
+    CHECK(moved.value() == taken);
+    CHECK(gets_in(taken));
+}
+
 #ifdef __linux__
 // As many lines without a proof as a host takes, each of which sends as much as it can while he does not come to read:
 // the library keeps it for him. Both ends are in this program, so the number is more than what the host alone needs.

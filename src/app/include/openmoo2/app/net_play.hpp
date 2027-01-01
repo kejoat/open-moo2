@@ -134,6 +134,8 @@ public:
         door_.next = std::move(next);
         ways_ = std::move(ways);
     }
+    // Everything that was told to somebody has arrived.
+    [[nodiscard]] bool all_said() const;
     // Whoever comes from farther away and has not shown a code or a secret yet goes. Nobody loses a seat.
     void only(net::Reach most) { words_.only(most); }
     // Reads and answers what is there, and tells everybody where the game stands when that has changed. To be called
