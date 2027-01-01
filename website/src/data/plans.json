@@ -111,6 +111,8 @@
 {"theme": "players", "issues": [605], "en": "Continue a saved network game at one computer", "de": "Ein gespeichertes Netzwerkspiel an einem Computer fortsetzen"},
 {"theme": "players", "issues": [23, 1460, 1567, 1722], "en": "Playing over the network", "de": "Spielen über das Netzwerk"},
 {"theme": "players", "issues": [2455], "en": "Open a game in your home network, and others join it from their own computers", "de": "Ein Spiel im Heimnetz eröffnen, und andere treten von ihrem eigenen Computer aus bei"},
+{"theme": "players", "issues": [2939], "en": "Find open games on the home network and join friends over a VPN", "de": "Offene Spiele im Heimnetz finden und Freunden über ein VPN beitreten"},
+{"theme": "players", "issues": [2940], "en": "Let everyone agree at setup to keep a save for offline play or hosting later", "de": "Vor Spielbeginn gemeinsam vereinbaren, dass Gäste einen Spielstand behalten und später offline weiterspielen oder selbst ein Spiel eröffnen können"},
 {"theme": "players", "issues": [2457], "en": "The connection between the computers is encrypted, and tested for safety before it comes into the game", "de": "Die Verbindung zwischen den Computern ist verschlüsselt und wird auf Sicherheit geprüft, bevor sie ins Spiel kommt"},
 {"theme": "players", "issues": [440], "en": "Battle settings agreed before a network game", "de": "Kampfeinstellungen, die vor einem Netzwerkspiel vereinbart werden"},
 {"theme": "rules", "issues": [1686], "en": "Your own choice of rules is kept when you try a preset", "de": "Deine eigene Regelauswahl bleibt, wenn du eine Vorauswahl ausprobierst"},
