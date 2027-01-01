@@ -217,6 +217,7 @@ struct Session {
     // wait is one long one.
     std::function<void(const std::function<TurnStands()>& until_it_stands)> while_turn_runs{};
     std::chrono::milliseconds test_turn_time{};  // --test-slow-turn: so much longer takes each part of a turn
+    std::function<void()> test_turn_holds{};     // tests only: the turn's thread is in it before each part of a turn
     // The original's clock at the pointer (#2477). Touched by the screen thread only.
     PointerClock clock{};
     // Set by run(). A game is read now: the picture that is seen gets the clock. It may not throw.

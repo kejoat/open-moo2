@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <future>
 #include <map>
 #include <memory>
 #include <optional>
@@ -193,19 +194,26 @@ TEST_CASE("network turn: a turn that is calculated for more than a minute throws
     const Millis begin = net.now;
     std::set<bool> running;
     std::unique_ptr<app::NetGuest> late;
-    // The turn's thread works for this long; meanwhile the clock of the others goes on in steps of eight seconds. Only
-    // the turn itself can look after the host's lines.
-    t.host->test_turn_time = std::chrono::milliseconds{1500};
+    // The turn's thread works until the clock of the others has gone on for more than a minute, in steps of eight
+    // seconds; how long that takes here is no matter (#3010). Only the turn itself can look after the host's lines.
+    std::promise<void> minute;
+    const std::shared_future<void> over = minute.get_future().share();
+    bool told = false;
+    // At most so long: a check that fails meanwhile must not leave the thread waiting for ever.
+    t.host->test_turn_holds = [over] { (void)over.wait_for(std::chrono::minutes{2}); };
     t.host->while_turn_runs = [&](const std::function<app::TurnStands()>&) {
         for (int n = 0; n < 800; ++n) {
             net.step_of_guests();
         }
         running.insert(net.guests.at(1)->turn()->running);
+        if (net.now - begin >= 64'000 && !std::exchange(told, true)) {
+            minute.set_value();
+        }
     };
     TurnOnScreen screen(net, *t.host);
     const auto before = t.host->save;
     CHECK(screen.run());
-    t.host->test_turn_time = {};
+    t.host->test_turn_holds = {};
     CHECK(net.now - begin >= 60'000);
     CHECK(running == std::set{true});  // they were told
     CHECK(t.host->save != before);
