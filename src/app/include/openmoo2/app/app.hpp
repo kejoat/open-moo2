@@ -376,7 +376,8 @@ struct Session {
     // one he has had. Nobody is called before the main loop gives it a moment. Unset = nobody can join (as
     // new_net_game).
     std::function<std::shared_ptr<JoinedGame>(const std::string& place, const net::Known& key)> join_net_game{};
-    // The hint before the first network game was read (after_network_hint), and who writes that down (set by run()).
+    // The hint before the first network game was read (after_network_hint), and who writes that down. Nobody does yet:
+    // only the hidden start option leads there.
     bool network_hint_read = false;
     std::function<void()> on_network_hint{};
     std::function<bool()> can_take_part{};  // tests only; unset = net::can_take_part()
