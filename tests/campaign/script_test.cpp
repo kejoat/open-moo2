@@ -458,6 +458,8 @@ TEST_CASE("campaign script: damaged lines of a script never keep a game from bei
                                                {"scripted"},
                                                {good, good},
                                                {good, "script_stop none turn_end 1"},
+                                               {good, "script_text HELLO!"},
+                                               {good, "script_text not.in.the.texts"},
                                                {good, "script_text " + std::string(500, 'a')}}) {
         INFO(bad.front());
         const ScriptRun run = parse_script(bad, *package);
@@ -468,6 +470,10 @@ TEST_CASE("campaign script: damaged lines of a script never keep a game from bei
         CHECK(again.gone());
         CHECK_FALSE(again.ended_now);
     }
+    // A text of the campaign is in order.
+    const ScriptRun told = parse_script(std::vector<std::string>{good, "script_text hello"}, *package);
+    CHECK(told.runs());
+    CHECK(told.first_texts == std::vector<std::string>{"hello"});
     // A date before the start of a game, as only a changed save has it: what is written can be read.
     Played p("on('turn_end', function() end)");
     p.game.stardate = 34'000;
