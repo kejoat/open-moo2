@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../formats/wav_builder.hpp"
+#include "../mods/mod_support.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/cli/tool.hpp"
 
@@ -226,6 +227,36 @@ TEST_CASE("mod tool: check lists the own names of a mod (#2490)", "[cli][mods][n
     CHECK(bad.code == 1);
     CHECK(has(bad.err, "names/en.json, line 1: there is no \"hull:9\", only hull:0 to hull:5"));
     fs::remove_all(root);
+}
+
+// A panel has a smaller limit than a page: an author must not read its 100,000 against the 500,000 of the page.
+TEST_CASE("mod tool: check names the limit of a panel beside that of the page (#2846)", "[cli][mods][script]") {
+    const auto said = [](const std::string& more, const std::string& window, bool as_json) {
+        test::ModFiles files = test::mod_files("test.panels", "", more);
+        std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
+        files.emplace_back("script/main.lua", "on('turn_end', function() end)");
+        files.emplace_back("script/window.lua", window);
+        const fs::path root = test::unique_root("openmoo2-mod-tool-panels");
+        test::write_mod(root / "panels.ommod", files);
+        const std::string file = (root / "panels.ommod").string();
+        const Run made = as_json ? run({"--json", "mod", "check", file}) : run({"mod", "check", file});
+        INFO(made.err);
+        CHECK(made.code == 0);
+        return made.out;
+    };
+    const std::string page = "on('page', function() page.text('title') end)\n";
+    const std::string panel = "on('panel', function() page.text('title') for i = 1, 100000 do end end)\n";
+    const std::string both = said(R"("panels": ["map"])", page + panel, false);
+    INFO(both);
+    CHECK(both.find(" of 500000 instructions to fill its page\n") != std::string::npos);
+    CHECK(both.find(" of 150000 instructions to fill a panel\n") != std::string::npos);
+    REQUIRE(both.find("at most 10") != std::string::npos);
+    CHECK(both.find("at most 10") > both.find("to fill its page"));  // the work of the panel stands in its line alone
+    const std::string json = said(R"("panels": ["map"])", page + panel, true);
+    INFO(json);
+    CHECK(json.find("\"panel_instructions\": 10") != std::string::npos);
+    CHECK(said("", page, false).find("to fill a panel") == std::string::npos);
+    CHECK(said("", page, true).find("\"panel_instructions\": 0}") != std::string::npos);
 }
 
 TEST_CASE("mod tool: the sounds of a mod, and the names there are (#1883)", "[cli][mods][own]") {
