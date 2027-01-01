@@ -11,6 +11,7 @@
 #include "openmoo2/sim/rule_numbers.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/ship_design.hpp"
+#include "openmoo2/ui/info_own_pages.hpp"
 #include "openmoo2/ui/score_screen.hpp"
 #include "rule_writer.hpp"
 
@@ -500,13 +501,13 @@ void events(RuleWriter& w) {
             "Zufällige Ereignisse beginnen frühestens in Spielzug %1. Je länger nichts geschehen ist, desto eher kommt "
             "das "
             "nächste, und höhere <rule:difficulty|Stufen> bringen mehr davon.",
-            {num(e.first_turn)})
+            {num(ui::shown_turn(e.first_turn))})
         .say("Exploding stars come from turn %1 on.", "Explodierende Sterne kommen ab Spielzug %1.",
-             {num(e.late_turn)});
+             {num(ui::shown_turn(e.late_turn))});
     if (w.on("fix.events.flux_test")) {
         w.say("The same goes for comets. Wandering monsters come from turn %1 on.",
               "Das gilt auch für Kometen. Wandernde Monster kommen ab Spielzug %1.",
-              {num(std::ranges::min(e.star_kind_turn))});
+              {num(ui::shown_turn(std::ranges::min(e.star_kind_turn)))});
     }
     if (w.on("opt.events.come_again")) {
         w.say("After its end each kind has a rest of %1 turns before it can come again.",
@@ -544,14 +545,15 @@ void invaders(RuleWriter& w) {
     }
     if (game) {
         const int delay = r.delay[static_cast<std::size_t>(std::clamp(game->civilization, 0, 2))];
-        w.fact("Their first means", "Ihre ersten Mittel", "in turn %1", "in Spielzug %1", {num(delay + r.period)});
+        w.fact("Their first means", "Ihre ersten Mittel", "in turn %1", "in Spielzug %1",
+               {num(ui::shown_turn(delay + r.period))});
     } else {
         constexpr std::array<std::string_view, 3> kStart{"Start without a drive", "Average start", "Advanced start"};
         constexpr std::array<std::string_view, 3> kBeginn{"Start ohne Antrieb", "Normaler Start",
                                                           "Fortgeschrittener Start"};
         for (std::size_t k = 0; k < r.delay.size(); ++k) {
             w.fact(kStart[k], kBeginn[k], "first means in turn %1", "erste Mittel in Spielzug %1",
-                   {num(r.delay[k] + r.period)});
+                   {num(ui::shown_turn(r.delay[k] + r.period))});
         }
     }
     w.say(
