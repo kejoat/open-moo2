@@ -427,8 +427,8 @@ TEST_CASE("editor storage: changed by another program, both are kept", "[editor]
         change_both(document, 5);  // and once more, after some more work
         CHECK(storage.keep_version(document, kMorning));
         CHECK(storage.keep_version(document, kMorning));
-        CHECK(lies_there(place, mine));  // the state of before, for whoever relies on it
-        CHECK(test::copies_in(place.copies).size() == 1);
+        CHECK(lies_there(place, document.files()));
+        CHECK(test::copies_in(place.copies).empty());  // the newer own version takes the place of the older (#2888)
         CHECK(place.files().files == theirs.files);
         auto next = place.open();  // it is asked again, with all of the own version
         CHECK(next.state == State::changed);
@@ -1433,4 +1433,76 @@ TEST_CASE("editor storage: nothing is renamed for a campaign that does not open"
     CHECK(told.en.find("saved-damaged.omcampaign") != std::string::npos);
     CHECK(told.en.find("copies/unfinished-") != std::string::npos);
     CHECK(told.de.find("saved-damaged.omcampaign") != std::string::npos);
+}
+
+TEST_CASE("editor storage: the own version is kept again and again while the question waits, as one (#2888)",
+          "[editor]") {
+    const Place place{"beside"};
+    auto opened = place.open();
+    auto& [storage, document, state] = opened;
+    change_both(document, 4);
+    REQUIRE(storage.save(document, kMorning).state == State::saved);
+    const PackageFiles saved = document.files();
+    write(place.folder / kText, test::with(test::small_texts(), "Small", "Theirs"));
+    SECTION("in the state") {
+        for (int n = 5; n < 11; ++n) {
+            change_both(document, n);
+            REQUIRE(storage.keep_version(document, kMorning));
+            CHECK(lies_there(place, document.files()));
+        }
+        CHECK(lies_there(place, saved));                   // what was saved before the question stays
+        CHECK(test::copies_in(place.copies).size() == 2);  // that, and the copy of the day
+    }
+    SECTION("as a copy, for somebody else has written the state") {
+        auto other = place.open();
+        change_both(other.document, 20);
+        REQUIRE(test::answer(other.storage, other.document, false, kMorning));
+        REQUIRE(other.storage.save(other.document, kMorning).state == State::saved);
+        const std::size_t before = test::copies_in(place.copies).size();
+        for (int n = 5; n < 11; ++n) {
+            change_both(document, n);
+            REQUIRE(storage.keep_version(document, kMorning));
+            REQUIRE(storage.keep_version(document, kMorning));  // nothing new
+            CHECK(lies_there(place, document.files()));
+        }
+        CHECK(lies_there(place, other.document.files()));
+        CHECK(test::copies_in(place.copies).size() == before + 1);
+        // After the answer the next one is another question: the copy of this one stays.
+        const PackageFiles mine = document.files();
+        REQUIRE(test::answer(storage, document, false, kMorning));
+        REQUIRE(storage.save(document, kMorning).state == State::saved);
+        write(place.folder / kText, test::with(test::small_texts(), "Small", "Once more"));
+        change_both(document, 12);
+        REQUIRE(storage.keep_version(document, kNextDay));
+        CHECK(lies_there(place, mine));
+        CHECK(lies_there(place, document.files()));
+    }
+    (void)state;
+}
+
+TEST_CASE("editor storage: the copy that TAKE IT has named stays, also when the question comes again (#2888)",
+          "[editor]") {
+    const Place place{"beside-taken"};
+    auto opened = place.open();
+    auto& storage = opened.storage;
+    auto& document = opened.document;
+    const auto somebody_saves = [&](int n) {  // another editor: its state is foreign here
+        auto other = place.open();
+        change_both(other.document, n);
+        (void)test::answer(other.storage, other.document, false, kMorning);
+        REQUIRE(other.storage.save(other.document, kMorning).state == State::saved);
+    };
+    change_both(document, 5);
+    somebody_saves(20);
+    REQUIRE(storage.keep_version(document, kMorning));  // PLAY IT, or the five minutes
+    const PackageFiles mine = document.files();
+    REQUIRE(lies_there(place, mine));
+    REQUIRE(test::answer(storage, document, true, kMorning));
+    CHECK(storage.take_note().en.find("Your version is kept whole") != std::string::npos);
+    somebody_saves(21);  // before the save behind the answer is through
+    REQUIRE(storage.save(document, kMorning).state == State::changed);
+    change_both(document, 6);
+    REQUIRE(storage.keep_version(document, kMorning));
+    CHECK(lies_there(place, mine));
+    CHECK(lies_there(place, document.files()));
 }

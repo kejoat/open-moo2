@@ -507,6 +507,9 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
     const auto done = [&](std::vector<std::string> names) {
         known_ = left_ = sums;
         allowed_.clear();
+        beside_.clear();
+        beside_copy_.clear();
+        beside_copy_sums_.clear();
         return SaveResult{.files = std::move(names)};
     };
     std::vector<std::string> names = differing(disk->folder_sums, sums);
@@ -656,6 +659,8 @@ ChangeResult Storage::take_outside(Document& document, const Moment& when) {
     if (const auto other_copy = copies_->keep(theirs, VersionKind::outside, when); !other_copy) {
         return Unexpected{other_copy.error()};
     }
+    beside_copy_.clear();  // it may be this very copy: now it is a version that was not chosen, and stays (#2888)
+    beside_copy_sums_.clear();
     if (const auto files = campaign::read_parts(folder_)) {
         theirs.passed_over = files->passed_over;
     }
@@ -710,17 +715,34 @@ Expected<Words, Words> Storage::keep_version(const Document& document, const Mom
             // folder is another version, and that is what the next start asks about.
             // The state of a saving that was cut off says which files of the folder are new and which are old: when one
             // was changed since, that must not get lost, and the own version is the copy.
-            const bool free = !disk->state || (disk->state_sums == known_ && !disk->half &&
-                                               copies_->keep(disk->state->files, VersionKind::outside, when));
+            // What this function itself has put there since the question came is only an older state of the own
+            // version: it needs no copy, or there would be one more each time (#2888).
+            const bool own = !beside_.empty() && disk->state && disk->state_sums == beside_;
+            const bool free = !disk->state || own ||
+                              (disk->state_sums == known_ && !disk->half &&
+                               copies_->keep(disk->state->files, VersionKind::outside, when));
             if (free && write_state(mine, *disk, true, when).empty()) {
-                known_ = sums;
+                known_ = beside_ = sums;
                 return asked_again;
             }
         }
     }
+    const std::vector<fs::path> before = copies_->files();
     const auto copy = copies_->keep(mine, VersionKind::outside, when);
     if (!copy) {
         return Unexpected{copy.error()};
+    }
+    if (*copy != beside_copy_) {
+        // The new one lies there whole: now the one it replaces can go. One that was there already is not ours.
+        // Nor is one that somebody has written over since.
+        const auto last = beside_copy_.empty() ? Expected<KeptVersion, Unread>{Unexpected{Unread::missing}}
+                                               : read_version(beside_copy_);
+        if (std::error_code ec; last && hashes_of(last->files) == beside_copy_sums_) {
+            BeforeEachStep::now();
+            fs::remove(beside_copy_, ec);
+        }
+        beside_copy_ = std::ranges::find(before, *copy) == before.end() ? *copy : fs::path{};
+        beside_copy_sums_ = sums;
     }
     return Words{std::format("The other version stays in the folder, yours is kept whole: {}.", shown(*copy)),
                  std::format("Die andere Fassung bleibt im Ordner, deine bleibt ganz erhalten: {}.", shown(*copy))};
