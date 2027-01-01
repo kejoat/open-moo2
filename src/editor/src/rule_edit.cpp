@@ -854,6 +854,28 @@ JsonValue at_turn(int turn) {
     return object_of({{"is", text_value("turn_reached")}, {"turn", number_value(turn)}});
 }
 
+// When the time of a map is over: in turn 80, or ten turns behind the last goal that waits for a turn or has a last
+// one. An event counts before the goals of its turn, so in the same turn nobody could win (#2887).
+int end_of_time(const JsonValue* goals) {
+    constexpr int kLate = 80, kBehind = 10;
+    std::int64_t last = kLate - kBehind;
+    for (const JsonValue& goal : goals != nullptr ? goals->items : std::vector<JsonValue>{}) {
+        const JsonValue* when = goal.find("when");
+        const auto most = [](const JsonValue& part, const Slot& slot) -> std::int64_t {
+            const RuleNumber n = number_in(part, slot);
+            return n.there ? std::ranges::max(n.values) : 0;
+        };
+        std::int64_t turn = 0;
+        if (when != nullptr && text_in(*when, "is") == "turn_reached") {
+            turn = most(*when, *condition_form("turn_reached")->slot("turn"));
+        }
+        // It must stay true for so many turns, the first one counted.
+        turn += std::max<std::int64_t>(most(goal, *goal_form().slot("hold_turns")), 1) - 1;
+        last = std::max({last, turn, most(goal, *goal_form().slot("until_turn"))});
+    }
+    return static_cast<int>(std::min(last + kBehind, campaign::kMaxNumber));
+}
+
 }  // namespace
 
 RuleResult RuleEdit::add_event(const Form& effect) const {
@@ -975,9 +997,10 @@ RuleResult RuleEdit::add_event(EventCard card) const {
         return Unexpected<Words>{std::move(fault)};
     }
     list = step.list("triggers");
-    constexpr int kLate = 80;
+    const int turn = card == EventCard::end ? end_of_time(step.list("goals")) : kUsualTurn;
+    list = step.list("triggers");  // a missing list of goals was made before it
     list->items.push_back(object_of({{"id", text_value(step.new_id("event", *list, "event"))},
-                                     {"when", at_turn(card == EventCard::end ? kLate : kUsualTurn)},
+                                     {"when", at_turn(turn)},
                                      {"then", list_of(std::move(then))}}));
     return step.done({std::string{"triggers"}, list->items.size() - 1});
 }
