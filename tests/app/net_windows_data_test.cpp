@@ -6,7 +6,10 @@
 // 1 stand at one star and person 1 will be asked (net_turn_data_test.cpp). OPENMOO2_PICTURES_DIR: a git-ignored folder
 // that gets pictures of what the guest sees.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -19,6 +22,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/net_room_flow.hpp"
 #include "../../src/app/src/net_windows.hpp"
 #include "../net/bad_line.hpp"
 #include "../test_tmp.hpp"
@@ -26,6 +30,7 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/net_game.hpp"
+#include "openmoo2/app/net_room.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/round_windows.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -33,8 +38,11 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/save/seats.hpp"
+#include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/net_room_screen.hpp"
 #include "two_tables.hpp"
 
 using namespace two_tables;
@@ -327,15 +335,12 @@ struct Two {
     std::int64_t before = save::full_stardate(*host->session.save);
 };
 
-// What the guest sees now, with the sign of a broken line, as a file for looking at it.
-void look(Two& p, const std::string& name) {
+// A picture as a file for looking at it.
+void keep(const ui::Surface& surface, const std::string& name) {
     const std::string folder = content::environment_variable("OPENMOO2_PICTURES_DIR");
     if (folder.empty()) {
         return;
     }
-    ui::Surface surface;
-    p.guest_screens->draw(surface);
-    app::draw_net_sign(surface, *p.guest, p.guest_screens->top());
     const formats::Palette palette = surface.rgb_palette();
     std::vector<std::uint8_t> rgb;
     for (const std::uint8_t i : surface.pixels().pixels()) {
@@ -345,6 +350,18 @@ void look(Two& p, const std::string& name) {
                                              static_cast<std::uint32_t>(surface.pixels().height()), rgb);
     std::ofstream(content::from_utf8(folder) / (name + ".png"), std::ios::binary)
         .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+}
+// What the guest sees now, with the sign of a broken line.
+void look(Two& p, const std::string& name) {
+    ui::Surface surface;
+    p.guest_screens->draw(surface);
+    app::draw_net_sign(surface, *p.guest, p.guest_screens->top());
+    keep(surface, name);
+}
+void look(ui::ScreenStack& screens, const std::string& name) {
+    ui::Surface surface;
+    screens.draw(surface);
+    keep(surface, name);
 }
 
 // The same turn at one computer: person 0 ends it, then person 1, who attacks person 0.
@@ -708,6 +725,72 @@ TEST_CASE("network windows: the GAME menu of a guest saves nothing and says so (
     CHECK_FALSE(p.guest->in_game);
     CHECK_FALSE(p.hosted->host()->guests().at(1).here);
     CHECK_FALSE(fs::exists(p.guest->save_dir));  // nothing of the copy was kept
+    fs::remove_all(folder);
+}
+
+// The box of REMOVE over the room, in both languages, and what the room shows after each of its answers.
+TEST_CASE("network windows: REMOVE asks what becomes of the empire, and does it (S206, #2766, needs MOO2_LBX_DIR)",
+          "[app][net][hotseat][data]") {
+    const fs::path save = content::from_utf8(battle_save());
+    const auto [language, end] = GENERATE(std::pair{Language::english, "en"}, std::pair{Language::german, "de"});
+    const std::size_t answer = GENERATE(0U, 1U, 2U);
+    CAPTURE(end, answer);
+    const fs::path folder = test::unique_root("openmoo2-net-remove");
+    fs::create_directories(folder / "saves");
+    Two p(save, folder, {.least = 1, .most = 10});
+    app::Session& session = p.host->session;
+    session.language = language;
+    session.save_dir = folder / "saves";
+    p.until("the choice", [&] { return p.host->shown() == "next-player" && !p.host->stack.fading(); });
+    auto room = app::net_room_screen(session, "two");
+    INFO((room ? std::string{} : room.error()));
+    REQUIRE(room.has_value());
+    const auto* const shown = dynamic_cast<const ui::NetRoomScreen*>(room->get());
+    const auto button = shown->place_of(ui::NetRoomAction::remove, 1);
+    REQUIRE(button.has_value());
+    p.host->stack.set_canvas({960, 540});
+    p.host->stack.push(std::move(*room));
+    const auto clicks = [&](const render::Rect& on) {
+        p.rest();
+        ui::InputEvent e;
+        e.pos = p.host->stack.top()->in_picture(render::Point{on.x + on.w / 2, on.y + on.h / 2});
+        e.button = ui::MouseButton::left;
+        for (const auto type :
+             {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            e.type = type;
+            p.host->stack.handle(e);
+        }
+    };
+    clicks(*button);
+    const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(p.host->stack.top());
+    REQUIRE(box != nullptr);
+    CHECK(box->options().size() == 3);
+    CHECK(box->pages().size() == 1);  // all of it is seen at once
+    CHECK(box->words().text.find("KEPT1") != std::string::npos);
+    const auto place = box->option_rect(answer);
+    REQUIRE(place.has_value());
+    if (answer == 0) {
+        look(p.host->stack, std::format("remove-{}-box", end));
+    }
+    clicks(*place);
+    for (int n = 0; n < 20; ++n) {
+        p.round();
+    }
+    CHECK(fs::exists(folder / "saves" / "KEPT1.omsave"));
+    CHECK_FALSE(p.joined->guest().here());
+    const app::NetRoom now = p.hosted->waiting_room();
+    const bool listed = std::ranges::any_of(now.seats, [](const auto& seat) { return seat.person.empire == 1; });
+    CHECK(listed == (answer == 0));
+    const auto& his = session.save->players[1].raw;
+    CHECK((his[save::kSeatEliminatedOffset] != 0) == (answer == 2));
+    CHECK((his[save::kSeatControlOffset] == save::kHumanControl) == (answer != 1));
+    p.host->stack.push([&] {
+        auto after = app::net_room_screen(session, "two");
+        REQUIRE(after.has_value());
+        return std::move(*after);
+    }());
+    constexpr std::array<const char*, 3> kAfter{"seat-waits", "computer-plays", "empire-gone"};
+    look(p.host->stack, std::format("remove-{}-{}", end, kAfter.at(answer)));
     fs::remove_all(folder);
 }
 

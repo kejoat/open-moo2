@@ -155,6 +155,29 @@ TEST_CASE("lost press: call to the computer (#1507)", "[ui][lost-press]") {
         {.acts = [&acts] { return acts; }, .shows = lost_press::nothing});
 }
 
+TEST_CASE("lost press: the buttons of the console in a network game (#1507, #2766)", "[ui][lost-press][net]") {
+    int acts = 0;
+    lost_press::check<ui::HandOverScreen>(
+        [&] {
+            auto out = std::make_unique<ui::HandOverScreen>(ui::MultiplayerArt{}, "", std::uint8_t{0}, "");
+            out->watch([] { return ui::Transition::stay(); });
+            out->tell([] { return ui::OthersView{}; });
+            out->offer(
+                std::make_shared<ui::ButtonArt>(),
+                [] { return std::vector<ui::ConsoleButton>{{.word = "One"}, {.word = "Two", .enabled = false}}; },
+                [&acts](std::size_t button) {
+                    CHECK(button == 0);  // a dark one is none
+                    ++acts;
+                    return ui::Transition::pop();
+                });
+            for (int n = 0; n < ui::kCallDeafTicks; ++n) {
+                (void)out->tick();
+            }
+            return out;
+        },
+        {.acts = [&acts] { return acts; }, .shows = lost_press::nothing});
+}
+
 TEST_CASE("hotseat: what the program has to say while others play stays on the console, however long (#2489)",
           "[ui][hotseat][net]") {
     content::DataFiles files(test::make_galaxy_data("openmoo2-hand-over-words"));

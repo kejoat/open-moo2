@@ -4103,6 +4103,19 @@ TEST_CASE("network console: do not wait, after half a minute (#2766)", "[app][ne
     o.escapes();
     o.round();
     REQUIRE(o.host.shown() == "turn-battles");
+    // The window loses the button while it is held: letting it go presses nothing.
+    o.rounds(ui::kCallDeafTicks + 1);
+    const render::Rect button = ui::HandOverScreen::button_rect(static_cast<std::size_t>(ConsoleAction::do_not_wait));
+    ui::InputEvent held;
+    held.pos = {button.x + button.w / 2, button.y + button.h / 2};
+    held.button = ui::MouseButton::left;
+    held.type = ui::InputEvent::Type::mouse_down;
+    (void)o.host.screens->top()->handle(held);
+    o.host.screens->top()->press_lost();
+    held.type = ui::InputEvent::Type::mouse_up;
+    (void)o.host.screens->top()->handle(held);
+    o.rounds(5);
+    REQUIRE(o.game().host()->asked().has_value());
     o.press(ConsoleAction::do_not_wait);
     const Millis passed = o.until("the turn", [&] { return save::full_stardate(*o.session->save) != before; });
     CHECK(passed < 5000);

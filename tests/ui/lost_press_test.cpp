@@ -144,6 +144,11 @@ TEST_CASE("every screen that remembers a press says how it forgets one, and a te
             continue;
         }
         const bool forgets = body.find("void press_lost()") != std::string::npos;
+        if (name == "TurnBattlesScreen") {
+            // It passes presses on to the console it shows and keeps none (net_program_test.cpp, "do not wait").
+            CHECK((why.empty() && forgets && body.find("console->press_lost();") != std::string::npos));
+            continue;
+        }
         INFO(name << ": " << why);
         CHECK(forgets == !why.empty());
         if (name != "NoMenuScreen") {  // inside of app.cpp, no test can make it
