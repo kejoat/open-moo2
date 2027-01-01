@@ -56,6 +56,11 @@ constexpr std::array kWords{
     Words{Fault::no_reserve, "On Hard, the fleet coming to \"%s\" can be empty. Check that the map can still be won.",
           "Auf Schwer kann die Flotte für \"%s\" leer sein. Prüfe, ob die Karte dann noch zu gewinnen ist.",
           "set at_least and reserve in bring.ships", "setze at_least und reserve in bring.ships"},
+    Words{Fault::officers_stay,
+          "A ship with an officer aboard cannot come to \"%s\": neither this map nor a later one takes leaders.",
+          "Ein Schiff mit Offizier an Bord kann nicht zu \"%s\" mitkommen: Weder diese Karte noch eine spätere nimmt "
+          "Anführer mit.",
+          "\"leaders\": {} in \"bring\"", "\"leaders\": {} in \"bring\""},
     Words{Fault::leader_earlier, "Leader %1 is part of the story on \"%s\" but could already join an empire on \"%2\".",
           "Anführer %1 gehört auf \"%s\" zur Geschichte, kann aber schon auf \"%2\" in Dienst treten.",
           "reserve the leader on earlier maps with \"reserved_leaders\"",

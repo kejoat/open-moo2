@@ -1009,7 +1009,9 @@ An empty ship object admits every size and number. The two counts may vary by di
 - Free fleet slots are a hard limit. Excess ships wait. Command points are a soft limit. The report before the briefing lists arrivals, reserves, waiting ships and their reasons, missing reserves and the actual excess command cost per turn. The cost includes starting orders. A first-turn load uses the saved report and never creates ships again.
 
 What does not come waits only when a map behind this one can take it (`taken_behind()`); else the page of the choice
-and the report say that it stays behind (#2863). Where the
+and the report say that it stays behind (#2863). It is asked for each ship (#2886): by its size, and with an officer aboard only a
+map counts that takes ships and leaders. An officer whose ship can never come waits only when a map takes leaders and none takes
+ships any more. The author is warned when ships come to a map and neither it nor a later one takes leaders. Where the
 report does not list them, on a map that takes nothing at all or whose limits are 0, one sentence says so.
 
 The report counts ships and designs by outcome, including each reason for waiting. **D** or a right click opens

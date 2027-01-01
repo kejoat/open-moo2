@@ -212,6 +212,35 @@ TEST_CASE("campaign fleet: what a later map takes, this one not counted (#2863)"
     last.map.bring.leaders->choose = Number{{1, 1, 0}};
     CHECK(taken_behind(story, "first", Level::normal).leaders);
     CHECK_FALSE(taken_behind(story, "first", Level::hard).leaders);
+    // Which ship: by its size and by its officer, who needs a map that takes both (#2886).
+    const sim::FleetShip large{.design = {.hull = 3}}, pilot{.design = {.hull = 1}, .officer = 4};
+    CHECK((all.takes(large) && !all.takes(pilot)));  // ships and leaders, but on two maps
+    CHECK_FALSE((behind.takes(large) || behind.takes(pilot)));
+    CHECK((behind.officer_alone && all.officer_alone));
+    last.map.bring.ships.emplace().max_hull = 2;
+    const auto both = taken_behind(story, "first", Level::normal);
+    CHECK((!both.takes(large) && both.takes(pilot) && !both.officer_alone));
+    CHECK_FALSE(taken_behind(story, "first", Level::hard).takes(pilot));  // no leaders there
+    CHECK_FALSE(both.takes({.design = {.hull = 3}, .officer = 4}));
+}
+
+TEST_CASE("campaign fleet: the author is told when no officer can come with his ship (#2886)", "[campaign][bag]") {
+    const auto told = [](const std::string& bring) {
+        const auto read = read_campaign(two_maps(bring));
+        INFO(sentences_of(read.problems) << sentences_of(read.problems, true));
+        REQUIRE(read.campaign);
+        return std::ranges::count(read.problems, Fault::officers_stay, &Problem::fault);
+    };
+    CHECK(told(R"({"ships":{}})") == 1);
+    CHECK(told(R"({"ships":{},"leaders":{}})") == 0);
+    CHECK(told(R"({"ships":{},"leaders":{"choose":0}})") == 1);
+    CHECK(told(R"({"ships":{},"leaders":{"choose":{"easy":2,"normal":1,"hard":0}}})") == 1);
+    CHECK(
+        told(
+            R"({"ships":{"choose":{"easy":2,"normal":1,"hard":0}},"leaders":{"choose":{"easy":2,"normal":1,"hard":0}}})") ==
+        0);
+    CHECK(told(R"({"ships":{"choose":0}})") == 0);
+    CHECK(told(R"({"leaders":{}})") == 0);
 }
 
 TEST_CASE("campaign fleet: a mistake of the ships is told once and at its line (#2868, #2869)", "[campaign][bag]") {
