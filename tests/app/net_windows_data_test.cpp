@@ -741,7 +741,15 @@ TEST_CASE("network windows: REMOVE asks what becomes of the empire, and does it 
     app::Session& session = p.host->session;
     session.language = language;
     session.save_dir = folder / "saves";
+    // The person here is through and the guest plays: the room lies over the console.
     p.until("the choice", [&] { return p.host->shown() == "next-player" && !p.host->stack.fading(); });
+    p.rest();
+    p.host->click(kFirstLine);
+    p.until("the host's map", [&] { return p.host->shown() == "galaxy-map" && !p.host->stack.fading(); });
+    p.rest();
+    p.host->click(kTurn);
+    p.until_there("galaxy-map");
+    REQUIRE(p.host->shown() == "hand-over");
     auto room = app::net_room_screen(session, "two");
     INFO((room ? std::string{} : room.error()));
     REQUIRE(room.has_value());
