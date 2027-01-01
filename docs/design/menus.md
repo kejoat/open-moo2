@@ -17,7 +17,7 @@ keeps the original's menus pixel for pixel (`tests/ui/remake_menus_data_test.cpp
 | Controls | Steuerung | keys and mouse |
 | Interface | Anzeige | language, information on map and lists, windows, messages |
 | Accessibility | Barrierefrei | colours, larger boxes, calm pictures |
-| Mods | Mods | the window Mods ([`mods.md`](mods.md) section 4); in the game menu and in the main menu, not on the options screen (S79) |
+| Mods | Mods | the window Mods ([`mods.md`](mods.md) section 4); in the game menu and in the main menu, not on the options screen (S79). Over the map, in a game with scripts of mods: first the list of these ([`scripting.md`](scripting.md) section 13) |
 
 The German words are the owner's (S85) and the same everywhere: in the game menu, on the options screen and as titles of the pages. The button says "Barrierefrei", the page has the noun as its title.
 
