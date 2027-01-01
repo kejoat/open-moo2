@@ -1,6 +1,27 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
+		{
+			"id": "Q175",
+			"when": "now",
+			"issue": 2984,
+			"title": "Remake: which scroll bar shall the menus, the encyclopedia and the technology tree get?",
+			"asked": "2027-01-02",
+			"about": "You asked for a bar that looks native but better: no loose pixels around it, and buttons as wide as the bar. Three separate designers (Astra 6.3 High) drew three each. All nine close up with the frame and have buttons exactly as wide as the bar. All of them also show when a button is held down. The one you choose goes into every window that has this bar today; the lists of races, planets and colonies get bars that match it, with samples of their own. Classic stays as it is.",
+			"options": [
+				{ "key": "A", "name": "Green glass", "means": "Closest to today: green handle with three fine cuts, silver arrowheads, as wide as now." },
+				{ "key": "B", "name": "Green glass, set in", "means": "Like A, but the buttons lie in a narrow frame of their own. Arrows light up green when held." },
+				{ "key": "C", "name": "Green with steel rings", "means": "Green handle with a steel ring at both ends and one in the middle, like the pipes of the window frame." },
+				{ "key": "D", "name": "Steel slide", "means": "A broad steel handle with three green cuts, dark arrows. Two dots wider than now." },
+				{ "key": "E", "name": "Steel piston", "means": "A ribbed steel handle on two rails, dark double arrows. Two dots wider than now." },
+				{ "key": "F", "name": "Steel grip on green", "means": "A steel grip on a green strip, green arrows. The most lively one, two dots wider than now." },
+				{ "key": "G", "name": "Green tube with caps", "means": "A thinner green handle with steel caps, double arrows. Two dots narrower, more room for text." },
+				{ "key": "H", "name": "Thin signal tube", "means": "The thinnest handle, with a small steel collar. The calmest one, but the hardest to catch with the mouse." },
+				{ "key": "I", "name": "Green segments", "means": "A handle of small green pieces like a level display, double arrows. Two dots narrower." }
+			],
+			"recommend": "A",
+			"why": "It keeps what everybody knows from the original, the green handle and the silver arrows, and repairs exactly what you named. The handle is easy to see and to catch, also when it is short. Two of the three designers chose their version of it, and it needs no more room than today. If you like more metal, C is the next best."
+		}
 	],
 	"solved": [
 		{ "id": "S218", "issue": 2962, "date": "2027-01-01", "title": "Mods with scripts: may a mod change the rules for just one empire or colony while a game runs?", "decision": "A: a mod may change rules for single empires and colonies. It names in advance what it may change, the numbers are set before the orders of a turn and hold for that turn only.", "effect": "Remake only, built in steps: first ten numbers such as growth, food and research. The game sets the limits, names the mod at the changed figure, and saves keep the changes. No script runs during a turn calculation or a battle." },
