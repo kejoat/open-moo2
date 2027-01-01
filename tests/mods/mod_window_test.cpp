@@ -35,7 +35,7 @@ test::ModFiles with_window(const std::string& main, const std::string& window,
         if (name == "text/en.json") {
             text =
                 R"({"title": "The Loan", "head": "Your debt", "sum": "{1} owes {2} BC, and {9} more.", "name": "Name",
-"lines": "one\ntwo", "braces": "{x} {0} {12} {", "trick": "{1}{2}", "long": ")" +
+"lines": "one\ntwo", "braces": "{x} {0} {12} {", "trick": "{1}{2}", "units": "{1} {money}, {research} {Money} {money",  "long": ")" +
                 std::string(1500, 'a') + R"("})";
         } else if (name == "text/de.json") {
             text = R"({"title": "Der Kredit", "head": "Deine Schulden"})";
@@ -287,6 +287,23 @@ TEST_CASE("mod window: texts are filled once, by the mod's own words and the pro
         INFO(wrong);
         CHECK(filled(wrong).fault == scripting::Fault::error);
     }
+}
+
+TEST_CASE("mod window: money and research have the words of the player's data", "[mods][script][window]") {
+    mods::WindowFacts german = facts();
+    german.units = {.money = "MC", .research = "FP"};
+    german.own_name = "{money}";
+    const std::string body =
+        "page.text('units') page.number(5) page.text('units') page.empire_name(0) "
+        "page.table() page.column('units') page.row() page.word('units')";
+    const mods::FilledWindow out = filled(body, german);
+    INFO(out.detail);
+    REQUIRE(out.parts.size() == 3);
+    CHECK(out.parts[0].text == "5 MC, FP {Money} {money");
+    CHECK(out.parts[1].text == "{money} MC, FP {Money} {money");  // a name is never filled
+    CHECK(out.parts[2].columns.at(0) == "{1} MC, FP {Money} {money");
+    CHECK(out.parts[2].rows.at(0).at(0).text == "{1} MC, FP {Money} {money");
+    CHECK(filled(body).parts[0].text == "5 BC, RP {Money} {money");
 }
 
 TEST_CASE("mod window: a table has a cell for every column, and a bar its number", "[mods][script][window]") {
