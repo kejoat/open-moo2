@@ -2315,8 +2315,10 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         (void)home_fleet(ts);  // the set-up (0x4D141) writes the ship it adds into the counter
     }
     const int r = tactical_end_of_combat(st, setup, f, result, tc, env);
-    if (played_on_screen && c.hooks.tactical_report) {
-        c.hooks.tactical_report(st, setup.state.combat, f.star, r, unseen);
+    // The mines can have taken ships without a battle behind it: no window has told their owner (#2892).
+    const bool mines_alone = !played_on_screen && unseen > 0 && c.hooks.tactical_play;
+    if ((played_on_screen || mines_alone) && c.hooks.tactical_report) {
+        c.hooks.tactical_report(st, setup.state.combat, f.star, r, unseen, played_on_screen);
     }
     if (!setup.fault.empty()) {
         ts.notes.emplace_back("tactical battle at star " + std::to_string(f.star) + ": " + setup.fault);

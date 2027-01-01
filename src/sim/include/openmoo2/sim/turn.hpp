@@ -498,7 +498,9 @@ struct TurnHooks {
     std::function<std::optional<int>(TurnState&, TacticalSetup& setup)> tactical_play{};
     // After a battle played on screen, with final losses and the campaign result (0 for a draw). `unseen`: so many of
     // the attacker's ships were gone before the first picture (the defender's mines): only their owner knows of them.
-    std::function<void(EconomyState&, const CombatState&, int star, int result, int unseen)> tactical_report{};
+    // `fought` false: the mines took them and no battle followed, as when nobody was left (#2892).
+    std::function<void(EconomyState&, const CombatState&, int star, int result, int unseen, bool fought)>
+        tactical_report{};
     // A battle with a human side that could not be fought on the screen, or not to its end: the auto-resolve has fought
     // it, and no window tells its result.
     std::function<void(EconomyState&, const CombatSummary&)> fallback_report{};
