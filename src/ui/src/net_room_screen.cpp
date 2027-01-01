@@ -27,8 +27,7 @@ constexpr std::uint8_t kPlainShade = kSeatColours + 6 * 3,
 constexpr std::uint8_t kWordShade = 0x9A, kWord = 0x9F;
 
 constexpr std::int32_t kButtonHeight = 24, kSeatButtonWidth = 86, kButtonGap = 6;
-constexpr std::array<std::int32_t, 3> kWidths{128, 128, 176};  // begin, settings, close
-constexpr std::int32_t kBelowGap = 16;
+constexpr std::int32_t kBelowGap = 16, kBelowGapOfMany = 10;  // between the buttons of the game: up to three, and more
 constexpr std::int32_t kMiddle = kScreenSize.w / 2, kWide = 520;  // of the lines about the whole game
 constexpr std::int32_t kMostPitch = 36, kLeastPitch = 27;         // from one seat to the next
 constexpr std::int32_t kRoomyPitch = 30;                          // from here on a seat has the large letters
@@ -42,6 +41,12 @@ constexpr std::int32_t kTitleTop = 49, kPlaceTop = 91;
 constexpr std::int32_t kSeatsTop = 111, kSeatsEnd = 330;
 constexpr std::int32_t kBannerLeft = 62, kNameLeft = 96, kStateLeft = 262, kRight = 584;
 constexpr std::int32_t kPlayersTop = 332, kBattlesTop = 346, kRefusedTop = 359, kButtonsTop = 410;
+
+// Of a button of the game; with more than three of them each is a little smaller.
+std::int32_t width_of(NetRoomAction action, std::size_t buttons) {
+    const bool close = action == NetRoomAction::close, add = action == NetRoomAction::add;
+    return buttons > 3 ? (close ? 156 : add ? 140 : 120) : (close ? 176 : 128);
+}
 
 // The capitals of the box's painted title, in our own drawing.
 constexpr LetterStyle kBoxTitle{.height = 15,
@@ -156,7 +161,7 @@ Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(
     }
     art->box = room_box(picture);
     for (const NetRoomView::Seat& seat : seats) {
-        if (art->banner(seat.race, seat.banner) != nullptr) {
+        if (seat.no_banner || art->banner(seat.race, seat.banner) != nullptr) {
             continue;
         }
         auto banner = empire_sprite(assets, kArchive, kFirstBanner + kBannerColours * seat.race, 1, seat.banner, 0,
@@ -242,13 +247,20 @@ std::vector<NetRoomScreen::Place> NetRoomScreen::places() const {
             left += kSeatButtonWidth + kButtonGap;
         }
     }
-    std::int32_t left = (kScreenSize.w - kWidths[0] - kWidths[1] - kWidths[2] - 2 * kBelowGap) / 2;
-    for (std::size_t b = 0; b < view_.buttons.size(); ++b) {
-        out.push_back({.action = view_.buttons[b].action,
+    const std::size_t many = view_.buttons.size();
+    const std::int32_t gap = many > 3 ? kBelowGapOfMany : kBelowGap;
+    std::int32_t wide = -gap;
+    for (const NetRoomView::Button& button : view_.buttons) {
+        wide += width_of(button.action, many) + gap;
+    }
+    std::int32_t left = (kScreenSize.w - wide) / 2;
+    for (const NetRoomView::Button& button : view_.buttons) {
+        const std::int32_t width = width_of(button.action, many);
+        out.push_back({.action = button.action,
                        .empire = std::nullopt,
-                       .rect = {left, kButtonsTop, kWidths[b], kButtonHeight},
-                       .button = &view_.buttons[b]});
-        left += kWidths[b] + kBelowGap;
+                       .rect = {left, kButtonsTop, width, kButtonHeight},
+                       .button = &button});
+        left += width + gap;
     }
     return out;
 }
@@ -339,15 +351,29 @@ Transition NetRoomScreen::tick() {
     if (look_) {
         view_ = look_();
         first_ = std::min(first_, view_.seats.size() - seats_in_sight());
+        look_for_banners();
     }
     return Transition::stay();
+}
+
+// Once for each banner: one whose picture is missing in the data stays away.
+void NetRoomScreen::look_for_banners() {
+    bool fresh = false;
+    for (const NetRoomView::Seat& seat : view_.seats) {
+        fresh = (!seat.no_banner && art_->banner(seat.race, seat.banner) == nullptr &&
+                 asked_.emplace(seat.race, seat.banner).second) ||
+                fresh;
+    }
+    if (auto art = fresh && art_for_ ? art_for_(view_.seats) : nullptr) {
+        art_ = std::move(art);
+    }
 }
 
 // The banner, the name over the race, what is known of the person over the rest of it, and room for the buttons.
 void NetRoomScreen::draw_seat(NativePainter& painter, const NetRoomView::Seat& seat, std::int32_t top) const {
     Surface& surface = painter.surface();
     const render::FontSet& fonts = *art_->base.fonts;
-    if (const render::Sprite* banner = art_->banner(seat.race, seat.banner)) {
+    if (const render::Sprite* banner = seat.no_banner ? nullptr : art_->banner(seat.race, seat.banner)) {
         const std::int32_t y = top + (pitch() - banner->size.h) / 2;
         surface.draw(*banner, {kBannerLeft, y});
         draw_empire_sign(surface, {kBannerLeft - kSignBox, y + banner->size.h / 2}, seat.banner);
@@ -355,13 +381,17 @@ void NetRoomScreen::draw_seat(NativePainter& painter, const NetRoomView::Seat& s
     const EmpireInk ink(surface.palette(), kSeatEmpires, seat.banner);
     const int base = kSeatColours + 6 * static_cast<int>(ink.row());
     const bool roomy = pitch() >= kRoomyPitch;
-    const Line first{.font = roomy ? std::size_t{4} : std::size_t{3},
-                     .shade = ink(base),
-                     .body = ink(base + (seat.there ? kBright : kDim))};
+    Line first{.font = roomy ? std::size_t{4} : std::size_t{3},
+               .shade = ink(base),
+               .body = ink(base + (seat.there ? kBright : kDim))};
+    if (seat.no_banner) {
+        first.shade = kPlainShade;
+        first.body = kPlain;
+    }
     // Below it silver for everybody: the darker shades of the banners cannot be read.
     const Line second{.font = roomy ? std::size_t{2} : std::size_t{1}, .shade = kPlainShade, .body = kPlain};
     Line state = first;
-    state.body = ink(base + kBright);
+    state.body = seat.no_banner ? kPlain : ink(base + kBright);
     const std::int32_t high = fonts.faces[first.font].height + 1;
     const std::int32_t y = top + (pitch() - high - fonts.faces[second.font].height) / 2;
     const std::int32_t end = kRight - static_cast<std::int32_t>(seat.buttons.size()) * (kSeatButtonWidth + kButtonGap);

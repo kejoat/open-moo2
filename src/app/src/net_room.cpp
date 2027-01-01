@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "openmoo2/app/game_to_be.hpp"
 #include "openmoo2/app/net_play.hpp"
 
 namespace openmoo2::app {
@@ -35,6 +36,26 @@ NetRoom::Buttons buttons(Who who, bool running) {
     return blocked(Block::no_game);
 }
 
+// The same while the people gather for a game that is not made yet: any seat can become a computer player's, but for
+// the first one and as long as two people stay.
+NetRoom::Buttons buttons_to_be(Who who, const GameToBe& game, sim::PlayerId seat) {
+    const Block place = game.can_remove(seat) ? Block::none : seat == 0 ? Block::mine : Block::two_people;
+    switch (who) {
+        case Who::free:
+            return {.remove = place, .new_code = Block::free, .mine = Block::none, .play_for = Block::no_game};
+        case Who::mine:
+            return {.remove = place, .play_for = Block::no_game, .choose = Block::none};
+        case Who::here:
+        case Who::gone:
+            return {.remove = Block::none,
+                    .new_code = who == Who::gone ? Block::none : Block::here,
+                    .mine = who == Who::gone ? Block::gone : Block::here,
+                    .play_for = Block::no_game};
+        default:
+            return {Block::joining, Block::joining, Block::joining, Block::no_game, Block::no_game};
+    }
+}
+
 }  // namespace
 
 NetRoom NetHost::waiting_room() const {
@@ -47,8 +68,12 @@ NetRoom NetHost::waiting_room() const {
         return out;
     }
     const bool running = running_ || open_ != nullptr;
+    const GameToBe* const next = table_.next_game().get();
+    out.to_be = next != nullptr;
+    out.can_add = next != nullptr && next->can_add();
     out.computers = players.computers;
-    out.begin = running ? Block::turn_running : Block::none;
+    out.random = players.random;
+    out.begin = running ? Block::turn_running : next && !next->all_chosen() ? Block::choice : Block::none;
     for (auto& person : players.people) {
         NetRoom::Seat row{.person = std::move(person)};
         const auto it = seats_.find(row.person.empire);
@@ -61,7 +86,7 @@ NetRoom NetHost::waiting_room() const {
                 row.who = here ? Who::here : Who::gone;
             } else if (here) {
                 row.who = Who::joining;
-                if (out.begin == Block::none) {
+                if (out.begin == Block::none || out.begin == Block::choice) {
                     out.begin = Block::joining;
                 }
             } else {
@@ -74,7 +99,7 @@ NetRoom NetHost::waiting_room() const {
             row.ended = seat.taken ? seat.ended : net::Ended::no;
             row.other_data = here && seat.other_data;
         }
-        row.buttons = buttons(row.who, running);
+        row.buttons = next != nullptr ? buttons_to_be(row.who, *next, row.person.empire) : buttons(row.who, running);
         out.seats.push_back(std::move(row));
     }
 

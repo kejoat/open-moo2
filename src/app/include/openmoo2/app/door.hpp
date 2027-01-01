@@ -221,6 +221,8 @@ struct ToldHim {
     std::optional<sim::ProposeTreaty> asked{};
 };
 
+class GameToBe;  // a new game that has not been made yet (game_to_be.hpp)
+
 // The computer that decides: it holds the game in an ordinary session with several humans, and some of them sit at
 // other computers.
 class HostTable {
@@ -240,18 +242,31 @@ public:
     [[nodiscard]] bool has_person(int empire) const;
     // The seat is none for another computer any more, and no save says so. take_back() alone keeps it: somebody here
     // plays for a person who may come back.
-    void no_seat(sim::PlayerId empire) { session_.seats_elsewhere.erase(empire); }
+    void no_seat(sim::PlayerId empire);
+
+    // Before the game is made the seats are those of `next`, and nothing of the session is looked at or changed
+    // (#2877).
+    void gather_for(std::shared_ptr<GameToBe> next) { next_ = std::move(next); }
+    // Null = the game of the session counts.
+    [[nodiscard]] const std::shared_ptr<GameToBe>& next_game() const noexcept { return next_; }
+    // The session holds the game now: nobody sits elsewhere in it yet. And when it could not be opened after all.
+    void game_made();
+    void game_not_made(std::shared_ptr<GameToBe> next);
+    // Somebody new may come onto this seat: what was chosen there goes.
+    void forget_choice(sim::PlayerId seat);
 
     // The public part of the list of players, in seat order. Empty outside a running game of the Remake.
     struct Person {
-        sim::PlayerId empire = 0;
+        sim::PlayerId empire = 0;  // before the game is made the number of the seat
         std::string name{}, race{};
         std::uint8_t race_picture = 0, banner = 0;
+        bool chosen = true;  // false: the game is not made yet, and they have not chosen; only `empire` counts
         friend bool operator==(const Person&, const Person&) = default;
     };
     struct Roster {
         std::vector<Person> people{};
         int computers = 0;
+        bool random = false;  // nobody is to know how many computer players there are (#705)
     };
     [[nodiscard]] Roster roster() const;
 
@@ -331,7 +346,10 @@ private:
     void send_copy(Chair& chair, sim::PlayerId empire, Answer& answer, bool beside = false);
     [[nodiscard]] std::pair<int, int> ask(int empire, const BattleQuestion& question);
 
+    [[nodiscard]] Roster roster_to_be() const;
+
     Session& session_;
+    std::shared_ptr<GameToBe> next_{};
     std::map<sim::PlayerId, Chair> chairs_{};
     int games_ = 0;
     std::shared_ptr<const void> game_{};  // Session::own_files, another one for every game that is loaded or begun

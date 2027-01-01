@@ -37,20 +37,11 @@ std::string h_text(const Session& session, std::size_t number) {
 ui::Transition open_map_or_seats(const Options& options, Session& session, const HotseatHumans& humans) {
     OPENMOO2_LOG_DEBUG("app", "hot seat: start, {} humans of {} players", humans.chosen.size(),
                        static_cast<int>(humans.settings.players));
-    sim::NewGameSettings settings = humans.settings;
-    settings.tactical_combat = settings.tactical_combat && !humans.network;  // battles over a line are calculated
-    auto game = start_new_game(options, session, settings, humans.chosen);
+    auto game = start_new_game(options, session, humans.settings, humans.chosen);
     if (!game) {
         OPENMOO2_LOG_WARN("app", "{}", game.error());
         tell_data_stop(session, DataStop::start, game.error());
         return ui::Transition::stay();
-    }
-    if (humans.network) {
-        game = open_net_room(session, session.save_name);
-        if (!game) {  // the new game was not played yet: nothing of it stays
-            session.data_notice = render::utf8_to_font_text(game.error());
-            return to_main_menu(session);
-        }
     }
     return ui::Transition::restart(std::move(*game)).fading(true, false);
 }
@@ -183,6 +174,9 @@ ui::Transition hotseat_players(const Options& options, Session& session, std::sh
     if (humans->chosen.empty()) {
         return back_to_multiplayer_setup(options, session);
     }
+    if (humans->network) {  // the others choose in the room, each at their own computer (#2877)
+        return open_room_for_new_game(options, session, humans->settings, humans->chosen.front());
+    }
     // With a random number (#705) `players` is the most; there are eight banners to choose from.
     const std::size_t seats = humans->settings.random_players
                                   ? std::min<std::size_t>(humans->settings.players, sim::kBannerCount)
@@ -203,10 +197,6 @@ ui::Transition hotseat_players(const Options& options, Session& session, std::sh
                            case ui::HotseatButton::add_human:
                                return choose_next_human(options, session, humans);
                            case ui::HotseatButton::begin:
-                               if (humans->network && humans->chosen.size() < 2) {
-                                   return tell(session, "A network game needs at least two people.",
-                                               "Ein Netzwerkspiel braucht mindestens zwei Personen.");
-                               }
                                return ask_begin(options, session, humans);
                            default:
                                return back_to_multiplayer_setup(options, session);

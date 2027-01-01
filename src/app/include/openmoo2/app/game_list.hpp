@@ -43,6 +43,8 @@ struct GameList {
 
 // This program's list. `mods`: listed_mods(); `hosts`: with the rules of the running game.
 [[nodiscard]] GameList make_game_list(const Session& session, std::vector<ListedPart> mods, bool hosts);
+// The same for the computer that decides before its new game is made (#2877): the rules that are chosen for it.
+[[nodiscard]] GameList make_list_of_new_game(const Session& session, std::vector<ListedPart> mods);
 // The switched-on mods of the player's folder.
 [[nodiscard]] std::vector<ListedPart> listed_mods(const ModShelf& shelf);
 // GameList::data_number of the open data.
