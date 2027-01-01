@@ -25,6 +25,10 @@ inline constexpr std::int32_t kMessageTicks = 150;      // two and a half second
 inline constexpr std::int32_t kMessageLetterTicks = 4;  // a longer one: fifteen letters a second
 inline constexpr std::int32_t kHintTextWidth = 230;     // longer lines are wrapped
 
+// The lines of a hint or a message, in the codes of the fonts: wrapped at blanks as wrap_text() does it. Only a single
+// word that is too wide, the path of a folder, is broken itself (#2923).
+[[nodiscard]] std::vector<std::string> hint_lines(const render::FontSet& fonts, std::string_view utf8);
+
 inline constexpr std::int32_t kPointerGap = 14;  // a hint begins this far below the pointer's tip
 // The same for a pointer of another size (#2425), in dots of the boxes. A pointer that the system moves is `arrow_rows`
 // high, and the hint begins at its end. 0 = the original's, drawn by the game: lower by what its 24 rows grow at
