@@ -221,6 +221,7 @@
 #include "turn_run.hpp"
 #include "turn_windows.hpp"
 #include "wide_stage.hpp"
+#include "window_picture.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -6768,10 +6769,18 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         },
         options.headless ? options.guide_play : 0, options.guide_choice);
     EditorTestBar test_bar(session, stack);  // over the map while a campaign of the editor is tested (#1638)
-    // Keys go through here: F10 opens the menu of the settings (also from an input script), the comforts take their
-    // keys (Remake only), everything else goes to the stack.
+    WindowPictures window_pictures;          // F12 (#2819)
+    // Keys go through here: F12 saves a picture of the window, F10 opens the menu of the settings (also from an input
+    // script), the comforts take their keys (Remake only), everything else goes to the stack.
     const auto deliver_key = [&](const ui::InputEvent& ev) {
         log_input(ev, stack);
+        if (ev.type == ui::InputEvent::Type::key_down && ev.key == ui::Key::function && ev.number == 12 &&
+            session.program_is_remake()) {
+            if (!ev.repeat) {
+                window_pictures.ask();
+            }
+            return;  // it changes nothing: no window closes, no film ends, no run of turns stops
+        }
         if (ev.type == ui::InputEvent::Type::key_down && comforts.interrupt_run(ev)) {
             return;  // a key stops a run of turns and does nothing else
         }
@@ -6966,12 +6975,22 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const bool beside = !options.headless || options.real_time;
     PointerSize pointer_size;  // of the system's
     PointerLook pointer_look;  // of a set (#2426), which the system moves, too
-    const auto pointer_set = [&] { return pointers_of(pointer_style(options), session, own_pointer_files); };
-    // The game draws one of the original's pointers itself; else the player sees the system's or that of a set.
-    const auto own_pointer = [&] {
+    // In the Remake the original's pictures are shown the same way, as a set that has no drawing of its own: so they
+    // are as large as the drawn ones at every size, and as sharp as the window (#2818).
+    const auto pointer_set = [&]() -> ui::PointerSetPtr {
+        static const auto kOnlyOriginal = std::make_shared<const ui::PointerSet>();
         const PointerStyle style = pointer_style(options);
-        return style != PointerStyle::system && surface.pointer_images() != nullptr &&
-               (style == PointerStyle::original || !pointer_set());
+        if (ui::PointerSetPtr looks = pointers_of(style, session, own_pointer_files)) {
+            return looks;
+        }
+        const bool original = options.presentation != Presentation::classic && style != PointerStyle::system &&
+                              surface.pointer_images() != nullptr;
+        return original ? kOnlyOriginal : nullptr;
+    };
+    // Classic: the game draws one of the original's pointers itself; else the player sees the system's or that of a
+    // set.
+    const auto own_pointer = [&] {
+        return pointer_style(options) != PointerStyle::system && surface.pointer_images() != nullptr && !pointer_set();
     };
     // A run without the clock gives each tick its time, so its pictures are the same every time.
     const auto pointer_time = [&] {
@@ -7067,6 +7086,22 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const auto mouse_on_window = [&] {
         return render::Point{p.dest.x + (2 * mouse->x + 1) * p.dest.w / (2 * p.logical.w),
                              p.dest.y + (2 * mouse->y + 1) * p.dest.h / (2 * p.logical.h)};
+    };
+    // The pointer that lies over the window now, for a picture of it: the system draws it, so it is not in what the
+    // window shows.
+    const auto pointer_over_window = [&]() -> WindowPictures::Pointer {
+        if (!mouse || pointer_outside || own_pointer()) {
+            return {};
+        }
+        const render::Point at = mouse_in_window ? *mouse_in_window : mouse_on_window();
+        if (pointer_set()) {
+            PointerLook::Seen seen = pointer_look.seen(p.dest.h, p.dest.h, pointer_time());
+            return {std::move(seen.picture), {at.x - seen.hot.x, at.y - seen.hot.y}};
+        }
+        // Our arrow; its size counts in units of the pointer, which can be several pixels each.
+        const std::int32_t side =
+            pointer_size.side() * std::max(p.dest.h, 1) / std::max(window.pointer_units(p.dest.h), 1);
+        return {side > 0 ? ui::plain_arrow(side) : render::Rgba32Image{}, at};
     };
     const auto snapshot = [&](const std::string& path) {
         // The pointer of a set is no part of the picture: laid over a copy, only for --snap-pointer.
@@ -7287,20 +7322,23 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     };
     bool clock_laid = false;    // the picture for the sign has the clock at the pointer
     bool system_waits = false;  // the system's own waiting pointer is shown
+    // Whether a set can show this number, itself or with the picture of the original's that stands in.
+    const auto set_can_show = [&](const ui::PointerSetPtr& looks, int number, bool battle) {
+        const auto use = ui::pointer_use(number, battle);
+        return (use && looks->shapes[use->shape].idle != nullptr) ||
+               (surface.pointer_images() != nullptr && ui::has_pointer_picture(*surface.pointer_images(), number));
+    };
     // The waiting picture of a set for a long turn. Where the set has none that of the original stands in, and without
     // that one, too, the pointer stays what it is.
     const auto let_set_wait = [&] {
         const int next = session.clock.shown() ? session.clock.number() : session.clock.next();
         const int number = look_drawn.battle ? PointerClock::in_battle(next) : next;
-        const auto use = ui::pointer_use(number, look_drawn.battle);
-        const bool has_one =
-            (use && seen.looks->shapes[use->shape].idle != nullptr) ||
-            (surface.pointer_images() != nullptr && ui::has_pointer_picture(*surface.pointer_images(), number));
-        if (!has_one) {
+        if (!set_can_show(seen.looks, number, look_drawn.battle)) {
             return;
         }
         show_set(seen.looks, number, look_drawn.battle, look_drawn.clock_hot, look_drawn.pointer_factor);
         g_clock_picture = number;
+        g_clock_hot = look_drawn.clock_hot;
         ++g_clocks;
         if (!session.clock.shown()) {
             session.clock.count();
@@ -7381,9 +7419,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             } else if (const auto looks = pointer_set(); looks && mouse && ticks_done - moved_at <= kStillMoving) {
                 const bool battle = stack.has("tactical");  // its pictures stay under the menu and the list of saves
                 const int number = battle ? PointerClock::in_battle(session.clock.next()) : session.clock.next();
-                follow_pointer(looks, number, battle);
-                g_clock_picture = number;
-                ++g_clocks;
+                if (set_can_show(looks, number, battle)) {
+                    // A question over the battle may have closed already: its clock clicks with the middle all the
+                    // same.
+                    g_clock_hot = battle ? ui::kBattlePointerHot : 0;
+                    show_set(looks, number, battle, g_clock_hot, stack.pointer_factor());
+                    g_clock_picture = number;
+                    ++g_clocks;
+                }
             }
         } catch (const std::exception& e) {
             laid_clock = 0;
@@ -7464,7 +7507,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         // Platform events become screen events. Which point of the pointer counts depends on the pointer that is seen.
         stack.set_system_pointer(!own_pointer());
-        stack.set_pointer_size(comfort.pointer_size);
+        stack.set_pointer_size(classic_mode ? 100 : ui::original_pointer_percent(comfort.pointer_size));
         window.take_text(!stack.empty() && stack.top()->takes_text());
         std::vector<platform::Event> events = std::exchange(kept_events, {});
         std::ranges::move(window.poll_events(session.program_is_remake()), std::back_inserter(events));
@@ -7727,6 +7770,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             ++g_waits_ended;
         }
         look();  // a screen may be new since the events
+        if (const auto kept = window_pictures.done(!beside)) {
+            comforts.tell_window_picture(kept->file, kept->in_pictures);
+        }
         // Sound, layout, drawing and screenshots.
         sync_game_audio();
         keeper.look();
@@ -7771,6 +7817,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return true;
         };
         const bool window_as_file =
+            window_pictures.wanted() ||
             std::ranges::any_of(options.window_shot, [&](const auto& s) { return s.first == frame; });
         // Nothing new to draw; the window goes on showing the last picture. So does the one with the box of a run of
         // turns, which closes for each turn (#2449).
@@ -7826,6 +7873,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
             window.set_system_pointer_visible(!original_pointer);
             pointer_size.follow(window, comfort.pointer_size, classic_mode);
+        }
+        if (window_pictures.wanted()) {
+            window_pictures.take([&window](WindowPictures::Sink to) { window.grab_next_frame(std::move(to)); },
+                                 pointer_over_window(), window_picture_folders(options, session.save_dir));
         }
         for (const auto& [tick, path] : options.window_shot) {
             if (tick == frame) {

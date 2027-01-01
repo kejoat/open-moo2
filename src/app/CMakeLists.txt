@@ -127,6 +127,7 @@ openmoo2_add_module(app
         src/tutorial_offer.cpp
         src/undo.cpp
         src/wide_stage.cpp
+        src/window_picture.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::save openmoo2::campaign openmoo2::mods openmoo2::render
          openmoo2::ui openmoo2::platform openmoo2::net openmoo2::audio)
 

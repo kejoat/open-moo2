@@ -160,7 +160,7 @@ at every size of the window, because a screen gets positions in pixels of its pi
   headless run can be compared with a capture of the original (docs/tools/input-script.md, #107).
 - `ui::original_pointer_place` gives the even column; Classic draws the pointer there, the Remake where the mouse is (#1018).
 - **Classic** shows the original's pointer, **Modern** the system pointer; `--pointer original|system` overrides
-  either (in Modern the original pointer also moves over the bars). These pictures always come from the player's data.
+  either (in Modern the original's pictures are the window's pointer, which also moves over the bars, #2818). These pictures always come from the player's data.
 - The Remake can show pointers of its own instead, one set for each race, or the player's (#2426, #2440):
   [`../design/mouse-pointers.md`](../design/mouse-pointers.md). They go by the same numbers.
 
@@ -169,13 +169,13 @@ at every size of the window, because a screen gets positions in pixels of its pi
 `pointer_size` (percent, 50 to 200; Classic always has 100, `effective_comfort_settings`) counts for every kind; here the first two, the sets of the races:
 [`../design/mouse-pointers.md`](../design/mouse-pointers.md) "Who draws it":
 
-- **The original's pictures** are laid over the picture in the chosen size: `app::lay_pointer` with sharp edges in a wide window and over painted scenes, `ui::draw_pointer` with whole
-  dots where the canvas is 640x480. Smaller than 100 the clock keeps there the rows and columns with the rarest colours, or its hands of one dot would go (#2602). The dot that clicks stays: the corner on every screen, the middle in a battle (`Screen::pointer_hot`).
+- **The original's pictures** are the window's own pointer in the Remake and take the room of a drawn one at every size, 16 dots of the game's picture at 100 (#2818). Only Classic draws them into its
+  picture, with their 24 dots. The dot that clicks stays: the corner on every screen, the middle in a battle (`Screen::pointer_hot`).
 - **The system's arrow** cannot be enlarged with SDL: its default cursor has one size. The window gets a cursor picture of our own, a plain white arrow with a
   black edge (`ui::plain_arrow`), through `platform::Window::set_pointer_picture`. The system moves that one, too, so there is no delay. Its base is the size the player has chosen in Windows
   (or `XCURSOR_SIZE`), times the scale of the monitor; at most 256 pixels.
 - **100 is one and a half times that base** (#2619, 2026-12-31; until then nothing was set at 100 and the player kept the arrow of their system, much smaller than all other pointers). At 5120x2160 and a
-  scale of 150 % the arrow itself is 47 pixels high, a drawn hand about 58 and the original's 76; the system's own is about 30. So an arrow theme of the player's desktop is not seen over the Remake's window.
+  scale of 150 % the arrow itself is 47 pixels high, a drawn hand about 58 and the original's about 50 (76 until #2818); the system's own is about 30. So an arrow theme of the player's desktop is not seen over the Remake's window.
   Classic with `pointer = system` keeps the system's own.
 - **Not enlarged:** the system's own waiting pointer (`Window::show_wait_pointer`) and the arrow over the import screen.
 - **Limits:** whose system pointer is larger than 256 pixels already gets one of that size for every value from 100 on. A run without a screen counts with an arrow of 32, so its tooltips stand at the same
@@ -184,5 +184,5 @@ at every size of the window, because a screen gets positions in pixels of its pi
   settings know; we read `XCURSOR_SIZE` alone, so there our arrow can start from a smaller size than the system's.
 - The races screen draws the question at the pointer itself and does so in the chosen size; spies and colonists that hang at the pointer are no pointers and keep theirs.
   So does the small arrow of 5 x 5 dots that belongs to the colonists carried on the list of colonies: they stand right beside it.
-- Tooltips begin right below a pointer that the system moves, never less than 14 rows below its tip (`Window::pointer_units` counts for screens with several pixels in each unit: tested as a sum, not seen on such a screen); under the original's lower by what its 24 rows grow (`ui::pointer_gap`). The import screen of the first start, before there are settings, has the system's arrow.
+- Tooltips begin right below a pointer that the system moves, never less than 14 rows below its tip (`Window::pointer_units` counts for screens with several pixels in each unit: tested as a sum, not seen on such a screen). The import screen of the first start, before there are settings, has the system's arrow.
 - New designs (#2426): a picture with a point that clicks goes to `set_pointer_picture`; `app::PointerSize` decides when it has to be made anew.

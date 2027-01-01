@@ -307,7 +307,7 @@ void draw_at_pointer(Surface& surface, const RacesArt& art, const sim::RacesView
         } else {
             surface.clear_clip();
             draw_pointer(surface.pixels(), *pointer_from(*art.who), kPointerNormal, original_pointer_place(at),
-                         state.pointer_size, 0);
+                         state.pointer_size, 0, true);
         }
         return;
     }

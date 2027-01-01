@@ -96,6 +96,10 @@ public:
     // `arrow_rows`: the height of a pointer the system moves, in dots of the boxes; 0 = another one (ui::pointer_gap).
     void draw(ui::Surface& surface, std::int32_t arrow_rows = 0);
 
+    // F12 (#2819): where the picture of the window is now; `file` empty = it could not be written. `in_pictures`: in
+    // the folder OpenMOO2 of the player's pictures.
+    void tell_window_picture(const std::filesystem::path& file, bool in_pictures);
+
     [[nodiscard]] const ui::ComfortLayer& layer() const noexcept { return layer_; }
     // The fonts of the player's data with composed umlauts; null when no data is open.
     [[nodiscard]] std::shared_ptr<const render::FontSet> fonts();

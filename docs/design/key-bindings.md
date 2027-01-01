@@ -9,7 +9,7 @@ One line per action with two keys. A click on a key waits for the new one (Esc c
 right click on a line gives the action the program's own keys back; Default does so for every action. Accept keeps the keys, Cancel brings the old ones back. A key that two
 actions use on the same screen is marked with "!" and another colour, and the text below the list names the other
 action. The same for a key that hides a letter of a screen itself, such as S (SCRAP) on the fleets screen (#1298): the text names the
-screen. A key with Shift hides nothing, the letter alone still works there. The list never scrolls away from its mark (#1387). F10, F11, Alt+Enter, Esc, Enter and the arrow keys cannot be chosen.
+screen. A key with Shift hides nothing, the letter alone still works there. The list never scrolls away from its mark (#1387). F10, F11, F12, Alt+Enter, Esc, Enter and the arrow keys cannot be chosen.
 F1 on a settings page always explains the page, also when another action has the key: a quick save put on F1 does not save there (#2223).
 
 The arrows, Tab, Enter and Space also move and press the mark in a window, Shift + Enter explains it ([`play-without-mouse.md`](play-without-mouse.md)). An own key goes

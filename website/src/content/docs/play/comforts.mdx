@@ -118,7 +118,7 @@ Point at the lines below the attack window to read what was counted. A battle yo
 | Keys for the ships of a fleet | A, N, W, K, O | on | `keys_fleets` |
 | Fill ship designs | F or FILL on the design screen [fills the rest of the ship](/open-moo2/rules/ships/#let-the-remake-fill-your-designs), Shift + D on the build screen all free designs | on | `design_fill` |
 | Mouse pointer | that of the system, of the original, of your own race, of one of the 13 races, or [your own pictures](#mouse-pointers). While a long turn is calculated each of them shows that you have to wait. The original's becomes a small clock and the others show their waiting picture; all but the system's do so too while quiet turns follow each other by themselves, and while a game is loaded if you move the mouse | the system's | `pointer` |
-| Size of the pointer | 50 to 200 percent, for every pointer; the point that clicks stays. At 100% the system's is a plain arrow, one and a half times as large as on your desktop | 100% | `pointer_size` |
+| Size of the pointer | 50 to 200 percent. At the same setting all kinds of pointers are about equally large; the point that clicks stays. At 100% the system's is a plain arrow, one and a half times as large as on your desktop | 100% | `pointer_size` |
 | Moving pointers | the pointers of the races move a little: on a click, over a ship and while you wait. A click still counts at once | on | `pointer_moves` |
 | Mouse wheel scrolls lists | in the lists of the original's screens; the windows of the Remake always scroll | on | `wheel_lists` |
 | Scroll the map at the edge | the zoomed map moves while the pointer touches the edge | off | `edge_scroll` |
@@ -150,6 +150,13 @@ All but `normal.png` click with their middle. Each picture is a PNG (8 bits for 
 transparent places are see-through. You need not make them all: the original's pointer stands in for a missing one, and for a file
 that cannot be used, which the game then names. Have you changed a file, choose **Own pictures** again. In Classic you see the
 original's pointers, whatever you choose here.
+
+### Pictures of the game
+
+**F12** saves a picture of the game as you see it, with the mouse pointer. Most other programs for pictures of the screen leave the
+pointer out. The key works in every window and interrupts nothing. A short message says where the picture is: in the folder
+`OpenMOO2` of your pictures, with date and time as its name. If the game cannot write there, it uses the folder `screenshots` beside
+your saves. Classic does not have this key.
 
 ## Page "Interface"
 
@@ -263,7 +270,7 @@ painted scenes such as the council or the news are enlarged with their own propo
 3. Press Accept to keep it.
 
 Only the galaxy map, battles and the lists of colonies, planets and fleets become finer, a list only when it is long enough to use
-the room. All other screens fill the window as before. At some sizes small windows, tooltips and the pointer of the original are a
+the room. All other screens fill the window as before. At some sizes small windows, tooltips and the mouse pointers are a
 little smaller, too. When your window has no other size, the line says so.
 
 **The file keeps your changes.** Its first lines explain how it works. To change a setting by hand, take the `#` away,

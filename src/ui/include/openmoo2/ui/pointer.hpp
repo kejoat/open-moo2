@@ -13,6 +13,7 @@
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/pointer_film.hpp"
 #include "openmoo2/render/sprite.hpp"
 
 namespace openmoo2::ui {
@@ -49,6 +50,15 @@ bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& ima
 // (#2602); else those at even distances.
 bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number, render::Point at,
                   int percent, std::int32_t hot, bool thin_lines = false) noexcept;
+
+// In the Remake the original's 24 dots take the room of a drawing of our own at every size (#2818). For a screen that
+// draws one into its picture with whole dots: the percent of it for the size the player has chosen. Never below half,
+// or nobody can read the sign any more.
+[[nodiscard]] constexpr int original_pointer_percent(int chosen) noexcept {
+    constexpr auto kSide = static_cast<int>(formats::kCursorSize);
+    const int percent = (chosen * render::kPointerDots + kSide - 1) / kSide;
+    return percent < 50 ? 50 : percent;
+}
 
 // The pointer of a screen (docs/re/mouse-pointer.md "The pictures of each screen"). Most take the images of one of the
 // palettes of the font archive; others have a small picture of their own, which stands here for every number. nullptr

@@ -124,6 +124,7 @@ they do on the map (#1804, `InputEvent::of_map`). Tab moves the mark in the box 
 | Shift + D (build screen) | sensible ships into the free design slots |
 | O (map of a campaign) | the goals again; listed only in a campaign (#1066) |
 | F10, F11 or Alt+Enter | settings, full screen ([`display.md`](display.md)) |
+| F12 | saves a picture of the window with the mouse pointer ([`window-pictures.md`](window-pictures.md)) |
 | G, Escape on the map | the GAME menu (#236; Escape in Remake only, the original ignores it there) |
 | E (fleet box, fleets screen) | the marked warships explore by themselves, or stop ([`scouts.md`](scouts.md)) |
 

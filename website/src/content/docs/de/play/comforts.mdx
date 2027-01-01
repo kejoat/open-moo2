@@ -124,7 +124,7 @@ ausgehen.
 | Tasten für Schiffe einer Flotte | A, N, W, K, O | an | `keys_fleets` |
 | Schiffsentwürfe füllen | F oder FILL im Entwurfsbildschirm [füllt den Rest des Schiffs](/open-moo2/de/rules/ships/#entwürfe-vom-remake-füllen-lassen), Umschalt + D in der Bauliste alle freien Entwürfe | an | `design_fill` |
 | Mauszeiger | der des Systems, des Originals, deines Volkes, eines der 13 Völker oder [eigene Bilder](#mauszeiger). Während ein langer Spielzug berechnet wird, zeigt jeder, dass du warten musst: Der des Originals wird zu einer kleinen Uhr, die anderen zeigen ihr Bild für das Warten. Außer dem des Systems tun sie das auch, während ruhige Spielzüge von selbst aufeinander folgen, und beim Laden, wenn du die Maus bewegst | der des Systems | `pointer` |
-| Größe des Mauszeigers | 50 bis 200 Prozent, für jeden Zeiger; der Punkt, der klickt, bleibt. Bei 100 % ist der des Systems ein schlichter Pfeil, anderthalbmal so groß wie auf deinem Desktop | 100 % | `pointer_size` |
+| Größe des Mauszeigers | 50 bis 200 Prozent. Bei gleicher Einstellung sind alle Arten von Zeigern etwa gleich groß; der Punkt, der klickt, bleibt. Bei 100 % ist der des Systems ein schlichter Pfeil, anderthalbmal so groß wie auf deinem Desktop | 100 % | `pointer_size` |
 | Bewegte Mauszeiger | die Mauszeiger der Völker bewegen sich ein wenig: beim Klick, über einem Schiff und beim Warten. Ein Klick zählt trotzdem sofort | an | `pointer_moves` |
 | Mausrad blättert in Listen | in den Listen der Bildschirme des Originals; die Fenster des Remakes blättern immer | an | `wheel_lists` |
 | Karte am Rand verschieben | die vergrößerte Karte wandert, solange der Zeiger den Rand berührt | aus | `edge_scroll` |
@@ -157,6 +157,13 @@ Bei allen außer `normal.png` klickt die Mitte. Jedes Bild ist ein PNG (8 Bit je
 und höchstens 1 MB; durchsichtige Stellen bleiben durchsichtig. Du brauchst nicht alle: Für ein fehlendes steht der Zeiger des
 Originals, auch für eine Datei, die sich nicht verwenden lässt; das Spiel nennt sie dir dann. Hast du eine Datei geändert, wähle
 **Eigene Bilder** noch einmal. In Classic siehst du die Zeiger des Originals, egal, was du hier wählst.
+
+### Bilder vom Spiel
+
+**F12** speichert ein Bild des Spiels, so wie du es siehst, mit dem Mauszeiger. Die meisten anderen Programme für Bildschirmfotos
+lassen den Zeiger weg. Die Taste wirkt in jedem Fenster und unterbricht nichts. Eine kurze Meldung sagt, wo das Bild liegt: im Ordner
+`OpenMOO2` deiner Bilder, mit Datum und Uhrzeit als Namen. Kann das Spiel dort nicht schreiben, nimmt es den Ordner `screenshots` neben
+deinen Spielständen. Classic hat diese Taste nicht.
 
 ## Seite "Anzeige"
 
@@ -272,7 +279,7 @@ Himmel, und gemalte Szenen wie der Rat oder die Nachrichten werden mit ihren eig
 
 Feiner werden nur die Sternenkarte, Kämpfe und die Listen der Kolonien, Planeten und Flotten, eine Liste nur, wenn sie lang genug
 für den Platz ist. Alle anderen Bildschirme füllen das Fenster wie bisher. Bei manchen Größen sind auch kleine Fenster, Kurzhilfen
-und der Mauszeiger des Originals etwas kleiner. Gibt es in deinem Fenster keine andere Größe, sagt es die Zeile.
+und die Mauszeiger etwas kleiner. Gibt es in deinem Fenster keine andere Größe, sagt es die Zeile.
 
 **Die Datei behält deine Änderungen.** Ihre ersten Zeilen erklären auf Englisch, wie sie funktioniert. Um eine Einstellung
 von Hand zu ändern, nimm das `#` weg, schreib deinen Wert und starte das Spiel neu; zurück zur Voreinstellung geht es, wenn du deine

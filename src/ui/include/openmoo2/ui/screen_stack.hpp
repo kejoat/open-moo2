@@ -114,7 +114,7 @@ public:
     }
     // Which pointer the player sees: the system's (true) or the original's pictures. May change at any time.
     void set_system_pointer(bool on);
-    // Its size in percent (Remake, #2425).
+    // The size of the original's pictures in percent of their 24 dots (Remake, ui::original_pointer_percent).
     void set_pointer_size(int percent);
     // How many dots of the picture a pixel of the original's pointer takes: as large as in a box (box_scale()).
     [[nodiscard]] std::int32_t pointer_factor() const noexcept {

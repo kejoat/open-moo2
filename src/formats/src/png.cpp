@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Our own PNG reader (8-bit, not interlaced) and writer (stored blocks).
+// Our own PNG reader (8-bit, not interlaced) and writer (stored blocks, or deflate with fixed codes).
 #include "openmoo2/formats/png.hpp"
 
 #include <algorithm>
@@ -337,7 +337,108 @@ Expected<RgbaImage, std::string> decode_png_rgba(std::span<const std::uint8_t> d
     return img;
 }
 
-Bytes encode_png_rgb(std::uint32_t width, std::uint32_t height, std::span<const std::uint8_t> rgb) {
+namespace {
+
+// The bits of a deflate stream (RFC 1951), the lowest first; Huffman codes come with their highest bit first.
+class DeflateBits {
+public:
+    explicit DeflateBits(Bytes& out) : out_(out) {}
+    void bits(std::uint32_t value, int count) {
+        held_ |= static_cast<std::uint64_t>(value) << many_;
+        many_ += count;
+        for (; many_ >= 8; many_ -= 8, held_ >>= 8) {
+            out_.push_back(static_cast<std::uint8_t>(held_ & 0xFFU));
+        }
+    }
+    void code(std::uint32_t value, int count) {
+        std::uint32_t turned = 0;
+        for (int i = 0; i < count; ++i) {
+            turned |= ((value >> i) & 1U) << (count - 1 - i);
+        }
+        bits(turned, count);
+    }
+    // One of the 288 signs of the fixed table: a byte, the end, or a length.
+    void sign(std::uint32_t s) {
+        if (s < 144) {
+            code(0x30 + s, 8);
+        } else if (s < 256) {
+            code(0x190 + (s - 144), 9);
+        } else if (s < 280) {
+            code(s - 256, 7);
+        } else {
+            code(0xC0 + (s - 280), 8);
+        }
+    }
+    void finish() {
+        if (many_ > 0) {
+            bits(0, 8 - many_);
+        }
+    }
+
+private:
+    Bytes& out_;
+    std::uint64_t held_ = 0;
+    int many_ = 0;
+};
+
+// The last entry of a table of deflate that is not above `value`.
+template <std::size_t N>
+std::size_t step_of(const std::array<std::uint16_t, N>& from, std::size_t value) {
+    return static_cast<std::size_t>(std::ranges::upper_bound(from, value) - from.begin()) - 1;
+}
+
+// Deflate in one block with the fixed codes: what stood in the last 32 KB already is only pointed at. The pictures of
+// the game are full of equal dots and rows, so this simple search is enough.
+void deflate_small(Bytes& out, const Bytes& raw) {
+    constexpr std::array<std::uint16_t, 29> kLengths{3,  4,  5,  6,  7,  8,  9,  10, 11,  13,  15,  17,  19,  23, 27,
+                                                     31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+    constexpr std::array<std::uint16_t, 30> kWays{1,    2,    3,    4,    5,    7,    9,    13,    17,    25,
+                                                  33,   49,   65,   97,   129,  193,  257,  385,   513,   769,
+                                                  1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+    constexpr std::size_t kLeast = 4, kMost = 258, kWindow = 32768;
+    constexpr int kHashBits = 15;
+    DeflateBits bits(out);
+    bits.bits(1, 1);                                                // the last block
+    bits.bits(1, 2);                                                // fixed codes
+    std::vector<std::size_t> seen(std::size_t{1} << kHashBits, 0);  // the last place + 1 of four such bytes
+    const auto slot = [&raw](std::size_t at) {
+        const std::uint32_t four = raw[at] | (static_cast<std::uint32_t>(raw[at + 1]) << 8) |
+                                   (static_cast<std::uint32_t>(raw[at + 2]) << 16) |
+                                   (static_cast<std::uint32_t>(raw[at + 3]) << 24);
+        return static_cast<std::size_t>((four * 2654435761U) >> (32 - kHashBits));
+    };
+    for (std::size_t at = 0; at < raw.size();) {
+        std::size_t length = 0;
+        std::size_t way = 0;
+        if (at + kLeast <= raw.size()) {
+            const std::size_t before = std::exchange(seen[slot(at)], at + 1);
+            if (before != 0 && at + 1 - before <= kWindow) {
+                way = at + 1 - before;
+                const std::size_t most = std::min(kMost, raw.size() - at);
+                while (length < most && raw[at + length] == raw[at + length - way]) {
+                    ++length;
+                }
+            }
+        }
+        if (length < kLeast) {
+            bits.sign(raw[at++]);
+            continue;
+        }
+        const std::size_t l = step_of(kLengths, length);
+        bits.sign(static_cast<std::uint32_t>(257 + l));
+        bits.bits(static_cast<std::uint32_t>(length - kLengths[l]), l < 8 || l == 28 ? 0 : static_cast<int>(l / 4) - 1);
+        const std::size_t w = step_of(kWays, way);
+        bits.code(static_cast<std::uint32_t>(w), 5);
+        bits.bits(static_cast<std::uint32_t>(way - kWays[w]), w < 4 ? 0 : static_cast<int>(w / 2) - 1);
+        at += length;
+    }
+    bits.sign(256);
+    bits.finish();
+}
+
+}  // namespace
+
+Bytes encode_png_rgb(std::uint32_t width, std::uint32_t height, std::span<const std::uint8_t> rgb, PngPacking packing) {
     if (width == 0 || height == 0 || rgb.size() != static_cast<std::size_t>(width) * height * 3) {
         OPENMOO2_LOG_WARN("formats", "PNG not encoded: {} bytes are not a {}x{} RGB picture", rgb.size(), width,
                           height);
@@ -345,13 +446,26 @@ Bytes encode_png_rgb(std::uint32_t width, std::uint32_t height, std::span<const 
     }
     Bytes raw;
     raw.reserve(rgb.size() + height);
+    const bool small = packing == PngPacking::small;
+    const std::size_t stride = static_cast<std::size_t>(width) * 3;
     for (std::uint32_t y = 0; y < height; ++y) {
+        const auto row = rgb.subspan(y * stride, stride);
+        if (small && y > 0) {  // filter "up": a row that equals the one above it is all 0
+            const auto above = rgb.subspan((y - 1) * stride, stride);
+            raw.push_back(2);
+            for (std::size_t i = 0; i < stride; ++i) {
+                raw.push_back(static_cast<std::uint8_t>(row[i] - above[i]));
+            }
+            continue;
+        }
         raw.push_back(0);
-        const auto row = rgb.subspan(static_cast<std::size_t>(y) * width * 3, static_cast<std::size_t>(width) * 3);
         raw.insert(raw.end(), row.begin(), row.end());
     }
     Bytes z = {0x78, 0x01};
-    for (std::size_t off = 0; off < raw.size() || off == 0;) {
+    if (small) {
+        deflate_small(z, raw);
+    }
+    for (std::size_t off = 0; !small && (off < raw.size() || off == 0);) {
         const std::size_t n = std::min<std::size_t>(65535, raw.size() - off);
         const bool last = off + n >= raw.size();
         z.push_back(last ? 1 : 0);

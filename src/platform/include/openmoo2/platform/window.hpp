@@ -246,7 +246,8 @@ public:
     // monitor_state() says why. layout() hands the curve on, so the mouse maps to what is seen.
     void set_monitor_look(const MonitorValues& values);
     [[nodiscard]] MonitorState monitor_state() const noexcept;
-    // Test pictures: the next present() hands the finished window picture, with the look, to `sink`.
+    // The next picture that goes to the screen, with the look, is handed to `sink` on the window's thread; one without
+    // a size when it cannot be read. The system's pointer is not in it.
     void grab_next_frame(std::function<void(const render::Rgba32Image&)> sink);
     // The same for every picture from now on; an empty `sink` ends it.
     void watch_unseen(std::function<void(const render::Rgba32Image&)> sink);
