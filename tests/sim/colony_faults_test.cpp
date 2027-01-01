@@ -454,8 +454,9 @@ TEST_CASE("faults: a spy without room pays like trade goods and loses nothing el
         std::int64_t money;
         std::vector<int> queue;
         std::vector<int> done;  // the item of each "production done" message
+        int noted;              // what the colony says it has finished when it is opened
     };
-    const auto finish = [](const EconomyRules& rules, int spies, bool trader = false) {
+    const auto finish = [](const EconomyRules& rules, int spies, bool trader = false, bool alone = false) {
         EconomyState s = make_state(economy_cases::all().front());
         constexpr int kTradingTrait = 0x8B7;
         s.players.w8(s.colonies.i8(0, 0), kTradingTrait, trader ? 1 : 0);
@@ -465,7 +466,8 @@ TEST_CASE("faults: a spy without room pays like trade goods and loses nothing el
         econ.all_colony_calculations();
         const int own = s.colonies.i8(0, 0);
         s.players.w8(own, 0xE57 + own, static_cast<std::uint32_t>(spies));
-        const std::array<int, 7> items{-7, 22, -7, 7, -1, -1, -1};
+        const std::array<int, 7> items =
+            alone ? std::array<int, 7>{-7, -1, -1, -1, -1, -1, -1} : std::array<int, 7>{-7, 22, -7, 7, -1, -1, -1};
         for (int k = 0; k < 7; ++k) {
             s.colonies.w16(0, 0x115 + 2 * k, static_cast<std::uint16_t>(items[static_cast<std::size_t>(k)]));
         }
@@ -473,7 +475,7 @@ TEST_CASE("faults: a spy without room pays like trade goods and loses nothing el
         const std::int64_t before = s.players.u32(own, kTreasury);
         s.messages.clear();
         econ.apply_colony_changes(0, true);
-        Result r{static_cast<std::int64_t>(s.players.u32(own, kTreasury)) - before, {}, {}};
+        Result r{static_cast<std::int64_t>(s.players.u32(own, kTreasury)) - before, {}, {}, s.colonies.i16(0, 0x123)};
         for (const auto& [empire, message] : s.messages) {
             if (message.kind == static_cast<int>(MessageKind::colony) &&
                 message.u8(3) == static_cast<int>(ColonyNote::produced)) {
@@ -504,6 +506,12 @@ TEST_CASE("faults: a spy without room pays like trade goods and loses nothing el
     CHECK(classic.done == std::vector<int>{-7});
     CHECK(repaired.done == std::vector<int>{kQueueTradeGoods});
     CHECK(finish(fixed->economy, 10).done == std::vector<int>{-7});
+    // Nothing stands behind the spy: the colony keeps what it has finished, but not one that was sold (#2891).
+    CHECK(finish(none->economy, 63, false, true).noted == -7);
+    CHECK(finish(fixed->economy, 63, false, true).noted == -1);
+    CHECK(finish(fixed->economy, 63, false, true).done == std::vector<int>{kQueueTradeGoods});
+    CHECK(finish(none->economy, 10, false, true).noted == -7);
+    CHECK(finish(fixed->economy, 10, false, true).noted == -7);
 }
 
 TEST_CASE("faults: research without a chosen field, and the turns until a breakthrough (#778, #780)", "[sim][faults]") {

@@ -107,10 +107,14 @@
 //     the guardian's officer who came along does not join again (#2704).
 //  20 2026-12-31, under a switch which older recordings may hold (opt.research.keep_surplus): a computer empire weighs
 //     the fields within its reach by what is left to pay (#2585).
+//  21 2027-01-01, under a switch which older recordings may hold: a colony whose spy was sold for want of room has no
+//     note of a finished one (fix.colony.spy_without_room, #2891).
+//     Without a switch, only in games of a campaign: a ship that came along from an earlier map keeps a better drive
+//     than its empire has, also without a group (#2885).
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 20;
+inline constexpr std::uint32_t kTurnCalculation = 21;
 
 }  // namespace openmoo2::sim
