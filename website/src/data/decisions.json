@@ -2,6 +2,39 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q171",
+			"when": "now",
+			"issue": 2641,
+			"title": "Epilepsy friendly: how calm shall the shield and the burning web be?",
+			"asked": "2027-01-01",
+			"about": "As you wished, the original's pictures stay. They no longer jump from one to the next, they flow into each other, and each place keeps about the same light. Please look at the films, for still pictures show it badly: open local/ops/tasks/2641/new/new.html on your computer (double click). They run side by side at real speed; the films that flash strongly start only after a click. The game menu rolls again as always: only when it is opened and closed again and again it rests for just under a second between two rollings, and the last key counts. Measured in the running game, flashes a second on more than a quarter of the view, worst case: without the switch up to 13, today's switch up to 3, A up to 2, B up to 3 (only at 200 percent animation speed, else 2). The guideline for web pages allows 3. Small single spots, such as the beams and their hits, still flash more often and stay as they are. All of this only in the Remake with the switch \"Epilepsy friendly\". No version promises medical safety.",
+			"pictures": [
+				{ "title": "1. Shield of a planet under fire", "note": "Ten moments of the same second, from left to right.", "images": [
+					{ "file": "q171-1.webp", "label": "Original, without the switch", "alt": "The shield lights up white and blue and is gone after half a second.", "width": 1840, "height": 184 },
+					{ "file": "q171-2.webp", "label": "The switch as it is today", "alt": "The same shield in fewer, darker pictures.", "width": 1840, "height": 184 },
+					{ "file": "q171-3.webp", "label": "A: calm", "alt": "The original's shield grows softly and fades slowly.", "width": 1840, "height": 184 },
+					{ "file": "q171-4.webp", "label": "B: livelier", "alt": "As A, but it comes and goes a little faster.", "width": 1840, "height": 184 }
+				] },
+				{ "title": "2. Burning web round a ship", "note": "Ten moments of half a second, from left to right.", "images": [
+					{ "file": "q171-5.webp", "label": "Original, without the switch", "alt": "A ball of fire whose flames are in other places in each picture.", "width": 1840, "height": 184 },
+					{ "file": "q171-6.webp", "label": "The switch as it is today", "alt": "The same ball of fire, a little darker, with few changes.", "width": 1840, "height": 184 },
+					{ "file": "q171-7.webp", "label": "A: calm", "alt": "The ball of fire; the flames flow slowly into each other.", "width": 1840, "height": 184 },
+					{ "file": "q171-8.webp", "label": "B: livelier", "alt": "As A, with flames that flow a little faster.", "width": 1840, "height": 184 }
+				] },
+				{ "title": "3. Game menu", "note": "How it opens, from left to right.", "images": [
+					{ "file": "q171-9.webp", "label": "The switch as it is today: there at once", "alt": "The menu is there completely from the first picture.", "width": 2432, "height": 404 },
+					{ "file": "q171-10.webp", "label": "New, with A and B: it rolls as always", "alt": "The menu rolls down from the upper edge.", "width": 2432, "height": 404 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "Calm", "means": "Shield and web flow slowly. At most 2 flashes a second on a large part of the picture in every measured case, also at 200 percent animation speed." },
+				{ "key": "B", "name": "Livelier", "means": "About a third faster and closer to the original's pace. Up to 3 flashes a second at 200 percent animation speed, which is the guideline's limit and above our goal of 2." },
+				{ "key": "C", "name": "Neither", "means": "The switch stays as it is today. Please write what is missing for you." }
+			],
+			"recommend": "A",
+			"why": "It looks like the original and keeps the goal of at most 2 flashes a second with every speed the settings offer. B is only a little livelier, but it misses that goal at 200 percent."
+		},
+		{
 			"id": "Q170",
 			"when": "now",
 			"issue": 2809,
