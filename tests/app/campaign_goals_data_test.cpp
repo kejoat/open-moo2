@@ -114,6 +114,7 @@ struct Program {
         session.rules = std::make_shared<content::GameRules>(std::move(*rules));
         session.language = language;
         session.language_chosen = true;
+        session.comforts = ComfortFeatures{};  // as in the program: the setting is on at first
         session.save_dir = saves;
         app::install_campaigns(options, session);
         stack.set_fade_speed(0);
