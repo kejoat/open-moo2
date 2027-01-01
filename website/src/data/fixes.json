@@ -1192,6 +1192,15 @@
 						"en": "The turn summary now says that there was no room and the production was sold, no longer that a spy is ready.",
 						"de": "Die Übersicht des Spielzugs sagt jetzt, dass kein Platz war und die Produktion verkauft wurde, nicht mehr, dass ein Spion fertig ist."
 					}
+				},
+				{
+					"date": "2027-01-01",
+					"event": "changed",
+					"issue": 2891,
+					"note": {
+						"en": "The colony no longer says that a spy is finished when you open it after the spy was sold.",
+						"de": "Die Kolonie sagt beim Öffnen nicht mehr, dass ein Spion fertig ist, wenn er verkauft wurde."
+					}
 				}
 			]
 		},

@@ -1034,7 +1034,8 @@ void Economy::apply_production(int c, bool spy_added) {
                         next_moved_up = r_.fix_spy_without_room;
                     }
                     if (r_.fix_spy_without_room) {
-                        done.w(4, kQueueTradeGoods);  // the summary says that it was sold, not that a spy is ready
+                        done.w(4, kQueueTradeGoods);     // the summary says that it was sold, not that a spy is ready
+                        col.w16(c, cBuilt, kQueueNone);  // and so does the colony when it is opened (#2891)
                     }
                 }
                 if (room || !r_.fix_spy_without_room) {
