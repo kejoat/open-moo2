@@ -188,6 +188,7 @@ struct Two {
           guest_language(german ? Language::german : Language::english),
           line(std::make_shared<bad_line::Connector>(now, weather, 5)),
           host(opened(save, folder)) {
+        host->session.net_luck = [](std::uint32_t now) { return now; };  // compared with a game at one computer
         hosted = std::make_shared<app::HostedGame>(host->session, line, clock(), counted_luck);
         host->session.net_game = hosted;
         const auto place = hosted->open({1});

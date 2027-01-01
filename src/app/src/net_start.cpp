@@ -5,7 +5,9 @@
 
 #include <chrono>
 #include <cstddef>
+#include <filesystem>
 #include <format>
+#include <system_error>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -52,7 +54,13 @@ NetStart::NetStart(const Options& options) : options_(options) {
     }
 }
 
-NetStart::~NetStart() = default;
+// The codes of free seats do not stay behind.
+NetStart::~NetStart() {
+    if (!codes_.empty()) {
+        std::error_code ec;
+        std::filesystem::remove(content::from_utf8(options_.net_codes), ec);
+    }
+}
 
 namespace {
 // This computer's end of a game that others can join at `port` of 127.0.0.1. Nothing listens yet.
@@ -127,15 +135,19 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::funct
     return {};
 }
 
-// --code: the word itself, or the first one of the file that the other program writes.
+// --code: the first one of the file that the other program writes. Only a file of this account alone counts.
 std::string NetStart::code_of_option(const std::function<void()>& system) const {
     if (!options_.net_code.starts_with('@')) {
-        return options_.net_code;
+        return {};
     }
     const auto file = content::from_utf8(options_.net_code.substr(1));
     constexpr int kTries = 600;
     for (int n = 0; n < kTries; ++n) {
         if (const auto text = read_file_text(file, 4096); text && text->find(' ') != std::string::npos) {
+            if (!only_ours(file)) {
+                OPENMOO2_LOG_WARN("app", "'{}' is open to others: no code is taken from it", log::path_str(file));
+                return {};
+            }
             const std::size_t from = text->find(' ') + 1;
             return text->substr(from, text->find('\n') - from);
         }

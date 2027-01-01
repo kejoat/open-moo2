@@ -1,6 +1,6 @@
 # The library for the connection: check and trial (issue #2457, network play step 4)
 
-Status 2026-12-30: **read and tried out; decided: it becomes part of the game, with libsodium (S189).** The libraries and the line are in the module `net` (#2483); nothing in the program calls them yet. What was decided: GameNetworkingSockets behind an interface of our own,
+Status 2026-12-30: **read and tried out; decided: it becomes part of the game, with libsodium (S189).** The libraries and the line are in the module `net` (#2483), and the program uses both for its network games (#2482, #2595). What was decided: GameNetworkingSockets behind an interface of our own,
 tried out first (S66); always encrypted, the encryption library is asked about by name (S53). "Read" below means: in the source of exactly this version, or on the project's own page. "Tried" means: seen in our trial (section 10).
 
 ## 1. In short
@@ -158,7 +158,7 @@ left for the library is the way through routers (step 10), sending again what wa
 ## 10. The trial
 
 It was made beside the game (#2457); since #2483 its files are in the module `net` and its tests in `tests/net`: a `net::Connector` over the library, the layer of the code word, and somebody in the middle. The two programs that played a whole game went when the game itself could be started as host and guest: the test `two_programs` does that now (#2489).
-Not in that test: the code word between two real programs. It comes back with piece 6 of step 5 (#2595), which puts it into the game. All of it ran on GitHub's machines (Ubuntu 24.04 with gcc, `windows-latest` with MSVC), only over 127.0.0.1. `net::Connector` stayed as it is.
+Since #2595 they use the code word, too, and a third program guesses at codes meanwhile. All of it ran on GitHub's machines (Ubuntu 24.04 with gcc, `windows-latest` with MSVC), only over 127.0.0.1. `net::Connector` stayed as it is.
 
 | What | Line | Result |
 |---|---|---|
@@ -224,6 +224,8 @@ The guest gives more than a hundred orders in a turn and waits for each answer; 
 - Closing the library's port ends every line that came through it at once, also a goodbye that is on its way. `stop_listening()` therefore only sends new ones away; the port closes when the last line has gone and said its last words, and `listen()` can open it again before that.
 - What stays (calculated, not tried): about 200 new lines a second from as many addresses make it an even chance that a guest with a word is pushed out while he proves himself, at 100 ms there and back; from his own address it takes about 44 new lines in one way there and back. More than about a
   thousand a second can fill the library's 8191 places. For a game in the home network, and for one that friends join within a minute, that is accepted.
+- In the same way (read, not tried) somebody in the home network who makes up addresses can keep new guests out on purpose: five wrong codes in the name of a guest's address lock that address out for ten minutes, and about 400 addresses with five tries each close an offer.
+  Whoever has a seat notices nothing. The room shows how many wrong codes there were. Accepted, as the one before.
 - **The sentence for "wrong word"** has to read "wrong word, or the line ended during the proof: type it again". A guest with the right word reads it when he was pushed out or the line broke at that moment, or when the offer has just closed.
 - The rate has to be named. 1 MiB in a second was used here.
 - With static libraries on Windows the build needs `Protobuf_USE_STATIC_LIBS`; vcpkg's own recipe does not set it.

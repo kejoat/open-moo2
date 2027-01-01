@@ -7,6 +7,7 @@
 
 #include "alone_question.hpp"
 #include "game_inputs.hpp"
+#include "net_hint.hpp"
 #include "net_join_flow.hpp"
 #include "net_room_flow.hpp"
 #include "openmoo2/app/game_menu.hpp"
@@ -146,9 +147,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const 
             }
             if (mode == ui::MultiplayerMode::network && button == ui::MultiplayerButton::join &&
                 session.program_is_remake() && session.join_net_game) {
-                auto page = open_join_page(session);
-                return page ? ui::Transition::push(std::move(*page)).fading(true, true)
-                            : cannot_open(session, page.error());
+                return after_network_hint(session, [&session] {
+                    auto page = open_join_page(session);
+                    return page ? ui::Transition::push(std::move(*page)).fading(true, true)
+                                : cannot_open(session, page.error());
+                });
             }
             const bool start = button == ui::MultiplayerButton::start;
             const bool network =
@@ -163,15 +166,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const 
                     return red_notice(session, std::move(none));
                 }
             }
-            auto humans = std::make_shared<HotseatHumans>();
-            humans->network = network;
-            auto next = start     ? open_new_game_options(options, session, std::move(humans))
-                        : classic ? open_multiplayer_load_list(options, session)
-                                  : open_load_list(network ? *into_room : options, session, true);
-            if (!next) {
-                return cannot_open(session, next.error());
-            }
-            return ui::Transition::push(std::move(*next)).fading(start || classic, false);
+            const auto go_on = [&options, &session, into_room, start, classic, network] {
+                auto humans = std::make_shared<HotseatHumans>();
+                humans->network = network;
+                auto next = start     ? open_new_game_options(options, session, std::move(humans))
+                            : classic ? open_multiplayer_load_list(options, session)
+                                      : open_load_list(network ? *into_room : options, session, true);
+                if (!next) {
+                    return cannot_open(session, next.error());
+                }
+                return ui::Transition::push(std::move(*next)).fading(start || classic, false);
+            };
+            return network ? after_network_hint(session, go_on) : go_on();
         })};
 }
 

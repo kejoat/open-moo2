@@ -77,9 +77,10 @@ enum class WordEnd : std::uint8_t {
     wrong_word,     // the other one has another word. The caller says it for every end after he has shown his proof of
                     // a word and before he has seen the other one's
     other_version,  // of this layer
-    busy,           // too many strangers, or too many wrong words from this address
+    busy,           // too many wrong words from this address
     silent,         // no proof in time
     broken,         // a packet that is none, or that somebody has changed
+    crowd,          // too many strangers at the door
 };
 
 // Where a line comes from, twice. `home` counts the waiting places: of an IPv6 address the first half, because the rest

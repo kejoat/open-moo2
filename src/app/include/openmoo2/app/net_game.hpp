@@ -192,10 +192,11 @@ private:
 // The computer of a guest.
 class JoinedGame final : public NetGame {
 public:
-    static constexpr net::Millis kAgainEvery = 2000;  // a broken line is made anew
-    static constexpr net::Millis kStaleFor = 3000;    // goes_on()
-    static constexpr net::Millis kShortBreak = 2000;  // so long an order waits for the line, then it is refused
-    static constexpr net::Millis kTriesFor = 60'000;  // then he is asked whether it goes on
+    static constexpr net::Millis kAgainEvery = 2000;      // a broken line is made anew
+    static constexpr net::Millis kAgainRefused = 10'000;  // and a secret that was refused is proved again
+    static constexpr net::Millis kStaleFor = 3000;        // goes_on()
+    static constexpr net::Millis kShortBreak = 2000;      // so long an order waits for the line, then it is refused
+    static constexpr net::Millis kTriesFor = 60'000;      // then he is asked whether it goes on
 
     // `place`: where the other computer is. `meanwhile`: what the program does again and again while an order waits for
     // its answer; it has to let a little time pass. `key`, `grow`: as for NetGuest. Only from the main menu of the
@@ -286,6 +287,7 @@ private:
     bool at_door_ = false, tried_ = false, turned_away_ = false;  // wait_at_door()
     net::Millis keep_again_ = 0;                                  // the next try after one that failed
     bool told_unkept_ = false;                                    // he has read that his seat is not kept
+    bool refused_ = false;           // the last try ended so (NetGuest::refused_at_door), and the pause has begun
     bool secret_of_before_ = false;  // from an earlier run, and nobody has said yet that it counts
     crash::StacksOnly no_secret_in_a_report_{};
     std::string fault_{};

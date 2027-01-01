@@ -55,7 +55,7 @@ inline constexpr std::string_view kLetters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 // ---- the connection ----
 
-inline constexpr WordEnd kLastWordEnd = WordEnd::broken;
+inline constexpr WordEnd kLastWordEnd = WordEnd::crowd;
 
 inline constexpr std::uint8_t kWordVersion = 1;
 inline constexpr Millis kAnswerTime = 15000;  // the caller waits so long for the other program's greeting ...

@@ -91,8 +91,8 @@ TEST_CASE("network game: a program that was closed comes back with its secret (#
             77, net.guests.at(1)->host() ? app::make_game_list(t.player(1), {}, false) : app::GameList{}, {}, wrong);
         CHECK_FALSE(thief->join());
         CHECK(thief->ended() == (wrong.word() ? Ended::wrong_code : Ended::no_seat));
+        CHECK(thief->final() == wrong.word());   // a refused secret can be the work of somebody in between
         CHECK_FALSE(thief->host().has_value());  // nothing of the game was said to him, not even its version
-        CHECK(thief->final());
     }
     CHECK(net.guests.at(1)->here());
     t.join(1);  // his program begins anew, with the secret

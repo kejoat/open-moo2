@@ -30,8 +30,8 @@ private:
     bool failed_ = false;
 };
 
-// The source of the draws of the game that is made now. Null = it has a seed: every game at one computer, all of
-// Classic, and with --seed, which is there to make the same game again.
+// The source of the draws of the game that is made now. Null = it has a seed: every game at one computer and all of
+// Classic. In a network game --seed counts only without a window, for tests.
 [[nodiscard]] std::shared_ptr<sim::DrawSource> draws_of_new_game(const Options& options, const Session& session);
 
 }  // namespace openmoo2::app

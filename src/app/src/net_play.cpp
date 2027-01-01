@@ -1161,6 +1161,8 @@ Ended NetGuest::why_ended(Ended seen) const {
         case net::WordEnd::other_version:
             return Ended::other_version;
         case net::WordEnd::busy:
+            return Ended::locked_out;
+        case net::WordEnd::crowd:
             return Ended::full;
         default:
             return seen;
@@ -1175,8 +1177,12 @@ bool NetGuest::here() const noexcept {
     return channel_ && channel_->ended() == Ended::no && !channel_->finishing() && stage_ == Stage::playing;
 }
 
+bool NetGuest::refused_at_door() const {
+    return ended_ == Ended::no_seat && words_.why() == net::WordEnd::wrong_word;
+}
+
 bool NetGuest::final() const noexcept {
-    return is_final(ended_);
+    return is_final(ended_) && !refused_at_door();
 }
 
 void NetGuest::leave() {
