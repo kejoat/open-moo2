@@ -918,18 +918,22 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
     }
     out.row.own = own;
     out.row.about = own ? campaign_words(session, "made by you", "von dir gemacht") : std::string{};
+    // Never half of what the editor was stopped at while saving.
+    auto files = editor::read_work(folder);
     std::error_code ec;
-    if (!packed && !std::filesystem::exists(folder / "campaign.json", ec)) {
+    if (!files && !packed && !std::filesystem::exists(folder / "campaign.json", ec)) {
         if (const auto wrong = misplaced_in(folder)) {
             out.row.summary = misplaced_text(session, *wrong);
             OPENMOO2_LOG_WARN("app", "campaign in {}: {}", log::path_str(folder), out.row.summary);
             return out;
         }
     }
-    auto files = campaign::read_files(folder, session.language == Language::german);
     if (!files) {
-        OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder), files.error());
-        out.row.summary = files.error();
+        OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder), files.error().en);
+        out.row.summary = campaign_words(session, files.error().en, files.error().de);
+        if (own) {
+            out.row.summary += campaign_words(session, " CHANGE opens it.", " ÄNDERN öffnet sie.");
+        }
         return out;
     }
     const std::string language = session.language == Language::german ? "de" : "en";
@@ -1441,7 +1445,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
     const std::size_t first_own = found.size();
     const std::filesystem::path work = folder.empty() ? folder : editor::work_folder(folder);
     bool unread_work = false;
-    const std::vector<std::filesystem::path> own = campaigns_in(work, &unread_work);
+    std::vector<std::filesystem::path> own = campaigns_in(work, &unread_work);
+    for (const std::filesystem::path& cut_off : folder.empty() ? own : editor::cut_off_campaigns(folder)) {
+        if (std::ranges::find(own, cut_off) == own.end()) {
+            own.push_back(cut_off);  // its files are missing in the folder, but it lies whole beside it
+        }
+    }
+    std::ranges::sort(own);
     found.insert(found.end(), own.begin(), own.end());
     std::vector<ui::CampaignRow> rows;
     auto packages = std::make_shared<std::vector<std::shared_ptr<const campaign::Package>>>();
@@ -1589,13 +1599,15 @@ Expected<ui::Transition, std::string> start_folder(const Options& options, Sessi
     session.editor_test.reset();
     const bool german = session.language == Language::german;
     const bool packed = campaign::is_packed(folder);
-    auto files = campaign::read_files(folder, german);
+    auto files = editor::read_work(folder);
     if (!files) {
         std::error_code ec;
         const auto wrong =
             packed || std::filesystem::exists(folder / "campaign.json", ec) ? std::nullopt : misplaced_in(folder);
-        return Unexpected<std::string>{
-            std::format("{}: {}", name, wrong ? misplaced_text(session, *wrong) : files.error())};
+        return Unexpected<std::string>{std::format("{}: {}", name,
+                                                   wrong    ? misplaced_text(session, *wrong)
+                                                   : german ? files.error().de
+                                                            : files.error().en)};
     }
     auto package = campaign::open_package(std::move(*files));
     if (!package) {

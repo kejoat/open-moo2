@@ -201,8 +201,7 @@ std::vector<TextsScreen::Spot> TextsScreen::spots() const {
             {.id = kBegin, .rect = at.begin, .label = std::format("+ {}", said(editor::language_name(fresh)))});
     }
     if (work().lamp() == Lamp::outside) {
-        out.push_back({.id = kTakeIt, .rect = at.write, .label = say({"Take it", "Nehmen"})});
-        out.push_back({.id = kKeepMine, .rect = at.take, .label = say({"Keep mine", "Meine"})});
+        out.push_back({.id = kChooseVersion, .rect = at.take, .label = say(editor_parts::kChooseWord)});
     } else if (!all.other.empty()) {
         out.push_back({.id = kWrite, .rect = at.write, .label = say({"Write table", "Schreiben"})});
         out.push_back({.id = kTake, .rect = at.take, .label = say({"Read table", "Einlesen"})});
@@ -323,8 +322,7 @@ std::string TextsScreen::status() const {
         return note_;
     }
     if (work().lamp() == Lamp::outside) {
-        return say({"Another program has changed the files of this campaign.",
-                    "Ein anderes Programm hat die Dateien dieser Kampagne geändert."});
+        return say(editor_parts::kTwoVersions);
     }
     if (work().lamp() == Lamp::not_saved) {
         return said(work().why());
@@ -698,6 +696,8 @@ Transition TextsScreen::press(int id) {
             keep_in_sight();
             show_row();
             return Transition::stay();
+        case kChooseVersion:
+            return editor_parts::ask_version(*desk_, host_);
         case kKeepMine:
             tell(said(desk.keep_mine()));
             keep_in_sight();
@@ -944,11 +944,18 @@ Transition TextsScreen::tick() {
     desk_->work->tick(1000 / ScreenStack::kTicksPerSecond);
     if (const editor::Words note = desk_->work->take_note(); !note.empty()) {
         tell(said(note));
+        // Nobody is taken out of a text he is writing.
+        if (auto box = desk_->work->typing()
+                           ? std::nullopt
+                           : editor_parts::long_words(host_, say(editor_parts::kBoxTitle), said(note))) {
+            return std::move(*box);
+        }
     }
     if (ticks_ % static_cast<std::uint32_t>(kLookOutsideTicks) == 0) {
         desk_->work->look_outside();
     }
-    return Transition::stay();
+    auto version = editor_parts::on_two_versions(*desk_, host_, [this](int id) { return press(id); });
+    return version ? std::move(*version) : Transition::stay();
 }
 
 ClickSound TextsScreen::click_sound(render::Point at) const {

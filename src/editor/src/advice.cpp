@@ -446,20 +446,24 @@ std::string own_end(const Plan& plan) {
     return out;
 }
 
+// As own_end() makes them: the words of one card, of two different ones, or those without a card alone. The same
+// sentence twice is the work of an author.
 bool is_own_end(std::string_view words, bool german) {
     constexpr std::string_view kBetween = "\n\n";
-    const auto own = [&](std::string_view part) {
-        const auto says = [&](const CardWords& card) { return pick(german, card.end.en, card.end.de) == part; };
-        return says(kNoCard) || std::ranges::any_of(kCardWords, says);
-    };
-    for (std::size_t next = 0; next != std::string_view::npos;) {
-        next = words.find(kBetween);
-        if (!own(words.substr(0, next))) {
-            return false;
-        }
-        words.remove_prefix(next == std::string_view::npos ? words.size() : next + kBetween.size());
+    if (words == pick(german, kNoCard.end.en, kNoCard.end.de)) {
+        return true;
     }
-    return true;
+    const auto card_of = [&](std::string_view part) {
+        return std::ranges::find_if(
+            kCardWords, [&](const CardWords& card) { return pick(german, card.end.en, card.end.de) == part; });
+    };
+    const std::size_t gap = words.find(kBetween);
+    const auto first = card_of(words.substr(0, gap));
+    if (first == kCardWords.end() || gap == std::string_view::npos) {
+        return first != kCardWords.end();
+    }
+    const auto second = card_of(words.substr(gap + kBetween.size()));
+    return second != kCardWords.end() && second != first;
 }
 
 std::vector<Piece> sentence_of(const Task& t, const Plan& plan, const std::vector<std::string>& rivals, bool german) {

@@ -22,6 +22,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
+#include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/editor_keys.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -260,6 +261,12 @@ TEST_CASE("campaign editor: a script that came with the files is asked for once 
     p.press(ui::Key::tab);  // START, CHANGE
     p.press(ui::Key::enter);
     REQUIRE(p.stack.top()->name() == "campaign-editor");
+    p.stack.tick();
+    REQUIRE(p.stack.top()->name() == "choice-box");  // the files are another version than the editor has saved
+    p.stack.handle({.type = ui::InputEvent::Type::key_down, .key = ui::Key::escape});
+    p.session.editor_desk.lock()->take_version = true;
+    p.stack.tick();
+    REQUIRE(p.stack.top()->name() == "campaign-editor");
     const auto to_play = [&p] {
         for (int n = 0; n < 100 && p.editor().focus() != ui::editor_spot::kPlay; ++n) {
             p.press(ui::Key::tab);
@@ -301,4 +308,73 @@ TEST_CASE("campaign editor: F1 in the program opens the list of its own keys (#2
     const auto own = ui::editor_key_help(ui::EditorKeys::guide);
     REQUIRE(list->lines().size() == own.size());
     CHECK(list->lines()[2].german == own[2].german);
+}
+
+TEST_CASE("campaign editor: two versions of a campaign are asked for in a box (#2840, needs MOO2_LBX_DIR)",
+          "[app][editor][data]") {
+    const std::string dir = data_dir();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const Language language : {Language::english, Language::german}) {
+        for (const bool take : {false, true}) {
+            const fs::path root = test::unique_root("campaign-editor-versions");
+            fs::remove_all(root);
+            Program p(dir, root, save::SidecarMode::modern, language);
+            p.open_list();
+            p.press(ui::Key::tab);
+            p.press(ui::Key::enter);
+            REQUIRE(p.stack.top()->name() == "campaign-editor");
+            p.press(ui::Key::character, 'a', true);
+            p.press(ui::Key::character, 'x');
+            const std::shared_ptr<ui::EditorDesk> desk = p.session.editor_desk.lock();
+            REQUIRE(desk);
+            editor::Work* const work = desk->work.get();
+            REQUIRE(work->save_now());
+            const std::string file = language == Language::german ? "text/de.json" : "text/en.json";
+            std::string text = work->document().file_text(file);
+            const std::size_t at = text.find("\"x\"");
+            REQUIRE(at != std::string::npos);
+            text.replace(at, 3, "\"theirs\"");
+            std::ofstream(work->folder() / file, std::ios::binary | std::ios::trunc) << text;
+            work->look_outside();
+            // The box comes by itself, says how far they differ, and where the other one lies afterwards.
+            for (int n = 0; n < 60; ++n) {
+                p.stack.tick();
+            }
+            const auto* box = dynamic_cast<const ui::ChoiceBoxScreen*>(p.stack.top());
+            REQUIRE(box != nullptr);
+            CHECK(box->options().size() == 2);
+            CHECK(box->options()[1].open);
+            CHECK(box->words().text.find("copies/") != std::string::npos);
+            CHECK(box->words().text.find(language == Language::german ? "1 Text" : "1 text") != std::string::npos);
+            // Closed, it is asked again by the button; nothing was decided.
+            p.press(ui::Key::escape);
+            REQUIRE(p.stack.top()->name() == "campaign-editor");
+            for (int n = 0; n < 60; ++n) {
+                p.stack.tick();
+            }
+            REQUIRE(p.stack.top()->name() == "campaign-editor");
+            CHECK(work->lamp() == editor::Work::Lamp::outside);
+            for (int n = 0; n < 100 && p.editor().focus() != ui::editor_spot::kChooseVersion; ++n) {
+                p.press(ui::Key::tab);
+            }
+            p.press(ui::Key::enter);
+            REQUIRE(p.stack.top()->name() == "choice-box");
+            for (int n = 0; n < 60; ++n) {
+                p.stack.tick();
+            }
+            for (int guard = 0; guard < 6 && p.stack.top()->name() == "choice-box"; ++guard) {
+                p.press(ui::Key::character, take ? '2' : '1');  // the number of the answer, also on a further page
+                if (p.stack.top()->name() == "choice-box") {
+                    p.stack.handle({.type = ui::InputEvent::Type::mouse_wheel, .wheel = -1});  // the next page
+                }
+            }
+            REQUIRE(p.stack.top()->name() == "campaign-editor");
+            p.stack.tick();
+            CHECK(work->plan().title == (take ? "theirs" : "x"));
+            CHECK(work->lamp() == editor::Work::Lamp::saved);
+            CHECK_FALSE(editor::Copies{editor::copies_folder(root) / work->folder().filename()}.files().empty());
+        }
+    }
 }

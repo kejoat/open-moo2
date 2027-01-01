@@ -616,14 +616,16 @@ bool Document::join(std::vector<Command> commands) {
 void Document::remember(Done step) {
     OPENMOO2_LOG_DEBUG("editor", "step {}: {} ({} changes)", done_.size() + 1, log::untrusted(step.name),
                        step.back.size());
-    undone_.clear();
+    forgotten_ = Forgotten{.undone = std::exchange(undone_, {})};
     done_.push_back(std::move(step));
     if (done_.size() > kMaxSteps) {
+        forgotten_->oldest = std::move(done_.front());
         done_.erase(done_.begin());
     }
 }
 
 void Document::tidy() noexcept {
+    forgotten_.reset();
     hand_.of_author.clear();
     for (std::vector<Done>* steps : {&done_, &undone_}) {
         for (Done& step : *steps) {
@@ -698,6 +700,7 @@ bool Document::step(std::vector<Done>& from, std::vector<Done>& to) {
     if (from.empty()) {
         return false;
     }
+    forgotten_.reset();
     Done step = std::move(from.back());
     from.pop_back();
     take_back(step.back);
@@ -719,8 +722,16 @@ bool Document::undo() {
     return step(done_, undone_);
 }
 void Document::drop_last() {
-    if (undo()) {
-        undone_.pop_back();
+    std::optional<Forgotten> before = std::move(forgotten_);
+    if (!undo()) {
+        return;
+    }
+    undone_.pop_back();
+    if (before) {
+        undone_ = std::move(before->undone);
+        if (before->oldest) {
+            done_.insert(done_.begin(), std::move(*before->oldest));
+        }
     }
 }
 bool Document::redo() {

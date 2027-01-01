@@ -163,6 +163,9 @@ struct EditorHost {
     std::function<Transition()> leave{};  // to the list
     std::function<Transition(const std::string& title, const std::string& text)> show_box{};
     std::function<std::uint32_t()> new_seed{};
+    // The box that asks which of two versions of the campaign goes on; `answer` gets whether the other one is taken.
+    // Closed without an answer it is asked again by the button in the line at the bottom.
+    std::function<Transition(const editor::Choice& choice, std::function<void(bool take)> answer)> choose_version{};
 };
 // A desk that goes away writes what is not saved yet, whatever ends it: the editor is left, the program ends, an error.
 struct EditorDesk {
@@ -176,6 +179,8 @@ struct EditorDesk {
     EditorPlace place{};
     // The player has said yes to the script of this campaign (#159): then no change of it asks again at this desk.
     bool script_known = false;
+    bool version_asked = false;          // the box has come by itself
+    std::optional<bool> take_version{};  // its answer, for the next tick of the page: true = the other version
 };
 
 inline constexpr MetalPanel kEditorPanel{{22, 22}, {316, 58}};
@@ -406,9 +411,11 @@ private:
 // The numbers of the spots, for the program's own tests.
 namespace editor_spot {
 inline constexpr int kBack = 1, kUndo = 2, kPlay = 3, kNext = 4, kRepair = 5, kTakeIt = 6, kConsole = 7, kStory = 8;
-// Stands in the place of kRepair when another program has changed the files, and that can happen while the button is
-// held: with a number of its own the release does nothing then.
+// The answers to the question which of two versions goes on (kTakeIt, too): no buttons, the box gives them.
 inline constexpr int kKeepMine = 9;
+// Asks it. It stands in the place of kRepair, and that can happen while the button is held: with a number of its own
+// the release does nothing then.
+inline constexpr int kChooseVersion = 139;
 inline constexpr int kTitle = 10, kSeat = 20, kRemoveRival = 30, kRace = 40, kStrength = 60;
 inline constexpr int kSize = 80, kNewGalaxy = 90, kGalaxyBefore = 91;
 inline constexpr int kMap = 100, kLess = 101, kMore = 102, kStarName = 103, kRemoveTask = 104, kCard = 110;

@@ -7,8 +7,11 @@
 #include <chrono>
 #include <cstdint>
 #include <format>
+#include <functional>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "campaign_boxes.hpp"
 #include "campaign_script.hpp"
@@ -24,6 +27,7 @@
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/editor/plain_words.hpp"
 #include "openmoo2/editor/rule_forms.hpp"
 #include "openmoo2/editor/work.hpp"
@@ -31,6 +35,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/race_description.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
 #include "openmoo2/ui/map_values.hpp"
 
@@ -160,6 +165,94 @@ std::shared_ptr<const ui::EditorNames> names_of_races(const Session& session) {
 
 ui::Transition start_test(const Options& options, Session& session, const std::shared_ptr<ui::EditorDesk>& desk);
 
+// The words of the box for two versions, and its two answers: keep, take.
+std::pair<std::string, std::vector<ui::ChoiceOption>> version_question(bool german, const editor::Choice& choice) {
+    const auto say = [german](std::string_view en, std::string_view de) { return std::string{german ? de : en}; };
+    // "3 texts", "1 station"
+    const auto count = [&say](std::size_t n, std::string_view one_en, std::string_view more_en, std::string_view one_de,
+                              std::string_view more_de) {
+        return std::format("{} {}", n, n == 1 ? say(one_en, one_de) : say(more_en, more_de));
+    };
+    std::vector<std::string> parts;
+    if (choice.difference.texts > 0) {
+        parts.push_back(count(choice.difference.texts, "text", "texts", "Text", "Texten"));
+    }
+    if (choice.difference.stations > 0) {
+        parts.push_back(count(choice.difference.stations, "station", "stations", "Station", "Stationen"));
+    }
+    if (choice.difference.other || parts.empty()) {
+        parts.push_back(say("other parts", "anderen Teilen"));
+    }
+    std::string differ = parts.front();
+    for (std::size_t i = 1; i < parts.size(); ++i) {
+        differ += (i + 1 == parts.size() ? say(" and ", " und ") : std::string{", "}) + parts[i];
+    }
+    const std::string mine = choice.mine_time.empty() ? say("not saved yet", "noch nicht gespeichert")
+                                                      : say("saved ", "gespeichert ") + choice.mine_time;
+    const std::string theirs = choice.gone                  ? say("its files are gone", "ihre Dateien sind weg")
+                               : choice.theirs_time.empty() ? say("time unknown", "Zeit unbekannt")
+                                                            : say("saved ", "gespeichert ") + choice.theirs_time;
+    std::string text = std::format("{}\n\n{}: {}\n{}: {}",
+                                   say("The folder of this campaign has another version than the editor.",
+                                       "Der Ordner dieser Kampagne hat eine andere Fassung als der Editor."),
+                                   say("In the editor", "Im Editor"), mine, say("In the folder", "Im Ordner"), theirs);
+    if (choice.third_time) {
+        text += "\n" + say("A third version, saved ", "Eine dritte Fassung, gespeichert ") + *choice.third_time +
+                say(", is kept as well.", ", bleibt auch erhalten.");
+    }
+    if (!choice.gone) {
+        text += std::format(
+            "\n{} {}.\n\n{} copies/{}. {}", say("They differ in", "Sie unterscheiden sich in"), differ,
+            say("Nothing is lost: the version you do not choose is kept whole, as a file with your campaigns, and its "
+                "name is shown to you then. The folder:",
+                "Nichts geht verloren: Die Fassung, die du nicht wählst, bleibt ganz erhalten, als Datei bei deinen "
+                "Kampagnen, und ihr Name wird dir dann gezeigt. Der Ordner:"),
+            path_to_text(choice.copies.filename()), say("Any zip program opens it.", "Jedes Zip-Programm öffnet sie."));
+    }
+    std::vector<ui::ChoiceOption> options;
+    options.push_back({.text = say("Keep the version of the editor", "Die Fassung des Editors behalten")});
+    options.push_back({.text = say("Take the version of the folder", "Die Fassung des Ordners nehmen"),
+                       .reason = choice.can_take ? std::string{}
+                                 : choice.gone   ? say("There is nothing in the folder.", "Im Ordner liegt nichts.")
+                                 : choice.half   ? say("Some of its files are new and some are old.",
+                                                       "Einige ihrer Dateien sind neu, andere alt.")
+                                               : say("The editor cannot open it.", "Der Editor kann sie nicht öffnen."),
+                       .open = choice.can_take});
+    return {std::move(text), std::move(options)};
+}
+
+// Which of two versions of a campaign goes on: when each was saved, how far they differ, and where the other one lies
+// afterwards.
+ui::Transition version_box(Session& session, const editor::Choice& choice, std::function<void(bool take)> answer) {
+    auto art = ui::load_notice_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    if (!art || !fonts) {
+        OPENMOO2_LOG_WARN("app", "campaign editor: no box for two versions: {}", !art ? art.error() : fonts.error());
+        return ui::Transition::stay();
+    }
+    const auto say = [&session](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    const auto [text, options] = version_question(session.language == Language::german, choice);
+    std::vector<ui::ChoiceOption> shown;
+    for (const ui::ChoiceOption& o : options) {
+        shown.push_back(
+            {.text = render::utf8_to_font_text(o.text), .reason = render::utf8_to_font_text(o.reason), .open = o.open});
+    }
+    return ui::Transition::push(std::make_unique<ui::ChoiceBoxScreen>(
+        *art, *fonts,
+        ui::ChoiceBoxScreen::Words{.title = render::utf8_to_font_text(say("Two versions", "Zwei Fassungen")),
+                                   .text = render::utf8_to_font_text(text),
+                                   .back = render::utf8_to_font_text(say("Back", "Zurück")),
+                                   .next = render::utf8_to_font_text(say("Next", "Weiter"))},
+        std::move(shown),
+        ui::ChoiceBoxScreen::Hooks{.choose =
+                                       [answer = std::move(answer)](std::size_t option) {
+                                           answer(option == 1);
+                                           return ui::Transition::pop();
+                                       },
+                                   .leave = [] { return ui::Transition::pop(); }},
+        ui::BoxPlace::screen));
+}
+
 // The screen of a desk; the desk goes on when the screen comes back after a test.
 Expected<std::unique_ptr<ui::Screen>, std::string> screen_of(const Options& options, Session& session,
                                                              std::shared_ptr<ui::EditorDesk> desk) {
@@ -177,6 +270,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> screen_of(const Options& opti
         return show_campaign_boxes(session, {{title, text}}, {});
     };
     host.new_seed = clock_seed;
+    host.choose_version = [&session](const editor::Choice& choice, std::function<void(bool)> answer) {
+        return version_box(session, choice, std::move(answer));
+    };
     return ui::open_editor_page(std::move(*art), names_of_races(session), std::move(desk), session.language,
                                 std::move(host));
 }
@@ -286,7 +382,9 @@ std::string save_open_editor(Session& session) {
         return {};
     }
     desk->work->finish_typing();  // a text that was just emptied is none, or gets its words back
-    if (desk->work->save_now()) {
+    const bool kept = desk->work->rescue();
+    const editor::Words &beside = desk->work->beside(), &why = desk->work->why();
+    if (kept && beside.empty()) {
         // What the page would have said a moment later nobody would read any more.
         const editor::Words note = desk->work->take_note();
         return note.empty()
@@ -294,15 +392,14 @@ std::string save_open_editor(Session& session) {
                    : std::format("{} {}", campaign_words(session, note.en, note.de),
                                  campaign_words(session, "Do you want to leave?", "Willst du das Programm verlassen?"));
     }
-    // Written beside the changes of another program it is not lost, but the player must know where it is.
-    const bool kept = desk->work->rescue();
-    const editor::Words& why = desk->work->why();
-    if (kept) {
+    if (kept) {  // it is not lost, but the player must know where it is
         return campaign_words(session,
-                              "Another program has changed the files of your campaign. Your own version lies among the "
-                              "copies now. Do you want to leave?",
-                              "Ein anderes Programm hat die Dateien deiner Kampagne geändert. Deine eigene Fassung "
-                              "liegt jetzt bei den Kopien. Willst du das Programm verlassen?");
+                              std::format("There are two versions of your campaign, and you have not chosen yet. {} Do "
+                                          "you want to leave?",
+                                          beside.en),
+                              std::format("Von deiner Kampagne gibt es zwei Fassungen, und du hast noch nicht gewählt. "
+                                          "{} Willst du das Programm verlassen?",
+                                          beside.de));
     }
     return std::format("{} {} {}",
                        campaign_words(session, "Your campaign in the editor is not saved.",

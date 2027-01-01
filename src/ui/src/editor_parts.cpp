@@ -289,6 +289,51 @@ void Backdrop::draw_frame(Surface& surface, NativePainter& painter, const Consol
     draw_console_title(painter, frame, title);
 }
 
+Transition ask_version(EditorDesk& desk, const EditorHost& host) {
+    desk.version_asked = true;
+    const auto choice = desk.work->question();
+    return choice && host.choose_version
+               ? host.choose_version(*choice, [&desk](bool take) { desk.take_version = take; })
+               : Transition::stay();
+}
+
+std::optional<Transition> long_words(const EditorHost& host, const std::string& title, const std::string& words) {
+    constexpr std::size_t kMost = 100;  // bytes; the line at the bottom of the narrowest page has room for so many
+    return words.size() > kMost && host.show_box ? std::optional{host.show_box(title, words)} : std::nullopt;
+}
+
+std::optional<Transition> on_two_versions(EditorDesk& desk, const EditorHost& host,
+                                          const std::function<Transition(int id)>& press) {
+    if (const auto take = std::exchange(desk.take_version, std::nullopt)) {
+        desk.version_asked = false;  // when it does not count, as there is another version by now, it is asked again
+        return press(*take ? editor_spot::kTakeIt : editor_spot::kKeepMine);
+    }
+    if (desk.work->lamp() != editor::Work::Lamp::outside) {
+        desk.version_asked = false;
+        return std::nullopt;
+    }
+    return desk.version_asked || desk.work->typing() ? std::nullopt : std::optional{ask_version(desk, host)};
+}
+
+std::optional<editor::Words> before_leaving(EditorDesk& desk, bool& anyway) {
+    editor::Work& work = *desk.work;
+    const bool kept = work.rescue();  // the one try: a file that was held for a moment changes nothing in between
+    if (editor::Words note = work.take_note(); !note.empty()) {  // nobody would read it any more
+        return note;
+    }
+    if ((kept && work.beside().empty()) || std::exchange(anyway, true)) {
+        return std::nullopt;
+    }
+    return kept ? editor::Words{work.beside().en + " Once more leaves.",
+                                work.beside().de + " Noch einmal verlässt den Editor."}
+                : editor::Words{
+                      std::format("Not saved: {} Once more leaves all the same, and the last changes are lost.",
+                                  work.why().en),
+                      std::format("Nicht gespeichert: {} Noch einmal verlässt den Editor trotzdem, die letzten "
+                                  "Änderungen gehen verloren.",
+                                  work.why().de)};
+}
+
 Bilingual lamp_words(editor::Work::Lamp lamp) noexcept {
     constexpr std::array<Bilingual, 5> kLamps{{{"", ""},
                                                {"saved", "gespeichert"},

@@ -50,6 +50,20 @@ void drop_beside(const std::filesystem::path& file) noexcept;
                                                       std::span<const std::uint8_t> bytes,
                                                       std::chrono::milliseconds patience = kPatience);
 
+// Makes a file under a name that nobody has, whole or not at all. FileProblem::held = the name is taken; whatever has
+// it stays as it is.
+[[nodiscard]] std::optional<FileProblem> make_file(const std::filesystem::path& file,
+                                                   std::span<const std::uint8_t> bytes,
+                                                   std::chrono::milliseconds patience = kPatience);
+
+// Replaces a file with a temporary name of this very call, for a folder in which others write, too: what is called
+// `<file>.tmp` there is theirs. One that a stop leaves behind stays. `ready` is asked right before each try to take the
+// old one's place; false = it is left as it is, and that is FileProblem::held.
+[[nodiscard]] std::optional<FileProblem> replace_file_when(const std::filesystem::path& file,
+                                                           std::span<const std::uint8_t> bytes,
+                                                           const std::function<bool()>& ready,
+                                                           std::chrono::milliseconds patience = kPatience);
+
 // Makes a file that is not there yet, whole or not at all. One that is there stays as it is, also when another program
 // has made it in the same moment: that is no problem either, so read the file afterwards.
 [[nodiscard]] std::optional<FileProblem> create_file(const std::filesystem::path& file,

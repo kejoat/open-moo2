@@ -18,6 +18,7 @@
 
 #include "../../src/editor/src/rule_parts.hpp"
 #include "../test_tmp.hpp"
+#include "kept_copies.hpp"
 #include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/json.hpp"
@@ -1220,7 +1221,7 @@ TEST_CASE("rules: files taken over from outside are not taken back by the next n
             << text.replace(text.find(tree.find("title")->string), tree.find("title")->string.size(), title);
         work->look_outside();
         REQUIRE(work->lamp() == Work::Lamp::outside);
-        REQUIRE(work->take_outside().empty());
+        REQUIRE(test::answer(*work, true).empty());
         REQUIRE(work->plan().title == title);
         set(1);
         CHECK(work->plan().title == title);

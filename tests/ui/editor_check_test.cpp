@@ -604,12 +604,14 @@ TEST_CASE("editor, list of mistakes review: a held repair does not become KEEP M
         std::ofstream(file, std::ios::binary | std::ios::app) << "\n";
         h.work().look_outside();
         REQUIRE(h.work().lamp() == editor::Work::Lamp::outside);
-        CHECK(h.has(editor_spot::kKeepMine));
+        CHECK(h.has(editor_spot::kChooseVersion));
         CHECK_FALSE(h.has(kRepair));
         e.type = InputEvent::Type::mouse_up;
         h.fields.stack.handle(e);
         CHECK(h.work().lamp() == editor::Work::Lamp::outside);  // the author still has to choose
-        h.click(editor_spot::kKeepMine);
+        REQUIRE(h.work().question());
+        h.desk->take_version = false;
+        h.fields.stack.tick();
         CHECK(h.work().lamp() != editor::Work::Lamp::outside);
     }
 }

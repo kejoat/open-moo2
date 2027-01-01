@@ -35,10 +35,17 @@ struct Seen {
     std::map<std::string, std::string> kinds{};  // of each station: "map", "ending"
     std::map<std::string, std::string> odd{};    // files of texts that are no list of them, as JSON
     std::string main{};                          // the first language
+    bool script = false;                         // there is one, and it may show any text by its name
+    std::string bytes{};  // the names and hashes of all files: a whole version, not its texts alone
     friend bool operator==(const Seen& a, const Seen& b) {
         return a.parts == b.parts && a.left == b.left && a.odd == b.odd;
     }
 };
+
+// The same files to the last byte; two versions can have the same texts and differ in a goal.
+inline bool same_version(const Seen& a, const Seen& b) {
+    return a.bytes == b.bytes;
+}
 
 // A value on one line. A long one is known by its beginning, its length and its hash: a campaign may have a million
 // letters, and the walk remembers many states of it.
@@ -102,7 +109,11 @@ inline void places_in(const JsonValue& v, const std::string& at, std::map<std::s
 
 inline Seen seen_in(const campaign::PackageFiles& files) {
     Seen out;
-    for (const auto& [name, text] : files.files) {
+    std::vector<std::pair<std::string, std::string>> sorted = files.files;
+    std::ranges::sort(sorted);
+    for (const auto& [name, text] : sorted) {
+        out.script = out.script || name == "script/main.lua";
+        out.bytes += name + " " + sha256_hex(text) + "\n";
         const JsonParseResult read = name.ends_with(".json") ? parse_json(text) : JsonParseResult{};
         if (!read.value) {
             continue;
@@ -213,15 +224,26 @@ inline std::string taken(const Seen& before, const Seen& now, const Allowed& all
         return after_renaming(was, allowed.renamed) == is;
     };
     std::set<std::string> known;
-    std::vector<Versions> gone;
-    for (const auto& [old, versions] : before.parts) {
+    std::vector<const std::pair<const std::string, Versions>*> gone;
+    for (const auto& part_before : before.parts) {
+        const auto& [old, versions] = part_before;
         const std::string place = allowed.moves(old);
         const auto found = now.parts.find(place);
         if (found == now.parts.end()) {
             if (!allowed.goes(old)) {
                 return std::format("{} is gone", old);
             }
-            gone.push_back(versions);
+            gone.push_back(&part_before);
+            // Its text stays with every word of it when a script may show it.
+            const auto text = now.texts.find(before.names.at(old));
+            const auto all_there = [&](const auto& v) {
+                return allowed.becomes.contains({old, v.first}) || same(v.second, version_in(text->second, v.first));
+            };
+            if (before.script && !versions.empty() &&
+                (text == now.texts.end() || !std::ranges::all_of(versions, all_there))) {
+                return std::format("{} is gone, and with it the text {} that the script may show", old,
+                                   before.names.at(old));
+            }
             continue;
         }
         known.insert(place);
@@ -257,13 +279,35 @@ inline std::string taken(const Seen& before, const Seen& now, const Allowed& all
             return std::format("{} is new", place);
         }
         // What stands behind a part that went moves up in its list: it is no new one.
-        if (std::ranges::find(gone, versions) != gone.end()) {
+        // The field that was open there may have been filled in the same step.
+        const auto moved = [&](const auto* part) {
+            std::set<std::string> languages;
+            for (const Versions* v : {&part->second, &versions}) {
+                for (const auto& [language, words] : *v) {
+                    languages.insert(language);
+                }
+            }
+            return std::ranges::all_of(languages, [&](const std::string& language) {
+                const auto wanted = allowed.becomes.find({part->first, language});
+                const std::string is = version_in(versions, language);
+                return wanted != allowed.becomes.end() ? fits(wanted->second, is)
+                                                       : version_in(part->second, language) == is;
+            });
+        };
+        if (std::ranges::any_of(gone, moved)) {
             continue;
         }
         for (const auto& [language, words] : versions) {
             if (language != now.main) {
                 return std::format("the new {} speaks {}: {}", place, language, words);
             }
+        }
+    }
+    for (const auto& [at, wanted] : allowed.becomes) {
+        const auto part = now.parts.find(at.first);
+        const std::string is = part != now.parts.end() ? version_in(part->second, at.second) : kNone;
+        if (!before.parts.contains(at.first) && !fits(wanted, is)) {
+            return std::format("the new {} in {} is {}, wanted {}", at.first, at.second, is, wanted);
         }
     }
     for (const auto& [name, versions] : before.left) {

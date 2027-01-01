@@ -3,6 +3,8 @@
 // The program is closed while a text of a campaign is being typed (#2515), without game data: what was just emptied is
 // finished as if the author had left the field, and the files hold no blank text.
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <utility>
@@ -13,6 +15,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/campaign/package.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/editor/work.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
 
@@ -61,4 +64,30 @@ TEST_CASE("campaign editor: closing the program says why a text was taken back (
     CHECK(said.ends_with("Do you want to leave?"));
     CHECK(desk->work->lamp() == editor::Work::Lamp::saved);
     CHECK(app::save_open_editor(session).empty());  // it was said
+}
+
+TEST_CASE("campaign editor: closing the program tells of two versions only when there are two (#2840)",
+          "[app][editor][review]") {
+    test::Bench b;
+    REQUIRE(b.work->save_now());
+    const auto desk = std::make_shared<ui::EditorDesk>();
+    desk->work = std::move(b.work);
+    app::Session session;
+    session.editor_desk = desk;
+    REQUIRE(desk->work->type(editor::Work::Text::begin, "t", "Another word").empty());
+    {
+        bool first = true;  // the disk refuses once
+        const InsteadOfFlush once{[&first](const std::filesystem::path&) { return !std::exchange(first, false); }};
+        const std::string said = app::save_open_editor(session);
+        CHECK(said.starts_with("Your campaign in the editor is not saved."));
+        CHECK(said.find("two versions") == std::string::npos);
+    }
+    CHECK(app::save_open_editor(session).empty());
+    CHECK(desk->work->lamp() == editor::Work::Lamp::saved);
+    // And with two versions it says so, and how they are kept.
+    REQUIRE(desk->work->type(editor::Work::Text::begin, "t", "Mine").empty());
+    std::ofstream(desk->work->folder() / "text" / "en.json", std::ios::binary | std::ios::app) << "\n";
+    const std::string two = app::save_open_editor(session);
+    CHECK(two.starts_with("There are two versions of your campaign"));
+    CHECK(two.find("Both versions are kept") != std::string::npos);
 }

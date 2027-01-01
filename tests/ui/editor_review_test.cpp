@@ -7,8 +7,10 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 
 #include "editor_desk.hpp"
+#include "openmoo2/core/safe_file.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::test;
@@ -27,7 +29,28 @@ TEST_CASE("editor: with files changed outside the first Escape says what the sec
     d.fields.key(Key::escape);
     CHECK(d.left == 0);
     CHECK(d.screen->status() != outside);
-    CHECK(d.screen->status().starts_with("Not saved"));
+    CHECK(d.screen->status().find("Both versions are kept, and you are asked again. Once more leaves.") !=
+          std::string::npos);
+}
+
+TEST_CASE("editor: a file that is held for a moment while leaving makes no second version", "[ui][editor][review]") {
+    Desk d;
+    d.fields.type("Mine");
+    REQUIRE(d.desk->work->save_now());
+    d.fields.type("!");
+    {
+        bool first = true;  // the disk refuses once
+        const InsteadOfFlush once{[&first](const std::filesystem::path&) { return !std::exchange(first, false); }};
+        d.fields.key(Key::escape);
+    }
+    CHECK(d.left == 0);
+    CHECK(d.screen->status().starts_with("Not saved: "));
+    for (int n = 0; n < 3 && d.left == 0; ++n) {
+        d.fields.key(Key::escape);
+    }
+    CHECK(d.left == 1);
+    CHECK(d.desk->work->lamp() == editor::Work::Lamp::saved);
+    CHECK(d.desk->work->beside().empty());
 }
 
 TEST_CASE("editor: a goal written by hand can be reached, chosen and removed", "[ui][editor][review]") {

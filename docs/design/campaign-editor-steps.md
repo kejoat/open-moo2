@@ -89,19 +89,50 @@ the English sentence; the editor has its own sentence for them in both languages
 
 Checks that are certain and need the galaxy (more systems asked than there are, a place out of reach) are the editor's own and never stop a start. What is merely hard is not said.
 
-### 3.4 Saving
+### 3.4 Saving (#2840)
 
-One second after the last change the files are written beside and renamed, as saves are. There is no journal of the changes: at most one second is lost. **When several files change together** (an id that texts name, too),
-the new state is noted whole in the folder of the copies before; a program that was stopped in between finishes the writing at its next start, unless somebody has worked on the files since. The lamp says *saved*, *saving* or *not saved* with the
-reason (disk full, folder locked), and leaving waits for it.
+One second after the last change everything is saved, and ten seconds after the first one when somebody types on and on; a new campaign after three seconds, for its folder gets the name of its title. A field that was just emptied waits until it has words again or is left. There is no journal: what is younger than that is lost when the program stops. The lamp says *saved*, *saving* or *not saved* with the reason. **First the whole campaign goes into ONE file, the state,
+in one step; then its single files are written into the folder, which is what the author and other programs see.** So at every moment one whole version lies on the disk, and only one question is ever left: *is the folder what the
+state says?*
 
-**Copies:** one for each day of work, one before packing, one before a newer program changes the file for the first time (a day has one copy for each version of the program); ten of them, in a folder of their own, never inside the campaign. A copy the author has given a name (SAVE AS A
-VERSION) is not counted and stays. GO BACK TO shows the list with what differs in numbers ("2 stations, 14 texts"), and going back is an undo step.
+**The state** is `campaigns/copies/NAME/saved.omcampaign`: a campaign as one file, written by the writer of `campaign pack`, so any zip program opens it. Its `readme.txt` says in lines for people and for us: the time, the program, whether the folder
+is done, the SHA-256 of each file in it, that of each file that lay in the folder **before**, and last its own. It is read with the same zip reader but without the strict list of a campaign's places, because a version of somebody else is kept
+the same way and may be anything (31 languages, no `campaign.json`). What is written is first read back in memory; then it goes to a temporary name of this one call, is flushed, and renamed. Reading it has three answers: **not there** (the folder counts), **whole** (every hash is right),
+**not readable**: held by another program = nothing is done now, it is tried again; made by a newer program = the campaign asks for that one; damaged = it is renamed, never deleted, the folder is opened and the author is told so.
+
+**Four rules**
+
+1. **A copy first.** Before anything is written over that is not exactly what this program wrote or read last, all of it goes to the copies, at that moment and every time, and is read again there. The page names the file.
+2. **Only our own goes.** Deleted are day copies with a name we give, that hold what we wrote, and nothing else. A new file never takes a name that is there.
+3. **An error is no answer.** When the question cannot be shown nothing is chosen; an answer counts only for the versions that were shown, and *saved* is said only when the whole state was read again.
+4. **One way to read.** Whoever plays, lists, checks or packs a campaign asks `read_work()`, under the same lock.
+
+**Saving:** lock the folder; read state and folder; is there a version this program neither wrote nor read, and nobody has answered about it: ask. Else write the state (*not done*, with the hashes of what lies in the folder); replace the single files that differ, each
+compared once more right before; read everything again; write the state *done* and read it. Nothing is ever rolled back: a new campaign, a second try and a save that was cut off are this same way.
+
+| Stopped, or a fault | What the author finds |
+|---|---|
+| before the state has its name (disk full, too) | the version before, state and folder |
+| after it, before, between or behind the single files (killed; a file held or write-protected; disk full) | the new version, from the state. Every file of the folder is the one before or the one after, so the saving goes on without a question, after a copy of the folder as it was found; the lamp says which file is in the way. Leaving is safe |
+| after *done* | the new version |
+| the folder is anything else than *done* says, or than before and after allow (a text program, OpenMOO2 before 0.168, a restored backup) | the question. Both lie there whole; nothing is written before the answer |
+
+**The question** shows for each version whose it is, its time and in how many texts and stations they differ. TAKE IT / KEEP MINE: the other one goes to the copies first and is read again there; only then it may be written over. A folder that is no
+campaign, or in which some files are new, some old and one is neither (a saving was cut off and then a file changed), cannot be taken, only the other answer is offered.
+
+- **Two programs at once:** one lock for the whole computer; who finds another version than its own asks. Where a folder cannot be locked, the comparison before each file and the reading behind the last one are what is left: *saved* is said only when state and folder are both this version.
+- **Files of others** in the folder are never read as ours, moved or deleted, nor are temporary files: each of ours has a name of its own, one that a stop leaves behind stays and is no fault of the campaign.
+- **The folder deleted:** the state stays, as the copies do, and the list shows it only when a saving was cut off or a part of the folder is left. **Renamed:** it opens under the new name like a folder without a state. **New:** a name is free only when neither a folder nor a state has it.
+- **Whoever else reads** gets the state while a saving is not done, else the folder; when the state cannot be read, or an older program has left a note, the line says so and CHANGE opens the campaign. The tool never writes where the editor saves.
+- **Leaving with the question open:** the own version becomes the state and the state of before a copy, so the next start asks again with all of it. A state of another program stays, then the own version goes to the copies. The page says which of the two it was before it lets go.
+- **Copies** are files like the state: one for each day of work (ten; the oldest go), and every version that was not chosen (these stay). The folders that programs before 0.168 have made stay as they are.
+- **What 0.165 and 0.166 left:** their note `unfinished` is never finished. It is renamed in one step to a copy, and the author is told where it lies, unless the folder says the same. **Opened with 0.166 again** a campaign is a folder as always; that program does not see the state, and what it saves is a version of somebody else here: the question.
+- **What this does not hold:** somebody who swaps a file in the instant between our look and our writing; files that are moved by hand between the folders of the editor; a program before 0.168 that brings a file of a cut-off saving back to exactly its old
+  bytes. It has to hold for a stop at any moment, two windows of the editor, a text program, an older version, a folder that is kept in step with others, and a disk that is full or write-protected.
+
+**What goes:** the note with its rules, finishing it for oneself and for others, the way back after a fault, the first saving as a way of its own, taking copies apart file by file.
 
 **An open field that has just been emptied** is not written; what may be written when stands in section 3.17.
-
-**The file was changed by somebody else** (a text program, a synchronised folder) while it is open: seen when the window gets the focus and before each writing. Both are kept: "The file was changed outside. TAKE IT / KEEP MINE",
-and the other one goes to the copies.
 
 ### 3.5 A file made by a newer version
 
@@ -380,16 +411,16 @@ text, nor something that is no text (a list that stands there by a slip), and a 
 | **A ready-made story** | The texts of the stations | Those of the campaign, and what no part shows |
 | **A table is read** | Translations of texts the campaign has, each named by the reader of the table; over another one only when it belongs to this table's words, or the author says so twice | The first language; a text the table does not have; a file that holds something else than texts |
 | **Undo, Redo** | The state before or after a step, as a whole. An open field is finished first, so what it became belongs to its step; when its typing had to be taken back for want of room, that was the step | A state that never was, as an empty translation |
-| **TAKE IT** | All files of the other program, as one step; the own version is kept among the copies and comes back with Undo. When that program was stopped while saving, its saving is finished first; KEEP MINE and saving do the same. The note about it says which files it had, with their hashes, and whose it is. When a file of the note is missing or somebody has worked on the campaign since, nothing is finished: the files stay as they are, what was to be saved goes to the copies, and the page says so | A mixture of both, half of a saving |
-| **KEEP MINE** | The own version; the other one is kept among the copies first | - |
-| **By itself, one second after the last change** | What the document says, unless the open field is empty | - |
-| **At once: PLAY, leaving, writing a table, the end of the program** | The same, after the open field is finished. When another program has changed the files, the own version goes to the copies | - |
-| **The first saving of a new campaign** | Its files, `campaign.json` last. What was written is what the next saving compares with, so a change of somebody else in the same moment is seen. Only names that are free are taken; when one is not, the campaign goes into another folder | Over what somebody else has put there; a file that is not the editor's own any more is not taken away, nor a folder with something in it |
-| **Another program at the same time** | One writes, the other waits up to a second and tries again, whoever is signed in at this computer (`FolderLock`, whole computer), also for the copies that two programs make when they close. Each file is compared with what is known of it right before it is replaced | Over a change that is not known |
+| **TAKE IT** | All files of the other version, as one step; the own version is kept among the copies and comes back with Undo (3.4) | A mixture of both, half of a saving |
+| **KEEP MINE** | The own version; every other one is kept among the copies first | - |
+| **By itself, one second after the last change, ten after the first** | What the document says, unless the open field is empty | - |
+| **At once: PLAY, leaving, writing a table, the end of the program** | The same, after the open field is finished. While the question is open, the own version is kept beside the other one, and the next start asks again | - |
+| **The first saving of a new campaign** | The same as every other: the state first, then the files | Over what somebody else has put into the folder meanwhile: that is the question |
+| **Another program at the same time** | One writes, the other waits up to a second and tries again, whoever is signed in at this computer (`FolderLock`). Each file is compared with what was read right before it is replaced | Over a version that is not known |
 
 - **Never more than can be read again:** what a step would make is measured as the game measures it: the size of each file and of all together, the texts of a language, and the languages (30). What is too much is refused with a sentence before anything is changed.
 - **What the page has to say is said:** DONE and closing the program wait once for a sentence nobody would read any more.
-- **Where a folder cannot be locked** (some network drives) a campaign is saved all the same, for otherwise nobody could work there; then only the comparison protects it, and between that and the writing lie less than a thousandth of a second.
+- **How the files get onto the disk,** and what is found after a stop, stands in 3.4. The rule there: after any stop every version somebody was told is saved lies there whole.
 - **The walk** makes a small campaign with two languages, texts that several parts share, leftovers, lists in the place of texts, a guide with second texts, sometimes a script; then it types, leaves fields, changes chart, goals, events and the plan, repairs, undoes, does again, waits,
   loses the program, sends a table and lets a second program write in between: that one may be stopped in the middle of saving, or close in the same second. Some campaigns have a file that is nearly full, a language without its file, or drafts called like words of the file. The walk knows each text by the place where
   the player reads it, from the files alone and not with the editor's functions, and says after each step what is gone, new or different without a reason. A step that runs into the editor's own rule is a fault, too: the rule is the last net, not the way. The normal test
@@ -478,7 +509,7 @@ This also says for whom the editor is: for stories of one to perhaps twenty stat
 2. **The first version stays the last.** The guide is quickly good enough and the chart never comes. Answer: the guide is a permanent part of the design, so nothing is thrown away; E5 has its own issue from the start.
 3. **Text input** has traps no test without a window shows: dead keys, other keyboards, a language that is typed with an extra window. Answer: E1 is a step of its own and is tried on Windows and Linux by hand.
 4. **Two truths:** the editor accepts what the game refuses, or the other way round. Answer: one reader, and every template, card and repair is run through it in a test.
-5. **Lost work.** Answer: section 3.4, and a test that stops the program at every moment of a writing.
+5. **Lost work.** Answer: section 3.4, and tests that stop the program at every step of a saving.
 6. **The numbers that fit are wrong** and the first map is boring or impossible. Answer: a test plays the maps of the guide with the computer in the player's place, 100 galaxies, and counts how often the goal is reached in time.
 
 ## 8. How it is tested

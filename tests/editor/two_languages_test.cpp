@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "../test_tmp.hpp"
+#include "kept_copies.hpp"
 #include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
@@ -260,7 +261,7 @@ TEST_CASE("editor refusals: the work on a campaign says in both languages why so
     write(work->folder() / "campaign.json", "{ broken");
     work->look_outside();
     REQUIRE(work->lamp() == Work::Lamp::outside);
-    both("broken outside", work->take_outside());
+    both("broken outside", test::answer(*work, true));
 
     // No galaxy: neither for a new campaign nor for another plan.
     int looks = 0;
@@ -290,7 +291,7 @@ TEST_CASE("editor refusals: the work on a campaign says in both languages why so
     auto opened = Storage::open(folder, std::nullopt);
     REQUIRE(opened.has_value());
     write(folder / "text/en.json", "{ \"title\": \"Another\" }");
-    const auto kept = opened->storage.keep_mine(now());
+    const auto kept = opened->storage.keep_mine(opened->document);
     REQUIRE_FALSE(kept.has_value());
     both("no folder for copies", kept.error());
 }

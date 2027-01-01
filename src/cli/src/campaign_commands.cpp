@@ -135,9 +135,9 @@ CommandResult run_campaign_check(const CommandContext& ctx) {
     if (!path) {
         return path.error();
     }
-    auto files = campaign::read_files(*path, german);
+    auto files = editor::read_work(*path);
     if (!files) {
-        return failure("bad-campaign", files.error());
+        return failure("bad-campaign", german ? files.error().de : files.error().en);
     }
     const auto package = campaign::open_package(std::move(*files));
     if (!package) {
@@ -217,9 +217,9 @@ CommandResult run_campaign_info(const CommandContext& ctx) {
     if (!path) {
         return path.error();
     }
-    auto files = campaign::read_files(*path, german);
+    auto files = editor::read_work(*path);
     if (!files) {
-        return failure("bad-campaign", files.error());
+        return failure("bad-campaign", german ? files.error().de : files.error().en);
     }
     const auto package = campaign::open_package(std::move(*files));
     if (!package) {
@@ -289,9 +289,9 @@ CommandResult run_campaign_pack(const CommandContext& ctx) {
     if (!folder) {
         return folder.error();
     }
-    auto read = campaign::read_folder(*folder, german);
+    auto read = editor::read_work(*folder);
     if (!read) {
-        return failure("bad-campaign", read.error());
+        return failure("bad-campaign", german ? read.error().de : read.error().en);
     }
     const auto package = campaign::open_package(std::move(*read));
     if (!package) {
@@ -341,8 +341,12 @@ CommandResult run_campaign_pack(const CommandContext& ctx) {
         return not_playable(target, opened.error(), german);
     }
     if ((*opened)->sha256 != (*package)->sha256) {
-        return failure("changed", german ? "Der Ordner hat sich beim Packen geändert. Versuch es noch einmal."
-                                         : "the folder has changed while it was packed; try again");
+        return failure("changed",
+                       german
+                           ? "Der Ordner hat sich beim Packen geändert, oder der Kampagnen-Editor wurde beim "
+                             "Speichern unterbrochen. Öffne die Kampagne im Editor und versuch es noch einmal."
+                           : "the folder has changed while it was packed, or the campaign editor was interrupted while "
+                             "it saved; open the campaign in the editor and try again");
     }
     if (const auto problem = replace_file(out, bytes)) {
         return failure("io", std::format("{}: {}", target, file_problem_text(*problem, bytes.size())));

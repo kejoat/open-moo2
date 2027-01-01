@@ -5,6 +5,7 @@
 // field, and the parts of the large pages: their sizes, their colours, fields, and the frame with the star field.
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -21,6 +22,7 @@
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/reading_font.hpp"
+#include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/star_map.hpp"
 #include "openmoo2/ui/text_edit.hpp"
 
@@ -121,6 +123,26 @@ private:
     render::Rect sky_at_{};
     render::Framebuffer8 sky_{};
 };
+
+// ---- two versions of the campaign (editor/storage.hpp)
+// ---------------------------------------------------------------
+
+inline constexpr Bilingual kTwoVersions{"There are two versions of this campaign. Which one goes on?",
+                                        "Von dieser Kampagne gibt es zwei Fassungen. Welche soll bleiben?"};
+inline constexpr Bilingual kChooseWord{"Choose", "Entscheiden"};
+// Opens the box. Without one nothing is chosen: there is nothing to ask any more, or the page says why it cannot.
+[[nodiscard]] Transition ask_version(EditorDesk& desk, const EditorHost& host);
+// For the end of each tick of a page: the answer of the box is pressed there, and the box comes by itself once, not
+// while somebody types. Nothing = the page goes on.
+[[nodiscard]] std::optional<Transition> on_two_versions(EditorDesk& desk, const EditorHost& host,
+                                                        const std::function<Transition(int id)>& press);
+// Before a page leads out of the editor: saves, or keeps the campaign beside another version. What the author has to
+// read first; nothing = go. Whoever tries once more goes in any case (`anyway`).
+[[nodiscard]] std::optional<editor::Words> before_leaving(EditorDesk& desk, bool& anyway);
+// What the line at the bottom has no room for, as with the names of files: a box with it. Nothing = it fits.
+[[nodiscard]] std::optional<Transition> long_words(const EditorHost& host, const std::string& title,
+                                                   const std::string& words);
+inline constexpr Bilingual kBoxTitle{"Campaign", "Kampagne"};
 
 // The word of the lamp "saved".
 [[nodiscard]] Bilingual lamp_words(editor::Work::Lamp lamp) noexcept;

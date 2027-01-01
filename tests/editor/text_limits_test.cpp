@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "kept_copies.hpp"
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/editor/copies.hpp"
@@ -57,14 +58,14 @@ void write_file(const fs::path& file, std::string_view text) {
     std::ofstream(file, std::ios::binary | std::ios::trunc) << text;
 }
 fs::path copies_of(const Bench& b) {
-    return copies_folder(b.root) / b.folder().filename();
+    const bool named = b.work != nullptr && !b.work->folder().empty();  // a new campaign has the name of its title
+    return copies_folder(b.root) / (named ? b.work->folder() : b.folder()).filename();
 }
 // Whether a copy has these words somewhere in this file.
 bool a_copy_has(const Bench& b, const std::string& file, std::string_view words) {
-    const auto list = Copies{copies_of(b)}.list();
-    return std::ranges::any_of(list, [&](const Copy& c) {
-        const auto files = Copies::read(c);
-        const std::string* text = files ? files->find(file) : nullptr;
+    const auto list = test::copies_in(copies_of(b));
+    return std::ranges::any_of(list, [&](const test::Copy& c) {
+        const std::string* text = c.version.files.find(file);
         return text != nullptr && text->find(words) != std::string::npos;
     });
 }
@@ -83,46 +84,7 @@ bool stopped_between_files(const Bench& b, const std::string& title, int at) {
 
 // ---- a saving that was cut off --------------------------------------------------------------------------------------
 
-TEST_CASE("text limits: a note of a saving that is not whole any more is never finished (#2783)",
-          "[editor][texts][limits][files]") {
-    std::size_t halves = 0;
-    for (int at = 1; at <= 24; ++at) {
-        for (const char* lost : {"en.json", "de.json"}) {
-            INFO("stopped before step " << at << ", then " << lost << " of the note is lost");
-            Bench b;
-            const std::string title = b.key(kTitle);
-            b.by_hand({words(kEn, title, "Old"), words(kDe, title, "Alt")});
-            const auto before = campaign::read_folder(b.folder());
-            if (!stopped_between_files(b, title, at)) {
-                continue;
-            }
-            ++halves;
-            const auto half = campaign::read_folder(b.folder());
-            REQUIRE(half.has_value());
-            REQUIRE(fs::remove(copies_of(b) / "unfinished" / "text" / lost));
-            auto opened = Work::open(b.folder(), b.root, made_up_look());
-            REQUIRE(opened.has_value());
-            // No file goes and none is written over: it is told, and what was noted lies among the copies.
-            const auto now = campaign::read_folder(b.folder());
-            REQUIRE(now.has_value());
-            CHECK(now->files == half->files);
-            CHECK(now->files.size() == before->files.size());
-            CHECK(a_copy_has(b, std::string{lost} == "en.json" ? kDe : kEn,
-                             std::string{lost} == "en.json" ? "Neu" : "New"));
-            const Words note = (*opened)->take_note();
-            CHECK(note.en.starts_with("The last saving was interrupted"));
-            CHECK(note.de.starts_with("Das letzte Speichern wurde unterbrochen"));
-            CHECK((*opened)->take_note().empty());
-            // Once: the next start has nothing to say.
-            opened = Work::open(b.folder(), b.root, made_up_look());
-            REQUIRE(opened.has_value());
-            CHECK((*opened)->take_note().empty());
-        }
-    }
-    CHECK(halves >= 2);
-}
-
-TEST_CASE("text limits: after a failed saving the note of somebody else is known as his (#2784)",
+TEST_CASE("text limits: after a failed saving the version of somebody else is known as his (#2784)",
           "[editor][texts][limits][files]") {
     std::size_t halves = 0;
     for (int at = 1; at <= 24; ++at) {
@@ -130,13 +92,13 @@ TEST_CASE("text limits: after a failed saving the note of somebody else is known
         Bench b;
         const std::string title = b.key(kTitle);
         b.by_hand({words(kEn, title, "Old"), words(kDe, title, "Alt")});
-        // The copy of the day is made, so what fails next is the note alone.
+        // The copy of the day is made, so what fails next is the state alone.
         REQUIRE(b.work->type(Work::Text::begin, "t", "Mine").empty());
         REQUIRE(b.work->save_now());
         REQUIRE(b.work->type(Work::Text::begin, "t", "Mine too").empty());
         REQUIRE(b.work->type_translation("t", b.key(b.begin()), "de", "Meins").empty());
         {
-            const DiskFullAfter full{0, "copy.json"};
+            const DiskFullAfter full{0, "saved.omcampaign"};
             CHECK_FALSE(b.work->save_now());
         }
         CHECK(b.work->lamp() == Work::Lamp::not_saved);
@@ -146,7 +108,7 @@ TEST_CASE("text limits: after a failed saving the note of somebody else is known
         ++halves;
         b.work->look_outside();
         REQUIRE(b.work->lamp() == Work::Lamp::outside);
-        REQUIRE(b.work->take_outside().empty());
+        REQUIRE(test::answer(*b.work, true).empty());
         CHECK(b.at(kEn, title) == "New");
         CHECK(b.at(kDe, title) == "Neu");
         CHECK(a_copy_has(b, kDe, "Meins"));
@@ -167,39 +129,41 @@ TEST_CASE("text limits: the first saving takes no name that somebody else has, a
                     write_file(file, theirs);
                 }
             }};
-            CHECK_FALSE(b.work->save_now());
+            CHECK(b.work->save_now());  // in the state it is whole
         }
         REQUIRE_FALSE(file.empty());
         CHECK(bytes_of_file(file) == theirs);
-        CHECK(b.work->lamp() == Work::Lamp::not_saved);
-        CHECK(b.work->why().en.find("another program has written there") != std::string::npos);
-        CHECK(b.work->why().de.find("ein anderes Programm geschrieben") != std::string::npos);
-        // His folder has nothing of this campaign; it finds another one by itself.
-        CHECK(std::distance(fs::directory_iterator(file.parent_path()), fs::directory_iterator()) == 1);
-        CHECK_FALSE(fs::exists(file.parent_path().parent_path() / "campaign.json"));
         b.work->tick(60'000);
-        CHECK(b.work->lamp() == Work::Lamp::saved);
-        CHECK(b.work->folder() != file.parent_path().parent_path());
+        CHECK(b.work->lamp() == Work::Lamp::outside);
+        b.work->tick(60'000);
         CHECK(bytes_of_file(file) == theirs);
+        // The campaign is there whole already, and his file is a copy before it is written over.
+        const auto state = read_version(Copies{copies_of(b)}.state());
+        REQUIRE(state);
+        CHECK(test::same_files(state->files, b.work->document().files()));
+        REQUIRE(test::answer(*b.work, false).empty());
+        CHECK(b.work->lamp() == Work::Lamp::saved);
+        CHECK(a_copy_has(b, kDe, "By somebody else"));
     }
     SECTION("he changes one, and then the saving fails") {
         Bench b;
         fs::path file;
         {
             const DiskFullAfter full{0, "campaign.json"};
-            int step = 0;
             const BeforeEachStep then{[&] {
-                if (++step == 3) {  // both languages are written
-                    file = fs::directory_iterator(work_folder(b.root))->path() / "text" / "de.json";
-                    REQUIRE(fs::exists(file));
+                const fs::path german = fs::directory_iterator(work_folder(b.root))->path() / "text" / "de.json";
+                if (file.empty() && fs::exists(german)) {  // it is written, the next one is not
+                    file = german;
                     write_file(file, theirs);
                 }
             }};
-            CHECK_FALSE(b.work->save_now());
+            CHECK(b.work->save_now());  // in the state it is whole
         }
         REQUIRE_FALSE(file.empty());
         CHECK(bytes_of_file(file) == theirs);
-        CHECK_FALSE(fs::exists(file.parent_path() / "en.json"));  // that one was still ours
+        b.work->tick(60'000);
+        CHECK(b.work->lamp() == Work::Lamp::outside);
+        CHECK(bytes_of_file(file) == theirs);
     }
     SECTION("a file has the name of the folder for the texts") {
         Bench b;
@@ -211,13 +175,14 @@ TEST_CASE("text limits: the first saving takes no name that somebody else has, a
                     write_file(file, "a letter");
                 }
             }};
-            CHECK_FALSE(b.work->save_now());
+            CHECK(b.work->save_now());
         }
+        CHECK(b.work->lamp() == Work::Lamp::not_saved);
         CHECK(bytes_of_file(file) == "a letter");
     }
 }
 
-TEST_CASE("text limits: a saving of a very large campaign that was cut off is finished (#2788)",
+TEST_CASE("text limits: a saving of a very large campaign that was cut off goes on (#2788)",
           "[editor][texts][limits][files]") {
     Bench b;
     // Four languages, together nearly as much as a campaign may have. Then German grows and English shrinks.
@@ -291,6 +256,24 @@ TEST_CASE("text limits: a saving of a very large campaign that was cut off is fi
         }
     }
     CHECK(halves == 1);
+}
+
+TEST_CASE("text limits: who types on and on is saved after ten seconds all the same (#2840)",
+          "[editor][texts][limits]") {
+    Bench b;
+    REQUIRE(b.work->save_now());
+    int passed = 0;
+    std::string words;
+    for (; passed < 60'000 && b.work->folder().empty() == false; passed += 500) {
+        words += "a";
+        REQUIRE(b.work->type(Work::Text::begin, "t", words).empty());
+        b.work->tick(500);  // never a second without a letter
+        if (b.work->lamp() == Work::Lamp::saved) {
+            break;
+        }
+    }
+    CHECK(passed <= 10'000);
+    CHECK(b.work->lamp() == Work::Lamp::saved);
 }
 
 // ---- hardly any room ------------------------------------------------------------------------------------------------
@@ -408,6 +391,39 @@ TEST_CASE("text limits: the goals and the words about them change together or no
     CHECK(refused >= 1);
 }
 
+TEST_CASE("text limits: a refused step leaves the one before, which was about the same (#2841)",
+          "[editor][rules][limits]") {
+    Bench b;
+    const auto add = [](const RuleEdit& e) { return e.add_goal(*condition_form("colonies")); };
+    REQUIRE(b.work->change_rules("a goal", "map", add, "the same").fault.empty());
+    const auto files = b.work->document().files().files;
+    const auto refuse = [](const RuleEdit&) { return RuleResult{Unexpected{Words{"no room", "kein Platz"}}}; };
+    for (int n = 0; n < 2; ++n) {
+        CHECK(b.work->change_rules("a goal", "map", refuse, "the same").fault.de == "kein Platz");
+        CHECK(b.work->document().files().files == files);
+        CHECK(b.work->undo_name() == "a goal");
+    }
+    // The next one goes on from where the first one began.
+    REQUIRE(b.work->change_rules("a goal", "map", add, "the same").fault.empty());
+    CHECK(b.work->document().files().files == files);
+}
+
+TEST_CASE("text limits: what was typed and has no room does not take Redo along (#2844)", "[editor][texts][limits]") {
+    Bench b;
+    const std::string begin = b.key(b.begin()), title = b.key(kTitle);
+    b.fill(kEn, 40, {words(kEn, begin, "X")});
+    REQUIRE(b.work->type_translation("a title", title, "de", "Titel").empty());
+    REQUIRE(b.work->undo());
+    REQUIRE(b.work->redo_name() == "a title");
+    REQUIRE(b.work->type(Work::Text::begin, "t", "").empty());
+    CHECK(b.work->redo_name().empty());
+    CHECK(b.work->finish_typing());
+    CHECK(b.at(kEn, begin) == "X");
+    CHECK(b.work->redo_name() == "a title");
+    REQUIRE(b.work->redo());
+    CHECK(b.at(kDe, title) == "Titel");
+}
+
 // ---- damaged files, and words of the program ------------------------------------------------------------------------
 
 TEST_CASE("text limits: a choice with thousands of long answers is a picture of a hundred short ones (#2789)",
@@ -428,6 +444,58 @@ TEST_CASE("text limits: a choice with thousands of long answers is a picture of 
     CHECK(std::ranges::all_of(s.ways, [](const ChartWay& w) { return w.name.size() < 400; }));
     CHECK(std::ranges::all_of(b.work->points(), [](const Point& p) { return p.text.en.size() < 2000; }));
     CHECK(b.at(kEn, "long").size() == 500'000);  // the file is what it was
+}
+
+TEST_CASE("text limits: a station that only the hundred and first answer leads to is reached, and stays (#2843)",
+          "[editor][chart][limits]") {
+    Bench b;
+    const std::string old = b.work->chart().find("map")->ways.front().to;
+    const auto choice = b.work->add_station("add", StationKind::choice, "map");
+    REQUIRE(choice.fault.empty());
+    const auto more = b.work->add_station("add", StationKind::scene, choice.station);
+    REQUIRE(more.fault.empty());
+    REQUIRE(more.station != old);
+    const std::size_t node = b.work->chart().find(choice.station)->node;
+    JsonValue options = json("[]");
+    for (int n = 0; n < 101; ++n) {
+        options.items.push_back(
+            json(std::format(R"({{ "id": "o{}", "text": "o", "to": "{}" }})", n, n == 100 ? more.station : old)));
+    }
+    b.by_hand({words(kEn, "o", "Go on"),
+               set_value({kMainFile, std::string{"nodes"}, node, std::string{"options"}}, options)});
+    const auto& all = b.work->chart().stations;
+    const auto at = std::ranges::find(all, more.station, &ChartStation::id);
+    REQUIRE(at != all.end());
+    CHECK(reached(b.work->chart())[static_cast<std::size_t>(at - all.begin())]);
+    const auto files = b.work->document().files().files;
+    const auto did = b.work->change_chart("remove", [&](const ChartEdit& e) { return e.remove(more.station); });
+    CHECK(did.fault.en.find("that is not shown here leads to it") != std::string::npos);
+    CHECK(did.fault.de.find("die hier nicht gezeigt wird, führt dorthin") != std::string::npos);
+    CHECK_FALSE(
+        b.work
+            ->change_chart("before", [&](const ChartEdit& e) { return e.add_before(StationKind::scene, more.station); })
+            .fault.empty());
+    CHECK(b.work->chart().find(more.station)->behind_map);
+    CHECK(b.work->document().files().files == files);
+}
+
+TEST_CASE("text limits: the words of an ending that were written twice are those of the author (#2842)",
+          "[editor][texts][limits]") {
+    Bench b;
+    const std::string own = own_end(b.work->plan()), none = "It is done.", between = "\n\n";
+    CHECK(is_own_end(own, false));
+    CHECK(is_own_end(none, false));
+    CHECK_FALSE(is_own_end(own + between + own, false));
+    CHECK_FALSE(is_own_end(none + between + none, false));
+    CHECK_FALSE(is_own_end(own + between + none, false));
+    CHECK_FALSE(is_own_end(own + between, false));
+    CHECK_FALSE(is_own_end("", false));
+    Plan two = b.work->plan();
+    two.tasks.push_back(two.tasks.front());
+    two.tasks.back().card = two.tasks.front().card == Card::hold ? Card::settle : Card::hold;
+    two.tasks.back().must = true;
+    CHECK(own_end(two).find(between) != std::string::npos);
+    CHECK(is_own_end(own_end(two), false));
 }
 
 TEST_CASE("text limits: a defeat is not told as a victory, on no page of the ending (#2791)",

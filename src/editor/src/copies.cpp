@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Older states of a campaign as folders (copies.hpp).
+// The kept versions of a campaign (copies.hpp).
 #include "openmoo2/editor/copies.hpp"
 
 #include <algorithm>
-#include <array>
+#include <chrono>
 #include <ctime>
 #include <format>
+#include <map>
+#include <optional>
 #include <set>
 #include <system_error>
 #include <utility>
@@ -16,12 +18,9 @@
 #include "openmoo2/core/json_write.hpp"
 #include "openmoo2/core/local_time.hpp"
 #include "openmoo2/core/log.hpp"
-#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
-#include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/core/version.hpp"
-#include "openmoo2/editor/document.hpp"
 
 namespace openmoo2::editor {
 namespace {
@@ -29,109 +28,24 @@ namespace {
 namespace fs = std::filesystem;
 using campaign::PackageFiles;
 
-constexpr std::string_view kMain = "campaign.json", kAbout = "copy.json", kUnfinished = "unfinished";
-constexpr std::array<std::string_view, 4> kKinds{"day", "pack", "outside", "named"};
+constexpr std::string_view kMain = "campaign.json";
 
-const BeforeEachStep* watching = nullptr;  // tests only, one thread
-
-std::string kind_name(CopyKind kind) {
-    return std::string{kKinds[static_cast<std::size_t>(kind) % kKinds.size()]};
-}
-
-JsonValue object(std::vector<JsonMember> members) {
-    JsonValue v;
-    v.type = JsonValue::Type::object;
-    v.members = std::move(members);
-    return v;
-}
 std::string string_in(const JsonValue& v, std::string_view key) {
     const JsonValue* m = v.find(key);
     return m != nullptr && m->is_string() ? m->string : std::string{};
 }
 
-// What a copy says about itself; nullopt = there is none, or it is not complete.
-std::optional<JsonValue> about(const fs::path& folder) {
-    std::error_code ec;
-    if (!fs::is_regular_file(folder / kMain, ec)) {
-        return std::nullopt;
-    }
-    const auto text = read_file_text(folder / kAbout, kSmallFile);
-    if (!text) {
-        return std::nullopt;
-    }
-    return parse_json(*text).value;
-}
-
-// Takes a copy away: first what makes it complete, then the rest that we have written. Anything else stays, and its
-// folder with it.
-void drop(const fs::path& folder) {
-    std::error_code ec;
-    BeforeEachStep::now();
-    fs::remove(folder / kMain, ec);
-    if (fs::exists(folder / kMain, ec)) {
-        return;  // held by another program: it stays complete
-    }
-    std::vector<fs::path> texts;
-    for (auto it = fs::directory_iterator(folder / "text", ec); !ec && it != fs::directory_iterator();
-         it.increment(ec)) {
-        if (const auto name = listed_name(it->path()); name && name->ends_with(".json")) {
-            texts.push_back(it->path());
-        }
-    }
-    for (const fs::path& text : texts) {
-        BeforeEachStep::now();
-        fs::remove(text, ec);
-    }
-    BeforeEachStep::now();
-    const fs::path script = folder / path_from_text(campaign::kScriptFile);
-    fs::remove(script, ec);
-    fs::remove(script.parent_path(), ec);
-    BeforeEachStep::now();
-    fs::remove(folder / "text", ec);
-    fs::remove(folder / kAbout, ec);
-    fs::remove(folder, ec);
-}
-
-// Writes a copy whole; why not, empty = it is there.
-Words write_copy(const fs::path& folder, const PackageFiles& files, const JsonValue& what) {
-    std::error_code ec;
-    BeforeEachStep::now();
-    if (fs::exists(folder, ec)) {
-        drop(folder);  // an older one, or what a stop has left of one
-        if (fs::exists(folder / kMain, ec)) {
-            // Never two states in one.
-            return {"an older copy cannot be taken away; another program holds it",
-                    "Eine ältere Kopie lässt sich nicht wegnehmen; ein anderes Programm hält sie fest"};
-        }
-    }
-    const auto put = [&](std::string_view name, std::string_view text) {
-        BeforeEachStep::now();
-        const fs::path file = folder / path_from_text(name);
-        std::error_code made;  // without the folder the writing itself fails and says so
-        fs::create_directories(file.parent_path(), made);
-        const auto problem = replace_file(file, bytes_of(text));
-        if (!problem) {
-            return Words{};
-        }
-        const Words words = file_words(name, *problem, text.size());
-        return Words{std::format("copy of {}", words.en), std::format("Kopie von {}", words.de)};
-    };
-    Words fault = put(kAbout, write_json(what));
-    for (const auto& [name, text] : files.files) {
-        if (fault.empty() && name != kMain) {
-            fault = put(name, text);
-        }
-    }
-    const std::string* main = files.find(kMain);
-    if (fault.empty()) {
-        fault = main == nullptr
-                    ? Words{std::format("copy: there is no {}", kMain), std::format("Kopie: {} fehlt", kMain)}
-                    : put(kMain, *main);
-    }
-    if (!fault.empty()) {
-        drop(folder);
-    }
-    return fault;
+Moment moment_of(std::time_t when) {
+    std::tm local{};
+    local.tm_year = 100;
+    local.tm_mday = 1;
+    local = local_time(when).value_or(local);
+    return {.year = local.tm_year + 1900,
+            .month = local.tm_mon + 1,
+            .day = local.tm_mday,
+            .hour = local.tm_hour,
+            .minute = local.tm_min,
+            .second = local.tm_sec};
 }
 
 }  // namespace
@@ -144,151 +58,95 @@ std::string Moment::text() const {
 }
 
 Moment now() {
-    const std::time_t when = std::time(nullptr);
-    const std::optional<std::tm> read = local_time(when);
-    const bool ok = read.has_value();
-    const std::tm local = read.value_or(std::tm{});
-    return ok ? Moment{.year = local.tm_year + 1900,
-                       .month = local.tm_mon + 1,
-                       .day = local.tm_mday,
-                       .hour = local.tm_hour,
-                       .minute = local.tm_min,
-                       .second = local.tm_sec}
-              : Moment{};
+    return moment_of(std::time(nullptr));
 }
 
-Expected<fs::path, Words> Copies::keep(const PackageFiles& files, CopyKind kind, const Moment& when,
-                                       std::string_view name) {
-    const std::string program{version_string()};
-    const std::vector<Copy> there = list();
-    if (kind == CopyKind::day) {
-        const auto same = std::ranges::find_if(there, [&](const Copy& c) {
-            return c.kind == CopyKind::day && c.program == program && c.time.starts_with(when.date());
-        });
-        if (same != there.end()) {
-            return same->folder;
+std::string newest_time(const fs::path& folder, const PackageFiles& files) {
+    std::optional<fs::file_time_type> newest;
+    for (const auto& [name, text] : files.files) {
+        std::error_code ec;
+        const auto time = fs::last_write_time(folder / path_from_text(name), ec);
+        if (!ec && (!newest || time > *newest)) {
+            newest = time;
         }
     }
-    // A name of its own, also for two in one second.
-    const std::string base =
-        std::format("{}-{:02}{:02}{:02}-{}", when.date(), when.hour, when.minute, when.second, kind_name(kind));
-    fs::path folder = folder_ / base;
-    const auto taken = [&](const fs::path& f) {
-        return std::ranges::any_of(there, [&](const Copy& c) { return c.folder == f; });
-    };
-    for (std::size_t n = 2; taken(folder); ++n) {
-        folder = folder_ / std::format("{}-{}", base, n);
+    if (!newest) {
+        return {};
     }
-    Words fault = write_copy(folder, files,
-                             object({{"kind", text_value(kind_name(kind))},
-                                     {"name", text_value(name)},
-                                     {"time", text_value(when.text())},
-                                     {"program", text_value(program)}}));
-    if (!fault.empty()) {
-        OPENMOO2_LOG_WARN("editor", "no copy in '{}': {}", log::path_str(folder), fault.en);
+    // Not every library can turn the clock of the files into that of the computer: so by how long ago it was.
+    const auto ago = std::chrono::duration_cast<std::chrono::seconds>(fs::file_time_type::clock::now() - *newest);
+    return moment_of(std::chrono::system_clock::to_time_t(std::chrono::system_clock::now() - ago)).text();
+}
+
+namespace {
+// What a copy of that time is called: "2026-12-27-143005-day". A second one gets "-2" behind it.
+std::string own_name(std::string_view time, VersionKind kind) {
+    std::string out{time};
+    std::erase(out, ':');
+    std::ranges::replace(out, ' ', '-');
+    return out + (kind == VersionKind::day ? "-day" : "-other");
+}
+}  // namespace
+
+Expected<fs::path, Words> Copies::keep(const PackageFiles& files, VersionKind kind, const Moment& when) {
+    const std::string program{version_string()};
+    const Hashes sums = hashes_of(files);
+    std::vector<fs::path> days;
+    for (const fs::path& file : this->files()) {  // one after the other: there may be many, and each may be large
+        const auto there = read_version(file);
+        if (!there || there->kind != kind) {
+            continue;
+        }
+        if (kind == VersionKind::day ? there->program == program && there->time.starts_with(when.date())
+                                     : hashes_of(there->files) == sums) {
+            return file;
+        }
+        // Only what has exactly a name of ours is ours to take away: that name, or with "-2" behind it.
+        const std::string stem = path_to_text(file.stem()), ours = own_name(there->time, kind);
+        const bool numbered = stem.size() > ours.size() + 1 && stem.starts_with(ours + "-") &&
+                              stem.find_first_not_of("0123456789", ours.size() + 1) == std::string::npos;
+        if (kind == VersionKind::day && (stem == ours || numbered)) {
+            days.push_back(file);
+        }
+    }
+    constexpr int kMostNames = 1000;
+    const std::string name = own_name(when.text(), kind);
+    fs::path file;
+    std::optional<FileProblem> problem = FileProblem::held;
+    for (int n = 1; problem == FileProblem::held && n < kMostNames; ++n) {
+        file = folder_ / (n == 1 ? name + ".omcampaign" : std::format("{}-{}.omcampaign", name, n));
+        problem = write_version(file, {.files = files, .kind = kind, .time = when.text(), .program = program});
+    }
+    const auto back = problem ? Expected<KeptVersion, Unread>{Unexpected{Unread::missing}} : read_version(file);
+    if (!back || hashes_of(back->files) != sums) {
+        std::size_t bytes = 0;
+        for (const auto& [part, text] : files.files) {
+            bytes += text.size();
+        }
+        Words fault = file_words(path_to_text(file.filename()), problem.value_or(FileProblem::write), bytes);
+        OPENMOO2_LOG_WARN("editor", "no copy in '{}': {}", log::path_str(folder_), fault.en);
         return Unexpected{std::move(fault)};
     }
-    OPENMOO2_LOG_INFO("editor", "copy kept: '{}'", log::path_str(folder));
-    // The oldest go, never the new one and never a named one.
-    std::size_t kept = 1;
-    for (const Copy& c : there) {
-        if (c.kind != CopyKind::named && ++kept > kMostCopies) {
-            drop(c.folder);
-        }
+    OPENMOO2_LOG_INFO("editor", "copy kept: '{}'", log::path_str(file));
+    for (std::size_t n = kMostCopies - 1; n < days.size(); ++n) {
+        std::error_code ec;
+        BeforeEachStep::now();
+        fs::remove(days[n], ec);
     }
-    return folder;
+    return file;
 }
 
-std::vector<Copy> Copies::list() const {
-    constexpr std::size_t kMostEntries = 2000;  // looked at; a folder with more is not ours alone
-    std::vector<Copy> out;
+std::vector<fs::path> Copies::files() const {
+    std::vector<fs::path> out;
     std::error_code ec;
-    std::size_t seen = 0;
-    for (auto it = fs::directory_iterator(folder_, ec); !ec && it != fs::directory_iterator() && ++seen <= kMostEntries;
-         it.increment(ec)) {
-        const auto name = listed_name(it->path());
-        const auto what = name && *name != kUnfinished ? about(it->path()) : std::nullopt;
-        if (!what) {
-            continue;
-        }
-        const auto kind = std::ranges::find(kKinds, std::string_view{string_in(*what, "kind")});
-        if (kind == kKinds.end()) {
-            continue;
-        }
-        out.push_back({.folder = it->path(),
-                       .kind = static_cast<CopyKind>(kind - kKinds.begin()),
-                       .name = string_in(*what, "name"),
-                       .time = string_in(*what, "time"),
-                       .program = string_in(*what, "program")});
-    }
-    std::ranges::sort(out, [](const Copy& a, const Copy& b) {
-        return a.time != b.time ? a.time > b.time : a.folder.native() > b.folder.native();
-    });
-    return out;
-}
-
-Expected<PackageFiles, Words> Copies::read(const Copy& copy) {
-    auto files = campaign::read_folder(copy.folder);
-    if (!files) {
-        const auto again = campaign::read_folder(copy.folder, true);
-        return Unexpected<Words>{{files.error(), again ? files.error() : again.error()}};
-    }
-    return std::move(*files);
-}
-
-// ---- a writing of several files ----
-
-Words Copies::begin(const Unfinished& writing, const Moment& when) {
-    std::vector<JsonMember> before;
-    for (const auto& [name, hash] : writing.before) {
-        before.push_back({name, text_value(hash)});
-    }
-    std::vector<JsonMember> after;
-    for (const auto& [name, text] : writing.after.files) {
-        after.push_back({name, text_value(sha256_hex(text))});
-    }
-    return write_copy(folder_ / kUnfinished, writing.after,
-                      object({{"time", text_value(when.text())},
-                              {"mark", text_value(writing.mark)},
-                              {"before", object(std::move(before))},
-                              {"after", object(std::move(after))}}));
-}
-
-void Copies::finished() {
-    std::error_code ec;
-    if (fs::exists(folder_ / kUnfinished, ec)) {
-        drop(folder_ / kUnfinished);
-        if (fs::exists(folder_ / kUnfinished / kMain, ec)) {
-            fs::remove(folder_ / kUnfinished / kAbout, ec);  // held: without this it is no note any more
+    for (auto it = fs::directory_iterator(folder_, ec); !ec && it != fs::directory_iterator(); it.increment(ec)) {
+        std::error_code one;
+        if (it->path().extension() == ".omcampaign" && it->path() != state() && !campaign::is_link(it->path()) &&
+            it->is_regular_file(one)) {
+            out.push_back(it->path());
         }
     }
-}
-
-std::optional<Copies::Unfinished> Copies::unfinished() const {
-    const fs::path folder = folder_ / kUnfinished;
-    const auto what = about(folder);
-    const JsonValue* before = what ? what->find("before") : nullptr;
-    if (before == nullptr) {
-        return std::nullopt;
-    }
-    auto after = campaign::read_folder(folder);
-    if (!after) {
-        return std::nullopt;
-    }
-    Unfinished out{.after = std::move(*after), .mark = string_in(*what, "mark")};
-    for (const JsonMember& m : before->members) {
-        out.before[m.key] = m.value.string;
-    }
-    if (const JsonValue* files = what->find("after"); files != nullptr) {
-        out.whole = files->members.size() == out.after.files.size() &&
-                    std::ranges::all_of(files->members, [&](const JsonMember& m) {
-                        const std::string* text = out.after.find(m.key);
-                        return text != nullptr && sha256_hex(*text) == m.value.string;
-                    });
-    } else {  // of an older program, which did not say: a file less may be meant or missing
-        out.whole =
-            std::ranges::all_of(out.before, [&](const auto& file) { return out.after.find(file.first) != nullptr; });
-    }
+    std::ranges::sort(out, std::ranges::greater{});
     return out;
 }
 
@@ -360,18 +218,6 @@ bool is_inside(const fs::path& folder, const fs::path& of) {
         if (p == p.parent_path()) {
             return false;
         }
-    }
-}
-
-BeforeEachStep::BeforeEachStep(std::function<void()> step) : step_(std::move(step)) {
-    watching = this;
-}
-BeforeEachStep::~BeforeEachStep() {
-    watching = nullptr;
-}
-void BeforeEachStep::now() {
-    if (watching != nullptr) {
-        watching->step_();
     }
 }
 

@@ -174,8 +174,7 @@ std::vector<CheckScreen::Spot> CheckScreen::spots() const {
 
 void CheckScreen::status_spots(std::vector<Spot>& out, const Places& at) const {
     if (work().lamp() == Lamp::outside) {
-        out.push_back({.id = kTakeIt, .rect = at.show_me, .label = say({"Take it", "Nehmen"})});
-        out.push_back({.id = kKeepMine, .rect = at.repair, .label = say({"Keep mine", "Meine behalten"})});
+        out.push_back({.id = kChooseVersion, .rect = at.repair, .label = say(editor_parts::kChooseWord)});
         return;
     }
     if (!note_.empty() || work().points().empty()) {
@@ -242,8 +241,7 @@ std::string CheckScreen::status() const {
         return note_;
     }
     if (work().lamp() == Lamp::outside) {
-        return say({"Another program has changed the files of this campaign.",
-                    "Ein anderes Programm hat die Dateien dieser Kampagne geändert."});
+        return say(editor_parts::kTwoVersions);
     }
     if (work().lamp() == Lamp::not_saved) {
         return said(work().why());
@@ -488,6 +486,8 @@ Transition CheckScreen::press(int id) {
             keep_in_sight();
             show_row();
             return Transition::stay();
+        case kChooseVersion:
+            return editor_parts::ask_version(*desk_, host_);
         case kKeepMine:
             tell(said(desk.keep_mine()));
             return Transition::stay();
@@ -670,6 +670,12 @@ Transition CheckScreen::tick() {
     desk_->work->tick(1000 / ScreenStack::kTicksPerSecond);
     if (const editor::Words note = desk_->work->take_note(); !note.empty()) {
         tell(said(note));
+        // Nobody is taken out of a text he is writing.
+        if (auto box = desk_->work->typing()
+                           ? std::nullopt
+                           : editor_parts::long_words(host_, say(editor_parts::kBoxTitle), said(note))) {
+            return std::move(*box);
+        }
     }
     if (ticks_ % static_cast<std::uint32_t>(kLookOutsideTicks) == 0) {
         desk_->work->look_outside();
@@ -678,7 +684,8 @@ Transition CheckScreen::tick() {
     if (ticks_ % kLookAheadTicks == 0 && !held_) {
         look_ahead();
     }
-    return Transition::stay();
+    auto version = editor_parts::on_two_versions(*desk_, host_, [this](int id) { return press(id); });
+    return version ? std::move(*version) : Transition::stay();
 }
 
 // What is new stands in front of what the reader says: the chosen line stays the same mistake, at the same height.
