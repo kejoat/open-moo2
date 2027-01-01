@@ -284,7 +284,9 @@ void pollution(RuleWriter& w) {
              "{19}: Nur ein Viertel zählt, mit beiden ein "
              "Achtel.")
         .say("{113}: every planet bears twice as much.", "{113}: Jeder Planet verträgt doppelt so viel.")
-        .say("{50}: no loss at all.", "{50}: gar kein Verlust mehr.");
+        .say("{50}: no loss at all.", "{50}: gar kein Verlust mehr.")
+        .say("A leader with a gift for it lowers pollution in all your colonies at the star.",
+             "Ein Anführer mit Talent dafür senkt die Verschmutzung in allen deinen Kolonien bei dem Stern.");
 }
 
 void conquered(RuleWriter& w) {
