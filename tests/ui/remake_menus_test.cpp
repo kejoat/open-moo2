@@ -754,7 +754,7 @@ TEST_CASE("lost press: GAME menu and options of the Remake (#1507)", "[ui][lost-
             ui::GameMenuState state;
             state.options.animations = false;
             ui::GameMenuActions a;
-            a.page = act;
+            a.page = [act](MenuWord w, bool /*over_map*/) { return act(w); };
             a.new_game = a.quit = [&acts] {
                 ++acts;
                 return ui::Transition::stay();
