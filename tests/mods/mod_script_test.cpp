@@ -13,128 +13,15 @@
 #include <utility>
 #include <vector>
 
-#include "../new_game_input.hpp"
 #include "mod_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/mods/script.hpp"
-#include "openmoo2/save/economy_state.hpp"
-#include "openmoo2/save/new_game_state.hpp"
-#include "openmoo2/save/turn_state.hpp"
+#include "script_play.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using namespace openmoo2;
-
-namespace {
-
-constexpr int kTreasury = 0x32;
-constexpr std::string_view kVariables =
-    R"("variables": [{"id": "debt", "type": "counter", "max": 50, "each_empire": true}, {"id": "seen", "type": "flag"},
-{"id": "count", "type": "counter", "min": -5, "max": 1000, "start": 3}])";
-
-test::ModFiles scripted(const std::string& script, const std::string& id = "test.script",
-                        const std::string& more = std::string{kVariables}) {
-    test::ModFiles files = test::mod_files(id, "", more);
-    std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
-    for (auto& [name, text] : files) {
-        if (name == "text/en.json") {
-            text = std::format(R"({{"title": "Title of {}", "hello": "Hello from {}", "loan": "A loan"}})", id, id);
-        }
-    }
-    files.emplace_back("script/main.lua", script);
-    return files;
-}
-
-std::shared_ptr<const mods::Mod> mod_of(const std::string& script, const std::string& id = "test.script",
-                                        const std::string& more = std::string{kVariables}) {
-    const mods::ReadMod read = test::read_mod(scripted(script, id, more));
-    if (!read.mod) {
-        INFO((read.problems.empty() ? std::string{} : read.problems.front().sentence(Language::english)));
-        REQUIRE(read.mod);
-    }
-    return read.mod;
-}
-
-std::string mistake(const mods::ReadMod& read) {
-    REQUIRE_FALSE(read.mod);
-    REQUIRE_FALSE(read.problems.empty());
-    return read.problems.front().sentence(Language::english);
-}
-
-const sim::TurnRules& rules() {
-    static const sim::TurnRules made = [] {
-        auto read = sim::TurnRules::from_rule_file(*test::shipped_rules().numbers);
-        REQUIRE(read.has_value());
-        return std::move(*read);
-    }();
-    return made;
-}
-const sim::TurnState& new_game() {
-    static const sim::TurnState made = [] {
-        const auto save = save::build_new_game_save(test::make_input(3, 0, 1, 1207), "new");
-        REQUIRE(save.has_value());
-        auto state = save::to_turn_state(*save, "new");
-        REQUIRE(state.has_value());
-        return std::move(*state);
-    }();
-    return made;
-}
-
-// A game with these scripts; a turn is ended without the rules of the turn itself.
-struct Played {
-    explicit Played(const std::vector<std::shared_ptr<const mods::Mod>>& mods) : scripts(mods::scripts_of(mods)) {}
-    explicit Played(const std::string& script) : Played(std::vector{mod_of(script)}) {}
-
-    mods::ScriptsStep begin() { return kept(mods::run_scripts(scripts, game, rules(), GameMode::remake, true)); }
-    mods::ScriptsStep turn() {
-        ++game.stardate;
-        return kept(mods::run_scripts(scripts, game, rules(), GameMode::remake));
-    }
-    [[nodiscard]] std::int64_t money(int empire) const {
-        return static_cast<std::int32_t>(game.players.u32(empire, kTreasury));
-    }
-    void set_money(int empire, std::int32_t amount) {
-        game.players.w32(empire, kTreasury, static_cast<std::uint32_t>(amount));
-    }
-    [[nodiscard]] std::int64_t value(std::string_view id, std::size_t script = 0) const {
-        const auto& all = scripts.at(script).mod->variables;
-        const auto at = std::ranges::find(all, id, &mods::ScriptVariable::id);
-        REQUIRE(at != all.end());
-        return scripts.at(script).values.at(static_cast<std::size_t>(at - all.begin()));
-    }
-    [[nodiscard]] bool stopped(std::size_t script = 0) const {
-        return scripts.at(script).end == mods::ScriptEnd::fault;
-    }
-
-    mods::GameScripts scripts;
-    sim::TurnState game = new_game();
-
-private:
-    static mods::ScriptsStep kept(mods::ScriptsStep step) {
-        CHECK(step.machine_fault.empty());
-        return step;
-    }
-};
-
-std::string on_end(const std::string& body) {
-    return "on('turn_end', function(event) " + body + " end)";
-}
-
-bool same_game(const sim::TurnState& a, const sim::TurnState& b) {
-    const auto same = [](const sim::RecordTable& x, const sim::RecordTable& y) {
-        return std::ranges::equal(x.bytes(), y.bytes()) && x.marks() == y.marks();
-    };
-    return same(a.players, b.players) && same(a.colonies, b.colonies) && same(a.planets, b.planets) &&
-           same(a.stars, b.stars) && same(a.leaders, b.leaders) && same(a.ships, b.ships) &&
-           a.rng.seed() == b.rng.seed();
-}
-
-mods::ReadScripts again(const mods::GameScripts& scripts) {
-    return mods::read_scripts(mods::script_files(scripts), mods::script_lines(scripts), *test::shipped_rules().numbers,
-                              test::shipped_limits());
-}
-
-}  // namespace
+using namespace script_play;
 
 // ---- the file ----
 
@@ -573,7 +460,7 @@ TEST_CASE("mod script: whatever stands in a save, it is read, and the script end
     (void)p.turn();
     const auto files = mods::script_files(p.scripts);
     const std::vector<std::string> good = mods::script_lines(p.scripts);
-    REQUIRE(good.size() == 4);
+    REQUIRE(good.size() == 6);  // script, dice and value of each
     const auto read = [&](const std::vector<std::uint8_t>& f, const std::vector<std::string>& lines) {
         return mods::read_scripts(f, lines, *test::shipped_rules().numbers, test::shipped_limits());
     };
@@ -596,11 +483,27 @@ TEST_CASE("mod script: whatever stands in a save, it is read, and the script end
     CHECK(ends(0, std::format("script {} {} runs 1 2 0", mark, mods::kScriptRules)));
     CHECK(ends(0, std::format("script {} {} runs -1 2 0 1", mark, mods::kScriptRules)));
     CHECK(ends(0, std::format("script {} 1 stopped 1 2 0 1", mark)));  // without its stop
-    CHECK(ends(1, "value count 1001"));                                // outside of its limits
-    CHECK(ends(1, "value none 1"));
-    CHECK(ends(1, "value count x"));
-    CHECK(ends(1, "stop error turn_end 1"));
-    CHECK(ends(1, "word"));
+    CHECK(ends(2, "value count 1001"));                                // outside of its limits
+    CHECK(ends(2, "value none 1"));
+    CHECK(ends(2, "value count x"));
+    CHECK(ends(2, "stop error turn_end 1"));
+    CHECK(ends(2, "word"));
+    // Its dice: 16 digits, once, and never missing.
+    REQUIRE(good[1].size() == 21);
+    for (const char* dice : {"value count 4", "dice", "dice ", "dice 0123456789abcde", "dice 0123456789abcdef0",
+                             "dice 0123456789abcdeg", "dice -123456789abcdef", "dice 0123456789abcdef 1"}) {
+        INFO(dice);
+        CHECK(ends(1, dice));
+    }
+    CHECK(ends(2, "dice 0123456789abcdef"));
+    {
+        std::vector<std::string> without = good;
+        without.erase(without.begin() + 1);
+        const mods::ReadScripts out = read(files, without);
+        REQUIRE(out.scripts.size() == 2);
+        CHECK(out.scripts[0].end == mods::ScriptEnd::other_program);
+        CHECK(out.scripts[1].runs());
+    }
 
     // Lines without files, files without lines, damaged files: the game is loaded, and the player is told.
     CHECK(read({}, good).lost == 2);
@@ -696,8 +599,8 @@ end))",
                             "test.old", R"("variables": [{"id": "count", "type": "counter", "max": 1000000}])");
     Played p(std::vector{mod});
     std::vector<std::string> lines = mods::script_lines(p.scripts);
-    REQUIRE(lines.size() == 1);
-    lines[0] = std::format("script {} 1 runs 0 0 0 0", mods::script_mark(*mod));
+    REQUIRE(lines.size() == 2);
+    lines = {std::format("script {} 1 runs 0 0 0 0", mods::script_mark(*mod))};  // it had no dice
     mods::ReadScripts read = mods::read_scripts(mods::script_files(p.scripts), lines, *test::shipped_rules().numbers,
                                                 test::shipped_limits());
     REQUIRE(read.scripts.size() == 1);
@@ -709,6 +612,7 @@ end))",
     CHECK(p.scripts[0].state.instructions == scripting::kEventCost + 3771);
     CHECK(p.value("count") == 585);  // "showfalse", version 1, the words of the error
     // It stays so in the next save, which the older program could load again.
+    CHECK(mods::script_lines(p.scripts).size() == 2);  // itself and the counter
     CHECK(mods::script_lines(p.scripts)[0].starts_with(std::format("script {} 1 runs ", mods::script_mark(*mod))));
     // A new game has the new list.
     Played now(std::vector{mod});

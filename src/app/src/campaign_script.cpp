@@ -297,6 +297,12 @@ StopWords stop_words_of(const scripting::ScriptStop& stop, Language language) {
             when =
                 de ? "nach der Antwort auf seine Frage in Spielzug {}" : "after the answer to its question in turn {}";
             break;
+        case scripting::Event::colony_founded:
+        case scripting::Event::colony_lost:
+        case scripting::Event::technology_known:
+        case scripting::Event::battle_fought:
+            when = de ? "nach einem Ereignis in Spielzug {}" : "after something that happened in turn {}";
+            break;
     }
     when = std::vformat(when, std::make_format_args(stop.turn));
     std::string_view why;

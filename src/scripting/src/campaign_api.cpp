@@ -54,6 +54,8 @@ constexpr Param kCount = number("", 0, kMaxNumber);
 constexpr Param kSigned = number("", -kMaxNumber, kMaxNumber);
 
 constexpr Param kMaybe = or_nil(kSigned);
+constexpr Param kStar = number("star", 0, kMaxGameNumber);      // 0 is no star, but a moment can say it
+constexpr Param kPlanet = number("planet", 1, 5);               // its place at the star, from the inside
 constexpr Param kListed = number("number", 1, kMaxGameNumber);  // a place in a list of what the player knows
 constexpr std::array<Param, 1> kName{id("name")};
 constexpr std::array<Param, 1> kOwn{one_of("what", kOwnNumbers)};
@@ -85,6 +87,10 @@ constexpr std::array<Param, 2> kTell{empire("who"), Param{.name = "text", .kind 
 constexpr std::array<Param, 3> kRelation{empire("who"), empire("whom"), number("amount", -100, 100)};
 constexpr std::array<Param, 3> kAsk{empire("who"), Param{.name = "text", .kind = Kind::text_key},
                                     Param{.name = "answers", .kind = Kind::answers}};
+constexpr std::array<Param, 2> kRandom{number("from", -kMaxNumber, kMaxNumber), number("to", -kMaxNumber, kMaxNumber)};
+constexpr std::array<Param, 2> kGiveResearch{empire("who"), number("points", 1, 1'000'000)};
+constexpr std::array<Param, 4> kAddPeople{empire("who"), kStar, kPlanet, number("people", -42, 42)};
+constexpr std::array<Param, 3> kSetSpecial{kStar, kPlanet, one_of("special", kPlanetSpecials)};
 
 using F = Function;
 constexpr For kBoth = For::both, kMods = For::mods, kWindows = For::windows;
@@ -121,6 +127,8 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::relation, "relation", false, or_nil(one_of("", kRelations)), kInList,
      "how an empire of that list stands to him", kWindows},
     {F::dealings, "dealings", false, kMaybe, kDealing, "BC or RP a turn of a treaty, or his spies there", kWindows},
+    {F::random, "random", false, kSigned, kRandom, "throws the dice of this mod: from `from` to `to`, both included",
+     kMods, false, 3},
     {F::message, "message", true, kYesNo, kText, "shows a text of the campaign"},
     {F::show_goal, "show_goal", true, kYesNo, kGoal, "reveals a hidden goal"},
     {F::end_goal, "end_goal", true, kYesNo, kEndGoal, "ends a goal"},
@@ -138,6 +146,11 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::change_relation, "change_relation", true, kYesNo, kRelation, "changes what the two think of each other", kBoth},
     {F::tell, "tell", true, kYesNo, kTell, "shows a text of the mod to the person who plays the empire", kMods},
     {F::show, "show", true, kYesNo, kShow, "notes a number that window.lua may show to that person", kMods, false, 2},
+    {F::give_research, "give_research", true, kYesNo, kGiveResearch, "gives RP for the field the empire works on",
+     kMods, false, 3},
+    {F::add_people, "add_people", true, kYesNo, kAddPeople,
+     "lets people settle in a colony of the empire, or takes them, but never the last one", kMods, false, 3},
+    {F::set_special, "set_special", true, kYesNo, kSetSpecial, "changes what a planet has", kMods, false, 3},
     {F::ask, "ask", true, kYesNo, kAsk,
      "asks the person who plays the empire; what he answers comes at the end of the next turn as `answered`", kMods,
      false, 3},
@@ -346,6 +359,14 @@ std::string_view to_string(Event event) noexcept {
             return "panel";
         case Event::answered:
             return "answered";
+        case Event::colony_founded:
+            return "colony_founded";
+        case Event::colony_lost:
+            return "colony_lost";
+        case Event::technology_known:
+            return "technology_known";
+        case Event::battle_fought:
+            return "battle_fought";
     }
     return "?";
 }
@@ -355,6 +376,7 @@ bool has_event(Owner owner, Event event) noexcept {
 }
 
 bool has_event(Owner owner, Event event, int version) noexcept {
+    constexpr int kSinceHappenings = 3;
     switch (event) {
         case Event::turn_start:
         case Event::turn_end:
@@ -368,6 +390,11 @@ bool has_event(Owner owner, Event event, int version) noexcept {
             return includes(For::windows, owner);
         case Event::answered:
             return includes(For::mods, owner) && version >= info(Function::ask).since;
+        case Event::colony_founded:
+        case Event::colony_lost:
+        case Event::technology_known:
+        case Event::battle_fought:
+            return includes(For::mods, owner) && version >= kSinceHappenings;
     }
     return false;
 }
