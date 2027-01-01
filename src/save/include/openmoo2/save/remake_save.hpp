@@ -171,6 +171,7 @@ struct RemakeSave {
     std::vector<std::string> campaign_more{};      // `camx`: who was hired, the messages of its start (#2702)
     std::vector<std::string> campaign_came{};      // `came`: the ships from an earlier map (#2885)
     std::vector<std::string> campaign_pick{};      // `pick`: leaders and ships marked for this map
+    std::vector<std::string> campaign_card{};      // `card`: what the card at its end tells of each map (#2929)
     Bytes campaign_files{};
     // The scripts of mods (#2801, docs/design/mods.md section 9): their files (`MDEF`) and how they stand, in lines
     // (`MSCR`). Both or none; what they mean is the reader's (mods/script.hpp). A program that does not know them

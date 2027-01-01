@@ -57,6 +57,7 @@
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
+#include "openmoo2/ui/campaign_pages.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "settings_trip.hpp"
@@ -110,6 +111,17 @@ Game running_game(const std::string& name, save::SidecarMode mode) {
     REQUIRE(built.has_value());
     g.session.save = std::make_shared<const save::SaveFile>(std::move(*built));
     return g;
+}
+
+// What the page after a map and the card say, line by line.
+std::string result_words(const app::Session& session, const campaign::MapResult& result) {
+    return ui::CampaignResultScreen{
+        nullptr, app::result_page(session, *session.campaign, result, session.campaign->run), {}}
+        .words();
+}
+std::string card_words(const app::Session& session, const campaign::Package& package, const campaign::Run& run,
+                       const std::vector<std::string>& seen = {}) {
+    return ui::CampaignCardScreen{nullptr, app::card_page(session, package, run, {}, seen, false), {}}.words();
 }
 
 // The human's money.
@@ -990,19 +1002,18 @@ TEST_CASE("campaign game: a defeat without a rule of the author says why (#1212)
         auto game = std::make_shared<save::SaveFile>(*whole);
         game->players[player].raw[byte] = 1;
         g.session.save = game;
-        return app::result_boxes(g.session, *g.session.campaign, {.station = "first", .result = "lost", .turns = 4})
-            .front()
-            .text;
+        return result_words(g.session, {.station = "first", .result = "lost", .turns = 4});
     };
-    CHECK(contains(text(0, kEliminated), "- Defeat: Your empire is destroyed"));
-    CHECK(contains(text(1, kWonCouncil), "- Defeat: The galactic council has elected another empire"));
+    CHECK(text(0, kEliminated).starts_with("Defeat\n"));
+    CHECK(contains(text(0, kEliminated), "\nYour empire is destroyed\n"));
+    CHECK(contains(text(1, kWonCouncil), "\nThe galactic council has elected another empire"));
     // A rule of the author stands there alone.
     auto lost = std::make_shared<app::CampaignGame>(*g.session.campaign);
     lost->state.failures_held[0] = 2;
     g.session.campaign = lost;
     const std::string his = text(1, kWonCouncil);
     INFO(his);
-    CHECK(contains(his, "- Defeat: The empire "));
+    CHECK(contains(his, "\nThe empire "));
     CHECK_FALSE(contains(his, "council"));
 }
 
@@ -1096,9 +1107,9 @@ TEST_CASE("campaign game: the last page names the places and empires of an earli
     campaign::Run run = campaign::start_run(**package, campaign::Level::normal, 5);
     run.results = {{.station = "first", .result = "won"}, {.station = "second", .result = "won"}};
     run.station = "good";
-    const std::string text = app::ending_boxes(g.session, **package, run).back().text;
+    const std::string text = card_words(g.session, **package, run);
     INFO(text);
-    CHECK(contains(text, "- rival at gate, Oldstar: "));
+    CHECK(contains(text, "1  rival at gate, Oldstar | "));
 }
 
 TEST_CASE("campaign game: a hidden goal that is missed is no matter of time (#1212)", "[app][campaign]") {
@@ -1108,30 +1119,107 @@ TEST_CASE("campaign game: a hidden goal that is missed is no matter of time (#12
     lost->state.goals[0].shown = false;
     lost->state.goals[0].state = sim::GoalState::failed;
     g.session.campaign = lost;
-    const std::string text =
-        app::result_boxes(g.session, *g.session.campaign, {.station = "first", .result = "lost", .turns = 4})
-            .front()
-            .text;
+    const std::string text = result_words(g.session, {.station = "first", .result = "lost", .turns = 4});
     INFO(text);
-    CHECK(contains(text, "- Defeat: A goal for the victory was missed"));
+    CHECK(contains(text, "\nA goal for the victory was missed"));
 }
 
-TEST_CASE("campaign: a map that took one turn says so in the box of the end (#1842)", "[app][campaign]") {
-    const auto package = campaign::open_package(test::small_files());
-    REQUIRE(package);
+TEST_CASE("campaign card: a column nothing fills is not there (#2929)", "[app][campaign][card]") {
+    app::Session session;
+    session.language = Language::english;
     campaign::Run run;
     run.station = "good";
-    run.results = {{.station = "first", .turns = 1, .points = 1}};
-    app::Session session;
-    const auto said = [&](Language language) {
-        session.language = language;
-        const auto boxes = app::ending_boxes(session, **package, run);
-        REQUIRE_FALSE(boxes.empty());
-        return boxes.back().text;
+    run.results = {{.station = "first", .result = "won", .turns = 1, .points = 12, .medal = campaign::Medal::silver}};
+    const auto page = [&](const std::string& json) {
+        const auto package = campaign::open_package(test::small_files(json));
+        REQUIRE(package);
+        return app::card_page(session, **package, run, {}, {}, false);
     };
-    INFO(said(Language::english));
-    CHECK(said(Language::english).find(": 1 turn, 1 point\n") != std::string::npos);
-    CHECK(said(Language::german).find(": 1 Spielzug, 1 Punkt\n") != std::string::npos);
+    const auto heads = [&](const std::string& json) {
+        std::string out;
+        for (const auto& c : page(json).columns) {
+            out += c.head + ";";
+        }
+        return out;
+    };
+    const std::string all = test::small_campaign();
+    // An older program has counted nothing: no goals, battles and ships.
+    CHECK(heads(all) == "Medal;Turns;Points;");
+    const std::string no_medals = test::with(all, "\"medals\": { \"gold_turns\": 5, \"silver_turns\": 10 },", "");
+    CHECK(heads(no_medals) == "Turns;Points;");
+    const std::string nothing = test::with(
+        test::with(test::with(no_medals, "\"points\": 100,", ""), "\"points\": 40,", ""), ", \"points\": 50", "");
+    CHECK(heads(nothing) == "Turns;");
+    CHECK(page(nothing).points.empty());
+    CHECK(page(nothing).rank.empty());
+    CHECK(page(all).points == "62");
+    CHECK(page(all).rank == "Lieutenant");  // 62 of 190
+    session.language = Language::german;
+    CHECK(page(all).rank == "Leutnant");
+    session.language = Language::english;
+
+    campaign::MapNumbers numbers;
+    numbers.set(campaign::Figure::goals, 1);
+    numbers.set(campaign::Figure::goals_of, 2);
+    numbers.set(campaign::Figure::battles_won, 0);
+    numbers.set(campaign::Figure::battles_lost, 0);
+    numbers.set(campaign::Figure::ships_lost, 0);
+    numbers.set(campaign::Figure::ships_destroyed, 0);
+    run.numbers = {numbers};
+    CHECK(heads(all) == "Medal;Turns;Goals;Points;");  // no battle ever: nothing to compare
+    run.numbers[0].set(campaign::Figure::battles_won, 3);
+    run.numbers[0].set(campaign::Figure::ships_lost, 2);
+    run.results[0].attempts = 2;
+    CHECK(heads(all) == "Medal;Turns;Attempts;Goals;Battles won;Ships lost;Destroyed;Points;");
+}
+
+TEST_CASE("campaign card: the card says what was reckoned on paper (#2929)", "[app][campaign][card]") {
+    const auto package = campaign::open_package(test::small_files());
+    REQUIRE(package);
+    app::Session session;
+    session.language = Language::english;
+    campaign::Run run;
+    run.level = campaign::Level::hard;
+    run.station = "good";
+    run.results = {{.station = "first",
+                    .result = "won",
+                    .turns = 8,
+                    .attempts = 2,
+                    .points = 144,
+                    .medal = campaign::Medal::silver,
+                    .level = campaign::Level::hard}};
+    campaign::MapNumbers numbers;
+    numbers.set(campaign::Figure::goals, 2);
+    numbers.set(campaign::Figure::goals_of, 2);
+    numbers.set(campaign::Figure::failed_turns, 11);
+    numbers.set(campaign::Figure::battles_won, 3);
+    numbers.set(campaign::Figure::battles_lost, 1);
+    numbers.set(campaign::Figure::battles_drawn, 0);
+    numbers.set(campaign::Figure::ships_lost, 4);
+    numbers.set(campaign::Figure::ships_destroyed, 9);
+    numbers.set(campaign::Figure::colonies, 5);
+    numbers.set(campaign::Figure::people, 31);
+    numbers.set(campaign::Figure::technologies, 17);
+    numbers.set(campaign::Figure::seconds, 2 * 3600 + 5 * 60);
+    run.numbers = {numbers};
+    const std::string text = card_words(session, **package, run);
+    INFO(text);
+    // (144 + 50) x 130 % = 252
+    CHECK(contains(text, "Campaign won\nSmall\nGood\nAdmiral 252 points, hard: 130 %\n"));
+    CHECK(contains(text, "Your way: 1 End ? \nNot seen yet: 1 ending\n"));
+    CHECK(contains(text, "1  First | silver | 8 | 2 | 2 / 2 | 3 | 4 | 9 | 144\n"));
+    CHECK(contains(text, "\nEnding |  |  |  |  |  |  |  | 50\n"));
+    CHECK(contains(text, "\nIn all |  | 8 | 2 | 2 / 2 | 3 | 4 | 9 | 194\n"));
+    CHECK(contains(text, "Turns with failed attempts: 19\nBattles won, lost: 3, 1\nShips lost, destroyed: 4, 9\n"));
+    CHECK(contains(text, "Colonies at the end: 5\nPopulation at the end: 31\nTechnologies at the end: 17\n"));
+    CHECK(contains(text, "Playing time: 2 h 05 min\n"));
+    // A second map of an older program: what it did not note is a dash, and so is every sum with it.
+    run.results.push_back({.station = "first", .result = "won", .turns = 1, .points = 1});
+    const std::string gap = card_words(session, **package, run);
+    INFO(gap);
+    CHECK(contains(gap, "2  First |  | 1 | 1 | - | - | - | - | 1\n"));
+    CHECK(contains(gap, "Turns with failed attempts: -\n"));
+    CHECK(contains(gap, "Playing time: -\n"));
 }
 
 TEST_CASE("campaign game: the state before a won map stays when the won one is saved (#2002)",

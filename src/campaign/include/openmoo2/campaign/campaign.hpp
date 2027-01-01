@@ -118,6 +118,21 @@ struct Page {
     std::uint32_t line = 0;
 };
 
+// A line on the page after a map (`on` as for a link, `when` as for a page) or on the card at the end (#2929).
+struct CardLine {
+    std::string on{};    // only on the page after a map
+    std::string text{};  // text key
+    std::vector<Condition> when{};
+    std::uint32_t line = 0;
+};
+// A rank on the card: from so many points on, after the per cent of the level.
+struct Rank {
+    std::int64_t points = 0;
+    std::string name{};  // text key
+    std::uint32_t line = 0;
+};
+inline constexpr std::size_t kMostRanks = 5, kMostCardLines = 10;
+
 // ---- somebody speaks (#1937) ----
 
 // Where: a room of the game, a leader's portrait in a box, or the usual box.
@@ -286,12 +301,14 @@ struct Map {
     // Every effect of an answer in a scene of this map (fill_answer_effects), beside those above.
     std::vector<Effect> answer_effects{};
     bool usual_victory_wins = false;
-    Number gold_turns{}, silver_turns{};  // 0 = no such medal
+    Number gold_turns{}, silver_turns{};   // 0 = no such medal
+    std::vector<CardLine> result_lines{};  // on the page after the map
 };
 struct Ending {
     bool victory = true;
     Number points{};
     std::vector<Page> epilogue{};
+    std::vector<CardLine> card_lines{};
 };
 // Something is told between two maps; then flags and counters change, then the links are looked at.
 struct Sequence {
@@ -349,8 +366,9 @@ struct Campaign {
     // Set by settled(): the number of empires is or can be drawn by lot, so the usual log does not name it (#2637).
     bool secret_players = false;
     Saving saving = Saving::any_time;
-    bool play_on = true;  // whether the player may stay on a map he has won, as long as a goal is open (#2444)
-    int race = 0;         // of an own race the one of its picture
+    bool play_on = true;        // whether the player may stay on a map he has won, as long as a goal is open (#2444)
+    std::vector<Rank> ranks{};  // rising; none = those of the program (card.hpp)
+    int race = 0;               // of an own race the one of its picture
     std::optional<RacePicks> own_picks{};  // the player's own race; only after settled()
     int banner = 0;
     bool ask_ruler = false;

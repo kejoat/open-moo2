@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <system_error>
 #include <utility>
 
@@ -32,6 +33,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_reports.hpp"
+#include "openmoo2/campaign/card.hpp"
 #include "openmoo2/campaign/research.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -689,11 +691,24 @@ Expected<ui::Transition, std::string> enter_one(const Options& options, Session&
              .leave = [&options, &session, package, run] { return ask_to_leave(options, session, *package, run); }});
     }
     OPENMOO2_LOG_INFO("app", "campaign {}: the ending {} is reached", package->campaign.id, run.station);
+    const auto done = [&session, run] {
+        note_finished(session, run);
+        return leave_campaign(session);
+    };
     return show_campaign_boxes(
         session, ending_boxes(session, *package, run, seat),
-        [&session, run] {
-            note_finished(session, run);
-            return leave_campaign(session);
+        [&options, &session, package, run, seat, done] {
+            if (package->campaign.saving == campaign::Saving::never) {
+                return done();
+            }
+            const std::vector<StoredRun> kept =
+                run_is_kept(session, run) ? runs_like(session, run) : std::vector<StoredRun>{};
+            return show_card_page(session,
+                                  card_page(session, *package, run, seat, stations_seen(session, run), !kept.empty()),
+                                  {.go = done, .other = [&options, &session, run, kept] {
+                                       note_finished(session, run);  // he has read the ending
+                                       return open_stations(options, session, kept);
+                                   }});
         },
         story_place(session, run));
 }
@@ -743,26 +758,10 @@ ui::Transition map_result(Session& session) {
     if (guide_speaks(*game) && result.result != "lost" && next.station != game->run.station) {
         return enter(session, game->package, next);
     }
-    return show_campaign_boxes(session, result_boxes(session, *game, result), [&session, game, next] {
-        if (next.station != game->run.station) {
-            return enter(session, game->package, next);
-        }
-        auto art = ui::load_confirm_box_art(*session.assets);
-        auto fonts = session.assets->fonts();
-        if (!art || !fonts) {
-            return enter(session, game->package, next);
-        }
-        auto question = std::make_unique<ui::ConfirmBoxScreen>(
-            *art, *fonts,
-            render::utf8_to_font_text(campaign_words(session, "Do you want to try this map again from its start?",
-                                                     "Willst du diese Karte noch einmal von vorn versuchen?")),
-            nullptr, ui::box_text_base(ui::kQuestionKindBase, 0));
-        question->set_beside_game();
-        question->set_follow_up([&session, game, next](bool yes) {
-            return yes ? enter(session, game->package, next) : leave_campaign(session);
-        });
-        return ui::Transition::push(std::move(question));
-    });
+    // After a defeat without a way on the page asks: once more from the start of the map, or leave.
+    return show_result_page(session, result_page(session, *game, result, next),
+                            {.go = [&session, game, next] { return enter(session, game->package, next); },
+                             .other = [&session] { return leave_campaign(session); }});
 }
 
 // The map is won and a goal the player need not reach is still open: he goes on with the story or plays on. Playing on
@@ -1110,13 +1109,64 @@ void keep_end_of_map(Session& session) {
     note_ended_map(session);
 }
 
+namespace {
+// What the card tells of this attempt beside its result (#2929). Battles and ships come from the record that the game
+// keeps of the empire in any case; one with a gap, or that began later, says nothing.
+campaign::MapNumbers numbers_of_map(const Session& session, const sim::TurnState& state, std::int64_t turns) {
+    using campaign::Figure;
+    const CampaignGame& game = *session.campaign;
+    const int human = game.mission.human;
+    campaign::MapNumbers out;
+    campaign::note_goals(out, game.state);
+    const auto seat = static_cast<std::size_t>(human);
+    const sim::EmpireRecord* const record =
+        session.records && seat < session.records->size() ? &session.records->at(seat) : nullptr;
+    const std::int64_t noted = record != nullptr ? static_cast<std::int64_t>(record->turns.size()) : 0;
+    if (record != nullptr && record->since == 0 &&
+        noted >= std::min(turns, static_cast<std::int64_t>(sim::kMostRecordTurns))) {
+        sim::WarRow all;
+        for (const sim::WarRow& w : record->wars) {
+            all.won += w.won;
+            all.lost += w.lost;
+            all.drawn += w.drawn;
+            all.destroyed += w.destroyed;
+            all.ships_lost += w.ships_lost;
+        }
+        out.set(Figure::battles_won, all.won);
+        out.set(Figure::battles_lost, all.lost);
+        out.set(Figure::battles_drawn, all.drawn);
+        out.set(Figure::ships_destroyed, all.destroyed);
+        out.set(Figure::ships_lost, all.ships_lost);
+        out.set(Figure::ships_built, record->ships_built);
+    }
+    const auto now = [&](sim::ConditionKind kind) {
+        return sim::condition_value(state, game.mission, game.state, {.kind = kind, .who = human});
+    };
+    out.set(Figure::colonies, now(sim::ConditionKind::colonies));
+    out.set(Figure::people, now(sim::ConditionKind::population));
+    out.set(Figure::technologies, now(sim::ConditionKind::technologies));
+    out.set(Figure::seconds, session.play_time.seconds());
+    out.leaders = campaign::serving_leaders(state, human);
+    return out;
+}
+}  // namespace
+
 MapEnd after_running_map(const Session& session) {
     const CampaignGame& game = *session.campaign;
     const std::int64_t turns = session.save ? std::int64_t{save::full_stardate(*session.save)} - kStartStardate : 0;
     MapEnd out{.result = campaign::judge_map(game.run, game.station(), game.mission, game.state, turns)};
     campaign::Bag bag;
-    if (session.save && campaign::fills_bag(game.package->campaign)) {
-        if (const auto state = save::to_turn_state(*session.save, "bag")) {
+    const bool fills = campaign::fills_bag(game.package->campaign);
+    const bool card = game.package->campaign.saving != campaign::Saving::never;
+    campaign::MapNumbers numbers;
+    if (session.save && (fills || card)) {
+        const auto state = save::to_turn_state(*session.save, "end of the map");
+        if (state && card) {
+            numbers = numbers_of_map(session, *state, turns);
+        }
+        if (!fills) {
+            // Nothing comes along in this campaign.
+        } else if (state) {
             const auto& story = game.package->campaign;
             const bool ships = campaign::fleet_ahead(story, game.run.station, game.run.level);
             const bool designs = campaign::fleet_ahead(story, game.run.station, game.run.level, true);
@@ -1128,8 +1178,8 @@ MapEnd after_running_map(const Session& session) {
             bag = game.run.bag;
         }
     }
-    out.next =
-        campaign::after_map(game.package->campaign, game.run, game.station(), game.state, out.result, std::move(bag));
+    out.next = campaign::after_map(game.package->campaign, game.run, game.station(), game.state, out.result,
+                                   std::move(bag), numbers);
     return out;
 }
 
@@ -1972,7 +2022,23 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
         start ? &session.campaign->opening : nullptr);
     sidecar.campaign_came = campaign::came_lines(
         session.campaign->run, game != nullptr ? game->campaign_marks.ships : std::vector<std::uint32_t>{});
+    sidecar.campaign_card = campaign::card_lines(session.campaign->run);
+    if (const std::int64_t seconds = session.play_time.seconds(); game != nullptr && seconds > 0) {
+        sidecar.campaign_card = campaign::card_lines(
+            session.campaign->run,
+            campaign::Playing{.turn = std::int64_t{save::full_stardate(*game)} - kStartStardate, .seconds = seconds});
+    }
     sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
+}
+
+void restore_play_time(Session& session) {
+    if (!session.campaign || !session.sidecar || !session.save) {
+        return;
+    }
+    const std::int64_t turn = std::int64_t{save::full_stardate(*session.save)} - kStartStardate;
+    const std::int64_t seconds = campaign::seconds_played(session.sidecar->campaign_card, session.campaign->run, turn);
+    // A save of the first turn that says nothing is no older one: nothing was played yet.
+    session.play_time.begin(seconds < 0 && turn == 0 ? 0 : seconds);
 }
 
 namespace {
@@ -2078,6 +2144,8 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     if (!run || !state) {
         return damaged(!run ? run.error() : state.error());
     }
+    campaign::Run* const with_card = &*run;
+    campaign::read_card(sidecar.campaign_card, std::span{&with_card, 1});
     // The answers of the start make the campaign that is played (campaign/start.hpp).
     if (const std::string error = campaign::check_run(**package, *run); !error.empty()) {
         return damaged(error);

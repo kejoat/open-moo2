@@ -21,6 +21,7 @@ enum class Fault : std::uint8_t {
     result_leads_nowhere,   // result
     no_way_fits,            // result, "" behind a sequence; every way that is left has a condition
     no_such_result,         // result
+    line_without_result,    // result; a line of the page after the map waits for it
     // names inside a map
     no_such_empire,     // empire
     no_such_place,      // place

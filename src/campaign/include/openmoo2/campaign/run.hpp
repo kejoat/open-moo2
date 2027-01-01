@@ -35,6 +35,44 @@ struct MapResult {
     friend bool operator==(const MapResult&, const MapResult&) = default;
 };
 
+// What the page after a map and the card tell of it beside the result (card.hpp, #2929). Nothing of it is judged.
+enum class Figure : std::uint8_t {
+    goals,        // reached
+    goals_of,     // of so many that were shown
+    battles_won,  // the battles and ships as the record of the empire has them
+    battles_lost,
+    battles_drawn,
+    ships_built,
+    ships_lost,
+    ships_destroyed,
+    colonies,  // these three at the end
+    people,
+    technologies,
+    failed_turns,  // of the attempts before the one that counts
+    seconds,       // playing time, those attempts included
+};
+inline constexpr std::size_t kFigures = 13;
+inline constexpr std::int64_t kNotKnown = -1;  // nobody noted it (an older program): a dash, never 0
+inline constexpr std::int64_t kHighestFigure = 1'000'000'000;
+struct MapNumbers {
+    std::array<std::int64_t, kFigures> figures{kNotKnown, kNotKnown, kNotKnown, kNotKnown, kNotKnown,
+                                               kNotKnown, kNotKnown, kNotKnown, kNotKnown, kNotKnown,
+                                               kNotKnown, kNotKnown, kNotKnown};
+    std::optional<std::array<std::uint32_t, sim::kLeaderWords>> leaders{};  // a bit for each who served at the end
+    [[nodiscard]] std::int64_t at(Figure f) const noexcept { return figures.at(static_cast<std::size_t>(f)); }
+    void set(Figure f, std::int64_t n) noexcept {
+        figures.at(static_cast<std::size_t>(f)) = n < 0 ? kNotKnown : n > kHighestFigure ? kHighestFigure : n;
+    }
+    [[nodiscard]] bool known() const noexcept { return *this != MapNumbers{}; }
+    friend bool operator==(const MapNumbers&, const MapNumbers&) = default;
+};
+// What the failed attempts at the map the run stands at have taken.
+struct Tried {
+    std::int64_t turns = 0;
+    std::int64_t seconds = 0;  // kNotKnown = nobody has measured them
+    friend bool operator==(const Tried&, const Tried&) = default;
+};
+
 // What the player took at a fork.
 struct Decision {
     std::string station{};
@@ -55,6 +93,10 @@ struct Run {
     std::vector<Decision> decisions{};      // at the forks behind the player, in their order
     Bag bag{};                              // what can come along into this map or a later one (bag.hpp)
     std::string file_sha256{};  // of the one file the campaign was started from (#465); empty = from a folder
+    // For the card alone (#2929): one for each result, or none at all; and the attempts before this one, none = there
+    // were none or nobody knows. They stand in parts of their own in a save and in the file of a run (card_lines).
+    std::vector<MapNumbers> numbers{};
+    std::optional<Tried> tried{};
     friend bool operator==(const Run&, const Run&) = default;
 };
 
@@ -110,9 +152,10 @@ void release_officers(const Campaign& campaign, Run& run);
                                   const sim::MissionState& state, std::int64_t turns);
 // The run after the map: at the next station with the variables as they are now, or at the same map with one attempt
 // more and the variables and the bag it was entered with. `bag` = what is in the bag now (bag_after); empty in a
-// campaign that takes nothing along.
+// campaign that takes nothing along. `numbers` = what the card tells of this attempt alone.
 [[nodiscard]] Run after_map(const Campaign& campaign, const Run& run, const Station& station,
-                            const sim::MissionState& state, const MapResult& result, Bag bag = {});
+                            const sim::MissionState& state, const MapResult& result, Bag bag = {},
+                            MapNumbers numbers = {});
 
 // The sum of the run at an ending: the points of the maps and of the ending, then 80, 100 or 130 % by the lowest level
 // that was played.

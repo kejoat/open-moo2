@@ -781,6 +781,11 @@ private:
                 problem(l.line, Fault::no_such_result, {l.on});
             }
         }
+        for (const CardLine& l : m.result_lines) {
+            if (!l.on.empty() && !results_.contains(l.on) && !script) {
+                problem(l.line, Fault::line_without_result, {l.on}, true);
+            }
+        }
         if (!won) {
             problem(s.line, Fault::victory_leads_nowhere, {});
         }
@@ -801,6 +806,8 @@ private:
         };
         pages(s.map.briefing);
         pages(s.ending.epilogue);
+        pages(s.map.result_lines);
+        pages(s.ending.card_lines);
         pages(s.sequence.steps);
         for (const Step& step : s.sequence.steps) {
             if (step.kind == StepKind::scene && c_.scene(step.scene) == nullptr) {
@@ -1604,6 +1611,11 @@ void each_text(const Station& s, F&& use) {
     for (const Page& page : s.ending.epilogue) {
         use(page.text, s.line);
     }
+    for (const auto* lines : {&m.result_lines, &s.ending.card_lines}) {
+        for (const CardLine& l : *lines) {
+            use(l.text, l.line);
+        }
+    }
     for (const Step& step : s.sequence.steps) {
         use(step.text, step.line);
         use(step.by.name, step.line);
@@ -1655,6 +1667,9 @@ std::vector<TextUse> used_texts(const Campaign& campaign) {
     }
     for (const Variable& v : campaign.variables) {  // the names of the counters the player sees
         uses.add(v.show, v.line, {});
+    }
+    for (const Rank& rank : campaign.ranks) {
+        uses.add(rank.name, rank.line, {});
     }
     // Each scene is read for the first station that shows it only: 200 maps may show the same 200 long ones.
     std::vector<bool> read(campaign.scenes.size(), false);

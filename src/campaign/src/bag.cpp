@@ -207,6 +207,8 @@ TakenBehind taken_behind(const Campaign& campaign, std::string_view station, Lev
         const bool leaders = takes_leaders(*s, level);
         out.leaders = out.leaders || leaders;
         out.designs = out.designs || s->map.bring.designs;
+        out.money = out.money || s->map.bring.money.has_value();
+        out.technologies = out.technologies || s->map.bring.technologies.has_value();
         if (takes_ships(*s, level)) {
             out.ships = true;
             out.hull = std::max(out.hull, s->map.bring.ships->max_hull);
@@ -539,6 +541,17 @@ void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& 
             }
         }
     }
+}
+
+std::array<std::uint32_t, sim::kLeaderWords> serving_leaders(const sim::TurnState& game, int empire) {
+    constexpr int kBits = 32;
+    std::array<std::uint32_t, sim::kLeaderWords> out{};
+    for (int l = 0; l < std::min(game.leaders.count(), sim::kLeaderWords * kBits); ++l) {
+        if (game.leaders.u8(l, kLeaderStatus) <= kLastServing && game.leaders.i8(l, kLeaderEmployer) == empire) {
+            out.at(static_cast<std::size_t>(l / kBits)) |= std::uint32_t{1} << (l % kBits);
+        }
+    }
+    return out;
 }
 
 Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire, bool ships, bool designs,

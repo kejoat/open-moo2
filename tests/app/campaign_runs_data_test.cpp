@@ -144,7 +144,7 @@ Played play(const std::string& dir, Language language, const Way& way, bool stop
                     REQUIRE(p->top() != "galaxy-map");
                 }
             }
-            if (p->top() != "titled-box") {
+            if (!p->tells()) {
                 break;
             }
             out.last = p->box();
@@ -936,7 +936,7 @@ TEST_CASE("campaign runs: the story behind a map has its date, also when it goes
             p.session.pending_reports.clear();
             p.session.pending_news.clear();
             p.end_map("lost");
-            while (p.top() == "titled-box" && p.box().find(day) == std::string::npos) {
+            while (p.tells() && p.box().find(day) == std::string::npos) {
                 p.read(1);
             }
             told = p.box();
