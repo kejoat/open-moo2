@@ -139,17 +139,19 @@ void missiles(RuleWriter& w) {
               "70 Punkte weniger für Ziele deiner Raketen");
     only_by_hand(w);
     w.say(
-         "Missiles and torpedoes need no aim: distance and attack do not count. They miss as often as the target "
+         "Missiles{?t and torpedoes} need no aim: distance and attack do not count. They miss as often as the target "
          "evades: 70 points of evasion are 70 of 100 missiles. Crews, officers and devices give such points.",
-         "Raketen und Torpedos brauchen kein Zielen: Entfernung und Angriff zählen nicht. Sie verfehlen so oft, wie "
+         "Raketen{?t und Torpedos} brauchen kein Zielen: Entfernung und Angriff zählen nicht. Sie verfehlen so oft, "
+         "wie "
          "das Ziel ausweicht: 70 Punkte Ausweichen sind 70 von 100 Raketen. Solche Punkte geben Mannschaft, "
          "Offiziere und Geräte.")
         .part()
         .say(
-            "Both take time to arrive. Missiles and fighters can be shot down on their way, torpedoes cannot. Weapons "
+            "They take time to arrive. Missiles and fighters can be shot down on their way{?t, torpedoes cannot}. "
+            "Weapons "
             "with {m2} fire at them by "
             "themselves when they reach the ship.",
-            "Beide brauchen Zeit bis zum Ziel. Raketen und Jäger lassen sich unterwegs abschießen, Torpedos nicht. "
+            "Sie brauchen Zeit bis zum Ziel. Raketen und Jäger lassen sich unterwegs abschießen{?t, Torpedos nicht}. "
             "Waffen mit {m2} schießen von selbst "
             "auf sie, wenn sie das Schiff erreichen.")
         .say("{13}: every shot can stop one missile.", "{13}: Jeder Schuss kann eine Rakete aufhalten.")
@@ -158,10 +160,10 @@ void missiles(RuleWriter& w) {
         .part()
         .say(
             "Fighters fly to the target, attack, come home for new ammunition and start again. If their ship is lost "
-            "by then, so are they. Every better drive makes missiles and fighters faster, but not torpedoes.",
+            "by then, so are they. Every better drive makes missiles and fighters faster{?t, but not torpedoes}.",
             "Jäger fliegen zum Ziel, greifen an, kehren für neue Munition zurück und starten wieder. Ist ihr Schiff "
-            "bis dahin verloren, sind sie es auch. Jeder bessere Antrieb macht Raketen und Jäger schneller, Torpedos "
-            "nicht.");
+            "bis dahin verloren, sind sie es auch. Jeder bessere Antrieb macht Raketen und Jäger "
+            "schneller{?t, Torpedos nicht}.");
 }
 
 // How many weapons of a kind (1 missiles, 2 torpedoes) take a modification, and how many there are: what the design
@@ -188,6 +190,7 @@ Takers takers(const sim::DesignRules& rules, int kind, int modification) {
 // record for most of them, so the names in its texts lead here (#2816).
 void missile_modifications(RuleWriter& w) {
     constexpr int kMissiles = 1, kTorpedoes = 2;
+    constexpr int kGuidance = 13, kGuidanceTech = 59;  // the one that needs a technology of its own
     struct Row {
         int number;
         std::string_view english, german;
@@ -207,7 +210,11 @@ void missile_modifications(RuleWriter& w) {
     const auto add = [](std::string& list, int number) { list += (list.empty() ? "{m" : ", {m") + num(number) + "}"; };
     for (const Row& row : kRows) {
         const Takers by_missiles = takers(w.rules().design, kMissiles, row.number);
-        const Takers by_torpedoes = takers(w.rules().design, kTorpedoes, row.number);
+        const Takers by_torpedoes =
+            w.torpedoes() ? takers(w.rules().design, kTorpedoes, row.number) : Takers{};  // unknown: none is named
+        if (row.number == kGuidance && !w.shown({kGuidanceTech})) {
+            continue;
+        }
         if (by_missiles.some + by_torpedoes.some == 0) {
             continue;
         }
@@ -234,10 +241,10 @@ void missile_modifications(RuleWriter& w) {
             .part();
     }
     w.say(
-        "On the design screen missiles and torpedoes can be modified. The table shows what each "
+        "On the design screen missiles{?t and torpedoes} can be modified. The table shows what each "
         "modification does, and by how much it makes the weapon dearer and larger. Several can be "
         "combined.",
-        "Auf dem Entwurfsbildschirm lassen sich Raketen und Torpedos umbauen. Die Tabelle zeigt, was "
+        "Auf dem Entwurfsbildschirm lassen sich Raketen{?t und Torpedos} umbauen. Die Tabelle zeigt, was "
         "jeder Umbau tut und um wie viel er die Waffe teurer und größer macht. Mehrere lassen sich "
         "verbinden.");
     if (!missiles.empty()) {
@@ -393,10 +400,10 @@ void bombing(RuleWriter& w) {
     }
     if (w.shown({48, 28})) {
         w.say(
-             "Biological weapons kill only inhabitants and troops, no buildings and no androids. They can leave a "
+             "Biological weapons kill only inhabitants and troops, no buildings{?a and no androids}. They can leave a "
              "colony with buildings and nobody in it. Computer empires "
              "resent it, also those you do not attack.",
-             "Biologische Waffen töten nur Einwohner und Truppen, keine Gebäude und keine Androiden. Es kann eine "
+             "Biologische Waffen töten nur Einwohner und Truppen, keine Gebäude{?a und keine Androiden}. Es kann eine "
              "Kolonie zurückbleiben, in der Gebäude stehen, aber niemand mehr lebt. Computerreiche "
              "nehmen das übel, auch die, die du nicht angreifst.")
             .say("Without tactical combat these weapons do nothing.",
@@ -436,11 +443,11 @@ void ground(RuleWriter& w) {
         .fact("{t452}", "{t452}", "-10", "-10")
         .say(
             "After a won battle you can land. Every troop ship brings 4 units. The colony puts its tanks in front, "
-            "then its infantry, then a militia: one for every 5 inhabitants, without conquered ones, natives and "
-            "androids.",
+            "then its infantry, then a militia: one for every 5 inhabitants, without natives{?a, androids} and "
+            "conquered ones.",
             "Nach einem gewonnenen Kampf kannst du landen. Jedes Truppenschiff bringt 4 Einheiten. Die Kolonie stellt "
-            "ihre Panzer nach vorn, dann die Infanterie, dann eine Miliz: je einen auf 5 Einwohner, ohne Eroberte, "
-            "Eingeborene und Androiden.")
+            "ihre Panzer nach vorn, dann die Infanterie, dann eine Miliz: je einen auf 5 Einwohner, ohne "
+            "Eingeborene{?a, Androiden} und Eroberte.")
         .say(
             "In every round the two units in front throw 1 to 100 and add their strength. The lower one is hit, on a "
             "tie both. Infantry falls at the first hit, a tank at the second. Tanks are 10 stronger than infantry, "

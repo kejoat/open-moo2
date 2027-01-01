@@ -7,6 +7,7 @@
 //   {mN}       weapon modification N in quotes
 //   {rN}       a link to help record N in quotes, {tN} only its title
 //   {wN}       word N of the data's text table
+//   {?a words} only when androids are known, {?t words} torpedoes; no mark stands inside
 //   " BC"      the unit of money of the player's data
 // The marks <rN|words> and <rule:ID|words> stay for the pass that makes the links.
 #include <array>
@@ -31,6 +32,8 @@ public:
     [[nodiscard]] bool on(std::string_view option) const { return book_.option_on && book_.option_on(option); }
     // Whether the reader may see at least one of these technologies.
     [[nodiscard]] bool shown(std::initializer_list<int> technologies) const;
+    [[nodiscard]] bool androids() const { return shown({6, 7, 8}); }
+    [[nodiscard]] bool torpedoes() const;  // one of them at least
 
     // A new heading, a new page below it, a new paragraph on the page.
     RuleWriter& heading(std::string_view english, std::string_view german);
