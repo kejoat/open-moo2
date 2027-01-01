@@ -553,7 +553,7 @@ text panels become wider by half of `extra` each.
 - **Bottom row**: cost and free space stand in wider plates at the left, the three buttons at the right edge with more room between them.
 - **Background** (`make_wide_design_background`): the rails, the plate of the title and the panels are continued with their own columns. Beside the
   lettering of the title and between the buttons, where no column is plain, the gap is filled with bare metal of the same plate, row by row
-  from another column.
+  from another column. In the bottom row it goes from the upper edge to the rail, because the rows right below the plates show their lower edge (#2992).
 - The boxes for shield, computer, weapon and special system, the warning and the notice stand in the middle in their own size (`in_middle`); the
   whole screen behind them is darkened. The window with the turning picture (#2990) uses the room right of them, see
   [`ui-screens.md`](ui-screens.md).
