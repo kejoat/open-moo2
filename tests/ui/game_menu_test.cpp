@@ -8,7 +8,9 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "click_parts.hpp"
 #include "field_stack.hpp"
@@ -153,15 +155,200 @@ TEST_CASE("game menu: the panel comes out in 14 steps and goes back before the m
     CHECK(screen.tick().kind == ui::Transition::Kind::pop);
 }
 
-TEST_CASE("game menu: with \"Epilepsy friendly\" it is there and gone at once (#2498)", "[ui][game-menu]") {
-    ui::set_access_look({.epilepsy = true});
-    Log log;
-    ui::GameMenuScreen screen(blank_art(false), {}, actions(log));
-    CHECK_FALSE(screen.state().slide);
-    CHECK(screen.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);
-    ui::set_access_look({.calm = true});  // the other switch leaves it as it is
-    CHECK(ui::GameMenuScreen(blank_art(false), {}, actions(log)).state().slide);
-    ui::set_access_look({});
+namespace {
+
+// What lies below the menu; it remembers what reached it.
+struct Below final : ui::Screen {
+    std::vector<ui::InputEvent>* got;
+    explicit Below(std::vector<ui::InputEvent>* to) : got(to) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "below"; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (e.type != ui::InputEvent::Type::mouse_move) {
+            got->push_back(e);
+        }
+        return ui::Transition::stay();
+    }
+    void draw(ui::Surface& s) override { s.fill(3); }
+};
+
+// The menu over such a screen, with the switch "Epilepsy friendly".
+struct Rolling {
+    Log log{};
+    std::vector<ui::InputEvent> below{};
+    ui::ScreenStack stack{};
+    Rolling() {
+        ui::set_access_look({.epilepsy = true});
+        stack.push(std::make_unique<Below>(&below));
+        wait(200);  // no menu has moved for a while
+    }
+    Rolling(const Rolling&) = delete;
+    Rolling& operator=(const Rolling&) = delete;
+    Rolling(Rolling&&) = delete;
+    Rolling& operator=(Rolling&&) = delete;
+    ~Rolling() { ui::set_access_look({}); }
+    void wait(int ticks) {
+        for (int n = 0; n < ticks; ++n) {
+            stack.tick();
+        }
+    }
+    void open() {
+        stack.push(std::make_unique<ui::GameMenuScreen>(blank_art(false), ui::GameMenuState{}, actions(log)));
+    }
+    [[nodiscard]] const ui::GameMenuScreen* menu() const {
+        return dynamic_cast<const ui::GameMenuScreen*>(stack.find("game-menu"));
+    }
+    [[nodiscard]] bool still_open() const { return menu() != nullptr && !menu()->state().slide; }
+    // Ticks until the menu stands still, or is gone.
+    int until(bool open) {
+        int n = 0;
+        while ((open ? !still_open() : menu() != nullptr) && n < 400) {
+            stack.tick();
+            ++n;
+        }
+        return n;
+    }
+    void click_at(render::Point at) {
+        ui::InputEvent e;
+        e.button = ui::MouseButton::left;
+        e.pos = at;
+        e.type = ui::InputEvent::Type::mouse_down;
+        stack.handle(e);
+        e.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(e);
+    }
+};
+
+constexpr render::Point kBesidePanel{20, 200};
+constexpr render::Point kLoad{340, 82};
+constexpr int kRest = static_cast<int>(ui::kGameMenuRest);
+
+}  // namespace
+
+TEST_CASE("game menu: with \"Epilepsy friendly\" it rolls, and rests between two ways (#2641)", "[ui][game-menu]") {
+    Rolling r;
+    r.open();
+    CHECK(r.until(true) == ui::kGameMenuSlideSteps);  // the first time as without the switch
+    r.stack.handle(key(ui::Key::escape));
+    CHECK(r.menu() != nullptr);
+    const int closing = r.until(false);
+    CHECK(closing >= kRest);
+    CHECK(closing <= kRest + ui::kGameMenuSlideSteps);
+    r.open();
+    CHECK(r.until(true) >= kRest);
+    r.wait(2 * kRest);
+    r.stack.handle(key(ui::Key::escape));  // after a while nothing has to wait
+    CHECK(r.until(false) == ui::kGameMenuSlideSteps);
+    CHECK(r.below.empty());
+    // Without the switch, and with "Calm pictures" alone, it never rests.
+    for (const bool calm : {false, true}) {
+        ui::set_access_look({.calm = calm});
+        r.open();
+        CHECK(r.until(true) == ui::kGameMenuSlideSteps);
+        r.stack.handle(key(ui::Key::escape));
+        CHECK(r.until(false) == ui::kGameMenuSlideSteps);
+    }
+}
+
+TEST_CASE("game menu: while it rests or rolls the last key counts (#2641)", "[ui][game-menu]") {
+    Rolling r;
+    r.open();
+    r.wait(3);
+    r.stack.handle(key(ui::Key::escape));  // it is still coming
+    CHECK(r.until(false) < 2 * (kRest + ui::kGameMenuSlideSteps));
+    r.open();
+    r.wait(2);
+    r.stack.handle(key(ui::Key::escape));  // not seen yet: it does not come at all
+    CHECK(r.until(false) == 1);
+    r.open();
+    r.wait(2);
+    r.stack.handle(key(ui::Key::escape));
+    r.stack.handle(letter('g'));
+    CHECK(r.until(true) < 2 * kRest);
+    r.stack.handle(key(ui::Key::escape));
+    r.wait(2);
+    r.stack.handle(letter('g'));  // it has not gone yet: it stays
+    r.wait(2 * kRest);
+    CHECK(r.still_open());
+    r.stack.handle(key(ui::Key::escape));
+    r.wait(3);
+    r.stack.handle(letter('g'));  // it is going: it comes back
+    r.wait(3 * kRest);
+    CHECK(r.still_open());
+    CHECK(r.below.empty());
+}
+
+TEST_CASE("game menu: a rest costs no click and no letter (#2641)", "[ui][game-menu]") {
+    SECTION("before the panel comes the click is for what is seen: the screen below") {
+        Rolling r;
+        r.open();
+        (void)r.until(true);
+        r.stack.handle(key(ui::Key::escape));
+        (void)r.until(false);
+        r.open();
+        r.wait(20);
+        r.click_at(kLoad);
+        CHECK(r.menu() == nullptr);
+        REQUIRE(r.below.size() == 2);
+        CHECK(r.below[0].type == ui::InputEvent::Type::mouse_down);
+        CHECK(r.below[1].type == ui::InputEvent::Type::mouse_up);
+        CHECK(r.below[1].pos == kLoad);
+    }
+    SECTION("a letter for the menu waits until it is open, a click while it rolls as well") {
+        Rolling r;
+        r.open();
+        (void)r.until(true);
+        r.stack.handle(key(ui::Key::escape));
+        (void)r.until(false);
+        r.open();
+        r.wait(20);
+        r.stack.handle(letter('l'));
+        (void)r.until(true);
+        REQUIRE(r.menu() != nullptr);
+        CHECK(r.menu()->state().page == ui::GameMenuPage::load);
+        r.stack.handle(key(ui::Key::escape));
+        (void)r.until(false);
+        r.open();
+        r.wait(kRest + 3);
+        REQUIRE(r.menu() != nullptr);
+        CHECK(r.menu()->state().slide);
+        r.click_at(kLoad);
+        (void)r.until(true);
+        REQUIRE(r.menu() != nullptr);
+        CHECK(r.menu()->state().page == ui::GameMenuPage::load);
+        CHECK(r.below.empty());
+    }
+    SECTION("before the panel goes a click on it is its own, and one beside it goes to the screen below at once") {
+        Rolling r;
+        r.open();
+        (void)r.until(true);
+        r.stack.handle(key(ui::Key::escape));
+        r.wait(20);
+        r.click_at(kLoad);
+        r.wait(2 * kRest);
+        REQUIRE(r.still_open());
+        CHECK(r.menu()->state().page == ui::GameMenuPage::load);
+        r.stack.handle(key(ui::Key::escape));
+        (void)r.until(false);
+        r.open();
+        (void)r.until(true);
+        r.stack.handle(key(ui::Key::escape));
+        r.wait(20);
+        CHECK(r.below.empty());
+        r.click_at(kBesidePanel);
+        CHECK(r.menu() == nullptr);
+        CHECK(r.below.size() == 2);
+    }
+    SECTION("without a rest it is as without the switch: nothing counts while it moves") {
+        Rolling r;
+        r.open();
+        r.wait(3);
+        r.click_at(kLoad);
+        r.stack.handle(letter('l'));
+        (void)r.until(true);
+        REQUIRE(r.menu() != nullptr);
+        CHECK(r.menu()->state().page == ui::GameMenuPage::main);
+        CHECK(r.below.empty());
+    }
 }
 
 TEST_CASE("game menu: keys and buttons of the main page", "[ui][game-menu]") {

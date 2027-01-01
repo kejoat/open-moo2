@@ -13,7 +13,7 @@ a save holds. The first start offers the same lines on the page after the import
 | `access_messages_stay` | Messages wait for you | the program's own messages and the result of a boarding or raid stay until a key or a click; a battle on AUTO waits for it |
 | `access_calm` | Calm pictures | no blinking and pulsing highlights; the pointers of the races stand still (#2426); flashes in battles weaker (`CalmFlashes`); films and moving scenes go on |
 | `access_no_fades` | No fades | screens change at once (wins over the fade speed, whose row is dimmed then, #1552) |
-| `access_epilepsy` | Epilepsy friendly | nothing measured flashes more than three times a second over a large part of the picture; includes `access_calm` ("Epilepsy friendly" below) |
+| `access_epilepsy` | Epilepsy friendly | nothing measured flashes more than twice a second over a large part of the picture; shields and webs flow instead of flickering; includes `access_calm` ("Epilepsy friendly" below) |
 
 ## One choice for colour sight (#463)
 
@@ -218,40 +218,54 @@ the program's own lists. Someone who adds a screen adds it to that table.
 
 ## Epilepsy friendly
 
-A switch of its own (#2498, S199), off by default, never in Classic. It draws some things slower and a little darker; no rule, random draw or sound
-changes, and no length of a battle up to 200 percent animation speed (more counts as 200, see below). Its text promises no medical safety, and nothing here or on the website may.
+A switch of its own (#2498, #2641), off by default, never in Classic. Shields and burning webs keep the original's pictures, but these flow into each other instead of
+being switched. No rule, random draw or sound changes, and no length of a battle up to 200 percent animation speed (more counts as 200, see below). Its text promises no
+medical safety, and nothing here or on the website may.
 
 The measure is the guideline WCAG 2.3.1: at most three flashes a second over a quarter of a view (`tests/flash_check.hpp`). A second, smaller view stands for a
-large monitor close by; the switch keeps both. Three places were over the guideline; everything else that was measured (films, scenes, talks, ground battles, bombs, all
-other weapons, replay, quick changes of the screen) is under it and stays as it is.
+large monitor close by. The goal of the switch is stricter: at most two, in both views. Three places were over the guideline; everything else that was measured (films,
+scenes, talks, ground battles, bombs, all other weapons, replay, quick changes of the screen) is under it and stays as it is.
 
 | Place | As the original has it | With the switch |
 |---|---|---|
-| shield of a planet under fire | repeats three pictures, six times a second | another one every 13 ticks of the 60 a second (`hit_picture`), at 80 percent of its strength |
-| burning web round a caught ship | a new picture with every picture of the battle, on AUTO up to 60 a second | another one every 13 ticks (`web_picture`), at 90 percent, for at 80 the flames lose their colour (`TacticalDeviceArt::dim_web`) |
-| the web when it opens | a wholly different flame in each picture | its last picture for the whole time (`web_opening`) |
-| game menu closed and opened again within a second | slides, its bright rows pass the same place | there and gone at once (`GameMenuScreen::slides`) |
+| shield of a planet under fire | ten pictures; 5, 6 and 7 repeat while shots arrive, and with each return to 5 the white spot jumps back to its full light, six times a second | the same pictures, each flowing into the next in 12 ticks of the 60 a second |
+| burning web round a caught ship | four balls of flames with nothing in common: as bright as a whole, but in every change a quarter to a third of the places go from light to dark or back | the same four, flowing in the same way |
+| the web when it opens | twenty pictures, the last six whole balls of flames | followed softly; the first whole one stays until the web round the ship has taken its place (all six mixed are one brown) |
+| game menu closed and opened again within a second | rolls, its bright rows pass the same place | rolls as well, but rests 55 ticks between two ways (`kGameMenuRest`) |
 
-- **Slow at every speed:** the pictures follow a clock of their own (`access_slow_step`, moved by `ScreenStack::tick`), not the battle's, which runs faster on AUTO and with
-  faster animations. So they change less than five times a second; a flash needs two changes, so a shield or a web by itself flashes twice a second at most, however many ships there are. A shield
-  also comes and goes with each volley, which is why it reaches three a second at 200 percent. The
-  shields of ships and the field that throws a beam back repeat their pictures the same way and follow the same rule.
-- **Strength:** `access_flash_percent` is 80 with this switch, 55 with "Calm pictures", also when both are on. The web is dimmed only by this switch.
+Code: `ui/soft_effects.*` (mixing and following), `SoftWays` there holds all numbers in one place; the drawing asks `soft_effects()` first, so without the switch nothing of it runs.
+
+- **Mixed by light:** the pictures are drawn one by one as ever, added up in linear light and put back as the nearest colours of the palette, the hue before the light (else dark orange turns grey). The
+  beams' colours (144 to 175) are never taken, for they change with every volley.
+- **Each place keeps its light:** in a row that repeats, the light round a place (4 pixels) is brought 60 percent of the way to its mean over the row, so what moves is the shape.
+- **A clock of its own** (`access_clock`, 60 ticks a second), not the battle's, which runs faster on AUTO and with faster animations.
+- **A shield knows its end:** the plan of a volley says how many pictures it lasts (`TacticalBeamOp::left`), so it begins with its last pictures early enough. The battle never waits for it.
+  The shields of ships and the field that throws a beam back follow the same rule.
+- **Not dimmed any more:** shields and webs have their full light. All other flashes of a battle stand at 80 percent (`access_flash_percent`), 55 with "Calm pictures", also when both are on.
+- **The menu's rest costs no input that counts without it:** a click counts for what is seen. Before the panel has come it goes to the screen below; while the panel waits to go, one on it is its own, and it
+  stays open, and one beside it goes to the screen below at once. Letters and clicks for a panel that is still coming wait until it is open. Of G and Escape the last one counts. While the panel moves without a
+  rest before it nothing counts, as without the switch. Left: a button that is pressed during the rest and let go after it has ended can be lost.
 - `access_look().calm` is true with this switch; the player's own `access_calm` stays as it was set.
 - The speed of the animations counts as 200 percent at most: only the settings file takes more, and there a shield comes and goes too often.
 
-**Measured on 2026-12-30** with the player's data, a picture for each of 60 ticks a second: flashes a second over more than a quarter of a view / the largest part of a view that flashed more than
-three times (limit 0.25) / the same for the near view. The worst of all cases.
+**Measured on 2027-01-01** with the player's data, a picture for each of 60 ticks a second: flashes a second over more than a quarter of a view (the worse of the two views) /
+the largest part of a view that flashed more than three times (limit 0.25) / the same for the near view. The worst of all cases.
 
 | What | Without, 100 % | Without, 200 % | With, 100 % | With, 200 % |
 |---|---|---|---|---|
-| shield, ten kinds of planets in five sizes, volleys of 1, 3 and 8 shots | 4 / 0.29 / 0.55 | 8 / 0.31 / 0.57 | 1 / 0.03 / 0.07 | 3 / 0.13 / 0.23 |
-| ten large ships in webs, 640 columns and 21:9 | 13 / 0.31 / 0.27 | 4 / 0.25 / 0.23 | 2 / 0.01 / 0.01 | 2 / 0.04 / 0.06 |
-| battle of 198 ships on AUTO, 21:9, 3 minutes | 1 / 0.06 / 0.12 | 1 / 0.11 / 0.24 | 1 / 0.04 / 0.08 | 1 / 0.05 / 0.11 |
-| game menu closed and opened again | 4 / 0.29 / 0.37 | 2 / 0.03 / 0.06 | 1 / 0.00 / 0.00 | |
+| shield, ten kinds of planets in five sizes, volleys of 1, 3 and 8 shots (70 cases) | 5 / 0.29 / 0.55 | 9 / 0.31 / 0.57 | 1 / 0.01 / 0.02 | 2 / 0.04 / 0.07 |
+| ten large ships in webs, 640 columns and 21:9 | 13 / 0.31 / 0.27 | 5 / 0.26 / 0.23 | 1 / 0.00 / 0.01 | 2 / 0.02 / 0.03 |
+| four ships in webs beside a shield under fire, on AUTO, 21:9 | 13 / 0.16 / 0.32 | 10 / 0.17 / 0.32 | 1 / 0.00 / 0.00 | 1 / 0.00 / 0.01 |
+| game menu opened and closed eight times as fast as the keys come | 7 / 0.68 / 0.68 | 5 / 0.26 / 0.32 | 2 / 0.00 / 0.01 | 2 / 0.00 / 0.00 |
+
+- **Single small places flash more often, up to seven times a second:** in the shield test these are the beams and their hits, on 6 percent of the near view; with a shield that cannot be seen they are the
+  same. In the web test, at 200 percent on AUTO, the view jumps to another ship for one or two pictures and back, and the ball of a new web flies through. Both belong to the battle's own pictures.
+- **How long a shield is seen:** at 100 percent it goes with the original's, only a faint rest fades for up to a fifth of a second. With faster animations it is seen as long as at 100 percent (33 ticks), so up
+  to about a quarter of a second longer than the battle's picture and the faint rest; gone with it, single shots at 200 percent would flash three times a second.
+- **Time:** ten webs in a hidden window of 5120x2160 with the real clock: as many pictures in the same time with and without, and one turn of the monitor in about 4100 missed in both.
 
 `tests/app/flash_data_test.cpp` measures the three places with the switch on, at 100 and 200 percent and in a wide picture, and that each is over the limit
-without it. `tests/ui/access_test.cpp`: without the switch every picture is the original's.
+without it. `tests/ui/soft_effects_test.cpp`: without the switch every dot is the original's, at any time. `tests/app/flash_measure_test.cpp` measures by hand, also with other numbers.
 
 ## One mouse button
 

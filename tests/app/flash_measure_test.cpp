@@ -35,6 +35,7 @@
 #include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/soft_effects.hpp"
 
 using namespace openmoo2;
 
@@ -44,12 +45,13 @@ constexpr int kTicks = 60;  // a second
 
 // One line of the table.
 void tell(const std::string& name, const test::FlashCheck& check) {
-    std::cout << std::format(
-                     "{:<44} {:>6} pictures {:>6} new | {:>2} a second | {:.3f} of a view, near {:.3f} (at {}) | "
-                     "blink {:.5f}\n",
-                     name, check.pictures(), check.moved(), check.rate(), check.worst(), check.worst_near(),
-                     check.worst_at(), check.blink())
-              << std::flush;
+    std::cout
+        << std::format(
+               "{:<44} {:>6} pictures {:>6} new | {:>2} a second, near {:>2}, any place {:>2} | {:.3f} of a view, "
+               "near {:.3f}, more than two near {:.3f} (at {}) | blink {:.5f}\n",
+               name, check.pictures(), check.moved(), check.rate(), check.rate_near(), check.most(), check.worst(),
+               check.worst_near(), check.third(), check.worst_at(), check.blink())
+        << std::flush;
 }
 
 // OPENMOO2_FLASH_PICTURES: a folder for single pictures, for looking at them.
@@ -78,6 +80,19 @@ void look_at(test::FlashCheck& check, const ui::Surface& surface, const std::str
     }
 }
 
+// OPENMOO2_SOFT_WAYS: other numbers than the chosen ones for "Epilepsy friendly", those of ui::SoftWay for the webs and
+// then for the shields.
+void take_ways() {
+    std::istringstream in(content::environment_variable("OPENMOO2_SOFT_WAYS"));
+    ui::SoftWays ways;
+    for (ui::SoftWay* w : {&ways.web, &ways.shield}) {
+        in >> w->ticks >> w->even >> w->blur >> w->follow >> w->fade >> w->hue >> w->ebb >> w->least;
+    }
+    if (in) {
+        ui::set_soft_ways(ways);
+    }
+}
+
 // A screen in the program's own stack, at a speed of the animations.
 test::FlashCheck watch(std::unique_ptr<ui::Screen> screen, int speed, int count) {
     ui::ScreenStack stack;
@@ -96,22 +111,35 @@ test::FlashCheck watch(std::unique_ptr<ui::Screen> screen, int speed, int count)
 // Every speed, without a switch, with "Calm pictures" and with "Epilepsy friendly".
 template <class Look>
 void each_way(const std::string& name, const Look& look) {
+    const bool few = !content::environment_variable("OPENMOO2_FLASH_ONLY").empty();
     for (const std::string_view how : {"", " calm", " epilepsy"}) {
+        if (few && how != " epilepsy") {
+            continue;
+        }
         AccessSettings access;
         access.calm = how == " calm";
         access.epilepsy = how == " epilepsy";
         ui::set_access_look(access);
         for (const int speed : {100, 200, 400}) {
+            if (few && speed == 400) {
+                continue;
+            }
             tell(std::format("{} {} %{}", name, speed, how), look(speed));
         }
     }
     ui::set_access_look({});
 }
 
+// No limit was named for one of the four.
+bool only_all(const std::array<int, 4>& only) {
+    return std::ranges::any_of(only, [](int k) { return k < 0; });
+}
+
 }  // namespace
 
 // The shield of a planet while ships fire at it without a pause: volleys of eight weapons that stay in the shield, for
-// one kind of planet also of one and three.
+// one kind of planet also of one and three. OPENMOO2_FLASH_ONLY = "SIZE PLANET WEAPON SHOTS" (-1: all) takes only some,
+// with "Epilepsy friendly" alone.
 TEST_CASE("measure: the shield of a planet under many beams", "[.][flash-shield]") {
     const std::string data = content::environment_variable("MOO2_LBX_DIR");
     const std::string battles = content::environment_variable("OPENMOO2_TACTICAL_BATTLES");
@@ -121,10 +149,18 @@ TEST_CASE("measure: the shield of a planet under many beams", "[.][flash-shield]
     content::DataFiles files{content::from_utf8(data)};
     ui::Assets assets(files);
     const sim::TacticalState state = test::battle_before(content::from_utf8(battles) / "cap-colT.case");
+    take_ways();
+    std::array<int, 4> only{-1, -1, -1, -1};
+    std::istringstream limits(content::environment_variable("OPENMOO2_FLASH_ONLY"));
+    const bool few = static_cast<bool>(limits >> only[0] >> only[1] >> only[2] >> only[3]);
+    const auto wanted = [&only](std::size_t k, int value) { return only.at(k) < 0 || only.at(k) == value; };
     for (int size = 0; size < 5; ++size) {
         for (int type = 0; type < 10; ++type) {
             for (const auto& [weapon, shots] : {std::pair{3, 8}, {8, 8}, {12, 8}, {3, 1}, {3, 3}}) {
                 if (type != (shots == 8 ? 0 : 1) && (weapon != 3 || shots != 8)) {  // the other planets only with one
+                    continue;
+                }
+                if (!wanted(0, size) || !wanted(1, type) || !wanted(2, weapon) || !wanted(3, shots)) {
                     continue;
                 }
                 const test::ShieldFire fire(assets, state, size, type, weapon, shots);
@@ -132,13 +168,12 @@ TEST_CASE("measure: the shield of a planet under many beams", "[.][flash-shield]
                          [&](int speed) {
                              test::FlashCheck check(kTicks);
                              std::size_t last = fire.frames.size();
-                             int step = -1;  // of the slow pictures
                              ui::Surface surface;
                              for (int n = 0; n < 4 * kTicks; ++n) {
                                  ui::tick_access_clock();
                                  const std::size_t at = fire.at(n, speed);
                                  std::string name;
-                                 if (at != last || ui::access_slow_step() != step) {
+                                 if (few || at != last || ui::soft_effects()) {
                                      surface = {};
                                      fire.draw(surface, at);
                                      if (type <= 1 && weapon == 3 && shots == 8 && speed == 100) {
@@ -149,8 +184,10 @@ TEST_CASE("measure: the shield of a planet under many beams", "[.][flash-shield]
                                                             at);
                                      }
                                  }
+                                 if (few && speed == 100 && !only_all(only)) {
+                                     name = std::format("shield-{:03}", n);
+                                 }
                                  last = at;
-                                 step = ui::access_slow_step();
                                  look_at(check, surface, name);
                              }
                              return check;
@@ -243,14 +280,17 @@ TEST_CASE("measure: fights on the ground and bombs", "[.][flash-ground]") {
 }
 
 // Any run of the program: OPENMOO2_FLASH_RUNS names a file with a line for each, NAME FROM COUNT and its options, with
-// tabs between them. FROM: so many pictures are not looked at (with --real-time milliseconds).
+// tabs between them. OPENMOO2_FLASH_EVERY: keep every picture. FROM: so many pictures are not looked at (with
+// --real-time milliseconds).
 TEST_CASE("measure: runs of the program", "[.][flash-runs]") {
     const std::string list = content::environment_variable("OPENMOO2_FLASH_RUNS");
     if (list.empty()) {
         SKIP("OPENMOO2_FLASH_RUNS is not set");
     }
+    take_ways();
     std::ifstream lines(content::from_utf8(list));
     REQUIRE(lines);
+    const bool every = !content::environment_variable("OPENMOO2_FLASH_EVERY").empty();
     for (std::string line; std::getline(lines, line);) {
         std::erase(line, '\r');
         if (line.empty() || line.front() == '#') {
@@ -285,7 +325,7 @@ TEST_CASE("measure: runs of the program", "[.][flash-runs]") {
                 return;
             }
             check.add(picture.bytes.data(), picture.size.w, picture.size.h, 4, now);
-            if (o.real_time ? check.pictures() <= 40 : check.pictures() % 200 == 1) {
+            if (every || (o.real_time ? check.pictures() <= 40 : check.pictures() % 200 == 1)) {
                 keep(picture, std::format("{}-{:06}", words[0], now));
             }
         };

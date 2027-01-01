@@ -80,5 +80,5 @@ player's own picture.
 
 The program hands every picture it draws to a test, with the screen on top (`Options::test_picture`). `flash_data_test.cpp` checks that way that the box of a run of turns stays from the first
 turn to the last (#2449). How often an effect of the original flashes is only told there, never judged: its pictures and its pace are the original's in both modes, at every speed of the animations.
-The exception is the switch "Epilepsy friendly" of the Remake ([`accessibility.md`](accessibility.md), #2498): with it the test judges the places that were over the limit.
+The exception is the switch "Epilepsy friendly" of the Remake ([`accessibility.md`](accessibility.md), #2498): with it the test judges the places that were over the limit, and more strictly (#2641).
 `tests/app/flash_measure_test.cpp` is for measuring any run of the program by hand.

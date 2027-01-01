@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The game menu's input, the opening and closing of its panel, and the warning box over it.
 #include <algorithm>
+#include <cstdint>
 #include <utility>
 
 #include "game_menu_layout.hpp"
@@ -56,6 +57,7 @@ GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuS
     open_page(art_->main_menu ? GameMenuPage::load : state_.page);
     if (slides()) {
         state_.slide = 0;
+        rested_ = resting();
     }
 }
 
@@ -334,10 +336,69 @@ void GameMenuScreen::open_page(GameMenuPage page) {
     }
 }
 
-// Whether the panel slides in and out. Not with `epilepsy`: its bright rows pass the same place one after the other,
-// more than three times a second when the menu is closed and opened again (#2498).
+// Whether the panel slides in and out.
 bool GameMenuScreen::slides() const noexcept {
-    return !art_->main_menu && state_.options.animations && !access_look().epilepsy;
+    return !art_->main_menu && state_.options.animations;
+}
+
+namespace {
+// When a panel moved last, by the clock of 60 ticks a second.
+std::uint32_t g_moved_at = 0;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+bool g_moved = false;          // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+}  // namespace
+
+// With `epilepsy` (#2641): the bright rows of the panel pass the same place, more than three times a second when the
+// menu is closed and opened again and again (#2498). So the next way begins only a while after the last one.
+bool GameMenuScreen::resting() const noexcept {
+    return access_look().epilepsy && slide_step_ == 0 && g_moved && access_clock() - g_moved_at < kGameMenuRest;
+}
+
+// Such a rest must cost no input that would have counted without it. It counts for what is seen: the map before the
+// panel has come, and beside it or under it while it goes.
+std::optional<Screen::LiveBox> GameMenuScreen::live_box() const {
+    if (!rested_ || (!closing_ && !resting())) {
+        return std::nullopt;
+    }
+    return LiveBox{.box = closing_ && resting() ? game_menu_panel(*art_, state_.page) : render::Rect{}};
+}
+
+// Input while the panel rests or moves. Without a rest before it nothing counts, as in the original.
+Transition GameMenuScreen::while_moving(const InputEvent& event) {
+    const bool pressed = event.type == InputEvent::Type::mouse_down;
+    if (event.type == InputEvent::Type::key_down) {
+        const bool opens = event.key == Key::character && (event.character == 'g' || event.character == 'G');
+        if (event.key == Key::escape || opens) {  // the last wish counts
+            turn_back_ = access_look().epilepsy && opens == closing_;
+            kept_.clear();
+            return Transition::stay();
+        }
+    }
+    if (!rested_ || event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_wheel) {
+        return Transition::stay();
+    }
+    const std::optional<LiveBox> live = live_box();
+    if (pressed && live && !live->box.contains(event.pos)) {
+        note_moved();
+        return Transition::below(event, BoxPass::close);
+    }
+    if (closing_ && pressed && resting()) {  // a click on the panel that still stands there: it stays open
+        closing_ = rested_ = false;
+        return handle(event);
+    }
+    if (closing_ && event.type == InputEvent::Type::key_down) {
+        note_moved();
+        return Transition::below(event, BoxPass::close);
+    }
+    if (!closing_) {
+        kept_.push_back(event);  // for the menu, once it is open
+    }
+    return Transition::stay();
+}
+
+// The panel has moved or has gone at once: the rest begins anew.
+void GameMenuScreen::note_moved() noexcept {
+    g_moved_at = access_clock();
+    g_moved = true;
 }
 
 // Slides the panel out, or closes at once.
@@ -346,6 +407,7 @@ Transition GameMenuScreen::close() {
     if (slides()) {
         closing_ = true;
         slide_step_ = 0;
+        rested_ = resting();
         return Transition::stay();
     }
     return Transition::pop();
@@ -796,7 +858,7 @@ Transition GameMenuScreen::handle(const InputEvent& event) {
         return actions_.no_save ? actions_.no_save() : Transition::stay();
     }
     if (closing_ || state_.slide) {
-        return Transition::stay();  // while the panel moves
+        return while_moving(event);
     }
     if (event.type != InputEvent::Type::key_down && edit_name(event)) {
         return Transition::stay();
@@ -838,6 +900,17 @@ Transition GameMenuScreen::tick() {
     if (!closing_ && !state_.slide) {
         return actions_.saved_later && actions_.saved_later() ? close() : Transition::stay();
     }
+    if (resting()) {
+        // Nothing of the panel has been seen yet, or all of it is still there: the wish is fulfilled at once.
+        if (std::exchange(turn_back_, false)) {
+            if (!closing_) {
+                return Transition::pop();
+            }
+            closing_ = rested_ = false;
+        }
+        return Transition::stay();
+    }
+    note_moved();
     const std::int32_t height = game_menu_panel(*art_, state_.page).h;
     const std::int32_t moved = game_menu_slide(height, ++slide_step_);
     if (slide_step_ < kGameMenuSlideSteps) {
@@ -846,7 +919,25 @@ Transition GameMenuScreen::tick() {
     }
     state_.slide.reset();
     slide_step_ = 0;
-    return closing_ ? Transition::pop() : Transition::stay();
+    if (std::exchange(turn_back_, false)) {
+        closing_ = !closing_;
+        rested_ = true;
+        if (!closing_) {
+            open_page(GameMenuPage::main);
+            state_.slide = 0;
+        }
+        return Transition::stay();
+    }
+    if (closing_) {
+        return Transition::pop();
+    }
+    rested_ = false;
+    for (const InputEvent& event : std::exchange(kept_, {})) {
+        if (Transition next = handle(event); next.kind != Transition::Kind::stay) {
+            return next;
+        }
+    }
+    return Transition::stay();
 }
 
 // Draws the menu.

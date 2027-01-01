@@ -3,15 +3,18 @@
 #include "openmoo2/ui/tactical_effects.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 #include <memory>
 #include <string_view>
 #include <utility>
 
 #include "openmoo2/ui/battle_access.hpp"
+#include "openmoo2/ui/soft_effects.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "tactical_aura.hpp"
 #include "tactical_devices.hpp"
 #include "tactical_sprites.hpp"
 
@@ -238,6 +241,31 @@ Expected<std::shared_ptr<const TacticalEffectArt>, std::string> load_tactical_ef
     return std::shared_ptr<const TacticalEffectArt>{std::move(art)};
 }
 
+// The webs that open, of soft_effects.hpp.
+void draw_soft_webs(Surface& surface, const TacticalArt& map, const TacticalSetup& setup, bool rest) {
+    if (!map.effects || !map.devices) {
+        return;
+    }
+    const auto picture = [&map](const SoftThing& thing, int frame) -> const Sprite* {
+        const auto it = map.effects->pictures.find(thing.entry);
+        return it == map.effects->pictures.end() || frame >= static_cast<int>(it->second.size())
+                   ? nullptr
+                   : it->second[static_cast<std::size_t>(frame)].get();
+    };
+    soft_draw(
+        surface, setup, true, rest,
+        [&](const SoftThing& thing) {
+            const Sprite* s = picture(thing, 0);
+            return s == nullptr ? render::Size{} : s->size;
+        },
+        [&](const SoftThing& thing, int frame, int /*diameter*/) {
+            if (const Sprite* s = picture(thing, frame)) {
+                const auto clip = surface.clip();
+                render::draw_sprite(surface.pixels(), *s, thing.at, clip ? &*clip : nullptr, &map.devices->web);
+            }
+        });
+}
+
 // Draws a frame's effects in order; flashes in a row are softened together with `calm`.
 void draw_tactical_effects(Surface& surface, const TacticalArt& map, const TacticalSetup& setup, std::int32_t tick,
                            const std::vector<TacticalEffectOp>& ops) {
@@ -271,9 +299,24 @@ void draw_tactical_effects(Surface& surface, const TacticalArt& map, const Tacti
                 picture = it->second[static_cast<std::size_t>(op.frame)];
             }
         }
-        if (picture && op.glass == Op::kWebGlass) {  // a web that opens
-            const auto& all = map.effects->pictures.at(op.entry);
-            picture = all.at(static_cast<std::size_t>(web_opening(op.frame, static_cast<int>(all.size()))));
+        if (picture && op.glass == Op::kWebGlass && soft_effects()) {
+            settle();
+            const auto burns = [&](const TacticalShip& s) {
+                const std::int32_t half = tactical_ship_middle(s.hull);
+                const Point off{(s.x - setup.view_x) * kTacticalCell + half - op.at.x,
+                                (s.y - setup.view_y) * kTacticalCell + half - op.at.y};
+                return s.hold == TacticalShip::Hold::web && !s.removed && std::abs(off.x) < kTacticalCell / 2 &&
+                       std::abs(off.y) < kTacticalCell / 2;
+            };
+            soft_note({.kind = SoftThing::Kind::web,
+                       .entry = op.entry,
+                       .at = {op.at.x - picture->size.w / 2 + setup.view_x * kTacticalCell,
+                              op.at.y - picture->size.h / 2 + setup.view_y * kTacticalCell}},
+                      {.frame = op.frame,
+                       .frames = static_cast<int>(map.effects->pictures.at(op.entry).size()),
+                       .burning = std::ranges::any_of(setup.ships, burns)});
+            draw_soft_webs(surface, map, setup, false);
+            continue;
         }
         const auto of = std::ranges::find(setup.ships, op.ship, &TacticalShip::slot);
         const auto draw = [&](Point at) {

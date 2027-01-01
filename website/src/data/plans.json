@@ -194,7 +194,7 @@
 {"theme": "comfort", "issues": [2417], "en": "Encyclopedia and technology tree in calm green, with a soft light on the line under the pointer", "de": "Enzyklopädie und Forschungsbaum in ruhigem Grün, mit einem sanften Licht auf der Zeile unter dem Zeiger"},
 {"theme": "comfort", "issues": [2418], "en": "The encyclopedia can hide technologies you do not have or cannot research yet", "de": "Die Enzyklopädie kann Technologien verbergen, die dir fehlen oder die du noch nicht erforschen kannst"},
 {"theme": "comfort", "issues": [2416], "en": "Information screen: your empire over time as curves, and this game with your battles, ships and colonies", "de": "Informationen: dein Reich im Lauf der Zeit als Kurven, und dieses Spiel mit deinen Kämpfen, Schiffen und Kolonien"},
-{"theme": "comfort", "issues": [2498], "en": "A switch \"Epilepsy friendly\" with less flashing in battles and menus", "de": "Ein Schalter \"Epilepsiefreundlich\" mit weniger Blitzen in Kämpfen und Menüs"},
+{"theme": "comfort", "issues": [2498, 2641], "en": "A switch \"Epilepsy friendly\" with less flashing in battles and menus, and still the look of the original", "de": "Ein Schalter \"Epilepsiefreundlich\" mit weniger Blitzen in Kämpfen und Menüs, der das Aussehen des Originals bewahrt"},
 {"theme": "comfort", "issues": [2427], "en": "Battles: a pace between normal and \"Fast animations\"", "de": "Kämpfe: ein Tempo zwischen normal und \"Schnelle Animationen\""},
 {"theme": "screen", "issues": [2477], "en": "The game's own mouse pointer becomes a small clock, as in the original, while quiet turns follow each other by themselves", "de": "Der Mauszeiger des Spiels wird wie im Original zu einer kleinen Uhr, während ruhige Spielzüge von selbst aufeinander folgen"}
 ]

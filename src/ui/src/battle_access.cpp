@@ -137,20 +137,6 @@ void draw_lost_bar(Surface& surface, render::ClipRect area) {
     }
 }
 
-int hit_picture(int frame, bool under_fire) noexcept {
-    constexpr int kFirst = 4;  // of the row that is repeated (Plan::shield and Plan::field in tactical_beams.cpp)
-    constexpr int kRow = 3;
-    return under_fire && access_look().epilepsy ? kFirst + (access_slow_step() % kRow) : frame;
-}
-
-int web_picture(int tick, int frames) noexcept {
-    return frames <= 0 ? 0 : (access_look().epilepsy ? access_slow_step() : tick) % frames;
-}
-
-int web_opening(int frame, int frames) noexcept {
-    return access_look().epilepsy ? std::max(frames - 1, 0) : frame;
-}
-
 // With `calm`: keep the picture, then mix the changed pixels back towards it.
 CalmFlashes::CalmFlashes(const Surface& surface) {
     if (access_look().calm) {

@@ -57,10 +57,11 @@ inline constexpr std::array<AccessFlag, 7> kAccessFlags{{
     {"access_no_fades", &AccessSettings::no_fades, "No fades", "Keine Überblendungen",
      "Screens change at once, without fading out and in.", "Bildschirme wechseln sofort, ohne Aus- und Einblenden."},
     {"access_epilepsy", &AccessSettings::epilepsy, "Epilepsy friendly", "Epilepsiefreundlich",
-     "Less flashing: shields and burning webs in battles change slowly and are a little darker. Includes \"Calm "
-     "pictures\". No promise of medical safety.",
-     "Weniger Blitzen: Schilde und Netze im Kampf ändern sich langsam und sind etwas dunkler. Enthält \"Ruhige "
-     "Anzeige\". Keine Zusage medizinischer Sicherheit."},
+     "Less flashing: shields and burning webs in battles flow softly instead of flickering. Includes \"Calm "
+     "pictures\". "
+     "No promise of medical safety.",
+     "Weniger Blitzen: Schilde und Netze im Kampf fließen sanft, statt zu flackern. Enthält \"Ruhige Anzeige\". Keine "
+     "Zusage medizinischer Sicherheit."},
 }};
 
 // One choice for colour sight: its word in the settings file, the switches it sets and its texts (UTF-8).

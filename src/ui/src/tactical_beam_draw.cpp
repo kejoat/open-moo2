@@ -11,6 +11,7 @@
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/battle_access.hpp"
+#include "openmoo2/ui/soft_effects.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
@@ -250,6 +251,38 @@ Expected<std::shared_ptr<const TacticalBeamArt>, std::string> load_tactical_beam
     return std::shared_ptr<const TacticalBeamArt>{std::move(art)};
 }
 
+// The shields and fields of soft_effects.hpp.
+void draw_soft_shields(Surface& surface, const TacticalArt& map, const TacticalSetup& setup, bool rest) {
+    if (!map.beams) {
+        return;
+    }
+    const auto picture = [&map](const SoftThing& thing, int frame) -> const Sprite* {
+        const auto it = map.beams->pictures.find(thing.entry);
+        return it == map.beams->pictures.end() || frame >= static_cast<int>(it->second.size())
+                   ? nullptr
+                   : it->second[static_cast<std::size_t>(frame)].get();
+    };
+    soft_draw(
+        surface, setup, false, rest,
+        [&](const SoftThing& thing) {
+            const Sprite* s = picture(thing, 0);
+            return s == nullptr ? render::Size{} : s->size;
+        },
+        [&](const SoftThing& thing, int frame, int diameter) {
+            const Sprite* s = picture(thing, frame);
+            Op op;
+            op.at = thing.at;
+            op.facing = thing.facing;
+            op.ship = thing.ship;
+            op.diameter = diameter;
+            if (s != nullptr && thing.kind == SoftThing::Kind::shield) {
+                draw_shield(surface, map, *map.beams, setup, op, *s);
+            } else if (s != nullptr) {
+                draw_glass(surface, *map.beams, op, *s);
+            }
+        });
+}
+
 // One picture of a volley: its colours into the palette, then every op in order.
 void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPanelArt* panel,
                      const TacticalSetup& setup, const TacticalBeamFrame& frame) {
@@ -265,8 +298,39 @@ void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPan
             flashes.reset();
         }
     };
+    // With `epilepsy` the shields and fields flow: all of them are noted first and drawn where the first one stands.
+    bool noted = false;
+    for (const Op& op : frame.ops) {
+        if (soft_effects() && map.beams && (op.kind == Op::Kind::shield || op.kind == Op::Kind::field)) {
+            const bool shield = op.kind == Op::Kind::shield;
+            soft_note({.kind = shield ? SoftThing::Kind::shield : SoftThing::Kind::field,
+                       .ship = shield ? op.ship : -1,
+                       .entry = op.entry,
+                       .facing = op.facing,
+                       .at = {op.at.x + setup.shift.x + setup.view_x * kTacticalCell,
+                              op.at.y + setup.shift.y + setup.view_y * kTacticalCell}},
+                      {.frame = op.frame,
+                       .frames = map.beams->frames(op.entry),
+                       .under_fire = op.under_fire,
+                       .left = op.left,
+                       .diameter = op.diameter});
+            noted = true;
+        }
+    }
+    if (soft_effects() && !noted) {
+        draw_soft_shields(surface, map, setup, false);  // what still fades
+    }
+    if (soft_effects()) {
+        draw_soft_webs(surface, map, setup, true);
+    }
     for (Op op : frame.ops) {
-        op.frame = hit_picture(op.frame, op.under_fire);
+        if (soft_effects() && (op.kind == Op::Kind::shield || op.kind == Op::Kind::field)) {
+            settle();
+            if (std::exchange(noted, false)) {
+                draw_soft_shields(surface, map, setup, false);
+            }
+            continue;
+        }
         if (!(op.kind != Op::Kind::number)) {
             settle();
         } else if (!flashes) {
