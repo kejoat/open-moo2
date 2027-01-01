@@ -153,7 +153,7 @@ The table gives the reason each button is dark. A dash means it is available (`B
 
 | What | At most |
 |---|---|
-| the first word after connecting; the seat | 3 s; 15 s |
+| the first word after connecting; the seat, and the sign that it has arrived | 3 s; 15 s |
 | a line without a sign of life | 15 s |
 | a request | 10 s, five times; the time stands still while the turn runs |
 | one question that decides something | 2 minutes, and 15 s more for each window that came before it unread, at most 2 more |
