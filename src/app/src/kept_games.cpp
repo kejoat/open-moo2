@@ -670,6 +670,10 @@ GameIdentity game_identity(const save::SaveFile& save, const save::Sidecar* side
     return identity_of(save, run ? &*run : nullptr);
 }
 
+std::string game_mark(const GameIdentity& game) {
+    return mark_of(game);
+}
+
 GameProgress game_progress(const save::SaveFile& save, const save::Sidecar* sidecar) {
     const auto run = run_of(sidecar);
     GameProgress out = progress_of(save, run ? &*run : nullptr);

@@ -21,6 +21,7 @@
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/text_edit.hpp"
 
 namespace openmoo2::ui {
 
@@ -46,7 +47,8 @@ struct LoadGame {
     std::vector<std::string> lines{};
     std::vector<Star> stars{};  // the small map; empty = no picture
     std::size_t saves = 0;
-    bool can_go = false;  // it may be changed: DELETE
+    bool can_go = false;  // it may be changed: DELETE, RENAME
+    std::string name{};   // the title as RENAME begins with it, UTF-8
 };
 struct LoadGames {
     std::string note{};  // UTF-8, below the list
@@ -115,6 +117,8 @@ public:
     [[nodiscard]] virtual Transition delete_save(std::size_t line) = 0;
     // The same for a whole playthrough. Its backups may still have to be looked for: then the question comes as due().
     [[nodiscard]] virtual Transition delete_game(std::size_t game) = 0;
+    // Gives it a name (UTF-8), empty = the one it has by itself; a box when that did not work.
+    [[nodiscard]] virtual Transition rename_game(std::size_t game, const std::string& name) = 0;
     // A box that had to wait for a drive; asked with every tick.
     [[nodiscard]] virtual Transition due() = 0;
     [[nodiscard]] virtual std::vector<LoadPlace> places() = 0;
@@ -142,8 +146,11 @@ struct LoadRows {
 };
 [[nodiscard]] LoadRows load_rows(LoadPage page) noexcept;
 [[nodiscard]] render::Rect load_row_rect(LoadPage page, std::size_t visible_row) noexcept;
+// The first line of a playthrough: its name, also while it is typed.
+[[nodiscard]] render::Rect load_name_rect(std::size_t visible_row) noexcept;
+inline constexpr std::size_t kLoadNameLetters = 40;
 // The buttons of a page from left to right, and where each of them stands; an empty place for one the page has not.
-enum class LoadButton : std::uint8_t { load, remove, folder, cancel, open, up };
+enum class LoadButton : std::uint8_t { load, rename, remove, folder, cancel, open, up };
 [[nodiscard]] std::span<const LoadButton> load_buttons(LoadPage page) noexcept;
 [[nodiscard]] render::Rect load_button_rect(LoadPage page, LoadButton button) noexcept;
 
@@ -158,7 +165,12 @@ public:
     Transition tick() override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
-    [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
+    [[nodiscard]] bool drag_from(render::Point press) const override {
+        return scroller_.track().contains(press) || (naming_ && name_field().contains(press));
+    }
+    [[nodiscard]] bool takes_text() const noexcept override { return naming_.has_value(); }
+    [[nodiscard]] bool takes_umlauts() const noexcept override { return naming_.has_value(); }
+    void other_opens() override;
     [[nodiscard]] bool left_by_right_click(render::Point /*at*/) const override { return true; }
     [[nodiscard]] MarkFields mark_fields() const override;
     std::int32_t scroll_list(std::int32_t lines) override;
@@ -174,6 +186,10 @@ public:
     [[nodiscard]] std::size_t first_line() const noexcept { return scroller_.first(); }
     // DELETE was pressed: the next click on a save asks whether it shall go, instead of loading it.
     [[nodiscard]] bool deleting() const noexcept { return deleting_; }
+    // The name that is typed for the chosen playthrough; none = nothing is typed.
+    [[nodiscard]] std::optional<std::string> naming() const {
+        return naming_ ? std::optional{naming_->text} : std::nullopt;
+    }
 
 private:
     void open(LoadPage page);
@@ -185,6 +201,10 @@ private:
     void set_buttons();
     void enable(LoadButton button, bool on);
     void choose_to_delete(bool on);
+    void start_naming();
+    Transition end_naming(bool keep);
+    [[nodiscard]] render::Rect name_field() const;
+    bool edit_name(const InputEvent& event);
     [[nodiscard]] Transition asked(Transition box);
     Transition click_row(std::size_t line);
     Transition load(std::size_t line);
@@ -216,6 +236,11 @@ private:
     ListScroller scroller_;
     ButtonRow buttons_;  // in the order of load_buttons(page_)
     bool deleting_ = false;
+    struct Naming {
+        std::string text{};
+        TextEdit edit{};
+    };
+    std::optional<Naming> naming_{};
     // False: the second click of a double click that opened this page belongs to the page before.
     bool clicked_here_ = false;
 };

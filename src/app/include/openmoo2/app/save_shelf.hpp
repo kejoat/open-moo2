@@ -18,6 +18,7 @@
 
 #include "openmoo2/app/deleted_saves.hpp"
 #include "openmoo2/app/errand.hpp"
+#include "openmoo2/app/playthrough_names.hpp"
 #include "openmoo2/app/save_slots.hpp"
 
 namespace openmoo2::app {
@@ -89,6 +90,7 @@ private:
 struct Shelf {
     enum class Trouble : std::uint8_t { none, unreadable, missing, too_long };
     std::vector<ReadSave> saves{};
+    PlaythroughNames names{};  // that the player has given, from his own folder, whatever place this is
     std::size_t files = 0;     // so many there are to read
     std::size_t left_out = 0;  // of a folder with very many saves: older ones that are not shown
     std::size_t too_long = 0;  // saves whose own path is too long to open: not shown (#2094)

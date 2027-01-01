@@ -8,6 +8,7 @@
 
 #include "metal_list.hpp"
 #include "openmoo2/core/log.hpp"
+#include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -34,10 +35,15 @@ constexpr std::int32_t kDateRight = 104;
 constexpr std::int32_t kFolderTextLeft = 26;
 // The row of buttons: the widest a button gets, the gap between two, and the room at both ends, from the panel's edge.
 constexpr std::int32_t kButtonWidth = 96, kButtonGap = 14, kButtonEdge = 21;
-constexpr std::array kGamesButtons{LoadButton::load, LoadButton::remove, LoadButton::folder, LoadButton::cancel};
+constexpr std::array kGamesButtons{LoadButton::load, LoadButton::rename, LoadButton::remove, LoadButton::folder,
+                                   LoadButton::cancel};
 constexpr std::array kSavesButtons{LoadButton::load, LoadButton::remove, LoadButton::folder, LoadButton::cancel};
 constexpr std::array kPlacesButtons{LoadButton::cancel};
 constexpr std::array kFoldersButtons{LoadButton::open, LoadButton::up, LoadButton::cancel};
+
+// A playthrough: the small map, at its right the name and the lines.
+constexpr render::Size kMap{100, 80};
+constexpr std::int32_t kMapDown = 9, kTitleDown = 7, kLinesDown = 24, kLinePitch = 14;
 
 // The second line of a save and the tags: the small letters of the original's list.
 constexpr TextLook kSmall{.font = 1, .shade = {15, 5, 0}, .body = {52, 28, 0}, .hspace = 1};
@@ -142,6 +148,12 @@ render::Rect load_row_rect(LoadPage page, std::size_t visible_row) noexcept {
             pitch - rule};
 }
 
+render::Rect load_name_rect(std::size_t visible_row) noexcept {
+    const render::Rect list = kLoadPanel.list(), row = load_row_rect(LoadPage::games, visible_row);
+    const std::int32_t left = list.x + kTextLeft + kMap.w + 10;
+    return {left, row.y + kTitleDown, list.x + list.w - kTextRight - left, kLinesDown - kTitleDown};
+}
+
 std::span<const LoadButton> load_buttons(LoadPage page) noexcept {
     switch (page) {
         case LoadPage::games:
@@ -185,6 +197,7 @@ void LoadScreen::open(LoadPage page) {
     OPENMOO2_LOG_DEBUG("ui", "load page: page {}", static_cast<int>(page));
     page_ = page;
     deleting_ = false;
+    naming_.reset();
     set_buttons();
     through_games_ = through_games_ || page == LoadPage::games;
     forget_mark();
@@ -232,12 +245,13 @@ void LoadScreen::refresh() {
     scroller_.set_total(line_count());
     enable(LoadButton::load,
            !deleting_ && (page_ == LoadPage::games ? !games_.games.empty() : bright_line().has_value()));
-    enable(LoadButton::folder, !deleting_);
+    enable(LoadButton::folder, !deleting_ && !naming_);
     enable(LoadButton::open, folder_.can_take);
     enable(LoadButton::up, folder_.has_parent);
     const bool any = page_ == LoadPage::games ? chosen_ < games_.games.size() && games_.games[chosen_].can_go
                                               : std::ranges::any_of(saves_.lines, &LoadLine::can_go);
-    enable(LoadButton::remove, any);
+    enable(LoadButton::remove, any && !naming_);
+    enable(LoadButton::rename, any);
     if (deleting_ && !any) {
         choose_to_delete(false);
     }
@@ -265,6 +279,52 @@ void LoadScreen::choose_to_delete(bool on) {
     deleting_ = on;
     forget_mark();
     refresh();
+}
+
+// RENAME: the first line of the chosen playthrough becomes a field. The list stands still meanwhile.
+void LoadScreen::start_naming() {
+    if (chosen_ >= games_.games.size()) {
+        return;
+    }
+    scroller_.show(chosen_);
+    scroller_.let_go();
+    naming_ = Naming{.text = games_.games[chosen_].name};
+    forget_mark();
+    refresh();
+    OPENMOO2_LOG_DEBUG("ui", "load page: the name of playthrough {} is typed", chosen_);
+}
+
+Transition LoadScreen::end_naming(bool keep) {
+    const std::string text = std::exchange(naming_, std::nullopt)->text;
+    forget_mark();
+    Transition out =
+        keep && text != games_.games.at(chosen_).name ? host_->rename_game(chosen_, text) : Transition::stay();
+    refresh();
+    return out;
+}
+
+render::Rect LoadScreen::name_field() const {
+    const render::Rect line = load_name_rect(chosen_ - std::min(chosen_, scroller_.first()));
+    return FieldPlace{{line.x, line.y}, line.w}.field();
+}
+
+// True when the event was the field's.
+bool LoadScreen::edit_name(const InputEvent& e) {
+    const render::Rect line = load_name_rect(chosen_ - std::min(chosen_, scroller_.first()));
+    const TextWidth width = look_width(art_ && art_->metal ? art_->metal->fonts.get() : nullptr, kLit);
+    if (e.type == InputEvent::Type::key_down) {
+        TextRule rule = title_rule(text_tools(), kLoadNameLetters);
+        // The whole name has room in its line, so nobody sees half of it later.
+        rule.room = [letters = rule.room, width, room = line.w](const std::string& text, std::size_t at,
+                                                                std::string_view sign) {
+            return letters(text, at, sign) && width(std::string{text}.insert(at, sign)) <= room;
+        };
+        return naming_->edit.key(naming_->text, e, rule, text_tools()) != TextEdit::Did::nothing;
+    }
+    const FieldPlace place{{line.x, line.y}, line.w};
+    return naming_->edit.mouse(e, place.field(), naming_->text, [&](render::Point at) {
+        return typed_line_at(place, naming_->text, naming_->edit, width, at);
+    });
 }
 
 // After the host was asked to delete: with or without a box, what it shows may be another thing now.
@@ -317,6 +377,9 @@ Transition LoadScreen::tick() {
 
 // CANCEL, Escape and the right button: one page back.
 Transition LoadScreen::back() {
+    if (naming_) {
+        return end_naming(false);
+    }
     if (deleting_) {
         choose_to_delete(false);
         return Transition::stay();
@@ -353,6 +416,12 @@ Transition LoadScreen::press(LoadButton button) {
             } else if (const auto bright = bright_line()) {
                 return load(*bright);
             }
+            break;
+        case LoadButton::rename:
+            if (naming_) {
+                return end_naming(true);
+            }
+            start_naming();
             break;
         case LoadButton::remove:
             if (page_ == LoadPage::games) {
@@ -445,6 +514,8 @@ Bilingual LoadScreen::word_of(LoadButton button) const noexcept {
     switch (button) {
         case LoadButton::load:
             return {"Load", "Laden"};
+        case LoadButton::rename:
+            return naming_ ? Bilingual{"Done", "Fertig"} : Bilingual{"Rename", "Umbenennen"};
         case LoadButton::remove:
             return {"Delete", "Löschen"};
         case LoadButton::folder:
@@ -484,6 +555,13 @@ Transition LoadScreen::key(const InputEvent& e) {
     if (e.key == Key::escape) {
         return back();
     }
+    if (naming_) {
+        if (e.key == Key::enter) {
+            return end_naming(true);
+        }
+        (void)edit_name(e);
+        return Transition::stay();
+    }
     if (e.key == Key::backspace && page_ == LoadPage::folders) {
         return press(LoadButton::up);
     }
@@ -515,6 +593,16 @@ Transition LoadScreen::handle(const InputEvent& e) {
     if (const auto clicked = buttons_.handle(e)) {
         return press(load_buttons(page_)[*clicked]);
     }
+    if (naming_) {
+        if (button_held || buttons_.active() || edit_name(e) || !down) {
+            return Transition::stay();
+        }
+        if (e.button == MouseButton::right) {
+            return back();
+        }
+        // A click beside the field ends the typing, and no more.
+        return e.button == MouseButton::left ? end_naming(true) : Transition::stay();
+    }
     if (button_held || buttons_.active() || scroller_.handle(e) || !down) {
         return Transition::stay();
     }
@@ -531,17 +619,30 @@ Transition LoadScreen::handle(const InputEvent& e) {
 void LoadScreen::press_lost() {
     scroller_.let_go();
     buttons_.let_go();
+    other_opens();
+}
+
+void LoadScreen::other_opens() {
+    if (naming_) {
+        naming_->edit.end_drag();
+    }
 }
 
 ClickSound LoadScreen::click_sound(render::Point at) const {
     if (const auto b = buttons_.at(at)) {
         return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
     }
+    if (naming_) {
+        return ClickSound::field;
+    }
     return row_at(at) || (scroller_.scrolls() && scroller_.bar().contains(at)) ? ClickSound::field : ClickSound::none;
 }
 
 MarkFields LoadScreen::mark_fields() const {
     MarkFields out;
+    if (naming_) {  // the keys are the field's
+        return out;
+    }
     out.light = MarkLight::orange;
     for (std::size_t v = 0; v < scroller_.visible() && scroller_.first() + v < line_count(); ++v) {
         const std::size_t line = scroller_.first() + v;
@@ -567,6 +668,9 @@ MarkFields LoadScreen::mark_fields() const {
 }
 
 std::int32_t LoadScreen::scroll_list(std::int32_t lines) {
+    if (naming_) {
+        return 0;
+    }
     const auto before = static_cast<std::int32_t>(scroller_.first());
     scroller_.scroll_by(lines);
     return static_cast<std::int32_t>(scroller_.first()) - before;
@@ -619,8 +723,6 @@ static void draw_small_map(NativePainter& painter, render::Rect box, const std::
 
 void LoadScreen::draw_games(NativePainter& painter) const {
     const render::Rect list = kLoadPanel.list();
-    constexpr std::int32_t kMapDown = 9, kTitleDown = 7, kLinesDown = 24, kLinePitch = 14;
-    constexpr render::Size kMap{100, 80};
     const std::int32_t left = list.x + kTextLeft + kMap.w + 10, right = list.x + list.w - kTextRight;
     const bool empty = games_.games.empty();
     const bool note_in_list = load_note(painter, false, empty, games_.note).in_list;
@@ -646,13 +748,20 @@ void LoadScreen::draw_games(NativePainter& painter) const {
         if (!game.stars.empty()) {
             draw_small_map(painter, {list.x + kTextLeft, y + kMapDown, kMap.w, kMap.h}, game.stars, i == chosen_);
         }
-        painter.line(look, {left, y + kTitleDown}, cut(look, game.title, right - left));
+        if (naming_ && i == chosen_) {
+            const render::Rect line = load_name_rect(v);
+            draw_typed_line(painter, look, {{line.x, line.y}, line.w}, naming_->text, naming_->edit);
+        } else {
+            painter.line(look, {left, y + kTitleDown}, cut(look, game.title, right - left));
+        }
         for (std::size_t n = 0; n < game.lines.size(); ++n) {
             painter.line(small, {left, y + kLinesDown + static_cast<std::int32_t>(n) * kLinePitch},
                          cut(small, game.lines[n], right - left));
         }
     }
-    draw_note(painter, {}, games_.note, empty);
+    constexpr Bilingual kNaming{"Type a name. Without one it has the name of the ruler.",
+                                "Gib einen Namen ein. Ohne Namen gilt der des Herrschers."};
+    draw_note(painter, {}, naming_ ? kNaming.in(language_) : std::string_view{games_.note}, empty);
 }
 
 void LoadScreen::draw_saves(NativePainter& painter) const {

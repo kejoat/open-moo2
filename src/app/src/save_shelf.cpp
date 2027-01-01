@@ -380,6 +380,7 @@ Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<S
             undo_half_deletions(folders.own);
             undo_half_deletions(folders.automatic);
         }
+        room.change([names = read_playthrough_names(folders.own)](Shelf& s) { s.names = names; });
         std::vector<Wanted> files = files_of_place(place, folders, room);
         // The newest first, so that the playthroughs come in the order they were played.
         for (Wanted& w : files) {
