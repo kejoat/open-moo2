@@ -31,8 +31,8 @@ constexpr std::int32_t kRoomyPitch = 30;                     // from here on a s
 // Where the parts of the room stand, 640 x 480.
 constexpr std::int32_t kPlaceTop = 91;
 constexpr std::int32_t kSeatsTop = 111, kSeatsEnd = 330;
-constexpr std::int32_t kBannerLeft = 62, kNameLeft = 96, kStateLeft = 262, kNarrowStateLeft = 232, kRight = 584;
-static_assert(kRight - 3 * (kNarrowButton + kButtonGap) - kNarrowStateLeft == NetRoomScreen::kCodeRoom);
+constexpr std::int32_t kBannerLeft = 62, kNameLeft = 96, kStateLeft = 262, kRight = 584;
+static_assert(kRight - 3 * (kNarrowButton + kButtonGap) - NetRoomScreen::kCodeLeft == NetRoomScreen::kCodeRoom);
 constexpr std::int32_t kPlayersTop = 332, kBattlesTop = 346, kRefusedTop = 359, kButtonsTop = 410;
 
 // Of a button of the game; with more than three of them each is a little smaller.
@@ -333,7 +333,7 @@ void NetRoomScreen::draw_seat(NativePainter& painter, const NetRoomView::Seat& s
         kRight - static_cast<std::int32_t>(seat.buttons.size()) * (seat_button_width() + kButtonGap);
     // With three buttons in a row the codes need the place; the same in all rows.
     const bool narrow = seat_button_width() == kNarrowButton;
-    const std::int32_t state_left = narrow ? kNarrowStateLeft : kStateLeft;
+    const std::int32_t state_left = narrow ? kCodeLeft : kStateLeft;
     const std::int32_t name_room = state_left - kNameLeft - (narrow ? 5 : 8);
     write(surface, fonts, first, {kNameLeft, y}, seat.name, name_room);
     write(surface, fonts, second, {kNameLeft, y + high}, seat.race_name, name_room);
