@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "mod_order_facts.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/mods/script.hpp"
@@ -26,9 +27,11 @@ namespace openmoo2::app {
 // Everything window.lua can learn, taken from the copy of the game this person gets (save::copy_for) and from the
 // record of his own turns. What the copy has blank or only for show is left empty here, never handed on as 0. Nothing
 // behind this function has the game. `colony`: the record of the one on the screen, for a panel beside it; the script
-// gets its place in the list of his own, or nothing.
+// gets its place in the list of his own, or nothing. `keys`: also the facts for a mod that asks for orders (#2847), and
+// the records behind all lists, which stay with the program.
 [[nodiscard]] Expected<mods::WindowFacts, std::string> window_facts(const Session& session,
-                                                                    std::optional<std::uint16_t> colony = {});
+                                                                    std::optional<std::uint16_t> colony = {},
+                                                                    WindowKeys* keys = nullptr);
 
 // ---- the pages ----
 

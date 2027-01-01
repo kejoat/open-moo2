@@ -6951,7 +6951,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             const bool classic = session.program_is_classic();
             meant = ui::with_sign(stack.top()->name(), *bound, classic);
         }
-        if (comforts.key(meant) || mod_panels.escape(meant)) {
+        if (comforts.key(meant) || mod_panels.key(meant)) {
             return;
         }
         play_click(stack.key_sound(meant));
@@ -7077,7 +7077,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     comforts.on_panel_tooltip([&](render::Point at) -> std::optional<std::string> {
         const render::Point o = origin();
         const render::Point stage{at.x + o.x, at.y + o.y};
-        return mod_panels.covers(stage, at) ? std::optional{mod_panels.panels().tooltip(stage, at)} : std::nullopt;
+        return mod_panels.covers(stage, at) ? std::optional{mod_panels.tooltip(stage, at)} : std::nullopt;
     });
     // Snapshots and scripted positions are those of the whole canvas with --canvas-width, else of the screen picture.
     const bool whole_canvas = options.canvas_width > 0 || options.canvas_from_window;
@@ -7859,6 +7859,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             guide.tick();
             test_bar.tick();
             session.undo.observe(session);
+            mod_panels.act();
         } else {
             ticks = pacer.due(Clock::now(), stack.top());
             for (int n = ticks; n > 0; --n) {
@@ -7872,6 +7873,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 guide.tick();
                 test_bar.tick();
                 session.undo.observe(session);
+                mod_panels.act();
             }
         }
         net_start.frame(session);
@@ -7893,7 +7895,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         const auto draw_screens = [&] {
             mod_panels.fill();
             stack.draw(surface);
-            mod_panels.panels().draw_over_picture(surface);
+            mod_panels.draw_over_picture(surface);
             tutorial.draw(surface);
             guide.draw(surface);
             test_bar.draw(surface);

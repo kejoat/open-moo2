@@ -41,6 +41,7 @@
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/mod_orders_screen.hpp"
 #include "openmoo2/ui/monster_demand_screen.hpp"
 #include "openmoo2/ui/picks_again_screen.hpp"
 #include "openmoo2/ui/research_screen.hpp"
@@ -470,6 +471,30 @@ Made choice(const Log& log, bool /*classic*/) {
                                                }})};
 }
 
+// The note behind the orders of a mod (#2847), when it has been read long enough.
+Made mod_orders(const Log& log, bool /*classic*/) {
+    ui::ModOrdersNote note{.lines = {{.text = "one", .given = true}}, .can_go_back = true, .can_stop = true};
+    auto made = std::make_unique<ui::ModOrdersScreen>(nullptr, note, Language::english,
+                                                      ui::ModOrdersScreen::Hooks{.back =
+                                                                                     [log, note] {
+                                                                                         log->push_back("back");
+                                                                                         return note;
+                                                                                     },
+                                                                                 .stop =
+                                                                                     [log, note] {
+                                                                                         log->push_back("stop");
+                                                                                         return note;
+                                                                                     }});
+    const ui::ModOrdersScreen& screen = *made;
+    std::vector<render::Point> points;
+    for (std::size_t b = 0; b < ui::kModOrdersButtons; ++b) {
+        points.push_back(middle(screen.button(static_cast<ui::ModOrdersButton>(b))));
+    }
+    return {.screen = std::move(made),
+            .touched = [&screen] { return std::string{screen.shows_list() ? "list" : ""}; },
+            .points = std::move(points)};
+}
+
 Made rules_change(const Log& log, bool /*classic*/) {
     return {.screen = std::make_unique<ui::RulesChangeScreen>(
                 nullptr, std::span<const sim::RuleOptionDef>{}, sim::RuleChanges{}, ui::RulesChangeFacts{},
@@ -618,6 +643,7 @@ const std::vector<Window>& windows() {
         WINDOW(ConfirmBoxScreen, "a question", 2, yes_or_no(log, classic, false)),
         WINDOW(ConfirmBoxScreen, "a question that weighs", 2, yes_or_no(log, classic, true)),
         WINDOW(ChoiceBoxScreen, "a choice", 3, choice(log, classic)),
+        WINDOW(ModOrdersScreen, "the note of a mod's orders", 4, mod_orders(log, classic)),
         WINDOW(RulesChangeScreen, "the rules of a running game", 1, rules_change(log, classic)),
         WINDOW(BuildListsScreen, "DELETE once more", 2, delete_list(log, classic)),
         WINDOW(EditorScreen, "once more leaves", 1,

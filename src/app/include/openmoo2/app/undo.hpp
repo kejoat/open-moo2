@@ -61,6 +61,7 @@ enum class UndoWhat : std::uint8_t {
     waiting,    // only the items that wait outside the build queues
     exploring,  // only which ships explore by themselves (#301)
     other,      // an order that is never taken back (it ends the chain)
+    script,     // the orders that a mod has given with one press or at the start of a turn (#2847)
 };
 
 // `nothing` = the order can be taken back; otherwise the chain ends with it.
@@ -99,6 +100,11 @@ public:
     void ordered(const sim::Command& command, bool drew) noexcept;
     // Nothing before this moment can be taken back.
     void end_chain(UndoEnd why) noexcept;
+    // The step that the next observe() makes is called this, whatever orders are in it.
+    void name_step(UndoWhat what) noexcept;
+    // Whether the last step goes back to exactly this moment.
+    struct Point;
+    [[nodiscard]] bool last_goes_to(const Point& point) const noexcept;
     // Called after every input event and tick: what changed since the last call is one step.
     void observe(const Session& session);
     // A change the program made by itself (a mark of the screens, an order it gives for the player on leaving a

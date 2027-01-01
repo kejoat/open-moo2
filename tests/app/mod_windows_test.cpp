@@ -18,8 +18,8 @@
 #include <string_view>
 #include <vector>
 
-#include "../save/wide_game.hpp"
 #include "../work_time.hpp"
+#include "largest_game.hpp"
 #include "mod_script_game.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/menus.hpp"
@@ -49,7 +49,7 @@ test::ModFiles with_window(const std::string& main, const std::string& window, c
     test::ModFiles files =
         test::mod_files(id, "",
                         std::string{R"("variables": [{"id": "count", "type": "counter", "max": 1000}])"} +
-                            (window.empty() ? "" : R"(, "shown": ["sum"])"));
+                            (window.empty() ? "" : R"(, "shown": ["sum"], "orders": ["press"])"));
     std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
     for (auto& [name, text] : files) {
         if (name.starts_with("text/")) {
@@ -84,6 +84,10 @@ std::string asks_everything(int numbers, int turns) {
                 for (const std::string_view choice : param.choices) {
                     values.push_back(std::format("'{}'", choice));
                 }
+            } else if (param.name == "item" || param.name == "building") {
+                for (const int n : {1, 9, 202, 203, 207, 212}) {  // the lists have them all in mod_orders_test.cpp
+                    values.push_back(std::format("{}", n));
+                }
             } else if (param.kind == scripting::Kind::integer) {
                 for (int n = 1; n <= (param.name == "turn" ? turns : numbers); ++n) {
                     values.push_back(std::format("{}", n));
@@ -106,11 +110,15 @@ std::string asks_everything(int numbers, int turns) {
         }
     }
     return "on('page', function() page.table() page.column('a')\n"
-           "local function put(v) page.row() if type(v) == 'string' then page.word('r_' .. v) else page.number(v) end "
-           "end\n" +
+           "local function put(v) page.row() if type(v) == 'string' then page.word('r_' .. v) elseif type(v) == "
+           "'boolean' "
+           "then page.number(v and 1 or 0) else page.number(v) end end\n" +
            calls +
            "for i = 0, game.met_empires() do page.row() page.empire_name(i) end\n"
-           "for i = 1, game.own('colonies') do page.row() page.colony_name(i) end end)";
+           "for i = 1, game.own('colonies') do page.row() page.colony_name(i) end\n"
+           "for i = 1, game.stars() do page.row() page.star_name(i) page.row() page.number(game.star(i, 'open')) end\n"
+           "for i = 1, game.choices() do page.row() page.choice_name(i) end\n"
+           "for i = 1, game.leaders() do page.row() page.leader_name(i) end end)";
 }
 
 // A game of five empires in which two people play, played by the rules of the Remake.
@@ -136,9 +144,11 @@ mods::FilledWindow page_about(const save::SaveFile& game, const std::vector<std:
                                                                    sim::RulePreset::recommended)};
     session.save = std::make_shared<const save::SaveFile>(game);
     session.journal = journal;
-    const auto facts = app::window_facts(session);
+    app::WindowKeys keys;  // with all that the orders can name (#2847)
+    const auto facts = app::window_facts(session, {}, &keys);
     INFO((facts ? std::string{} : facts.error()));
     REQUIRE(facts.has_value());
+    REQUIRE(facts->orders.has_value());
     const mods::ReadMod read = test::read_mod(with_window(std::string{kQuiet}, window));
     REQUIRE(read.mod);
     mods::FilledWindow out = mods::fill_window(*read.mod, {}, *facts, "en");
@@ -579,32 +589,7 @@ TEST_CASE("mod page: its key leaves a box over the map alone", "[app][mods][scri
 
 // How long a page takes in the largest game, by hand: openmoo2_tests "[.window-perf]".
 TEST_CASE("mod page: the time it takes in the largest game", "[.window-perf]") {
-    constexpr std::array<sim::HumanSetup, 1> kHuman{{{5, 0}}};
-    sim::NewGameSettings settings;
-    settings.players = 8;
-    settings.galaxy_size = 3;
-    settings.tech_level = 2;
-    auto input = test::make_input(settings, 0x0515'6700, test::plain_picks(), kHuman);
-    input.room_for_ships = true;
-    static const sim::GalaxyInputs inputs = test::synthetic_inputs();
-    auto stars = sim::new_game_galaxy_settings(settings, input.start, test::rules().leaders, 0x0515'6700);
-    const std::vector<std::string> largest{"opt.galaxy.triple_stars"};
-    stars.options = sim::galaxy_options_from(largest);
-    const auto galaxy = sim::generate_galaxy(test::rules().galaxy, inputs, stars);
-    REQUIRE(galaxy.has_value());
-    input.galaxy = *galaxy;
-    auto made = save::build_new_game_save(input, "new");
-    REQUIRE(made.has_value());
-    save::SaveFile game = test::many_empires(*made);
-    const save::Ship some = *std::ranges::find_if(game.ships, [](const save::Ship& x) { return x.used(); });
-    game.ships.resize(static_cast<std::size_t>(sim::kMostShipSlots));  // no game has more
-    for (std::size_t i = 0; i < game.ships.size(); ++i) {
-        if (i >= game.ship_count || !game.ships[i].used()) {
-            game.ships[i] = some;
-            game.ships[i].owner = game.ships[i].raw[0x63] = static_cast<std::uint8_t>(i % game.player_count);
-        }
-    }
-    game.ship_count = static_cast<std::uint16_t>(game.ships.size());
+    const save::SaveFile game = largest_game::made();
     const auto milliseconds = [](const std::function<void()>& work) {
         double best = 1e9;
         for (int n = 0; n < 5; ++n) {

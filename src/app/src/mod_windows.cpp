@@ -10,6 +10,8 @@
 
 #include "campaign_script.hpp"
 #include "game_inputs.hpp"
+#include "mod_order_windows.hpp"
+#include "mod_orders.hpp"
 #include "mod_panels.hpp"
 #include "mod_scripts.hpp"
 #include "openmoo2/app/data_names.hpp"
@@ -43,7 +45,7 @@ std::string own(const Session& session, std::string_view en, std::string_view de
 // The empires of his list of races: those he has met, those who are gone, whom everybody knows by name also without
 // having met them, and for one who sees all the others, too. One without a name in the copy is left out.
 std::vector<mods::WindowFacts::Empire> empires_of(const Session& session, const save::SaveFile& copy,
-                                                  const sim::RacesView& view) {
+                                                  const sim::RacesView& view, WindowKeys* keys) {
     std::vector<mods::WindowFacts::Empire> out;
     for (const sim::RaceRow& row : view.rows) {
         if (row.empire >= copy.players.size()) {
@@ -62,6 +64,9 @@ std::vector<mods::WindowFacts::Empire> empires_of(const Session& session, const 
             one.spies = std::int64_t{row.spies};
         }
         out.push_back(std::move(one));
+        if (keys != nullptr) {
+            keys->empires.push_back(static_cast<std::uint8_t>(row.empire));
+        }
     }
     return out;
 }
@@ -90,11 +95,14 @@ ui::ModPagePart drawn(const mods::WindowPart& part) {
     ui::ModPagePart out{.kind = part.kind == From::heading ? To::heading
                                 : part.kind == From::text  ? To::text
                                 : part.kind == From::table ? To::table
-                                                           : To::bar,
+                                : part.kind == From::bar   ? To::bar
+                                                           : To::button,
                         .text = part.text,
                         .columns = part.columns,
                         .value = part.value,
-                        .most = part.most};
+                        .most = part.most,
+                        .button = part.button,
+                        .number = part.number};
     for (const std::vector<mods::WindowPart::Cell>& row : part.rows) {
         std::vector<ui::ModPagePart::Cell>& cells = out.rows.emplace_back();
         for (const mods::WindowPart::Cell& cell : row) {
@@ -127,7 +135,8 @@ ui::Transition notice(Session& session, const std::string& error) {
 
 // ---- the seam ----
 
-Expected<mods::WindowFacts, std::string> window_facts(const Session& session, std::optional<std::uint16_t> colony) {
+Expected<mods::WindowFacts, std::string> window_facts(const Session& session, std::optional<std::uint16_t> colony,
+                                                      WindowKeys* keys) {
     const auto rules = play_rules(session);
     if (!session.save || !rules) {
         return Unexpected<std::string>{"no game is running"};
@@ -139,7 +148,7 @@ Expected<mods::WindowFacts, std::string> window_facts(const Session& session, st
     if (!copy) {
         return Unexpected<std::string>{copy.error().message};
     }
-    const auto state = save::to_turn_state(*copy, "<copy>");
+    auto state = save::to_turn_state(*copy, "<copy>");
     const auto colonies = save::to_colonies_list_view(*copy, person, rules->economy, "<copy>", view);
     const auto races = save::to_races_view(*copy, person, rules->economy, rules->research, rules->diplomacy,
                                            rules->espionage, "<copy>");
@@ -167,9 +176,16 @@ Expected<mods::WindowFacts, std::string> window_facts(const Session& session, st
                                 .research = row.science,
                                 .income = row.bc});
     }
-    out.empires = empires_of(session, *copy, *races);
+    out.empires = empires_of(session, *copy, *races, keys);
     if (session.records && person < session.records->size()) {  // his own turns alone
         out.turns = session.records->at(person).turns;
+    }
+    if (keys != nullptr) {
+        auto orders = order_facts(session, *copy, *state, *colonies, *rules, person, view, *keys);
+        if (!orders) {
+            return Unexpected<std::string>{orders.error()};
+        }
+        out.orders = std::move(*orders);
     }
     return out;
 }
@@ -232,7 +248,8 @@ ui::ModPage mod_page(Session& session, std::size_t script) {
     const bool current = kept.filled && kept.game.lock() == session.save &&
                          kept.scripts.lock() == session.mod_scripts && kept.viewer == session.viewer &&
                          kept.language == session.language;
-    const auto facts = window_facts(session);
+    WindowKeys keys;  // not used: a page only names what it shows
+    const auto facts = window_facts(session, {}, one.mod->wants_orders() ? &keys : nullptr);
     if (!facts) {
         OPENMOO2_LOG_ERROR("app", "no page of a mod: {}", facts.error());
         out.instead = own(session, "This page cannot be opened now.", "Diese Seite lässt sich jetzt nicht öffnen.");
@@ -265,6 +282,7 @@ ui::ModPage mod_page(Session& session, std::size_t script) {
         kept.silent = !filled.listens;
     }
     out.parts = drawn_parts(kept.parts);
+    out.may_press = may_order(session, *one.mod, OrderSwitch::press);
     if (kept.silent) {
         out.instead =
             own(session, "This mod has no page of its own. Its panels are switched on in the list of the mods.",
@@ -278,6 +296,14 @@ ui::ModPage mod_page(Session& session, std::size_t script) {
 // ---- the windows ----
 
 namespace {
+
+// What a page was filled for.
+struct Seen {
+    std::shared_ptr<const save::SaveFile> game{};
+    std::shared_ptr<const std::vector<mods::GameScript>> scripts{};
+    std::string allowed{};
+    friend bool operator==(const Seen&, const Seen&) = default;
+};
 
 ui::Transition open_page(Session& session, std::size_t script, bool over_list) {
     if (!session.assets) {
@@ -302,6 +328,20 @@ ui::Transition open_page(Session& session, std::size_t script, bool over_list) {
     auto page = std::make_unique<ui::ModPageScreen>(std::move(*art), mod_page(session, script), session.language,
                                                     std::move(scripts));
     page->set_page_source([&session, script] { return mod_page(session, script); });
+    // The page is filled again when orders, the undo or the two switches have changed something since.
+    const auto now = [&session] {
+        return Seen{.game = session.save, .scripts = session.mod_scripts, .allowed = session.options.mod_orders};
+    };
+    page->set_hooks(
+        {.press = [&session, script](const std::string& button,
+                                     std::int64_t number) { return press_in_window(session, script, button, number); },
+         .again = [&session, script, now, seen = now()]() mutable -> std::optional<ui::ModPage> {
+             if (Seen is = now(); is != seen) {
+                 seen = std::move(is);
+                 return mod_page(session, script);
+             }
+             return std::nullopt;
+         }});
     return ui::Transition::push(std::move(page));
 }
 
@@ -345,6 +385,10 @@ std::vector<ui::GameScriptRow> game_script_rows(const Session& session) {
         const bool faulty_page = s.runs() && !s.mod->window.empty() && window_failed(session, s);
         for (std::size_t p = 0; row.runs && !s.mod->window.empty() && p < row.panels.size(); ++p) {
             row.panels[p] = s.mod->panels[p] ? std::optional{panel_switched_on(session, *s.mod, p)} : std::nullopt;
+        }
+        for (std::size_t w = 0; row.runs && w < row.orders.size(); ++w) {
+            row.orders[w] = s.mod->orders[w] ? std::optional{may_order(session, *s.mod, static_cast<OrderSwitch>(w))}
+                                             : std::nullopt;
         }
         row.state = row.page   ? words("runs, has a page", "läuft, hat eine Seite")
                     : row.runs ? words("runs", "läuft")
@@ -414,6 +458,9 @@ ui::Transition open_game_scripts(Session& session) {
             const mods::Mod& mod = *(*session.mod_scripts)[script].mod;
             switch_panel(session, mod, screen, !panel_switched_on(session, mod, screen));
         }
+    };
+    actions.orders = [&session](std::size_t script, std::size_t which) {
+        return press_order_switch(session, script, static_cast<OrderSwitch>(which));
     };
     if (session.open_mods) {
         actions.mods = [&session] { return session.open_mods(); };

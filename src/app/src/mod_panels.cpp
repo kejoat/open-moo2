@@ -8,11 +8,16 @@
 #include <string_view>
 #include <utility>
 
+#include "mod_order_windows.hpp"
+#include "mod_orders.hpp"
 #include "mod_scripts.hpp"
 #include "mod_windows.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/box_scale.hpp"
+#include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -104,9 +109,14 @@ std::size_t PanelsBeside::beside() const {
 
 void PanelsBeside::look(render::Size stage, std::int32_t factor) {
     const std::size_t screen = beside();
-    if (screen != 0 && session_.assets && session_.assets.get() != art_of_) {
+    const ui::Screen* const map = stack_.base();
+    sign_ = map != nullptr && map->name() == "galaxy-map" && mod_acts_by_itself(session_);
+    sign_free_ = sign_ && stack_.top() == map;
+    factor_ = std::max(factor, 1);
+    if ((screen != 0 || sign_) && session_.assets && session_.assets.get() != art_of_) {
         art_of_ = session_.assets.get();
         if (auto art = ui::load_metal_art(*session_.assets)) {
+            art_ = *art;
             panels_.set_art(std::move(*art));
         } else {
             OPENMOO2_LOG_ERROR("app", "no panels of mods: {}", art.error());
@@ -139,7 +149,8 @@ void PanelsBeside::fill() {
             .language = session_.language,
             .screen = screen,
             .colony = colony,
-            .switched = session_.options.mod_panels};
+            .switched = session_.options.mod_panels,
+            .allowed = session_.options.mod_orders};
     if (filled_for_ == now) {
         return;
     }
@@ -155,16 +166,27 @@ std::vector<ui::ModPage> PanelsBeside::filled(std::size_t screen, std::optional<
         return std::string{session_.language == Language::german ? de : en};
     };
     std::vector<ui::ModPage> out;
+    buttons_.clear();
     work_ = 0;
     std::optional<mods::WindowFacts> facts;
-    for (const mods::GameScript& script : *session_.mod_scripts) {
+    for (std::size_t s = 0; s < session_.mod_scripts->size(); ++s) {
+        const mods::GameScript& script = (*session_.mod_scripts)[s];
         if (!script_has_panel(script, screen) || !panel_switched_on(session_, *script.mod, screen)) {
             continue;
         }
         ui::ModPage& page = out.emplace_back();
+        Buttons& buttons = buttons_.emplace_back(Buttons{.script = s});
+        page.may_press = may_order(session_, *script.mod, OrderSwitch::press);
         page.whose = "Mod " + quoted_mod_title(*script.mod, session_.language);
         if (!window_failed(session_, script) && !facts) {
-            auto known = window_facts(session_, colony);
+            // The things that orders can name cost some work, so they are there only when one of these mods asks for
+            // it.
+            const bool orders = std::ranges::any_of(*session_.mod_scripts, [&](const mods::GameScript& one) {
+                return script_has_panel(one, screen) && one.mod->wants_orders() &&
+                       panel_switched_on(session_, *one.mod, screen);
+            });
+            WindowKeys keys;
+            auto known = window_facts(session_, colony, orders ? &keys : nullptr);
             if (!known) {
                 OPENMOO2_LOG_ERROR("app", "no panel of a mod: {}", known.error());
                 page.instead = words("This panel cannot be shown now.", "Diese Tafel lässt sich jetzt nicht zeigen.");
@@ -185,6 +207,7 @@ std::vector<ui::ModPage> PanelsBeside::filled(std::size_t screen, std::optional<
             }
             if (window.fault == scripting::Fault::none) {
                 page.parts = drawn_parts(window.parts);
+                buttons.parts = std::move(window.parts);
                 if (page.parts.empty()) {
                     page.instead = words("The mod shows nothing at the moment.", "Der Mod zeigt im Moment nichts.");
                 }
@@ -199,6 +222,74 @@ std::vector<ui::ModPage> PanelsBeside::filled(std::size_t screen, std::optional<
             "neu lädst.");
     }
     return out;
+}
+
+// The last look may be older than what lies over the screen now: asked here once more.
+void PanelsBeside::press(std::size_t page, std::size_t part) {
+    if (page >= buttons_.size() || part >= buttons_[page].parts.size() || stack_.fading() ||
+        stack_.top() != stack_.base() || !filled_for_ || filled_for_->game != session_.save.get()) {
+        return;
+    }
+    const auto* const map = dynamic_cast<const ui::GalaxyMapScreen*>(stack_.top());
+    if (map != nullptr && map->has_start_prompt()) {
+        return;  // the next window of the turn is about to come
+    }
+    // Colonists in the hand are not put down anywhere yet: nothing changes under them.
+    const auto* const colony = dynamic_cast<const ui::ColonyScreen*>(stack_.top());
+    const auto* const list = dynamic_cast<const ui::ColoniesListScreen*>(stack_.top());
+    if ((colony != nullptr && colony->carrying()) || (list != nullptr && list->state().carried)) {
+        return;
+    }
+    const mods::WindowPart pressed = buttons_[page].parts[part];
+    if (pressed.kind == mods::WindowPart::Kind::button) {
+        stack_.request(press_in_window(session_, buttons_[page].script, pressed.button, pressed.number));
+    }
+}
+
+void PanelsBeside::act() {
+    // The first question is all that a game without mods is asked.
+    if (!session_.mod_scripts || stack_.finished() || stack_.empty() || stack_.fading() ||
+        stack_.top() != stack_.base()) {
+        return;
+    }
+    const auto* const map = dynamic_cast<const ui::GalaxyMapScreen*>(stack_.top());
+    if (map == nullptr || map->has_start_prompt() || !session_.data_notice.empty() ||
+        !session_.run.note_english.empty()) {
+        return;
+    }
+    while (const auto orders = next_orders_of_turn(session_)) {  // each of them settles one script
+        if (auto note = orders_note(session_, *orders)) {
+            stack_.request(std::move(*note));
+            return;  // the next one when this is closed
+        }
+    }
+}
+
+bool PanelsBeside::on_sign(render::Point picture) const noexcept {
+    return sign_free_ && ui::kModSign.contains(ui::BoxScale::over(picture_, factor_).to_box(picture));
+}
+
+void PanelsBeside::press_sign() {
+    if (stack_.top() == stack_.base()) {
+        stack_.request(open_game_scripts(session_));
+    }
+}
+
+std::string PanelsBeside::tooltip(render::Point stage, render::Point picture) const {
+    if (on_sign(picture)) {
+        return session_.language == Language::german
+                   ? "Ein Mod darf von selbst Befehle geben. Klick: die Liste der Mods."
+                   : "A mod may give orders by itself. Click: the list of the mods.";
+    }
+    return panels_.tooltip(stage, picture);
+}
+
+void PanelsBeside::draw_over_picture(ui::Surface& picture) {
+    picture_ = picture.pixels().size();
+    panels_.draw_over_picture(picture);
+    if (sign_free_ && art_) {  // on the map alone: nothing of it lies over a window
+        ui::draw_mod_sign(picture, factor_, *art_);
+    }
 }
 
 bool PanelsBeside::next() {

@@ -153,18 +153,35 @@ std::string quoted_mod_title(const mods::Mod& mod, Language language) {
     return title_of(mod, language);
 }
 
-std::string mod_script_question(const Session& session, const std::string& title, bool pages) {
+namespace {
+// What the script can do besides, as it stands in both questions: "and show you pages ". `to_you`: one mod, one player.
+std::string_view also(bool german, bool pages, bool orders, bool to_you) {
+    if (orders) {  // the question at a load has the least room
+        return german ? (to_you ? "und dir Seiten zeigen, mit deiner Erlaubnis auch Befehle geben, "
+                                : "und Seiten zeigen, auf Wunsch Befehle geben ")
+                      : (to_you ? "and show you pages, with your leave also give orders, "
+                                : "and show pages, give orders if you allow it, ");
+    }
+    if (!pages) {
+        return {};
+    }
+    return german ? (to_you ? "und dir Seiten zeigen " : "und Seiten zeigen ")
+                  : (to_you ? "and show you pages " : "and show pages ");
+}
+}  // namespace
+
+std::string mod_script_question(const Session& session, const std::string& title, bool pages, bool orders) {
     const std::string name = quoted_title(title, kLongestName);
     if (session.language == Language::german) {
         return std::format(
             "Der Mod {} hat ein Skript, ein kleines Programm seines Autors. Es kann dein Spiel ändern {}und sonst "
             "nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Einschalten?",
-            name, pages ? "und dir Seiten zeigen " : "");
+            name, also(true, pages, orders, true));
     }
     return std::format(
         "The mod {} has a script, a small program by its author. It can change your game {}and nothing else: no files, "
         "no network, no other program. Switch it on?",
-        name, pages ? "and show you pages " : "");
+        name, also(false, pages, orders, true));
 }
 
 std::string mod_load_question(const Session& session, const mods::GameScripts& scripts) {
@@ -173,17 +190,19 @@ std::string mod_load_question(const Session& session, const mods::GameScripts& s
         1);  // the box with YES and NO has little room
     const bool pages = std::ranges::any_of(
         scripts, [&session](const mods::GameScript& s) { return is_unknown(session, s) && !s.mod->window.empty(); });
+    const bool orders = std::ranges::any_of(
+        scripts, [&session](const mods::GameScript& s) { return is_unknown(session, s) && s.mod->wants_orders(); });
     return session.language == Language::german
                ? std::format(
-                     "Dieses Spiel hat Skripte von Mods, die hier neu sind: {}. Sie können ein Spiel ändern {}und "
+                     "Dieses Spiel hat neue Skripte von Mods: {}. Sie können ein Spiel ändern {}und "
                      "sonst nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Von jetzt an erlauben? "
-                     "Bei NO geht dieses Spiel ohne sie weiter.",
-                     titles, pages ? "und Seiten zeigen " : "")
+                     "Bei NO geht es ohne sie weiter.",
+                     titles, also(true, pages, orders, false))
                : std::format(
                      "This game has scripts of mods that are new here: {}. They can change a game {}and nothing "
                      "else: no files, no network, no other program. Allow them from now on? With NO this game "
                      "goes on without them.",
-                     titles, pages ? "and show pages " : "");
+                     titles, also(false, pages, orders, false));
 }
 
 mods::Units units_of(const Session& session) {
