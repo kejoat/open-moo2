@@ -512,6 +512,10 @@ std::vector<std::string> mark_lines(const MapMarks& marks) {
     for (std::size_t k = 0; k < marks.players.size(); ++k) {
         if (constexpr std::size_t kService = sim::kServiceMarks; marks.players[k] != 0 && k >= kService) {
             constexpr std::size_t kReserved = sim::kReservedMarks;
+            if (k >= sim::kCouncilWars && k < sim::kWatchRefits) {
+                out.push_back(std::format("council_war {} {}", k - sim::kCouncilWars, marks.players[k] - 1U));
+                continue;
+            }
             if (k == sim::kGuardianAlong && marks.players[k] == sim::kGuardianGift) {
                 out.push_back("guardian 2");
                 continue;
@@ -565,6 +569,18 @@ Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, 
             if ((players.mark(last) >> 24) != 1) {
                 return bad("map", i, line);
             }
+            continue;
+        }
+        // Old saves have only the treaty lines. Never infer a refusal from the election result.
+        if (key == "council_war") {
+            const auto w = words_of(line, 3);
+            std::int64_t candidate = 0, person = 0;
+            if (w.empty() || !to_number(w[1], candidate) || !to_number(w[2], person) || candidate < 0 ||
+                candidate >= sim::kLockRow || person < 0 || person >= sim::kLockRow || candidate == person ||
+                players.mark(sim::kCouncilWars + static_cast<int>(candidate)) != 0) {
+                return bad("map", i, line);
+            }
+            sim::owe_council_war(players, static_cast<int>(candidate), static_cast<int>(person));
             continue;
         }
         if (key == "guardian") {
@@ -880,8 +896,8 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
         } else if (key == "play_on") {
             ok = read_play_on(line, out);
         } else if (key == "refit" || key == "ship" || key == "treaty" || key == "research" || key == "service" ||
-                   key == "guide" || key == "reserved" || key == "guardian" || key == "date" || key == kAlongWord ||
-                   key.starts_with("script")) {
+                   key == "guide" || key == "reserved" || key == "council_war" || key == "guardian" || key == "date" ||
+                   key == kAlongWord || key.starts_with("script")) {
             ok = true;  // parse_marks, parse_guide_step, parse_date, parse_along and parse_script read them
         } else if (key == "event") {
             const auto w = words_of(line, 3);
