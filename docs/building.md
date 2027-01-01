@@ -72,7 +72,7 @@ Output goes to `local/build/<preset>`. Without the scripts: set `VCPKG_ROOT` and
 | `linux-clang-thread` | clang++ | Debug + ThreadSanitizer, by hand for what runs on two threads (`ctest -R "side loop|import flow|stop: |errand|load page|turn"`, #2408, #2536) |
 | `macos-clang-debug` | Apple clang | only for the check whether it compiles ([`ci-runners.md`](ci-runners.md)); warnings are no errors |
 
-Windows and Linux are built for x64 only: the network library refuses libsodium on ARM. On macOS libsodium is there for the code word, the network library is not.
+Windows and Linux are built for x64 only: the network library refuses libsodium on ARM.
 
 Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Formatting: `.clang-format` (Google-based,
 4 spaces, 120 columns); static analysis: `.clang-tidy`.

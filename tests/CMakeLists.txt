@@ -17,9 +17,8 @@ target_link_libraries(openmoo2_tests PRIVATE ${OPENMOO2_MODULES} Catch2::Catch2W
 find_package(openmoo2-lua CONFIG REQUIRED)
 target_link_libraries(openmoo2_tests PRIVATE openmoo2-lua::lua)
 # The tests of the module net look at its libraries.
-target_link_libraries(openmoo2_tests PRIVATE unofficial-sodium::sodium)
 if(NOT APPLE)
-    target_link_libraries(openmoo2_tests PRIVATE GameNetworkingSockets::static)
+    target_link_libraries(openmoo2_tests PRIVATE GameNetworkingSockets::static unofficial-sodium::sodium)
     # The tests of the module net as a small program of their own, for tests/net/without_checks.py (#2457).
     option(OPENMOO2_NET_ALONE "Build the tests of the module net alone, for without_checks.py" OFF)
     if(OPENMOO2_NET_ALONE)

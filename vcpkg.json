@@ -11,7 +11,10 @@
     "spdlog",
     "cpptrace",
     "catch2",
-    "libsodium",
+    {
+      "name": "libsodium",
+      "platform": "!osx"
+    },
     "openmoo2-flac",
     {
       "name": "openmoo2-gns",
