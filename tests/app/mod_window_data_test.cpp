@@ -34,6 +34,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/key_help_screen.hpp"
 
 using namespace openmoo2;
 using namespace new_game_walk;
@@ -332,6 +333,23 @@ TEST_CASE("page of a mod: several pages, a fault, and the end of a script by han
     ui::ScreenStack& stack = on.game.stack;
     REQUIRE(on.s.mod_scripts);
     REQUIRE(on.s.mod_scripts->size() == 3);
+    // The list of the keys names X only while it does something.
+    for (const bool with_scripts : {false, true}) {
+        const auto scripts = on.s.mod_scripts;
+        if (!with_scripts) {
+            on.s.mod_scripts.reset();
+        }
+        ui::InputEvent f1;
+        f1.type = ui::InputEvent::Type::key_down;
+        f1.key = ui::Key::function;
+        f1.number = 1;
+        REQUIRE(on.comforts->key(f1));
+        const auto* keys = dynamic_cast<const ui::KeyHelpScreen*>(stack.top());
+        REQUIRE(keys != nullptr);
+        CHECK((std::ranges::count(keys->lines(), "X", &ui::KeyHelp::keys_english) == 1) == with_scripts);
+        press(stack, ui::Key::escape);
+        on.s.mod_scripts = scripts;
+    }
     on.letter('x');
     REQUIRE(on.top() == "game-scripts");  // two pages: which one?
     std::size_t broken = 0;
