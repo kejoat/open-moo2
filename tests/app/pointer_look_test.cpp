@@ -51,7 +51,7 @@ TEST_CASE("pointer look: something new only when there is something new (#2426)"
     const auto first = l.at(0, 1);
     REQUIRE(first);
     CHECK(first->then.film == l.looks->shapes[kNormal].idle);
-    CHECK(first->then.side == 32);  // 16 dots of the game's picture (#2620)
+    CHECK(first->then.side == 48);  // 24 dots of the game's picture (#2981)
     CHECK_FALSE(first->once.film);
     CHECK(first->since == milliseconds{0});
     CHECK_FALSE(l.at(16, 1));
@@ -67,7 +67,7 @@ TEST_CASE("pointer look: something new only when there is something new (#2426)"
     l.percent = 200;
     const auto larger = l.at(5300, kScanShip, true);
     REQUIRE(larger);
-    CHECK(larger->then.side == 64);
+    CHECK(larger->then.side == 96);
     CHECK(larger->since == milliseconds{100});
     // Another kind of pointer was shown meanwhile: everything anew.
     CHECK(l.look.leave());
@@ -177,14 +177,14 @@ TEST_CASE("pointer look: what a set does not have is the original's (#2426)", "[
     l.surface.set_pointer_images(images);
     const auto question = l.at(0, 17);
     REQUIRE(question);
-    CHECK(question->then.film->dots == 16);
+    CHECK(question->then.film->dots == 24);
     CHECK(question->then.side == 48);  // a word: as large as the game's other letters (#2818)
     CHECK(question->then.film->hot == render::Point{0, 0});
     CHECK_FALSE(l.at(16, 17));
     l.percent = 50;
     CHECK_FALSE(l.at(20, 17));
     l.percent = 200;
-    CHECK(l.at(24, 17)->then.side == 64);
+    CHECK(l.at(24, 17)->then.side == 96);
     l.percent = 100;
     // The original shows no pointer where something else hangs there.
     CHECK_FALSE(l.at(32, 20)->then.film);
@@ -208,16 +208,16 @@ TEST_CASE("pointer look: a hint begins below the pointer, a test picture shows i
     Look l;
     CHECK(l.look.rows_below(480, 960) == 0);
     REQUIRE(l.at(0, kTarget, true));
-    CHECK(l.look.rows_below(480, 960) >= 7);
-    CHECK(l.look.rows_below(480, 960) <= 8);
+    CHECK(l.look.rows_below(480, 960) >= 10);
+    CHECK(l.look.rows_below(480, 960) <= 12);
     render::Rgba32Image picture{{100, 100}, std::vector<std::uint8_t>(100 * 100 * 4, 7)};
     const std::vector<std::uint8_t> before = picture.bytes;
     l.look.lay_over(picture, {50, 50}, 960, 480, milliseconds{0});  // in the game's own dots
     CHECK(picture.bytes != before);
-    // Nothing lies outside its square of 16 dots around the place that clicks.
+    // Nothing lies outside its square of 24 dots around the place that clicks.
     for (std::int32_t y = 0; y < 100; ++y) {
         for (std::int32_t x = 0; x < 100; ++x) {
-            if (x < 41 || x > 58 || y < 41 || y > 58) {
+            if (x < 37 || x > 62 || y < 37 || y > 62) {
                 REQUIRE(picture.bytes[static_cast<std::size_t>(y * 100 + x) * 4] == 7);
             }
         }

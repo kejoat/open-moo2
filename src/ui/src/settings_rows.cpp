@@ -393,7 +393,7 @@ std::vector<SettingRow> make_rows() {
          "Das Tempo von allem, was sich bewegt oder blinkt. Normal = wie im Original. Filme behalten ihr eigenes "
          "Tempo."},
         kAnimationChoices, &ComfortSettings::animation_speed));
-    rows.push_back(choice_row("pointer_size", {"Size of the pointer", "Größe des Mauszeigers"},
+    rows.push_back(choice_row("pointer_scale", {"Size of the pointer", "Größe des Mauszeigers"},
         {"How large the mouse pointer is. 100% = its usual size. It still clicks at the same point.",
          "Wie groß der Mauszeiger ist. 100 % = seine übliche Größe. Er klickt weiter an derselben Stelle."},
         kPointerSizes, &ComfortSettings::pointer_size));

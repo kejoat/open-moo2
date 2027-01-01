@@ -68,12 +68,16 @@ TEST_CASE("pointer film: whole pixels for each dot where that is near enough (#2
     CHECK(side(480, 4320, 200) == 256);
     CHECK(side(480, 2160, 100, 24) == 96);   // the original's pictures beside them
     CHECK(side(480, 4320, 200, 24) == 240);  // whole dots here, too
-    // Our own drawings: half as large as at first (#2620), at 1080 and 2160 rows with whole pixels for a dot.
+    // Our own drawings at 100 percent: 24 dots of the game's picture (#2981), what 16 dots had at 150 before.
     constexpr std::int32_t kOurs = render::kPointerDots;
     CHECK(render::PointerFilm{}.dots == kOurs);
-    CHECK(side(480, 2160, 100, kOurs) == 64);
-    CHECK(side(480, 1080, 100, kOurs) == 32);
-    CHECK(side(480, 480, 100, kOurs) == 16);
+    CHECK(side(480, 2160, 100, kOurs) == 96);
+    CHECK(side(480, 1080, 100, kOurs) == 48);
+    CHECK(side(480, 480, 100, kOurs) == 24);
+    for (std::int32_t shown = 240; shown <= 4320; shown += 60) {
+        CAPTURE(shown);
+        CHECK(side(480, shown, 100, kOurs) == side(480, shown, 150, 16));
+    }
     CHECK(side(480, 480, 50, kOurs) == render::kFewestPointerSide);  // smaller nobody knows what it is
     CHECK(side(480, 100, 50) == render::kFewestPointerSide);
     CHECK(side(480, 3360, 150, 24) == 240);  // 252 before, more than at 200 (#2728)
@@ -94,7 +98,10 @@ TEST_CASE("pointer film: whole pixels for each dot where that is near enough (#2
 
 // Every size of the list has to be seen (#2615). 300 % was no larger than 200 % at 2160 rows: both ended at 256 pixels.
 TEST_CASE("pointer film: every size of the list is another one, in any usual window (#2615)", "[render][pointer]") {
-    for (const std::int32_t shown : {720, 800, 900, 1024, 1080, 1200, 1440, 1600, 2160, 2880, 4320}) {
+    // On 4320 rows 125 percent and more reach the limit and are equally large (#2981).
+    CHECK(render::pointer_side(render::kPointerDots, 480, 4320, 125) == 240);
+    CHECK(render::pointer_side(render::kPointerDots, 480, 4320, 200) == 240);
+    for (const std::int32_t shown : {480, 720, 800, 900, 1024, 1080, 1200, 1440, 1600, 2160}) {
         for (const std::int32_t rows : {480, 540}) {
             std::int32_t last = 0;
             for (const int percent : {50, 75, 100, 125, 150, 200}) {

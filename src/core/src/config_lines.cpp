@@ -147,6 +147,9 @@ public:
         if (!panel_) {
             take_over_windows(r_.config, r_.config.program.old_battle);
         }
+        if (!scale_) {
+            r_.config.comfort.pointer_size = pointer_size_today(r_.config.program.old_pointer_size);
+        }
         look_at_added();
         for (std::size_t i = 0; i < lines_.size(); ++i) {
             if (r_.whose[i] == Whose::player) {
@@ -225,9 +228,11 @@ private:
     // What a line says goes into the configuration.
     void take(std::size_t i) {
         const Key* key = lines_[i].key != nullptr ? lines_[i].key : lines_[i].shown;
-        // Once a file has a line of the panel's tiles, the windows of before are over (#1015).
-        panel_ = panel_ || (r_.whose[i] != Whose::other && r_.whose[i] != Whose::switched_off &&
-                            key->name.starts_with("battle_panel_"));
+        // Once a file has a line of the panel's tiles, the windows of before are over (#1015). The same with the size
+        // of the pointer, or a size of before would be taken over at every start (#2981).
+        const bool says = r_.whose[i] != Whose::other && r_.whose[i] != Whose::switched_off;
+        panel_ = panel_ || (says && key->name.starts_with("battle_panel_"));
+        scale_ = scale_ || (says && key->name == "pointer_scale");
         if (r_.whose[i] == Whose::untouched) {
             key->reset(r_.config);
         } else if (r_.whose[i] == Whose::player) {
@@ -283,6 +288,7 @@ private:
     const std::vector<Line>& lines_;
     std::set<const Key*> chosen_{};
     bool panel_ = false;
+    bool scale_ = false;  // the file has a line with today's size of the pointer
 };
 
 }  // namespace

@@ -302,7 +302,7 @@ TEST_CASE("pointer size: a question drawn into the picture is larger in whole pi
 }
 
 TEST_CASE("pointer size: a question drawn into the picture stays readable (#2818)", "[ui][pointer]") {
-    for (const auto& [chosen, percent] : {std::pair{50, 100}, {100, 100}, {150, 100}, {200, 134}}) {
+    for (const auto& [chosen, percent] : {std::pair{50, 100}, {100, 100}, {150, 150}, {200, 200}}) {
         CHECK(ui::original_pointer_percent(chosen) == percent);
     }
 }

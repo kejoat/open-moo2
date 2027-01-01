@@ -902,9 +902,9 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 #pointer = auto
 
 ## Size of the mouse pointer in percent, for every kind of pointer. Each clicks at the same point as before.
-## Values: a whole number 50 to 200; more counts as 200. Default: 100. Example: pointer_size = 150
+## Values: a whole number 50 to 200; more counts as 200. Default: 100. Example: pointer_scale = 150
 ## Only in the Remake.
-#pointer_size = 100
+#pointer_scale = 100
 
 ## The pointers of the races move a little: on a click, over a ship and while you wait. No click waits for it.
 ## auto = as the other animations: they stand still while the animations are off, the pictures are calm or the

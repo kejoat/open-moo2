@@ -140,6 +140,9 @@ struct Reading {
 [[nodiscard]] Reading read_lines(std::string_view text);
 // The windows of a battle's panel before its tiles (#1015), as tiles: those that are off in `windows` are hidden.
 void take_over_windows(PlayerConfig& config, const OldBattleWindows& windows);
+// A size of the pointer from before #2981, when 100 percent was two thirds of today's. What was up to 100 keeps its
+// number and grows; a larger one keeps its look as far as the list of the settings has it.
+[[nodiscard]] int pointer_size_today(int before) noexcept;
 
 // The default that the program's comment above line `at` names for the setting `name`.
 struct NamedDefault {

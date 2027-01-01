@@ -566,12 +566,12 @@ TEST_CASE("wait pointer: the system's own one comes and goes, also over an arrow
 }
 
 // At 100 percent, too, since the system's own is much smaller than every other pointer (#2619). Never in Classic.
-// On a screen with two real pixels for each unit an arrow of 48 is 96 pixels large, and tooltips begin below that.
+// On a screen with two real pixels for each unit an arrow of 72 is 144 pixels large, and tooltips begin below that.
 TEST_CASE("pointer size: a tooltip knows how high the arrow is on a dense screen (#2619)", "[platform][pointer]") {
     app::PointerSize size;
-    REQUIRE(size.news(32, 100) == 48);
-    CHECK(size.rows(540, platform::detail::pointer_units(2160, 1.0F)) == 8);
-    CHECK(size.rows(540, platform::detail::pointer_units(2160, 2.0F)) == 16);
+    REQUIRE(size.news(32, 100) == 72);
+    CHECK(size.rows(540, platform::detail::pointer_units(2160, 1.0F)) == 12);
+    CHECK(size.rows(540, platform::detail::pointer_units(2160, 2.0F)) == 24);
     CHECK(platform::detail::pointer_units(2160, 0.0F) == 2160);  // not known
     // Runs without a screen count with the same arrow everywhere.
     CHECK(platform::detail::without_screen("dummy"));
@@ -602,16 +602,16 @@ TEST_CASE("pointer size: the window gets an arrow of ours, in Classic the system
     CHECK(SDL_GetCursor() != systems);
     size.follow(window, 200, true);
     CHECK(SDL_GetCursor() == systems);
-    CHECK(app::arrow_side(32, 100) == 48);
-    CHECK(app::arrow_side(48, 100) == 72);  // a monitor at 150 %
-    CHECK(app::arrow_side(48, 200) == 144);
+    CHECK(app::arrow_side(32, 100) == 72);   // what 150 percent was before #2981: 48 and half of it
+    CHECK(app::arrow_side(48, 100) == 108);  // a monitor at 150 %
+    CHECK(app::arrow_side(48, 200) == 216);
     CHECK(app::arrow_side(96, 200) == 256);
     // A system pointer that is large already: never smaller for asking for a larger one.
     CHECK(app::arrow_side(384, 100) == 384);
     CHECK(app::arrow_side(256, 125) == 256);
-    CHECK(app::arrow_side(256, 50) == 192);
-    // Every size of the list is another one, up to a monitor at 300 % (#2615).
-    for (const std::int32_t system : {24, 32, 40, 48, 64, 80, 96}) {
+    CHECK(app::arrow_side(256, 25) == 144);
+    // Every size of the list is another one, up to a monitor at 200 % (#2615); above that the largest ones are equal.
+    for (const std::int32_t system : {24, 32, 40, 48, 64}) {
         std::int32_t last = 0;
         for (const int percent : {50, 75, 100, 125, 150, 200}) {
             INFO(system << ", " << percent << " percent");
@@ -624,19 +624,19 @@ TEST_CASE("pointer size: the window gets an arrow of ours, in Classic the system
     after.forget();
     CHECK(after.news(32, 100, true) == 0);
     after.forget();
-    CHECK(after.news(32, 200) == 96);
+    CHECK(after.news(32, 200) == 144);
     CHECK_FALSE(after.news(32, 200));
     // Another arrow on a monitor with another scale, none while nothing changes.
     app::PointerSize moved;
     CHECK_FALSE(moved.news(32, 100, true));
-    CHECK(moved.news(32, 100) == 48);
+    CHECK(moved.news(32, 100) == 72);
     CHECK_FALSE(moved.news(32, 100));
-    CHECK(moved.news(64, 100) == 96);
-    CHECK(moved.rows(540, 1080) == 32);  // 63 pixels, two for each dot
+    CHECK(moved.news(64, 100) == 144);
+    CHECK(moved.rows(540, 1080) == 48);  // 95 pixels, two for each dot
     CHECK(moved.news(64, 100, true) == 0);
     CHECK(moved.rows(540, 1080) == 0);
-    CHECK(moved.news(64, 200) == 192);
-    CHECK(moved.rows(540, 1080) == 63);
+    CHECK(moved.news(64, 200) == 256);
+    CHECK(moved.rows(540, 1080) == 84);
     // The arrow is not higher than that.
     for (const std::int32_t side : {24, 48, 192, 256}) {
         app::PointerSize one;

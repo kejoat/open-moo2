@@ -166,16 +166,16 @@ at every size of the window, because a screen gets positions in pixels of its pi
 
 ### The size of the pointer (#2425, Remake only)
 
-`pointer_size` (percent, 50 to 200; Classic always has 100, `effective_comfort_settings`) counts for every kind; here the first two, the sets of the races:
+`pointer_scale` (percent, 50 to 200; `pointer_size` until #2981; Classic always has 100, `effective_comfort_settings`) counts for every kind; here the first two, the sets of the races:
 [`../design/mouse-pointers.md`](../design/mouse-pointers.md) "Who draws it":
 
-- **The original's pictures** are the window's own pointer in the Remake and take the room of a drawn one at every size, 16 dots of the game's picture at 100 (#2818; the questions, which are words, not below 24). Only Classic draws them into its
+- **The original's pictures** are the window's own pointer in the Remake and take the room of a drawn one at every size, 24 dots of the game's picture at 100 (#2818, #2981; the questions, which are words, not below 24). Only Classic draws them into its
   picture, with their 24 dots. The dot that clicks stays: the corner on every screen, the middle in a battle (`Screen::pointer_hot`).
 - **The system's arrow** cannot be enlarged with SDL: its default cursor has one size. The window gets a cursor picture of our own, a plain white arrow with a
   black edge (`ui::plain_arrow`), through `platform::Window::set_pointer_picture`. The system moves that one, too, so there is no delay. Its base is the size the player has chosen in Windows
   (or `XCURSOR_SIZE`), times the scale of the monitor; at most 256 pixels.
-- **100 is one and a half times that base** (#2619, 2026-12-31; until then nothing was set at 100 and the player kept the arrow of their system, much smaller than all other pointers). At 5120x2160 and a
-  scale of 150 % the arrow itself is 47 pixels high, a drawn hand about 58 and the original's about 50 (76 until #2818); the system's own is about 30. So an arrow theme of the player's desktop is not seen over the Remake's window.
+- **100 is two and a quarter times that base** (#2981, 2027-01-01; one and a half times from #2619, 2026-12-31; until then nothing was set at 100 and the player kept the arrow of their system, much smaller than all other pointers). At 5120x2160 and a
+  scale of 150 % the arrow itself is about 70 pixels high, a drawn hand about 87 and the original's about 75; the system's own is about 30. So an arrow theme of the player's desktop is not seen over the Remake's window.
   Classic with `pointer = system` keeps the system's own.
 - **Not enlarged:** the system's own waiting pointer (`Window::show_wait_pointer`) and the arrow over the import screen.
 - **Limits:** whose system pointer is larger than 256 pixels already gets one of that size for every value from 100 on. A run without a screen counts with an arrow of 32, so its tooltips stand at the same
