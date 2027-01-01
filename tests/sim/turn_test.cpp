@@ -573,7 +573,7 @@ TEST_CASE("turn: the switch reaches the battles at the guardian's star", "[sim][
             t.num_players = 2;
             t.num_stars = 2;
             t.options.tactical_combat_off = at_once ? 1 : 0;
-            t.counts_for_campaign = rule;  // the Remake reports the battle, Classic has no tally
+            t.counts_for_campaign = true;
             for (int p = 0; p < 2; ++p) {
                 t.players.w8(p, 0x28, p == 0 ? 100 : 3);
                 t.players.w16(p, 0x7C7, 0xFFFF);
@@ -619,10 +619,10 @@ TEST_CASE("turn: the switch reaches the battles at the guardian's star", "[sim][
             CHECK(t.players.u8(0, kOrionMark) == (rule ? 0 : 1));
             CHECK(t.ships.u8(1, 0x63) == (rule ? kGuardian : 0));  // it becomes the prize
             CHECK(films == (rule ? 0 : 1));
-            // Holding out against the attacking guardian earns no victory (#2589).
+            // Holding out against the attacking guardian earns no victory, but where it falls to the defender (#2589).
             MapCounts counts;
             count_turn(t, counts);
-            CHECK(counts.sum(MapCountKind::battle_won, 0, kGuardian) == 0);
+            CHECK(counts.sum(MapCountKind::battle_won, 0, kGuardian) == (rule ? 0 : 1));
             CHECK(counts.sum(MapCountKind::battle_drawn, kGuardian, 0, 0) == (rule ? 1 : 0));
         }
     }
