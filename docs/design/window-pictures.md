@@ -17,6 +17,7 @@ folder and the message below are filled in by us.
   the folder of the saves. A file is never overwritten.
 - **A message** at the upper edge names the file and the folder, or says that it could not be saved; the log has the reason. A second picture taken
   while it stands shows it. A film covers it, so there it waits until the film is over (#2856).
+  A path too long for a line is broken after a folder, else between two letters; of a very long one the middle is left out (#2923, every message and hint of the Remake).
 - **The game goes on** meanwhile: a thread of its own writes the file (`app::WindowPictures`). A picture taken right before the program ends still gets
   its file. The files are small (`formats::PngPacking::small`), for a stored picture at 5120x2160 would have 33 MB.
 
