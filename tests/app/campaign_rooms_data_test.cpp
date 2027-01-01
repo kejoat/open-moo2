@@ -33,6 +33,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/ui/campaign_pages.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -67,7 +68,8 @@ std::shared_ptr<const campaign::Package> sample(bool clip = false) {
 // The windows in which the campaign speaks; everything else is the player's.
 bool speaks(std::string_view name) {
     return name.starts_with("room-") || name == "portrait-box" || name == "titled-box" || name == "notice-box" ||
-           name == "video" || name == "event-clip" || name == "choice-box" || name == test::kGoalsWindow;
+           name == "video" || name == "event-clip" || name == "choice-box" || name == test::kGoalsWindow ||
+           name == "campaign-result" || name == "campaign-card";
 }
 
 struct Program {
@@ -156,6 +158,10 @@ struct Program {
             ui::InputEvent e;
             e.type = type;
             e.pos = {320, 240};
+            if (const auto* page = dynamic_cast<const ui::CampaignPage*>(before)) {  // the card waits for its button
+                const render::Rect r = page->buttons().rect(0);
+                e.pos = {r.x + r.w / 2, r.y + r.h / 2};
+            }
             if (stack.window_number() == window) {
                 stack.handle(e);
             }
@@ -178,6 +184,8 @@ struct Program {
             words += box->text() + " ";
         } else if (now->name() == test::kGoalsWindow) {
             words += test::goals_words(now) + " ";
+        } else if (const auto* page = dynamic_cast<const ui::CampaignPage*>(now)) {
+            words += page->words() + " ";
         } else if (const auto* choice = dynamic_cast<const ui::ChoiceBoxScreen*>(now)) {
             words += choice->words().text + " ";
             for (const ui::ChoiceOption& o : choice->options()) {
@@ -421,7 +429,7 @@ TEST_CASE("campaign rooms: a save in the middle of a talk neither loses nor repe
     ends.listen();
     REQUIRE(ends.times("room-invaders") >= 1);
     const auto room = std::ranges::find(ends.seen, "room-invaders");
-    CHECK(std::find(room, ends.seen.end(), "titled-box") != ends.seen.end());
+    CHECK(std::find(room, ends.seen.end(), "campaign-result") != ends.seen.end());
     CHECK(ends.top() == "main-menu");
 }
 
@@ -620,7 +628,8 @@ TEST_CASE("campaign rooms: without the rooms, or with damaged ones, the words co
         p.listen();
         CHECK(p.top() == "main-menu");
         for (const std::string& name : p.seen) {
-            CHECK((name == "titled-box" || name == "notice-box" || name == "choice-box"));
+            CHECK((name == "titled-box" || name == "notice-box" || name == "choice-box" ||
+                   name.starts_with("campaign-")));
         }
         for (const char* const key :
              {"evening.news", "evening.film", "evening.envoy", "evening.envoy_goes", "adviser.one", "adviser.two",

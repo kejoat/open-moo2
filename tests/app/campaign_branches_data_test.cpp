@@ -272,7 +272,11 @@ TEST_CASE("campaign: with branches to each ending, saved and loaded at every box
                 const std::string told = text_of(last);
                 INFO(told);
                 CHECK(told.find(" last") != std::string::npos);  // the message of the last turn, then the result
-                const bool medal = told.find(language == Language::german ? "Medaille" : "Medal") != std::string::npos;
+                // On the page after this map; the card tells of all maps.
+                const bool medal = std::ranges::any_of(last, [&](const Box& b) {
+                    return b.kind == "campaign-result" &&
+                           b.text.find(language == Language::german ? "Medaille" : "Medal") != std::string::npos;
+                });
                 CHECK(medal == (plays == win));  // #1576
             }
             CHECK(p.stack.top()->name() == "main-menu");
