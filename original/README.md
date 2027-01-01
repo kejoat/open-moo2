@@ -2084,6 +2084,8 @@ For a player:
   cannot show its main menu even when patched.
 - **Languages** (#1565, #1689): 63 routines ask the language byte 0x191CAE (*static*, French program). The Italian program calls the smallest galaxy "medium" in the options of a new game (*verified*). The smallest Spanish font has no picture for the
   accented o (*verified* in the file). The German program paints ACCEPT, CANCEL, OK, TURN and the other buttons of the game's screens in English (seen on the remake's pictures of the German data). The Polish text file holds English.
+  `CONFIRM.LBX` (the question box) and `MAINMENU.LBX` are the same file in the English, German, French, Spanish and Italian 1.31 (hashes of the installed
+  copies compared 2027-01-01), so the words on their buttons, YES and NO among them, are English in each of them (not seen in a running original of another language).
 - **Homes without food nearby** (#1693, counted with our generator, not seen in the original): about 9 to 12 of 100 homes have no free planet with food within 6 parsecs, because the start's check also counts asteroids and gas giants.
 
 ## Project state (2026-12-16)
