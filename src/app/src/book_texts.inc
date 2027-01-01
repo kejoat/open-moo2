@@ -91,7 +91,7 @@
 {"The additional output pollutes like the rest of the workers' output.", "Die zusätzliche Leistung verschmutzt wie die übrige Leistung der Arbeiter.", "", false},
 {"Buildings do not get cheaper.", "Gebäude werden dadurch nicht billiger.", "", false},
 {"How much a planet tolerates depends on its size, so large planets gain more than small ones.", "Wie viel ein Planet verträgt, hängt von seiner Größe ab; große gewinnen also mehr als kleine.", "", true},
-{"Of what goes beyond that, half is lost as pollution, less where {?aandroids or }a pollution-tolerant race live.", "Von dem, was darüber hinausgeht, geht die Hälfte als Verschmutzung verloren, weniger, wo {?aAndroiden oder }ein verschmutzungsfestes Volk lebt.", "", false},
+{"Of what goes beyond that, half is lost as pollution, less where {?aandroids or }a pollution-tolerant race lives.", "Von dem, was darüber hinausgeht, geht die Hälfte als Verschmutzung verloren, weniger, wo {?aAndroiden oder }ein verschmutzungsfestes Volk lebt.", "", false},
 {"It can be built only where the gravity slows somebody down.", "Er lässt sich nur dort bauen, wo die Schwerkraft jemanden bremst.", "", false},
 {"With it no race in the colony suffers, not even one that is used to light gravity.", "Mit ihm leidet kein Volk der Kolonie, auch keines, das leichte Schwerkraft gewohnt ist.", "", false},
 {"Natives{?a and androids} are never slowed down by gravity.", "Eingeborene{?a und Androiden} bremst die Schwerkraft nie.", "", false},
