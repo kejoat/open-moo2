@@ -481,6 +481,33 @@ TEST_CASE("campaign script in the program: nothing of it runs before the player 
     CHECK(marks.ends_with("69"));
 }
 
+// --order builds the map anew. That took the question of the load away: the map was there, and the next turn was
+// refused with a sentence that asks to load the game again.
+TEST_CASE("campaign script in the program: an order of the command line does not take the question away",
+          "[app][campaign][script]") {
+    Game g;
+    running_game(g, "script-order");
+    app::Session& s = g.session;
+    const auto package = package_of(s, "on('turn_end', function() act.set_flag('met', true) end)");
+    app::allow_script(s, *package, false);
+    (void)put(s, package);
+    REQUIRE(app::save_to_slot(s, 3, "script").empty());
+    s.scripts_allowed.clear();
+    app::Options load = g.options;
+    load.load = app::game_save_path(s, s.save_dir, "SAVE3").string();
+    auto first = app::open_galaxy_map(load, s);
+    REQUIRE(first.has_value());
+    CHECK((*first)->name() == "campaign-script");
+    auto map = app::map_behind_orders(load, s);
+    REQUIRE(map.has_value());
+    CHECK((*map)->name() == "campaign-script");
+    // Once he has said yes there is nothing to ask.
+    app::allow_script(s, *package, false);
+    map = app::map_behind_orders(load, s);
+    REQUIRE(map.has_value());
+    CHECK((*map)->name() == "galaxy-map");
+}
+
 TEST_CASE("campaign script in the program: a start with a broken script says where", "[app][campaign][script]") {
     Game g;
     running_game(g, "script-broken");

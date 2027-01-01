@@ -289,6 +289,9 @@ TEST_CASE("mod scripts in the program: a save goes on when the mod is gone", "[a
         CHECK(g.count() == count);
     }
     CHECK(app::behind_mod_question(g.session, std::move(*map))->name() == "campaign-script");  // it does not get lost
+    map = app::map_behind_orders(g.options, g.session);  // nor behind --order, which builds the map anew
+    REQUIRE(map.has_value());
+    CHECK((*map)->name() == "campaign-script");
     app::allow_script_mark(g.session, mods::script_mark(*g.session.mod_scripts->front().mod), false);
     CHECK_FALSE(app::mod_question_waits(g.session));
     g.turn();
