@@ -38,9 +38,9 @@ constexpr TextLook kPoints = metal_look(4, {20, 9, 0}, {63, 46, 12});
 
 // Our own star, eleven pixels wide: `#` its light half, `+` its dark one.
 constexpr std::int32_t kStarSize = 11;
-constexpr std::array<std::string_view, 11> kStar{".....#.....", "....##+....", "....##+....", "#####+#++++",
-                                                 ".###+##+++.", "..####+++..", "..###+#++..", ".####.+++..",
-                                                 ".##.....++.", "##.......++", "..........."};
+constexpr std::array<std::string_view, 11> kStar{".....#.....", ".....#.....", "....###....", "....###....",
+                                                 "#######++++", ".######+++.", "..####+++..", "..####+++..",
+                                                 ".####.++++.", ".##.....++.", "..........."};
 struct MedalColours {
     formats::Vga6 light{}, dark{};
 };

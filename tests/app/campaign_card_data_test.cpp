@@ -133,7 +133,7 @@ TEST_CASE("campaign card: the caravan from its first page to its card (needs MOO
         p.read();  // the name of the home star
 
         // The second map is lost once: the page asks, and its first button begins the map anew.
-        p.end_map("lost");
+        p.end_map_as([](sim::MissionState& state) { state.result = "lost"; });
         REQUIRE(p.top() == "campaign-result");
         const auto* page = dynamic_cast<const ui::CampaignPage*>(p.stack.top());
         REQUIRE(page != nullptr);
