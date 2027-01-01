@@ -508,15 +508,18 @@ void computed(RuleWriter& w) {
 void events(RuleWriter& w) {
     const sim::EventRules& e = w.rules().events;
     w.page("events", "Events", "Ereignisse", "random disaster plague comet pirates monster supernova luck news",
-           "Zufall Katastrophe Seuche Komet Piraten Monster Supernova Glück Nachrichten")
-        .say(
-            "Random events begin in turn %1 at the earliest. The longer nothing has happened, the likelier the next "
-            "one, and higher "
-            "<rule:difficulty|levels> bring more of them.",
-            "Zufällige Ereignisse beginnen frühestens in Spielzug %1. Je länger nichts geschehen ist, desto eher kommt "
-            "das "
-            "nächste, und höhere <rule:difficulty|Stufen> bringen mehr davon.",
-            {num(ui::shown_turn(e.first_turn))})
+           "Zufall Katastrophe Seuche Komet Piraten Monster Supernova Glück Nachrichten");
+    if (w.book().game && !w.book().game->events) {
+        w.say("In this game they are switched off.", "In diesem Spiel sind sie ausgeschaltet.").part();
+    }
+    w.say(
+         "Random events begin in turn %1 at the earliest. The longer nothing has happened, the likelier the next "
+         "one, and higher "
+         "<rule:difficulty|levels> bring more of them.",
+         "Zufällige Ereignisse beginnen frühestens in Spielzug %1. Je länger nichts geschehen ist, desto eher kommt "
+         "das "
+         "nächste, und höhere <rule:difficulty|Stufen> bringen mehr davon.",
+         {num(ui::shown_turn(e.first_turn))})
         .say("Exploding stars come from turn %1 on.", "Explodierende Sterne kommen ab Spielzug %1.",
              {num(ui::shown_turn(e.late_turn))});
     if (w.on("fix.events.flux_test")) {
@@ -636,12 +639,18 @@ void difficulty(RuleWriter& w) {
              "<rule:conquered|Eroberte> aus Computerreichen erheben sich etwas öfter.");
 }
 
+// Whether the council can ever meet: one person at the computer, and enough empires.
+bool council_possible(const RuleWriter& w) {
+    const auto& game = w.book().game;
+    return !game || (!game->several_people && game->empires >= w.rules().council.min_empires);
+}
+
 void ending(RuleWriter& w) {
     w.page("ending", "Ways to win and to lose", "Sieg und Niederlage", "victory win lose defeat end goal",
            "gewinnen verlieren Ende Ziel Sieger");
     const auto& game = w.book().game;
     w.say("You win when no other empire is left.", "Du gewinnst, wenn kein anderes Reich mehr übrig ist.");
-    if (!game || !game->several_people) {
+    if (council_possible(w)) {
         w.say("You also win when the <rule:votes|council> elects you and you accept.",
               "Du gewinnst auch, wenn der <rule:votes|Rat> dich wählt und du annimmst.");
     }
@@ -655,7 +664,7 @@ void ending(RuleWriter& w) {
         "Du verlierst mit deiner letzten Kolonie; Schiffe und Außenposten zählen nicht. Nur wenn sie nach den "
         "Kämpfen eines Spielzugs verloren geht, etwa durch einen Aufstand, kann dich ein Kolonieschiff retten, das "
         "sofort siedelt.");
-    if (!game || !game->several_people) {
+    if (council_possible(w)) {
         w.say("You also lose when somebody else is elected and you accept it.",
               "Du verlierst auch, wenn ein anderer gewählt wird und du es annimmst.");
     }
@@ -676,12 +685,16 @@ void score(RuleWriter& w) {
     const int time = ((size + 1) * e.time_per_size + e.time_base) * empires;
     w.fact("Inhabitant", "Einwohner", "1", "1")
         .fact("Field of research", "Forschungsgebiet", "%1", "%1", {num(e.area_points)})
-        .fact("Empire you beat", "Besiegtes Reich", "%1", "%1", {num(e.conquest_points)})
-        .fact("Elected ruler", "Zum Herrscher gewählt", "%1", "%1", {num(e.council_points)});
+        .fact("Empire you beat", "Besiegtes Reich", "%1", "%1", {num(e.conquest_points)});
+    if (council_possible(w)) {
+        w.fact("Elected ruler", "Zum Herrscher gewählt", "%1", "%1", {num(e.council_points)});
+    }
     if (!e.no_orion) {
         w.fact("Guardian of Orion beaten", "Wächter von Orion besiegt", "%1", "%1", {num(e.orion_points)});
     }
-    w.fact("Invaders' home beaten", "Heimat der Invasoren besiegt", "%1", "%1", {num(e.antares_points)});
+    if (!game || game->invaders) {
+        w.fact("Invaders' home beaten", "Heimat der Invasoren besiegt", "%1", "%1", {num(e.antares_points)});
+    }
     if (game) {
         w.say(
             "A quick end brings points: in this game you begin with %1 and lose one every turn. In a very long game "
