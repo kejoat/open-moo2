@@ -56,7 +56,8 @@ inline void p32(RecordTable& t, int o, std::int64_t v) noexcept {
     t.w32(0, o, v);
 }
 
-// Special systems that work with a shield only: the design routine and FILL leave them out without one.
+// Special systems that work with a shield only: the design routine and the filling of a ship leave them out without
+// one.
 inline constexpr std::array<int, 3> kShieldOnly{13, 20, 30};
 // Weapon kinds of design.weapon.
 inline constexpr int kKindBeam = 0, kKindMissile = 1, kKindTorpedo = 2, kKindBomb = 3;

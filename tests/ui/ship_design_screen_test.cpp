@@ -116,28 +116,14 @@ TEST_CASE("ship design screen: the number keys show another slot only while the 
 
 namespace {
 
-// A one-colour picture.
-std::shared_ptr<const render::Sprite> block(render::Size size) {
-    render::Sprite s;
-    s.size = size;
-    s.coding = render::Sprite::Coding::raw;
-    s.bytes.assign(static_cast<std::size_t>(size.w * size.h), 7);
-    return std::make_shared<const render::Sprite>(std::move(s));
-}
-
-std::shared_ptr<const ui::ShipDesignArt> art_with_fill() {
-    auto art = std::make_shared<ui::ShipDesignArt>();
-    art->fill = block({75, 31});
-    return art;
-}
-
-// The screen with the button's picture, and how often it was asked to fill.
+// The screen, and how often it was asked to fill.
 struct Filling {
     int asked = 0;
     ui::ShipDesignScreen screen;
     Filling()
         : screen(
-              editor(2), art_with_fill(), [](int k) -> std::optional<sim::DesignEditor> { return editor(k); },
+              editor(2), std::make_shared<ui::ShipDesignArt>(),
+              [](int k) -> std::optional<sim::DesignEditor> { return editor(k); },
               [](const sim::DesignEditor&) { return ui::Transition::pop(); }) {
         screen.set_fill([this](sim::DesignEditor& ship) {
             ++asked;
@@ -179,33 +165,100 @@ TEST_CASE("ship design screen: the key fills the shown ship, not while a name is
     CHECK_FALSE(shown.fills());
 }
 
-TEST_CASE("ship design screen: FILL stands left of CLEAR from 800 columns on (#1053, S142)",
+TEST_CASE("ship design screen: CLEAR reads DEFAULT on a cleared ship and fills it (#2991)",
           "[ui][ship_design][design_fill]") {
-    CHECK_FALSE(ui::DesignPlaces::for_width(640).fill_at());
-    CHECK_FALSE(ui::DesignPlaces::for_width(798).fill_at());
-    for (const render::Size canvas : {render::Size{800, 600}, {854, 480}, {960, 540}, {1280, 720}}) {
+    for (const render::Size canvas : {render::Size{640, 480}, {704, 528}, {960, 720}, {1280, 540}}) {
         INFO(canvas.w << " x " << canvas.h);
-        const ui::DesignPlaces p = ui::DesignPlaces::for_canvas(canvas);
-        const auto at = p.fill_at();
-        REQUIRE(at);
-        const std::int32_t plate = 361 + p.free_x() + p.plate();  // the right end of the free space's
-        CHECK(at->x > plate);
-        CHECK(at->x + ui::kDesignFillPart.w < ui::kDesignFillPart.x + p.clear_x());
-        CHECK(at->y == ui::kDesignFillPart.y + p.down());
-
         Filling f;
-        f.screen.set_canvas(canvas);
-        const render::Point middle{at->x + 37, at->y + 15};
-        CHECK(f.screen.on_fill_button(middle));
-        CHECK(f.screen.click_sound(middle) == ui::ClickSound::button);
-        click(f.screen, middle.x, middle.y);
+        ui::ShipDesignScreen& s = f.screen;
+        s.set_canvas(canvas);
+        const ui::DesignPlaces& p = s.places();
+        const render::Point button{ui::kDesignClearAt.x + p.clear_x() + 30, ui::kDesignClearAt.y + p.down() + 10};
+        // The ship has a weapon: CLEAR, by the mouse and by its key.
+        CHECK_FALSE(s.presets());
+        CHECK_FALSE(s.on_default_button(button));
+        click(s, button.x, button.y);
+        CHECK(f.asked == 0);
+        CHECK(s.design().weapon_at(0) == 0);
+        // Cleared: DEFAULT, which fills.
+        CHECK(s.design().cleared());
+        CHECK(s.presets());
+        CHECK(s.on_default_button(button));
+        CHECK(s.click_sound(button) == ui::ClickSound::button);
+        click(s, button.x, button.y);
         CHECK(f.asked == 1);
-        CHECK(f.screen.design().weapon_at(0) == 3);  // CLEAR beside it was not hit
-        f.screen.set_fill({});
-        CHECK_FALSE(f.screen.on_fill_button(middle));
-        click(f.screen, middle.x, middle.y);
-        CHECK(f.asked == 1);
+        s.handle(key('l'));
+        CHECK(f.asked == 2);
+        // The switch is off: it always reads CLEAR and does no harm.
+        s.set_fill({});
+        CHECK_FALSE(s.presets());
+        click(s, button.x, button.y);
+        s.handle(key('l'));
+        CHECK(f.asked == 2);
+        CHECK(s.design().cleared());
     }
+}
+
+TEST_CASE("ship design screen: one part is enough to read CLEAR again (#2991)", "[ui][ship_design][design_fill]") {
+    Filling f;
+    ui::ShipDesignScreen& s = f.screen;
+    s.handle(key('l'));
+    REQUIRE(s.presets());
+    // A special system alone, put in and taken out by hand.
+    click(s, 300, 325);
+    REQUIRE(s.special_box() != nullptr);
+    const auto line = [&](int special) {
+        const auto& box = *s.special_box();
+        for (const ui::DesignBoxField& field : box.fields()) {
+            if (field.hit.kind == ui::DesignBoxHit::Kind::row &&
+                box.options[static_cast<std::size_t>(field.hit.index)].special == special) {
+                return render::Point{field.rect.x + 4, field.rect.y + 4};
+            }
+        }
+        FAIL("the system is not in sight");
+        return render::Point{};
+    };
+    render::Point at = line(1);
+    click(s, at.x, at.y);
+    REQUIRE(s.design().special_at(0) == 1);
+    CHECK_FALSE(s.presets());
+    click(s, 300, 325);
+    at = line(0);
+    click(s, at.x, at.y);
+    CHECK(s.presets());
+    // Another computer than the best one.
+    click(s, 480, 100);
+    REQUIRE(s.part_box() != nullptr);
+    const render::Rect worst = s.part_box()->fields()[1].rect;
+    click(s, worst.x + 4, worst.y + 4);
+    CHECK_FALSE(s.presets());
+    // An empty hull as the game keeps it is cleared, whatever its size.
+    s.handle(key('l'));
+    click(s, 170, 92);
+    CHECK(s.design().spec().hull == 2);
+    CHECK(s.presets());
+}
+
+TEST_CASE("ship design screen: a right click on DEFAULT explains DEFAULT, on CLEAR the original's text (#2991)",
+          "[ui][ship_design][design_fill][help]") {
+    Filling f;
+    int explained = 0;
+    f.screen.set_default_help([&explained] {
+        ++explained;
+        return ui::Transition::stay();
+    });
+    const render::Point button{ui::kDesignClearAt.x + 30, ui::kDesignClearAt.y + 10};
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.button = ui::MouseButton::right;
+    e.pos = button;
+    CHECK(f.screen.help().record_at(button));
+    f.screen.handle(e);
+    CHECK(explained == 0);
+    f.screen.handle(key('l'));
+    CHECK_FALSE(f.screen.help().record_at(button));
+    f.screen.handle(e);
+    CHECK(explained == 1);
 }
 
 TEST_CASE("ship design screen: the first line of both windows fills the ship (#1053, S142)",
@@ -998,7 +1051,8 @@ struct DesignWalk {
 private:
     std::unique_ptr<ui::Screen> make_screen() {
         auto made = std::make_unique<ui::ShipDesignScreen>(
-            editor(), art_with_fill(), [](int k) -> std::optional<sim::DesignEditor> { return editor(k); },
+            editor(), std::make_shared<ui::ShipDesignArt>(),
+            [](int k) -> std::optional<sim::DesignEditor> { return editor(k); },
             [this](const sim::DesignEditor&) {
                 ++stored;
                 return ui::Transition::pop();

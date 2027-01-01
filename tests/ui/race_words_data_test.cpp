@@ -350,17 +350,17 @@ TEST_CASE("race words: the metal of other buttons with a word of ours (needs MOO
         {"BUFFER0.LBX", 2, 1, ui::ButtonWordKind::map_run_held, 10, 11, true},
         {"COLBLDG.LBX", 5, 0, ui::ButtonWordKind::build_fill, 7, 40, false, {}, {}, {16, 12, 4, 1}},
         {"COLBLDG.LBX", 5, 1, ui::ButtonWordKind::build_fill_held, 13, 9, true, {}, {}, {18, 13, 4, 3}},
-        {"DESIGN.LBX", 3, 1, ui::ButtonWordKind::design_fill_held, 28, 25, false, {}, {}, {24, 16, 3, 2}},
+        {"DESIGN.LBX", 3, 1, ui::ButtonWordKind::design_default_held, 28, 25, false, {}, {}, {27, 16, 2, 1}},
         {"DESIGN.LBX",
          0,
          0,
-         ui::ButtonWordKind::design_fill,
+         ui::ButtonWordKind::design_default,
          22,
          22,
          false,
-         ui::kDesignFillPart,
-         {ui::kDesignFillButton.x, ui::kDesignFillButton.y},
-         {23, 13, 3, 2}},
+         ui::kDesignClearPlate,
+         {},
+         {27, 13, 1, 1}},
     }};
     std::size_t number = 0;
     for (const Model& m : kModels) {
@@ -380,8 +380,14 @@ TEST_CASE("race words: the metal of other buttons with a word of ours (needs MOO
         word.letters.y += m.button.y;
         word.corner = m.button;
         const formats::Vga6Palette colours = sheet.palette();
-        const auto made = m.part ? ui::respelled_part(**rest, *m.part, word)
-                                 : ui::respelled(*rest, m.over ? *top : nullptr, word, &colours);
+        // DEFAULT also takes letters of BUILD: beside it on the same picture, or its own picture held down.
+        const auto build = assets.sprite("DESIGN.LBX", 5, 1);
+        REQUIRE(build);
+        const auto whole = [](const render::Sprite& s) { return render::Rect{0, 0, s.size.w, s.size.h}; };
+        const auto made =
+            m.part              ? ui::respelled_part({rest->get(), *m.part}, {rest->get(), ui::kDesignBuildPlate}, word)
+            : word.second.w > 0 ? ui::respelled_part({rest->get(), whole(**rest)}, {build->get(), whole(**build)}, word)
+                                : ui::respelled(*rest, m.over ? *top : nullptr, word, &colours);
         REQUIRE(made);
         const ui::PixelImage painted = m.part ? ui::cropped(ui::to_pixels(**top), *m.part) : ui::to_pixels(**top);
         const ui::PixelImage face = ui::to_pixels(*made);
@@ -412,6 +418,9 @@ TEST_CASE("race words: the metal of other buttons with a word of ours (needs MOO
             letter.at(v) = ink.at(v) && !metal.at(v);
         }
         for (const ui::LetterPiece& p : word.pieces) {
+            if (p.second) {
+                continue;
+            }
             constexpr std::int32_t kFar = 40;
             for (std::int32_t y = p.from.y + m.button.y; y < p.from.y + m.button.y + p.from.h; ++y) {
                 for (std::int32_t x = p.from.x + m.button.x; x < p.from.x + m.button.x + p.from.w; ++x) {

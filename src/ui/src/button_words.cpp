@@ -18,14 +18,27 @@ namespace {
 constexpr std::array<LetterPiece, 3> kRun{
     {{{32, 9, 11, 8}, {15, 9}}, {{20, 9, 11, 8}, {27, 9}}, {{44, 9, 10, 8}, {39, 9}}}};
 
-// An F is an E without its foot and the soft edge above it, an I the upright stroke of an L or a letter of its own.
-constexpr std::array<LetterPiece, 7> kDesignFill{{{{28, 7, 7, 6}, {19, 7}},
-                                                  {{28, 13, 4, 1}, {19, 13}},
-                                                  {{28, 14, 3, 1}, {19, 14}},
-                                                  {{21, 7, 3, 7}, {28, 7}},
-                                                  {{21, 14, 2, 1}, {28, 14}},
-                                                  {{20, 7, 7, 8}, {32, 7}},
-                                                  {{20, 7, 7, 8}, {41, 7}}}};
+// DEFAULT out of CLEAR and BUILD (#2991). An F is an E without its foot, a U two strokes of an L on its foot, a T the
+// upper edge of the B on such a stroke. The D lends one column of its inside: seven letters stand where five were. The
+// A reaches below the arm of the F, and the T over the foot of the L.
+constexpr std::array<LetterPiece, 18> kDesignDefault{{{{45, 7, 4, 8}, {8, 7}, true},
+                                                      {{49, 7, 4, 8}, {12, 7}, true},
+                                                      {{29, 7, 6, 5}, {17, 7}},
+                                                      {{29, 12, 3, 2}, {17, 12}},
+                                                      {{29, 14, 6, 1}, {17, 14}},
+                                                      {{29, 7, 6, 5}, {24, 7}},
+                                                      {{29, 12, 3, 2}, {24, 12}},
+                                                      {{29, 14, 2, 1}, {24, 14}},
+                                                      {{38, 7, 7, 3}, {31, 7}},
+                                                      {{37, 10, 8, 2}, {30, 10}},
+                                                      {{34, 12, 11, 2}, {27, 12}},
+                                                      {{35, 14, 10, 1}, {28, 14}},
+                                                      {{21, 7, 3, 7}, {39, 7}},
+                                                      {{21, 7, 2, 7}, {43, 7}},
+                                                      {{21, 14, 6, 1}, {39, 14}},
+                                                      {{21, 7, 6, 8}, {46, 7}},
+                                                      {{16, 7, 6, 1}, {51, 7}, true},
+                                                      {{21, 8, 2, 7}, {53, 8}}}};
 // The word of the build screen has no L: its upright stroke and its foot are those of the E.
 constexpr std::array<LetterPiece, 7> kBuildFill{{{{16, 5, 7, 7}, {13, 5}},
                                                  {{16, 12, 3, 1}, {13, 12}},
@@ -47,12 +60,26 @@ constexpr std::array<LetterPiece, N> moved_pieces(std::array<LetterPiece, N> pie
     return pieces;
 }
 constexpr auto kRunHeld = moved_pieces(kRun, {1, 1});
-// The held strokes are full to their last column.
-constexpr std::array<LetterPiece, 5> kDesignFillHeld{{{{29, 10, 7, 6}, {20, 10}},
-                                                      {{29, 16, 4, 2}, {20, 16}},
-                                                      {{22, 10, 3, 8}, {29, 10}},
-                                                      {{21, 10, 7, 8}, {33, 10}},
-                                                      {{21, 10, 7, 8}, {42, 10}}}};
+// The held letters of BUILD are a row higher than those of CLEAR: a row in their middle is left out.
+constexpr std::array<LetterPiece, 19> kDesignDefaultHeld{{{{48, 9, 4, 4}, {8, 10}, true},
+                                                          {{48, 13, 4, 4}, {8, 14}, true},
+                                                          {{53, 9, 3, 4}, {12, 10}, true},
+                                                          {{53, 13, 3, 4}, {12, 14}, true},
+                                                          {{29, 10, 7, 8}, {16, 10}},
+                                                          {{29, 10, 7, 5}, {24, 10}},
+                                                          {{29, 15, 3, 3}, {24, 15}},
+                                                          {{38, 10, 7, 5}, {31, 10}},
+                                                          {{37, 15, 9, 2}, {30, 15}},
+                                                          {{36, 17, 10, 1}, {29, 17}},
+                                                          {{22, 10, 3, 7}, {40, 10}},
+                                                          {{22, 10, 3, 7}, {44, 10}},
+                                                          {{22, 16, 7, 2}, {40, 16}},
+                                                          {{22, 10, 3, 6}, {48, 10}},
+                                                          {{22, 16, 7, 2}, {48, 16}},
+                                                          {{29, 11, 7, 1}, {52, 10}},
+                                                          {{29, 11, 7, 1}, {52, 11}},
+                                                          {{22, 12, 3, 5}, {54, 12}},
+                                                          {{22, 17, 3, 1}, {54, 17}}}};
 // The held letters of the build screen have an edge around them: a row more below, a column more at the left. The edge
 // above the foot of the E stays with the foot, or the F would have a third arm.
 constexpr std::int32_t kBuildHeldRows = 9;
@@ -117,29 +144,41 @@ PixelImage even_face(const PixelImage& image, render::Rect letters, const format
     return out;
 }
 
+// The picture with the word at `letters` wiped off: the metal below it.
+PixelImage without_word(const PixelImage& image, const render::Rect& letters, bool from_above,
+                        const formats::Vga6Palette* palette) {
+    PixelImage blank = palette != nullptr ? even_face(image, letters, *palette) : blank_face(image, letters);
+    for (std::int32_t y = letters.y; from_above && y < letters.y + letters.h; ++y) {
+        for (std::int32_t x = letters.x; x < letters.x + letters.w; ++x) {
+            blank.set(x, y, image.at(x, letters.y - 1));
+        }
+    }
+    return blank;
+}
+
 // The picture with the old word wiped off and the pieces of its letters at their new places: only what is letter moves,
-// the shine of the metal stays where it is.
-PixelImage with_word(PixelImage image, const ButtonWord& word, const formats::Vga6Palette* palette = nullptr) {
+// the shine of the metal stays where it is. `second`: the other button that lends letters.
+PixelImage with_word(PixelImage image, const ButtonWord& word, const formats::Vga6Palette* palette = nullptr,
+                     const PixelImage* second = nullptr) {
     // On the build screen the letters are holes over black: at another place something else would show through.
     for (std::int32_t y = word.letters.y; y < word.letters.y + word.letters.h; ++y) {
         for (std::int32_t x = word.letters.x; x < word.letters.x + word.letters.w; ++x) {
             image.set(x, y, std::max(image.at(x, y), std::int16_t{0}));
         }
     }
-    PixelImage blank = palette != nullptr ? even_face(image, word.letters, *palette) : blank_face(image, word.letters);
-    for (std::int32_t y = word.letters.y; word.from_above && y < word.letters.y + word.letters.h; ++y) {
-        for (std::int32_t x = word.letters.x; x < word.letters.x + word.letters.w; ++x) {
-            blank.set(x, y, image.at(x, word.letters.y - 1));
-        }
-    }
+    const PixelImage blank = without_word(image, word.letters, word.from_above, palette);
+    const PixelImage other =
+        second != nullptr ? without_word(*second, word.second, word.from_above, palette) : PixelImage{};
     PixelImage out = blank;
     for (const LetterPiece& p : word.pieces) {
+        const PixelImage& lends = p.second && second != nullptr ? *second : image;
+        const PixelImage& metal = p.second && second != nullptr ? other : blank;
         const render::Point from{p.from.x + word.corner.x, p.from.y + word.corner.y};
         const render::Point to{p.to.x + word.corner.x, p.to.y + word.corner.y};
         for (std::int32_t y = 0; y < p.from.h; ++y) {
             for (std::int32_t x = 0; x < p.from.w; ++x) {
-                const std::int16_t ink = image.at(from.x + x, from.y + y);
-                if (ink != blank.at(from.x + x, from.y + y)) {
+                const std::int16_t ink = lends.at(from.x + x, from.y + y);
+                if (ink != metal.at(from.x + x, from.y + y)) {
                     out.set(to.x + x, to.y + y, ink);
                 }
             }
@@ -181,10 +220,10 @@ ButtonWord button_word(ButtonWordKind kind) noexcept {
             return {{5, 5, 52, 8}, kBuildFill, {}};
         case ButtonWordKind::build_fill_held:
             return {{7, 7, 52, kBuildHeldRows}, kBuildFillHeld, {}};
-        case ButtonWordKind::design_fill:
-            return {{12, 7, 45, 8}, kDesignFill, {}, true};
-        case ButtonWordKind::design_fill_held:
-            return {{13, 10, 45, 8}, kDesignFillHeld, {}, true};
+        case ButtonWordKind::design_default:
+            return {{12, 7, 45, 8}, kDesignDefault, {}, true, {14, 7, 42, 8}, {8, 7, 50, 8}};
+        case ButtonWordKind::design_default_held:
+            return {{13, 10, 45, 8}, kDesignDefaultHeld, {}, true, {18, 8, 42, 9}, {8, 10, 52, 8}};
     }
     return {};
 }
@@ -209,13 +248,21 @@ std::shared_ptr<const render::Sprite> respelled(const std::shared_ptr<const rend
     return to_sprite(with_word(std::move(image), word, palette));
 }
 
-std::shared_ptr<const render::Sprite> respelled_part(const render::Sprite& picture, render::Rect part,
+std::shared_ptr<const render::Sprite> respelled_part(const ButtonPart& button, const ButtonPart& second,
                                                      const ButtonWord& word) {
-    if (part.x < 0 || part.y < 0 || part.x + part.w > picture.size.w || part.y + part.h > picture.size.h ||
-        !has_room({part.w, part.h}, word.letters)) {
+    const auto cut_out = [](const ButtonPart& from, const render::Rect& letters) {
+        const render::Rect& part = from.part;
+        const bool fits = from.picture != nullptr && part.x >= 0 && part.y >= 0 &&
+                          part.x + part.w <= from.picture->size.w && part.y + part.h <= from.picture->size.h &&
+                          has_room({part.w, part.h}, letters);
+        return fits ? cropped(to_pixels(*from.picture), part) : PixelImage{};
+    };
+    PixelImage plate = cut_out(button, word.letters);
+    const PixelImage other = cut_out(second, word.second);
+    if (plate.empty() || other.empty()) {
         return nullptr;
     }
-    return to_sprite(with_word(cropped(to_pixels(picture), part), word));
+    return to_sprite(with_word(std::move(plate), word, nullptr, &other));
 }
 
 }  // namespace openmoo2::ui

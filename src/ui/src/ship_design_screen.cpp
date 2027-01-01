@@ -240,13 +240,15 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     art->plus_down = load(kDesignArchive, kEntryPlus, 1);
     art->minus_down = load(kDesignArchive, kEntryMinus, 1);
     if (art->background) {
-        ButtonWord word = button_word(ButtonWordKind::design_fill);
-        word.letters.x += kDesignFillButton.x;
-        word.letters.y += kDesignFillButton.y;
-        word.corner = {kDesignFillButton.x, kDesignFillButton.y};
-        art->fill = respelled_part(*art->background, kDesignFillPart, word);
+        art->preset =
+            respelled_part({art->background.get(), kDesignClearPlate}, {art->background.get(), kDesignBuildPlate},
+                           button_word(ButtonWordKind::design_default));
     }
-    art->fill_down = respelled(art->clear, nullptr, button_word(ButtonWordKind::design_fill_held));
+    if (art->clear && art->build) {
+        art->preset_down = respelled_part({art->clear.get(), {0, 0, art->clear->size.w, art->clear->size.h}},
+                                          {art->build.get(), {0, 0, art->build->size.w, art->build->size.h}},
+                                          button_word(ButtonWordKind::design_default_held));
+    }
     // The boxes that choose a part.
     if (auto boxes = load_design_box_art(assets)) {
         art->boxes = std::move(*boxes);
@@ -519,8 +521,8 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
         draw_sprite(surface, art.dark_build, {kDesignDarkBuildAt.x + at.build_x(), kDesignDarkBuildAt.y + at.down()});
     }
 
-    if (const auto fill = at.fill_at(); fill && look.fill) {
-        draw_sprite(surface, art.fill, *fill);
+    if (look.preset) {
+        draw_sprite(surface, art.preset, {kDesignClearAt.x + at.clear_x(), kDesignClearAt.y + at.down()});
     }
 
     // Hull space, cost and free space.

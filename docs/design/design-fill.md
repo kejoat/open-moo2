@@ -1,15 +1,30 @@
 # Filling ship designs (#700, #1053)
 
-Status 2026-12-26. A comfort of the Remake ([`comfort-features.md`](comfort-features.md); decided as S87, changed by S142): one switch
+Status 2027-01-02. A comfort of the Remake ([`comfort-features.md`](comfort-features.md); decided as S87, changed by S142): one switch
 `design_fill` (on; page Controls, Keys) for both parts, off in Classic. On at first, because nothing happens without a key or a click.
 
 | Where | What it fills | How |
 |---|---|---|
-| ship design screen | the rest of **the ship one is looking at** | **F**; the button **FILL** left of CLEAR (pictures from 800 columns on); the first line of the weapon window and of the system window, at every size |
+| ship design screen | the rest of **the ship one is looking at** | **F**; the first line of the weapon window and of the system window; the button **DEFAULT** while the ship is cleared |
 | build screen of a colony | **all free designs** | **Shift + D**; Shift + click on DESIGN, which shows FILL while Shift is held; a quiet line below the ship list, in the middle of its panel and a little above the frame, names the key while the pointer is on the button |
 
 Until S142 the key F on the ship design screen filled all free designs. A key of the player's own for it (`key_design_fill`) stays on the
 ship design screen; the one for all designs is `key_fill_designs`.
+
+## DEFAULT on the button CLEAR (#2991)
+
+Until 2027-01 a button of its own, FILL, stood left of CLEAR on windows from 800 columns on. Now CLEAR does both, in every window:
+
+| The ship | The button reads | A click, or **L** |
+|---|---|---|
+| is cleared: no weapon, no special system, and the drive, computer and armour that CLEAR gives (`sim::DesignEditor::cleared`) | DEFAULT | fills it, as F does |
+| has anything of its own | CLEAR | clears it |
+
+- The word follows every change of the ship, also one by hand. When nothing can be added the ship stays cleared, and the message says why.
+- With the switch off, where the game designs the ships itself and in Classic it always reads CLEAR.
+- F and the lines in the windows stay: they also complete a ship that is half built.
+- The word is put together from letters of the player's own CLEAR and BUILD, at rest and held down (`ui/button_words`, `ButtonWord::second`). It is the same in German, as the other buttons of this screen are.
+- The tooltip names F; a right click explains DEFAULT in our own words, on CLEAR it opens the text of the player's data.
 
 ## The ship on the design screen (#1053)
 
@@ -43,7 +58,7 @@ design they were chosen with (#1258).
 
 To keep a ship of the program, open its slot and press BUILD: from then on it is the player's.
 
-With Tactical Combat off the game designs all ships itself: DESIGN of the build screen and FILL are not there. DESIGN in the bar of the map and the key D
+With Tactical Combat off the game designs all ships itself: DESIGN of the build screen and DEFAULT are not there. DESIGN in the bar of the map and the key D
 open the designs only to look at them; the window says so when it opens, F says it again, and the right click on DESIGN explains it (#2460). Several players at one
 computer: only the slots of the one whose turn it is.
 
@@ -62,7 +77,7 @@ A new game starts with a scout and four warships, one per hull class, all from t
    What does not fit goes out; what space is left gets more of the ship's own weapons, one of each in turn, 99 of one stack at most.
    **A weapon against ships (#1607):** bombs work against planets only, so every filled warship and scout keeps at least one other weapon when one fits.
    A weapon that its modifications make too large is tried without them; still none, the one the drafts wanted or else the best of the box goes in
-   (a missile with its smallest rack if need be), and the other weapons come back as far as they fit. **FILL** of a single ship and the computer
+   (a missile with its smallest rack if need be), and the other weapons come back as far as they fit. The filling of a single ship and the computer
    players' own designs are not concerned.
 5. **Check:** every ship passes the check of the player's own BUILD (`sim::check_design`: known technology, space, exclusions, name)
    as if its slot were empty. A draft that fails is thrown away, the next one is tried (8 at most).
@@ -103,7 +118,7 @@ The missiles carry only two shots each: that is how the routine builds its plain
 | which ships, the check | `sim/design_fill.*` (`plan_design_fill`); the kind of ship: `DesignState::asked_kind` |
 | free slots, orders, messages | `app/design_fill.*` |
 | the rest of one ship | `sim::fill_ship` on the screen's `DesignEditor` |
-| the button, the lines, the key | `ShipDesignScreen::set_fill`, `BuildScreen::set_fill`, offered by `app::Comforts::look`; the word FILL: `ui/button_words.cpp`, put together from the letters of the player's own button |
+| the button, the lines, the key | `ShipDesignScreen::set_fill`, `BuildScreen::set_fill`, offered by `app::Comforts::look`; the words FILL (build screen) and DEFAULT: `ui/button_words.cpp`, put together from the letters of the player's own buttons |
 | the order | `StoreDesign` with `filled`, text `design-fill` ([`commands.md`](commands.md)) |
 
 Who made a design is read out of the command journal, which every game carries anyway: `design` = BUILD, `design-fill` = this key,

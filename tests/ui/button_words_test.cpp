@@ -61,10 +61,19 @@ TEST_CASE("button words: the old word goes, its letters stand at their new place
     CHECK(pixel(*made, 0, 0) == 3);
     CHECK_FALSE(ui::respelled(nullptr, nullptr, word));
     CHECK_FALSE(ui::respelled(button(), nullptr, ui::button_word(ui::ButtonWordKind::map_run)));  // too small for it
-    // The same out of a larger picture.
-    const auto part = ui::respelled_part(*button(), {1, 1, 11, 5}, {{1, 1, 8, 2}, kPieces, {-1, -1}});
+    // A part of a larger picture, and a letter that comes from another button (#2991).
+    render::Sprite lender = *button();
+    std::ranges::replace(lender.bytes, std::uint8_t{9}, std::uint8_t{7});
+    constexpr std::array<ui::LetterPiece, 2> kTwo{{{{1, 1, 3, 2}, {5, 1}}, {{2, 2, 1, 2}, {9, 1}, true}}};
+    const ui::ButtonWord mixed{.letters = {1, 1, 3, 2}, .pieces = kTwo, .second = {2, 2, 3, 2}};
+    const auto plate = button();
+    const auto part = ui::respelled_part({plate.get(), {1, 1, 11, 5}}, {&lender, {0, 0, 12, 6}}, mixed);
     REQUIRE(part);
-    CHECK(pixel(*part, 6, 1) == 9);
+    CHECK(pixel(*part, 1, 1) == 3);
+    CHECK(pixel(*part, 5, 1) == 9);
+    CHECK(pixel(*part, 9, 1) == 7);
+    CHECK(pixel(*part, 9, 2) == 7);
+    CHECK_FALSE(ui::respelled_part({plate.get(), {1, 1, 11, 5}}, {&lender, {0, 0, 13, 6}}, mixed));  // not all there
 }
 
 // Metal that gets lighter from row to row: the wiped place has no edge in its middle (#2431).
@@ -138,19 +147,21 @@ TEST_CASE("button words: every word stays on its button", "[ui][button_words]") 
                                                             {Kind::map_run_held, {65, 26}},
                                                             {Kind::build_fill, {61, 19}},
                                                             {Kind::build_fill_held, {61, 19}},
-                                                            {Kind::design_fill, {68, 23}},
-                                                            {Kind::design_fill_held, {68, 23}}}};
+                                                            {Kind::design_default, {68, 23}},
+                                                            {Kind::design_default_held, {68, 23}}}};
     for (const auto& [kind, size] : all) {
         const ui::ButtonWord word = ui::button_word(kind);
         INFO(static_cast<int>(kind));
         CHECK_FALSE(word.pieces.empty());
         for (const ui::LetterPiece& p : word.pieces) {
-            for (const render::Point at : {render::Point{p.from.x, p.from.y}, p.to}) {
-                CHECK(at.x >= word.letters.x);
-                CHECK(at.y >= word.letters.y);
-                CHECK(at.x + p.from.w <= word.letters.x + word.letters.w);
-                CHECK(at.y + p.from.h <= word.letters.y + word.letters.h);
-            }
+            const auto inside = [&](const render::Point& at, const render::Rect& room) {
+                CHECK(at.x >= room.x);
+                CHECK(at.y >= room.y);
+                CHECK(at.x + p.from.w <= room.x + room.w);
+                CHECK(at.y + p.from.h <= room.y + room.h);
+            };
+            inside({p.from.x, p.from.y}, p.second ? word.second : word.letters);
+            inside(p.to, word.room.w > 0 ? word.room : word.letters);
         }
         CHECK(word.letters.x + word.letters.w <= size.w);
         CHECK(word.letters.y + word.letters.h < size.h);
