@@ -289,6 +289,9 @@ TEST_CASE("mod scripts in the program: the yes counts for all that a save carrie
         CHECK(app::mod_load_question(g.session, *g.session.mod_scripts)
                   .find(language == Language::german ? "Von jetzt an erlauben?" : "Allow them from now on?") !=
               std::string::npos);
+        // The buttons of the box read YES and NO with every language of the data (#2907).
+        CHECK(app::mod_load_question(g.session, *g.session.mod_scripts)
+                  .find(language == Language::german ? "Bei NO geht" : "With NO this game") != std::string::npos);
     }
 }
 

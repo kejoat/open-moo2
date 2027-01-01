@@ -1266,10 +1266,10 @@ std::string newer_state_question(const Session& session, const NewerState& newer
     // What NO opens; nothing when that is not known.
     std::string no;
     if (newer.same) {
-        no = de ? std::format(" NEIN lädt den {} Spielstand: {}.", surely ? "älteren" : "anderen", older)
+        no = de ? std::format(" NO lädt den {} Spielstand: {}.", surely ? "älteren" : "anderen", older)
                 : std::format(" NO loads the {} save: {}.", surely ? "older" : "other", older);
     } else if (!newer.chosen_ruler.empty()) {
-        no = de ? std::format(" NEIN lädt eine andere Partie: {}, {}.", newer.chosen_ruler, older)
+        no = de ? std::format(" NO lädt eine andere Partie: {}, {}.", newer.chosen_ruler, older)
                 : std::format(" NO loads another game: {}, {}.", newer.chosen_ruler, older);
     }
     switch (newer.kind) {

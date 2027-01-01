@@ -709,7 +709,7 @@ ui::Transition ask_which_save(const Options& options, Session& session, const st
             ? std::format(
                   "Du hast mehrere Spielstände dieser Karte. Die Uhr ging einmal falsch, darum ist nicht klar, "
                   "welcher der neueste ist. Mit {} weiterspielen, Sternzeit {}?{}",
-                  name, date, more ? " NEIN bietet den nächsten an." : "")
+                  name, date, more ? " NO bietet den nächsten an." : "")
             : std::format(
                   "You have several saves of this map. The clock was wrong once, so it is not clear which is "
                   "the newest. Go on with {}, stardate {}?{}",

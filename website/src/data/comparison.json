@@ -160,7 +160,7 @@
 					"want": "No lone Repeat, no freeze",
 					"de": {
 						"see": "Das Spiel hängt nach einer Änderung an der Bauliste",
-						"when": "Du baust auf einem vollen Planeten einen Androiden mit Wiederholung und antwortest auf die Warnung mit Nein. Eine Wiederholung ohne Auftrag bleibt stehen. Dann fügst du einen anderen Auftrag hinzu",
+						"when": "Du baust auf einem vollen Planeten einen Androiden mit Wiederholung und antwortest auf die Warnung mit NO. Eine Wiederholung ohne Auftrag bleibt stehen. Dann fügst du einen anderen Auftrag hinzu",
 						"want": "Keine Wiederholung ohne Auftrag, kein Hänger",
 						"note": "Steht die Wiederholung allein an erster Stelle, hängt der Koloniebildschirm; nur mit Tastendrücken geht es weiter. Unser Programm hängt dort nicht"
 					},
