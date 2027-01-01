@@ -159,17 +159,31 @@ TEST_CASE("page of a mod: bars begin below each other and are as full as their n
     for (const Row& row : rows) {
         CHECK(row.bar_x == rows[0].bar_x);
     }
-    CHECK(rows[0].full == width / 2);
-    CHECK(rows[1].full == width);
-    CHECK(rows[2].full == width / 4);
+    // The last one is as far below 0 as the longest is above: the zero line of all of them is the middle.
+    const std::int32_t right = width - rows[0].zero;
+    CHECK(rows[0].zero == width / 2);
+    CHECK(rows[0].full == right / 2);
+    CHECK(rows[1].full == right);
+    CHECK(rows[2].full == right / 4);
     CHECK(rows[2].below_zero);
     CHECK(rows[2].pieces[1].text == "-25");  // not by its colour alone
     CHECK(rows[3].full == 0);
     CHECK(rows[4].full == 1);
-    CHECK(rows[5].full == width);
+    CHECK(rows[5].full == right);
     CHECK(rows[6].bar_width == 0);
     CHECK(rows[6].pieces[1].text == "-");
-    CHECK(rows[7].full == width);
+    CHECK(rows[7].full == rows[7].zero);
+    for (const Row& row : rows) {
+        CHECK(row.zero == rows[0].zero);
+        CHECK(row.full <= (row.below_zero ? row.zero : right));
+    }
+    // Without a number below 0 a bar has all the room; with a small one below 0 nearly all.
+    CHECK(rows_of({bar("All", 100)})[0].zero == 0);
+    CHECK(rows_of({bar("All", 100)})[0].full == width);
+    const auto little = rows_of({bar("All", 100), bar("Little", -1)});
+    CHECK(little[0].zero > 0);
+    CHECK(little[0].zero < width / 20);
+    CHECK(little[1].full >= 1);
 }
 
 TEST_CASE("page of a mod: words go on in the next line, whatever they are", "[ui][mods][window]") {
@@ -183,6 +197,12 @@ TEST_CASE("page of a mod: words go on in the next line, whatever they are", "[ui
     for (const Row& row : rows_of({text(std::string(500, 'W'))}, 60)) {
         CHECK(six_wide({}, row.pieces[0].text) <= 60);
     }
+    // A number goes to the next line with its unit, a sentence that only looks so does not.
+    const auto money = rows_of({text("they take 25 BC, always")}, 14 * kLetter);
+    REQUIRE(money.size() == 2);
+    CHECK(money[0].pieces[0].text == "they take");
+    CHECK(money[1].pieces[0].text == "25 BC, always");
+    CHECK(rows_of({text("turn 25 is over")}, 8 * kLetter).at(0).pieces[0].text == "turn 25");
     // A width without room for a letter, a page without anything, letters of several bytes.
     CHECK_FALSE(rows_of({text("\xC3\xA4\xC3\xB6\xC3\xBC")}, 1).empty());
     CHECK(rows_of({}).empty());
