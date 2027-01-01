@@ -708,6 +708,45 @@ TEST_CASE("rule pages: they say what the switches of the game make of the rules 
     has(Reader(changed).pages(), "hitting", "only by half, as its rules say.");
 }
 
+TEST_CASE("rule pages: the small gaps are closed in both languages (#2903)", "[app][book]") {
+    app::PlayRules rules = rules_of(0);
+    const auto en = Reader(rules).pages();
+    const auto de = Reader(rules, Language::german).pages();
+    has(en, "conquered", "have them killed, one a turn, but then the danger is twice as large.");
+    has(de, "conquered", "auch töten lassen, einen je Spielzug, aber dann ist die Gefahr doppelt so groß.");
+    has(en, "bombing", "Without tactical combat these weapons do nothing.");
+    has(de, "bombing", "Ohne taktische Kämpfe wirken diese Waffen nicht.");
+    has(en, "boarding", "the lower one is hit, on a tie both.");
+    has(de, "boarding", "wer weniger hat, wird getroffen, bei Gleichstand beide.");
+    has(en, "events", "Only an exploding star can strike anybody.");
+    has(de, "events", "Nur ein explodierender Stern kann jeden treffen.");
+    has(en, "one-technology", "captured ships you scrap, leaders, events or finds at stars.");
+    has(de, "one-technology", "verschrottete erbeutete Schiffe, Anführer, Ereignisse oder Funde bei Sternen.");
+    // The crews count in a capture only with the repair.
+    has(en, "boarding", "experienced crews> add up to +20, in a capture nothing.");
+    has(de, "boarding", "erfahrene Mannschaften> bis zu +20, bei einer Eroberung nichts.");
+    const auto repaired = Reader(rules, Language::english, {"fix.combat.capture_crew"}).pages();
+    has(repaired, "boarding", "Experienced crews> add up to +20.");
+    has_not(repaired, "boarding", "in a capture nothing");
+    // Past a black hole: only what the reader knows is named.
+    has(en, "obstacles",
+        "A wormhole leads past a black hole, too. Between your own stars so does \"T99T\", \"T170T\".");
+    has(de, "obstacles", "Zwischen deinen Sternen kann das auch \"T99T\", \"T170T\".");
+    Reader hides(rules);
+    hides.hidden = {170};
+    has(hides.pages(), "obstacles", "so does \"T99T\".");
+    hides.hidden = {99, 170};
+    has_not(hides.pages(), "obstacles", "so does");
+    // The divisor is the one of the rules; 1 divides nothing.
+    has(en, "invaders", "<r469>\" that is divided by 3.");
+    has(de, "invaders", "<r469>\" wird das durch 3 geteilt.");
+    rules.small.invaders.lucky_divisor = 1;
+    has_not(Reader(rules).pages(), "invaders", "divided by");
+    rules.endgame.pick_flat = 150;  // a mod may also make it more
+    has(Reader(rules).pages(), "score", "In this game the sum counts as 150% before that.");
+    has(Reader(rules, Language::german).pages(), "score", "zählt die Summe davor als 150 %.");
+}
+
 // What a careful reading of every sentence against the rules found (#2893 to #2903).
 TEST_CASE("rule pages: what is easily left out stands there in both languages (#2893)", "[app][book]") {
     const app::PlayRules rules = rules_of(0);
@@ -827,7 +866,7 @@ TEST_CASE("rule pages: odd numbers of a mod make no sentence false (#2817)", "[a
     has_not(Reader(even).pages(), "morale", "below zero");
     even.economy.barracks_morale = {};
     has_not(Reader(even).pages(), "morale", "barracks");
-    has(en, "score", "the sum counts only as 50%");
+    has(en, "score", "the sum counts as 50%");
     has(en, "trade", "Trade, T42T: 80% of the value");
     // No more people than a colony has places, as the game counts.
     Colony c(rules.economy);
