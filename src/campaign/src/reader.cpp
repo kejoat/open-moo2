@@ -189,13 +189,14 @@ constexpr std::array kConditions{
 };
 // Known to the format, not to this version.
 constexpr std::array<std::string_view, 2> kLaterConditions{"fleet_strength", "chance"};
-constexpr std::array<std::string_view, 3> kLaterEffects{"hand_over_star", "spawn_monster", "game_event"};
+constexpr std::array<std::string_view, 2> kLaterEffects{"hand_over_star", "spawn_monster"};
 // The names of the effects, for the one that is misspelt.
-constexpr std::array<std::string_view, 24> kEffects{
-    "message",     "scene",           "show_goal",     "end_goal",      "set_flag",      "add",
-    "end_map",     "give_money",      "reveal_star",   "create_ships",  "remove_group",  "remove_ships",
-    "order",       "give_technology", "give_building", "create_colony", "set_treaty",    "declare_war",
-    "lock_treaty", "change_relation", "allow",         "forbid",        "change_planet", "give_leader"};
+constexpr std::array<std::string_view, 25> kEffects{
+    "message",       "scene",        "show_goal",     "end_goal",        "set_flag",
+    "add",           "end_map",      "give_money",    "reveal_star",     "create_ships",
+    "remove_group",  "remove_ships", "order",         "give_technology", "give_building",
+    "create_colony", "set_treaty",   "declare_war",   "lock_treaty",     "change_relation",
+    "allow",         "forbid",       "change_planet", "give_leader",     "game_event"};
 // What the sentences are about, in both languages.
 constexpr What kCondition{"a condition", "eine Bedingung"};
 constexpr What kFile{"the file", "die Datei"};
@@ -204,6 +205,7 @@ constexpr What kNotCondition{"a \"not\" condition", "eine Bedingung mit \"not\""
 constexpr What kEffect{"an effect", "eine Wirkung"};
 constexpr What kDesign{"a design", "ein Entwurf"};
 constexpr What kWarship{"a warship", "ein Kriegsschiff"};
+constexpr What kRaider{"a ship of a raid", "ein Schiff eines Überfalls"};
 constexpr What kOwnDesign{"a design the game makes itself", "ein Entwurf, den das Spiel selbst macht,"};
 constexpr What kWeapon{"a weapon", "eine Waffe"};
 constexpr What kMap{"a map", "eine Karte"};
@@ -974,6 +976,15 @@ private:
             out.amount = number_in(v, "count", 1, sim::kMissionShipsPerOrder, same_number(1));
             out.ref = v.find("group") != nullptr ? id_in(v, "group", what) : std::string{};
             out.hold = truth_in(v, "hold", false);
+        } else if (name == "game_event") {
+            only(v, what, {"do", "event", "turns"});
+            out.kind = CampaignOrderKind::close_roads;
+            if (const JsonValue* m = need(v, "event", what)) {
+                (void)word<bool>(*m, "event", {{"closed_road", true}});
+            }
+            if (const JsonValue* m = need(v, "turns", what)) {
+                out.amount = number(*m, "turns", 1, sim::kMissionClosedTurns);
+            }
         } else if (name == "remove_group") {
             only(v, what, {"do", "group"});
             out.kind = CampaignOrderKind::remove_group;
@@ -1094,13 +1105,21 @@ private:
                                            {{"warship", Kind::warship},
                                             {"colony_ship", Kind::colony_ship},
                                             {"outpost_ship", Kind::outpost_ship},
-                                            {"transport", Kind::transport}},
+                                            {"transport", Kind::transport},
+                                            {"invader", Kind::invader},
+                                            {"monster", Kind::beast}},
                                            Kind::warship);
             if (out.parts.kind == Kind::warship) {
                 only(d, kWarship,
                      {"id", "name", "kind", "hull", "picture", "drive", "armour", "shield", "computer", "weapons",
                       "specials"});
                 warship(d, out.parts);
+            } else if (out.parts.raids()) {  // as strong as the game makes them
+                constexpr int kLastRaider = 4;
+                const bool invader = out.parts.kind == Kind::invader;
+                const std::string_view which = invader ? "hull" : "monster";
+                only(d, kRaider, {"id", "name", "kind", which});
+                (invader ? out.parts.hull : out.parts.monster) = need_whole(d, which, kRaider, 0, kLastRaider);
             } else {
                 only(d, kOwnDesign, {"id", "name", "kind"});
             }

@@ -158,6 +158,13 @@ bool Movement::retreat_pass(bool monsters_too) {
         }
         // Monsters and other non-players that stopped may leave the map.
         if (sh.u8(i, kShMode) != kModeRetreat) {
+            if (lay.special(owner) && sh.u8(i, kShMode) == 0 && ship_raids(sh, i)) {
+                if (!ship_held(sh, i)) {  // a raid of the story leaves after its battles, without a draw and uncounted
+                    OPENMOO2_LOG_DEBUG("sim", "retreat: ship {} of the raid at star {} leaves", i, star);
+                    remove_ship(i);
+                }
+                continue;
+            }
             if (!monsters_too && !lay.is(SpecialOwner::invaders, owner)) {
                 continue;  // fix.events.monster_leaves_once: they had their roll after the battles
             }

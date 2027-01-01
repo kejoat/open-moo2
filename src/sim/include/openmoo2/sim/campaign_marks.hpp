@@ -19,7 +19,11 @@ inline constexpr std::uint32_t kShipHeldBit = 0x8000'0000U;
 // The ship came along from an earlier map: it keeps a better drive than its empire has, with and without a group
 // (#2885).
 inline constexpr std::uint32_t kShipBroughtBit = 0x4000'0000U;
-inline constexpr std::uint32_t kShipBits = kShipHeldBit | kShipBroughtBit;  // what is not the group in the mark
+// The ship is part of a raid of the story: invaders or monsters that come and go as the author says (#2928). The game's
+// own rules for its invaders and monsters leave it alone: no flight, no breeding, no counter, no event, no price.
+inline constexpr std::uint32_t kShipRaidBit = 0x2000'0000U;
+// What is not the group in the mark.
+inline constexpr std::uint32_t kShipBits = kShipHeldBit | kShipBroughtBit | kShipRaidBit;
 inline constexpr int kLockRow = 16;  // marks of the player table: empire x 16 + other empire
 
 // The mark of a ship of group `group` (0 and up).
@@ -32,6 +36,24 @@ inline constexpr int kLockRow = 16;  // marks of the player table: empire x 16 +
 }
 [[nodiscard]] inline bool ship_brought(const RecordTable& ships, int slot) noexcept {
     return (ships.mark(slot) & kShipBroughtBit) != 0;
+}
+// Only asked about ships of the invaders and monsters: one that somebody has captured is no raider any more.
+[[nodiscard]] inline bool ship_raids(const RecordTable& ships, int slot) noexcept {
+    return (ships.mark(slot) & kShipRaidBit) != 0;
+}
+// Whether what these ships of one side do is told and counted by the game's own rules. Beside ships of a raid only one
+// that can fly counts: a monster that guards its star has no event and no news either.
+template <class Slots>
+[[nodiscard]] bool some_not_raiding(const RecordTable& ships, const Slots& slots) {
+    constexpr int kDrive = 0x13;  // 0 = it guards its star
+    bool raid = false, other = false, flies = false;
+    for (const int slot : slots) {
+        const bool raider = ship_raids(ships, slot);
+        raid = raid || raider;
+        other = other || !raider;
+        flies = flies || (!raider && ships.u8(slot, kDrive) != 0);
+    }
+    return raid ? flies : other;
 }
 // A held ship stays where it is: no order of a computer player moves it, it never flees from a battle, and no rule but
 // a lost battle, the event that destroys a ship and the end of its empire takes it away.
@@ -83,9 +105,10 @@ inline constexpr int kCouncilWars = kReservedMarks + kLeaderWords;
 inline void owe_council_war(RecordTable& players, int candidate, int human) {
     players.set_mark(kCouncilWars + candidate, static_cast<std::uint32_t>(human + 1));
 }
+inline constexpr int kRoadTurns = kCouncilWars + kLockRow;  // closed_turns()
 // Whose ships can come along (the empire + 1, 0 = nobody's; rebuilt on load), and for each of them in the yard the
 // design it had before the refit: an unfinished one does not count on the next map.
-inline constexpr int kWatchRefits = kCouncilWars + kLockRow, kRefitWords = 25;
+inline constexpr int kWatchRefits = kRoadTurns + 1, kRefitWords = 25;
 inline constexpr int refit_mark(int slot) {
     return kWatchRefits + 1 + slot * kRefitWords;
 }
@@ -101,6 +124,11 @@ inline void remember_refit(RecordTable& players, const RecordTable& ships, int s
         const auto word = ships.u32(slot, 4 * i);
         players.set_mark(refit_mark(slot) + i, i == kRefitWords - 1 ? (word & 0xFFFFFFU) | 0x1000000U : word);
     }
+}
+// For so many turn ends the roads between the stars stay closed, because the story wants it (#2928); 0 = the game's own
+// event, if it runs, ends as in every game.
+[[nodiscard]] inline std::uint32_t closed_turns(const RecordTable& players) noexcept {
+    return players.mark(kRoadTurns);
 }
 [[nodiscard]] inline bool leader_reserved(const RecordTable& players, int leader) noexcept {
     return leader >= 0 && leader < kLeaderWords * 32 &&
@@ -139,8 +167,8 @@ inline void note_let_go(RecordTable& players, int empire, int leader) {
            (players.mark(kServiceMarks + leader / 32) >> (leader % 32) & 1U) != 0;
 }
 
-// Takes the marks of ships that are gone, so that the next ship in the slot has none; a ship that a human got (his
-// empire took over another one) is not held any more.
+// Takes the marks of ships that are gone, so that the next ship in the slot has none, and of raiders that an empire has
+// captured; a ship that a human got (his empire took over another one) is not held any more.
 void tidy_ship_marks(TurnState& state);
 
 // Whether the ship is under construction or in refit in the yard of the colony: only then its item in the build list

@@ -38,6 +38,8 @@ enum class Fault : std::uint8_t {
     place_without_galaxy,  // -
     ends_at_once,          // -
     hold_of_human,         // -
+    raid_side,             // design; its kind and "who" do not fit together (#2928)
+    empire_word,           // empire; the word means somebody else
     true_at_once,          // goal or failure; "not" of something that is counted from the start of the map on
     start_is_enough,       // goal or failure; it asks for no more than there was at the start
     goal_too_late,         // goal, levels, levels in German; it takes longer than until its last turn

@@ -4,6 +4,8 @@
 // The turn loop's routines for the orders of a campaign (campaign_orders.cpp; not part of the public interface): they
 // run between two turns on the state's tables. They leave no report, no note and no draw behind: the random stream of
 // the game is the same with and without them.
+#include <array>
+#include <cstdint>
 #include <functional>
 #include <string>
 
@@ -20,6 +22,10 @@ namespace openmoo2::sim {
                                                const std::function<void(Movement&)>& fn);
 [[nodiscard]] std::string run_diplomacy_routine(TurnState& state, const TurnRules& rules,
                                                 const std::function<void(Diplomacy&)>& fn);
+// The ship of a raid (#2928) as the game designs it: of the invaders with the size `which`, or the monster of owner
+// `which`. `crew` gets the level and the experience of its crew.
+[[nodiscard]] std::array<std::uint8_t, 0x63> raid_design(TurnState& state, const TurnRules& rules, bool invaders,
+                                                         int which, std::array<int, 2>& crew);
 // The empire knows the technology from now on, with everything that hangs on it (designs, marks, sums).
 [[nodiscard]] std::string run_technology_gain(TurnState& state, const TurnRules& rules, int empire, int technology);
 // The same on the battle step's tables, as a technology taken with a colony or from the guardian comes.

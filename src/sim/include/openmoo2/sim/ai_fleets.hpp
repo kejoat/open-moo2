@@ -112,6 +112,8 @@ struct AiFleetEffect {
 
 class AiFleets {
 public:
+    // The roaming monster of owner `type` as the game designs it.
+    [[nodiscard]] std::array<std::uint8_t, 0x63> monster_design(int type) const;
     // `ai` owns the economy tables (lent for the step), its data(), strengths() and strength routines; `ms` is a
     // movement shell whose star table is filled from the economy stars here (the extra map point included) and whose
     // other tables are swapped in for each trip plan or move order.
@@ -345,7 +347,6 @@ private:
     [[nodiscard]] int infantry_limit(int c) const;
     int land_troops(int c, int ship);
     [[nodiscard]] int monster_target(int ship, const ByteTable& marked);
-    [[nodiscard]] std::array<std::uint8_t, 0x63> monster_design(int type) const;
     int create_ship(int owner, const std::array<std::uint8_t, 0x63>& design, int x, int y);
     int create_ship_near(int owner, const std::array<std::uint8_t, 0x63>& design, int star);  // 0xA1762
     void idle_one(int dest, std::vector<int>& free, bool slowed);

@@ -113,7 +113,10 @@ enum class CampaignOrderKind : std::uint8_t {
     give_money,   // empire `who` gets `amount` BC, or loses them (never below 0)
     reveal_star,  // empire `who` has explored `star`
     // The orders below need the rules of the game (campaign_orders.cpp).
-    create_ships,     // `amount` ships of design `number` for `who` at `star`, in group `index` (-1 none), held or not
+    // `amount` ships of design `number` for `who` at `star`, in group `index` (-1 none), held or not. `who` is -1 for a
+    // design of a raid (#2928): those ships belong to the invaders or the monsters, and without `hold` they leave after
+    // the battles of the next turn.
+    create_ships,
     remove_group,     // the ships of group `index` leave the game
     hold_group,       // the ships of group `index` are held where they are (`hold`), or free again
     give_technology,  // `who` knows technology `number`
@@ -147,6 +150,8 @@ enum class CampaignOrderKind : std::uint8_t {
     give_research,  // `amount` RP for the field `who` works on
     add_people,     // `amount` people settle in the colony of `who` at `star`, `orbit`, or below 0: leave it
     set_special,    // the planet at `star`, `orbit` has the PlanetSpecial `number` from now on
+    // No ship leaves a star for another one for `amount` turns: the game's own event, with a fixed length (#2928).
+    close_roads,
 };
 // What a planet can have that is nothing but a value of it.
 enum class PlanetSpecial : std::uint8_t { none, gold, gems, artifacts };
@@ -285,6 +290,7 @@ inline constexpr int kMissionLevels = 4;                   // conditions inside 
 inline constexpr std::size_t kMissionOrdersPerTurn = 256;  // what one evaluation carries out at most
 inline constexpr std::int64_t kMissionMoneyMax = 1'000'000'000;
 inline constexpr std::int64_t kMissionShipsPerOrder = 20;
+inline constexpr std::int64_t kMissionClosedTurns = 100;
 inline constexpr std::int64_t kMissionPeople = 42;  // of a new colony, at most
 
 // Something the player is told, in the order it happened.

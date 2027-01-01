@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
@@ -149,6 +150,10 @@ int End::run(int result) {
     t_.players = s_.combat.players;
     t_.leaders = s_.combat.leaders;
     t_.ships = s_.combat.ship_tab;
+    // What a raid of the story does is no matter of the game's own counters and events (#2928). Asked before a
+    // ship goes or is captured, for it loses its mark then.
+    const bool own_attackers = some_not_raiding(t_.ships, st_.attackers),
+               own_defenders = some_not_raiding(t_.ships, st_.defenders);
     t_.colonies = s_.combat.colony_tab;
     t_.planets = s_.planets;
     t_.rng = s_.combat.rng;
@@ -352,7 +357,7 @@ int End::run(int result) {
             S.u8(i, sf::removed) == 5 && S.u8(i, sf::drive) != 0) {
             env_.antaran(S.u8(i, sf::hull_class), true);  // a ship of the extra star's defence
         } else if (S.u8(i, sf::removed) == 5 && ship != -1 && S.u8(i, sf::retreating) != 2) {
-            if (lay.is(SpecialOwner::invaders, S.u8(i, sf::owner))) {
+            if (lay.is(SpecialOwner::invaders, S.u8(i, sf::owner)) && !ship_raids(t_.ships, ship)) {
                 env_.antaran(S.u8(i, sf::hull_class), false);
             }
             if (t_.ships.i16(ship, kShLeader) >= 0) {
@@ -377,11 +382,11 @@ int End::run(int result) {
     // after 0x4B184: the monster bookkeeping
     const std::vector<int>& fa = st_.attackers;
     const std::vector<int>& fd = st_.defenders;
-    if ((r16 == 1 || r16 == 666) && !lay.special(att) && lay.from_monsters(def) && !fd.empty() &&
+    if (own_defenders && (r16 == 1 || r16 == 666) && !lay.special(att) && lay.from_monsters(def) && !fd.empty() &&
         t_.ships.u8(fd.front(), kShDrive) != 0) {
         env_.monster(def, -1, att);
     }
-    if ((r16 == -1 || r16 == 666) && !lay.special(def) && lay.from_monsters(att) && !fa.empty() &&
+    if (own_attackers && (r16 == -1 || r16 == 666) && !lay.special(def) && lay.from_monsters(att) && !fa.empty() &&
         t_.ships.u8(fa.front(), kShDrive) != 0) {
         // fix.events.monster_news: the rounds ran out and it is still there, so nobody has beaten it (#2113).
         bool lives = false;

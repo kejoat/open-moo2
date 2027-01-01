@@ -15,6 +15,7 @@
 #include "openmoo2/save/fields.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -333,6 +334,8 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         ship.kind = s.raw[kShipKindOffset];
         ship.name = s.name;
         ship.parsecs = s.raw[kShipParsecsOffset];
+        ship.raids =
+            slot < save.campaign_marks.ships.size() && (save.campaign_marks.ships[slot] & sim::kShipRaidBit) != 0;
         for (std::size_t k = 0; k < sim::kSpecialBytes; ++k) {
             ship.specials[k] = s.raw[kShipSpecialsOffset + k];
             ship.damaged[k] = s.raw[kShipDamagedSpecialsOffset + k];

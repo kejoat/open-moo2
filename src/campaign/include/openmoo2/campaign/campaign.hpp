@@ -47,6 +47,9 @@ inline constexpr std::size_t kMaxProblems = 50;                        // so man
 // ---- the model; `line` = the line in campaign.json ----
 
 // An effect with the author's ids; the kinds are the orders of the simulation.
+// Who sends a raid (#2928): these two stand in "who" of "create_ships", and no empire can have them as its id.
+inline constexpr std::string_view kInvaders = "invaders", kMonsters = "monsters";
+
 struct Effect {
     sim::CampaignOrderKind kind = sim::CampaignOrderKind::message;
     std::string who{}, whom{}, place{};
