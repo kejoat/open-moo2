@@ -35,15 +35,42 @@ constexpr TextLook kTitle{
 // The ground of a bar, its green and the warm colour below 0.
 constexpr formats::Vga6 kBarGround{1, 14, 1}, kBarGreen{25, 42, 19}, kBarBelow{44, 24, 12}, kBarZero{41, 41, 43};
 
+// How many bytes of the text fit into so many pixels with `behind` after them, whole letters only. Found by doubling
+// and halving: a word of a mod can have a thousand letters, and the window is laid out anew at every step of a resize.
+std::size_t fitting(std::string_view text, std::string_view behind, const TextLook& look, std::int32_t width,
+                    const LookWidth& measure) {
+    const auto whole = [text](std::size_t at) {  // the start of the letter that `at` stands in
+        while (at > 0 && at < text.size() && (static_cast<unsigned char>(text[at]) & 0xC0U) == 0x80U) {
+            --at;
+        }
+        return std::min(at, text.size());
+    };
+    const auto fits = [&](std::size_t at) {
+        return measure(look, std::string{text.substr(0, at)}.append(behind)) <= width;
+    };
+    constexpr std::size_t kFirst = 16;
+    std::size_t most = kFirst;
+    while (most < text.size() && fits(whole(most))) {
+        most *= 2;
+    }
+    std::size_t low = 0, high = std::min(most, text.size());  // the answer lies between them, both ends included
+    while (low < high) {
+        const std::size_t middle = low + (high - low + 1) / 2;
+        if (fits(whole(middle))) {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+    return whole(low);
+}
+
 // Cuts a text for so many pixels; dots say that it goes on.
 std::string fitted(std::string text, const TextLook& look, std::int32_t width, const LookWidth& measure) {
     if (measure(look, text) <= width) {
         return text;
     }
-    while (!text.empty() && measure(look, text + "...") > width) {
-        drop_last_character(text);
-    }
-    return text + "...";
+    return text.substr(0, fitting(text, "...", look, width, measure)) + "...";
 }
 
 // Whether the two words belong together: a number and its unit, "25 BC".
@@ -80,22 +107,13 @@ std::vector<std::string> lines_of(std::string_view text, const TextLook& look, s
         if (!line.empty()) {
             out.push_back(std::exchange(line, {}));
         }
-        while (measure(look, word) > width) {
-            std::string part = word;
-            while (part.size() > 1 && measure(look, part) > width) {
-                const std::size_t before = part.size();
-                drop_last_character(part);
-                if (part.empty() || part.size() == before) {
-                    break;
-                }
-            }
-            if (part.empty() || part.size() >= word.size()) {
-                break;  // not even one letter has room: it stands there all the same
-            }
-            word.erase(0, part.size());
-            out.push_back(std::move(part));
+        std::string_view rest = word;  // of a word that no line can hold
+        for (std::size_t at = fitting(rest, {}, look, width, measure); at > 0 && at < rest.size();
+             at = fitting(rest, {}, look, width, measure)) {
+            out.emplace_back(rest.substr(0, at));
+            rest.remove_prefix(at);
         }
-        line = std::move(word);
+        line = std::string{rest};  // not even one letter has room: it stands there all the same
     }
     if (!line.empty()) {
         out.push_back(std::move(line));
