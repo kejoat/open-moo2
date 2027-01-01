@@ -59,7 +59,8 @@ const std::set<std::string>& kept_in_classic() {
                                               "game_declined_states",  // remembered, Classic never asks
                                               "game_load_folder",
 
-                                              "campaign_scripts_allowed"};  // the same
+                                              "campaign_scripts_allowed",  // the same
+                                              "mod_panels_on"};            // of the Remake's mods: Classic has none
     return kNames;
 }
 
