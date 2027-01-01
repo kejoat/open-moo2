@@ -667,7 +667,7 @@ TEST_CASE("campaign fleet: a ship waits only for a map that can take it (#2886)"
     for (const bool de : {false, true}) {
         CAPTURE(de);
         s.language = de ? Language::german : Language::english;
-        const std::string stays = de ? "Zurück bleiben, weil" : "Staying behind, as",
+        const std::string stays = de ? "Zurück bleibt, was" : "Staying behind, as",
                           waits = de ? "Auf eine spätere Karte warten" : "Waiting for a later map",
                           officer = de ? "1 Schiff: der Offizier kann nicht" : "1 ship: the officer cannot",
                           size = de ? "1 Schiff: zu groß" : "1 ship: too large",
