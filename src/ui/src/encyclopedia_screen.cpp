@@ -729,10 +729,13 @@ void EncyclopediaScreen::mark_open_page() {
 
 // Follows a link or list entry and remembers where it came from.
 void EncyclopediaScreen::open(std::size_t page) {
-    if (page >= book_->pages.size() || page == page_) {
+    if (page >= book_->pages.size()) {
         return;
     }
-    by_typing_ = false;
+    by_typing_ = false;  // also for the page a search has just brought: now it was wanted
+    if (page == page_) {
+        return;
+    }
     if (page_) {
         history_.push_back(*page_);
         buttons_.enable(0, true);
