@@ -22,6 +22,7 @@
 #include "openmoo2/app/seat_store.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/net/address.hpp"
 #include "openmoo2/net/connection.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -82,11 +83,21 @@ using NetClock = std::function<net::Millis()>;
 // (Session::mods_on, #2878). `hosts`: with the rules of the running game.
 [[nodiscard]] GameList list_of_program(const Session& session, bool hosts);
 
+// The addresses of this computer, for a game that is open for other computers (#2595). Unset: for this one alone.
+struct HomeWays {
+    // Those at which a game may be open, the most likely one first (net::own_addresses).
+    std::function<std::vector<std::uint32_t>(net::Reach most)> addresses{};
+    // From now on the game is open there, and others may come from so far (net::LibraryConnector::open_at).
+    std::function<Expected<std::string, std::string>(std::uint32_t address, net::Reach most)> open_at{};
+};
+
 // The computer that decides.
 class HostedGame final : public NetGame {
 public:
-    static constexpr net::Millis kTurnAgain = 5000;  // a turn out of a save that waits for a file is tried again
-    static constexpr net::Millis kKeepAgain = 5000;  // seats that could not be written
+    static constexpr net::Millis kLookForAddress = 10'000;  // whether this computer has got another one
+    static constexpr net::Millis kMovedFor = 600'000;       // so long the room says that it has
+    static constexpr net::Millis kTurnAgain = 5000;         // a turn out of a save that waits for a file is tried again
+    static constexpr net::Millis kKeepAgain = 5000;         // seats that could not be written
 
     // `session` has to outlive it; it goes with Session::net_game at the latest.
     HostedGame(Session& session, std::shared_ptr<net::Connector> connector, NetClock clock = steady_millis,
@@ -94,6 +105,18 @@ public:
     ~HostedGame() override;
     // What the lines of this connector can tell; before open().
     void know_lines(LineWays ways) { ways_ = std::move(ways); }
+
+    // The addresses of this computer; before open(). A game begins with its home network alone, each time.
+    void find_addresses(HomeWays ways) { home_ = std::move(ways); }
+    struct Where {
+        std::vector<std::uint32_t> addresses{};  // to choose from
+        std::uint32_t chosen = 0;
+        bool others = false;  // people of other homes may come. Never kept for the next game
+    };
+    [[nodiscard]] const Where& where() const noexcept { return where_; }
+    // Another address, or other people. An address that is none of this computer now gives way to the first one. The
+    // error is a sentence for the log. People of other homes are kept out from that moment on all the same.
+    [[nodiscard]] Expected<std::string, std::string> open_at(std::uint32_t address, bool others);
 
     // Where the secrets of the seats wait for the next start; before open(). Without it nothing is kept.
     void keep_seats_in(std::shared_ptr<SeatStore> store) { store_ = std::move(store); }
@@ -167,6 +190,11 @@ private:
     std::optional<NewSeats> new_seats_{};
     std::string seats_of_{};  // the number of the game that the seats of host_ belong to
     bool may_return_ = false;
+    HomeWays home_{};
+    Where where_{};
+    net::Millis look_for_address_ = 0;       // at this time again
+    std::optional<net::Millis> moved_at_{};  // when the address was changed by the network
+    void look_for_address();
     [[nodiscard]] Expected<std::string, std::string> listen();
     void settle_seats();
     void compare_anew();

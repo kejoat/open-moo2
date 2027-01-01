@@ -8,6 +8,8 @@
 #include <string>
 #include <string_view>
 
+#include "openmoo2/net/address.hpp"
+
 namespace openmoo2::app {
 
 inline constexpr std::uint16_t kUsualPort = 47624;
@@ -17,8 +19,8 @@ struct NetAddress {
     std::uint16_t port = kUsualPort;
     // "192.168.1.20:47624", the one form in which a line is made and a seat is kept.
     [[nodiscard]] std::string text() const;
-    // 127.0.0.0 to 127.255.255.255: this computer. No other address is called before the home network opens (#2595).
-    [[nodiscard]] bool is_here() const noexcept { return host >> 24U == 127U; }
+    // How far away it is: whether it may be called, and whether the person is asked before (#2595).
+    [[nodiscard]] net::Reach reach() const noexcept { return net::reach_of(host); }
     friend bool operator==(const NetAddress&, const NetAddress&) = default;
 };
 // Blanks do not count. Nothing for all that is no such address: a name is none, and nobody is asked for one.

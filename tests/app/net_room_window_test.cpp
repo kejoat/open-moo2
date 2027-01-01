@@ -187,6 +187,39 @@ TEST_CASE("network room window: seats that cannot be remembered are named (#2766
     CHECK(app::net_room_view(room, kPlace, kNow, Language::german).battles.find("Entfernte") != std::string::npos);
 }
 
+TEST_CASE("network room window: where the game is open and for whom (#2595)", "[app][net]") {
+    Room room = four_seats();
+    const auto view = [&room](Language language) { return app::net_room_view(room, kPlace, kNow, language); };
+    CHECK(view(Language::english).title == "Game in the home network");
+    CHECK(view(Language::english).place.starts_with("Address for the others"));
+    CHECK_FALSE(view(Language::english).place_button);
+    room.can_change = true;
+    REQUIRE(view(Language::english).place_button);
+    CHECK(view(Language::english).place_button->action == Action::who);
+    CHECK(view(Language::german).place_button->word == "Ändern");
+    room.others = true;
+    CHECK(view(Language::english).title == "Game over the internet");
+    CHECK(view(Language::german).title == "Spiel übers Internet");
+    // People of other homes do not get far with the address at home, but with the one of a network between homes.
+    CHECK(view(Language::english).place.starts_with("Address in your home network"));
+    CHECK(view(Language::german).place.starts_with("Adresse in deinem Heimnetz"));
+    CHECK(app::net_room_view(room, "100.64.1.2:47624", kNow, Language::english).place.starts_with("Address for the"));
+    room.moved = true;
+    CHECK(view(Language::english).battles.find("new address") != std::string::npos);
+    CHECK(view(Language::german).battles.find("neue Adresse") != std::string::npos);
+    room.alone = true;
+    CHECK(view(Language::english).battles.find("in no network") != std::string::npos);
+    CHECK(view(Language::german).battles.find("in keinem Netz") != std::string::npos);
+
+    // The title at the computer of a guest goes by the address he has called.
+    app::GuestRoom guest;
+    for (const auto& [place, title] : {std::pair{"192.168.1.20:47624", "Game in the home network"},
+                                       std::pair{"203.0.113.7:47624", "Game over the internet"}}) {
+        guest.place = place;
+        CHECK(app::guest_room_view(guest, Language::english).title == title);
+    }
+}
+
 TEST_CASE("network room window: the last refusal that says something, by our sentences alone (#2766)", "[app][net]") {
     Room room = four_seats();
     CHECK(app::net_room_view(room, kPlace, kNow, Language::english).refused.empty());
@@ -429,6 +462,7 @@ TEST_CASE("network room window: the metal box with the player's data (#2766, nee
     REQUIRE(files.error().empty());
     ui::Assets assets(files);
     Room room = four_seats();
+    room.can_change = true;
     const std::vector<std::pair<std::string, std::string>> people{
         {"Anna", "First race"}, {"Ben", "Second race"}, {"Cleopatra", "Third race"}, {"Dorothea-Marie", "Fourth race"}};
     for (std::size_t n = 0; n < people.size(); ++n) {
@@ -456,6 +490,7 @@ TEST_CASE("network room window: the metal box with the player's data (#2766, nee
     }
     Room guessed = fresh;
     guessed.seats[3].wrong_codes = 1723;
+    guessed.others = true;
     Room closed = room;
     closed.seats[3].code.reset();
     closed.seats[3].closed = true;
@@ -477,6 +512,12 @@ TEST_CASE("network room window: the metal box with the player's data (#2766, nee
             CHECK(ui::net_room_lines(*(*art)->base.fonts, app::net_room_view(told, kPlace, kNow, language).battles)
                       .size() == 1);
             CHECK(ui::net_room_lines(*(*art)->base.fonts, view.battles).size() == 1);
+            for (const bool alone : {false, true}) {
+                told.moved = true;
+                told.alone = alone;
+                CHECK(ui::net_room_lines(*(*art)->base.fonts, app::net_room_view(told, kPlace, kNow, language).battles)
+                          .size() == 1);
+            }
             const auto fonts = (*art)->base.fonts;
             auto screen = std::make_unique<ui::NetRoomScreen>(
                 std::move(*art), [view] { return view; },

@@ -134,6 +134,8 @@ public:
         door_.next = std::move(next);
         ways_ = std::move(ways);
     }
+    // Whoever comes from farther away and has not shown a code or a secret yet goes. Nobody loses a seat.
+    void only(net::Reach most) { words_.only(most); }
     // Reads and answers what is there, and tells everybody where the game stands when that has changed. To be called
     // often. Nothing of the game is touched while a turn runs.
     void pump(net::Millis now);

@@ -71,6 +71,11 @@ struct NetRoom {
     std::vector<Refusal> refused{};  // newest first
     bool unkept = false;             // the seats cannot be written for the next start (HostedGame::waiting_room)
     bool may_return = false;         // and a seat that was ended since stands there still: its secret counts again then
+    // Where the game is open (HostedGame::Where).
+    bool can_change = false;  // who may join can be chosen
+    bool others = false;      // people of other homes may join as well
+    bool alone = false;       // this computer is in no network, so nobody else finds it
+    bool moved = false;       // it has got another address since the game was opened
     friend bool operator==(const NetRoom&, const NetRoom&) = default;
 };
 

@@ -4,7 +4,9 @@
 // What the person at the computer that decides can do with a network game (#2766, docs/design/network-step-5.md): open
 // it, wait in its room until the others are there, begin, and later over the console save, look into the room, play for
 // somebody who is gone (S186), go on without an answer, take a seat back (S206) and close the game. Remake only.
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -53,5 +55,11 @@ void offer_console_buttons(Session& session, const std::string& name, ui::HandOv
 
 // The room over a console or a turn goes when somebody at this computer has something to do below it.
 void room_gives_way(const Session& session, ui::ScreenStack& screens);
+
+// A box of a network game with a title, a text and answers, all in the codes of the fonts; CLOSE and Escape do nothing.
+// `choose` as in ui::ChoiceBoxScreen.
+[[nodiscard]] ui::Transition net_question(Session& session, std::string title, std::string text,
+                                          const std::vector<std::string>& answers,
+                                          std::function<ui::Transition(std::size_t)> choose);
 
 }  // namespace openmoo2::app
