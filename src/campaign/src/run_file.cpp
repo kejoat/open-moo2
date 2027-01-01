@@ -310,7 +310,9 @@ std::vector<std::uint8_t> write_run_file(const RunFile& file) {
         file.entrances, [](const Entrance& e) { return !e.run.bag.empty() || !e.run.file_sha256.empty(); });
     const bool fleet = std::ranges::any_of(
         file.entrances, [](const Entrance& e) { return !e.run.bag.ships.empty() || !e.run.bag.designs.empty(); });
-    append(out, fleet ? kRunFormatMinor : later ? 1U : 0U, 2);
+    const bool prizes = std::ranges::any_of(
+        file.entrances, [](const Entrance& e) { return std::ranges::any_of(e.run.bag.ships, sim::built_by_nobody); });
+    append(out, prizes ? kRunFormatMinor : fleet ? 2U : later ? 1U : 0U, 2);
     append_section(
         out, kMeta,
         text_bytes(std::format("ruler {}\nbanner {}\nrace {}\nfinished {}\nunread {}\nplayed {}\ncurrent {}\n",

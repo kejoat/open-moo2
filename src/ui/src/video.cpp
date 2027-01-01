@@ -371,6 +371,9 @@ Transition VideoSequenceScreen::handle(const InputEvent& event) {
     if (!showing()) {
         return leave();
     }
+    if (rest_ > 0 && event.type == InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
     const bool key = event.type == InputEvent::Type::key_down;
     // Either button, as the original (docs/re/videos.md); the wheel does not.
     const bool click = event.type == InputEvent::Type::mouse_down &&
@@ -395,6 +398,7 @@ Transition VideoSequenceScreen::handle(const InputEvent& event) {
 }
 
 Transition VideoSequenceScreen::tick() {
+    rest_ = std::max(rest_ - 1, 0);
     if (!showing()) {
         black_ticks_ = std::max(black_ticks_ - 1, 0);
         return leave();

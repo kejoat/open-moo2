@@ -811,14 +811,54 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
 }
 }  // namespace
 
+// One sentence where nothing takes the leaders or the ships any more and the report does not list them: on a map that
+// takes nothing at all, or whose author has set the limits to 0. Without it they would be gone without a word.
+std::string left_for_good(const Session& session, const CampaignGame& game, bool listed) {
+    const campaign::Campaign& story = game.package->campaign;
+    if (game.run.results.empty()) {
+        return {};
+    }
+    // What a map or one behind it takes.
+    const auto from = [&](std::string_view id) {
+        auto out = campaign::taken_behind(story, id, game.run.level);
+        if (const auto* station = story.station(id)) {
+            const auto& own = station->map.bring;
+            out.leaders =
+                out.leaders || (own.leaders && (!own.leaders->choose || own.leaders->choose->at(game.run.level) > 0));
+            out.ships = out.ships || (own.ships && own.ships->choose.at(game.run.level) > 0);
+        }
+        return out;
+    };
+    const auto before = from(game.run.results.back().station), now = from(game.run.station);
+    const auto& here = game.station().map.bring;
+    const bool leaders = (before.leaders || here.leaders) && !now.leaders && !listed && !game.run.bag.leaders.empty();
+    // Ships that could come from the map before stand in the bag, and the report lists them.
+    const bool ships = here.ships && !before.ships && !now.ships;
+    if (!leaders && !ships) {
+        return {};
+    }
+    return leaders && ships
+               ? campaign_words(session, "Your leaders and ships stay behind: no map takes them any more.",
+                                "Deine Anführer und Schiffe bleiben zurück: Keine Karte nimmt sie mehr mit.")
+           : ships ? campaign_words(session, "Your ships stay behind: no map takes them any more.",
+                                    "Deine Schiffe bleiben zurück: Keine Karte nimmt sie mehr mit.")
+                   : campaign_words(session, "Your leaders stay behind: no map takes them any more.",
+                                    "Deine Anführer bleiben zurück: Keine Karte nimmt sie mehr mit.");
+}
+
 std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGame& game) {
     const Words words{session, *game.package, game.run, game.state.variables};
     std::vector<CampaignBox> out;
-    if (!game.along.empty()) {
+    const bool report = !game.along.empty();
+    const std::string left = left_for_good(session, game, report);
+    if (report || !left.empty()) {
         CampaignBox box{campaign_words(session, "What comes along", "Was mitkommt")};
-        box.text =
-            along_text(session, game.along, game.run.bag, words,
-                       campaign::taken_behind(game.package->campaign, game.run.station, game.run.level), box.details);
+        if (report) {
+            box.text = along_text(session, game.along, game.run.bag, words,
+                                  campaign::taken_behind(game.package->campaign, game.run.station, game.run.level),
+                                  box.details);
+        }
+        box.text += (box.text.empty() || left.empty() ? "" : "\n\n") + left;
         out.push_back(std::move(box));
     }
     std::ranges::move(briefing_pages(game, words), std::back_inserter(out));

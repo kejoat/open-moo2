@@ -711,7 +711,7 @@ TEST_CASE("campaign fleet: a whole fleet comes along after turns at home, with t
                 invaders);
         }
     }
-    // What a refit or a mod may make of them: other weapons, devices and shields, the same picture.
+    // Other weapons, devices and shields under the same picture, as battles and other programs may leave them.
     for (const int like : {prize, prize + 1, prize + 10}) {
         const int slot = put(sim::prize_ship_design("X", &rules), 0);
         for (int k = 0; k < sim::kDesignRecord; ++k) {
@@ -828,6 +828,15 @@ TEST_CASE("campaign fleet: a ship of which 0.167.0 has kept only the name is los
     take.ships.emplace();
     const Bag along = map.bring(bag, take);
     CHECK(along.ship_results == std::vector{sim::ShipPass::unsupported, sim::ShipPass::ready});
+    // A map that takes no ships tells it, too: behind it the ship is gone.
+    NewMap none;
+    for (const int most : {-1, 0}) {
+        Bring what;
+        if (most == 0) {
+            what.ships.emplace().choose = same_number(0);
+        }
+        CHECK(none.bring(bag, what).ship_results == std::vector{sim::ShipPass::unsupported, sim::ShipPass::absent});
+    }
     // It was told on this map, so the next one does not speak of it again.
     const Bag next = campaign::bag_after(bag, along, *map.game, 0, true, false);
     REQUIRE(next.ships.size() == 1);
@@ -1321,7 +1330,7 @@ TEST_CASE("campaign fleet: reserves fill a shortfall within the fleet table, exc
     }
 }
 
-TEST_CASE("campaign fleet: a waiting plan has first claim on its own slot once it can be built", "[save][campaign]") {
+TEST_CASE("campaign fleet: the newest plan of a slot goes first, an older one waits (#2861)", "[save][campaign]") {
     NewMap map;
     auto& game = *map.game;
     const int tech = all_rules().design.shield[1][0];
@@ -1330,7 +1339,7 @@ TEST_CASE("campaign fleet: a waiting plan has first claim on its own slot once i
                         {.design = {.name = "Next"}, .source = 0}}};
     Bring what{.designs = true};
     auto along = map.bring(bag, what);
-    CHECK(along.design_results == std::vector<sim::ShipPass>{sim::ShipPass::unknown, sim::ShipPass::ready});
+    CHECK(along.design_results == std::vector<sim::ShipPass>{sim::ShipPass::space, sim::ShipPass::ready});
     CHECK(game.players.u8(0, 0x326) == 'N');
     auto later = campaign::bag_after(bag, along, game, 0, false, true);
     REQUIRE(later.designs.size() >= 2);
@@ -1340,9 +1349,62 @@ TEST_CASE("campaign fleet: a waiting plan has first claim on its own slot once i
     next.game->players.w8(0, kTech + tech, 3);
     const auto arrived = next.bring(later, what);
     REQUIRE(arrived.design_results.size() >= 2);
-    CHECK(arrived.design_results[0] == sim::ShipPass::ready);
-    CHECK(arrived.design_results[1] == sim::ShipPass::space);
-    CHECK(next.game->players.u8(0, 0x326) == 'F');
+    CHECK(arrived.design_results[0] == sim::ShipPass::space);
+    CHECK(arrived.design_results[1] == sim::ShipPass::ready);
+    CHECK(next.game->players.u8(0, 0x326) == 'N');
+    REQUIRE(arrived.designs.size() >= 1);
+    const auto lines = campaign::bag_lines(campaign::kAlongWord, arrived);
+    CHECK(campaign::parse_along(lines, &later));  // a save of the first turn knows them again
+}
+
+TEST_CASE("campaign fleet: what the game designs for a map does not push out the player's design (#2861)",
+          "[save][campaign]") {
+    const auto name = [](NewMap& map, int slot, char letter) {
+        map.game->players.w8(0, 0x326 + slot * sim::kDesignRecord, letter);
+        map.game->players.w8(0, 0x327 + slot * sim::kDesignRecord, 0);
+    };
+    const auto& rules = all_rules().design;
+    const auto behind = [&](const Bag& bag, const Bag& along, NewMap& map) {
+        return campaign::bag_after(bag, along, *map.game, 0, false, true, &rules);
+    };
+    const auto build = [&](NewMap& map, int slot, const std::string& called, int date) {
+        auto& game = *map.game;
+        sim::DesignState ds;
+        ds.players = game.players;
+        ds.num_players = game.num_players;
+        ds.stardate = date;
+        sim::store_design(rules, ds, 0, slot, {.name = called});
+        game.players = ds.players;
+    };
+    // Map one: the player's design stands in slot 0, the other four are those of the game.
+    NewMap one;
+    for (int i = 0; i < 5; ++i) {
+        name(one, i, static_cast<char>('a' + i));
+    }
+    build(one, 0, "Mine", 35004);
+    const Bag first = behind({}, {}, one);
+    REQUIRE(first.designs.size() == 5);
+    CHECK(first.designs.back().design.name == "Mine");
+    // Map two takes no designs, and the game has five of its own there.
+    NewMap two;
+    for (int i = 0; i < 5; ++i) {
+        name(two, i, static_cast<char>('p' + i));
+    }
+    const Bag second = behind(first, {}, two);
+    CHECK(second.designs.size() == 10);
+    CHECK(second.designs.back().design.name == "Mine");
+    Bring take;
+    take.designs = true;
+    NewMap three;
+    const Bag along = three.bring(second, take);
+    CHECK(three.game->players.u8(0, 0x326) == 'M');
+    CHECK(std::ranges::count(along.design_results, sim::ShipPass::ready) == 5);
+    // Designed anew there, also in the first turn: the last wish counts, and one that came along stays one.
+    build(three, 0, "Anew", 35000);
+    const Bag third = behind(second, along, three);
+    NewMap four;
+    (void)four.bring(third, take);
+    CHECK(four.game->players.u8(0, 0x326) == 'A');
 }
 
 TEST_CASE("campaign fleet: build slots, locked parts and designs the game cannot use", "[save][campaign]") {

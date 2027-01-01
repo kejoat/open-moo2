@@ -99,6 +99,12 @@ struct Talk {
         stack.handle(e);
     }
     void click(render::Point at) {
+        for (int n = 0; n < ui::kMarkRestTicks && !stack.finished(); ++n) {
+            stack.tick();  // a page takes no click before somebody can have read it (#2864)
+        }
+        quick_click(at);
+    }
+    void quick_click(render::Point at) {
         for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
             ui::InputEvent e;
             e.type = type;
@@ -206,6 +212,8 @@ TEST_CASE("room: any key and a click go on, Escape leaves at once", "[ui]") {
     Talk mouse;
     mouse.open(std::make_unique<ui::RoomScreen>(room(ui::RoomPlace::council, 3, 1), two, mouse.hooks()));
     mouse.click({5, 5});
+    CHECK(mouse.over == 0);
+    mouse.quick_click({600, 400});  // the second click of a double click leaves the new page alone
     CHECK(mouse.over == 0);
     mouse.click({600, 400});
     CHECK(mouse.over == 1);

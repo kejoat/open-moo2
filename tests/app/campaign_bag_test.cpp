@@ -235,6 +235,17 @@ TEST_CASE("campaign bag: the choice shows every leader, including saved skills, 
             [] { return ui::Transition::pop(); });
         const auto key = [&](ui::Key k) { return box.handle({.key = k}); };
         REQUIRE(box.pages().size() > 1);
+        // The second click of a double click on the box before marks nobody and starts nothing (#2864).
+        const render::Point start{box.layout().at.x + ui::kNoticeBoxWidth / 2,
+                                  box.layout().at.y + 42 + box.layout().body_height - 3};
+        for (int ticks = 0; ticks < ui::kMarkRestTicks; ++ticks) {
+            (void)box.handle({.type = ui::InputEvent::Type::mouse_down, .pos = start});
+            CHECK(accepted.empty());
+            (void)box.tick();
+        }
+        (void)box.handle({.type = ui::InputEvent::Type::mouse_down, .pos = start});
+        CHECK_FALSE(accepted.empty());
+        accepted.clear();
         CHECK(box.layout().at.y >= 0);
         CHECK(box.layout().at.y + box.layout().body_height + ui::kNoticeExtra <= 480);
         std::vector<std::string> lines(choice.rows.size());
@@ -291,6 +302,34 @@ TEST_CASE("campaign fleet: one page marks a ship with its officer or a ship alon
                     {.design = {.name = "Ferry"}, .kind = 2}};
     choice.ship_limit = 1;
     choice.rows = {{{1, 60}, 0, true, true, 0}, {{-1, 0}, 0, true, false, 1}};
+    // What becomes of the others, for leaders and ships each (#2863).
+    for (const auto& [later, en, de] :
+         {std::tuple{campaign::TakenBehind{true, true, false}, "The others wait for a later map.",
+                     "Die übrigen warten auf eine spätere Karte."},
+          std::tuple{campaign::TakenBehind{true, false, false}, "Only leaders wait for a later map.",
+                     "Nur Anführer warten auf eine spätere Karte."},
+          std::tuple{campaign::TakenBehind{false, true, true}, "Only ships wait for a later map.",
+                     "Nur Schiffe warten auf eine spätere Karte."},
+          std::tuple{campaign::TakenBehind{false, false, true}, "The others stay behind for good.",
+                     "Die übrigen bleiben für immer zurück."}}) {
+        for (const Language language : {Language::english, Language::german}) {
+            g.session.language = language;
+            const app::LeaderBox box(g.session, nullptr, fonts, {}, choice, {}, 0, ui::BoxPlace::screen, {}, {}, {},
+                                     later);
+            CHECK(box.about_others() == render::utf8_to_font_text(language == Language::german ? de : en));
+            auto alone = choice;  // no leader: what becomes of leaders says nothing
+            alone.rows = {{{-1, 0}, 0, true, false, 0}, {{-1, 0}, 0, true, false, 1}};
+            const app::LeaderBox ships(g.session, nullptr, fonts, {}, alone, {}, 0, ui::BoxPlace::screen, {}, {}, {},
+                                       later);
+            const bool wait = later.ships;
+            CHECK(ships.about_others() ==
+                  render::utf8_to_font_text(
+                      language == Language::german
+                          ? (wait ? "Die übrigen warten auf eine spätere Karte."
+                                  : "Die übrigen bleiben für immer zurück.")
+                          : (wait ? "The others wait for a later map." : "The others stay behind for good.")));
+        }
+    }
     for (const Language language : {Language::english, Language::german}) {
         g.session.language = language;
         std::vector<int> accepted;
@@ -327,6 +366,9 @@ TEST_CASE("campaign fleet: one page marks a ship with its officer or a ship alon
         press.type = ui::InputEvent::Type::mouse_down;
         press.button = ui::MouseButton::left;
         press.pos = {layout.at.x + ui::kNoticeBoxWidth / 2, layout.at.y + 42 + layout.body_height - 3};
+        for (int i = 0; i < ui::kMarkRestTicks; ++i) {
+            (void)box.tick();
+        }
         (void)box.handle(press);
         CHECK(accepted == std::vector<int>{-2});
         CHECK(key(ui::Key::escape).kind == ui::Transition::Kind::pop);
@@ -523,6 +565,57 @@ TEST_CASE("campaign fleet: a first-turn save keeps the ship, group and briefing,
     CHECK(classic.session.save == old);
     enter_map(s, package, run);
     CHECK(s.campaign->along.ships.front().design.name == "Courier");  // the better crew
+}
+
+TEST_CASE("campaign fleet: the first map that takes nobody any more says so in one sentence (#2863)",
+          "[app][campaign][bag]") {
+    auto g = test::saves::running_game("campaign-left-for-good", save::SidecarMode::modern);
+    auto& s = g.session;
+    const auto boxes = [&](const std::string& second, const std::string& third, const std::string& station, Bag bag) {
+        auto json = test::with(three_maps(false), R"("id": "second",)", R"("id": "second", )" + second);
+        json = test::with(json, R"("id": "third", "kind": "map",)", R"("id": "third", "kind": "map", )" + third);
+        app::CampaignGame game;
+        game.package = package_of(json);
+        game.run = campaign::start_run(*game.package, campaign::Level::normal, 5);
+        for (const std::string before : {"first", "second"}) {
+            if (game.run.station != station) {
+                game.run.results.push_back({.station = before, .result = "won", .turns = 2});
+                game.run.station = before == "first" ? "second" : "third";
+            }
+        }
+        REQUIRE(game.run.station == station);
+        game.run.bag = std::move(bag);
+        game.mission = campaign::make_mission(game.package->campaign, game.station().map, game.run.level);
+        game.state = campaign::start_map(game.run, game.mission);
+        std::string out;
+        for (const auto& box : app::briefing_boxes(s, game)) {
+            out += box.title + ": " + box.text + "\n";
+        }
+        return out;
+    };
+    const std::string all = R"("bring": { "leaders": {}, "ships": {} }, )",
+                      none = R"("bring": { "leaders": { "choose": 0 }, "ships": { "choose": 0 } }, )";
+    const Bag bag{.leaders = {{3, 50}}};
+    for (const bool german : {false, true}) {
+        s.language = german ? Language::german : Language::english;
+        const std::string both = german ? "Was mitkommt: Deine Anführer und Schiffe bleiben zurück: Keine Karte"
+                                        : "What comes along: Your leaders and ships stay behind: no map",
+                          leaders = german ? "Was mitkommt: Deine Anführer bleiben zurück: Keine Karte"
+                                           : "What comes along: Your leaders stay behind: no map",
+                          ships = german ? "Deine Schiffe bleiben zurück" : "Your ships stay behind",
+                          end = german ? "bleiben zurück" : "stay behind";
+        // A map that takes nothing behind one that did. Ships would stand in the bag, and the report lists those.
+        CHECK(boxes(all, "", "third", bag).find(leaders) != std::string::npos);
+        CHECK(boxes(all, "", "third", {}).find(end) == std::string::npos);
+        // The author has set the limits to 0, and no map before took anybody.
+        CHECK(boxes("", none, "third", bag).find(both) != std::string::npos);
+        CHECK(boxes("", none, "third", {}).find(ships) != std::string::npos);
+        // A later map or this one takes them, or no map ever does.
+        CHECK(boxes("", all, "second", bag).find(end) == std::string::npos);
+        CHECK(boxes(none, all, "second", bag).find(end) == std::string::npos);
+        CHECK(boxes("", all, "third", bag).find(end) == std::string::npos);
+        CHECK(boxes("", "", "third", bag).find(end) == std::string::npos);
+    }
 }
 
 TEST_CASE("campaign: a talk on the second map gives a reserved leader and frees another (#2543)",

@@ -82,8 +82,13 @@ static_assert(kRemakeTableNames.size() == kOriginalTables.size());
 
 // Slots of a table in a layout: the star and planet tables grow with a larger galaxy, the player table with 13 empires,
 // the colony and ship tables in a game with more room.
-constexpr std::string_view kRunNumber = "again ";  // the line of campaign/run that stands in `AGIN`
-constexpr std::string_view kRunFile = "file ";     // and the one before it, in `FILE`
+// The last lines of campaign/run, each in a part of its own, in their order.
+struct RunPart {
+    std::string_view tag, key, what;
+};
+constexpr std::array<RunPart, 3> kRunParts{{{"PRIZ", "prizes ", "the count of the campaign's ships that nobody builds"},
+                                            {"FILE", "file ", "the number of the campaign's file"},
+                                            {"AGIN", "again ", "the number of the campaign's run"}}};
 
 std::size_t table_slots(const OriginalTable& t, const SaveLayout& layout) {
     if (t.name == "star") {
@@ -618,18 +623,18 @@ private:
             }
             return campaign_lines(s, "the campaign's run", out_.campaign_run, kRemakeMaxFleetSection);
         }
-        if (tag == "AGIN" || tag == "FILE") {  // one line of the run each; the file's stands before the number
-            const std::string_view key = tag == "AGIN" ? kRunNumber : kRunFile;
-            const std::string_view what =
-                tag == "AGIN" ? "the number of the campaign's run" : "the number of the campaign's file";
-            std::vector<std::string> number;
-            if (auto e = campaign_lines(s, what, number)) {
+        if (const auto part = std::ranges::find(kRunParts, tag, &RunPart::tag); part != kRunParts.end()) {
+            std::vector<std::string> number;  // one line
+            if (auto e = campaign_lines(s, part->what, number)) {
                 return e;
             }
-            const bool there = !out_.campaign_run.empty() && (out_.campaign_run.back().starts_with(key) ||
-                                                              out_.campaign_run.back().starts_with(kRunNumber));
-            if (number.size() != 1 || !number.front().starts_with(key) || out_.campaign_run.empty() || there) {
-                return err(RemakeErrorCode::bad_value, s.at, std::format("{} stands there wrongly", what));
+            // Neither twice nor behind one that comes later.
+            const bool there =
+                !out_.campaign_run.empty() && std::any_of(part, kRunParts.end(), [this](const RunPart& p) {
+                    return out_.campaign_run.back().starts_with(p.key);
+                });
+            if (number.size() != 1 || !number.front().starts_with(part->key) || out_.campaign_run.empty() || there) {
+                return err(RemakeErrorCode::bad_value, s.at, std::format("{} stands there wrongly", part->what));
             }
             out_.campaign_run.push_back(std::move(number.front()));
             return std::nullopt;
@@ -1785,16 +1790,21 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     // A run begun again has its number in a part of its own (#2103), and so has the number of the file its campaign was
     // started from (#465): a program from before that says that a newer one wrote the save. In `CAMP` it would call the
     // save damaged.
-    std::vector<std::string> campaign_run = save.campaign_run, run_number, run_file;
-    for (const auto& [key, own] : {std::pair{kRunNumber, &run_number}, std::pair{kRunFile, &run_file}}) {
-        if (campaign_run.size() > 1 && campaign_run.back().starts_with(key)) {
-            own->push_back(std::move(campaign_run.back()));
+    // So have ships that 0.167 and 0.168 may refuse (#2860).
+    std::vector<std::string> campaign_run = save.campaign_run;
+    std::array<std::vector<std::string>, kRunParts.size()> parts;
+    for (std::size_t i = kRunParts.size(); i-- > 0;) {
+        if (campaign_run.size() > 1 && campaign_run.back().starts_with(kRunParts[i].key)) {
+            parts[i].push_back(std::move(campaign_run.back()));
             campaign_run.pop_back();
         }
     }
-    for (const auto& [tag, lines] :
-         {std::pair{"CAMP", &std::as_const(campaign_run)}, std::pair{"FILE", &std::as_const(run_file)},
-          std::pair{"AGIN", &std::as_const(run_number)}, std::pair{"MISN", &save.campaign_map}}) {
+    std::vector<std::pair<std::string_view, const std::vector<std::string>*>> texts{{"CAMP", &campaign_run}};
+    for (std::size_t i = 0; i < kRunParts.size(); ++i) {
+        texts.emplace_back(kRunParts[i].tag, &parts[i]);
+    }
+    texts.emplace_back("MISN", &save.campaign_map);
+    for (const auto& [tag, lines] : texts) {
         std::string text;
         for (const std::string& line : *lines) {
             text += line;

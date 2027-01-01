@@ -35,6 +35,8 @@ enum class ShipPass { ready, unsupported, locked, size, officer, space, left, un
 void write_parts(DesignRecordBytes& bytes, const FleetShip& ship);
 // The record of a ship that nobody builds, the guardian's prize or one of the invaders; nothing for any other.
 [[nodiscard]] std::optional<DesignRecordBytes> fixed_design(const FleetShip& ship, const DesignRules& rules);
+// Whether it is such a ship. 0.167 and 0.168 knew it only with the parts of its first day (#2860).
+[[nodiscard]] bool built_by_nobody(const FleetShip& ship);
 [[nodiscard]] bool fleet_numbers(const FleetShip& ship);
 [[nodiscard]] ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const FleetShip& ship);
 [[nodiscard]] int fleet_room(const TurnState& game);

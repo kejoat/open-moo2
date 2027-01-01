@@ -346,6 +346,27 @@ TEST_CASE("video sequence: a key or click ends only the current clip", "[ui][vid
     CHECK(screen.finished_clips() == 2);
 }
 
+TEST_CASE("films of a campaign: the second click of a double click does not skip them (#2864)", "[ui][video]") {
+    audio::NullSink sink;
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    ui::VideoSequenceScreen large({{.clip = "B"}}, loader_for({{"B", make_clip(300)}}, sink), ui::VideoFit::native);
+    ui::EventClipScreen small(nullptr, open_clip(make_clip(300), sink));
+    large.rest_clicks(20);
+    small.rest_clicks(20);
+    for (int n = 0; n < 20; ++n) {
+        CHECK(large.handle(click).kind == ui::Transition::Kind::stay);
+        CHECK(small.handle(click).kind == ui::Transition::Kind::stay);
+        REQUIRE(large.current() != nullptr);
+        (void)large.tick();
+        (void)small.tick();
+    }
+    CHECK(large.handle(click).kind == ui::Transition::Kind::pop);
+    CHECK(small.handle(click).kind == ui::Transition::Kind::pop);
+    small.rest_clicks(20);
+    CHECK(small.handle(key()).kind == ui::Transition::Kind::pop);  // a key counts at once
+}
+
 TEST_CASE("the film of an event: a key or either button ends it, without the sound of a click", "[ui][video]") {
     audio::NullSink sink;
     ui::EventClipScreen screen(nullptr, open_clip(make_clip(30), sink));

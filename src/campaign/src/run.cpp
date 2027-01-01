@@ -329,8 +329,11 @@ std::vector<std::string> run_lines(const Run& run) {
         out.push_back(std::format("choice {} {}", d.station, d.option));
     }
     std::ranges::move(bag_lines(kBagWord, run.bag), std::back_inserter(out));
-    // The last two: a save has each in a part of its own (save/remake_save, `FILE` and `AGIN`), so that an older
-    // program says that a newer one wrote it.
+    // The last three: a save has each in a part of its own (save/remake_save, `PRIZ`, `FILE` and `AGIN`), so that an
+    // older program says that a newer one wrote it. The first one counts the ships that 0.167 and 0.168 may refuse.
+    if (const auto n = std::ranges::count_if(run.bag.ships, sim::built_by_nobody); n > 0) {
+        out.push_back(std::format("prizes {}", n));
+    }
     if (!run.file_sha256.empty()) {
         out.push_back(std::format("file {}", run.file_sha256));
     }
@@ -345,7 +348,7 @@ Expected<Run, std::string> parse_run(std::span<const std::string> lines) {
     if (lines.size() > kMostLines) {
         return Unexpected{std::format("the campaign's run has {} lines, at most {}", lines.size(), kMostLines)};
     }
-    bool campaign = false, seed = false, level = false, station = false;
+    bool campaign = false, seed = false, level = false, station = false, prizes = false;
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const std::string_view line = lines[i];
         const std::string_view key = key_of(line);
@@ -372,6 +375,10 @@ Expected<Run, std::string> parse_run(std::span<const std::string> lines) {
                 out.again = static_cast<std::uint32_t>(n);
                 ok = true;
             }
+        } else if (key == "prizes" && !prizes) {  // a word for older programs: the ships stand in the bag
+            const auto w = words_of(line, 2);
+            std::int64_t n = 0;
+            ok = prizes = !w.empty() && to_number(w[1], n) && n >= 1 && n <= kMostWaiting;
         } else if (key == "file" && out.file_sha256.empty()) {
             const auto w = words_of(line, 2);
             if (!w.empty() && package::is_sha256(w[1])) {
