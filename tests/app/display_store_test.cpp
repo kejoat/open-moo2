@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../../src/app/src/wide_stage.hpp"
 #include "../held_file.hpp"
 #include "../platform/made_up_monitors.hpp"
 #include "../test_tmp.hpp"
@@ -392,4 +393,63 @@ TEST_CASE("the restart after an import keeps the language the player has chosen 
     CHECK(app::options_of_restart(line, now, told, Language::english).data_language == DataLanguage::french);
     now.data_language = DataLanguage::german;
     CHECK(app::options_of_restart(line, now, told, Language::english).data_language == DataLanguage::german);
+}
+
+TEST_CASE("a shape is the largest part of the window or the resolution, never in Classic (#2934)",
+          "[app][display][shape][classic]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    REQUIRE(platform.info().video_driver == "dummy");
+    platform::Window window(
+        {.title = "test", .size = {1024, 768}, .fullscreen = false, .vsync = false, .unseen = true});
+    app::Options remake;
+    app::Options classic;
+    classic.presentation = app::Presentation::classic;
+    REQUIRE(window.output_size() == render::Size{1024, 768});
+    CHECK(app::picture_resolution(remake, window, Widescreen::shape_16_9) == render::Size{1024, 576});
+    CHECK(app::picture_resolution(remake, window, Widescreen::shape_21_9) == render::Size{1024, 432});
+    CHECK(app::picture_resolution(remake, window, Widescreen::shape_32_9) == render::Size{1024, 288});
+    for (const Widescreen w : {Widescreen::off, Widescreen::crisp, Widescreen::fill}) {
+        CHECK(app::picture_resolution(remake, window, w) == render::Size{});
+    }
+    // In the middle, with equal bars, and filled as with "fill".
+    const auto scaling = app::run_scaling(remake, Widescreen::shape_16_9);
+    CHECK(scaling.fill);
+    const render::Presentation p =
+        window.layout(scaling, app::picture_resolution(remake, window, Widescreen::shape_16_9));
+    // As in a window of that size, which can be a column wider than the window, moved to the middle.
+    const render::Rect alone = render::compute_presentation({1024, 576}, scaling).dest;
+    CHECK(p.dest == render::Rect{alone.x, alone.y + 96, alone.w, alone.h});
+    CHECK(p.dest.y == 96);
+    CHECK(p.dest.h == 576);
+    CHECK(p.logical.h == 480);
+    for (int n = 0; n < kWidescreenCount; ++n) {
+        const auto w = static_cast<Widescreen>(n);
+        CAPTURE(n);
+        CHECK(app::picture_resolution(classic, window, w) == render::Size{});
+        CHECK(app::window_base(classic, w) == render::kClassicSize);
+        CHECK_FALSE(app::shape_is_over(classic, w, {1000, 1000}));
+    }
+    // In full screen it is a part of the resolution.
+    platform::Window full({.title = "test", .fullscreen = true});
+    full.display().choose_resolution({800, 600});
+    CHECK(app::picture_resolution(remake, full, Widescreen::shape_16_9) == render::Size{800, 450});
+    CHECK(app::picture_resolution(remake, full, Widescreen::off) == render::Size{800, 600});
+}
+
+TEST_CASE("another shape by hand ends the setting, the same one does not (#2934)", "[app][display][shape]") {
+    const app::Options remake;
+    using enum Widescreen;
+    CHECK(app::shape_is_over(remake, off, {1920, 1080}));
+    CHECK_FALSE(app::shape_is_over(remake, off, {1000, 750}));
+    CHECK(app::shape_is_over(remake, shape_16_9, {1000, 750}));
+    CHECK_FALSE(app::shape_is_over(remake, shape_16_9, {1600, 901}));
+    CHECK_FALSE(app::shape_is_over(remake, shape_21_9, {3440, 1440}));
+    CHECK(app::shape_is_over(remake, shape_32_9, {1920, 1008}));
+    for (const Widescreen w : {crisp, fill}) {
+        CHECK_FALSE(app::shape_is_over(remake, w, {1000, 750}));
+    }
+    for (const Widescreen w : {off, shape_16_9, shape_21_9, shape_32_9}) {
+        CHECK_FALSE(app::shape_is_over(remake, w, {}));  // nobody has dragged it
+        CHECK(platform::has_shape(app::base_size_of(w), app::shape_of(w)));
+    }
 }

@@ -293,6 +293,7 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# The mouse pointer: that of the original game or of the system; auto = original in Classic, system in the\n"
     "# Remake. --pointer wins.",
     "# Values: auto, original or system. Default: auto. Example: pointer = original",
+    "# Values: off, crisp or fill. Default: fill. Example: widescreen = crisp",
 });
 
 }  // namespace

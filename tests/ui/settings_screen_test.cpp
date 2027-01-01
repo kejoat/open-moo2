@@ -811,7 +811,7 @@ TEST_CASE("settings: a list with few rows needs no scroll bar", "[ui][settings]"
     CHECK(s.pixels().at({320, 240}) == 0);
 }
 
-TEST_CASE("settings: the widescreen row has three choices (#164)", "[ui][settings]") {
+TEST_CASE("settings: the widescreen row has the three ways and three shapes (#164, #2934)", "[ui][settings]") {
     const ui::SettingRow& row = row_of("widescreen");
     ComfortSettings v;
     CHECK(v.widescreen == Widescreen::fill);
@@ -821,7 +821,8 @@ TEST_CASE("settings: the widescreen row has three choices (#164)", "[ui][setting
     CHECK(ui::setting_choice_label(v, row).en == "Crisp");
     Fixture f;
     const render::Point at = middle(f.at().line(f.line_of("widescreen")));
-    for (const Widescreen expected : {Widescreen::off, Widescreen::crisp, Widescreen::fill}) {  // a click: the next one
+    for (const Widescreen expected : {Widescreen::shape_16_9, Widescreen::shape_21_9, Widescreen::shape_32_9,
+                                      Widescreen::off, Widescreen::crisp, Widescreen::fill}) {  // a click: the next one
         f.click(at);
         CHECK(f.screen.values().widescreen == expected);
     }

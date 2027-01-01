@@ -38,7 +38,7 @@ namespace {
 struct Pages {
     test::MadeUpDevice device;
     platform::DisplayControl control;
-    app::DisplayRows display;
+    mutable app::DisplayRows display;  // its rows act on the window
     app::PictureRow picture{[] { return render::Size{3840, 2160}; }};
     app::Session session;
     app::SettingsHost host;

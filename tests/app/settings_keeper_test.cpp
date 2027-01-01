@@ -597,3 +597,48 @@ TEST_CASE("battle pace: a play in Classic leaves the pace between in the file (#
     app::note_options(stored, comfort, options);
     CHECK(stored.game.battle == BattleSwitches{});
 }
+
+TEST_CASE("settings keeper: a shape of the window chosen on the page, by hand and with Cancel (#2934)",
+          "[app][settings][shape]") {
+    Running run("shape", "widescreen = fill\n");
+    const auto click = [](ui::SettingsScreen& page, std::string_view key) {
+        for (std::size_t v = 0; v < page.layout().visible(); ++v) {
+            const ui::SettingsLine* line = page.line_at(v);
+            if (line != nullptr && !line->heading && page.rows()[line->row].key == key) {
+                const render::Rect r = page.layout().line(v);
+                ui::InputEvent e;
+                e.type = ui::InputEvent::Type::mouse_down;
+                e.pos = {r.x + 40, r.y + r.h / 2};
+                e.button = ui::MouseButton::left;
+                page.handle(e);
+                e.type = ui::InputEvent::Type::mouse_up;
+                page.handle(e);
+                return;
+            }
+        }
+        FAIL_CHECK("no line for " << key);
+    };
+    run.control.choose_window_size({1000, 750});
+    // Cancel gives back the window, too.
+    auto page = run.open(ui::SettingsPage::graphics);
+    click(*page, "widescreen");
+    CHECK(run.stored.widescreen == Widescreen::shape_16_9);
+    CHECK(run.control.window_size() == render::Size{1600, 900});
+    ui::InputEvent escape;
+    escape.key = ui::Key::escape;
+    page->handle(escape);
+    CHECK(run.stored.widescreen == Widescreen::fill);
+    CHECK(run.control.window_size() == render::Size{1000, 750});
+    // Kept, and then the player drags the window: "fill", at once in the file.
+    page = run.open(ui::SettingsPage::graphics);
+    click(*page, "widescreen");
+    ui::InputEvent enter;
+    enter.key = ui::Key::enter;
+    page->handle(enter);
+    CHECK(bytes(run.file).find("\nwidescreen = 16:9") != std::string::npos);
+    run.keeper.let_go_of_shape();
+    CHECK(run.stored.widescreen == Widescreen::fill);
+    CHECK(run.comfort.widescreen == Widescreen::fill);
+    CHECK(app::load_config(run.file).config.comfort.widescreen == Widescreen::fill);
+    CHECK(run.control.window_size() == render::Size{1600, 900});  // the window is the player's
+}

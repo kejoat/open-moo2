@@ -46,9 +46,13 @@ constexpr std::array<SettingChoice, 5> kLogKeepChoices{{{100, {"100", "100"}},
                                                         {2000, {"2000", "2000"}}}};
 constexpr std::array<SettingChoice, 5> kRunLimitChoices{
     {{5, {"5", "5"}}, {10, {"10", "10"}}, {20, {"20", "20"}}, {50, {"50", "50"}}, {100, {"100", "100"}}}};
-constexpr std::array<SettingChoice, 3> kWidescreenChoices{{{static_cast<int>(Widescreen::off), {"Off", "Aus"}},
-                                                           {static_cast<int>(Widescreen::crisp), {"Crisp", "Scharf"}},
-                                                           {static_cast<int>(Widescreen::fill), {"Fill", "Füllend"}}}};
+constexpr std::array<SettingChoice, kWidescreenCount> kWidescreenChoices{
+    {{static_cast<int>(Widescreen::off), {"Off", "Aus"}},
+     {static_cast<int>(Widescreen::crisp), {"Crisp", "Scharf"}},
+     {static_cast<int>(Widescreen::fill), {"Fill", "Füllend"}},
+     {static_cast<int>(Widescreen::shape_16_9), {"16:9", "16:9"}},
+     {static_cast<int>(Widescreen::shape_21_9), {"21:9", "21:9"}},
+     {static_cast<int>(Widescreen::shape_32_9), {"32:9", "32:9"}}}};
 constexpr std::array<SettingChoice, 3> kPointerMotions{
     {{static_cast<int>(PointerMotion::as_others), {"As other animations", "Wie die Animationen"}},
      {static_cast<int>(PointerMotion::always), {"Always", "Immer"}},
@@ -371,13 +375,14 @@ std::vector<SettingRow> make_rows() {
         &ComfortSettings::clean_sound));
 
     rows.push_back({"widescreen", SettingKind::choice, {"Widescreen", "Breitbild"},
-        {"The picture uses the whole window. Crisp = whole pixels only: sharp, with wider and higher screens. Fill = as large as possible, a little softer. Off = 4:3 with black bars, as in the original.",
-         "Das Bild nutzt das ganze Fenster. Scharf = nur ganze Pixel, dafür breitere und höhere Bildschirme. Füllend = so groß wie möglich, etwas weicher. Aus = 4:3 mit schwarzen Rändern wie im Original."},
+        {"Crisp = whole pixels only, so you see more. Fill = as large as possible, a little softer. Off (4:3), 16:9, 21:9 and 32:9 = always this shape: Resolution then offers only its sizes.",
+         "Scharf = nur ganze Pixel, du siehst mehr. Füllend = so groß wie möglich, etwas weicher. Aus (4:3), 16:9, 21:9 und 32:9 = immer diese Form: Auflösung bietet dann nur solche Größen."},
         [](const ComfortSettings& v) { return static_cast<int>(v.widescreen); },
         [](ComfortSettings& v, int mode) {
-            v.widescreen = static_cast<Widescreen>(std::clamp(mode, 0, static_cast<int>(Widescreen::fill)));
+            v.widescreen = static_cast<Widescreen>(std::clamp(mode, 0, kWidescreenCount - 1));
         },
         kWidescreenChoices});
+    rows.back().window = true;  // a shape gives the window a size of that shape (app/display_rows.hpp, #2934)
     // The picture size (app/picture_row.hpp) is dimmed while this one is off, so "Defaults" sets both here.
     rows.back().reset = [](ComfortSettings& v) {
         v.widescreen = default_comfort_settings().widescreen;

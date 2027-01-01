@@ -5,6 +5,9 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "../platform/made_up_monitors.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -184,5 +187,52 @@ TEST_CASE("display settings: every text has room in English and German (needs MO
                 }
             }
         }
+    }
+}
+
+TEST_CASE("display settings: with a shape Resolution offers only its sizes, in a window and in full screen (#2934)",
+          "[app][display][settings][shape]") {
+    struct Shape {
+        Widescreen setting;
+        std::string_view window, full;  // the first choice, on the owner's 5120x2160
+    };
+    for (const auto& [setting, in_window, in_full] :
+         {Shape{Widescreen::off, "Automatic (1920 x 1440)", "Automatic (2880 x 2160)"},
+          Shape{Widescreen::shape_16_9, "Automatic (2562 x 1440)", "Automatic (3840 x 2160)"},
+          Shape{Widescreen::shape_21_9, "Automatic (3414 x 1440)", "Automatic (5120 x 2160)"},
+          Shape{Widescreen::shape_32_9, "Automatic (3412 x 960)", "Automatic (5120 x 1440)"}}) {
+        CAPTURE(static_cast<int>(setting));
+        Page page;
+        page.device.all = {test::made_up(1, "Wide", {0, 0, 5120, 2160}, true)};
+        page.control.monitors_changed(1);
+        page.rows.choose_widescreen(setting);
+        for (const bool full : {false, true}) {
+            CAPTURE(full);
+            page.control.set_full_screen(full);
+            page.rows.refresh();
+            const auto choices = page.row("Resolution").choices;
+            REQUIRE(choices.size() > 2);
+            CHECK(choices.front().label.en == (full ? in_full : in_window));
+            for (const ui::SettingChoice& choice : choices.subspan(1)) {
+                const std::string text{choice.label.en};
+                CAPTURE(text);
+                const Size size{std::stoi(text), std::stoi(text.substr(text.find('x') + 1))};
+                CHECK(platform::has_shape(size, app::shape_of(setting)));
+                page.values = {};
+                page.row("Resolution").set(page.values, choice.value);
+                CHECK((full ? page.control.resolution() : page.control.window_size()) == size);
+            }
+        }
+    }
+}
+
+TEST_CASE("display settings: Crisp and Fill offer every size, as before (#2934)", "[app][display][settings][shape]") {
+    for (const Widescreen setting : {Widescreen::crisp, Widescreen::fill}) {
+        Page page;
+        page.rows.choose_widescreen(Widescreen::shape_21_9);
+        page.rows.choose_widescreen(setting);
+        page.rows.refresh();
+        std::vector<Size> sizes = platform::window_sizes(*page.control.monitor());
+        CHECK(page.row("Resolution").choices.size() == sizes.size() + 1);
     }
 }

@@ -6494,9 +6494,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const auto waits_for_screen = [&options] { return options.vsync && (!options.headless || options.real_time); };
     platform::Window window({.title = "OpenMOO2",
                              .size = options.window_size,
-                             .base_size = uses_wide_stage(options, comfort.widescreen) && options.canvas_width == 0
-                                              ? render::Size{854, 480}
-                                              : render::kClassicSize,
+                             .base_size = window_base(options, comfort.widescreen),
                              .resizable = true,
                              .fullscreen = display_start.fullscreen,
                              .memory = display_start.memory,
@@ -6738,7 +6736,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     };
     // What the picture is laid out for: the window, or the resolution chosen for full screen.
     const auto picture_area = [&] {
-        const render::Size chosen = picture_resolution(options, window);
+        const render::Size chosen = picture_resolution(options, window, comfort.widescreen);
         return chosen.w > 0 ? chosen : window.output_size();
     };
     PictureRow picture_row(picture_area);
@@ -7031,7 +7029,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const auto lay_out = [&]() {
         const auto at_scale = [&](bool fills_height, int step) {
             return window.layout(run_scaling(options, comfort.widescreen, fills_height, step),
-                                 picture_resolution(options, window));
+                                 picture_resolution(options, window, comfort.widescreen));
         };
         laid_for = wanted_size();
         const render::Presentation now = at_scale(laid_for.fills_height, laid_for.step);
@@ -7615,6 +7613,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         window.take_text(!stack.empty() && stack.top()->takes_text());
         std::vector<platform::Event> events = std::exchange(kept_events, {});
         std::ranges::move(window.poll_events(session.program_is_remake()), std::back_inserter(events));
+        if (shape_is_over(options, comfort.widescreen, window.display().take_player_size())) {
+            kept_settings.let_go_of_shape();  // the window was dragged or maximized (#2934)
+        }
+        window.display().set_base_size(window_base(options, comfort.widescreen));
         const bool input = !events.empty();
         const auto look = [&] { comforts.look(script_shift || window.shift_held(), guide.locks()); };
         look();

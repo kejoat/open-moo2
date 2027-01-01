@@ -170,8 +170,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 
 ## Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more rows where
 ## that is possible, fill = always the original's 480 rows, larger and a little softer, off = 640x480 with
-## bars.
-## Values: off, crisp or fill. Default: fill. Example: widescreen = crisp
+## bars. 16:9, 21:9 and 32:9 = as fill, but always in that shape, with bars where the monitor has another one.
+## Values: off, crisp, fill, 16:9, 21:9 or 32:9. Default: fill. Example: widescreen = crisp
 ## Only in the Remake.
 #widescreen = fill
 

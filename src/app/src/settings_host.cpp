@@ -542,11 +542,17 @@ void install_settings_pages(Session& session, const SettingsHost& host, GameMenu
     menu.remake_settings = [&session] { return opened(session, open_settings_menu(session)); };
 }
 
-std::vector<ui::SettingRow> all_setting_rows(const Session& session, const SettingsHost& host,
-                                             const DisplayRows* display) {
+std::vector<ui::SettingRow> all_setting_rows(const Session& session, const SettingsHost& host, DisplayRows* display) {
     std::vector<ui::SettingRow> rows = ui::settings_rows();
     if (display != nullptr) {
         rows.insert(rows.end(), display->rows().begin(), display->rows().end());
+        const auto wide = std::ranges::find(rows, "widescreen", &ui::SettingRow::key);
+        if (wide != rows.end()) {
+            wide->set = [set = wide->set, display](ComfortSettings& v, int number) {
+                set(v, number);
+                display->choose_widescreen(v.widescreen);
+            };
+        }
     }
     if (host.picture != nullptr) {
         rows.push_back(host.picture->row());
@@ -620,7 +626,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
     // The window's own rows (#536) live as long as the page.
     std::shared_ptr<DisplayRows> display;
     if (host.display != nullptr) {
-        display = std::make_shared<DisplayRows>(*host.display, host.start_is_set, host.display_chosen);
+        display =
+            std::make_shared<DisplayRows>(*host.display, host.start_is_set, host.display_chosen, shown.widescreen);
     }
     auto screen = std::make_unique<ui::SettingsScreen>(
         std::move(*art), std::move(shown), host.changed,
@@ -650,6 +657,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
                 }
             }
             if (display) {
+                if (host.values) {  // a dragged window can change it while the page is open (#2934)
+                    values.widescreen = host.values().widescreen;
+                }
+                display->set_widescreen(values.widescreen);
                 display->refresh(rows);
             }
             if (host.picture != nullptr) {

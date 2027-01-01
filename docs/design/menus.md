@@ -199,7 +199,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | Window | 1 | shown as: full screen or window | `start_as` | F |
 |  | 2 | monitor: which monitor shows the game | `monitor` | F |
 |  | 3 | resolution: the monitor's own or a smaller one | `resolution` | F |
-|  | 4 | use of a wide window | `widescreen` | F |
+|  | 4 | use of a wide window, or a fixed shape (#2934) | `widescreen` | F |
 |  | 5 | picture size of map, battles and lists: automatic or a smaller step (#454); dimmed while Widescreen is off | `picture_size` | - |
 |  | 6 | no tearing (VSync) | `vsync` | - |
 | Movement | 7 | speed of the fades | `fade_speed` | F |

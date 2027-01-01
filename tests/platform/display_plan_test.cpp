@@ -3,7 +3,9 @@
 // Where the window goes at a start and which sizes are offered (#534, #535, #536), with made-up monitors.
 #include "openmoo2/platform/display_plan.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <functional>
 
 #include "made_up_monitors.hpp"
 #include "openmoo2/platform/window.hpp"
@@ -251,4 +253,55 @@ TEST_CASE("display: the named monitor wins over the remembered one, a missing on
     // The remembered place counts on its own monitor.
     CHECK(platform::plan_start(monitors, {.memory = memory, .monitor = "Right"}) ==
           platform::plan_start(monitors, {.memory = memory}));
+}
+
+TEST_CASE("display plan: the shape of a size, and the largest part of an area that has it (#2934)",
+          "[platform][display][shape]") {
+    constexpr Size k4_3{4, 3}, k16_9{16, 9}, k21_9{64, 27}, k32_9{32, 9};
+    for (const Size s : {Size{2560, 1080}, Size{3440, 1440}, Size{3840, 1600}, Size{5120, 2160}, Size{1280, 540}}) {
+        CAPTURE(s.w, s.h);
+        CHECK(platform::has_shape(s, k21_9));
+        CHECK_FALSE(platform::has_shape(s, k16_9));
+        CHECK_FALSE(platform::has_shape(s, k32_9));
+    }
+    CHECK(platform::has_shape({1366, 768}, k16_9));
+    CHECK(platform::has_shape({5120, 1440}, k32_9));
+    CHECK(platform::has_shape({640, 480}, k4_3));
+    CHECK_FALSE(platform::has_shape({1280, 1024}, k4_3));
+    CHECK_FALSE(platform::has_shape({1920, 1200}, k16_9));
+    CHECK(platform::has_shape({1920, 1200}, {}));  // any
+    CHECK_FALSE(platform::has_shape({0, 0}, k16_9));
+    CHECK(platform::largest_of_shape({5120, 2160}, k16_9) == Size{3840, 2160});
+    CHECK(platform::largest_of_shape({5120, 2160}, k21_9) == Size{5120, 2160});
+    CHECK(platform::largest_of_shape({3440, 1440}, k21_9) == Size{3440, 1440});  // no bar of a few pixels
+    CHECK(platform::largest_of_shape({5120, 2160}, k32_9) == Size{5120, 1440});
+    CHECK(platform::largest_of_shape({1920, 1080}, k21_9) == Size{1920, 810});
+    CHECK(platform::largest_of_shape({1920, 1080}, k4_3) == Size{1440, 1080});
+    CHECK(platform::largest_of_shape({1920, 1080}, {}) == Size{1920, 1080});
+}
+
+TEST_CASE("display plan: with a shape only sizes of that one are offered (#2934)", "[platform][display][shape]") {
+    const Monitor wide = made_up(1, "Wide", {0, 0, 5120, 2160}, true);
+    const Monitor usual = made_up(2, "Usual", {0, 0, 1920, 1080});
+    for (const Size shape : {Size{4, 3}, Size{16, 9}, Size{64, 27}, Size{32, 9}}) {
+        CAPTURE(shape.w, shape.h);
+        for (const Monitor& m : {wide, usual}) {
+            CAPTURE(m.name);
+            for (const auto& sizes : {platform::window_sizes(m, shape), platform::full_screen_sizes(m, shape)}) {
+                CHECK_FALSE(sizes.empty());
+                CHECK(std::ranges::is_sorted(sizes, std::greater{}, &Size::w));
+                for (const Size s : sizes) {
+                    CAPTURE(s.w, s.h);
+                    CHECK(platform::has_shape(s, shape));
+                    CHECK(s.w <= m.pixels.w);
+                    CHECK(s.h <= m.pixels.h);
+                }
+            }
+        }
+    }
+    CHECK(platform::window_sizes(wide, {64, 27}).front() == Size{3840, 1600});  // below the title bar
+    CHECK(platform::window_sizes(wide, {16, 9}).front() == Size{3200, 1800});
+    CHECK(platform::window_sizes(wide, {32, 9}).front() == Size{5120, 1440});
+    CHECK(platform::full_screen_sizes(wide, {64, 27}).front() == Size{3840, 1600});
+    CHECK(platform::window_sizes(usual, {64, 27}).front() == Size{1920, 810});
 }

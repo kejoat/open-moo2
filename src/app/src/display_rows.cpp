@@ -41,8 +41,8 @@ std::optional<ui::Bilingual> DisplayRows::note(const ui::SettingRow& row) const 
                          "Gilt nur, bis du das Spiel beendest: Beim Start entscheidet die Befehlszeile."};
 }
 
-DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, Chosen chosen)
-    : display_(display), start_is_set_(start_is_set), chosen_(std::move(chosen)) {
+DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, Chosen chosen, Widescreen setting)
+    : display_(display), start_is_set_(start_is_set), chosen_(std::move(chosen)), setting_(setting) {
     using ui::SettingKind;
     const auto tell = [this](DisplayChoice choice) {
         if (chosen_) {
@@ -77,8 +77,16 @@ DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, C
                      [this, tell](ComfortSettings&, int index) {
                          const auto& all = display_.monitors();
                          if (index >= 0 && static_cast<std::size_t>(index) < all.size()) {
+                             const auto right = [this] {
+                                 return !display_.maximized() &&
+                                        platform::has_shape(display_.window_size(), shape_of(setting_));
+                             };
+                             const bool before = right();
                              display_.choose_monitor(all[static_cast<std::size_t>(index)].id);
                              tell(DisplayChoice::monitor);
+                             if (before && !right()) {  // the other monitor was too small for the window
+                                 choose_widescreen(setting_);
+                             }
                          }
                      }});
     rows_.push_back({"resolution",
@@ -108,8 +116,9 @@ void DisplayRows::refresh() {
     sizes_.clear();
     render::Size automatic{};
     if (here != nullptr) {
-        sizes_ = full ? platform::full_screen_sizes(*here) : platform::window_sizes(*here);
-        automatic = full ? here->pixels : display_.automatic_size();
+        const render::Size shape = shape_of(setting_);
+        sizes_ = full ? platform::full_screen_sizes(*here, shape) : platform::window_sizes(*here, shape);
+        automatic = full ? platform::largest_of_shape(here->pixels, shape) : display_.automatic_size();
         std::erase(sizes_, automatic);  // it is the first choice already
     }
     // The texts first: the labels point into them.
@@ -160,6 +169,14 @@ void DisplayRows::choose_size(int index) {
         display_.choose_resolution(size);
     } else {
         display_.choose_window_size(size);
+    }
+}
+
+void DisplayRows::choose_widescreen(Widescreen setting) {
+    setting_ = setting;
+    display_.set_base_size(base_size_of(setting));
+    if (display_.choose_shape(shape_of(setting)) && chosen_) {
+        chosen_(DisplayChoice::size);
     }
 }
 

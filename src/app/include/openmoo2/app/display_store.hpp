@@ -65,7 +65,19 @@ enum class DisplayChoice : std::uint8_t { shown_as, monitor, size };
                                                                    DisplayChoice choice);
 
 // The resolution the picture is drawn at: the player's in the Remake; Classic keeps the original's picture.
-[[nodiscard]] render::Size picture_resolution(const Options& options, const platform::Window& window);
+// With a shape (#2934) it is the largest part of the window or of that resolution that has it.
+[[nodiscard]] render::Size picture_resolution(const Options& options, const platform::Window& window,
+                                              Widescreen setting = Widescreen::fill);
+
+// The shape a setting keeps, as platform::has_shape reads it; empty for crisp and fill.
+[[nodiscard]] render::Size shape_of(Widescreen setting) noexcept;
+// What the automatic size of a window is a multiple of: 480 rows in the shape of the setting.
+[[nodiscard]] render::Size base_size_of(Widescreen setting) noexcept;
+// The same for a run: one without the wide screens, as Classic, has the original's 640x480.
+[[nodiscard]] render::Size window_base(const Options& options, Widescreen setting) noexcept;
+// Whether the player has given the window a shape the setting does not have: then Widescreen::fill takes over.
+// `by_hand`: platform::DisplayControl::take_player_size().
+[[nodiscard]] bool shape_is_over(const Options& options, Widescreen setting, render::Size by_hand) noexcept;
 
 // Writes the file a moment after every change and at the end.
 class DisplayKeeper {

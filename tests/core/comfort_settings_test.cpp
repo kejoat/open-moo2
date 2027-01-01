@@ -452,7 +452,8 @@ TEST_CASE("comfort settings: running turns and all ships waiting are off at firs
 
 TEST_CASE("comfort settings: widescreen round-trips and is off in Classic (#164)", "[core][settings]") {
     CHECK(default_comfort_settings().widescreen == Widescreen::fill);  // a new player (#1055)
-    for (const Widescreen w : {Widescreen::off, Widescreen::crisp, Widescreen::fill}) {
+    for (int n = 0; n < kWidescreenCount; ++n) {
+        const auto w = static_cast<Widescreen>(n);
         ComfortSettings s;
         s.widescreen = w;
         const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
@@ -460,6 +461,18 @@ TEST_CASE("comfort settings: widescreen round-trips and is off in Classic (#164)
         CHECK(p.settings.widescreen == w);
         CHECK(effective_comfort_settings(s, false).widescreen == w);
         CHECK(effective_comfort_settings(s, true).widescreen == Widescreen::off);
+    }
+    // The shapes by their words (#2934); the three words of before mean what they did.
+    for (const auto& [word, w] : {std::pair{"off", Widescreen::off},
+                                  {"crisp", Widescreen::crisp},
+                                  {"fill", Widescreen::fill},
+                                  {"16:9", Widescreen::shape_16_9},
+                                  {"21:9", Widescreen::shape_21_9},
+                                  {"32:9", Widescreen::shape_32_9}}) {
+        CAPTURE(word);
+        CHECK(parse_comfort_settings(std::string{"widescreen = "} + word).settings.widescreen == w);
+        CHECK(keeps_shape(w) == (w != Widescreen::crisp && w != Widescreen::fill));
+        CHECK(fills_window(w) == (w != Widescreen::crisp && w != Widescreen::off));
     }
     const ComfortParse bad = parse_comfort_settings("widescreen = yes\n");
     CHECK(bad.warnings.size() == 1);

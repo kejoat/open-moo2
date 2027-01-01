@@ -39,7 +39,7 @@ render::ScalingSettings run_scaling(const Options& options, Widescreen setting, 
         return s;
     }
     s.mode = render::AspectMode::wide;
-    s.fill = setting == Widescreen::fill || fills_height;
+    s.fill = fills_window(setting) || fills_height;
     s.zoom = fills_height ? 0 : picture_size;
     return s;
 }
@@ -126,7 +126,7 @@ std::int32_t box_factor(render::Size area, const Options& options, Widescreen se
     const std::int32_t shown = scale(picture_size);
     // "Fill" is softened and has no whole step of its own: the largest one of the window stands for it (#1117).
     const std::int32_t whole = scale(0);
-    const std::int32_t today = whole == 0 && setting == Widescreen::fill ? render::picture_steps(area).largest : whole;
+    const std::int32_t today = whole == 0 && fills_window(setting) ? render::picture_steps(area).largest : whole;
     return shown > 0 ? std::max(today / shown, 1) : 1;
 }
 

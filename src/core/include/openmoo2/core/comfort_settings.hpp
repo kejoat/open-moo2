@@ -101,8 +101,17 @@ enum class Language : unsigned char { english, german };
 // Widescreen (#164, #438, docs/design/widescreen.md, tall-screens.md), Modern only: off = the 640x480 screen with bars;
 // crisp = screens as wide and high as the window at a whole-number scale, where that adds few enough rows; fill =
 // always 480 rows as high as the window. The default is for new players; a file without the line means crisp, the
-// default until 2026-12-25 (silent_file_config, #1055).
-enum class Widescreen : unsigned char { off, crisp, fill };
+// default until 2026-12-25 (silent_file_config, #1055). The shapes (#2934): as fill, in a picture of that shape.
+enum class Widescreen : unsigned char { off, crisp, fill, shape_16_9, shape_21_9, shape_32_9 };
+inline constexpr int kWidescreenCount = 6;
+// Whether the picture is enlarged as Widescreen::fill does.
+[[nodiscard]] constexpr bool fills_window(Widescreen setting) noexcept {
+    return setting >= Widescreen::fill;
+}
+// Whether the picture always has one shape; off is the original's 4:3.
+[[nodiscard]] constexpr bool keeps_shape(Widescreen setting) noexcept {
+    return setting != Widescreen::crisp && setting != Widescreen::fill;
+}
 
 // The player's own selections of rules and bug fixes in the Rules window of the Remake, in the words of
 // sim/remembered_rules.hpp; unset = there is none.

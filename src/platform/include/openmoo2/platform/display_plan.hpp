@@ -96,11 +96,21 @@ inline constexpr render::Size kSmallestWindow{320, 240};
 
 [[nodiscard]] StartPlan plan_start(std::span<const Monitor> monitors, const StartWish& wish);
 
+// The shape of a picture (#2934) as two numbers, {16, 9}; empty = any. Whether a size has it: two percent more or less
+// are the same, so 1366x768 is 16:9, and 2560x1080, 3440x1440 and 3840x1600 are all 21:9 (exactly 64:27).
+[[nodiscard]] constexpr bool no_size(render::Size s) noexcept {
+    return s.w <= 0 || s.h <= 0;
+}
+[[nodiscard]] bool has_shape(render::Size size, render::Size shape) noexcept;
+// The largest picture of that shape in `area`; the whole of it when it has the shape itself or may have any.
+[[nodiscard]] render::Size largest_of_shape(render::Size area, render::Size shape) noexcept;
+
 // The resolutions to choose from in full screen, largest first: each once whatever its refresh rates, at least 640x480,
-// smaller than the monitor's own (that is "automatic") and lying or standing as the monitor does.
-[[nodiscard]] std::vector<render::Size> full_screen_sizes(const Monitor& monitor);
-// Window sizes to choose from that fit on the monitor, largest first.
-[[nodiscard]] std::vector<render::Size> window_sizes(const Monitor& monitor);
+// smaller than the monitor's own (that is "automatic") and lying or standing as the monitor does. With a shape: those
+// of it, and the usual ones of it that the monitor does not report; the picture is only enlarged, so each is possible.
+[[nodiscard]] std::vector<render::Size> full_screen_sizes(const Monitor& monitor, render::Size shape = {});
+// Window sizes to choose from that fit on the monitor, largest first; with a shape the usual ones of it.
+[[nodiscard]] std::vector<render::Size> window_sizes(const Monitor& monitor, render::Size shape = {});
 // The resolution to draw at: `chosen` when the monitor can hold it and it is smaller than its own; else empty.
 [[nodiscard]] render::Size drawn_resolution(render::Size chosen, render::Size monitor_pixels) noexcept;
 

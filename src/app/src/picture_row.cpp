@@ -53,7 +53,7 @@ PictureRow::PictureRow(std::function<render::Size()> area) : area_(std::move(are
 
 void PictureRow::refresh(const ComfortSettings& values) {
     const render::Size area = area_ ? area_() : render::kClassicSize;
-    const bool fill = values.widescreen == Widescreen::fill;
+    const bool fill = fills_window(values.widescreen);
     const render::Presentation automatic = picture_in(area, 0, fill);
     const render::PictureSteps steps = render::picture_steps(area);
     texts_.clear();

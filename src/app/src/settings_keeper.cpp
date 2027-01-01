@@ -60,6 +60,14 @@ void SettingsKeeper::take_window(ProgramChange change) {
     waiting_ = true;
 }
 
+void SettingsKeeper::let_go_of_shape() {
+    OPENMOO2_LOG_INFO("app", "the window has another shape by hand: Widescreen is 'fill' now");
+    p_.stored.widescreen = p_.comfort.widescreen = Widescreen::fill;
+    window_changed_ = true;
+    call(p_.act);
+    write();
+}
+
 void SettingsKeeper::release(const std::vector<std::string>& keys) {
     released_.insert(released_.end(), keys.begin(), keys.end());
     waiting_ = true;

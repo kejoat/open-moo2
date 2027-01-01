@@ -324,3 +324,70 @@ TEST_CASE("display control: a minimised window does not pop up when its monitor 
         CHECK(run.device.places == places + 1);
     }
 }
+
+TEST_CASE("display control: only the player's hand counts as another size (#2934)", "[platform][display][shape]") {
+    Run run;
+    const auto round = [&run](std::int64_t later) {
+        run.clock += later;
+        run.control->look(run.clock);
+        return run.control->take_player_size();
+    };
+    CHECK(round(0) == Size{});  // the first look
+    CHECK(round(5000) == Size{});
+    // Dragged at its edge: told once. Moved only: not at all.
+    run.device.now.window = {100, 100, 900, 700};
+    CHECK(round(16) == Size{900, 700});
+    CHECK(round(16) == Size{});
+    run.device.now.window = {300, 120, 900, 700};
+    CHECK(round(16) == Size{});
+    // Maximized by hand, and back.
+    run.device.now = {.window = {0, 32, 1920, 1008}, .maximized = true};
+    CHECK(round(16) == Size{1920, 1008});
+    run.device.now = {.window = {300, 120, 900, 700}};
+    CHECK(round(16) == Size{900, 700});
+    // What the game does is not told, also when the system takes its time and cuts a little off.
+    run.control->choose_window_size({1280, 720});
+    CHECK(round(16) == Size{});
+    run.device.now.window.h = 718;
+    CHECK(round(200) == Size{});
+    CHECK(round(5000) == Size{});
+    run.control->toggle();
+    CHECK(round(16) == Size{});
+    run.control->toggle();
+    CHECK(round(16) == Size{});
+    run.control->choose_monitor(2);
+    CHECK(round(16) == Size{});
+    CHECK(round(5000) == Size{});
+    // Nor what a monitor does that goes.
+    run.monitors({test::made_up(2, "Left", {0, 0, 1280, 720}, true)});
+    CHECK(run.control->take_player_size() == Size{});
+}
+
+TEST_CASE("display control: a shape changes what has another one to the largest of it (#2934)",
+          "[platform][display][shape]") {
+    constexpr Size k16_9{16, 9}, k21_9{64, 27};
+    Run run(std::nullopt, false, {test::made_up(1, "Wide", {0, 0, 5120, 2160}, true)});
+    CHECK(run.control->choose_shape(k16_9));
+    CHECK(run.control->window_size() == Size{3200, 1800});
+    CHECK(Size{run.device.now.window.w, run.device.now.window.h} == Size{3200, 1800});
+    run.control->choose_window_size({1280, 720});
+    const int places = run.device.places;
+    CHECK_FALSE(run.control->choose_shape(k16_9));  // it has that shape
+    CHECK_FALSE(run.control->choose_shape({}));
+    CHECK(run.device.places == places);
+    // Behind full screen the window waits until it is seen again; a resolution of another shape goes at once.
+    run.control->toggle();
+    run.control->choose_resolution({1920, 1080});
+    CHECK(run.control->choose_shape(k21_9));
+    CHECK(run.control->resolution() == Size{});
+    CHECK(run.control->window_size() == Size{1280, 720});
+    CHECK_FALSE(run.control->choose_shape({}));  // changed the mind: the window is as it was
+    run.control->toggle();
+    CHECK(run.control->window_size() == Size{1280, 720});
+    run.control->toggle();
+    CHECK_FALSE(run.control->choose_shape(k21_9));
+    run.control->toggle();
+    CHECK(run.control->window_size() == Size{3840, 1600});
+    CHECK_FALSE(run.control->full_screen());
+    CHECK(Size{run.device.now.window.w, run.device.now.window.h} == Size{3840, 1600});
+}
