@@ -220,3 +220,20 @@ TEST_CASE("campaign checks: a population is at least one", "[campaign]") {
     opens(least("treasury", "-50"));  // debts
     opens(least("income", "-50"));
 }
+
+TEST_CASE("campaign checks: no language and no difficulty stands in its list twice", "[campaign]") {
+    says(changed({{kBoth, "[\"en\", \"de\", \"en\"]"}}), "\"languages\" has the value \"en\" twice",
+         "\"languages\" hat den Wert \"en\" zweimal");
+    const auto levels = [](std::string_view list) {
+        return changed(
+            {{kPlayer, std::string{kPlayer} + " \"difficulty\": { \"levels\": " + std::string{list} + " },"}});
+    };
+    says(levels("[\"easy\", \"easy\"]"), "\"levels\" has the value \"easy\" twice",
+         "\"levels\" hat den Wert \"easy\" zweimal");
+    opens(levels("[\"easy\", \"hard\"]"));
+    // In a saved game each of them counts once.
+    const ReadResult saved =
+        read_campaign(changed({{kBoth, "[\"en\", \"de\", \"en\"]"}}), "campaign.json", FilesFrom::save);
+    REQUIRE(saved.campaign);
+    CHECK(saved.campaign->languages == std::vector<std::string>{"en", "de"});
+}
