@@ -1462,10 +1462,15 @@ bool Work::save_now() {
 
 // What the storage has to tell goes to the page with everything else.
 void Work::listen() {
-    if (const Words said = storage_->take_note(); !said.empty()) {
-        const std::string gap = taken_back_.empty() ? "" : " ";  // nobody has read the one before yet
-        taken_back_ = {taken_back_.en + gap + said.en, taken_back_.de + gap + said.de};
+    add_note(storage_->take_note());
+}
+
+void Work::add_note(const Words& said) {
+    if (said.empty() || taken_back_.en.ends_with(said.en)) {
+        return;
     }
+    const std::string gap = taken_back_.empty() ? "" : " ";  // nobody has read the one before yet
+    taken_back_ = {taken_back_.en + gap + said.en, taken_back_.de + gap + said.de};
 }
 
 bool Work::store() {
@@ -1551,7 +1556,7 @@ std::optional<Choice> Work::question() {
     auto found = storage_->question(document_);
     listen();
     if (!found) {
-        taken_back_ = found.error();  // nothing is asked, and nothing is chosen
+        add_note(found.error());  // nothing is asked, and nothing is chosen
         return std::nullopt;
     }
     lamp_ = *found ? lamp_ : Lamp::saving;  // the other version is not there any more

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "../held_file.hpp"
 #include "../test_tmp.hpp"
 #include "kept_copies.hpp"
 #include "made_up_galaxy.hpp"
@@ -667,4 +668,32 @@ TEST_CASE("guide: while two versions wait for an answer the work is kept every f
     CHECK(test::copies_in(copies_folder(root) / work->folder().filename()).size() == 1);
     REQUIRE(test::answer(*work, false).empty());
     CHECK(work->lamp() == Work::Lamp::saved);
+}
+
+TEST_CASE("guide: a damaged saving is told, also when the files cannot be read at that moment (#2890)",
+          "[editor][guide]") {
+    const fs::path root = test::own_root("guide-two-notes");
+    const auto work = new_work(root);
+    REQUIRE(work->type(Work::Text::title, "t", "Mine").empty());
+    REQUIRE(work->save_now());
+    const fs::path file = work->folder() / "text" / "en.json";
+    std::ofstream(file, std::ios::binary) << R"({"title": "Theirs"})";
+    work->look_outside();
+    REQUIRE(work->lamp() == Work::Lamp::outside);
+    std::ofstream(Copies{copies_folder(root) / work->folder().filename()}.state(), std::ios::binary) << "damaged";
+    (void)work->take_note();
+    test::HeldFile held{file};
+    if (std::ifstream{file}) {
+        SKIP("this user reads every file");
+    }
+    CHECK_FALSE(work->question());
+    CHECK_FALSE(work->question());  // the same reason once more is said once
+    const Words told = work->take_note();
+    INFO(told.en << "\n" << told.de);
+    CHECK(told.en.find("saved-damaged.omcampaign") != std::string::npos);
+    CHECK(told.de.find("saved-damaged.omcampaign") != std::string::npos);
+    const std::size_t first = told.en.find("en.json");
+    REQUIRE(first != std::string::npos);
+    CHECK(told.de.find("en.json") != std::string::npos);
+    CHECK(told.en.find("en.json", first + 1) == std::string::npos);
 }
