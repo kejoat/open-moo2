@@ -288,6 +288,11 @@ struct Reader {
                         s.reserved_leaders.push_back(static_cast<int>(n.integer));
                     }
                 }
+                if (const JsonValue* const medals = v.find("medals")) {
+                    s.silver_turns = award_number(medals->find("silver_turns"));
+                    s.gold_turns = award_number(medals->find("gold_turns"));
+                }
+                s.own_lines = own_lines_in(v, s.kind);
                 links(v, s);
                 break;
             case StationKind::scene: {
@@ -308,7 +313,9 @@ struct Reader {
                 const std::vector<JsonValue>& pages = list_in(v, "epilogue");
                 s.pages = pages.size();
                 s.victory = text_in(v, "result") != "defeat";
-                s.by_hand = !only(v, {"id", "kind", "title", "at", "result", "points", "epilogue"}) ||
+                s.points = award_number(v.find("points"));
+                s.own_lines = own_lines_in(v, s.kind);
+                s.by_hand = !only(v, {"id", "kind", "title", "at", "result", "points", "epilogue", "card_lines"}) ||
                             !std::ranges::all_of(pages, [](const JsonValue& page) { return only(page, {"text"}); });
                 break;
             }
@@ -445,6 +452,7 @@ Chart read_chart(const Document& document) {
     }
     mark_behind_maps(out);
     out.play_on = play_on_in(*read.file, nullptr);
+    out.ranks = read.file->find("ranks") != nullptr;
     const JsonValue* player = read.file->find("player");
     out.by_hand =
         out.by_hand || read.file->find("script") != nullptr || player == nullptr || !whole_in(*player, "race");

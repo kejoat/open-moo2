@@ -629,6 +629,84 @@ TEST_CASE("chart: whether the player may stay on a won map, for all and for one 
     CHECK_FALSE(did.fault.en.empty());
 }
 
+TEST_CASE("chart: medals, points, ranks and lines of one's own come and go, what a hand has written stays (#2929)",
+          "[editor][chart]") {
+    const auto work = new_work();
+    REQUIRE(work->tell_story("s", Story::two_maps).fault.en.empty());
+    std::string map, end;
+    for (const ChartStation& s : work->chart().stations) {
+        (s.kind == StationKind::map ? map : end) = s.id;
+    }
+    const auto files_before = work->document().files().files;
+    const auto change = [&](const auto& step) {
+        const auto did = work->change_chart("card", step);
+        INFO(did.fault.en);
+        CHECK(did.fault.en.empty());
+    };
+    const auto read = [&] {
+        const auto package = campaign::open_package(work->document().files());
+        INFO((package ? std::string{} : campaign::sentences_of(package.error())));
+        REQUIRE(package.has_value());
+        return *package;
+    };
+    using campaign::Level;
+    change([&](const ChartEdit& e) { return e.set_medal(map, false, 60); });
+    change([&](const ChartEdit& e) { return e.set_medal(map, true, 40); });
+    change([&](const ChartEdit& e) { return e.set_points(end, 50); });
+    change([&](const ChartEdit& e) { return e.toggle_ranks(); });
+    change([&](const ChartEdit& e) { return e.toggle_line(map); });
+    change([&](const ChartEdit& e) { return e.toggle_line(end); });
+    CHECK(work->chart().find(map)->silver_turns == 60);
+    CHECK(work->chart().find(map)->gold_turns == 40);
+    CHECK(work->chart().find(end)->points == 50);
+    CHECK(work->chart().ranks);
+    CHECK_FALSE(work->chart().find(map)->by_hand);  // the guide and the other pages go on with such a map
+    CHECK_FALSE(work->chart().find(end)->by_hand);
+    {
+        const auto package = read();
+        const campaign::Campaign& c = package->campaign;
+        CHECK(c.station(map)->map.silver_turns.at(Level::hard) == 60);
+        CHECK(c.station(map)->map.gold_turns.at(Level::easy) == 40);
+        CHECK(c.station(end)->ending.points.at(Level::normal) == 50);
+        REQUIRE(c.ranks.size() == campaign::kMostRanks);
+        CHECK(c.ranks.front().points == 0);
+        CHECK(package->texts.find(c.ranks.back().name, "en") == "Admiral");
+        CHECK(c.station(map)->map.result_lines.size() == 1);
+        CHECK(c.station(end)->ending.card_lines.size() == 1);
+    }
+    change([&](const ChartEdit& e) { return e.set_medal(map, true, 0); });
+    CHECK(work->chart().find(map)->silver_turns == 60);
+    change([&](const ChartEdit& e) { return e.set_medal(map, false, 0); });
+    change([&](const ChartEdit& e) { return e.set_points(end, 0); });
+    change([&](const ChartEdit& e) { return e.toggle_ranks(); });
+    change([&](const ChartEdit& e) { return e.toggle_line(map); });
+    change([&](const ChartEdit& e) { return e.toggle_line(end); });
+    CHECK(work->document().files().files == files_before);  // not a word of it is left, in no language
+
+    // A number for each difficulty, several lines, one with a condition: this page does not touch them.
+    const std::string folder = std::string{OPENMOO2_SOURCE_DIR} + "/docs/design/campaign-format/the-caravan";
+    auto caravan = campaign::read_folder(folder);
+    REQUIRE(caravan.has_value());
+    for (auto& [name, text] : caravan->files) {
+        if (const auto at = text.find("\"silver_turns\": 60"); at != std::string::npos) {
+            text.replace(at, 18, "\"silver_turns\": { \"easy\": 9, \"normal\": 8, \"hard\": 7 }");
+        }
+    }
+    const auto document = Document::open(*caravan);
+    REQUIRE(document.has_value());
+    const Chart chart = read_chart(*document);
+    const ChartEdit edit(*document, chart);
+    CHECK(chart.find("well")->silver_turns == kAwardByHand);
+    CHECK(chart.find("well")->gold_turns == 40);
+    CHECK(chart.find("well")->own_lines == OwnLines::one);
+    CHECK(chart.find("sea")->own_lines == OwnLines::by_hand);
+    CHECK_FALSE(edit.set_medal("well", false, 50).has_value());
+    CHECK(edit.set_medal("well", true, 50).has_value());
+    CHECK_FALSE(edit.toggle_line("sea").has_value());
+    CHECK_FALSE(edit.set_points("well", 5).has_value());
+    CHECK_FALSE(edit.set_medal("sea", true, 5).has_value());
+}
+
 TEST_CASE("chart: what comes along into a map is switched on and off, limits by hand stay (#2488)", "[editor][chart]") {
     const auto work = new_work();
     REQUIRE(work->tell_story("s", Story::two_maps).fault.en.empty());

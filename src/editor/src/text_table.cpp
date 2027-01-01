@@ -48,7 +48,9 @@ struct Place {
 
 // Where a text stands, in the words of the editor.
 Words where_words(const Path& named) {
-    constexpr std::array<Place, 16> kPlaces{{{"title", "name", "Name"},
+    constexpr std::array<Place, 18> kPlaces{{{"title", "name", "Name"},
+                                             {"result_lines", "page after the map", "Seite nach der Karte", true},
+                                             {"card_lines", "card at the end", "Urkunde am Ende", true},
                                              {"summary", "description", "Beschreibung"},
                                              {"ruler", "ruler", "Herrscher"},
                                              {"steps", "page", "Seite", true},
@@ -67,6 +69,9 @@ Words where_words(const Path& named) {
     const std::string_view part = member_at(named, 1);
     if (part == "scenes") {
         return {std::format("talk {}", number_at(named, 2) + 1), std::format("Gespräch {}", number_at(named, 2) + 1)};
+    }
+    if (part == "ranks") {
+        return {std::format("rank {}", number_at(named, 2) + 1), std::format("Rang {}", number_at(named, 2) + 1)};
     }
     const std::size_t at = part == kStations ? kNode : 2;
     const auto place = std::ranges::find(kPlaces, member_at(named, at), &Place::member);

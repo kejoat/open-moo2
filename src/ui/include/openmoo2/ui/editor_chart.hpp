@@ -122,6 +122,8 @@ private:
     [[nodiscard]] const editor_chart::View& view(const editor_chart::Places& at) const;
     void station_spots(std::vector<Spot>& out, const editor_chart::Places& at) const;
     void campaign_spots(std::vector<Spot>& out, const editor_chart::Places& at) const;
+    void award_spots(std::vector<Spot>& out, render::Rect row, int id, Bilingual word, int value) const;
+    void press_award(const std::string& station, int id);
     void status_spots(std::vector<Spot>& out, const editor_chart::Places& at) const;
     void key_spots(std::vector<Spot>& out, const editor_chart::Places& at) const;
     // ---- words ----
@@ -237,6 +239,10 @@ inline constexpr int kMapPlayOn = 354;  // whether the player may stay on the ma
 inline constexpr int kMapBring = 355;   // whether something comes along into the map
 inline constexpr int kLeaderBefore = 356, kMapReserve = 357, kLeaderAfter = 358;
 inline constexpr int kBringShips = 390, kBringDesigns = 391;
+// Silver and gold of a map, each with its lamp, less and more; the same for the points of an ending (#2929).
+inline constexpr int kSilver = 392, kGold = 395, kPoints = 450;
+inline constexpr int kOwnLine = 398;  // a line of the author on the page after the map or on the card
+inline constexpr int kRanks = 403;    // names of his own for the ranks
 inline constexpr int kCampaignTitle = 400, kGuide = 401, kPlayOn = 402;  // the last: the same for every map
 inline constexpr int kStart = 410;                                       // + its number
 inline constexpr int kReadyStory = 430;                                  // + its number
