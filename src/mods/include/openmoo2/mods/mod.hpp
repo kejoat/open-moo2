@@ -91,6 +91,7 @@ struct Mod {
     std::vector<std::string> shown{};  // the names of the numbers that the script may show a person in them
     // mod.json, the words and both texts as a mod of their own, for the save; empty without a script.
     std::vector<std::uint8_t> carried{};
+    std::string mark{};    // SHA-256 of it: what the player has allowed is asked for all the time
     std::string sha256{};  // of the file, empty = a folder
     // SHA-256 of what a game takes from it: the main file, the words, the numbers and the script. Names are only shown,
     // so a save says the same with and without them.

@@ -520,7 +520,7 @@ at the player's own computer.
 **The report page, as it is built.**
 
 - **For the player:** X on the galaxy map (a key of the player's own list) opens the page; with several pages the list of this game's scripts comes first. MODS in the game menu of a running game opens the same list: how each script stands, its page, the
-  button that ends its script in this game after a question, and the way to the window Mods. A script that was ended so stands in the save as `declined`. Nothing opens over a box, a turn or a battle: the key belongs to the map alone.
+  button that ends its script in this game after a question, and the way to the window Mods. A script that was ended so stands in the save as `declined`; an older save of the game still has it, and the question says so. Nothing opens over a box, a turn or a battle: the key belongs to the map alone. In the main menu MODS is the window Mods, also when a game was left.
 - **For the script:** `on("page", function(event) ... end)` names the parts from top to bottom. `page.heading`, `page.text` and `page.bar` begin a part with a text of the mod, whose places `{1}` to `{9}` the next values fill. `page.table` begins a table,
   `page.column` names its columns, `page.row` begins a row, whose cells the next values fill. A value is `page.number` (nil = a dash), `page.word` (a text of the mod), `page.empire_name` or `page.colony_name`, which name somebody by his place in a list. `{money}` and `{research}` in any text of a mod, messages included, are the units of the player's data (`mods::with_units`). Bars behind each other share their beginning and, with a number below 0 among them, a zero line.
 - **Limits of a page:** 200 parts, 8 columns, 500 rows of all tables together, 9 places in a text, 1,000 letters in a text, 60 in a cell, 20,000 on the page. A part costs 40 instructions, a question 200.
@@ -531,11 +531,14 @@ at the player's own computer.
 |---|---|---|
 | `turn`, `own`, `own_at` | his own record in the copy; the record of his turns (`empire-record.md`) | nil: a turn the record does not have |
 | `colony` | the colonies list of the copy: his own only | nil: behind the last one |
-| `met_empires`, `empire_name` | the list of races of the copy. An empire without a name there is left out | |
+| `met_empires`, `empire_name` | the list of races of the copy, as the screen of the races shows it: whom he has met, and who is gone, whom everybody knows by name also without having met him | an empire he has lost the contact with is not in it |
 | `relation`, `dealings` | the same list | nil while he has not met the empire: the copy has zeros there, and those are no answer. Gone: `gone`, no dealings |
 | `shown` | what `act.show` noted for him; the numbers of other persons are not looked at | nil |
 
 Lists are counted 1, 2, 3; no number of a record gets out. How an empire feels about him is not offered: the copy does not have it.
+
+**An older game** goes on with the list of functions its scripts began with. Every row of the list says since which version it is there (`FunctionInfo::since`), the save holds the number of its rules (`kScriptRules`, 2 since `act.show`), and `API_VERSION` of a
+script is that number. So a game begun with number 1 runs on as it did, without `act.show`; a test compares it with what the older program needed, instruction by instruction. A number below `kOldestRules` or one this program does not know yet ends the scripts, and the player reads one sentence.
 
 **Each kind of script is named for what it may call.** Every row of the list of functions names the kinds that have it (`For`), and so does every moment. A new kind of script begins with nothing. A test lists by name what each kind has.
 
