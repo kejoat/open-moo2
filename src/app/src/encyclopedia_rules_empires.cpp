@@ -267,11 +267,13 @@ void votes(RuleWriter& w) {
             "bekommt. Enthaltungen sind erlaubt, zählen in der Gesamtzahl aber mit.")
         .part()
         .say(
-            "An empire at war with you never votes for you, an ally leans to you for certain. With all others their "
+            "An empire at war with you never votes for you. An ally does, or votes for nobody when it leans to the "
+            "other candidate as well. With all others their "
             "<rule:mood|mood> and a throw of the dice decide. It helps when you have a pact, trade or research with "
             "them, when they voted for you last time, and when they are at war with the other candidate. The trait "
             "{r463} helps, {r462} hurts a lot.",
-            "Ein Reich, das mit dir Krieg führt, wählt dich nie, ein Verbündeter neigt sicher zu dir. Bei allen "
+            "Ein Reich, das mit dir Krieg führt, wählt dich nie. Ein Verbündeter wählt dich, oder niemanden, wenn er "
+            "auch zum anderen Kandidaten neigt. Bei allen "
             "anderen entscheiden ihre <rule:mood|Stimmung> und das Los. Es hilft, wenn ihr einen Pakt, Handel oder "
             "Forschung vereinbart habt, wenn sie dich letztes Mal gewählt haben und wenn sie mit dem anderen "
             "Kandidaten Krieg führen. Die Eigenschaft {r463} hilft, {r462} schadet sehr.")

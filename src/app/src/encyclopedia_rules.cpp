@@ -171,19 +171,30 @@ RulePage gravity_lines(const RulesBook& book) {
 
 namespace {
 
-// A price as the data writes it, "[-4]" or "(6)": its end, 0 when there is none at `at`.
-std::size_t price_end(std::string_view text, std::size_t at) {
+// A price as the data writes it, "[-4]" or "(6)", in one language with the word for it inside, "(Costo: 6)": its end, 0
+// when there is none at `at`. `named`: whether the word stands inside.
+std::size_t price_end(std::string_view text, std::size_t at, bool* named = nullptr) {
+    constexpr std::size_t kLongestWord = 12;
     const char open = text[at];
     if (open != '[' && open != '(') {
         return 0;
     }
+    const auto digit = [&text](std::size_t k) { return k < text.size() && text[k] >= '0' && text[k] <= '9'; };
     std::size_t k = at + 1;
+    const std::size_t colon = text.find_first_of(":()[]", k);
+    const bool word = colon != std::string_view::npos && text[colon] == ':' && colon - k <= kLongestWord;
+    if (word) {
+        k = text.find_first_not_of(' ', colon + 1);
+    }
     k += k < text.size() && (text[k] == '-' || text[k] == '+') ? std::size_t{1} : std::size_t{0};
     const std::size_t digits = k;
-    while (k < text.size() && text[k] >= '0' && text[k] <= '9') {
+    while (digit(k)) {
         ++k;
     }
-    return k > digits && k < text.size() && text[k] == (open == '[' ? ']' : ')') ? k + 1 : 0;
+    if (named != nullptr) {
+        *named = word;
+    }
+    return k != digits && k < text.size() && text[k] == (open == '[' ? ']' : ')') ? k + 1 : 0;
 }
 
 }  // namespace
@@ -192,10 +203,12 @@ std::string without_pick_prices(std::string text) {
     constexpr std::size_t kLongestWord = 16;  // "Cost", "Kosten" and their like, before the price of an ability
     const auto blank = [](char c) { return c == ' ' || c == '\n'; };
     for (std::size_t at = 0; at < std::min(text.size(), kLongestWord); ++at) {
-        const std::size_t end = price_end(text, at);
+        bool named = false;
+        const std::size_t end = price_end(text, at, &named);
         if (end != 0) {
-            if (end < text.size() && text[end] == ':') {
-                std::size_t begin = end + 1;
+            const bool colon = end < text.size() && text[end] == ':';
+            if (colon || (named && at == 0)) {
+                std::size_t begin = end + (colon ? std::size_t{1} : std::size_t{0});
                 while (begin < text.size() && blank(text[begin])) {
                     ++begin;
                 }
