@@ -114,6 +114,31 @@ std::string difficulty_word(const Session& session, int difficulty) {
     return data_word(session, kWords.at(k), std::format("{}", k + 1), std::format("{}", k + 1));
 }
 
+}  // namespace
+
+std::string new_game_words(const Session& session, const sim::NewGameSettings& settings) {
+    using Words = std::array<std::string_view, 2>;
+    constexpr std::array<Words, 4> kSizes{{{"small galaxy", "kleine Galaxie"},
+                                           {"medium galaxy", "mittlere Galaxie"},
+                                           {"large galaxy", "große Galaxie"},
+                                           {"huge galaxy", "riesige Galaxie"}}};
+    constexpr std::array<Words, 3> kAges{
+        {{"rich in ore", "reich an Erz"}, {"average age", "mittleres Alter"}, {"rich in life", "reich an Leben"}}};
+    constexpr std::array<Words, 3> kTechs{{{"early technology", "frühe Technologie"},
+                                           {"average technology", "mittlere Technologie"},
+                                           {"late technology", "späte Technologie"}}};
+    std::string out = difficulty_word(session, settings.difficulty);
+    const auto add = [&](const Words& word) { out += ", " + words(session, word[0], word[1]); };
+    add(kSizes.at(std::min<std::size_t>(settings.galaxy_size, kSizes.size() - 1)));
+    add(kAges.at(std::min<std::size_t>(settings.galaxy_age, kAges.size() - 1)));
+    add(kTechs.at(std::min<std::size_t>(settings.tech_level, kTechs.size() - 1)));
+    add(settings.random_events ? Words{"with events", "mit Ereignissen"} : Words{"no events", "ohne Ereignisse"});
+    add(settings.antarans ? Words{"with invaders", "mit Angreifern"} : Words{"no invaders", "ohne Angreifer"});
+    return out;
+}
+
+namespace {
+
 // "Recommended", or how many rules are others than the recommended ones of today. In a game of an older version the
 // player need not have changed any of them: the list has grown since, so the page does not say "changed".
 std::string rules_words(const Session& session) {

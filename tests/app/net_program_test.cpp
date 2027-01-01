@@ -2913,13 +2913,13 @@ TEST_CASE("network seats: the game a guest has come back to is the one used last
     Programs p("openmoo2-seats-order", {1}, {.least = 1, .most = 10});
     const auto store = std::make_shared<app::SeatStore>(seats_file("openmoo2-seats-order-file"));
     const app::SeatSecret his = p.joined(1).guest().secret();
-    REQUIRE(store->keep_seat_at(p.place, his));
+    REQUIRE(store->keep_seat_at({.place = p.place, .secret = his}));
     for (int n = 0; n < 15; ++n) {
-        REQUIRE(store->keep_seat_at("place" + std::to_string(n), his));
+        REQUIRE(store->keep_seat_at({.place = "place" + std::to_string(n), .secret = his}));
     }
     p.joined(1).keep_seat_in(store, true);  // his program has it from there
     p.round();
-    REQUIRE(store->keep_seat_at("one-more", his));
+    REQUIRE(store->keep_seat_at({.place = "one-more", .secret = his}));
     CHECK(store->seat_at(p.place) == his);
     CHECK_FALSE(store->seat_at("place0"));
 }
@@ -2931,7 +2931,7 @@ TEST_CASE("network seats: a program with the secret of another game asks once as
     app::SeatSecret stale{};
     stale.fill(9);
     const auto store = std::make_shared<app::SeatStore>(seats_file("openmoo2-seats-stale-file"));
-    REQUIRE(store->keep_seat_at(p.place, stale));
+    REQUIRE(store->keep_seat_at({.place = p.place, .secret = stale}));
     const bool of_the_file = GENERATE(true, false);
     CAPTURE(of_the_file);
     const auto session = program(p.t.data, std::nullopt);
@@ -3374,8 +3374,7 @@ TEST_CASE("network room flow: nobody plays before the game begins, and then ever
     REQUIRE(Opened::line_of(first).turn().has_value());
     CHECK(Opened::line_of(first).turn()->gathers);
     CHECK_FALSE(Opened::line_of(first).may_sit());
-    CHECK(first.shown() == "hand-over");
-    CHECK(says(first).line == "The game begins when everybody is here");
+    CHECK(first.shown() == "net-room");  // that of a guest
     CHECK_FALSE(app::human_at_computer(*o.session).has_value());
     CHECK(app::console_buttons(*o.session).empty());
 

@@ -100,7 +100,8 @@ bool GameToBe::remove(sim::PlayerId seat) {
 
 bool GameToBe::possible(const NewGameChoices& choice) const {
     if (choice.race >= sim::kRaceCount || choice.banner >= banners_of(settings_) || choice.ruler_name.empty() ||
-        !possible_name(choice.ruler_name) || choice.names_unknown) {
+        choice.ruler_name.front() == ' ' || choice.ruler_name.back() == ' ' || !possible_name(choice.ruler_name) ||
+        choice.names_unknown) {
         return false;
     }
     if (!choice.custom_picks) {

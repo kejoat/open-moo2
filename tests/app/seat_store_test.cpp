@@ -20,6 +20,8 @@
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/private_file.hpp"
+#include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/core/sha256.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -59,8 +61,8 @@ TEST_CASE("seat store: the seats of a game and those at other computers come bac
     CHECK_FALSE(fs::exists(store.file()));
     REQUIRE(store.keep_seats(kGame, {{1, secret(1)}, {4, secret(2)}}));
     REQUIRE(store.keep_seats(kOther, {{1, secret(3)}}));
-    REQUIRE(store.keep_seat_at("192.168.1.20:47624", secret(4)));
-    REQUIRE(store.keep_seat_at("[fe80::1]:47624", secret(5)));
+    REQUIRE(store.keep_seat_at({.place = "192.168.1.20:47624", .secret = secret(4)}));
+    REQUIRE(store.keep_seat_at({.place = "[fe80::1]:47624", .secret = secret(5)}));
     const app::SeatStore again(store.file());  // the next start
     CHECK(again.seats_of(kGame) == app::SeatStore::Seats{{1, secret(1)}, {4, secret(2)}});
     CHECK(again.seats_of(kOther) == app::SeatStore::Seats{{1, secret(3)}});
@@ -76,16 +78,16 @@ TEST_CASE("seat store: the seats of a game and those at other computers come bac
     const std::vector<std::string> typed{"192.168.1.20 : 47624", "192.168.1.20%20:%2047624", "a\nhost b", "\xC3\xBC",
                                          "%"};
     for (std::size_t n = 0; n < typed.size(); ++n) {
-        REQUIRE(store.keep_seat_at(typed[n], secret(static_cast<std::uint8_t>(20 + n))));
+        REQUIRE(store.keep_seat_at({.place = typed[n], .secret = secret(static_cast<std::uint8_t>(20 + n))}));
     }
     for (std::size_t n = 0; n < typed.size(); ++n) {
         CHECK(again.seat_at(typed[n]) == secret(static_cast<std::uint8_t>(20 + n)));
     }
     CHECK(again.seats_of(kOther).size() == 1);
     // What is no place or no secret.
-    CHECK_FALSE(store.keep_seat_at(std::string(261, 'x'), secret(7)));
-    CHECK_FALSE(store.keep_seat_at("", secret(7)));
-    CHECK_FALSE(store.keep_seat_at("somewhere", {}));
+    CHECK_FALSE(store.keep_seat_at({.place = std::string(261, 'x'), .secret = secret(7)}));
+    CHECK_FALSE(store.keep_seat_at({.place = "", .secret = secret(7)}));
+    CHECK_FALSE(store.keep_seat_at({.place = "somewhere", .secret = {}}));
     CHECK_FALSE(store.keep_seats("no number", {{1, secret(1)}}));
 }
 
@@ -94,7 +96,7 @@ TEST_CASE("seat store: the sixteen games used last stay (#2766)", "[app][net]") 
     const auto game = [](int n) { return app::game_id_from(secret(static_cast<std::uint8_t>(n))); };
     for (int n = 1; n <= 16; ++n) {
         REQUIRE(store.keep_seats(game(n), {{1, secret(1)}, {2, secret(2)}}));
-        REQUIRE(store.keep_seat_at("place" + std::to_string(n), secret(3)));
+        REQUIRE(store.keep_seat_at({.place = "place" + std::to_string(n), .secret = secret(3)}));
     }
     REQUIRE(store.keep_seats(game(1), {{1, secret(9)}}));  // played again
     REQUIRE(store.keep_seats(game(17), {{1, secret(1)}}));
@@ -103,14 +105,14 @@ TEST_CASE("seat store: the sixteen games used last stay (#2766)", "[app][net]") 
     CHECK(store.seats_of(game(3)).size() == 2);
     CHECK(store.seats_of(game(17)).size() == 1);
     CHECK(store.seat_at("place1"));  // the games of others are counted for themselves
-    REQUIRE(store.keep_seat_at("place17", secret(3)));
+    REQUIRE(store.keep_seat_at({.place = "place17", .secret = secret(3)}));
     CHECK_FALSE(store.seat_at("place1"));
 }
 
 TEST_CASE("seat store: a damaged entry does not count, and never gives another secret (#2766)", "[app][net]") {
     app::SeatStore store(fresh("openmoo2-seat-store-damaged"));
     REQUIRE(store.keep_seats(kGame, {{1, secret(1)}, {2, secret(2)}}));
-    REQUIRE(store.keep_seat_at("here", secret(3)));
+    REQUIRE(store.keep_seat_at({.place = "here", .secret = secret(3)}));
     const std::string good = text_of(store.file());
     const app::SeatStore::Seats seats = store.seats_of(kGame);
     // Each byte of the file in turn is another one.
@@ -148,7 +150,7 @@ TEST_CASE("seat store: only a file of this account alone counts, and the next on
           "[app][net]") {
     app::SeatStore store(fresh("openmoo2-seat-store-rights"));
     REQUIRE(store.keep_seats(kGame, {{1, secret(1)}}));
-    REQUIRE(store.keep_seat_at("somewhere", secret(2)));
+    REQUIRE(store.keep_seat_at({.place = "somewhere", .secret = secret(2)}));
     REQUIRE(only_ours(store.file()));
     const std::string same = text_of(store.file());
     REQUIRE(fs::remove(store.file()));
@@ -169,7 +171,7 @@ TEST_CASE("seat store: nothing is written over a file this program cannot read (
     app::SeatStore store(fresh("openmoo2-seat-store-newer"));
     REQUIRE(store.keep_seats(kGame, {{1, secret(1)}}));
     std::string newer = text_of(store.file());
-    newer.replace(newer.find(" 1\n"), 3, " 2\n");
+    newer.replace(newer.find(" 2\n"), 3, " 3\n");
     write(store.file(), newer);
     CHECK(store.seats_of(kGame).empty());
     CHECK_FALSE(store.keep_seats(kOther, {{1, secret(2)}}));
@@ -241,4 +243,64 @@ TEST_CASE("crash: a minidump holds only the stacks as long as somebody asks for 
         CHECK(crash::StacksOnly::now());
     }
     CHECK(crash::StacksOnly::now() == before);
+}
+
+TEST_CASE("seat store: a guest's seats have the person there and the date, one for each game at an address (#2877)",
+          "[app][net]") {
+    app::SeatStore store(fresh("openmoo2-seat-store-places"));
+    const std::string here = "127.0.0.1:47624";
+    CHECK(store.guest_seats().empty());
+    // A game that never began makes room for the next one there.
+    REQUIRE(store.keep_seat_at({.place = here, .secret = secret(1), .host = "Anna"}));
+    REQUIRE(store.keep_seat_at({.place = here, .secret = secret(2), .host = "J\xC3\xBCrgen %", .stardate = 35010}));
+    REQUIRE(store.guest_seats().size() == 1);
+    CHECK(store.guest_seats()[0].host == "J\xC3\xBCrgen %");
+    // Another one that is played: both stay, the one used last first.
+    REQUIRE(store.keep_seat_at({.place = here, .secret = secret(3), .host = "-", .stardate = 35000}));
+    REQUIRE(store.keep_seat_at({.place = "127.0.0.1:5000", .secret = secret(3)}));
+    auto seats = store.guest_seats();
+    REQUIRE(seats.size() == 3);
+    CHECK(seats[0] == app::SeatStore::Guest{.place = "127.0.0.1:5000", .secret = secret(3)});
+    CHECK(seats[1].host == "-");
+    CHECK(seats[2].secret == secret(2));
+    CHECK(store.seat_at(here) == secret(3));
+    // What nobody says anew stays as it was known.
+    REQUIRE(store.keep_seat_at({.place = here, .secret = secret(2)}));
+    seats = app::SeatStore(store.file()).guest_seats();
+    REQUIRE(seats.size() == 3);
+    CHECK(seats[0] ==
+          app::SeatStore::Guest{.place = here, .secret = secret(2), .host = "J\xC3\xBCrgen %", .stardate = 35010});
+    REQUIRE(store.keep_seat_at({.place = here, .secret = secret(2), .stardate = 35200}));
+    CHECK(store.guest_seats()[0].stardate == 35200);
+    CHECK(store.guest_seats()[0].host == "J\xC3\xBCrgen %");
+}
+
+TEST_CASE("seat store: a name with control signs out of a prepared file is none (#2877)", "[app][net]") {
+    const fs::path file = fresh("openmoo2-seat-store-signs");
+    const std::string words = "guest 127.0.0.1:47624 " + app::game_id_from(secret(7)) + " A%0aB 35010";
+    REQUIRE_FALSE(replace_private_file(file, bytes_of("openmoo2-network-seats 2\n" + words + " " +
+                                                      sha256_hex(words).substr(0, 16) + "\n"))
+                      .has_value());
+    const auto seats = app::SeatStore(file).guest_seats();
+    REQUIRE(seats.size() == 1);
+    CHECK(seats[0].host.empty());
+    CHECK(seats[0].stardate == 35010);
+}
+
+TEST_CASE("seat store: a file of the first version is read and written anew (#2877)", "[app][net]") {
+    const fs::path file = fresh("openmoo2-seat-store-first");
+    const auto line = [](const std::string& words) { return words + " " + sha256_hex(words).substr(0, 16) + "\n"; };
+    const std::string hex = app::game_id_from(secret(7));
+    REQUIRE_FALSE(replace_private_file(
+                      file, bytes_of("openmoo2-network-seats 1\n" + line("host " + std::string{kGame} + " 4 " + hex) +
+                                     line("guest 127.0.0.1:47624 " + hex)))
+                      .has_value());
+    app::SeatStore store(file);
+    CHECK(store.seats_of(kGame) == app::SeatStore::Seats{{4, secret(7)}});
+    REQUIRE(store.guest_seats().size() == 1);
+    CHECK(store.guest_seats()[0] == app::SeatStore::Guest{.place = "127.0.0.1:47624", .secret = secret(7)});
+    REQUIRE(store.keep_seat_at({.place = "127.0.0.1:47624", .secret = secret(7), .stardate = 35010}));
+    CHECK(text_of(file).starts_with("openmoo2-network-seats 2\n"));
+    CHECK(store.seats_of(kGame).size() == 1);
+    CHECK(store.guest_seats()[0].stardate == 35010);
 }

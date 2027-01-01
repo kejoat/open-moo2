@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <format>
+#include <iterator>
 #include <string_view>
 #include <utility>
 
@@ -15,6 +16,8 @@
 #include "door_seat.hpp"
 #include "game_inputs.hpp"
 #include "net_room_window.hpp"
+#include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/empire_records.hpp"
 #include "openmoo2/app/game_to_be.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/kept_games.hpp"
@@ -456,7 +459,128 @@ ui::NetRoomScreen::ArtFor room_art_source(Session& session) {
     };
 }
 
+// ---- the room at the computer of a guest ----
+
+// The game this program has joined; null at any other.
+JoinedGame* joined(const Session& session) {
+    auto* const game = dynamic_cast<JoinedGame*>(session.net_game.get());
+    return game != nullptr && !game->over() ? game : nullptr;
+}
+
+ui::Transition back_to_joined_room(Session& session, const std::string& name) {
+    auto room = joined_room_screen(session, name);
+    return room ? ui::Transition::replace(std::move(*room)) : cannot_open(session, room.error());
+}
+
+// What the others have, for the pages: dark there. Only the numbers count.
+std::shared_ptr<HotseatHumans> pages_of_guest(Session& session, const std::string& name) {
+    const RoomWord& room = *joined(session)->room();
+    auto humans = std::make_shared<HotseatHumans>();
+    humans->settings = room.game->settings;
+    humans->network = true;
+    for (const RoomWord::Seat& seat : room.seats) {
+        if (seat.number != room.you && seat.chosen) {
+            humans->chosen.push_back({.race = seat.race_picture, .banner = seat.banner});
+        }
+    }
+    humans->leave = [&session, name] { return back_to_joined_room(session, name); };
+    humans->done = [&session, name](const NewGameChoices& choice) {
+        if (JoinedGame* const game = joined(session)) {
+            game->choose(choice);
+        }
+        return back_to_joined_room(session, name);
+    };
+    return humans;
+}
+
+// The pages of a new game with the rules that it has at the other computer: the prices and the budget of a race.
+ui::Transition choose_race_as_guest(Session& session, const std::string& name) {
+    JoinedGame* const game = joined(session);
+    if (game == nullptr || !game->room() || !game->room()->game || session.new_game_options == nullptr) {
+        return ui::Transition::stay();
+    }
+    RuleChangeLines changes{game->room()->game->race_changes};
+    if (const std::string fault = session.rules ? session.rules.fault(changes) : std::string{"no rule tables"};
+        !fault.empty()) {
+        return cannot_open(session, "the prices of the races in this game: " + fault);
+    }
+    session.new_game_rule_options = game->guest().switches();
+    session.new_game_mods = {.changes = std::move(changes)};
+    return choose_next_human(*session.new_game_options, session, pages_of_guest(session, name));
+}
+
+// What the room of a guest does by itself: the console when the game begins, and the pages again when somebody else was
+// faster with the race or the banner.
+ui::Transition joined_room_goes_on(Session& session, const std::string& name) {
+    JoinedGame* const game = joined(session);
+    if (game == nullptr) {
+        return ui::Transition::stay();
+    }
+    if (game->guest().here() && !game->guest().room() && game->guest().turn() && !game->guest().turn()->gathers) {
+        return ui::Transition::replace(others_play_screen(session, name)).fading(true, false);
+    }
+    const auto verdict = game->guest().take_verdict();
+    if (!verdict || *verdict == GameToBe::Verdict::taken) {
+        return ui::Transition::stay();
+    }
+    session.data_notice = render::utf8_to_font_text(verdict_text(*verdict, session.language));
+    if (*verdict == GameToBe::Verdict::banner_gone && session.new_game_options != nullptr && game->room() &&
+        game->room()->game) {
+        return choose_other_banner(*session.new_game_options, session, pages_of_guest(session, name), game->chosen());
+    }
+    return choose_race_as_guest(session, name);
+}
+
+ui::Transition ask_leave(Session& session) {
+    return ask(session, words(session, "Leave the game", "Spiel verlassen"),
+               words(session, "Your seat stays yours: join again at the same address to come back to it.",
+                     "Dein Platz bleibt dir: Tritt unter derselben Adresse wieder bei, dann hast du ihn wieder."),
+               {words(session, "Leave the game", "Spiel verlassen")}, [&session](std::size_t /*option*/) {
+                   JoinedGame* const game = joined(session);
+                   return game != nullptr ? game->leave() : to_main_menu(session);
+               });
+}
+
 }  // namespace
+
+Expected<std::unique_ptr<ui::Screen>, std::string> joined_room_screen(Session& session, const std::string& name) {
+    const auto look = [&session] {
+        JoinedGame* const game = joined(session);
+        if (game == nullptr || !game->room()) {
+            return ui::NetRoomView{};
+        }
+        GuestRoom room{.word = *game->room(),
+                       .place = game->place(),
+                       .people = [&session](std::uint8_t picture) { return people_name(session, picture); },
+                       .letters = names_language(session),
+                       .waits = game->guest().choice_waits()};
+        if (room.word.game) {
+            room.settings = data_name(session, new_game_words(session, room.word.game->settings));
+        }
+        return guest_room_view(room, session.language);
+    };
+    const ui::NetRoomView first = look();
+    auto art = ui::load_net_room_art(*session.assets, first.seats);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    auto screen = std::make_unique<ui::NetRoomScreen>(
+        std::move(*art), look, [&session, name](ui::NetRoomAction action, std::optional<std::uint16_t> /*seat*/) {
+            switch (action) {
+                case ui::NetRoomAction::choose:
+                    return choose_race_as_guest(session, name);
+                case ui::NetRoomAction::settings:
+                    return open_menu_of_settings(session, false);
+                case ui::NetRoomAction::close:
+                    return ask_leave(session);
+                default:
+                    return ui::Transition::stay();
+            }
+        });
+    screen->set_art_source(room_art_source(session));
+    screen->watch([&session, name] { return joined_room_goes_on(session, name); });
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
+}
 
 Expected<std::unique_ptr<ui::Screen>, std::string> net_room_screen(Session& session, const std::string& name) {
     const auto look = [&session] {
@@ -536,12 +660,16 @@ ui::Transition open_room_for_new_game(const Options& options, Session& session, 
         return cannot_open(session, data.error());
     }
     sim::NewGameSettings chosen = settings;
-    chosen.tactical_combat = false;  // battles between computers are calculated
+    chosen.tactical_combat = false;    // battles between computers are calculated
+    std::vector<std::string> changes;  // of the tables of the races: everybody's sheet has the prices of this game
+    std::ranges::copy_if(session.new_game_mods.changes.lines(), std::back_inserter(changes),
+                         [](const std::string& line) { return line.starts_with(kRaceTables); });
     auto next =
         std::make_shared<GameToBe>(chosen,
                                    GameToBe::Measure{.costs = new_game_race_rules(session),
                                                      .limits = sim::race_limits_of(session.new_game_rule_options),
-                                                     .races = data->picks},
+                                                     .races = data->picks,
+                                                     .race_changes = std::move(changes)},
                                    [&options, &session, chosen](std::span<const NewGameChoices> people) {
                                        return start_new_game(options, session, chosen, people);
                                    });

@@ -1,6 +1,6 @@
 # Network play, step 5: open a game and join it in the home network (issue #2455)
 
-Status 2026-12-31: **pieces 1 to 4 of section 6 are built** (piece 4: #2766). Only the hidden start option `--network PORT` and the tests lead to the room, so no player meets it before piece 6. Remake only. Classic keeps the notice it shows today and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
+Status 2027-01-01: **pieces 1 to 5 of section 6 are built** (piece 4: #2766, piece 5: #2877). Only the hidden start option `--network PORT` and the tests lead to the room, so no player meets it before piece 6. Remake only. Classic keeps the notice it shows today and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
 the steps in [`network-steps.md`](network-steps.md), the parts this step puts together in [`one-door.md`](one-door.md) and [`network-messages.md`](network-messages.md).
 
 In short:
@@ -40,17 +40,28 @@ English and German words and stands the larger letters. Words are examples.
 - **Every free seat has a code of its own,** eight letters without I and O, made by the program. It leads to exactly that seat, so nobody chooses one, and nobody who knows one code can get at another seat. Reading it out is the consent; there is no further question.
 - The code stays the same until its person is in; then it disappears. From twenty wrong tries on, the row says that somebody is guessing. Whoever comes back needs none, their program has kept a secret. NEW CODE is for somebody who has lost it; it ends the old secret.
 - A free seat without a code can also be **closed**: 2000 wrong codes in all. The row then says "closed after many wrong codes" and has a button OFFER AGAIN. The page must not mix that up with a seat whose person has been in and may come back.
-- Until piece 5 the races are chosen at the deciding computer. From then on everybody chooses race, name and banner at their own one, with the pages the program has.
+- Everybody chooses race, name and banner at their own computer, with the pages the program has ("A new game" below).
 
 **How it looks** (S207): the metal box in which the people of a game at one computer are collected, made larger. With up to seven seats a row has large letters, with eight the second line of each gets smaller ones; more rows scroll with the wheel.
 
 **What the buttons do** (`app/src/net_room_flow.*`):
 
-- **Behind START** the pages are those of HOTSEAT, for two people at least; "Tactical Combat" is off. The first person sits at the deciding computer, all others elsewhere, until MINE says something else. **Behind LOAD** whoever sat elsewhere has the seat again. A save of a hotseat game opens like a new one. When this computer cannot listen, one sentence says so, and nothing of the game stays open.
+- **Behind START** come the settings, the rules, and race, name and banner of the person at the deciding computer. Then the room opens; "Tactical Combat" is off. **Behind LOAD** whoever sat elsewhere has the seat again. A save of a hotseat game opens like a new one. When this computer cannot listen, one sentence says so, and nothing of the game stays open.
 - **Until BEGIN nobody plays,** neither here nor there: "turn" says that the people gather, a request to sit down gets "not now", and the consoles say that the game begins when everybody is here.
 - **REMOVE** asks each time (S206) and names the save that is made before: the seat waits for somebody new, a computer player goes on with the empire, or the empire leaves the game. Without that save nobody is removed. What the last two do to the game is the order `LeaveGame` in [`commands.md`](commands.md); its treaties, colonies, ships, leaders and spies stay with an empire that a computer player takes, and it votes in the council like the others of its kind.
 - **CLOSE THE GAME** asks, saves as every way out of a game does, tells the others and leads to the main menu.
 - **ROOM** on the console opens the same room over the game that runs. BEGIN is BACK there, and Escape leads back, too.
+
+**A new game in the room** (piece 5, `app/game_to_be.hpp`). The galaxy is made with BEGIN, not before. Until then the room holds only the settings, the seats and the choices.
+
+- The room opens with two seats. ONE MORE SEAT takes the place of a computer player, as long as there is one. Every seat but the first can become a computer player's, as long as two people stay: a free one at once with REMOVE, one with a person after the question of REMOVE. Nothing is saved then, there is no game yet.
+- Two people cannot have the same race picture or banner, as in HOTSEAT. Whoever chooses first has it. The other one reads that it is taken now and chooses again; when only the banner is gone, race and name stay.
+- A choice can be changed until BEGIN. BEGIN is dark while a seat is free or somebody has not chosen. Somebody who has chosen and is gone holds up nobody.
+- MINE leads to the same pages at the deciding computer, RACE in that row opens them again.
+- **Every choice is checked at the deciding computer,** also its own ones: a race and a banner that exist, a name of at most 19 letters without control characters, and for a race of one's own picks that the sheet can give with the prices and the budget of this game (`sim::race_can_be_made`). A wrong one changes nothing and ends nothing.
+- When somebody else gets a seat (REMOVE, NEW CODE), its choice goes.
+- **A seat has a number until the game is made,** and that is no empire: the people become the first empires, in the order of their seats. So "seat" names no empire before BEGIN, and comes once more with it. Everybody keeps the secret. When the game cannot be made (no room for the empires, a missing file), nobody hears of it: the room stays with everybody in it, and the host reads why.
+- Before the first turn a guest knows the settings, and name, race and banner of each person; never anybody's picks, nothing of the galaxy and not its seed.
 
 **Join.** NETWORK, JOIN:
 
@@ -65,10 +76,13 @@ English and German words and stands the larger letters. Words are examples.
  +---------------------------------------------------------+
 ```
 
-The field takes small letters, blanks and dashes; what cannot be a code is refused before anything is sent. For a game whose secret the program has kept, no code is asked for; when that is refused, the page offers TRY AGAIN and says that the other side can give a new code, and the secret stays. After a wrong code the program does not try again by itself. When the processor lacks what the encryption needs, one sentence says so
+The address is four numbers, and a port behind a colon when it is another than 47624 (`app/net_address.hpp`). Nobody is called before JOIN or a place is pressed. "Last ones" shows the newest five of the 16 places that are kept, with the person who sits at that computer and the stardate of the last look; one click joins with that seat. Two games at the same address are two places. When the seat is none of the game that is open there, the program tries his other ones at that address and then asks as somebody new.
+One press is one try: the page says what happens, CANCEL ends it at once, and afterwards one sentence says why it did not work and the address still stands in the field.
+
+From piece 6 on: the code's field takes small letters, blanks and dashes; what cannot be a code is refused before anything is sent. For a game whose secret the program has kept, no code is asked for; when that is refused, the page offers TRY AGAIN and says that the other side can give a new code, and the secret stays. After a wrong code the program does not try again by itself. When the processor lacks what the encryption needs, one sentence says so
 instead of both pages.
 
-Then the same room without the buttons of the other side. When it does not work, one sentence says why and what helps:
+Then the same room without the buttons of the other side: RACE in his own row while a new game gathers, SETTINGS, and LEAVE THE GAME, after which the seat stays his. When it does not work, one sentence says why and what helps:
 
 | Reason | Sentence |
 |---|---|
@@ -79,6 +93,9 @@ Then the same room without the buttons of the other side. When it does not work,
 | another version, rules, mods | both versions, or each part that differs, named |
 | the seat was taken back, or got a new code | There is no seat for you in this game. |
 | the same seat came from another computer | Your seat is now played at another computer. |
+| eight others wait there for a seat | Too many are trying to join there at the moment. Please try again soon. |
+
+Whoever is thrown out of the room or the game reads the same sentence in a box, with TRY AGAIN where that can help, ANOTHER ADDRESS (the page, with the address in it) and MAIN MENU.
 
 **Playing.** Nothing new: the map, all screens, TURN. Talks with another person are dark and say so until step 8.
 
@@ -202,6 +219,7 @@ A line carries the messages in their order and none twice, but it can break behi
 | Message | Before it | After it | The line breaks before it is there | It is there, but the sender does not hear of that |
 |---|---|---|---|---|
 | **hello** and the lists | eight lines can wait for a seat | if all eight have said hello, the next refusal goes into the room's last sixteen | no seat changes hands | the refusal stays in the room |
+| **room**, to everybody in it while the people gather, and **choice**, from a guest | the room as it was; the choice is not looked at yet | everybody sees who is there and who has what; the room says with the number of his choice what came of it | the whole room goes over the next line; a choice that nobody has looked at goes again | the next room says it; the same choice twice is the same choice |
 | **seat**, to the guest with the secret, turns played for them and "turn" | a newcomer gets the first free living empire. A returning owner may also see a fallen empire | the seat is theirs when receipt is confirmed | a new seat stays free. A return with the right secret already proves receipt, even if this line breaks too | the secret gets the seat back unless another guest took it before the first proof arrived |
 | **turn**, to the guest: where the game stands, and the last question for which their answer counted | what they see is the state before; an order that does not fit any more is refused | the map opens, closes, or the console says who plays | "seat" over the next line says the same, as it is then | nothing: it is said again only when it changes |
 | **a report**, to each participant | the host keeps a line for each guest, including a mixed battle without a local window | the guest uses their own words, the planet from this copy and only this battle's attack notice. Nobody waits | it follows "seat" on the next line. After a load or if the row filled up, the host's line covers a missing window | a repeat has the same number. The guest skips it |
@@ -235,7 +253,8 @@ A line carries the messages in their order and none twice, but it can break behi
 
 The secrets are not in it: both ends need them for the proof, so each program keeps its own in `network-seats.txt` beside its settings (`app/seat_store.hpp`), made so that only the person's own account can open it (`core/private_file.hpp`); on a disk that knows no such rights nothing is kept.
 A line that is damaged, all zeros or the same for two seats does not count, and that seat needs a new code. The 16 games used last stay, at each end; those of a game that is over go at once. A file of a newer program, or one that another program holds, is not written over. When the seats cannot be written, the room says so in one line and a guest reads it once, and it is tried again every five seconds. A save that is passed on gives nobody a seat: at another computer the seats are free.
-While a network game is open, the memory picture of a crash on Windows holds the stacks of the threads and nothing they point to. The guests' programs try again; the first answer says that the computer was started anew, and nobody's program answers a question by itself.
+A guest's seat is written at once, with the person at the other computer and the date, and afterwards at most every five seconds. His program takes a secret only when it has come without one: another one, or none, ends the line, so that no host can push his other seats out of the file. Version 1 of the file, without person and date, is read.
+While a network game or the page to join is open, the memory picture of a crash on Windows holds the stacks of the threads and nothing they point to. The guests' programs try again; the first answer says that the computer was started anew, and nobody's program answers a question by itself.
 
 **A game that is loaded while others are here** brings the people this computer knows for it: whoever is here and has another seat in it, or none, reads that another game was loaded and that they need a new code. Where it knows nobody, all seats are free. Only another state of the same game leaves everybody where they are. The seats change when the load is over: a game that cannot be loaded after all changes none.
 **Left as it is:** the secrets of a game do not go when its save is deleted, only when the game is over or 16 others were played since. The program itself deletes no save by order of the player, that happens in the system's file manager; to know that a game is in no other save it would have to read all saves in all folders the player has. What stays is a line of about a hundred bytes that opens nothing without the save.
@@ -322,7 +341,7 @@ Each is one hand-in, joined before the next begins. Until piece 6 the entry NETW
 | 2, built | **The network game in the running program:** the main loop, whose map opens when, the turn that begins by itself, the start options, two programs on one computer over the line of the library (#2482) | two real programs play a whole game | two whole programs with their screens in one test, a bad line between them, the same bytes as at one computer; then two `--headless` programs; other addresses refused |
 | 3, built | **The guest's program:** console, windows of the questions, no connection, coming back | a guest can play everything in it | each window once from an English to a German program; the pictures of a guest against those of the same person at one computer; numbers that do not fit. **Not tried:** the pictures, and through two whole programs every window but those of a battle and the talk before it (#2493) |
 | 4, built | **The room, for a game that exists** (started or loaded): seats with a place for their codes, gone, play for them, close, and why somebody was sent away, with both versions (`NetHost::refused()`); seats in the save, secrets beside the settings | the person at the deciding computer has everything in hand | each state and button; crash and load; keyboard light, larger letters, 21:9; Classic unchanged |
-| 5 | **The page to join, reasons, own race** in the room | complete but for the home network | each reason; two who want the same banner or race; what a guest chooses is checked like a new game's |
+| 5, built | **The page to join, reasons, own race** in the room (#2877) | complete but for the home network | each reason; two who want the same banner or race; what a guest chooses is checked like a new game's |
 | 6 | **The home network** (#2595): the library of step 4 behind `Connector`, a code for each seat that proves both ends, limits by address, the hint | people play in the home network | loss and delay of the library; wrong codes; two real programs with a code between them (the right one, a wrong one, the end after too many tries); addresses from outside; a check by somebody else |
 
 Piece 6 needs the library in the game (S189); 1 to 5 do not wait for it. Help, website and the notes for players come with 6, because nobody can use it before.

@@ -34,6 +34,9 @@ private:
 [[nodiscard]] std::vector<std::string> empire_record_lines(const Session& session);
 void restore_empire_records(Session& session);
 
+// "Hard, large galaxy, average age ...": the settings of a new game for a page of our own, in the codes of the fonts.
+[[nodiscard]] std::string new_game_words(const Session& session, const sim::NewGameSettings& settings);
+
 // What the two pages show to the viewer now, with what has happened since the last turn end. Null in Classic.
 [[nodiscard]] std::shared_ptr<const ui::OwnPages> own_info_pages(const Session& session, const sim::TurnState& now);
 

@@ -58,13 +58,16 @@ A number has the size of its type. A text or a list has its length in front (4 b
 |---|---|---|---|
 | hello (1) | both | "OpenMOO2", form (2 bytes), version, build, both with the signs of the list (section 4). This beginning never changes, so that any two versions can name each other | 1 KiB |
 | list (2) | both | section 5 | 64 KiB |
-| seat (3) | both | guest: his secret, 16 bytes, zeros when he is new; host: the empire (2 bytes), the secret, the turns in which somebody played for him (at most 200), and the whole of "turn" for him: there or not (1), then its fields | 1 KiB |
+| seat (3) | both | guest: his secret, 16 bytes, zeros when he is new; host: the empire (2 bytes; none while the people gather for a game that is not made yet, then it comes once more), the secret, the turns in which somebody played for him (at most 200), and the whole of "turn" for him: there or not (1), then its fields | 1 KiB |
 | request (4) | guest | number, which one, its fields; an order as text. Sitting down names the turn it is meant for: number of the game (4) and date (4), as "turn" has said them last | 17 KiB |
 | lines of his own (5) | guest | the requests "keep" and "done" with his log, notes, waiting items and exploring ships | 2 MiB |
 | answer (6) | host | number, code, result, news, talk, copy | 6 MiB |
 | question (7) | host | number, the fields its window shows, copy | 6 MiB |
 | reply (8) | guest | number of the question, two numbers | 1 KiB |
 | turn (9) | host | number of the game, date, whether the turn runs, who has not finished, who plays, whom the turn waits for, who has no line now, who is played for by somebody else, whose empire has fallen, seconds left, whether the game is over, whether the people still gather in the room, and for him alone the number of the last question for which his answer counted | 1 KiB |
+
+| room (10) | host | while the people gather: for each seat its number, who sits there (free, host, joining, here, gone), whether they have chosen, name, the name of a race of their own, its picture, the banner; the number of his seat; computer players; of a new game its settings and the numbers of the race tables that its mods have changed; whose signs the names have; the number of his last choice and what came of it | 64 KiB |
+| choice (11) | guest | number, race, banner, name, the name of a race of his own, its 31 picks or none, whose signs the names have | 1 KiB |
 
 - **The copy** (at most 4 MiB) goes as the bytes that differ from the last copy over the same line, or from an empty one when that is less; its size and the first 8 bytes of its SHA-256 go with it. An order then costs a few hundred bytes instead of 200 to 300 KB. A new line begins with a whole copy.
 - **A question** is written field by field for each kind of window, once in `door_host.cpp` and once here. A new field stays at home until somebody adds it at both places.
@@ -80,6 +83,7 @@ his rule tables. His seat has to be a living person of that game, and stay the s
 When a copy is not taken, he has to sit down again.
 
 - **An answer** may only come while a request is open.
+- **The room** comes only while the people gather. It needs a seat of his, and only numbers of the race tables, in their one written form.
 - **A question** needs its copy, checked in the same way, and may only name stars, colonies, planets and people that this copy has.
 - **A box of the turn** goes as numbers and names; his program makes the sentence. Of a refused order a sentence comes along, for the log only. When something cannot be taken, the player reads words of his own program, and the values stand in the log.
 
@@ -95,7 +99,7 @@ What everybody sees is each other's internet address; the hint about that (S53) 
 
 ## 5. The list that is compared (S51)
 
-`make_game_list()` makes it, `compare_lists()` says what differs, `difference_text()` says it in English and German. Both programs compare, so both read the same.
+Each program names the mods that are switched on and count at that moment (`switched_on_mods()`, #2878): the host anew when another game is open there or the choice of mods changes, a guest before each try. `make_game_list()` makes it, before a new game is made `make_list_of_new_game()` at the host, `compare_lists()` says what differs, `difference_text()` says it in English and German. Both programs compare, so both read the same.
 
 | Entry | Differs |
 |---|---|
@@ -139,7 +143,7 @@ A record of the turn holds the same steps wherever a person sits, so a game that
 **Each wait has an end:** a request 10 s, then it is sent again, five times; a question 2 minutes, then it counts as "nothing" (step 7 brings the time the group has set), and 15 s more for each window before it, at most 2 minutes. All questions of one person in a turn have 5 minutes together. Whoever let one run out is not asked
 again in this turn, unless he comes back over a new line. The council has 15 minutes for itself, because its statements and votes are read before (#2388); without a line 2. `NetHost::do_not_wait()` ends a wait by hand.
 
-**Limits of a guest:** 50 requests in a second, the others wait. Sitting down counts as ten and lines of his own as 25. At most eight lines can wait for a seat. The oldest without a proper hello goes first. If all have said hello the newcomer is refused. Both refusals count towards the last sixteen. The limits of step 2 still apply, 2000 orders and 10,000 requests per turn.
+**Limits of a guest:** 50 requests in a second, the others wait. Sitting down and a choice count as ten and lines of his own as 25; of several choices that wait only the newest is looked at. At most eight lines can wait for a seat. The oldest without a proper hello goes first. If all have said hello the newcomer is refused. Both refusals count towards the last sixteen. The limits of step 2 still apply, 2000 orders and 10,000 requests per turn.
 **Limits of a host:** 128 questions and windows at once, then two in a second. An honest host stays below that by itself: 100, then one each 0.6 s.
 
 **Why a line can end** (`net::Ended`): goodbye, cut, silent, broken packet, broken message, too large, at the wrong time, too much, another version, other rules, mods or campaign, no seat, came back over another line, too many lines, another game was loaded. After "another version", "other rules", "no seat", "another game" and "came back" his program does not
@@ -167,4 +171,6 @@ try again.
 | `tests/app/net_game_test.cpp` | the hotseat games of step 2 over a good and a very bad line, the same bytes after every order; coming back; refused programs; strangers with noise, wrong and too large messages; limits; a question over a cut and while he thinks; a guest who is told what he has not asked for; all bytes searched for private words |
 | `tests/app/net_turn_test.cpp` | the turn with its thread and its screen: whole games with everybody elsewhere, also saved and loaded while the turn waits for somebody, the same bytes; a turn of more than a minute; windows that only tell, over a cut; people who are gone, silent or slow; a seat taken back in the middle; requests during a turn; a full door |
 | `tests/app/net_program_test.cpp` | two whole programs with their screens and a bad line between them (#2482): the maps open and the turns begin by themselves, the same bytes as at one computer; who comes next; a load, a closed game, a failed turn and the last person at the host; a guest whose line is gone, or who opens a game of his own |
+| `tests/app/net_join_test.cpp` | the mods of two programs; a new game that is made with the choices of all, and one that cannot be made; choices that no game could have, without end, over a cut; the page, each reason, and coming back; a walk of three people through all of it |
+| `tests/app/net_join_data_test.cpp` | the same with the player's data, from the menu to the first turns |
 | `fuzz_net_channel`, `fuzz_net_message` | random packets and messages, seeds from `tests/fuzz/make_net_seeds.py` |
