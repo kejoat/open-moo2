@@ -46,6 +46,8 @@ included, and the journal no longer holds the order. The remembered job values (
 in no save: a step keeps them beside it, so the next turn comes out as if the order had never been given. Purchases, sold buildings and scrapped ships need nothing of their
 own: the treasury, the marks "bought" and "sold", the ship records and the officers are all part of the save.
 
+The orders of a mod (#2847): all orders of one press of its button, or of one start of a turn, are one step, "orders of a mod". The note behind them has a button TAKE BACK that does the same, also with this comfort off (`app/src/mod_orders.cpp`).
+
 Exploring: **E**, STOP and the order by hand that ends it are one step each, with the move orders E gave. The move
 orders the program gives the exploring ships at the start of a turn (or of a seat) belong to the turn and are not taken
 back; they are recorded for the replay like the player's own orders.
