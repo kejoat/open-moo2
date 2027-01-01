@@ -37,6 +37,7 @@
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/races_screen.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
 
 using namespace openmoo2;
 
@@ -528,5 +529,63 @@ TEST_CASE("switches of screens: the star's box as the program opens it shows the
         REQUIRE(art);
         CHECK(std::ranges::count_if(view.fleets, [](const sim::SystemFleet& f) { return f.owner == kMonsterOwner; }) ==
               (repaired ? 1 : 0));
+    }
+}
+
+TEST_CASE(
+    "switches of screens: the Remake has its own boxes of the ship design, Classic the original's (#2989, needs "
+    "MOO2_LBX_DIR)",
+    "[app][ship_design][classic][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session s = made_up_game();
+    s.files = std::make_unique<content::DataFiles>(content::from_utf8(data));
+    app::open_assets(s);
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        const bool remake = mode == save::SidecarMode::modern;
+        CAPTURE(remake);
+        s.program_mode = mode;
+        auto opened = app::open_ship_design_screen(s);
+        INFO((opened ? std::string{} : opened.error()));
+        REQUIRE(opened);
+        auto& design = dynamic_cast<ui::ShipDesignScreen&>(**opened);
+        const auto click = [&design](render::Point at, ui::MouseButton button = ui::MouseButton::left) {
+            ui::InputEvent e;
+            e.pos = at;
+            e.button = button;
+            for (const auto type :
+                 {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                e.type = type;
+                design.handle(e);
+            }
+        };
+        click({300, 175});
+        REQUIRE(design.weapon_box() != nullptr);
+        CHECK(design.weapon_box()->own == remake);
+        // A right click on a weapon: its picture comes out of the player's data, in Classic nothing does.
+        for (const ui::DesignBoxField& f : design.weapon_box()->fields()) {
+            if (f.hit.kind == ui::DesignBoxHit::Kind::row &&
+                design.weapon_box()->rows[static_cast<std::size_t>(f.hit.index)].weapon > 0) {
+                click({f.rect.x + 4, f.rect.y + 4}, ui::MouseButton::right);
+                break;
+            }
+        }
+        CHECK((design.picture_window() != nullptr) == remake);
+        ui::Surface surface;
+        design.draw(surface);
+        ui::InputEvent escape;
+        escape.type = ui::InputEvent::Type::key_down;
+        escape.key = ui::Key::escape;
+        design.handle(escape);
+        if (remake) {
+            design.handle(escape);  // the first one closed the picture
+        }
+        REQUIRE(design.weapon_box() == nullptr);
+        click({480, 100});
+        REQUIRE(design.part_box() != nullptr);
+        CHECK(design.part_box()->own == remake);
+        CHECK_FALSE(design.presets());  // the program offers the filling only in the Remake (Comforts::look)
     }
 }

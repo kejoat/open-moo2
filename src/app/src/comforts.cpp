@@ -75,17 +75,23 @@ bool ends_a_game(std::string_view screen) noexcept {
     return screen == "score" || screen == "hall-of-fame";
 }
 
-// What FILL of the ship design screen does, with the player's own key.
-std::string fill_tooltip(const ui::ShipDesignScreen& screen, render::Point at, const KeyBindings& keys,
-                         Language language) {
-    if (!screen.on_fill_button(at)) {
+// What DEFAULT of the ship design screen does, with the player's own key for the same.
+constexpr ui::Bilingual kDefaultHelp{
+    "Puts sensible weapons and systems into this ship, as many as fit. Nothing is stored before you press BUILD. As "
+    "soon "
+    "as the ship has a weapon or a system, this button reads CLEAR and takes them out again.",
+    "Gibt diesem Schiff sinnvolle Waffen und Systeme, so viele hineinpassen. Gespeichert wird erst mit BUILD. Sobald "
+    "das "
+    "Schiff eine Waffe oder ein System hat, heißt dieser Knopf CLEAR und nimmt sie wieder heraus."};
+std::string default_tooltip(const ui::ShipDesignScreen& screen, render::Point at, const KeyBindings& keys,
+                            Language language) {
+    if (!screen.on_default_button(at)) {
         return {};
     }
     const std::string name = key_of_action("design_fill", keys, language);
-    const std::string button = name.empty() ? "FILL" : std::format("FILL ({})", name);
-    return language == Language::german
-               ? std::format("{}: füllt den Rest dieses Schiffs\nWas du selbst gewählt hast, bleibt", button)
-               : std::format("{}: fills the rest of this ship\nWhat you chose yourself stays", button);
+    return (name.empty() ? std::string{"DEFAULT"} : std::format("DEFAULT ({})", name)) +
+           (language == Language::german ? ": sinnvolle Waffen und Systeme für dieses Schiff"
+                                         : ": sensible weapons and systems for this ship");
 }
 
 }  // namespace
@@ -319,7 +325,7 @@ std::string Comforts::tooltip(render::Point at) {
         return battle->tooltip(at);
     }
     if (const auto* design = dynamic_cast<const ui::ShipDesignScreen*>(top)) {
-        return fill_tooltip(*design, at, settings_.keys, session_.language);
+        return default_tooltip(*design, at, settings_.keys, session_.language);
     }
     if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top)) {
         return ui::colonies_list_tooltip(at, list->state(), list->view(), session_.language, unit_language(session_),
@@ -955,6 +961,15 @@ void Comforts::look(bool shift, bool guided) {
         design != nullptr && design->builds() && design->fills() != fill) {
         design->set_fill(fill ? ui::ShipDesignScreen::Fill{[this](sim::DesignEditor& ship) { fill_ship(ship); }}
                               : ui::ShipDesignScreen::Fill{});
+        design->set_default_help([this]() -> ui::Transition {
+            auto metal = ui::load_metal_art(*session_.assets);
+            if (!metal) {
+                OPENMOO2_LOG_WARN("app", "help of DEFAULT: {}", metal.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::push(std::make_unique<ui::HelpBoxScreen>(
+                (*metal)->help, "DEFAULT", std::string{kDefaultHelp.in(session_.language)}));
+        });
     }
     if (auto* build = dynamic_cast<ui::BuildScreen*>(stack_.find("build"))) {
         if (build->fills() != fill) {

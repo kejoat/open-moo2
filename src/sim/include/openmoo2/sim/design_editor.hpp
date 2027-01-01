@@ -112,6 +112,7 @@ public:
     bool add_weapon(int slot);  // one more weapon of the stack; false: none, no room or 99 already
     bool remove_weapon(int slot);
     void clear();
+    [[nodiscard]] bool cleared() const;  // CLEAR would change nothing one sees
     [[nodiscard]] int weapon_at(int slot) const;
     [[nodiscard]] int special_at(int slot) const;
     [[nodiscard]] int slot_for_weapon_row(int row) const;  // the slot a click on a row of the table edits

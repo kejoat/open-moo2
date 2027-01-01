@@ -54,7 +54,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K22 | **One key for all ships of a battle to wait** (Shift + W) | medium, high with many ships | S | off (S132) | **built** (`battle_wait_all`, #699, below) |
 | K22 | **The view follows the turn in a battle** | medium: ships that have drifted apart are found | S | on | **built** (`battle_follow`, #1096, below) |
 | K22 | **Technology a leader brings**, before the hire: a sign on the portrait, the names in the tooltip, in the hire box and on the card (#704, #1009, below) | medium: is the price worth it? | S | on | **built** (`leaders_gifts`) |
-| K22 | **Filling ship designs** (F and FILL for one ship; Shift + D on the build screen for all free ones, S142) | medium, high for new players | M | on | **built** (`design_fill`, #700, [`design-fill.md`](design-fill.md)) |
+| K22 | **Filling ship designs** (F, and DEFAULT on a cleared ship, for one ship; Shift + D on the build screen for all free ones, S142) | medium, high for new players | M | on | **built** (`design_fill`, #700, [`design-fill.md`](design-fill.md)) |
 | K22 | **Tax rate on the galaxy map**, beside the money (#701, below) | medium: the rate decides the income, but the original hides it in a box | S | on | **built** (`map_tax_rate`) |
 | K22 | **DESIGN and CODEX in the bar of the map**, on windows from 16:9 on (#1892, S170, [`widescreen.md`](widescreen.md) "Two more buttons in the bar") | medium: two screens that had only a key | S | on | **built** (`map_buttons`) |
 | K23 | **Colonists under way in the turn summary**, with the turn they arrive (#702, below) | medium: the summary named them only on arrival | S | on | **built** (`summary_settlers`) |
@@ -204,7 +204,7 @@ In Classic there is none of them.
 - No key: no line in the battle and no tip. On the build screen the line then names Shift + click, which still works.
 - With "Larger boxes" the quiet lines have larger letters where there is room (`ui/quiet_line.cpp`). A line that has no room is left out.
 - While the guide of a campaign holds the input no button changes and no tip comes.
-- The words RUN and FILL are put together from letters of the player's own button pictures (`ui/button_words.cpp`); the metal under the old word goes evenly from the row above it to the row below (#2431);
+- The words RUN, FILL and DEFAULT are put together from letters of the player's own button pictures (`ui/button_words.cpp`); the metal under the old word goes evenly from the row above it to the row below (#2431);
   on the ship design screen it is the row above alone, because the old word tints the row below.
 - Whether Shift is held is asked once per picture (`platform::Window::shift_held`, `app::Comforts::look`); in an input script: `shift on`.
 

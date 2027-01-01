@@ -87,7 +87,7 @@ struct ShipDesignArt {
     // frames: pressed (the background shows the buttons at rest)
     std::shared_ptr<const render::Sprite> arrow_left{}, arrow_right{}, clear{}, cancel{}, build{}, plus_down{},
         minus_down{};
-    std::shared_ptr<const render::Sprite> fill{}, fill_down{};  // FILL with its rim, and held (#1053, Remake)
+    std::shared_ptr<const render::Sprite> preset{}, preset_down{};  // CLEAR as DEFAULT, and held (#2991, Remake)
     DesignBoxArt boxes{};
     std::shared_ptr<const WarningBoxArt> warning{};
     std::shared_ptr<const NoticeBoxArt> notice{};
@@ -124,7 +124,7 @@ struct ShipDesignLook {
     // A canvas larger than 640x480: where the parts stand, and the background in that size.
     DesignPlaces places{};
     const render::Sprite* wide_background = nullptr;
-    bool fill = false;  // the button FILL is offered; it stands where the canvas has room for it
+    bool preset = false;  // Remake: the button CLEAR reads DEFAULT (#2991)
 };
 
 // Draws the whole screen for one view (separate from the screen class so tests and the comparison with captures can
@@ -173,7 +173,13 @@ public:
             return places_.box_help(weapon_ ? weapon_->help() : special_ ? special_->help() : part_->help());
         }
         const sim::ShipDesignView v = design_.view();
-        return places_.help(v.weapons.size(), v.specials.size());
+        ScreenHelp out = places_.help(v.weapons.size(), v.specials.size());
+        if (default_help_ && presets()) {
+            constexpr std::size_t kClear = 8;  // of the original's table
+            const HelpArea& a = out.areas.at(kClear);
+            out.own.push_back({a.x1, a.y1, a.x2 - a.x1 + 1, a.y2 - a.y1 + 1});
+        }
+        return out;
     }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kDesignLargest; }
@@ -218,14 +224,20 @@ public:
     void keep_alive(std::shared_ptr<const void> source) { source_ = std::move(source); }
     // It shows a design slot with nothing open over it and no name being typed.
     [[nodiscard]] bool shows_slot() const;
-    // Filling the rest of this ship (#1053, Remake): the button FILL left of CLEAR, the first line of the weapon and of
-    // the system window. `fill` changes the working copy and tells the player what it did; none = neither is there.
+    // Filling the rest of this ship (#1053, Remake): the first line of the weapon and of the system window, and the
+    // button CLEAR, which reads DEFAULT while the ship is cleared (#2991). `fill` changes the working copy and tells
+    // the player what it did; none = neither is there.
     using Fill = std::function<void(sim::DesignEditor& design)>;
     void set_fill(Fill fill) { fill_ = store_ ? std::move(fill) : Fill{}; }
     [[nodiscard]] bool fills() const noexcept { return static_cast<bool>(fill_); }
     // The key for it: false = not now (a name is typed, a window is open, nothing offers it).
     bool press_fill();
-    [[nodiscard]] bool on_fill_button(render::Point at) const { return !box_open() && hit(at).part == Part::fill; }
+    [[nodiscard]] bool presets() const { return fills() && design_.cleared(); }
+    [[nodiscard]] bool on_default_button(render::Point at) const {
+        return presets() && !box_open() && hit(at).part == Part::clear;
+    }
+    // What a right click on DEFAULT opens: the help of the player's data speaks of CLEAR.
+    void set_default_help(std::function<Transition()> help) { default_help_ = std::move(help); }
     // False: the game designs the ships itself, the screen only shows them.
     [[nodiscard]] bool builds() const noexcept { return static_cast<bool>(store_); }
     // Remake: the boxes for shields, computers and special systems look like the weapon box (#2989), and the headings
@@ -263,8 +275,7 @@ private:
         name,
         clear,
         cancel,
-        build,
-        fill
+        build
     };
     struct Hit {
         Part part = Part::none;
@@ -324,6 +335,7 @@ private:
     Open open_;
     Store store_;
     Fill fill_{};
+    std::function<Transition()> default_help_{};
     bool own_boxes_ = false;
     PictureSource picture_source_{};
     std::function<bool()> pictures_move_{};

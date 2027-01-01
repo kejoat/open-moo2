@@ -332,6 +332,19 @@ void DesignEditor::clear() {
     recalculate();
 }
 
+// No weapon, no special system, and the drive, computer and armour that CLEAR gives the ship.
+bool DesignEditor::cleared() const {
+    for (int j = 0; j < kSlots; ++j) {
+        if (weapon_at(j) != 0 || special_at(j) != 0) {
+            return false;
+        }
+    }
+    const ShipDesign sd = routines();
+    return g16(template_, kTDrive) == sd.look_drive(player_) &&
+           g16(template_, kTComputer) == sd.look_computer(player_) &&
+           g16(template_, kTArmour) == sd.look_armour(player_);
+}
+
 // Weapons 1..39 and special systems 1..38: is any technology known, does anything still fit.
 bool DesignEditor::weapon_known() const {
     for (int w = 1; w < 0x28; ++w) {

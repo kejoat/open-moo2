@@ -885,8 +885,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #keys_fleets = true
 
-## Ship design: F or FILL fills this ship, what you chose stays. Build screen: Shift + D fills the free
-## designs. Your own keys: key_design_fill, key_fill_designs.
+## Ship design: F fills this ship, what you chose stays; DEFAULT fills an empty one. Build screen: Shift + D
+## fills the free designs. Your own keys: key_design_fill, key_fill_designs.
 ## Values: true or false. Default: true. Example: design_fill = false
 ## Only in the Remake.
 #design_fill = true

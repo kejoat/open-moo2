@@ -172,11 +172,6 @@ std::vector<ShipDesignScreen::Field> ShipDesignScreen::fields() const {
         out.push_back(
             {{kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y + places_.down(), 70, 23}, {Part::build}});
     }
-    if (const auto fill = places_.fill_at(); fill && fill_ && art_->fill) {
-        out.push_back(
-            {{fill->x + kDesignFillButton.x, fill->y + kDesignFillButton.y, kDesignFillButton.w, kDesignFillButton.h},
-             {Part::fill}});
-    }
     return out;
 }
 
@@ -241,7 +236,7 @@ MarkFields ShipDesignScreen::mark_fields() const {
     area({Part::weapon, Part::plus, Part::minus});
     begins_on(Part::weapon, 0);
     area({Part::special});
-    area({Part::fill, Part::clear, Part::cancel, Part::build});
+    area({Part::clear, Part::cancel, Part::build});
     begins_on(Part::cancel, 0);  // BUILD replaces the old design for good
     out.first = out.named(static_cast<std::int64_t>(Part::weapon) * kPerPart).value_or(out.areas.front().first);
     return out;
@@ -270,7 +265,6 @@ ClickSound ShipDesignScreen::click_sound(Point at) const {
         case Part::clear:
         case Part::cancel:
         case Part::build:
-        case Part::fill:
             return ClickSound::button;
         default:
             return ClickSound::field;
@@ -460,8 +454,7 @@ Transition ShipDesignScreen::key(const InputEvent& e) {
         return Transition::stay();
     }
     if (e.character == 'l') {
-        OPENMOO2_LOG_DEBUG("ui", "ship design: all parts cleared");
-        design_.clear();
+        return act({Part::clear});
     } else if (e.character == 'b') {
         return build();
     } else if (e.character >= '1' && e.character <= '5' && open_ && design_.spec() == start_) {
@@ -550,16 +543,18 @@ Transition ShipDesignScreen::act(const Hit& h) {
             open_part(true);
             break;
         case Part::clear:
-            design_.clear();
+            if (presets()) {  // it reads DEFAULT
+                press_fill();
+            } else {
+                OPENMOO2_LOG_DEBUG("ui", "ship design: all parts cleared");
+                design_.clear();
+            }
             break;
         case Part::cancel:
             OPENMOO2_LOG_DEBUG("ui", "ship design: left without building");
             return Transition::pop();
         case Part::build:
             return build();
-        case Part::fill:
-            press_fill();
-            break;
         default:
             break;
     }
@@ -619,6 +614,10 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
             hold(event.pos);
         }
         return Transition::stay();
+    }
+    if (event.type == Type::mouse_down && event.button == MouseButton::right && default_help_ &&
+        on_default_button(event.pos)) {
+        return default_help_();
     }
     if (event.button != MouseButton::left || (event.type != Type::mouse_down && event.type != Type::mouse_up)) {
         return Transition::stay();
@@ -1193,7 +1192,7 @@ void ShipDesignScreen::draw(Surface& surface) {
         behind_.under = &under_;
         behind_.places = places_;
         behind_.wide_background = wide_background_.get();
-        behind_.fill = fills();
+        behind_.preset = presets();
         draw_ship_design(surface, *art_, behind_view_, behind_);
         darken(surface);
         darkened_ = surface.pixels();
@@ -1229,7 +1228,7 @@ void ShipDesignScreen::draw(Surface& surface) {
         look.special_fits = look.hover_special < 0 || design_.any_special_fits();
         look.pulse = pulse();
         look.held_size = held_size_;
-        look.fill = fills();
+        look.preset = presets();
         if (h == pressed_) {
             const auto row_y = [&](int slot) {
                 int row = 0;
@@ -1256,7 +1255,7 @@ void ShipDesignScreen::draw(Surface& surface) {
                     look.pressed_at = {kMinusX, row_y(h.index)};
                     break;
                 case Part::clear:
-                    look.pressed = art_->clear;
+                    look.pressed = look.preset ? art_->preset_down : art_->clear;
                     look.pressed_at = {kDesignClearAt.x + places_.clear_x(), kDesignClearAt.y + places_.down()};
                     break;
                 case Part::cancel:
@@ -1267,12 +1266,6 @@ void ShipDesignScreen::draw(Surface& surface) {
                     look.pressed = art_->build;
                     look.pressed_at = {kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y + places_.down()};
                     break;
-                case Part::fill: {
-                    const Point corner = places_.fill_at().value_or(Point{});
-                    look.pressed = art_->fill_down;
-                    look.pressed_at = {corner.x + kDesignFillButton.x, corner.y + kDesignFillButton.y};
-                    break;
-                }
                 default:
                     break;
             }

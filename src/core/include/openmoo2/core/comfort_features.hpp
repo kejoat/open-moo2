@@ -26,17 +26,17 @@ inline constexpr int kLogKeepDefault = 500;
 
 struct ComfortFeatures {
     // On by default: nothing looks or happens differently until the player presses the key or turns the wheel.
-    bool screen_keys = true;       // keys for every main screen, F1 = the list of keys
-    bool idle_keys = true;         // jump to the next colony that builds nothing / the next fleet without orders
-    bool quick_save = true;        // F5 saves, F9 loads
-    bool save_in_battle = true;    // a battle can be saved and left, and goes on there after loading (#439)
-    bool wheel_lists = true;       // the mouse wheel scrolls the lists
-    bool fleet_keys = true;        // mark ships by kind and send them to the last destination (#296)
-    bool build_lists = true;       // named build lists for colonies (#295)
-    bool find_by_name = true;      // J finds a star, colony, fleet or leader (#298)
-    bool map_notes = true;         // the player's own notes on the map (#304)
-    bool scouts = true;            // a key lets ships explore by themselves (#301)
-    bool design_fill = true;       // FILL and F fill the ship on the design screen, Shift + D the free designs (#700)
+    bool screen_keys = true;     // keys for every main screen, F1 = the list of keys
+    bool idle_keys = true;       // jump to the next colony that builds nothing / the next fleet without orders
+    bool quick_save = true;      // F5 saves, F9 loads
+    bool save_in_battle = true;  // a battle can be saved and left, and goes on there after loading (#439)
+    bool wheel_lists = true;     // the mouse wheel scrolls the lists
+    bool fleet_keys = true;      // mark ships by kind and send them to the last destination (#296)
+    bool build_lists = true;     // named build lists for colonies (#295)
+    bool find_by_name = true;    // J finds a star, colony, fleet or leader (#298)
+    bool map_notes = true;       // the player's own notes on the map (#304)
+    bool scouts = true;          // a key lets ships explore by themselves (#301)
+    bool design_fill = true;     // F and DEFAULT fill the ship on the design screen, Shift + D the free designs (#700)
     bool battle_forecast = false;  // how a battle would probably end, before the attack (#303)
     bool undo_orders = true;       // U takes back the orders of the turn (#302)
     bool replays = true;           // the game is recorded and can be watched again (#300)
@@ -228,10 +228,10 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "Fleet panel and fleets screen: {explore} sends the marked warships from star to unexplored star.",
      "Flottenfenster und Flottenbildschirm: {explore} schickt markierte Kriegsschiffe zu unerforschten Sternen."},
     {"design_fill", &ComfortFeatures::design_fill, "Fill ship designs", "Schiffsentwürfe füllen",
-     "Ship design: {design_fill} or FILL fills this ship, what you chose stays. Build screen: {fill_designs} fills the "
-     "free designs.",
-     "Schiffsentwurf: {design_fill} oder FILL füllt dieses Schiff, deine Wahl bleibt. Bauliste: {fill_designs} füllt "
-     "die freien Entwürfe."},
+     "Ship design: {design_fill} fills this ship, what you chose stays; DEFAULT fills an empty one. Build screen: "
+     "{fill_designs} fills the free designs.",
+     "Schiffsentwurf: {design_fill} füllt dieses Schiff, deine Wahl bleibt; DEFAULT füllt ein leeres. Bauliste: "
+     "{fill_designs} füllt die freien Entwürfe."},
     {"battle_forecast", &ComfortFeatures::battle_forecast, "Battle forecast", "Kampfprognose",
      "Roughly estimates how a battle will end, from what you know: where the attack is chosen, and at the fleet panel "
      "while the pointer is on a star with enemies.",
