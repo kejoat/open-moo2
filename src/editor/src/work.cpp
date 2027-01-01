@@ -1134,6 +1134,9 @@ Work::Did Work::repair(std::string step, Point point) {
             return change_chart(std::move(step),
                                 [&](const ChartEdit& edit) { return edit.lead(point.way.value_or(WayRef{}), {}); });
         case Point::Repair::rule: {
+            // The program's words of that map follow its goals, so it is the one that is shown (#2889). One made by
+            // hand has no such words, and the map shown stays.
+            (void)show_map(point.station);
             const RuleDid did = change_rules(std::move(step), point.station,
                                              [&](const RuleEdit& edit) { return edit.remove(point.at); });
             return {.fault = did.fault, .station = point.station};
