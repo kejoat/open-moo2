@@ -30,6 +30,7 @@ constexpr int kSaveAfter = 1000;       // milliseconds without a change
 constexpr int kFirstSaveAfter = 3000;  // the folder gets the name of the campaign: its title is typed to the end first
 constexpr int kTryAgain = 5000;        // after a fault
 constexpr int kLongest = 10'000;       // from the first change that is not saved, also while somebody types
+constexpr int kBeside = 300'000;       // between two times the own version is kept while the question is open (#2888)
 constexpr int kSearch = 12;            // galaxies looked at for a fair one
 constexpr std::size_t kKeptGalaxies = 256;  // more than a campaign can have maps
 constexpr int kFirstRace = 5, kFirstRival = 10, kRaces = 13;
@@ -378,7 +379,7 @@ void Work::judge() {
 
 void Work::changed() {
     waited_ = 0;
-    unsaved_ = lamp_ == Lamp::saving ? unsaved_ : 0;
+    unsaved_ = lamp_ == Lamp::saving || lamp_ == Lamp::outside ? unsaved_ : 0;
     if (lamp_ != Lamp::outside) {
         lamp_ = Lamp::saving;
     }
@@ -1476,6 +1477,15 @@ bool Work::rescue() {
 }
 
 void Work::tick(int milliseconds) {
+    if (lamp_ == Lamp::outside && storage_) {
+        unsaved_ += milliseconds;
+        if (unsaved_ >= kBeside && !(typed_ && said_so_far().empty())) {  // not while a field is empty, as below
+            unsaved_ = 0;
+            (void)storage_->keep_version(document_, now());  // why not stands in the log; it is tried again
+            listen();
+        }
+        return;
+    }
     if (lamp_ != Lamp::saving && lamp_ != Lamp::not_saved) {
         return;
     }

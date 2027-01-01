@@ -186,16 +186,17 @@ public:
     // ---- saving ----
     [[nodiscard]] Lamp lamp() const noexcept { return lamp_; }
     [[nodiscard]] const Words& why() const noexcept { return why_; }
-    // So many milliseconds have passed: writes what has changed a second ago.
+    // So many milliseconds have passed: writes what has changed a second ago. While two versions wait for an answer the
+    // own one is kept beside the other every five minutes.
     void tick(int milliseconds);
     // The author is done with it: a new campaign that nobody has changed is worth writing, too (#2296).
     void keep() noexcept { lamp_ = lamp_ == Lamp::untouched ? Lamp::saving : lamp_; }
     // At once, before the campaign is played or left; false = it is not on the disk, or another version is there. True
     // also when the folder has to wait for a file somebody holds: all of it lies in one file then (Storage).
     bool save_now();
-    // The program ends, or nobody will come back to this campaign: written now, or, when another program has changed
-    // the files, kept beside theirs; then beside() says how, else it is empty. False = it is kept nowhere, why() says
-    // the reason.
+    // The program ends, the campaign is tried out, or nobody will come back to it: written now, or, when another
+    // program has changed the files, kept beside theirs; then beside() says how, else it is empty. False = it is kept
+    // nowhere, why() says the reason.
     bool rescue();
     [[nodiscard]] const Words& beside() const noexcept { return beside_; }
     // The window got the focus: whether somebody else has worked on the files.
