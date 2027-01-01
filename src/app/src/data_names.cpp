@@ -4,11 +4,13 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <utility>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/door.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/turn_reports.hpp"
@@ -148,6 +150,38 @@ std::string turned_report(const std::string& report, DataLanguage from, DataLang
         names[names.find('|')] = '_';
     }
     return report.substr(0, kLostPlanetHead) + render::turned_name(names, from, to);
+}
+
+void turn_news(SeatNews& news, DataLanguage from, DataLanguage to) {
+    for (NewsTold& told : news.news.items) {
+        NewsNames& n = told.names;
+        for (auto* name :
+             {&n.subject_race, &n.second_race, &n.leader_of_empire, &n.leader_record, &n.star, &n.colony_star}) {
+            if (*name) {
+                **name = render::turned_name(**name, from, to);
+            }
+        }
+        for (std::string& race : told.ranking) {
+            race = render::turned_name(race, from, to);
+        }
+    }
+    for (std::string& report : news.reports) {
+        report = turned_report(report, from, to);
+    }
+}
+
+void turn_saved_news(Session& session, std::optional<DataLanguage> from) {
+    const DataLanguage to = names_language(session);
+    if (!from || *from == to || !session.assets || session.program_is_classic()) {
+        return;
+    }
+    for (auto& [empire, news] : session.far_news) {
+        if (news) {
+            auto turned = std::make_shared<SeatNews>(*news);
+            turn_news(*turned, *from, to);
+            news = std::move(turned);
+        }
+    }
 }
 
 void turn_fleet_names(campaign::Bag& bag, DataLanguage from, DataLanguage to) {
