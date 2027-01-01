@@ -683,7 +683,7 @@ end)
   collected: a fault gives none of them.
 - **The same way as a click:** one function turns each named order into an order of the game, `issue_command()` checks it, and it stands in the journal and the recording like any other. An order that changes nothing is not given and not counted. The script
   never hears what the game refused. A recording plays without the mod.
-- **It leaves a trace:** each order has a line in the message log, `Mod "X": ...`. Behind the orders the journal of the game gets the line `<date> mod-orders <mod> <number> press|my_turn|agreed`, so a score can be read rightly. After a press or a start of a
+- **It leaves a trace:** each order has a line in the message log, `Mod "X": ...`; the same thing ordered several times in one press has one, the last. Behind the orders the journal of the game gets the line `<date> mod-orders <mod> <number> press|my_turn|agreed`, so a score can be read rightly. After a press or a start of a
   turn a note says how many there were and what they cost, with SHOW, TAKE BACK and STOP. In its first quarter of a second it takes no key and no click.
 - **It can be stopped:** U or TAKE BACK takes back all orders of one press in one step, the game byte for byte as before; TAKE BACK works with the comfort `undo_orders` off, too. STOP switches the switch off at once. The map shows a small green sign on its left
   frame as long as a mod may act by itself; a click on it opens the list.
@@ -691,12 +691,18 @@ end)
   `settled <turn>` in `MSCR`, only of a mod that asks for `my_turn`). It is set at that moment whether the mod may act or not. So a save from before the orders gives them once, and the same ones, for `window.lua` has neither dice nor a clock; a save from
   after them, TAKE BACK and switching on in the middle of a turn give nothing until the next one. Turns that run by themselves: only the last one, when the turn is his.
 - **By itself with more care than behind a button:** his own orders go first: what he ordered in this turn or the one before (tax, research, this colony, this fleet, this leader; also by a button of a mod), it leaves as it is. That is read from the journal, so a
-  loaded game decides the same. It buys nothing that makes debts: what is in store afterwards, with a loss of the next turn taken off, is never below 0. Of a fleet at a colony one armed ship stays, unless another one is there.
+  loaded game decides the same. Of a fleet at a colony one armed ship stays, unless another one is there.
+- **By itself never into debts or famine:** in debts the rules sell buildings, scrap ships and dismiss leaders, and without food people die, so an order that leads there would do what a mod may never do by itself. After each order the program looks ahead: the
+  income with the upkeep of everything that stands in the building lists (`upkeep_ahead()`), the food, and who would starve (`sim::starvation_ahead()`). When one of them is below 0 and worse than before, the order goes back at once, and the note says why. After eight such orders the rest of this turn is not tried, and the note says that first. It
+  buys nothing while that income is below 0 or when the store would be. Behind a button he may do all of that: then the first line of the note says that it leads to debts, in how many turns, or to famine, with TAKE BACK below it.
+- **One press is one press:** the button that was chosen with the keys is let go by it, so the Enter that closes the note gives nothing again.
+- **Counted are the orders of the game,** 64 in all: colonists of several peoples are several orders. What is beyond stands in the note as not given. The number of colonists in the note is that of those who have really changed their work.
+- **Not while a window of the turn is about to open:** then no page opens, no button counts and no mod acts.
 
 | Order | What may be named | By itself |
 |---|---|---|
-| `tax`, `research` | 0 to 50 % in tens; a line of his list of research targets | yes |
-| `build`, `unbuild` | what the build screen offers him without a question; an item of the list, never a ship that is being refitted (it would be lost) nor what was bought | yes |
+| `tax`, `research` | 0 to 50 % in tens; a line of his list of research targets | yes, without debts and famine, as everything below |
+| `build`, `unbuild` | what the build screen offers him without a question; an item of the list, never a ship that is being refitted (it would be lost), nor what was bought while the game holds that fast (`fix.colony.bought_item_locked`) | yes |
 | `buy` | the first item of a list | yes, without debts |
 | `people` | colonists to another work in the same colony | yes |
 | `send` | a fleet in orbit, to a star that he has explored, with no danger he knows of and no colony of anybody else; never with an order to settle | yes, a guard stays |
@@ -707,6 +713,7 @@ end)
 - **Later, when somebody asks for it:** treaties, gifts and demands, because the answer of another empire is a scene of its own with an offer in return; founding and giving up a colony, because a colony ship has the game's own question already.
 - **Never at all:** ending the turn, saving and loading, settings, mods, answering a question of the program or of another mod. `act` has no name for them, and a test lists by name what it has.
 - **Difficulty:** a mod that plays for the player is his choice.
+- **Work:** the lists of what can be named are fetched one by one, each at the first question about it (`OrderFacts::need()`), what a colony can build for that colony alone. Only a mod with `orders` in its file has them, also when it shares its facts with others beside one screen.
 
 Tests that hold for all four: a script that asks for everything there is learns nothing that the copy does not hold (each field once, with another empire's secrets in the game); every window in both languages at 640 x 480, 16:9 and 21:9, with larger letters,
 by keyboard alone; each box of the program over an open window; the same game byte for byte with windows open and closed. After piece 7 the reading by somebody else (#2806) goes over all of it.
