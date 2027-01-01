@@ -759,9 +759,9 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
         parts.push_back(say("Waiting for a later map:", "Auf eine spätere Karte warten:") + "\n" + waits);
     }
     if (!stays.empty()) {
-        parts.push_back(say("Staying behind, as no later map takes them:",
-                            "Zurück bleibt, was keine spätere Karte mitnimmt:") +
-                        "\n" + stays);
+        parts.push_back(
+            say("Staying behind, as no later map takes them:", "Zurück bleibt, was keine spätere Karte mitnimmt:") +
+            "\n" + stays);
     }
     // Of these a run of 0.167.0 has only the name (#2860): no later map can bring them back.
     if (const auto n = std::ranges::count(along.ship_results, sim::ShipPass::unsupported); n > 0) {
