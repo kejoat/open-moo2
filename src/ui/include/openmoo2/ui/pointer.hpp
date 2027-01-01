@@ -44,12 +44,10 @@ inline constexpr int kPointerCount = static_cast<int>(formats::kCursorCount);
 // the target are cut). Returns false and draws nothing for a number outside 1..kPointerCount.
 bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number,
                   render::Point at) noexcept;
-// The same in another size (Remake, #2425): `percent` of the picture, with whole pixels. The point `hot` right and down
-// from `at` is the one that clicks (Screen::pointer_hot); it shows the same dot of the picture at every size.
-// `thin_lines`: a smaller picture keeps the rows and columns with the rarest colours, so the hands of the clock stay
-// (#2602); else those at even distances.
+// The same in another size, for a question that is drawn into the picture (original_pointer_percent): `percent` of the
+// picture, with whole pixels. Every other pointer of the Remake is the window's (original_pointer_film).
 bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number, render::Point at,
-                  int percent, std::int32_t hot, bool thin_lines = false) noexcept;
+                  int percent) noexcept;
 
 // In the Remake the original's 24 dots take the room of a drawing of our own at every size (#2818). For a screen that
 // draws a question into its picture with whole dots: the percent of it for the size the player has chosen. Never fewer
