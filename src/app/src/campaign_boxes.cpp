@@ -1341,7 +1341,7 @@ ui::CampaignCardPage card_page(const Session& session, const campaign::Package& 
 
     const campaign::MapNumbers last = numbers(run.results.size() - 1);
     if (std::cmp_greater(tries, run.results.size())) {
-        out.facts.push_back({.label = say("Turns with failed attempts", "Züge mit Fehlversuchen"),
+        out.facts.push_back({.label = say("Turns with failed attempts", "Spielzüge mit Fehlversuchen"),
                              .value = figure_words(campaign::turns_with_failed(run))});
     }
     add_war_facts(session, out.facts, sum, any([&](std::size_t i) { return numbers(i).at(battles_won) >= 0; }));

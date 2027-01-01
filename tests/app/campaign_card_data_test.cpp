@@ -164,7 +164,7 @@ TEST_CASE("campaign card: the caravan from its first page to its card (needs MOO
         CHECK(
             contains(card, german ? "2  Der Pass | Gold | 2 | 2 | 1 / 1 | " : "2  The pass | gold | 2 | 2 | 1 / 1 | "));
         CHECK(contains(card, german ? "Zusammen |  | 7 | 4 | 4 / 4 | " : "In all |  | 7 | 4 | 4 / 4 | "));
-        CHECK(contains(card, german ? "Züge mit Fehlversuchen: 7\n" : "Turns with failed attempts: 7\n"));
+        CHECK(contains(card, german ? "Spielzüge mit Fehlversuchen: 7\n" : "Turns with failed attempts: 7\n"));
         CHECK(contains(card, german ? "niemand blieb zurück" : "nobody was left behind"));
         CHECK_FALSE(contains(card, german ? "jedem Gasthaus" : "every inn"));  // only on hard
         p.press(ui::Key::enter);
