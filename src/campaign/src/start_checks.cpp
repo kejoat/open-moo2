@@ -377,10 +377,10 @@ private:
     }
     void takes(const Station& s, StartOption option) {
         used_.insert(option);
-        const std::string_view name = to_string(option);
+        const std::string_view name = to_string(option), field = option == StartOption::players ? "others" : name;
         if (!start_.at(option).said()) {
-            tell(s.line, std::format("\"{}\" is \"as_chosen\" here, but \"choices\" has no \"{}\"", name, name),
-                 std::format("\"{}\" ist hier \"as_chosen\", aber \"choices\" hat kein \"{}\"", name, name));
+            tell(s.line, std::format("\"{}\" is \"as_chosen\" here, but \"choices\" has no \"{}\"", field, name),
+                 std::format("\"{}\" ist hier \"as_chosen\", aber \"choices\" hat kein \"{}\"", field, name));
         }
     }
 

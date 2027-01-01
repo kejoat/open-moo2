@@ -268,3 +268,39 @@ TEST_CASE("campaign checks: the three dots of an ellipsis count in the name of a
     CHECK(contains(text, "\"my.ruler\" is too long: only the first 14"));
     CHECK(contains(text, "\"guard.name\" is too long: only the first 15"));
 }
+
+TEST_CASE("campaign checks: a message names the field and the line that are wrong", "[campaign][script]") {
+    const auto lines = [](const std::string& json) { return sentences_of(read_campaign(json).problems); };
+    // "others" of the map, not "players".
+    const std::string others = lines(for_two({{"\"id\": \"third\", \"control\": \"computer\" }],",
+                                               "\"id\": \"third\", \"control\": \"computer\" }],\n\"others\": "
+                                               "\"as_chosen\","}}));
+    INFO(others);
+    CHECK(contains(others, "\"others\" is \"as_chosen\" here, but \"choices\" has no \"players\""));
+    // The first station has a line.
+    const std::string start = lines(changed({{"\"start\": \"first\"", "\"start\": \"nowhere\""}}));
+    INFO(start);
+    CHECK(contains(start, "campaign.json, line 4: The way leads to \"nowhere\""));
+    // A reserve whose name is wrong is there all the same.
+    const std::string reserve = lines(changed(
+        {{"\"goals\":",
+          "\"bring\": { \"ships\": { \"choose\": 2, \"at_least\": 1, \"reserve\": \"Bad!\" } },\n\"goals\":"}}));
+    INFO(reserve);
+    CHECK(contains(reserve, "\"reserve\" must be an id"));
+    CHECK_FALSE(contains(reserve, "needs a reserve design"));
+    CHECK(contains(
+        lines(changed({{"\"goals\":", "\"bring\": { \"ships\": { \"choose\": 2, \"at_least\": 1 } },\n\"goals\":"}})),
+        "needs a reserve design"));
+    // A name in a comment of the script is not where the script uses it.
+    PackageFiles files =
+        small_files(with(small_campaign(), "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": ["));
+    files.files.emplace_back("script/main.lua",
+                             "-- \"helo\" is a text\n--[[ and\n'helo' ]] on('turn_end', function()\n"
+                             "  act.message('helo')\nend)");
+    std::ranges::sort(files.files);
+    const auto package = open_package(files);
+    REQUIRE(package.has_value());
+    const std::string script = sentences_of(try_script(**package).problems);
+    INFO(script);
+    CHECK(contains(script, "script/main.lua, line 4"));
+}
