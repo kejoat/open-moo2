@@ -97,7 +97,8 @@ public:
     void draw(ui::Surface& surface, std::int32_t arrow_rows = 0);
 
     // F12 (#2819): where the picture of the window is now; `file` empty = it could not be written. `in_pictures`: in
-    // the folder OpenMOO2 of the player's pictures.
+    // the folder OpenMOO2 of the player's pictures. Over a film nobody would see it: it comes when the film is over
+    // (#2856), for the last of several pictures.
     void tell_window_picture(const std::filesystem::path& file, bool in_pictures);
 
     [[nodiscard]] const ui::ComfortLayer& layer() const noexcept { return layer_; }
@@ -148,6 +149,7 @@ private:
     // Gives the galaxy map the growth and production marks of the running state, when an overlay shows them.
     void refresh_star_marks();
     void show_run_note();
+    void show_kept_picture();  // what F12 has to say after a film
 
     const Options& options_;
     Session& session_;
@@ -166,11 +168,16 @@ private:
     std::optional<sim::ColoniesListView> colonies_{};
     std::shared_ptr<const save::SaveFile> marked_save_{};  // the game whose marks the map has
     std::filesystem::path load_now_{};                     // a quick load the player confirmed: done at the next tick
-    std::weak_ptr<void> load_question_{};                  // the question before it stands (#1133)
-    std::optional<std::uint16_t> seat_{};                  // the human the two places below belong to
-    std::shared_ptr<const OwnFiles> game_{};               // and the game: every one has its own (#1452)
-    std::optional<std::uint16_t> last_colony_{};           // where N was last
-    std::optional<std::uint16_t> last_fleet_star_{};       // where Shift + N was last
+    struct KeptPicture {
+        std::filesystem::path file{};
+        bool in_pictures = false;
+    };
+    std::optional<KeptPicture> kept_picture_{};       // taken in a film that still runs (#2856)
+    std::weak_ptr<void> load_question_{};             // the question before it stands (#1133)
+    std::optional<std::uint16_t> seat_{};             // the human the two places below belong to
+    std::shared_ptr<const OwnFiles> game_{};          // and the game: every one has its own (#1452)
+    std::optional<std::uint16_t> last_colony_{};      // where N was last
+    std::optional<std::uint16_t> last_fleet_star_{};  // where Shift + N was last
 };
 
 }  // namespace openmoo2::app
