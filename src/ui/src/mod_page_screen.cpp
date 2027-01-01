@@ -33,7 +33,7 @@ constexpr std::string_view kUnknown = "-";
 constexpr TextLook kTitle{
     .font = 4, .shade = {30, 30, 33}, .body = {49, 49, 51}, .outline = 1, .outline_colour = {9, 9, 11}};
 // The ground of a bar, its green and the warm colour below 0.
-constexpr formats::Vga6 kBarGround{1, 14, 1}, kBarGreen{25, 42, 19}, kBarBelow{44, 24, 12};
+constexpr formats::Vga6 kBarGround{1, 14, 1}, kBarGreen{25, 42, 19}, kBarBelow{44, 24, 12}, kBarZero{41, 41, 43};
 
 // Cuts a text for so many pixels; dots say that it goes on.
 std::string fitted(std::string text, const TextLook& look, std::int32_t width, const LookWidth& measure) {
@@ -46,7 +46,17 @@ std::string fitted(std::string text, const TextLook& look, std::int32_t width, c
     return text + "...";
 }
 
-// The text in lines of this width; a word that is longer goes on in the next line.
+// Whether the two words belong together: a number and its unit, "25 BC".
+bool number_and_unit(std::string_view number, std::string_view unit) {
+    const auto digit = [](char c) { return c >= '0' && c <= '9'; };
+    const auto capital = [](char c) { return c >= 'A' && c <= 'Z'; };
+    while (!unit.empty() && std::string_view{".,;:!?)"}.find(unit.back()) != std::string_view::npos) {
+        unit.remove_suffix(1);
+    }
+    return !number.empty() && digit(number.back()) && unit.size() == 2 && std::ranges::all_of(unit, capital);
+}
+
+// The text in lines of this width; a word that is longer goes on in the next line, a number stays with its unit.
 std::vector<std::string> lines_of(std::string_view text, const TextLook& look, std::int32_t width,
                                   const LookWidth& measure) {
     std::vector<std::string> out;
@@ -61,6 +71,11 @@ std::vector<std::string> lines_of(std::string_view text, const TextLook& look, s
         if (!line.empty() && measure(look, line + " " + word) <= width) {
             line += " " + word;
             continue;
+        }
+        if (const std::size_t last = line.rfind(' ');
+            last != std::string::npos && number_and_unit(std::string_view{line}.substr(last + 1), word)) {
+            word = line.substr(last + 1) + " " + word;
+            line.resize(last);
         }
         if (!line.empty()) {
             out.push_back(std::exchange(line, {}));
@@ -211,16 +226,32 @@ void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int
     const std::int32_t right = words + kBarGap + numbers;
     const std::int32_t bar_x = right + kBarGap;
     const std::int32_t bar_width = std::clamp(width - bar_x, 0, kMostBar);
+    // How much of its `most` a value is, never more than all of it, and the largest such part below 0.
+    constexpr std::int64_t kWhole = 10'000;
+    const auto part_of = [](const ModPagePart& bar) {
+        return std::min(*bar.value < 0 ? -*bar.value : *bar.value, std::max<std::int64_t>(bar.most, 1));
+    };
+    std::int64_t below = 0;
     for (const ModPagePart& bar : bars) {
-        Row row{.kind = Row::Kind::bar, .bar_x = bar_x, .bar_width = bar_width};
+        if (bar.value && *bar.value < 0) {
+            below =
+                std::max(below, std::max<std::int64_t>(part_of(bar) * kWhole / std::max<std::int64_t>(bar.most, 1), 1));
+        }
+    }
+    const std::int32_t zero =
+        below == 0 ? 0
+                   : std::max(static_cast<std::int32_t>(bar_width * below / (kWhole + below)), std::min(2, bar_width));
+    for (const ModPagePart& bar : bars) {
+        Row row{.kind = Row::Kind::bar, .bar_x = bar_x, .bar_width = bar_width, .zero = zero};
         row.pieces.push_back({.x = 0, .text = fitted(bar.text, book_look::kText, words, measure)});
         row.pieces.push_back({.x = right, .text = number(bar), .right = true, .value = true});
         if (bar.value) {
-            const std::int64_t most = std::max<std::int64_t>(bar.most, 1);
-            const std::int64_t part = std::min(*bar.value < 0 ? -*bar.value : *bar.value, most);
-            row.full = static_cast<std::int32_t>(part * bar_width / most);
-            row.full = part > 0 ? std::max(row.full, std::min(1, bar_width)) : 0;  // a little is not nothing
+            const std::int64_t part = part_of(bar);
             row.below_zero = *bar.value < 0;
+            const std::int32_t room = row.below_zero ? zero : bar_width - zero;
+            row.full = std::min(
+                static_cast<std::int32_t>(part * (bar_width - zero) / std::max<std::int64_t>(bar.most, 1)), room);
+            row.full = part > 0 ? std::max(row.full, std::min(1, room)) : 0;  // a little is not nothing
         } else {
             row.bar_width = 0;  // not known: an empty bar would say 0
         }
@@ -408,7 +439,11 @@ void ModPageScreen::draw_row(NativePainter& painter, const ModPageRow& row, rend
     if (row.kind == Row::Kind::bar && row.bar_width > 0) {
         const render::Rect whole{at.x + row.bar_x, at.y + kBarDown, row.bar_width, kBarHeight};
         s.fill_rect(whole, painter.colour(kBarGround));
-        s.fill_rect({whole.x, whole.y, row.full, whole.h}, painter.colour(row.below_zero ? kBarBelow : kBarGreen));
+        const std::int32_t from = whole.x + row.zero - (row.below_zero ? row.full : 0);
+        s.fill_rect({from, whole.y, row.full, whole.h}, painter.colour(row.below_zero ? kBarBelow : kBarGreen));
+    }
+    if (row.kind == Row::Kind::bar && row.zero > 0) {  // one line through all bars of the group
+        s.fill_rect({at.x + row.bar_x + row.zero, at.y - 1, 1, kModPagePitch}, painter.colour(kBarZero));
     }
     for (const Row::Piece& piece : row.pieces) {
         const TextLook& look = row.kind == Row::Kind::heading   ? kTitle
