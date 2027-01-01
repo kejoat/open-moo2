@@ -103,7 +103,8 @@ ScriptRun parse_script(std::span<const std::string> lines, const Package& packag
                 out.end = out.end == ScriptEnd::none ? ScriptEnd::fault : out.end;
             }
         } else if (key == "script_text" && !out.mark.empty() && out.first_texts.size() < kMostFirstTexts &&
-                   w.size() == 2 && w[1].size() <= kMaxKeyLength) {
+                   w.size() == 2 && w[1].size() <= kMaxKeyLength &&
+                   package.texts.has(w[1], package.campaign.default_language)) {  // as the order asked for it
             out.first_texts.emplace_back(w[1]);
             ok = true;
         }

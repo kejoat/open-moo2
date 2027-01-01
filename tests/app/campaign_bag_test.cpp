@@ -1163,8 +1163,25 @@ TEST_CASE("campaign save: the opening messages are those of the first start", "[
         CHECK(s.campaign->opening == opening);
         CHECK(money(s) == 250);
         CHECK(s.campaign->state.triggers.at(0).times == 0);
-        parts.campaign_more.clear();  // an older save
         auto saved = *s.save;
+        if (speaks) {  // a changed save: a word that is no text of the campaign is not shown, the start tells its own
+            save::Sidecar changed = parts;
+            int words = 0;
+            for (std::string& line : changed.campaign_more) {
+                if (const std::size_t at = line.find("first.title"); at != std::string::npos) {
+                    line.replace(at, std::string_view{"first.title"}.size(), "not.in.the.texts");
+                    ++words;
+                }
+            }
+            REQUIRE(words == 1);
+            auto with_it = saved;
+            const auto read = app::read_campaign_game(s, changed, with_it);
+            REQUIRE(read.has_value());
+            REQUIRE(*read);
+            CHECK(std::ranges::none_of((*read)->opening,
+                                       [](const sim::MissionNews& n) { return n.text == "not.in.the.texts"; }));
+        }
+        parts.campaign_more.clear();  // an older save
         const auto old = app::read_campaign_game(s, parts, saved);
         REQUIRE(old.has_value());
         REQUIRE(*old);
