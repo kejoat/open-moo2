@@ -381,6 +381,55 @@ TEST_CASE("campaign goals: the key O and the button open the same window (needs 
     }
 }
 
+// Where the goals stand beside the map a new map begins with one box less; what it said stands on the last page.
+TEST_CASE("campaign goals: no box with the goals at the start when they stand beside the map (needs MOO2_LBX_DIR)",
+          "[app][campaign][goals][panel][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    enum class Case : std::uint8_t { beside, narrow, off, folded };
+    for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
+        const auto in_font = [](std::string_view text) { return render::utf8_to_font_text(text); };
+        for (const Case c : {Case::beside, Case::narrow, Case::off, Case::folded}) {
+            CAPTURE(german, static_cast<int>(c));
+            Program p{dir, test::unique_root("campaign-goals-start") / "saves", language};
+            p.size = c == Case::narrow ? render::Size{960, 720} : render::Size{1280, 540};
+            p.session.comforts.campaign_goals = c != Case::off;
+            p.lay_out();  // the main menu, as the main loop does before the first map
+            if (c == Case::folded) {
+                p.start(lamps());
+                (void)p.frame();
+                REQUIRE(p.beside.next());
+                p.lay_out();
+            }
+            auto started = app::start_campaign(p.options, p.session, lamps(), campaign::Level::normal);
+            REQUIRE(started.has_value());
+            p.stack.request(std::move(*started));
+            for (int n = 0; n < 20 && p.stack.top()->name() != "titled-box"; ++n) {
+                p.stack.tick();
+            }
+            if (c == Case::beside) {
+                p.picture(std::format("goals-start-1280x540-{}", german ? "de" : "en"));
+            }
+            std::string all;
+            for (const std::string& text : p.read_boxes()) {
+                all += "[" + text + "]";
+            }
+            std::ranges::replace(all, '\n', ' ');
+            INFO(all);
+            const bool box = all.find(in_font(german ? "[Ziele|" : "[Goals|")) != std::string::npos;
+            CHECK(box == (c != Case::beside));
+            // Nothing of it is lost.
+            CHECK(all.find(in_font(german ? "Die Karte ist verloren, wenn:" : "The map is lost when:")) !=
+                  std::string::npos);
+            CHECK(all.find(in_font(german ? "Taste O" : "key O")) != std::string::npos);
+            CHECK((all.find(in_font(german ? "neben der Karte" : "beside the map")) != std::string::npos) == !box);
+        }
+    }
+}
+
 // Who has switched on larger boxes gets larger letters in the strip and in the window, which are no boxes that could be
 // enlarged as a whole; the three lines are one.
 TEST_CASE("campaign goals: larger letters for who has larger boxes (needs MOO2_LBX_DIR)",

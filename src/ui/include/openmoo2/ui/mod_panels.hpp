@@ -119,6 +119,7 @@ public:
     void draw_over_picture(Surface& picture);
 
     [[nodiscard]] bool open() const noexcept { return strip_room_ > 0 ? !folded_ : over_; }
+    [[nodiscard]] bool folded() const noexcept { return folded_; }  // the strip, by the player
     [[nodiscard]] std::size_t sheet() const noexcept { return sheet_; }
     [[nodiscard]] std::size_t sheets() const noexcept { return sheets_.size(); }
     [[nodiscard]] const std::vector<ModPanelBlock>& blocks() const noexcept { return blocks_; }
