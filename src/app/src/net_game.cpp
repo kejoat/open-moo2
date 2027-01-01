@@ -41,6 +41,10 @@ SeatSecret random_secret() {
     return out;
 }
 
+GameList list_of_program(const Session& session, bool hosts) {
+    return make_game_list(session, session.mods_on ? session.mods_on() : std::vector<ListedPart>{}, hosts);
+}
+
 void look_after_net_game(Session& session, ui::ScreenStack* screens) {
     if (!session.net_game) {
         return;
@@ -95,8 +99,7 @@ HostedGame::~HostedGame() {
     close();
 }
 
-Expected<std::string, std::string> HostedGame::open(const std::vector<sim::PlayerId>& elsewhere,
-                                                    std::vector<ListedPart> mods, bool gathers) {
+Expected<std::string, std::string> HostedGame::open(const std::vector<sim::PlayerId>& elsewhere, bool gathers) {
     if (host_) {
         return Unexpected<std::string>{"this network game is open already"};
     }
@@ -121,8 +124,8 @@ Expected<std::string, std::string> HostedGame::open(const std::vector<sim::Playe
         host_->pump(now);
         return now;
     };
-    host_ = std::make_shared<NetHost>(table_, make_game_list(session_, std::move(mods), true), wait, clock_, secret_,
-                                      patience_);
+    host_ = std::make_shared<NetHost>(table_, list_of_program(session_, true), wait, clock_, secret_, patience_);
+    mods_listed_ = session_.mods;
     host_->listen([connector = connector_] { return connector->accept(); });
     const SeatStore::Seats stored = stored_seats();
     // Whoever sat elsewhere in the saved game has a seat, also when he was not named: nobody here is asked for him, and
@@ -183,9 +186,18 @@ void HostedGame::close_for_good() {
 void HostedGame::frame() {
     if (host_) {
         settle_seats();
+        if (mods_listed_ != session_.mods) {  // switched on or off in the window Mods while the game is open
+            compare_anew();
+        }
         host_->pump(clock_());
         keep_seats();
     }
+}
+
+// Whoever joins from now on is compared with this. Those who sit there stay.
+void HostedGame::compare_anew() {
+    mods_listed_ = session_.mods;
+    host_->compare_with(list_of_program(session_, true));
 }
 
 SeatStore::Seats HostedGame::stored_seats() const {
@@ -326,6 +338,7 @@ void HostedGame::settle_seats() {
         }
     }
     seats_of_ = session_.net_game_id;
+    compare_anew();  // this game has its own switches
 }
 
 void HostedGame::begins_waiting() {
@@ -401,8 +414,7 @@ ui::OthersView HostedGame::others() const {
 // ---- the computer of a guest ----
 
 JoinedGame::JoinedGame(Session& session, std::shared_ptr<net::Connector> connector, std::string place,
-                       std::function<void()> meanwhile, NetClock clock, SeatSecret secret, std::vector<ListedPart> mods,
-                       NetPatience patience)
+                       std::function<void()> meanwhile, NetClock clock, SeatSecret secret, NetPatience patience)
     : session_(session), connector_(std::move(connector)), clock_(std::move(clock)), place_(std::move(place)) {
     const bool may = session.program_is_remake() && !session.in_game;
     if (may) {
@@ -410,7 +422,7 @@ JoinedGame::JoinedGame(Session& session, std::shared_ptr<net::Connector> connect
         session.save.reset();
     }
     guest_ = std::make_unique<NetGuest>([line = connector_, place = place_] { return line->connect(place); },
-                                        make_game_list(session, std::move(mods), false),
+                                        list_of_program(session, false),
                                         [this, meanwhile = std::move(meanwhile)] {
                                             meanwhile();
                                             return clock_();
@@ -421,6 +433,7 @@ JoinedGame::JoinedGame(Session& session, std::shared_ptr<net::Connector> connect
         over_ = true;
     }
     game_ = session.own_files;
+    mods_listed_ = session.mods;
 }
 
 // For the door. An order waits for a line that was just cut, and is refused when it does not come back soon: the window
@@ -431,7 +444,7 @@ std::optional<Answer> JoinedGame::ask(const Request& request) {
         gone_ = since;
         while (!guest_->here() && !guest_->final() && !guest_->closed() && clock_() < since + kShortBreak) {
             if (!guest_->joining()) {
-                guest_->start();
+                begin_try();
             }
             guest_->pump(guest_->wait());
         }
@@ -458,6 +471,14 @@ void JoinedGame::keep_seat_in(std::shared_ptr<SeatStore> store, bool known) {
 
 JoinedGame::~JoinedGame() {
     session_.door.reset();  // it speaks through this line
+}
+
+void JoinedGame::begin_try() {
+    if (mods_listed_ != session_.mods) {
+        mods_listed_ = session_.mods;
+        guest_->compare_with(list_of_program(session_, false));
+    }
+    guest_->start();
 }
 
 void JoinedGame::frame() {
@@ -511,7 +532,7 @@ void JoinedGame::frame() {
     if (!guest_->joining() && !guest_->final() && !guest_->closed() && !asked_ && now - *gone_ < kTriesFor &&
         now >= again_at_) {
         again_at_ = now + kAgainEvery;
-        guest_->start();
+        begin_try();
     }
 }
 
@@ -664,7 +685,7 @@ void JoinedGame::tell_missed() {
 void JoinedGame::try_again() {
     asked_ = false;
     gone_ = clock_();
-    guest_->start();
+    begin_try();
     again_at_ = clock_() + kAgainEvery;
 }
 

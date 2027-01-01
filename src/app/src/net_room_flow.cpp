@@ -332,7 +332,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_net_room(Session& sessio
     }
     leave_computer(session);
     auto game = session.new_net_game();
-    const auto place = game->open(elsewhere, {}, true);
+    const auto place = game->open(elsewhere, true);
     if (!place) {
         OPENMOO2_LOG_ERROR("app", "the network game cannot be opened: {}", place.error());
         return Unexpected<std::string>{session.language == Language::german

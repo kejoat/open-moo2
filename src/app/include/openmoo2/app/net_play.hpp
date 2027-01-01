@@ -82,6 +82,8 @@ public:
     // or will in the new game, sits there for the table, too. No seat and no line changes.
     void sits_elsewhere(sim::PlayerId empire) { give_to_line(empire); }
     void chairs_again();
+    // The list from now on: another game, other mods. Whoever sits there stays.
+    void compare_with(GameList list) { list_ = std::move(list); }
     // NEW CODE: whoever had the seat has it no more, and it is free for somebody new. False: he is here, or somebody
     // plays for him, or it is no seat of a guest.
     bool offer_anew(sim::PlayerId empire);
@@ -256,6 +258,8 @@ public:
     // The same without waiting: it only begins, and pump() goes on with it. False: there is no line at all.
     bool start();
     [[nodiscard]] bool joining() const noexcept;
+    // The list for the next start().
+    void compare_with(GameList list) { list_ = std::move(list); }
     // For the Door: a request there, its answer back. A line that is cut is made anew.
     [[nodiscard]] Line line();
     // Signs of life, questions of the turn, news of the others. To be called often while no request is open, also while
