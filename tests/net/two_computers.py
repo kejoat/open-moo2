@@ -222,6 +222,16 @@ def play(root: pathlib.Path, program: str) -> None:
     other = f"192.168.77.22:{PORT}"
     host.until("has noticed its new address", lambda s: s["place"] == other and s["moved"] == "1")
     host.do("anew 1")
+    ben = comes("ben", 1, other)
+    # The cable is out for a while. The second card is always there, and the game does not move to it.
+    inside("host", "ip", "addr", "del", "192.168.77.22/24", "dev", "card")
+    host.until("has lost its address and says so", lambda s: s["lost"] == "1")
+    expect("the game did not move to the other card", host.says()["place"] == other, host.says())
+    ben.stop()
+    inside("host", "ip", "addr", "add", "192.168.77.22/24", "dev", "card")
+    inside("host", "ip", "route", "replace", "default", "via", "192.168.77.1", "dev", "card")
+    host.until("is at its address again", lambda s: s["lost"] == "0" and s["place"] == other)
+    host.do("anew 1")
     comes("ben", 1, other).stop()
     for end in (anna, dora, tail, host):
         end.stop()

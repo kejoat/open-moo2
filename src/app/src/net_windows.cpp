@@ -406,18 +406,21 @@ Expected<std::unique_ptr<ui::Screen>, std::string> no_connection_box(Session& se
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> game_over_box(Session& session) {
-    const auto wait = [](JoinedGame& joined) { return joined.waits_for_next_game(); };
+    const auto again = [](JoinedGame& joined) {
+        joined.try_again();
+        return joined.waits_for_next_game();
+    };
     return way_on_box(session,
                       {.title_en = "The game is over",
                        .title_de = "Das Spiel ist zu Ende",
                        .text = session.language == Language::german
-                                   ? "Am anderen Computer läuft das Spiel nicht mehr. Lädt oder beginnt er ein "
-                                     "neues, dann kannst du dort weiterspielen."
-                                   : "The game does not run any more at the other computer. When it loads or "
-                                     "begins another one, you can play on there.",
-                       .stay_en = "Wait for the next game",
-                       .stay_de = "Auf das nächste Spiel warten",
-                       .stays = wait});
+                                   ? "Am anderen Computer läuft das Spiel nicht mehr. Wird es dort wieder für andere "
+                                     "geöffnet, dann versuche es noch einmal: Dein Platz wartet auf dich."
+                                   : "The game does not run any more at the other computer. When it is opened for "
+                                     "others there again, try again: your seat waits for you.",
+                       .stay_en = "Try again",
+                       .stay_de = "Noch einmal versuchen",
+                       .stays = again});
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> fallen_box(Session& session) {

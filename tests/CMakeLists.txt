@@ -32,7 +32,7 @@ if(NOT APPLE)
         openmoo2_configure_target(net_alone_tests)
         # Both sets of the script, one after the other, because they change the same sources. Only on GitHub's machines.
         find_package(Python3 COMPONENTS Interpreter)
-        if(Python3_FOUND AND UNIX)
+        if(Python3_FOUND AND UNIX AND DEFINED ENV{GITHUB_ACTIONS})
             add_test(NAME net_without_checks COMMAND "${Python3_EXECUTABLE}" -I
                      "${CMAKE_CURRENT_SOURCE_DIR}/net/without_checks.py" "${PROJECT_BINARY_DIR}")
             add_test(NAME net_without_checks_line COMMAND "${Python3_EXECUTABLE}" -I

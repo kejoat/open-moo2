@@ -112,8 +112,8 @@ TEST_CASE("two computers: the one that opens the game", "[.two-computers-host]")
             }
         }
         const Room room = game->waiting_room();
-        std::string now = std::format("done {}\nplace {}\nothers {}\nmoved {}\nwrong {}\n", talk.orders(),
-                                      game->place(), room.others ? 1 : 0, room.moved ? 1 : 0, wrong);
+        std::string now = std::format("done {}\nplace {}\nothers {}\nmoved {}\nlost {}\nwrong {}\n", talk.orders(),
+                                      game->place(), room.others ? 1 : 0, room.moved ? 1 : 0, room.lost ? 1 : 0, wrong);
         for (const Room::Seat& seat : room.seats) {
             now += std::format("seat {} {} {}\n", seat.person.empire, seat.who == Who::here ? "here" : "away",
                                seat.code.value_or("-"));
