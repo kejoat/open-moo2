@@ -81,7 +81,7 @@ TEST_CASE("true scene: texts cover it, a box that darkens lets it through, the r
     app::SceneStage stage;
     stage.first_drawing(screen(kDark));
     const ui::Surface second = screen(kLight);
-    auto shown = stage.compose(scene, frame, second, 10, std::nullopt, {0, 0});
+    auto shown = stage.compose(scene, frame, second, 10);
     REQUIRE(shown.picture != nullptr);
     CHECK(shown.fresh);
     CHECK(about(pixel(*shown.picture, 10, 10), {200, 200, 200}, 0));
@@ -91,47 +91,22 @@ TEST_CASE("true scene: texts cover it, a box that darkens lets it through, the r
     CHECK(about(pixel(*shown.picture, 200, 200), {255, 162, 0}, 1));
     // The same again is not made again; anything else is.
     stage.first_drawing(screen(kDark));
-    CHECK_FALSE(stage.compose(scene, frame, second, 10, std::nullopt, {0, 0}).fresh);
-    shown = stage.compose(scene, frame, second, 5, std::nullopt, {0, 0});
+    CHECK_FALSE(stage.compose(scene, frame, second, 10).fresh);
+    shown = stage.compose(scene, frame, second, 5);
     CHECK(shown.fresh);
     CHECK(about(pixel(*shown.picture, 10, 10), {100, 100, 100}, 1));
-    shown = stage.compose(scene, frame, second, 0, std::nullopt, {0, 0});
+    shown = stage.compose(scene, frame, second, 0);
     CHECK(pixel(*shown.picture, 210, 210) == std::array<int, 3>{0, 0, 0});
     ui::TrueScene next = scene;
     next.number = 2;
-    CHECK(stage.compose(next, frame, second, 0, std::nullopt, {0, 0}).fresh);
-    CHECK_FALSE(stage.compose(next, frame, second, 0, std::nullopt, {0, 0}).fresh);
+    CHECK(stage.compose(next, frame, second, 0).fresh);
+    CHECK_FALSE(stage.compose(next, frame, second, 0).fresh);
     stage.forget();
-    CHECK(stage.compose(next, frame, second, 0, std::nullopt, {0, 0}).fresh);
+    CHECK(stage.compose(next, frame, second, 0).fresh);
     // Between whole scales an edge is a mixture of both sides, one pixel wide.
     const ui::SceneFrame between{{1280, 960}, 0.5, 0, 1.5};
-    shown = stage.compose(scene, between, second, 10, std::nullopt, {0, 0});
+    shown = stage.compose(scene, between, second, 10);
     CHECK(about(pixel(*shown.picture, 149, 155), {200, 200, 200}, 0));
     CHECK(about(pixel(*shown.picture, 150, 155), {227, 181, 100}, 3));
     CHECK(about(pixel(*shown.picture, 151, 155), {255, 162, 0}, 1));
-}
-
-TEST_CASE("true scene: another size of the pointer makes the picture anew (#2425)", "[app][own][pointer]") {
-    render::Rgba32Image painted{{1280, 960}, std::vector<std::uint8_t>(std::size_t{1280} * 960 * 4, 200)};
-    const ui::TrueScene scene{.picture = &painted, .number = 1, .holes = {kDark, kLight}};
-    const ui::SceneFrame frame{{1280, 960}, 0, 0, 2};
-    formats::PaletteEntry images{};
-    images.cursors[0].fill(kText);
-    app::SceneStage stage;
-    stage.first_drawing(screen(kDark));
-    const ui::Surface second = screen(kLight);
-    app::WideStage::Pointer pointer{&images, 1, {300, 200}, 1, 100, 0};
-    const auto shown = [&] { return stage.compose(scene, frame, second, 10, pointer, {0, 0}); };
-    // Two pixels a dot: 48 pixels at 100, 96 at 200, from the same corner.
-    CHECK(about(pixel(*shown().picture, 600, 400), {255, 162, 0}, 1));
-    CHECK(about(pixel(*shown().picture, 647, 447), {255, 162, 0}, 1));
-    CHECK(about(pixel(*shown().picture, 648, 400), {200, 200, 200}, 0));
-    CHECK_FALSE(shown().fresh);
-    pointer.percent = 200;
-    const auto larger = shown();
-    CHECK(larger.fresh);
-    CHECK(about(pixel(*larger.picture, 600, 400), {255, 162, 0}, 1));
-    CHECK(about(pixel(*larger.picture, 695, 495), {255, 162, 0}, 1));
-    CHECK(about(pixel(*larger.picture, 696, 400), {200, 200, 200}, 0));
-    CHECK(about(pixel(*larger.picture, 599, 400), {200, 200, 200}, 0));
 }

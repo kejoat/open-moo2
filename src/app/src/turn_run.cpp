@@ -158,7 +158,6 @@ public:
             if (saves_before_turn(session_)) {
                 session_.clock.count();  // as the original at its automatic save
             }
-            lay_clock();
             if (guests_) {
                 guests_turn_ = guests_->turn_begins();
             }
@@ -171,7 +170,6 @@ public:
                 record_->told = false;
                 record_->steps.push_back({.question = static_cast<int>(question_.kind), .answer = reply_});
             }
-            lay_clock();  // the turn's thread still waits
             state_ = State::running;
             cv_.notify_all();
         }
@@ -265,13 +263,6 @@ public:
     [[nodiscard]] std::shared_ptr<TurnRecord> kept() const { return kept_; }
 
 private:
-    // The picture for the sign of a turn that takes longer (#2477).
-    void lay_clock() const {
-        if (session_.before_turn_runs) {
-            session_.before_turn_runs();
-        }
-    }
-
     // Blocks while the turn's thread works. In the Remake the window gets its moments in between, and so do the lines
     // to other computers: the lock is open then, and what runs there touches nothing of the session.
     void wait_for_turn(std::unique_lock<std::mutex>& lock) {

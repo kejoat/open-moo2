@@ -214,10 +214,8 @@ struct Session {
     std::chrono::milliseconds test_turn_time{};  // --test-slow-turn: so much longer takes each part of a turn
     // The original's clock at the pointer (#2477). Touched by the screen thread only.
     PointerClock clock{};
-    // Set by run(). A game is read now: the picture that is seen gets the clock. And: the turn's thread goes on now, so
-    // the picture for its sign is laid while everything stands still. Neither may throw.
+    // Set by run(). A game is read now: the picture that is seen gets the clock. It may not throw.
     std::function<void()> before_load{};
-    std::function<void()> before_turn_runs{};
     bool turn_rests = false;  // a new turn: its map takes no TURN for as long (ScreenStack::rest_turn)
     // Where the colonies list and the colony screen's box with the colonies are scrolled to.
     std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
