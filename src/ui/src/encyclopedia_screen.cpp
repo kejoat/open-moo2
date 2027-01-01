@@ -201,7 +201,16 @@ std::vector<std::string> value_lines(std::string_view value, std::int32_t first,
         line.clear();
     };
     while (!value.empty()) {
-        const std::size_t end = std::min(value.find(' '), value.size());
+        std::size_t end = std::min(value.find(' '), value.size());
+        // A number and its sign stay with the word before them where a line can hold all of it.
+        for (std::size_t more = end; more + 1 < value.size();) {
+            const char next = value[more + 1];
+            more = std::min(value.find(' ', more + 1), value.size());
+            if ((next != '%' && (next < '0' || next > '9')) || width(without_marks(value.substr(0, more))) > rest) {
+                break;
+            }
+            end = more;
+        }
         std::string_view word = value.substr(0, end);
         value.remove_prefix(std::min(end + 1, value.size()));
         while (!word.empty()) {
@@ -1284,8 +1293,11 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     const bool on_page = !beside() && !picture_.image.empty();
     rows_.push_back({.kind = Row::Kind::title, .first = p.name});
     rows_.push_back({});
-    const std::int32_t room_beside = layout_.page.w - (on_page ? layout_.room.w + kValueGap : 0);
+    const std::int32_t below_room = kRoomFromRow + rows_of(layout_.room.h);
     for (const BookFact& fact : p.facts) {
+        // The value goes on below the room when it began there.
+        const bool narrow = on_page && static_cast<std::int32_t>(rows_.size()) < below_room;
+        const std::int32_t room_beside = layout_.page.w - (narrow ? layout_.room.w + kValueGap : 0);
         const std::int32_t room = room_beside - painter.line_width(book_look::kLabel, fact.label) - kValueGap;
         bool first = true;
         for (std::string& line : value_lines(fact.value, room, room_beside - kValueIndent, [&](std::string_view text) {
@@ -1296,7 +1308,7 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
             first = false;
         }
     }
-    while (on_page && static_cast<std::int32_t>(rows_.size()) < kRoomFromRow + rows_of(layout_.room.h)) {
+    while (on_page && static_cast<std::int32_t>(rows_.size()) < below_room) {
         rows_.push_back({});
     }
     if (!p.text.empty()) {

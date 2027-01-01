@@ -125,6 +125,11 @@ TEST_CASE("encyclopedia: a value is divided only with a hyphen and uses the free
     CHECK(ui::value_lines("BCDFGHJKLMNP", 5, 9, letters) == Lines{"", "BCDFGHJK-", "LMNP"});  // no line can hold it
     CHECK(ui::value_lines("BCDFGH", 5, 5, letters) == Lines{"BCDF-", "GH"});
     CHECK(ui::value_lines("ABC", 0, 0, letters) == Lines{"A-", "B-", "C"});  // no room at all still ends
+    // A number and its sign are not torn from their word (#2810), unless no line could hold them.
+    CHECK(ui::value_lines("AB 0, CDEF 25 %", 12, 12, letters) == Lines{"AB 0,", "CDEF 25 %"});
+    CHECK(ui::value_lines("ABCDE 5", 6, 9, letters) == Lines{"", "ABCDE 5"});
+    CHECK(ui::value_lines("ABCDEFGH 25 %", 8, 9, letters) == Lines{"ABCDEFGH", "25 %"});
+    CHECK(ui::value_lines("50 AB, 7 CD", 20, 20, letters) == Lines{"50 AB, 7 CD"});
 }
 
 // A long word without a mark of the data: at the joint of a compound, else at a syllable, never two letters alone.
@@ -1401,7 +1406,7 @@ TEST_CASE("encyclopedia: every picture stands in the same room, however long the
             auto b = std::make_shared<ui::Book>(*pictured(1));
             b->pages[0].name.assign(letters, 'A');
             b->pages[1].name.assign(50, 'A');  // the longest name makes the list's width
-            b->pages[0].facts.assign(letters / 10, {"Label:", "a value of several words"});
+            b->pages[0].facts.assign(letters / 3, {"Label:", "a value of several words"});
             ui::EncyclopediaScreen s(art, b, Language::english, 0);
             ui::Surface surface;
             s.set_canvas(canvas);
@@ -1412,12 +1417,16 @@ TEST_CASE("encyclopedia: every picture stands in the same room, however long the
             }
             CHECK(s.room_rect() == room);
             CHECK(room->w > 0);
-            // No value goes into the room.
+            // No value goes into the room; those below it have the whole width of the page.
+            const std::int32_t rows = (s.room_rect().h + ui::kBookLine - 1) / ui::kBookLine;
+            std::int32_t row = 0;
             for (const auto& lines : s.fact_lines()) {
+                const bool beside = s.layout().side.w == 0 && row < rows;
                 for (const std::string& line : lines) {
-                    CHECK((s.layout().side.w > 0 ||
-                           s.layout().page.x + static_cast<std::int32_t>(line.size()) * 6 < room->x));
+                    CHECK((!beside || s.layout().page.x + static_cast<std::int32_t>(line.size()) * 6 < room->x));
+                    ++row;
                 }
+                CHECK((beside || lines.size() == 1));
             }
         }
     }
