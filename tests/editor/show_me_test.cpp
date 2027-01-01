@@ -854,6 +854,27 @@ TEST_CASE("check list: a goal and a text are called as the pages call them (#292
     CHECK(told->text.en.find(key) == std::string::npos);
 }
 
+TEST_CASE("check list: a star that does not exist is one line, and its repair takes it away (#2922)",
+          "[editor][showme]") {
+    const auto base = new_work();
+    Plan to = base->plan();
+    auto task = new_task(Card::settle, to, base->galaxy(), false);
+    REQUIRE(task.has_value());
+    to.tasks = {*task};
+    REQUIRE(base->change("settle", to).empty());
+    const auto work =
+        by_hand(*base, {set_value(node_at(*base, "map", {std::string{"places"}, std::size_t{0}, std::string{"star"}}),
+                                  number_value(300))});
+    INFO(all_of(*work));
+    REQUIRE(work->points().size() == 1);
+    const Point p = work->points().front();
+    CHECK(p.text.en.find("cannot be settled") != std::string::npos);
+    REQUIRE(p.repair == Point::Repair::plan);
+    REQUIRE(work->repair("r", p).fault.en.empty());
+    INFO(all_of(*work));
+    CHECK(work->points().empty());
+}
+
 TEST_CASE("check list: a goal that speaks of a technology is called with its name (#2921)", "[editor][showme]") {
     const auto base = new_work();
     const auto work = by_hand(*base, {set_value(node_at(*base, "map", {std::string{"goals"}, std::size_t{0}}),
