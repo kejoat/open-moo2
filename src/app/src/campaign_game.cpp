@@ -1110,6 +1110,7 @@ void keep_end_of_map(Session& session) {
 }
 
 namespace {
+static_assert(PlayTime::kUnknown == campaign::kNotKnown);
 // What the card tells of this attempt beside its result (#2929). Battles and ships come from the record that the game
 // keeps of the empire in any case; one with a gap, or that began later, says nothing.
 campaign::MapNumbers numbers_of_map(const Session& session, const sim::TurnState& state, std::int64_t turns) {
