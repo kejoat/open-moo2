@@ -526,7 +526,7 @@ TEST_CASE("campaign fleet: a first-turn save keeps the ship, group and briefing,
               std::string::npos);
         CHECK(boxes.front().text.find(de ? "30 BC je Spielzug" : "30 BC each turn") != std::string::npos);
         // No map behind this one takes ships (#2863).
-        CHECK(boxes.front().text.find(de ? "keine spätere Karte sie mitnimmt:\n\n- 1 Schiff: nicht ausgewählt"
+        CHECK(boxes.front().text.find(de ? "keine spätere Karte mitnimmt:\n\n- 1 Schiff: nicht ausgewählt"
                                          : "as no later map takes them:\n\n- 1 ship: not chosen") != std::string::npos);
         CHECK(boxes.front().text.find(de ? "Auf eine spätere" : "Waiting for a later") == std::string::npos);
         CHECK(boxes.front().details.find(de ? "bleibt zurück: nicht ausgewählt" : "stays behind: not chosen") !=
@@ -547,7 +547,7 @@ TEST_CASE("campaign fleet: a first-turn save keeps the ship, group and briefing,
         REQUIRE_FALSE(large.empty());
         CHECK(large.front().text.size() < 700);
         CHECK(large.front().text.find(de ? "5000 Schiffe: nicht" : "5000 ships: not") != std::string::npos);
-        CHECK(large.front().text.find(de ? "vor dem unfertigen Umbau" : "before the unfinished refit") !=
+        CHECK(large.front().text.find(de ? "vor dem Umbau, der nicht fertig wurde" : "before the unfinished refit") !=
               std::string::npos);
         CHECK(large.front().details.find("5001. Last") != std::string::npos);
         map.run.bag.given_up = 12;

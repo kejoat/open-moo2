@@ -198,7 +198,7 @@ void EditorScreen::console_spots(std::vector<Spot>& out) const {
     const std::array<LargeKey, kConsoleKeys> keys{
         {{kBack, {"Back", "Zurück"}, {}, true},
          {kUndo, {"Undo", "Rückgängig"}, {}, !work().undo_name().empty()},
-         {kRedo, {"Redo", "Wiederholen"}, {}, !work().redo_name().empty()},
+         {kRedo, {"Redo", "Erneut"}, {}, !work().redo_name().empty()},
          // Beside a text "Remove" would read as if it took the text away.
          {kRemoveTask,
           {"Remove", "Entfernen"},
