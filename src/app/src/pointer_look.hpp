@@ -64,8 +64,14 @@ public:
 
     // How many dots of the game's picture lie below the dot that clicks, where `rows` of them take `rows_shown` pixels.
     [[nodiscard]] std::int32_t rows_below(std::int32_t rows, std::int32_t rows_shown) const noexcept;
-    // For the pictures of test runs: lays what is seen at `now` over a picture, `at` = the pixel of the mouse, a pixel
-    // of it being `shown` / `of` pixels of the window.
+    // What is seen at `now`, for a picture of which a pixel is `shown` / `of` pixels of the window, and the pixel of it
+    // that clicks. Without a size: no pointer.
+    struct Seen {
+        render::Rgba32Image picture{};
+        render::Point hot{};
+    };
+    [[nodiscard]] Seen seen(std::int32_t shown, std::int32_t of, Ms now) const;
+    // For the pictures of test runs: the same laid over a picture, `at` = the pixel of the mouse.
     void lay_over(render::Rgba32Image& picture, render::Point at, std::int32_t shown, std::int32_t of, Ms now) const;
 
 private:

@@ -10,13 +10,13 @@ Setting `pointer`, page Controls, "Mouse pointer" (decided by the owner, S191):
 | Choice | In the file | Shows |
 |---|---|---|
 | the system's (default) | `auto` or `system` | a plain arrow, one and a half times as large as the system's (#2619, [`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The size of the pointer"); no kinds |
-| the original's | `original` | the 20 pictures of the player's data, drawn into the game's picture |
+| the original's | `original` | the 20 pictures of the player's data, as large as the drawn ones (#2818) |
 | your race | `own_race` | the set of the race whose picture the player has; until a game has started the original's. With several people at one computer that of the one the open window is for (`human_at_computer`), so also in a battle or a talk after somebody else has ended the turn. Where that is nobody alone (a call to the computer, two people who fight each other) that of the one who ended the turn last |
 | one race | `race_1` to `race_13` | always this set; the numbers are the order of the race selection. The names in the settings come from the player's data, or from a mod that calls the people otherwise |
 | own pictures | `own_files` | the player's own files, see below |
 
 A file from before knows only the first three words, and they mean the same as then. `--pointer WORD` takes the same words for one run. The row shows the normal pointer of the
-choice beside its name, 16 dots high at most (the original's and the arrow half as large) and in the 256 colours of the screen below (the main menu has no violet and no olive), and the pointer itself changes at once in its own colours.
+choice beside its name, 16 dots high at most (the arrow half as large) and in the 256 colours of the screen below (the main menu has no violet and no olive), and the pointer itself changes at once in its own colours.
 
 `pointer_size` counts for every kind. `pointer_moves` (on at first) switches the movements of the races' sets off: every kind then shows the first picture of its rest.
 They stand still as well while "Calm pictures" or "Epilepsy friendly" is on ([`accessibility.md`](accessibility.md)), whatever `pointer_moves` says.
@@ -41,7 +41,8 @@ or none (0, 6, 20), and over the films, there is no pointer, as with the origina
 
 ## Who draws it
 
-A set is a picture of the window's own pointer (`platform::Window::set_pointer_film`), like the plain arrow of #2425. So the system moves it without delay, also over the black bars
+A set is a picture of the window's own pointer (`platform::Window::set_pointer_film`), like the plain arrow of #2425. The original's pictures go the same way in the Remake: as a set without a drawing of its
+own, for which they stand in (#2818; until then the game drew them into its picture, as Classic does). So the system moves it without delay, also over the black bars
 and while the game paints or works a turn out.
 
 - **`app::PointerLook`** says in every round what is wanted, and hands something over only when it is another film, another size, or a click.
@@ -54,15 +55,17 @@ and while the game paints or works a turn out.
 - **The waiting pointer** stands where the original has its clock ([`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The clock"): over turns that start by themselves, and while a game is read if the mouse
   was moving. Unlike there also in a turn that the player ends, once it takes longer than half a second (#2506, [`turn-moments.md`](turn-moments.md) "The sign"). Where a set has no waiting pointer the original's clock stands there; that of a battle (15 to 18, 18 pictures a second) goes to the window as one film.
 
-**Size.** At 100 % a drawing takes 16 dots of the game's picture on a side (`render::kPointerDots`; 32 until 2026-12-30, twice too large for the owner, #2620), where the original's pointer has 24 with
-much of it empty. Its own 32 dots are then half a dot each. Where a whole number of pixels for a dot of the game's picture is not more than an eighth away it is taken, so the drawings keep hard edges:
+**Size.** At 100 % a drawing takes 16 dots of the game's picture on a side (`render::kPointerDots`; 32 until 2026-12-30, twice too large for the owner, #2620). Its own 32 dots are then half a dot each.
+**The original's pictures take the same room** (owner, 2026-12-31, #2818: at the same setting all three kinds are about equally large), alone and where they stand in for a missing kind. Their 24 dots are
+4 pixels each at 150 % and 2160 rows, 2 at 1080; at 100 % they are 2.7 and the edges a little softer. Where a whole number of pixels for a dot of the game's picture is not more than an eighth away it is taken, so the drawings keep hard edges:
 4 at 2160 rows (4.5 exactly), 2 at 1080, which is 64 and 32 pixels for a drawing. The other sizes are worked out from that one, so each of them is really another one (#2615): 32, 48, 64, 80, 96 and 128
-at 2160 rows. Else, and in windows of fewer rows, each pixel is the mean of what lies under it. The original's pictures that stand in
-for a missing kind keep their 24 dots.
+at 2160 rows. Else, and in windows of fewer rows, each pixel is the mean of what lies under it. One place
+works the size out for every kind, in a battle too: `sized` in `PointerLook::follow`.
+The race relations draw their question into the picture itself, with whole dots: 16 of 24 at 100 %, never fewer than 12 (`ui::original_pointer_percent`).
 At least 12 pixels (`kFewestPointerSide`): looked at on 2026-12-30, a smaller hand is only a spot. That counts below 720 rows alone: there 50 % looks like 75 %. At most 256, for larger pointers are not safe on every system; so at 4320 rows
 200 % is a little less than twice. A tooltip begins right below the pointer that is shown (`ui::pointer_gap`).
 
-`--snap-pointer` lays the pointer over the pictures of test runs (`PointerLook::lay_over`); in a run without a clock each tick has its time, so they are the same every time.
+**F12** saves a picture of the window with the pointer ([`window-pictures.md`](window-pictures.md)). `--snap-pointer` lays the pointer over the pictures of test runs (`PointerLook::lay_over`); in a run without a clock each tick has its time, so they are the same every time.
 
 ## The form of the drawings
 

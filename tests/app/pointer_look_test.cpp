@@ -177,8 +177,8 @@ TEST_CASE("pointer look: what a set does not have is the original's (#2426)", "[
     l.surface.set_pointer_images(images);
     const auto question = l.at(0, 17);
     REQUIRE(question);
-    CHECK(question->then.film->dots == 24);
-    CHECK(question->then.side == 48);
+    CHECK(question->then.film->dots == 16);
+    CHECK(question->then.side == 32);
     CHECK(question->then.film->hot == render::Point{0, 0});
     CHECK_FALSE(l.at(16, 17));
     // The original shows no pointer where something else hangs there.

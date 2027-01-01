@@ -45,6 +45,9 @@ public:
         return static_cast<std::int32_t>((std::int64_t{side_} * kHigh * dots + below - 1) / below);
     }
 
+    // The side of the arrow shown now, in the units of Window::set_pointer_picture; 0 = it is the system's own.
+    [[nodiscard]] std::int32_t side() const noexcept { return std::max(side_, 0); }
+
 private:
     std::int32_t side_ = 0;  // of the arrow shown now, 0 = the system's
 };

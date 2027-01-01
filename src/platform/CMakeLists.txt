@@ -25,6 +25,7 @@ openmoo2_add_module(platform
         src/spatial_library.cpp
         src/spatial_mixer.cpp
         src/system_pointer.cpp
+        src/user_folders.cpp
         src/window.cpp
     DEPS openmoo2::core openmoo2::render openmoo2::audio)
 target_link_libraries(openmoo2_platform PRIVATE SDL3::SDL3 ${CMAKE_DL_LIBS})

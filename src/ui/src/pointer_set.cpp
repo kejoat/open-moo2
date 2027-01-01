@@ -301,7 +301,6 @@ render::PointerFilmPtr original_pointer_film(const formats::PaletteEntry& images
     }
     auto film = std::make_shared<render::PointerFilm>();
     film->hot = {hot, hot};
-    film->dots = kDots;
     film->pictures.push_back(std::move(picture));
     return film;
 }

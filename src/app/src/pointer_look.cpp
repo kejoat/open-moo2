@@ -41,6 +41,7 @@ void PointerLook::press(ui::MouseButton button) noexcept {
 }
 
 std::optional<PointerLook::News> PointerLook::follow(const Wanted& wanted, Ms now) {
+    // The one place that says how large a pointer is, of whatever kind.
     const auto sized = [&wanted](render::PointerFilmPtr film) {
         const std::int32_t side =
             film ? render::pointer_side(film->dots, wanted.rows, wanted.rows_shown, wanted.percent) : 0;
@@ -112,17 +113,21 @@ std::int32_t PointerLook::rows_below(std::int32_t rows, std::int32_t rows_shown)
     return static_cast<std::int32_t>((std::int64_t{below} * rows + shown - 1) / shown);
 }
 
+PointerLook::Seen PointerLook::seen(std::int32_t shown, std::int32_t of, Ms now) const {
+    if (!shown_ || !then_.film || then_.film->pictures.empty()) {
+        return {};
+    }
+    const render::PointerPicture shows = render::pointer_picture(once_.film.get(), *then_.film, now - since_);
+    const std::int32_t in_window = shows.film == then_.film.get() ? then_.side : once_.side;
+    const std::int32_t side = std::max(in_window * std::max(of, 1) / std::max(shown, 1), 1);
+    const render::Rgba32Image& dots = shows.film->pictures[shows.at];
+    return {render::pointer_in_size(dots, side), render::pointer_hot_in_size(shows.film->hot, dots.size.w, side)};
+}
+
 void PointerLook::lay_over(render::Rgba32Image& picture, render::Point at, std::int32_t shown, std::int32_t of,
                            Ms now) const {
-    if (!shown_ || !then_.film || then_.film->pictures.empty()) {
-        return;
-    }
-    const render::PointerPicture seen = render::pointer_picture(once_.film.get(), *then_.film, now - since_);
-    const std::int32_t in_window = seen.film == then_.film.get() ? then_.side : once_.side;
-    const std::int32_t side = std::max(in_window * std::max(of, 1) / std::max(shown, 1), 1);
-    const render::Rgba32Image& dots = seen.film->pictures[seen.at];
-    const render::Point hot = render::pointer_hot_in_size(seen.film->hot, dots.size.w, side);
-    render::lay_pointer_over(picture, render::pointer_in_size(dots, side), {at.x - hot.x, at.y - hot.y});
+    const Seen pointer = seen(shown, of, now);
+    render::lay_pointer_over(picture, pointer.picture, {at.x - pointer.hot.x, at.y - pointer.hot.y});
 }
 
 render::PointerFilmPtr PointerLook::still(const render::PointerFilmPtr& film) {

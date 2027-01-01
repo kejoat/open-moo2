@@ -1310,7 +1310,7 @@ void Window::draw_picture(SDL_Texture* source, const render::Presentation& prese
     }
 }
 
-// What the window is about to show, for test runs.
+// What the window is about to show, for a picture of it.
 static std::optional<render::Rgba32Image> read_window(SDL_Renderer* renderer) {
     const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> read{SDL_RenderReadPixels(renderer, nullptr),
                                                                            SDL_DestroySurface};
@@ -1332,10 +1332,8 @@ static std::optional<render::Rgba32Image> read_window(SDL_Renderer* renderer) {
 void Window::finish_frame() {
     SDL_Renderer* renderer = impl_->renderer.get();
     if (impl_->grab) {
-        if (const auto shown = read_window(renderer)) {
-            impl_->grab(*shown);
-        }
-        impl_->grab = nullptr;
+        const auto shown = read_window(renderer);
+        std::exchange(impl_->grab, nullptr)(shown ? *shown : render::Rgba32Image{});
     }
     if (impl_->every) {
         if (const auto shown = read_window(renderer)) {

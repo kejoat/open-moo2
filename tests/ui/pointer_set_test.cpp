@@ -76,12 +76,12 @@ TEST_CASE("pointer sets: every pixel is that of the approved drawings (#2426)", 
           "6e45ead43379fcec391715ff4d7e95874689325eb6c8d3d27a1d5d59dd7f09b3");
 }
 
-TEST_CASE("pointer sets: the original's pictures keep their size beside the drawings (#2620)", "[ui][pointer]") {
+TEST_CASE("pointer sets: the original's pictures take the room of the drawings (#2818)", "[ui][pointer]") {
     formats::PaletteEntry images{};
     images.cursors[0][0] = 5;
     const auto original = ui::original_pointer_film(images, {}, ui::kPointerNormal, 0);
     REQUIRE(original);
-    CHECK(original->dots == 24);
+    CHECK(original->dots == render::PointerFilm{}.dots);
 }
 
 TEST_CASE("pointer sets: the shape of each of the original's numbers (#2426)", "[ui][pointer]") {
@@ -179,7 +179,7 @@ TEST_CASE("pointer sets: a kind without a drawing shows the original's picture (
     palette.colors[7] = {1, 2, 3};
     const auto film = ui::original_pointer_film(images, palette, 17, 12);
     REQUIRE(film);
-    CHECK(film->dots == 24);
+    CHECK(film->dots == 16);
     CHECK(film->hot == render::Point{12, 12});
     REQUIRE(film->pictures.size() == 1);
     CHECK(film->pictures[0].size == render::Size{24, 24});

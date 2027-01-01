@@ -43,9 +43,12 @@ struct PngSize {
 [[nodiscard]] Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data);
 // The same with its transparency, which decode_png leaves out: an alpha channel, or a list of clear colours.
 [[nodiscard]] Expected<RgbaImage, std::string> decode_png_rgba(std::span<const std::uint8_t> data);
+// How a picture is written: as it is, at once, or as a small file, for the pictures the player keeps (#2819).
+enum class PngPacking : std::uint8_t { stored, small };
 // rgb holds width * height * 3 bytes; a mismatch gives an empty result.
 [[nodiscard]] std::vector<std::uint8_t> encode_png_rgb(std::uint32_t width, std::uint32_t height,
-                                                       std::span<const std::uint8_t> rgb);
+                                                       std::span<const std::uint8_t> rgb,
+                                                       PngPacking packing = PngPacking::stored);
 
 // Raw zlib stream (RFC 1950/1951) to bytes; `max_size` bounds the output.
 [[nodiscard]] Expected<std::vector<std::uint8_t>, std::string> inflate_zlib(std::span<const std::uint8_t> data,

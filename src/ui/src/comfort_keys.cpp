@@ -56,7 +56,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 60> kHelp{{
+constexpr std::array<KeyHelp, 61> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
@@ -135,6 +135,7 @@ constexpr std::array<KeyHelp, 60> kHelp{{
     {"O / A / D", "O / A / D", "Main menu: options, campaigns, mods", "Hauptmenü: Optionen, Kampagnen, Mods", nullptr},
     {"F10 / F11", "F10 / F11", "Settings / full screen (Alt + Enter)", "Einstellungen / Vollbild (Alt + Enter)",
      nullptr},
+    {"F12", "F12", "Save a picture, with the pointer", "Bild speichern, mit Mauszeiger", nullptr},
     {"Ctrl + click", "Strg + Klick", "The same as a right click", "Dasselbe wie ein Rechtsklick", nullptr,
      "ctrl_click"},
     {"Shift + M", "Umschalt + M", "Next piece of music", "Nächstes Musikstück", &ComfortFeatures::screen_keys},

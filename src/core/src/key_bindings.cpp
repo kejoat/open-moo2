@@ -70,7 +70,7 @@ std::optional<KeyChord> parse_key_chord(std::string_view text) {
                    return std::isdigit(static_cast<unsigned char>(c)) != 0;
                })) {
         const int number = s.size() > 3 ? 0 : std::stoi(s.substr(1));
-        if (number < 1 || number > 9) {  // F10 is the settings, F11 full screen
+        if (number < 1 || number > 9) {  // F10 is the settings, F11 full screen, F12 a picture
             return std::nullopt;
         }
         out.kind = KeyChord::Kind::function;

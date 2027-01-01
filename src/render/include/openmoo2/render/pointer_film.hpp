@@ -15,8 +15,8 @@
 
 namespace openmoo2::render {
 
-// How many dots of the game's picture a side of our own pointers takes at 100 percent (#2620): two dots of a drawing
-// are one of them. The original's pictures take their 24.
+// How many dots of the game's picture a side of a pointer takes at 100 percent in the Remake (#2620): two dots of a
+// drawing are one of them. The original's pictures of 24 dots take the same room (#2818).
 inline constexpr std::int32_t kPointerDots = 16;
 
 struct PointerFilm {

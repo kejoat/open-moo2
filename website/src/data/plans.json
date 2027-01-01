@@ -177,6 +177,8 @@
 {"theme": "comfort", "issues": [2506], "en": "While a longer turn is calculated a quiet line under GAME and a waiting mouse pointer say so, instead of the box", "de": "Während ein längerer Spielzug berechnet wird, sagen es eine ruhige Zeile unter GAME und ein wartender Mauszeiger statt des Kastens"},
 {"theme": "comfort", "issues": [2425], "en": "Choose how large the mouse pointer is", "de": "Wähle, wie groß der Mauszeiger ist"},
 {"theme": "comfort", "issues": [2619], "en": "The system's mouse pointer is a bit larger, close to the size of the others", "de": "Der Mauszeiger des Systems ist etwas größer, etwa so groß wie die anderen"},
+{"theme": "comfort", "issues": [2818], "en": "At the same setting all kinds of mouse pointers are about equally large; those of the original were much larger", "de": "Bei gleicher Einstellung sind alle Arten von Mauszeigern etwa gleich groß; die des Originals waren viel größer"},
+{"theme": "comfort", "issues": [2819], "en": "F12 saves a picture of the game, with the mouse pointer", "de": "F12 speichert ein Bild des Spiels, mit dem Mauszeiger"},
 {"theme": "comfort", "issues": [2426], "en": "New mouse pointers to choose from, for the map, the menus and the battles", "de": "Neue Mauszeiger zur Auswahl, für Karte, Menüs und Schlachten"},
 {"theme": "comfort", "issues": [2440], "en": "The new mouse pointers move a little", "de": "Die neuen Mauszeiger bewegen sich ein wenig"},
 {"theme": "comfort", "issues": [2417], "en": "Encyclopedia and technology tree in calm green, with a soft light on the line under the pointer", "de": "Enzyklopädie und Forschungsbaum in ruhigem Grün, mit einem sanften Licht auf der Zeile unter dem Zeiger"},
