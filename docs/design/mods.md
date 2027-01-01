@@ -1,7 +1,7 @@
 # Mods: what they change, how they are made, found and switched on (issues #158, #160)
 
 Status 2026-12-30: **built are the steps 0, 1 (for mods), 2, 4 and a part of 3 and 5** (section 13): a mod that changes numbers of the rules, from the file to the save, with its window. Music and sounds (#1883, [`own-sounds.md`](own-sounds.md)) are built, too,
-and names (#2490, #2503). The first piece of scripts is built, too (#2801, section 9). Pictures, values of races and leaders are a plan. The owner released the work on 2026-12-24 and 2026-12-26; the three questions of this plan are answered (Q65 to Q67, section 15). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
+and names (#2490, #2503). The first piece of scripts is built, too (#2801, section 9). Pictures, values of races and leaders are a plan. What is missing beside the community patch 1.50/1.51 and other projects, and the pieces for it, stand in section 16 (#2938). The owner released the work on 2026-12-24 and 2026-12-26; the three questions of this plan are answered (Q65 to Q67, section 15). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
 [`open-decisions.md`](open-decisions.md), and the mod system of OpenA4, which works and may be copied. This page does not repeat those documents. The file itself, its number, its folder and the link are planned once for campaigns **and** mods in
 [`campaign-next.md`](campaign-next.md) section 6 (issues #287, #464, #465). For authors: [`../modding`](../modding/README.md).
 
@@ -425,3 +425,151 @@ The page of decisions has them with what they mean; building begins only on the 
 3. **Page and extension for the mod manager (Q67):** made by the project when the first good mods exist, put up by the owner (section 10).
 
 Everything else follows from what is decided or can be changed later without breaking a file.
+
+## 16. On a par with the community patch and other projects (#2938, 2027-01-01)
+
+Wish of the owner: authors shall be able to do at least what the community patch 1.50/1.51 lets them do, and what other projects can beyond that. This section compares and cuts the work. Nothing of it is built.
+
+**How it was made.** 1.50/1.51: from [`community-patches.md`](../re/community-patches.md) section 7, [`community-tools.md`](../re/community-tools.md) section 2 and [`patch-150.md`](../re/patch-150.md); these are statements of its authors, only few were seen in the running
+patch. Other projects: a list of abilities, not checked. Ours: read in the code of batch 171 and in the list of `openmoo2-tool mod rules`; no game was played for it. No code, text or file of another project was used, and none is needed for a piece below.
+
+### 16.1 Ability by ability
+
+| Ability | 1.50/1.51 | Other projects | Ours today | Missing |
+|---|---|---|---|---|
+| **A mod as one file** with id, version, needed version of the game | configuration files in a folder, id, class, order | folder or zip | `.ommod` or folder, `mod.json`, checked with file and line (`src/package`, `src/mods/src/mod.cpp`) | nothing |
+| **Order, needs, conflicts** | number and class | order of a list, needs, conflicts | list in a window with what wins and why, `needs_mods`, `after`, `not_with` (`src/mods/src/order.cpp`) | older ids that a mod replaces: piece 16 |
+| **Values of the rules** | 285 settings in our list | single values and tables | 341 tables with nearly 10,000 numbers, each with limits; 74 of the 285 whole, 7 in part | 16.2; pieces 2, 3, 6 to 9, 13, 19, 20 |
+| **Switches of the rules** (no Orion, no wormholes, points for an own race ...) | yes | yes | 276 switches, but only the player sets them; a mod cannot (`sim/src/rule_options.cpp`) | piece 1 |
+| **Races and leaders** | traits of every race, prices of skills, experience of leaders | variants of the computer players' races | the changes of the computer players' races by difficulty, prices of traits, levels and offers of leaders are numbers. The traits of the 13 races and the records of the leaders are not (they stand in the player's data) | pieces 5 and 6 |
+| **Names** | own text files | texts one by one | names of technologies, buildings, parts, races (`names/`) | nothing |
+| **Other texts of the game** | whole text files | one by one, with places and styles | no | piece 14 |
+| **Pictures** | whole archives by a list of paths | single pictures or whole archives | no; PNG files may be in a mod and are left out with a note | pieces 4 and 17 |
+| **Sounds and music** | whole archives | yes | 28 pieces of music and 51 sounds, WAV, FLAC, OGG (`app/src/own_sounds.cpp`) | nothing |
+| **Films** | whole archives | yes | no | put off by the owner (16.3) |
+| **Display options set by a mod** | yes | yes | no, on purpose: the settings belong to the player | only what the game tells about enemy spies, which is a rule: piece 13 |
+| **Scripts at moments of the game** | four fixed places: before the choice of the race, after the galaxy is made, at a key, in a battle; none at the end of a turn | moments of the game | start and end of a turn, colonies, technologies, battles fought, answers of the player ([`scripting.md`](scripting.md) 12) | more moments: piece 18. Before the race is chosen, pieces 1 and 15 do it without a script |
+| **What a script sees** | nearly everything, also raw records | a wide look | sums of each empire (money, people, fleets, treaties) | single stars, planets, colonies, ships, designs, leaders, spies, people on the way: piece 10 |
+| **What a script changes** | stars, planets, ships, leaders, technologies, when a galaxy is made or with a cheat | rules worked out by a script | money, research, people, technologies, relations, finds on planets | ships, buildings, leaders: piece 18. Rules: the question in 16.3, piece 21 |
+| **The galaxy made or changed by a script** | changed right after it is made | made and changed | no | piece 11 |
+| **Reports, advice, questions** | box of text at a key, ten keys | not named | pages with tables and bars, panels beside four screens, questions with answers; orders are in work (#2847) | a panel beside a battle: piece 22 |
+| **Several files for one script** | list of files | yes | one file for the rule, one for the windows | piece 12 |
+| **Messages for the author** | a log | yes | log with line, `mod check` tries the script a hundred turns and measures its work | nothing |
+| **A mod the player can set** | by editing files | settings, kept in the save | no | piece 15 |
+| **Own data in the save, steps to a newer version** | no | yes | 64 flags and counters, also one for each empire. Steps are not needed: a game goes on with the script it began with | lists, and a newer version in a running game: piece 23 |
+| **The save knows its mods** | its rules are in the save | mods, versions, order, scripts, settings | the numbers and the scripts themselves are in it, so it goes on without the files | nothing |
+| **Network game: everybody the same** | the host sends its values | same list for all | compared before the start, each difference named (#2878); scripts wait for #2803 | #2803 |
+| **Safety** | a script without an end stops the game; memory has a limit, work has none | not known | closed room, work and memory counted, the player's yes, each number with limits | #2806 |
+
+**In one sentence:** we are ahead in safety, saves, windows of scripts, and the look of a mod for the player; level in packages, order, names and sounds; behind in values of colonies and battles, switches, pictures, texts, and in what a script sees and may do with a galaxy.
+
+### 16.2 The values, counted
+
+Our document names 326 settings of 1.50. 41 are no rules (display, prompts, paths, a cheat). Of the other **285** a mod of ours changes **74 whole and 7 in part**. 7 exist as a switch of the player, 1 stands in the player's own data, and **196 cannot be changed**
+in any way: their number stands in our code, or they are another way of playing that we do not have. Roughly a third of the 196, by their names, are no number but a choice between two ways. A name with `*` counts as one. Counted by reading the comments of our tables against the names, not by playing each.
+
+| Group | Settings | Whole | Part | Cannot | Examples of what is missing | Piece |
+|---|---|---|---|---|---|---|
+| Planets, food, production, research, money, government | 34 | 10 | 1 | 23 | what a building or technology adds for each worker and each colony, morale, trade goods | 2 |
+| People, freight, prices outside of the tables | 29 | 4 | 0 | 25 | growth, housing, people on the way (25 at once, 5 freighters each), colony ship, spy, refit, scrap | 3 |
+| Weapons, drives, hulls | 51 | 10 | 2 | 37 | speed of missiles and fighters, reach, arcs, shots of a rack, tractors (2 more are switches) | 7 |
+| Devices, shields, bases, defence of planets | 32 | 3 | 0 | 29 | room of batteries, garrisons, cloaks, repair in battle | 8 |
+| Boarding, ground troops, flow of a battle | 29 | 2 | 0 | 25 | rounds of a battle, raids, tanks and militia, commandos (2 more are switches) | 9 |
+| Command points, scanners, spies | 18 | 3 | 0 | 15 | points of a base and of a ship, reach of scanners, effect of many spies, thresholds of theft | 13 |
+| Leaders | 7 | 2 | 1 | 4 | price of a skill | 6 |
+| Races | 6 | 4 | 0 | 0 | traits of the 13 races stand in the player's data; points for an own race are a switch | 1, 5 |
+| Events, monsters, guardian, invaders | 35 | 13 | 1 | 21 | hit points and weapons of monsters, how long they stay, bribes | 19 |
+| Galaxy | 14 | 13 | 1 | 0 | single switches | 1 |
+| Start, research, technology, computer players | 30 | 10 | 1 | 17 | money and ships at the start, smaller and cheaper parts, what the computer players like (2 more are switches) | 20 |
+
+Two numbers of the list of other projects do not stand in the names of 1.50: how many people a ship lands (4) is a number in the code, too, and goes with piece 3; a building list has 7 places because a colony's record has no more, so a longer one is a change of the save and not planned.
+**The other way round** our tables hold what 1.50 does not name: the weights of the council, the feelings between races, the tempers of the computer players, the worth of planets at an advanced start.
+
+### 16.3 Where a decision stands against it
+
+Nothing here is changed by this plan. What each would bring, cost and risk:
+
+| Decision | What lifting it would bring | Cost and risk | Proposal |
+|---|---|---|---|
+| **S209:** no script inside the calculation of a turn | rules that hang on the state of the game, for example growth that falls with every war | each forecast, tooltip and plan of a computer player asks the same numbers thousands of times in a turn; it would be slow, or the screen would show something else than what happens | stay with it. Most of it can be had between two turns: **the question below** |
+| **B1:** values only, no new kinds of things | new buildings, technologies, races, ships | the records of a save have fixed places (212 technologies, 49 buildings, 40 devices), and computer players, pictures, help pages and the original's saves know only these. A large piece of work that reaches every screen | stay with it. Neither 1.50 nor the list of other projects has it, so we are not behind |
+| **B5:** nothing of the 1.50 patch is read | its mods would run here | they hang on its inner workings and have no licence; after the pieces below an author can build most of them anew as a mod of ours | stay with it. A converter for a player's own configuration stays possible later |
+| **S13:** pictures in the size of the original | sharper pictures by mods | each screen would need places for two sizes | stay with it; pieces 4 and 17 are enough for a par |
+| **S31:** no own films (#290) | own beginning and end, own news | a decoder that reads files of strangers, three more libraries, larger files than a mod may have | stay with it. It is the one ability of others that stays open |
+| **C5, Q66 and "never the program's own words"** | whole translations | see 2.7 | stay with it; piece 14 changes texts of the game only, never questions of the program |
+
+**The one question (written, not asked): may a script of a mod change numbers of the rules while a game runs, between two turns?**
+
+- A: **Yes, between two turns, and only numbers that the mod names beforehand.** The script works out a number at the end of a turn; the whole next turn, each forecast and each computer player uses it. Nothing is asked in the middle of a calculation, so S209 stays as it is. The player sees in the list of the game's scripts
+  which numbers are changed now.
+- B: Also in the middle of a calculation. Everything is possible, but turns get slower, and a tooltip can say something else than what happens.
+- C: No. Numbers are fixed when a game begins, as today.
+
+*Recommendation: A.* It gives authors nearly all that a rule worked out by a script can do, and the numbers on the screen stay true. Until the answer piece 21 waits; no other piece needs it.
+
+### 16.4 The pieces
+
+In the order of their use for players and authors. Each is one hand-in of one agent with its own tests; S, M as in section 13. Those with the same letter under "side by side" touch the same files and come one after the other.
+
+| # | Piece | What is there then | Size | Needs | Side by side |
+|---|---|---|---|---|---|
+| 1 | **Switches in a mod** | `"switches"` in a file of `rules/`: a mod sets the switches of the Rules window for a new game. The window shows who set what, and the player has the last word | M | | A |
+| 2 | **Values: what a colony gives** | buildings, technologies, morale, governments, trade goods as tables | M | | B |
+| 3 | **Values: people, freight, prices** | growth, housing, people on the way, what a ship lands, prices of colony ships and spies, refit and scrap | M | 2 | B |
+| 4 | **Pictures, part 1** | a PNG takes the place of one still picture (step 6) | M | | C |
+| 5 | **Races as values** | traits of the 13 races (step 8) | M | | A |
+| 6 | **Leaders as values** | skills, level and price of each leader, price of a skill (step 8) | M | 5 | A |
+| 7 | **Values: weapons and drives** | speeds, reach, arcs, racks, missiles, fighters | M | | D |
+| 8 | **Values: devices, defence** | cloaks, shields, repair, bases, batteries and garrisons of planets | M | 7 | D |
+| 9 | **Values: boarding, ground, flow** | raids, tanks and militia, commandos, bombs, rounds of a battle | M | 8 | D |
+| 10 | **A script sees single things** | stars, planets, colonies, ships, designs, leaders, spies, people on the way; the same words as the lists of #2847 | M | #2847 | E |
+| 11 | **A script and the galaxy** | the moment `galaxy_made` before the first turn: planets, finds, colour and size of stars, later stars themselves | M | 10 | E |
+| 12 | **Several files for a script** | `script/lib/NAME.lua`, `use("NAME")` | S | #2805 | E |
+| 13 | **Values: command, scanners, spies** | with the number of foreign spies shown, as about, or not at all | M | 3 | B |
+| 14 | **Texts of the game** | `texts/LANGUAGE.json`: single texts by place, with their gaps for names and numbers checked | M | | F |
+| 15 | **Choices of a mod** | the author names up to 16 choices; the player sets them in the window Mods; numbers and scripts hang on them; the save keeps them | M | 1 | A |
+| 16 | **A mod that takes the place of older ones** | `"replaces"` in `mod.json` | S | | A |
+| 17 | **Pictures, part 2** | animations; the tool writes a folder of PNG out of the author's own copy and back | M | 4 | C |
+| 18 | **More moments and orders of scripts** | ship built, leader hired, treaty made, event begun; a building, a leader, a ship of an own design, a colony | M | 10 | E |
+| 19 | **Values: monsters, guardian, events** | their ships, hit points, how long they stay | M | 7 | D |
+| 20 | **Values: start, research, computer players** | money and ships of a start, smaller parts, likes of the computer players | M | 13 | B |
+| 21 | **A script changes numbers between two turns** | only after the owner's yes (16.3) | M | 2, 10 | E |
+| 22 | **A panel beside a battle** | `"battle"` as a fifth screen of `panels`, shows what the player sees there | S | #2846, 10 | E |
+| 23 | **Lists, and a newer version in a running game** | a number for each star or colony; the author's own step from one version to the next, only when the player asks for it | M | 10, 15 | E |
+
+Races, leaders, pictures were steps 6 and 8 of section 13 and keep what stands there. Campaigns that need mods (step 9) and the pages `pictures`, `scripting` and `sharing` are no part of the comparison and stay as planned. #2805 (pages and sample) describes what is built when it comes; each piece brings its own lines for the pages later.
+
+### 16.5 What makes them safe
+
+**Every piece:** Remake only, and a test proves that Classic is the same byte for byte and refuses it; without a mod the same draws, the same save, the same pixels. Every sentence in English and German. What is refused is refused whole, with file and line.
+
+**Values (2, 3, 6 to 9, 13, 19, 20).**
+
+- A number goes out of the code into a table with exactly the value it had, one piece of the code after the other. The proof is the comparison with the original, not the reading. No rule changes, so Classic uses the same table.
+- New tables change the number of the base rules. A save of yesterday is opened with a line in the log, as after every change of tables ([`remake-save.md`](remake-save.md) "Other rules"). A recording with other rules is refused, as today.
+- Each table has limits, is read by the searches of step 3 (`each_number_test.cpp`, `random_mods_test.cpp`), and a number that something is divided by is never 0. Where one value stands twice it is a pair (`kTwins`).
+- **The computer players and the forecasts use the same table as the rule.** A second copy of the value in their code is looked for first; else a forecast lies.
+- Help pages that state the number read it from the rules of the game, as the encyclopedia does.
+- **Another way of playing is no value.** What is a choice between two ways becomes a switch with an issue of its own, and only when somebody wants it. The piece lists those it met and leaves them.
+
+**Switches (1).** Only names the program knows; two that exclude each other are refused with the sentence of the window. They are written into the save as the switches of a player, so nothing new is in it, and the network compares them already. The player's own change in the window stays above the mod.
+A switch that may be changed in a running game keeps that.
+
+**Choices (15).** Values from a short list of the author, never free text. In the save as part of what the mod changed; a game never asks the file again. In a network game the host's choices count and are in what is compared.
+
+**Pictures and texts (4, 14, 17).** At once, never in a save, never in a turn. Pictures: the exact size and colours, the rules go on reading the player's own data (2.5). Texts: each gap must be there once and of the same kind; length as the place allows; the game's own question boxes, saving, loading and links cannot be named.
+The tool writes pictures only from the author's own copy to his own disk; our samples hold none.
+
+**Races and leaders (5, 6).** As numbers in `RULE`. A government that does not exist and more than four leaders of a kind stay impossible (#1986). The balance between the computer players is measured with the shipped values before and after: no difference allowed.
+
+**Scripts (10 to 12, 18, 21 to 23).** All in the closed room, with the counted work, one fault ends the script, the yes of the player, the state in `MSCR`.
+
+- *Seeing (10):* the rule script sees the whole game (S17, B3), the windows still only the player's copy. Lists are numbered from 1 and sorted by place, each answer is a plain value, no record gets out. A test takes each field once.
+- *Galaxy (11):* changes go through the same checks as the orders of campaigns (`change_planet`), then the galaxy is read again as a whole: every home can be reached, has its planets, and no count leaves its table; else the galaxy stays as it was made and the script has ended with a sentence. The dice are the script's own.
+  In a network game the host makes the galaxy, as always.
+- *Files (12):* only names inside the mod, at most 16, all together inside the 64 KiB of a script, each loaded once; they belong to the text that the player says yes to. No `require`, no path.
+- *Orders (18):* only between two turns; a full table of ships, a leader in service, a place without room give `false`. Each says in its page what it does to the score.
+- *Numbers between two turns (21):* only tables named in `mod.json`, inside their limits, checked as a whole as at the start; at most 64 in a turn. They stand in `RULE`, so the save and a network game have them without the script; a recording notes the turn in which they change.
+- *A newer version (23):* never by itself. The old game is kept as a save of its own, the step runs once, and a fault leaves the game with its old version.
+
+**Afterwards** the security reading (#2806) goes over pieces 10 to 12, 18, 21 and 23 as well; it should come behind them or once more.
