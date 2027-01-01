@@ -365,6 +365,8 @@ struct Session {
     // Makes this computer's end of a new network game (Remake, net_room_flow.hpp). Unset = there are none: until piece
     // 6 only a hidden start option and the tests set it (docs/design/network-step-5.md).
     std::function<std::shared_ptr<HostedGame>()> new_net_game{};
+    // The options of the program for the pages of a new game behind the room of a network game; they outlive it.
+    const Options* new_game_options = nullptr;
     std::uint16_t viewer = 0;  // the player the screens show the game for
     // The colony without a project whose screen opened last among the windows after a turn.
     std::optional<std::uint16_t> idle_colony_shown{};

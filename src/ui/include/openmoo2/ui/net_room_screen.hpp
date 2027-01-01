@@ -11,8 +11,10 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -27,7 +29,7 @@
 namespace openmoo2::ui {
 
 // The buttons below the seats, then those of a seat.
-enum class NetRoomAction : std::uint8_t { begin, settings, close, remove, new_code, mine };
+enum class NetRoomAction : std::uint8_t { begin, settings, close, remove, new_code, mine, add, choose };
 
 // What the room shows. The names out of the game are in the codes of its fonts, all other words in UTF-8.
 struct NetRoomView {
@@ -46,6 +48,7 @@ struct NetRoomView {
         std::string state{};            // free, here, gone ...
         std::string more{};             // below it: the code, since when, a warning
         bool there = false;             // somebody plays it now: a bright line
+        bool no_banner = false;         // nothing is chosen yet: no banner, and the line is silver
         std::vector<Button> buttons{};  // two at most
         friend bool operator==(const Seat&, const Seat&) = default;
     };
@@ -56,7 +59,7 @@ struct NetRoomView {
     std::string battles{};                        // how battles are fought
     std::string refused{};                        // why somebody was sent away, "" = nobody was
     NetRoomAction escape = NetRoomAction::close;  // what Escape does
-    std::array<Button, 3> buttons{};              // begin, settings, close
+    std::vector<Button> buttons{};                // of the whole game, from left to right
     friend bool operator==(const NetRoomView&, const NetRoomView&) = default;
 };
 
@@ -86,6 +89,11 @@ public:
     // `empire`: whose seat the button belongs to; none for those below.
     using Act = std::function<Transition(NetRoomAction action, std::optional<std::uint16_t> empire)>;
     NetRoomScreen(std::shared_ptr<const NetRoomArt> art, Look look, Act act);
+
+    // Pictures for other seats, asked for when somebody chooses a banner the room does not have yet; null = it stays
+    // without.
+    using ArtFor = std::function<std::shared_ptr<const NetRoomArt>(const std::vector<NetRoomView::Seat>& seats)>;
+    void set_art_source(ArtFor source) { art_for_ = std::move(source); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "net-room"; }
     // The people in it come and go in real time.
@@ -126,11 +134,14 @@ private:
     [[nodiscard]] std::vector<Place> places() const;
     [[nodiscard]] std::optional<Place> at(render::Point p) const;
     [[nodiscard]] std::int32_t pitch() const noexcept;
+    void look_for_banners();
     void draw_seat(NativePainter& painter, const NetRoomView::Seat& seat, std::int32_t top) const;
 
     std::shared_ptr<const NetRoomArt> art_;
     Look look_;
     Act act_;
+    ArtFor art_for_{};
+    std::set<std::pair<std::uint8_t, std::uint8_t>> asked_{};  // the banners that art_for_ was asked for
     NetRoomView view_;
     std::size_t first_ = 0;
     std::optional<Pressed> pressed_{};

@@ -222,7 +222,8 @@ std::function<ui::Transition()> back_to_humans(const Options& options, Session& 
     if (!humans) {
         return {};
     }
-    return [&options, &session, humans] { return hotseat_players(options, session, humans); };
+    return humans->leave ? humans->leave
+                         : [&options, &session, humans] { return hotseat_players(options, session, humans); };
 }
 
 // Race -> ruler name -> banner; each screen leads to the next, the last one starts the game.
@@ -385,8 +386,58 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
     return ui::Transition::replace(std::move(screen));
 }
 
-// The ruler name screen of a race, then the banner screen, then the galaxy. The default name is one of the race's
-// name list, drawn at random (hypothesis).
+// The banner screen; the last page, so the galaxy follows, or the next human, or the room of a network game.
+ui::Transition choose_banner(const Options& options, Session& session, const sim::NewGameSettings& settings,
+                             const Humans& humans, std::uint8_t race, const std::string& ruler,
+                             const std::optional<CustomChoice>& custom) {
+    // A random number (#705): the eight banners every game has, or the window would tell of more than eight empires.
+    const std::size_t banner_count = settings.random_players ? sim::kBannerCount : sim::banner_count(settings.players);
+    auto banners = ui::load_banner_art(*session.assets, race, custom.has_value(), banner_count);
+    if (!banners) {
+        return cannot_open(session, banners.error());
+    }
+    auto screen = std::make_unique<ui::BannerScreen>(
+        std::move(*banners),
+        [&options, &session, settings, humans, race, ruler, custom](std::uint8_t banner) -> ui::Transition {
+            OPENMOO2_LOG_DEBUG("app", "new game: race {} with banner {}", race, banner);
+            NewGameChoices chosen{.race = race, .ruler_name = ruler, .banner = banner};
+            if (custom) {
+                chosen.custom_picks = custom->picks;
+                chosen.custom_name = custom->name;
+                keep_custom_race(session, {.picture = race, .picks = custom->picks, .name = custom->name});
+            }
+            if (humans && humans->done) {
+                return humans->done(chosen);
+            }
+            if (humans) {
+                humans->chosen.push_back(chosen);
+                ui::Transition next = hotseat_players(options, session, humans);
+                if (next.kind == ui::Transition::Kind::stay) {
+                    humans->chosen.pop_back();  // no game and no next window: he may choose again
+                }
+                return next;
+            }
+            auto map = start_new_game(options, session, settings, chosen);
+            if (!map) {
+                OPENMOO2_LOG_WARN("app", "{}", map.error());
+                tell_data_stop(session, DataStop::start, map.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::replace(std::move(*map)).fading(true, false);
+        });
+    ui::BannersTaken taken{};
+    for (std::size_t k = 0; humans && k < humans->chosen.size(); ++k) {
+        taken.at(humans->chosen[k].banner % banner_count) = true;
+    }
+    // Escape: the name box again, with a newly proposed name, for one human as for several (seen 2026-12-25).
+    screen->set_seat(taken, [&options, &session, settings, humans, race, custom] {
+        return choose_ruler(options, session, settings, humans, race, custom);
+    });
+    return ui::Transition::replace(std::move(screen));
+}
+
+// The ruler name screen of a race, then the banner screen. The default name is one of the race's name list, drawn at
+// random (hypothesis).
 ui::Transition choose_ruler(const Options& options, Session& session, const sim::NewGameSettings& settings,
                             const Humans& humans, std::uint8_t race, const std::optional<CustomChoice>& custom) {
     OPENMOO2_LOG_DEBUG("app", "new game: race {} chosen, custom picks {}", race, custom.has_value());
@@ -400,50 +451,8 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
     std::string name = index < data->ruler_names.size() ? data->ruler_names[index] : std::string{};
     auto box = std::make_unique<ui::RulerNameScreen>(
         std::move(*art), std::move(name),
-        [&options, &session, settings, humans, race, custom](const std::string& ruler) -> ui::Transition {
-            // A random number (#705): the eight banners every game has, or the window would tell of more than eight
-            // empires.
-            const std::size_t banner_count =
-                settings.random_players ? sim::kBannerCount : sim::banner_count(settings.players);
-            auto banners = ui::load_banner_art(*session.assets, race, custom.has_value(), banner_count);
-            if (!banners) {
-                return cannot_open(session, banners.error());
-            }
-            auto screen = std::make_unique<ui::BannerScreen>(
-                std::move(*banners),
-                [&options, &session, settings, humans, race, ruler, custom](std::uint8_t banner) -> ui::Transition {
-                    OPENMOO2_LOG_DEBUG("app", "new game: race {} with banner {}", race, banner);
-                    NewGameChoices chosen{.race = race, .ruler_name = ruler, .banner = banner};
-                    if (custom) {
-                        chosen.custom_picks = custom->picks;
-                        chosen.custom_name = custom->name;
-                        keep_custom_race(session, {.picture = race, .picks = custom->picks, .name = custom->name});
-                    }
-                    if (humans) {
-                        humans->chosen.push_back(chosen);
-                        ui::Transition next = hotseat_players(options, session, humans);
-                        if (next.kind == ui::Transition::Kind::stay) {
-                            humans->chosen.pop_back();  // no game and no next window: he may choose again
-                        }
-                        return next;
-                    }
-                    auto map = start_new_game(options, session, settings, chosen);
-                    if (!map) {
-                        OPENMOO2_LOG_WARN("app", "{}", map.error());
-                        tell_data_stop(session, DataStop::start, map.error());
-                        return ui::Transition::stay();
-                    }
-                    return ui::Transition::replace(std::move(*map)).fading(true, false);
-                });
-            ui::BannersTaken taken{};
-            for (std::size_t k = 0; humans && k < humans->chosen.size(); ++k) {
-                taken.at(humans->chosen[k].banner % banner_count) = true;
-            }
-            // Escape: the name box again, with a newly proposed name, for one human as for several (seen 2026-12-25).
-            screen->set_seat(taken, [&options, &session, settings, humans, race, custom] {
-                return choose_ruler(options, session, settings, humans, race, custom);
-            });
-            return ui::Transition::replace(std::move(screen));
+        [&options, &session, settings, humans, race, custom](const std::string& ruler) {
+            return choose_banner(options, session, settings, humans, race, ruler, custom);
         });
     box->set_original_field(session.program_is_classic());
     box->set_cancel([&options, &session, settings, humans, race, custom] {
@@ -643,6 +652,15 @@ sim::DimensionsOf dimensions_of(const Session& session) {
 ui::Transition choose_next_human(const Options& options, Session& session, std::shared_ptr<HotseatHumans> humans) {
     const sim::NewGameSettings settings = humans->settings;
     return choose_race(options, session, settings, humans);
+}
+
+ui::Transition choose_other_banner(const Options& options, Session& session, std::shared_ptr<HotseatHumans> humans,
+                                   const NewGameChoices& chosen) {
+    const sim::NewGameSettings settings = humans->settings;
+    const auto custom = chosen.custom_picks
+                            ? std::optional{CustomChoice{*chosen.custom_picks, chosen.custom_name, true}}
+                            : std::nullopt;
+    return choose_banner(options, session, settings, humans, chosen.race, chosen.ruler_name, custom);
 }
 
 // Generates the galaxy, builds the new game's save and returns its first screen; one entry of `humans` per human.

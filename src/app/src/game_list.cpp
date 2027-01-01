@@ -110,6 +110,24 @@ std::vector<ListedPart> listed_mods(const ModShelf& shelf) {
     return out;
 }
 
+// One with a minus is off, and one this program does not know does nothing here.
+static void add_switches(GameList& list, std::span<const std::string> ids) {
+    for (const std::string& id : ids) {
+        if (sim::find_rule_option(sim::rule_option_registry(), id) != nullptr) {
+            list.options.push_back(id);
+        }
+    }
+}
+
+GameList make_list_of_new_game(const Session& session, std::vector<ListedPart> mods) {
+    GameList out = make_game_list(session, std::move(mods), false);
+    add_switches(out, session.new_game_rule_options);
+    if (session.rules) {
+        out.game_rules_hash = session.rules.identity(session.new_game_mods.changes).rules_hash;
+    }
+    return out;
+}
+
 GameList make_game_list(const Session& session, std::vector<ListedPart> mods, bool hosts) {
     GameList out;
     const Version v = version();
@@ -128,12 +146,7 @@ GameList make_game_list(const Session& session, std::vector<ListedPart> mods, bo
             out.campaign =
                 ListedPart{.id = package.campaign.id, .version = package.campaign.version, .sha256 = package.sha256};
         }
-        // One with a minus is off, and one this program does not know does nothing here.
-        for (const std::string& id : active_rule_options(session)) {
-            if (sim::find_rule_option(sim::rule_option_registry(), id) != nullptr) {
-                out.options.push_back(id);
-            }
-        }
+        add_switches(out, active_rule_options(session));
         if (session.rules) {
             out.game_rules_hash = rules_identity(session).rules_hash;
         }

@@ -39,6 +39,7 @@ openmoo2_add_module(app
         src/load_page.cpp
         src/save_shelf.cpp
         src/game_sound.cpp
+        src/game_to_be.cpp
         src/first_start.cpp
         src/door_check.cpp
         src/door_far.cpp
