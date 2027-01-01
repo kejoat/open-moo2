@@ -301,6 +301,7 @@ TEST_CASE("rule pages: the numbers of colonies and money are those of the rules 
         {  // Pollution: workers who make 1 each, on a planet of the example's size.
             Colony c(e);
             c.rules.mineral_industry[2] = 1;
+            c.rules.government_morale = {};
             const int made = e.pollution_tolerance[2] + 20;
             c.people(made);
             sim::Economy economy(c.state, c.rules);
@@ -333,10 +334,12 @@ TEST_CASE("rule pages: the numbers of colonies and money are those of the rules 
         {  // The largest population of the example.
             Colony c(e);
             c.state.planets.w8(0, 8, 7);
-            const sim::Economy economy(c.state, c.rules);
+            c.people(1);
+            sim::Economy economy(c.state, c.rules);
+            economy.colony_pass(0);
             has(en, "population",
                 std::format("({}), climate W184W ({}%): room for {}.", e.size_pop_base[2], e.climate_pop_percent[7],
-                            economy.max_population(0, 0)));
+                            economy.colony_race_max_pop(0, 0)));
         }
         // Conquered people: the turns until the first of two is assimilated.
         for (const int government : {0, 2, 4, 6}) {
