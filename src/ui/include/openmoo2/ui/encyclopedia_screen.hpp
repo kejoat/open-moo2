@@ -29,6 +29,7 @@
 namespace openmoo2::ui {
 
 struct FieldPlace;
+class PictureFit;
 inline constexpr render::Size kBookLargest{1280, 720};
 
 // Pixels the words of the open book need. The numbers here stand for a book without letters.
@@ -249,11 +250,12 @@ private:
     void place_parts();                                         // every part anew, the lists stay where they are
     void layout_rows(const NativePainter& painter);
     void fit_turning();
+    const PixelImage& fitted_frame(std::size_t frame);
     void layout_picture(const NativePainter& painter, const BookPage& page);
     void layout_several(const NativePainter& painter);
     void layout_text(const NativePainter& painter, const BookPage& page);
     void draw_room(NativePainter& painter) const;
-    void draw_picture(Surface& surface, const StopPicture::Shown* shown) const;
+    void draw_picture(Surface& surface, const PixelImage& image) const;
     void draw_list(NativePainter& painter);
     void draw_search(NativePainter& painter) const;
     void draw_mine(NativePainter& painter) const;
@@ -321,8 +323,11 @@ private:
     std::vector<std::uint8_t> room_lines_{};  // of the room, made when its size changes
     TurningSource turning_source_{};
     std::function<bool()> moves_{};
-    std::shared_ptr<const TurningPicture> turning_{};    // of the open page
-    std::shared_ptr<const TurningPicture> fitted_{};     // the same in the size of its room, known after a draw
+    std::shared_ptr<const TurningPicture> turning_{};  // of the open page
+    // Its frames in the size of the room, each made when it is shown for the first time.
+    std::vector<PixelImage> fitted_{};
+    render::Size fitted_size_{};
+    std::shared_ptr<PictureFit> fit_{};
     std::shared_ptr<const TurningPicture> fitted_of_{};  // which one, and
     render::Size fitted_for_{};                          // for which room
     MotionSwitch motion_switch_{};
