@@ -77,6 +77,11 @@ public:
     // What the map says about ships now; none without them.
     [[nodiscard]] const JsonValue* ships_of(std::string_view station) const;
     [[nodiscard]] ChartResult toggle_leader(std::string_view station, int leader) const;
+    // What the page after a map and the card judge and say (#2929, chart_awards.cpp). 0 turns or points = none.
+    [[nodiscard]] ChartResult set_medal(std::string_view station, bool gold, int turns) const;
+    [[nodiscard]] ChartResult set_points(std::string_view station, int points) const;
+    [[nodiscard]] ChartResult toggle_ranks() const;
+    [[nodiscard]] ChartResult toggle_line(std::string_view station) const;
     // A title of its own for a station that shares its text with the campaign or with another station; with it the
     // place of the text. No commands = it has one.
     struct OwnTitle {

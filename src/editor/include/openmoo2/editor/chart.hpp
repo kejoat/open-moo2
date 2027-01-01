@@ -56,6 +56,14 @@ struct Cell {
     friend auto operator<=>(const Cell&, const Cell&) = default;
 };
 
+// The author's lines on the page after a map or on the card of an ending (#2929): one without a condition is the
+// editor's, everything else is written by hand.
+enum class OwnLines : std::uint8_t { none, one, by_hand };
+[[nodiscard]] OwnLines own_lines_in(const JsonValue& station, StationKind kind);
+// A number of turns or points in the file: 0 = it is not there, kAwardByHand = one for each difficulty.
+inline constexpr int kAwardByHand = -1, kMostAward = 1'000'000;
+[[nodiscard]] int award_number(const JsonValue* number) noexcept;
+
 struct ChartStation {
     std::string id{}, title{};
     StationKind kind = StationKind::map;
@@ -77,6 +85,8 @@ struct ChartStation {
     std::optional<JsonValue> ships_off{};
     // The same of the money, the technologies and the leaders with their limits (Work::toggle_bring).
     std::optional<JsonValue> bring_off{};
+    int silver_turns = 0, gold_turns = 0, points = 0;  // of a map, and of an ending (award_number)
+    OwnLines own_lines = OwnLines::none;
     bool by_hand = false;  // it has parts that this page keeps as they are
 };
 
@@ -85,6 +95,7 @@ struct Chart {
     std::vector<ChartWay> start{};         // one, or several with conditions
     std::size_t maps = 0;
     bool play_on = true;   // what the campaign says about it, for the maps without a word of their own (#2444)
+    bool ranks = false;    // it has names of its own for the ranks on the card (#2929)
     bool by_hand = false;  // the campaign has parts of its own that no page shows (a script ...)
     [[nodiscard]] const ChartStation* find(std::string_view id) const noexcept;
 };

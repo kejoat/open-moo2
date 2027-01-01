@@ -1135,6 +1135,25 @@ Transition ChartScreen::press(int id) {
             desk.change_chart(say({"a leader for the story", "ein Anführer für die Geschichte"}),
                               [&](const ChartEdit& edit) { return edit.toggle_leader(station, place_->chart.leader); }),
             false);
+    } else if ((id >= kSilver && id < kGold + 3) || (id >= kPoints && id < kPoints + 3)) {
+        press_award(station, id);
+    } else if (id == kOwnLine) {
+        after(desk.change_chart(say({"a line of your own", "eine eigene Zeile"}),
+                                [&](const ChartEdit& edit) { return edit.toggle_line(station); }),
+              false);
+        if (const ChartStation* const now = chosen(); now != nullptr && now->own_lines == editor::OwnLines::one) {
+            tell(say({"The line is there. Change its words in the table of texts.",
+                      "Die Zeile ist da. Ihre Worte änderst du in der Tabelle der Texte."}));
+        }
+    } else if (id == kRanks) {
+        after(desk.change_chart(say({"the ranks", "die Ränge"}),
+                                [](const ChartEdit& edit) { return edit.toggle_ranks(); }),
+              false);
+        if (chart().ranks) {
+            tell(
+                say({"Five ranks are there. Change their names in the table of texts, their points in the file.",
+                     "Fünf Ränge sind da. Ihre Namen änderst du in der Tabelle der Texte, ihre Punkte in der Datei."}));
+        }
     } else if (id == kBringShips || id == kBringDesigns) {
         after(desk.toggle_fleet(say({"ships and designs", "Schiffe und Entwürfe"}), station, id == kBringDesigns),
               false);
@@ -1159,6 +1178,32 @@ Transition ChartScreen::press(int id) {
         }
     }
     return Transition::stay();
+}
+
+// Silver, gold or the points of an ending: switched on and off, or a step less or more.
+void ChartScreen::press_award(const std::string& station, int id) {
+    const ChartStation* const s = chosen();
+    if (s == nullptr) {
+        return;
+    }
+    const bool points = id >= kPoints, gold = !points && id >= kGold;
+    const int part = id - (points ? kPoints : gold ? kGold : kSilver);  // 0 the lamp, 1 less, 2 more
+    const int now = points ? s->points : gold ? s->gold_turns : s->silver_turns;
+    const int step = points ? 10 : 5;
+    // A new one: silver as much as an hour of play, gold two thirds of it; an ending as much as a goal.
+    constexpr int kUsualSilver = 60, kUsualPoints = 50;
+    const int usual = points ? kUsualPoints
+                      : gold ? (s->silver_turns > 0 ? std::max(s->silver_turns * 2 / 3, 1) : kUsualSilver * 2 / 3)
+                             : kUsualSilver;
+    const int value = part == 0 ? (now == 0 ? usual : 0) : std::max(now + (part == 1 ? -step : step), 1);
+    after(desk_->change_chart(
+              points ? say({"the points of the ending", "die Punkte für das Ende"}) : say({"a medal", "eine Medaille"}),
+              [&](const ChartEdit& edit) {
+                  // One for each difficulty is not taken away by a slip.
+                  return points ? edit.set_points(station, now < 0 ? 1 : value)
+                                : edit.set_medal(station, gold, now < 0 ? 1 : value);
+              }),
+          false);
 }
 
 // ---- keys -----------------------------------------------------------------------------------------------------------
@@ -1856,6 +1901,37 @@ std::optional<std::pair<std::string, std::string>> ChartScreen::help_of(int id) 
               "Schiffe behalten Besatzung und Offiziere. Erlaube für Schiffe mit Offizier auch Anführer. Entwürfe "
               "nimmt die Baupläne mit. In bring.ships setzt du choose, max_hull, group und at_least mit einem "
               "reserve-Entwurf."}},
+        Help{kSilver,
+             kGold + 2,
+             {"Medals", "Medaillen"},
+             {"Who wins the map within so many turns gets silver, or gold with every goal he was shown. Each turn he "
+              "saves before the silver mark gives two points. Without both there is only bronze, and none at all when "
+              "no map of the campaign has a mark. A star means that the file has a number for each difficulty.",
+              "Wer die Karte in so vielen Spielzügen gewinnt, bekommt Silber, oder Gold mit allen Zielen, die er "
+              "gesehen hat. Jeder Spielzug vor der Marke für Silber gibt zwei Punkte. Ohne beide gibt es nur Bronze, "
+              "und gar keine Medaille, wenn keine Karte der Kampagne eine Marke hat. Ein Stern bedeutet, dass in der "
+              "Datei eine Zahl für jeden Schwierigkeitsgrad steht."}},
+        Help{kPoints,
+             kPoints + 2,
+             {"Points", "Punkte"},
+             {"So many points the player gets for coming to this ending. They count for his rank on the card.",
+              "So viele Punkte bekommt der Spieler, wenn er zu diesem Ende kommt. Sie zählen für seinen Rang auf der "
+              "Urkunde."}},
+        Help{kOwnLine,
+             kOwnLine,
+             {"A line of your own", "Eine eigene Zeile"},
+             {"Adds a sentence of yours to the page after this map, or to the card of this ending. You write it in "
+              "the table of texts. Several lines, and lines with a condition, are written in the file.",
+              "Setzt einen Satz von dir auf die Seite nach dieser Karte oder auf die Urkunde dieses Endes. Du "
+              "schreibst ihn in der Tabelle der Texte. Mehrere Zeilen und solche mit einer Bedingung schreibst du in "
+              "die Datei."}},
+        Help{kRanks,
+             kRanks,
+             {"Ranks", "Ränge"},
+             {"The card at the end names a rank, by the points of the whole campaign. Here you give the ranks names of "
+              "your own. Without that the game has five: Cadet, Lieutenant, Captain, Commodore, Admiral.",
+              "Die Urkunde am Ende nennt einen Rang, nach den Punkten der ganzen Kampagne. Hier gibst du den Rängen "
+              "eigene Namen. Sonst hat das Spiel fünf: Kadett, Leutnant, Kapitän, Kommodore, Admiral."}},
         Help{kLeaderBefore,
              kLeaderAfter,
              {"Reserve a leader", "Einen Anführer sperren"},
