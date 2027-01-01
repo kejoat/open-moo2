@@ -454,13 +454,14 @@ std::string medal_words(const Session& session, campaign::Medal medal) {
                                               : std::string{};
 }
 
-// Battles and ships of a map or of the whole way; nothing of what never happened.
+// Battles and ships of a map or of the whole way; nothing of what never happened. `some_known`: a sum that is not known
+// has a dash, for some map has noted its part; else the line would say nothing at all.
 void add_war_facts(const Session& session, std::vector<ui::PageFact>& to,
-                   const std::function<std::int64_t(campaign::Figure)>& of) {
+                   const std::function<std::int64_t(campaign::Figure)>& of, bool some_known) {
     using enum campaign::Figure;
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
     const auto any = [&](std::initializer_list<campaign::Figure> all) {
-        return std::ranges::any_of(all, [&](campaign::Figure f) { return of(f) != 0; });
+        return std::ranges::any_of(all, [&](campaign::Figure f) { return of(f) > 0 || (some_known && of(f) < 0); });
     };
     if (of(battles_drawn) > 0) {
         to.push_back({.label = say("Battles won, lost, open", "Siege, Niederlagen, offen"),
@@ -501,7 +502,7 @@ std::vector<ui::PageFact> result_facts(const Session& session, const campaign::P
     if (!numbers.known()) {
         return out;
     }
-    add_war_facts(session, out, [&numbers](campaign::Figure f) { return numbers.at(f); });
+    add_war_facts(session, out, [&numbers](campaign::Figure f) { return numbers.at(f); }, false);
     out.push_back({.label = say("Colonies", "Kolonien"), .value = figure_words(numbers.at(colonies))});
     out.push_back({.label = say("Population", "Bevölkerung"), .value = figure_words(numbers.at(people))});
     out.push_back({.label = say("Technologies", "Technologien"), .value = figure_words(numbers.at(technologies))});
@@ -1340,7 +1341,7 @@ ui::CampaignCardPage card_page(const Session& session, const campaign::Package& 
         out.facts.push_back({.label = say("Turns with failed attempts", "Züge mit Fehlversuchen"),
                              .value = figure_words(campaign::turns_with_failed(run))});
     }
-    add_war_facts(session, out.facts, sum);
+    add_war_facts(session, out.facts, sum, any([&](std::size_t i) { return numbers(i).at(battles_won) >= 0; }));
     if (last.known()) {
         out.facts.push_back(
             {.label = say("Colonies at the end", "Kolonien am Ende"), .value = figure_words(last.at(colonies))});

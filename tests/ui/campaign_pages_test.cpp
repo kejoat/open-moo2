@@ -298,6 +298,8 @@ TEST_CASE("campaign pages: every word has its place in both languages at every s
         surface.set_size({1280, 540});
         page.draw(surface);
         check_places(page);
+        constexpr std::int32_t kStillOneLine = 700;  // a name and its number, for the eye
+        CHECK(page.panel().rect().w <= kStillOneLine);
         keep(surface, "card-bare-" + tongue);
     }
 }

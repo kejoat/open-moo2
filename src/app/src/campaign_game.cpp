@@ -1139,6 +1139,11 @@ campaign::MapNumbers numbers_of_map(const Session& session, const sim::TurnState
         out.set(Figure::ships_destroyed, all.destroyed);
         out.set(Figure::ships_lost, all.ships_lost);
         out.set(Figure::ships_built, record->ships_built);
+    } else if (turns == 0) {  // it ended before its first turn: nothing can have happened
+        for (const Figure f : {Figure::battles_won, Figure::battles_lost, Figure::battles_drawn,
+                               Figure::ships_destroyed, Figure::ships_lost, Figure::ships_built}) {
+            out.set(f, 0);
+        }
     }
     const auto now = [&](sim::ConditionKind kind) {
         return sim::condition_value(state, game.mission, game.state, {.kind = kind, .who = human});
