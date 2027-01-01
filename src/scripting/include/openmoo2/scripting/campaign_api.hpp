@@ -21,8 +21,17 @@ namespace openmoo2::scripting {
 // meaning.
 inline constexpr int kApiVersion = 1;
 
-// Whose script it is. A campaign names empires and places by the ids of its map, a mod only empires, by their number.
-enum class Owner : std::uint8_t { campaign, mod };
+// Whose script it is. A campaign names empires and places by the ids of its map, a mod only empires, by their number. A
+// window (script/window.lua of a mod, #2804) names neither: it knows only what one person may see.
+enum class Owner : std::uint8_t { campaign, mod, window };
+inline constexpr std::size_t kOwnerCount = 3;
+
+// Who has a function or a moment: one bit for each Owner. What a row does not name a kind of script for, that kind does
+// not have, so a new kind begins with nothing.
+enum class For : std::uint8_t { nobody = 0, campaigns = 1, mods = 2, both = 3, windows = 4 };
+[[nodiscard]] constexpr bool includes(For scripts, Owner owner) noexcept {
+    return ((static_cast<unsigned>(scripts) >> static_cast<unsigned>(owner)) & 1U) != 0;
+}
 
 // A plain value on its way between script and game. There is no kind for fractions: the simulation has none.
 using Value = std::variant<std::monostate, bool, std::int64_t, std::string>;
@@ -31,7 +40,7 @@ using Value = std::variant<std::monostate, bool, std::int64_t, std::string>;
 enum class Event : std::uint8_t { turn_start, turn_end, battle_start, battle_round, goal_reached };
 inline constexpr std::size_t kEventCount = 5;
 [[nodiscard]] std::string_view to_string(Event event) noexcept;
-// Whether such a script can listen to the moment: a mod only to the start and the end of a turn.
+// Whether such a script can listen to the moment: a mod only to the start and the end of a turn, a window to none yet.
 [[nodiscard]] bool has_event(Owner owner, Event event) noexcept;
 
 // What the script is told about a moment; fields that do not belong to the event stay empty and are not passed on.
@@ -98,7 +107,7 @@ enum class Kind : std::uint8_t {
     id,        // name given by the author: a to z first, then also digits and _, at most 40 characters
     text_key,  // key of a text of the campaign: parts like an id, joined by dots, at most 120 characters
     choice,    // one of `choices`
-    empire,    // campaign: an id; mod: the number of an empire, from 1
+    empire,    // campaign: an id; mod: the number of an empire, from 1; a window cannot name one
 };
 // The largest number a script of a mod may write for an empire; whether the game has it is the game's answer.
 inline constexpr std::int64_t kMostEmpireNumber = 99;
@@ -111,9 +120,6 @@ struct Param {
     std::span<const std::string_view> choices{};
 };
 
-// Who has a function.
-enum class For : std::uint8_t { campaigns, mods, both };
-
 struct FunctionInfo {
     Function function = Function::turn;
     std::string_view name{};
@@ -122,9 +128,7 @@ struct FunctionInfo {
     std::span<const Param> params{};
     std::string_view help{};
     For scripts = For::campaigns;
-    [[nodiscard]] constexpr bool is_for(Owner owner) const noexcept {
-        return scripts == For::both || (scripts == For::mods) == (owner == Owner::mod);
-    }
+    [[nodiscard]] constexpr bool is_for(Owner owner) const noexcept { return includes(scripts, owner); }
 };
 
 // The list, in the order of Function.
