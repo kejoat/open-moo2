@@ -10,7 +10,8 @@ WORD = re.compile(r"\b(?:Zug|Zugs|Zuges|Züge|Zügen)\b")
 LITERAL = re.compile(r'"(?:[^"\\\n]|\\.)*"')
 # Right as they are: whose move it is, and what a ship does in a battle.
 RIGHT = ("am Zug", "Bild folgt dem Zug", "Beginn seines Zuges", "für den Zug geladen wurden, feuern in diesem Zug",
-         "Anfang seines Zuges", "beendet auch den Zug des letzten Schiffs", "Behoben: Der Zug endet", "der ganze Zug, obwohl")
+         "Anfang seines Zuges", "beendet auch den Zug des letzten Schiffs", "Behoben: Der Zug endet", "der ganze Zug, obwohl",
+         "Beginn seines nächsten Zugs", "Das geht einmal je Zug.")
 
 
 def wrong_words(text):
