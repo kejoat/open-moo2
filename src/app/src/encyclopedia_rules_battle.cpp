@@ -206,6 +206,7 @@ void missile_modifications(RuleWriter& w) {
          {5, "loses no damage on its way", "verliert unterwegs keinen Schaden"}}};
     w.page("missile-modifications", "Modifications of missiles", "Umbauten von Raketen",
            "torpedo warheads armoured faster rebuild", "Torpedo Sprengköpfe Modifikation gepanzert schneller");
+    const bool same_name = w.book().modification(kGuidance) == w.book().technology(kGuidanceTech);  // in German
     std::string missiles, torpedoes, single;  // the names of those each kind takes
     const auto add = [](std::string& list, int number) { list += (list.empty() ? "{m" : ", {m") + num(number) + "}"; };
     for (const Row& row : kRows) {
@@ -262,7 +263,10 @@ void missile_modifications(RuleWriter& w) {
             "weapon. So older missiles have more of them than new ones.",
             "Die meisten gibt es erst, wenn du im Zweig der Waffe ein oder zwei Gebiete weiter geforscht "
             "hast. Ältere Raketen haben daher mehr davon als neue.")
-        .say("{m13} needs the technology {59}.", "{m13} braucht die Technologie {59}.")
+        .say(same_name ? "{m13} needs a technology of its own, which has the same name."
+                       : "{m13} needs the technology {59}.",
+             same_name ? "{m13} braucht eine eigene Technologie, die genauso heißt."
+                       : "{m13} braucht die Technologie {59}.")
         .part()
         .say(
             "The warheads separate only at the target: shot down on the way, all four are lost with one "
