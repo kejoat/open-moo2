@@ -23,6 +23,7 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/find_notes.hpp"
+#include "openmoo2/app/game_to_be.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/scouts.hpp"
@@ -272,7 +273,59 @@ void HostTable::look_for_other_game() {
     }
 }
 
+void HostTable::game_made() {
+    next_.reset();
+    chairs_.clear();
+    ++games_;
+    game_ = session_.own_files;
+}
+
+void HostTable::game_not_made(std::shared_ptr<GameToBe> next) {
+    next_ = std::move(next);
+    chairs_.clear();
+    --games_;  // nobody has heard of it
+    game_.reset();
+}
+
+void HostTable::forget_choice(sim::PlayerId seat) {
+    if (next_) {
+        next_->forget(seat);
+    }
+}
+
+void HostTable::no_seat(sim::PlayerId empire) {
+    if (!next_) {
+        session_.seats_elsewhere.erase(empire);
+    }
+}
+
+// What the people have chosen for a game that is not made yet.
+HostTable::Roster HostTable::roster_to_be() const {
+    constexpr std::size_t kRaceNameString = 645;  // of the texts of the data, one for each race (new_game.cpp)
+    Roster out{.computers = next_->computers(), .random = next_->settings().random_players};
+    for (const sim::PlayerId seat : next_->seats()) {
+        Person& person = out.people.emplace_back(Person{.empire = seat, .chosen = false});
+        if (const NewGameChoices* const his = next_->choice(seat)) {
+            person = {.empire = seat,
+                      .name = his->ruler_name,
+                      .race = his->custom_name,
+                      .race_picture = his->race,
+                      .banner = his->banner};
+            if (person.race.empty() && session_.assets) {
+                if (const auto texts = session_.assets->data_e_strings()) {
+                    const auto people = (*texts)->at(kRaceNameString + his->race);
+                    person.race = people ? std::string{*people} : std::string{};
+                }
+            }
+        }
+    }
+    return out;
+}
+
 bool HostTable::has_person(int empire) const {
+    if (next_) {
+        return next_->has(empire);
+    }
     if (!session_.save) {
         return true;  // the main menu: nobody knows yet
     }
@@ -283,6 +336,9 @@ bool HostTable::has_person(int empire) const {
 }
 
 HostTable::Roster HostTable::roster() const {
+    if (next_) {
+        return roster_to_be();
+    }
     if (!game_runs() || !session_.program_is_remake()) {
         return {};
     }
@@ -308,6 +364,10 @@ HostTable::Roster HostTable::roster() const {
 }
 
 void HostTable::give_away(sim::PlayerId empire, AskPerson ask) {
+    if (next_) {
+        chairs_[empire].ask = std::move(ask);
+        return;
+    }
     look_for_other_game();
     chairs_[empire].ask = std::move(ask);
     session_.seats_elsewhere.insert(empire);
@@ -316,6 +376,10 @@ void HostTable::give_away(sim::PlayerId empire, AskPerson ask) {
 }
 
 void HostTable::take_back(sim::PlayerId empire) {
+    if (next_) {
+        chairs_.erase(empire);
+        return;
+    }
     if (const auto chair = chairs_.find(empire);
         chair != chairs_.end() && !session_.turn && whose_turn(session_) == std::uint16_t{empire}) {
         (void)close_question(chair->second, empire, nullptr);
@@ -992,10 +1056,13 @@ Expected<std::pair<int, int>, std::string> HostTable::after_telling(const Battle
 
 // Not in the main menu, and not behind the screens that end a game.
 bool HostTable::game_runs() const {
-    return session_.save && session_.in_game && !session_.game_end;
+    return !next_ && session_.save && session_.in_game && !session_.game_end;
 }
 
 HostTable::Stand HostTable::stand() {
+    if (next_) {
+        return {};  // nobody plays yet, and it is not over either
+    }
     look_for_other_game();
     Stand out;
     out.over = !game_runs();

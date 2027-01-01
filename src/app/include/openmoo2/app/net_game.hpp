@@ -17,6 +17,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/door.hpp"
+#include "openmoo2/app/game_to_be.hpp"
 #include "openmoo2/app/net_play.hpp"
 #include "openmoo2/app/seat_store.hpp"
 #include "openmoo2/core/crash.hpp"
@@ -98,6 +99,17 @@ public:
     // sentence for the log, and nothing has changed then. `gathers`: nobody plays before begin().
     [[nodiscard]] Expected<std::string, std::string> open(const std::vector<sim::PlayerId>& elsewhere,
                                                           bool gathers = false);
+    // The same for a new game that is made when everybody is there and has chosen a race (#2877). Nothing of a game
+    // played before stays in the session. The first seat is played here, all others wait for somebody elsewhere.
+    [[nodiscard]] Expected<std::string, std::string> open_for(std::shared_ptr<GameToBe> next);
+    // That game; null = the one of the session counts.
+    [[nodiscard]] const std::shared_ptr<GameToBe>& next_game() const noexcept { return table_.next_game(); }
+    // BEGIN: makes it, and everybody keeps the seat and its secret. Gives its first screen. When it cannot be made,
+    // the error says why, and the room is as it was.
+    [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> make();
+    // One more seat, and a computer player in the place of one: whoever sits there hears that it is gone.
+    void add_seat();
+    void remove_seat(sim::PlayerId seat);
     // The people are there: whoever is next may play.
     void begin();
     [[nodiscard]] const std::string& place() const noexcept { return place_; }  // where others join
@@ -154,6 +166,15 @@ private:
     bool may_return_ = false;
     void settle_seats();
     void compare_anew();
+    // Takes the lines from now on. `list`: what is compared.
+    void listens(GameList list, std::string place, bool gathers);
+    void empires_get_numbers();
+    // While make() works: the numbers of the seats and, once the session holds the game, their empires.
+    struct Making {
+        std::shared_ptr<GameToBe> next{};
+        bool made = false;
+    };
+    std::optional<Making> making_{};
     std::vector<std::string> mods_listed_{};  // Session::mods when the list for the comparison was made
     // `now`: also when the last try has just failed.
     void keep_seats(bool now = false);

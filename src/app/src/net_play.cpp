@@ -172,6 +172,7 @@ bool NetHost::offer_anew(sim::PlayerId empire) {
     const bool person = it->second.person;
     it->second = {};
     it->second.person = person;
+    table_.forget_choice(empire);
     return true;
 }
 
@@ -217,6 +218,7 @@ void NetHost::take_back(sim::PlayerId empire, Ended why) {
     }
     table_.take_back(empire);
     table_.no_seat(empire);
+    table_.forget_choice(empire);
 }
 
 bool NetHost::play_here(sim::PlayerId empire, bool free) {
@@ -249,9 +251,37 @@ void NetHost::note_stand_in(Seat& seat, std::uint32_t stardate) {
     }
 }
 
-void NetHost::gather(bool on) {
+void NetHost::gather(bool on, bool only_here) {
     gathers_ = on;
-    look_anew();
+    look_anew(only_here);
+}
+
+void NetHost::renumber(const std::map<sim::PlayerId, sim::PlayerId>& to) {
+    std::map<sim::PlayerId, Seat> seats;
+    for (auto& [number, seat] : seats_) {
+        seats[to.at(number)] = std::move(seat);
+    }
+    seats_ = std::move(seats);
+    for (const auto& line : lines_) {
+        if (line->empire) {
+            line->empire = to.at(*line->empire);
+        }
+    }
+    in_turn_.clear();
+    rooms_.clear();
+    for (const auto& [empire, seat] : seats_) {
+        give_to_line(empire);
+    }
+}
+
+void NetHost::tell_empires() {
+    tell_stand(now_, true);
+    for (const auto& line : lines_) {
+        if (line->stage == Line::Stage::playing && line->empire && line->channel->ended() == Ended::no &&
+            !line->channel->finishing()) {
+            send_seat(*line, now_);
+        }
+    }
 }
 
 NetHost::Line* NetHost::line_of(sim::PlayerId empire) const {
@@ -506,9 +536,20 @@ void NetHost::take_seat(Line& line, const SeatWord& word, Millis now) {
     line.stage = Line::Stage::playing;
     in_turn_[empire].silent = false;  // he is back
     OPENMOO2_LOG_INFO("app", "a guest sits down as empire {}{}", empire, is_new ? "" : " again");
-    line.told = word_for(empire);
+    send_seat(line, now);
+}
+
+// Which empire they play, as long as the game is not made only that they have a seat; their secret, and where the game
+// stands.
+void NetHost::send_seat(Line& line, Millis now) {
+    const Seat& seat = seats_.at(*line.empire);
+    line.told = word_for(*line.empire);
     send(line, NetKind::seat,
-         write_seat({.empire = empire, .secret = seat.secret, .played = seat.played, .turn = line.told}), now);
+         write_seat({.empire = table_.next_game() ? std::nullopt : line.empire,
+                     .secret = seat.secret,
+                     .played = seat.played,
+                     .turn = line.told}),
+         now);
     line.seat_word = line.channel->last_sent();
 }
 
@@ -612,6 +653,9 @@ void NetHost::tell_stand(Millis now, bool only_here) {
     word.gone.clear();
     word.stand_in.clear();
     for (const auto& [empire, seat] : seats_) {
+        if (table_.next_game()) {
+            break;  // these are numbers of seats, and nobody knows yet which empires they will be
+        }
         if (seat.stand_in) {
             word.stand_in.push_back(static_cast<std::uint8_t>(empire));
         } else if (line_of(empire) == nullptr) {
@@ -1047,6 +1091,9 @@ bool NetGuest::start() {
                 case Stage::playing:
                     break;
             }
+            if (!empire_) {  // the people gather: which empire he plays he hears when the game is made
+                return room_for(kind, {NetKind::seat, NetKind::turn});
+            }
             // An answer only to somebody who has asked. A request can be sent twice, so they are counted.
             return open_requests_ > 0 ? room_for(kind, {NetKind::answer, NetKind::question, NetKind::turn})
                                       : room_for(kind, {NetKind::question, NetKind::turn});
@@ -1134,11 +1181,16 @@ void NetGuest::take(const net::Message& message, Millis now) {
         }
         case NetKind::seat: {
             auto word = read_seat(message.bytes);
-            if (!word || !word->empire || !word->turn) {
+            if (!word || !word->turn || (!word->empire && !word->turn->gathers)) {
                 return broken(word ? "a seat without an empire or without a game" : word.error());
             }
-            if (empire_ && *empire_ != *word->empire) {
-                return broken(std::format("the seat of empire {} instead of {}", *word->empire, *empire_));
+            if (empire_ && empire_ != word->empire) {
+                return broken(word->empire
+                                  ? std::format("the seat of empire {} instead of {}", *word->empire, *empire_)
+                                  : std::format("a seat for a game to come instead of that of empire {}", *empire_));
+            }
+            if (stage_ == Stage::playing && word->secret != secret_) {
+                return broken("another secret for the seat that he has");
             }
             empire_ = word->empire;
             secret_ = word->secret;

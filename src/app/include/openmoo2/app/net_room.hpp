@@ -18,9 +18,23 @@ struct NetRoom {
     // Joining lasts until the first seat is confirmed. Back means the guest waits for the stand-in to finish.
     enum class Who : std::uint8_t { free, mine, joining, here, gone, stand_in, back };
     // None means the button is available. PLAY FOR still needs the question of S186.
-    enum class Block : std::uint8_t { none, no_game, turn_running, free, mine, joining, here, gone, stand_in };
+    // `choice`: somebody has not chosen a race yet. `two_people`: a network game has at least so many.
+    enum class Block : std::uint8_t {
+        none,
+        no_game,
+        turn_running,
+        free,
+        mine,
+        joining,
+        here,
+        gone,
+        stand_in,
+        choice,
+        two_people
+    };
     struct Buttons {
         Block remove = Block::mine, new_code = Block::mine, mine = Block::mine, play_for = Block::mine;
+        Block choose = Block::no_game;  // the race of somebody who plays at this computer, in a game to be made
         friend bool operator==(const Buttons&, const Buttons&) = default;
     };
     struct Seat {
@@ -45,8 +59,11 @@ struct NetRoom {
     };
     static constexpr std::size_t kMostRefusals = 4;
 
+    bool to_be = false;    // the game is made with BEGIN (game_to_be.hpp); `empire` is the number of the seat then
+    bool can_add = false;  // one more seat in the place of a computer player
     std::vector<Seat> seats{};
     int computers = 0;
+    bool random = false;  // nobody is to know how many computer players there are (#705)
     Block begin = Block::no_game;
     bool begun = false;  // the game runs already, and the room lies over its console (HostedGame::waiting_room)
     std::vector<Refusal> refused{};  // newest first

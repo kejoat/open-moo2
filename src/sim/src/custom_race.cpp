@@ -380,4 +380,31 @@ void CustomRace::drop_closed() noexcept {
     }
 }
 
+// The clicks of the screen: nothing closed, no two of a pair, no food with the rock eater, paid, and given back no more
+// than the limit or than the picture's race has from the start.
+bool race_can_be_made(const RaceRules& rules, const RaceLimits& limits,
+                      const std::array<std::int8_t, kPickBytes>& picks,
+                      const std::array<std::int8_t, kPickBytes>& start) noexcept {
+    CustomRace race = CustomRace::from_picks(picks);
+    if (race.to_picks() != picks) {
+        return false;  // a value that no option has
+    }
+    race.limits = limits;
+    CustomRace open = race;
+    open.drop_closed();
+    if (!(open == race) || !race.acceptable(rules) || race.gives_too_much(rules)) {
+        return false;
+    }
+    for (std::size_t a = 0; a < kAbilityOptions; ++a) {
+        if (const std::size_t other = CustomRace::opposite(a);
+            race.ability[a] && other < kAbilityOptions && race.ability[other]) {
+            return false;
+        }
+    }
+    if (race.ability[kRockEater] && race.stat[kFoodGroup] != 0) {
+        return false;
+    }
+    return race.penalties(rules) <= std::max(limits.give_back, CustomRace::from_picks(start).penalties(rules));
+}
+
 }  // namespace openmoo2::sim

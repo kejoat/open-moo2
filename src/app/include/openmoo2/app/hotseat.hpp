@@ -198,6 +198,10 @@ struct HotseatHumans {
     sim::NewGameSettings settings{};
     std::vector<NewGameChoices> chosen{};
     bool network = false;  // they play at computers of their own (net_room_flow.hpp)
+    // The pages are for one person of a network game (#2877): `chosen` are the others, whose races and banners are
+    // dark. Set: the banner leads to `done` with the choice, and Escape on the first page to `leave`.
+    std::function<ui::Transition(const NewGameChoices&)> done{};
+    std::function<ui::Transition()> leave{};
 };
 // The box with the humans, after every new one. All places taken: the game starts.
 [[nodiscard]] ui::Transition hotseat_players(const Options& options, Session& session,
@@ -205,6 +209,9 @@ struct HotseatHumans {
 // The race selection for the next human (new_game.cpp).
 [[nodiscard]] ui::Transition choose_next_human(const Options& options, Session& session,
                                                std::shared_ptr<HotseatHumans> humans);
+// The banners alone for somebody whose race and name stand (the banner was taken by somebody else meanwhile).
+[[nodiscard]] ui::Transition choose_other_banner(const Options& options, Session& session,
+                                                 std::shared_ptr<HotseatHumans> humans, const NewGameChoices& chosen);
 // Back to the set-up, the main menu below it.
 [[nodiscard]] ui::Transition back_to_multiplayer_setup(const Options& options, Session& session);
 

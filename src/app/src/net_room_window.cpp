@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/app/game_list.hpp"
+#include "openmoo2/render/text.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -105,6 +106,27 @@ std::string for_the_host(const ListDifference& d, Language language) {
 
 }  // namespace
 
+std::string verdict_text(GameToBe::Verdict verdict, Language language) {
+    using Verdict = GameToBe::Verdict;
+    const bool german = language == Language::german;
+    switch (verdict) {
+        case Verdict::taken:
+            return {};
+        case Verdict::race_gone:
+            return german ? "Dieses Volk hat inzwischen jemand anders gewählt. Bitte wähle ein anderes."
+                          : "Somebody else has chosen this race meanwhile. Please choose another one.";
+        case Verdict::banner_gone:
+            return german ? "Dieses Banner hat inzwischen jemand anders gewählt. Bitte wähle ein anderes."
+                          : "Somebody else has chosen this banner meanwhile. Please choose another one.";
+        case Verdict::impossible:
+            return german ? "Diese Wahl geht in diesem Spiel nicht. Bitte wähle noch einmal."
+                          : "This choice is not possible in this game. Please choose again.";
+        case Verdict::no_seat:
+            return german ? "Diesen Platz gibt es nicht mehr." : "This seat is gone.";
+    }
+    return {};
+}
+
 std::array<std::string, ui::kConsoleButtons> console_words(Language language) {
     if (language == Language::german) {
         return {"Speichern", "Raum", "Vertreten", "Nicht warten"};
@@ -150,11 +172,20 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
                                    .state = words(what.en, what.de),
                                    .more = std::move(what.more),
                                    .there = seat.who == Who::here || seat.who == Who::mine};
+        if (!seat.person.chosen) {
+            line.name = render::utf8_to_font_text(words("No race yet", "Noch kein Volk"));
+            line.no_banner = true;
+        }
         // Each state has its own buttons; they are dark while a turn runs.
         const auto button = [&](Action action, std::string_view en, std::string_view de, Block block) {
             line.buttons.push_back({.action = action, .word = words(en, de), .enabled = block == Block::none});
         };
-        if (seat.who == Who::here || seat.who == Who::gone) {
+        if (room.to_be && seat.who == Who::mine) {
+            button(Action::choose, "Race", "Volk", seat.buttons.choose);
+        }
+        // Before the game is made a computer player can have the place of any seat but the first.
+        if (seat.who == Who::here || seat.who == Who::gone ||
+            (room.to_be && seat.buttons.remove != Block::mine && seat.who != Who::joining)) {
             button(Action::remove, "Remove", "Entfernen", seat.buttons.remove);
         }
         if (seat.who == Who::gone) {
@@ -165,7 +196,8 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
         }
         out.seats.push_back(std::move(line));
     }
-    out.players = room.computers == 0 ? words("Without computer players", "Ohne Computerspieler")
+    out.players = room.random           ? words("A random number of computer players", "Zufällig viele Computerspieler")
+                  : room.computers == 0 ? words("Without computer players", "Ohne Computerspieler")
                   : room.computers == 1
                       ? words("1 computer player", "1 Computerspieler")
                       : std::to_string(room.computers) + words(" computer players", " Computerspieler");
@@ -184,11 +216,16 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
     }
     // Over the console of a game that runs the first button leads back, and so does Escape.
     out.escape = room.begun ? Action::begin : Action::close;
-    out.buttons = {{{.action = Action::begin,
-                     .word = room.begun ? words("Back", "Zurück") : words("Begin", "Beginnen"),
-                     .enabled = room.begun || room.begin == Block::none},
-                    {.action = Action::settings, .word = words("Settings", "Einstellungen"), .enabled = true},
-                    {.action = Action::close, .word = words("Close the game", "Spiel schließen"), .enabled = true}}};
+    out.buttons = {{.action = Action::begin,
+                    .word = room.begun ? words("Back", "Zurück") : words("Begin", "Beginnen"),
+                    .enabled = room.begun || room.begin == Block::none},
+                   {.action = Action::settings, .word = words("Settings", "Einstellungen"), .enabled = true},
+                   {.action = Action::close, .word = words("Close the game", "Spiel schließen"), .enabled = true}};
+    if (room.to_be) {
+        out.buttons.insert(
+            out.buttons.begin() + 1,
+            {.action = Action::add, .word = words("One more seat", "Noch ein Platz"), .enabled = room.can_add});
+    }
     return out;
 }
 

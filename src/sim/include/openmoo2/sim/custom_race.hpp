@@ -115,4 +115,10 @@ struct CustomRace {
     friend bool operator==(const CustomRace&, const CustomRace&) = default;
 };
 
+// Whether the custom race screen with these limits can give `picks` when it has opened with those of `start` (the
+// picture's race): for picks that come from another computer (#2877).
+[[nodiscard]] bool race_can_be_made(const RaceRules& rules, const RaceLimits& limits,
+                                    const std::array<std::int8_t, kPickBytes>& picks,
+                                    const std::array<std::int8_t, kPickBytes>& start) noexcept;
+
 }  // namespace openmoo2::sim
