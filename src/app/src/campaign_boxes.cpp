@@ -616,14 +616,14 @@ std::string fleet_details(const Session& session, const campaign::Bag& along, co
     const std::string taken =
         say("came and was taken away by the story", "kam und wurde von der Geschichte weggenommen");
     std::string out;
-    const auto state = [&](sim::ShipPass pass, bool design) {
+    // `later`: a map behind this one can take it.
+    const auto state = [&](sim::ShipPass pass, bool design, bool later) {
         const bool lost = !design && pass == sim::ShipPass::unsupported;
-        return pass == sim::ShipPass::ready
-                   ? here
-                   : (lost                                       ? say("is lost: ", "ist verloren: ")
-                      : (design ? behind.designs : behind.ships) ? say("waits: ", "wartet: ")
-                                                                 : say("stays behind: ", "bleibt zurück: ")) +
-                         why_it_waits(session, pass, design);
+        return pass == sim::ShipPass::ready ? here
+                                            : (lost    ? say("is lost: ", "ist verloren: ")
+                                               : later ? say("waits: ", "wartet: ")
+                                                       : say("stays behind: ", "bleibt zurück: ")) +
+                                                  why_it_waits(session, pass, design);
     };
     for (std::size_t i = 0; i < along.ship_results.size() && i < bag.ships.size(); ++i) {
         const auto& ship = bag.ships[i];
@@ -631,7 +631,8 @@ std::string fleet_details(const Session& session, const campaign::Bag& along, co
         if (ship.officer >= 0) {
             out += std::format(", {}", names.leader(ship.officer));
         }
-        out += std::format(" ({} XP) {}", ship.experience, gone[i] ? taken : state(along.ship_results[i], false));
+        out += std::format(" ({} XP) {}", ship.experience,
+                           gone[i] ? taken : state(along.ship_results[i], false, behind.takes(ship)));
         if (ship.refitting) {
             out += say(", as before the refit", ", wie vor dem Umbau");
         }
@@ -644,7 +645,8 @@ std::string fleet_details(const Session& session, const campaign::Bag& along, co
     }
     for (std::size_t i = 0; i < along.design_results.size() && i < bag.designs.size(); ++i) {
         out += std::format("\n- {} {}: {} {}", say("Design", "Entwurf"), bag.designs[i].source + 1,
-                           data_name(session, bag.designs[i].design.name), state(along.design_results[i], true));
+                           data_name(session, bag.designs[i].design.name),
+                           state(along.design_results[i], true, behind.designs));
     }
     return out;
 }
@@ -728,21 +730,39 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
     std::ranges::copy_if(bag.leaders, std::back_inserter(left), [&along](const campaign::BagLeader& l) {
         return std::ranges::find(along.leaders, l.number, &campaign::BagLeader::number) == along.leaders.end();
     });
-    if (!left.empty()) {
-        std::string& out = behind.leaders ? waits : stays;
-        count(out, left.size(), say("leader", "Anführer"), say("leaders", "Anführer"));
-        if (left.size() <= kMostNamed) {
-            list(out, left, leader_name);
+    // An officer waits with his ship: when no later map can take it, he has none either, unless he can go alone.
+    const auto stay_from = std::ranges::stable_partition(left, [&](const campaign::BagLeader& l) {
+        const auto aboard = std::ranges::find(bag.ships, l.number, &sim::FleetShip::officer);
+        return aboard == bag.ships.end() ? behind.leaders : behind.takes_officer(*aboard);
+    });
+    const auto leaders_left = [&](std::string& out, const std::vector<campaign::BagLeader>& some) {
+        if (some.empty()) {
+            return;
         }
-    }
+        count(out, some.size(), say("leader", "Anführer"), say("leaders", "Anführer"));
+        if (some.size() <= kMostNamed) {
+            list(out, some, leader_name);
+        }
+    };
+    leaders_left(waits, {left.begin(), stay_from.begin()});
+    leaders_left(stays, {stay_from.begin(), left.end()});
     const auto waiting = [&](const std::vector<sim::ShipPass>& results, bool plans) {
         for (int i = 1; i <= static_cast<int>(sim::ShipPass::absent); ++i) {
             const auto pass = static_cast<sim::ShipPass>(i);
             const bool lost = !plans && pass == sim::ShipPass::unsupported;  // has words of its own below
-            if (const auto n = std::ranges::count(results, pass); n > 0 && !lost) {
-                std::string& out = (plans ? behind.designs : behind.ships) ? waits : stays;
-                count(out, static_cast<std::size_t>(n), plans ? design : ship, plans ? designs : ships);
-                out += ": " + why_it_waits(session, pass, plans);
+            // Of one reason some can wait and some cannot: a later map may take only the smaller ones (#2886).
+            std::size_t later = 0, never = 0;
+            for (std::size_t k = 0; k < results.size() && !lost; ++k) {
+                if (results[k] == pass) {
+                    const bool can = plans ? behind.designs : k < bag.ships.size() && behind.takes(bag.ships[k]);
+                    ++(can ? later : never);
+                }
+            }
+            for (const auto& [n, out] : {std::pair{later, &waits}, std::pair{never, &stays}}) {
+                if (n > 0) {
+                    count(*out, n, plans ? design : ship, plans ? designs : ships);
+                    *out += ": " + why_it_waits(session, pass, plans);
+                }
             }
         }
     };
