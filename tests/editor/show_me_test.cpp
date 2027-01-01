@@ -804,3 +804,26 @@ TEST_CASE("check list: systems are counted in goals the guide has no card for, t
     CHECK(hints(*with_goal(goal(R"({ "not": )" + systems + "99 } }"))) == 0);
     CHECK(hints(*with_goal(goal(systems + "2 }"))) == 0);
 }
+
+TEST_CASE("check list: too many systems are told with the number of each level (#2920)", "[editor][showme]") {
+    const auto base = new_work();
+    const auto with_counts = [&](const char* counts) {
+        return by_hand(*base, {set_value(node_at(*base, "map", {std::string{"goals"}, std::size_t{0}}),
+                                         json(std::string{R"({ "id": "hold", "need": "required", "text": "title",
+        "when": { "is": "owns_systems", "who": "player", "count": )"} +
+                                              counts + " } }"))});
+    };
+    const auto says = [](const Work& work, std::string_view en, std::string_view de) {
+        INFO(all_of(work));
+        CHECK(std::ranges::any_of(work.points(),
+                                  [&](const Point& p) { return p.text.en.ends_with(en) && p.text.de.ends_with(de); }));
+    };
+    says(*with_counts(R"({ "easy": 2, "normal": 60, "hard": 99 })"), "The goal asks for 60 (Normal), 99 (Hard).",
+         "Das Ziel verlangt 60 (Normal), 99 (Schwer).");
+    says(*with_counts(R"({ "easy": 50, "normal": 60, "hard": 99 })"),
+         "The goal asks for 50 (Easy), 60 (Normal), 99 (Hard).",
+         "Das Ziel verlangt 50 (Leicht), 60 (Normal), 99 (Schwer).");
+    says(*with_counts(R"({ "easy": 2, "normal": 99, "hard": 99 })"), "The goal asks for 99 (Normal, Hard).",
+         "Das Ziel verlangt 99 (Normal, Schwer).");
+    says(*with_counts("99"), "The goal asks for 99.", "Das Ziel verlangt 99.");
+}
