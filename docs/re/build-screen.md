@@ -422,6 +422,7 @@ taken (the question before a colony is founded: font 3 with 15 or font 2 with 13
 (`top = 215 - height / 2`, height = (lines - 1) x pitch + 15 in every font; *verified* with 2 and 3 lines of font 4 and 8 of fonts 3 and 2), colour
 ramp base 0xE6 (slots 0xE6, 0xE8, 0xE7) in the box's palette looked up in the screen palette. The keys Y / N / Enter / Escape
 answer. Compared over the build screen: every pixel of the box equal (the 14 bottom-row pixels that once differed were the landscape's roads and plants under the corners).
+The file is the same in the English, German, French, Spanish and Italian 1.31 (hashes compared 2027-01-01): the buttons read YES and NO in each language.
 
 ## BUY, notices and the question (`colony_buy_checked`; *verified (oracle)* 2026-12-24, #920: 1,500 random states, order, notice, money and both answers; texts of E strings)
 
