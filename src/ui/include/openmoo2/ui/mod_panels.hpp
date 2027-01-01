@@ -87,6 +87,8 @@ public:
     [[nodiscard]] std::int32_t strip() const noexcept { return strip_; }
     // Whether the words of a panel are to be seen, so that they have to be filled.
     [[nodiscard]] bool wants_pages() const noexcept { return on_ && (free_ || goals()) && open(); }
+    // False = they were forgotten, as the panels had no room for a while: they have to be filled again.
+    [[nodiscard]] bool has_pages() const noexcept { return number_ != 0; }
     // Another `number` for other pages.
     void set_pages(std::vector<ModPage> pages, std::uint64_t number);
 

@@ -40,6 +40,7 @@ struct ModPagePart {
     std::string state{};  // of a text: how it stands, behind it in the green of values, on a line of its own if need be
     bool pale = false;    // that one in the grey of labels: nothing good
     bool plain = false;   // of a bar: only its number
+    bool named = false;   // of a bar: its name has room before the bar has
     bool follows = false;  // no empty line before it
 };
 struct ModPage {

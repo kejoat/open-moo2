@@ -354,7 +354,8 @@ std::vector<ui::ModPagePart> counter_parts(const CampaignGame& game, const Words
                            .text = words.say(all[i].show),
                            .value = game.state.variables[i],
                            .most = all[i].max,
-                           .plain = !all[i].bar});
+                           .plain = !all[i].bar,
+                           .named = true});
         }
     }
     return out;
