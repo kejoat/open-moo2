@@ -12,7 +12,8 @@ busy-yards.ommod
 ├── names/en.json, names/de.json names for things of the game (names.md)
 ├── readme.txt, licence.txt      for people; the game does not read them
 ├── pictures/any/name.png        for later versions of the game: left out with a note; PNG only, each in a folder of its own below pictures/, never directly in it
-└── script/main.lua              a script, at most one ("Script" below)
+├── script/main.lua              a script, at most one ("Script" below)
+└── script/window.lua            fills the page of the mod ("A page of your own" below)
 ```
 
 Anything else in the archive is a mistake, not passed over. In a folder other files are left alone, and `mod check`, `mod pack`
@@ -36,6 +37,7 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 | `package.based_on` | | at most 20 texts of at most 200 characters: whose work it builds on |
 | `after` | | list of at most 50 ids (`needs_mods` and `not_with` too): a hint, these come before this one |
 | `variables` | only with a script | list of at most 64 flags and counters in which the script remembers something ("Script" below) |
+| `shown` | only with `script/window.lua` | list of at most 32 names of numbers that `act.show` passes on to the page ("A page of your own" below) |
 | `not_with` | | list of `{ "id", "why" }`: does not go together with these; `why` is the name of a text of one line and at most 200 characters; a full stop at its end is not needed |
 
 ## Script
@@ -70,6 +72,34 @@ on("turn_end", function(event)
   end
 end)
 ```
+
+## A page of your own
+
+`script/window.lua`, beside `script/main.lua`, fills a page that the player opens with X on the map or with MODS in the game menu. It says what stands there from top to bottom; the game writes and draws it. So you need no places, colours or sizes, and the page
+fits every screen and both languages.
+
+```lua
+on("page", function(event)
+  page.heading("debt.head")                     -- texts are names in text/, as everywhere
+  page.text("debt.text")                        -- "You still owe {1} BC."
+  page.number(game.shown("debt"))               -- fills {1}
+  page.bar("debt.bar", game.shown("debt"), 200) -- full at 200
+
+  page.table()
+  page.column("turn") page.column("income")
+  for turn = math.max(1, event.turn - 9), event.turn do
+    page.row()
+    page.number(turn) page.number(game.own_at("income", turn))
+  end
+end)
+```
+
+- **It knows what the player knows, and nothing else:** his empire now and turn by turn, his colonies, the empires he has met. All questions and parts stand in [`scripting.md`](../design/scripting.md) section 13. It changes nothing and remembers nothing.
+- **`nil` means "he does not know",** and the page shows a dash. A turn the game has no record of, an empire he has not met: do not calculate with the answer before you have looked at it, `(game.own_at("income", turn) or 0)`.
+- **What only your script knows** goes over by name: `"shown": ["debt"]` in `mod.json`, `act.show(who, "debt", 120)` in `main.lua`, `game.shown("debt")` in `window.lua`. The number stays until you show another one. It is meant for this person's eyes, as with `act.tell`.
+- **Names of the game** are placed, not read: `page.colony_name(i)`, `page.empire_name(i)`, 0 is the player's own people. Lists go from 1 to `game.own("colonies")` and `game.met_empires()`.
+- **Limits:** 500,000 instructions for one page, 200 parts, 8 columns, 500 rows of all tables together, 9 places `{1}` to `{9}` in a text. A text has one line of at most 1,000 letters, a cell 60; line breaks become blanks.
+- **The first mistake puts the page out** until the game is loaded again; `main.lua` runs on. `openmoo2-tool mod check` fills the page with a new empire and with a large one.
 
 ## Names
 
