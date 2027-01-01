@@ -417,6 +417,32 @@ TEST_CASE("editor, goals and events: the same with the keys alone, in the extend
     }
 }
 
+TEST_CASE("editor, goals and events: a count is shown to the player, with the keys alone (#2927)",
+          "[ui][editor][rules]") {
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{960, 540}, render::Size{1920, 540}}) {
+        INFO("canvas " << canvas.w);
+        RulesDesk d(canvas);
+        d.enter(kExtended);
+        d.enter(kAddRule + 1);
+        d.key_take("The story counts");
+        REQUIRE(d.rules().size() == 2);
+        d.enter(kAddMore);
+        CHECK(std::ranges::none_of(d.page->rows(), [](const auto& r) { return r.text == "with a bar"; }));  // no name
+        d.key_take("the player sees the count");
+        d.enter(d.field("\"count\""));
+        CHECK(d.page->focus() == kTextField);
+        d.fields.ctrl('a');
+        d.fields.type("Lamps lit");
+        CHECK(d.short_of(1).find("shown as \"Lamps lit\"") != std::string::npos);
+        playable(d);
+        d.enter(kAddMore);
+        d.key_take("with a bar");
+        CHECK(d.short_of(1).find("at most 10") != std::string::npos);
+        CHECK(d.short_of(1).find("with a bar") != std::string::npos);
+        playable(d);
+    }
+}
+
 TEST_CASE("editor, goals and events: the search of a list takes the umlauts", "[ui][editor][rules]") {
     RulesDesk d({1280, 720}, Language::german);
     d.hit(kAddCondition);

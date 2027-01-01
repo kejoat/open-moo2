@@ -11,6 +11,7 @@
 
 #include "book_look.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/book_buttons.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 
@@ -137,6 +138,13 @@ std::vector<std::string> lines_of(std::string_view text, const TextLook& look, s
 TextLook small_look(TextLook look) {
     constexpr std::size_t kSmallFont = 1;
     look.font = kSmallFont;
+    return look;
+}
+
+// The same in the large ones; a heading has them already.
+TextLook large_look(TextLook look) {
+    constexpr std::size_t kLargeFont = 3;
+    look.font = std::max(look.font, kLargeFont);
     return look;
 }
 
@@ -317,7 +325,8 @@ void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int
 
 }  // namespace
 
-ModPageLayout mod_page_layout(render::Size canvas) noexcept {
+ModPageLayout mod_page_layout(render::Size canvas, bool large) noexcept {
+    const std::int32_t pitch = mod_page_pitch(large);
     ModPageLayout l;
     const std::int32_t width = std::min(canvas.w - 2 * kMargin, kMostPanel);
     l.panel = {{(canvas.w - width) / 2, kPanelTop},
@@ -326,11 +335,11 @@ ModPageLayout mod_page_layout(render::Size canvas) noexcept {
     const std::int32_t left = field.x + kInset;
     const std::int32_t right = field.x + field.w - kInset;
     l.whose = {left, field.y + 7};
-    l.rule_y = l.whose.y + kModPagePitch + 4;
+    l.rule_y = l.whose.y + pitch + 4;
     const std::int32_t top = l.rule_y + kRule + kInset - 4;
     const std::int32_t bottom = field.y + field.h - kInset / 2;
-    l.visible = static_cast<std::size_t>(std::max((bottom - top) / kModPagePitch, 1));
-    const std::int32_t height = static_cast<std::int32_t>(l.visible) * kModPagePitch;
+    l.visible = static_cast<std::size_t>(std::max((bottom - top) / pitch, 1));
+    const std::int32_t height = static_cast<std::int32_t>(l.visible) * pitch;
     l.bar = {right - kScrollBarWidth + kInset / 2, top, kScrollBarWidth, height};
     l.rows = {left, top, l.bar.x - kInset - left, height};
     const BookButtons buttons = book_buttons(l.panel);
@@ -341,6 +350,17 @@ ModPageLayout mod_page_layout(render::Size canvas) noexcept {
 
 std::vector<ModPageRow> mod_page_rows(const ModPage& page, std::int32_t width, const LookWidth& measure) {
     std::vector<Row> out;
+    if (page.large) {  // the same page, measured in the other letters
+        ModPage usual = page;
+        usual.large = false;
+        out = mod_page_rows(usual, width, [&measure](const TextLook& look, std::string_view text) {
+            return measure(large_look(look), text);
+        });
+        for (Row& row : out) {
+            row.large = true;
+        }
+        return out;
+    }
     const auto text = [&](std::string_view words, const TextLook& look, Row::Kind kind) {
         for (std::string& line : lines_of(words, look, width, measure)) {
             Row row{.kind = kind};
@@ -400,7 +420,7 @@ ModPageScreen::ModPageScreen(std::shared_ptr<const MetalArt> art, ModPage page, 
 ModPageScreen::ModPageScreen(std::shared_ptr<const MetalArt> art, ModPage page, Language language, GoalsWindow goals)
     : ModPageScreen(std::move(art), std::move(page), language) {
     goals_ = std::move(goals);
-    buttons_ = button_row();
+    place_parts();
 }
 
 // The goals have one button, in the middle.
@@ -423,7 +443,7 @@ void ModPageScreen::canvas_changed() {
 
 // Another size: the same row stays at the top.
 void ModPageScreen::place_parts() {
-    layout_ = mod_page_layout(frame_size());
+    layout_ = mod_page_layout(frame_size(), page_.large);
     const std::size_t first = scroller_.first();
     buttons_ = button_row();
     scroller_ = ListScroller{layout_.bar, layout_.visible};
@@ -434,6 +454,10 @@ void ModPageScreen::place_parts() {
 
 // Another language since the last look: the texts of the mod and of the program anew, from the same row on.
 void ModPageScreen::look_at_language() {
+    if (goals_ && page_.large != access_look().large_boxes) {  // the same page in the other letters
+        page_.large = access_look().large_boxes;
+        place_parts();
+    }
     if (shown_language_ == language_) {
         return;
     }
@@ -526,7 +550,7 @@ ModPageRow::Piece text_in_room(std::string text, const TextLook& look, std::int3
 }
 
 std::string_view whole_text_at(const ModPageRow& row, render::Point at) noexcept {
-    if (at.y < 0 || at.y >= kModPagePitch) {
+    if (at.y < 0 || at.y >= mod_page_pitch(row.large)) {
         return {};
     }
     for (const Row::Piece& piece : row.pieces) {
@@ -543,23 +567,24 @@ std::string ModPageScreen::tooltip(render::Point at) const {
     if (stale_ || !field.contains(at)) {
         return {};
     }
-    const std::int32_t line = (at.y - field.y) / kModPagePitch;
+    const std::int32_t pitch = mod_page_pitch(page_.large);
+    const std::int32_t line = (at.y - field.y) / pitch;
     const std::size_t row = scroller_.first() + static_cast<std::size_t>(line);
-    return row < rows_.size()
-               ? std::string{whole_text_at(rows_[row], {at.x - field.x, at.y - field.y - line * kModPagePitch})}
-               : std::string{};
+    return row < rows_.size() ? std::string{whole_text_at(rows_[row], {at.x - field.x, at.y - field.y - line * pitch})}
+                              : std::string{};
 }
 
 void draw_mod_page_row(NativePainter& painter, const ModPageRow& row, render::Point at) {
     render::Framebuffer8& s = painter.surface().pixels();
+    const std::int32_t more = (mod_page_pitch(row.large) - kModPagePitch) / 2;  // the middle of larger letters
     if (row.kind == Row::Kind::bar && row.bar_width > 0) {
-        const render::Rect whole{at.x + row.bar_x, at.y + kBarDown, row.bar_width, kBarHeight};
+        const render::Rect whole{at.x + row.bar_x, at.y + kBarDown + more, row.bar_width, kBarHeight};
         s.fill_rect(whole, painter.colour(kBarGround));
         const std::int32_t from = whole.x + row.zero - (row.below_zero ? row.full : 0);
         s.fill_rect({from, whole.y, row.full, whole.h}, painter.colour(row.below_zero ? kBarBelow : kBarGreen));
     }
     if (row.kind == Row::Kind::bar && row.zero > 0) {  // one line through all bars of the group
-        s.fill_rect({at.x + row.bar_x + row.zero, at.y - 1, 1, kModPagePitch}, painter.colour(kBarZero));
+        s.fill_rect({at.x + row.bar_x + row.zero, at.y - 1, 1, mod_page_pitch(row.large)}, painter.colour(kBarZero));
     }
     for (const Row::Piece& piece : row.pieces) {
         const TextLook& look = row.kind == Row::Kind::heading   ? kTitle
@@ -567,8 +592,10 @@ void draw_mod_page_row(NativePainter& painter, const ModPageRow& row, render::Po
                                : piece.value                    ? book_look::kValue
                                : piece.pale                     ? book_look::kLabel
                                                                 : book_look::kText;
-        painter.text(row.small ? small_look(look) : look, {at.x + piece.x, at.y}, piece.text,
-                     piece.right ? TextPlace::right : TextPlace::left);
+        painter.text(row.small   ? small_look(look)
+                     : row.large ? large_look(look)
+                                 : look,
+                     {at.x + piece.x, at.y}, piece.text, piece.right ? TextPlace::right : TextPlace::left);
     }
 }
 
@@ -592,14 +619,15 @@ void ModPageScreen::draw(Surface& surface) {
     constexpr Bilingual kGoals{"Goals", "Ziele"};
     draw_metal_panel(painter, art, layout_.panel, (goals_ ? kGoals : kHead).in(language_), 0);
     const std::int32_t right = layout_.rows.x + layout_.rows.w;
-    const std::int32_t taken =
-        painter.text(book_look::kLabel, {right, layout_.whose.y}, page_.when, TextPlace::right) + kBarGap;
-    painter.text(book_look::kOpen, layout_.whose,
-                 shortened(painter, book_look::kOpen, page_.whose, right - taken - layout_.whose.x));
+    const TextLook when = page_.large ? large_look(book_look::kLabel) : book_look::kLabel;
+    const TextLook whose = page_.large ? large_look(book_look::kOpen) : book_look::kOpen;
+    const std::int32_t taken = painter.text(when, {right, layout_.whose.y}, page_.when, TextPlace::right) + kBarGap;
+    painter.text(whose, layout_.whose, shortened(painter, whose, page_.whose, right - taken - layout_.whose.x));
     draw_metal_rule(painter, art, layout_.panel, layout_.rule_y);
     for (std::size_t v = 0; v < layout_.visible && scroller_.first() + v < rows_.size(); ++v) {
-        draw_mod_page_row(painter, rows_[scroller_.first() + v],
-                          {layout_.rows.x, layout_.rows.y + static_cast<std::int32_t>(v) * kModPagePitch});
+        draw_mod_page_row(
+            painter, rows_[scroller_.first() + v],
+            {layout_.rows.x, layout_.rows.y + static_cast<std::int32_t>(v) * mod_page_pitch(page_.large)});
     }
     if (scroller_.scrolls()) {
         draw_scroll_bar(surface, art.scroll, scroller_);

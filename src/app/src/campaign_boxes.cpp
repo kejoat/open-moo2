@@ -23,6 +23,7 @@
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/map_values.hpp"
@@ -987,7 +988,8 @@ ui::ModPage goals_page(const Session& session, const CampaignGame& game) {
     using Kind = ui::ModPagePart::Kind;
     const Words words{session, *game.package, game.run, game.state.variables};
     ui::ModPage out{.whose = words.say(game.station().title),
-                    .when = std::format("{} {}", campaign_words(session, "Turn", "Spielzug"), turn_now(session))};
+                    .when = std::format("{} {}", campaign_words(session, "Turn", "Spielzug"), turn_now(session)),
+                    .large = ui::access_look().large_boxes};
     out.parts = counter_parts(game, words);
     for (const GoalSection& section : goal_sections(session, game, words)) {
         out.parts.push_back({.kind = Kind::heading, .text = section.head});
@@ -1012,7 +1014,7 @@ ui::ModPage goals_page(const Session& session, const CampaignGame& game) {
 ui::ModPage goals_beside(const Session& session, const CampaignGame& game) {
     using Kind = ui::ModPagePart::Kind;
     const Words words{session, *game.package, game.run, game.state.variables};
-    ui::ModPage out{.whose = words.say(game.station().title)};
+    ui::ModPage out{.whose = words.say(game.station().title), .large = ui::access_look().large_boxes};
     out.parts = counter_parts(game, words);
     const std::vector<GoalSection> sections = goal_sections(session, game, words);
     const bool author = std::ranges::any_of(sections, &GoalSection::goals);
