@@ -631,11 +631,11 @@ TEST_CASE("mod script: a save carries nothing but the script and its words", "[m
         return read.scripts.empty() && read.lost == 1;
     };
     CHECK(lost());
-    // More than this program ever writes, also when it is packed well.
+    // More than this program ever writes: above kMostCarried, but not above what the file around it may have.
     test::ModFiles large = scripted(on_end("act.add('count', 1)"));
     for (auto& [name, text] : large) {
         if (name.starts_with("text/")) {
-            text += std::string(300'000, ' ');
+            text += std::string(270'000, ' ');
         }
     }
     CHECK(test::read_mod(large).mod == nullptr);  // nor does it write such a one
