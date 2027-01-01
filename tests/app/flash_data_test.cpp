@@ -371,12 +371,22 @@ TEST_CASE(
                                  check.rate(), check.rate_near(), check.worst(), check.worst_near());
     };
     constexpr int kMost = 2;  // flashes a second with the switch
+    // What flows with the switch goes by a clock that runs on from test to test, so each run sets it: to several places
+    // of the 36 and 48 ticks after which a shield and a web begin anew (#2924).
+    constexpr std::uint32_t kFirst = 14400;
     content::DataFiles files{content::from_utf8(data)};
     ui::Assets assets(files);
     const sim::TacticalState state = test::battle_before(content::from_utf8(battles) / "cap-colT.case");
     for (const int size : {3, 4}) {
         const test::ShieldFire fire(assets, state, size, 1, 3, 8);
-        for (const auto& [speed, on] : {std::pair{100, false}, {100, true}, {200, true}}) {
+        for (const auto& [speed, on, clock] : {std::tuple{100, false, 0U},
+                                               {100, true, 0U},
+                                               {100, true, 18U},
+                                               {200, true, 0U},
+                                               {200, true, 9U},
+                                               {200, true, 18U},
+                                               {200, true, 27U}}) {
+            ui::set_access_clock(kFirst + clock);
             ui::set_access_look({.epilepsy = on});
             test::FlashCheck check(kTicks);
             render::Rgba32Image picture;
@@ -388,7 +398,8 @@ TEST_CASE(
                 check.add(picture.bytes.data(), picture.size.w, picture.size.h, 4);
             }
             ui::set_access_look({});
-            const std::string name = std::format("shield of planet size {}, {} %, switch {}", size, speed, on);
+            const std::string name =
+                std::format("shield of planet size {}, {} %, switch {}, clock {}", size, speed, on, clock);
             CAPTURE(name);
             told(name, check);
             CHECK((!on || std::max(check.rate(), check.rate_near()) <= kMost));
@@ -406,12 +417,18 @@ TEST_CASE(
     app::Options game;
     game.data_dir = data;
     game.load = save;
-    for (const auto& [speed, on, wide] :
-         {std::tuple{100, false, true}, {100, true, true}, {200, true, true}, {100, true, false}}) {
-        const std::string name = std::format("webs, {} %, switch {}, wide {}", speed, on, wide);
+    for (const auto& [speed, on, wide, clock, seconds] : {std::tuple{100, false, true, 0U, 15},
+                                                          {100, true, true, 0U, 15},
+                                                          {200, true, true, 0U, 15},
+                                                          {200, true, true, 12U, 8},
+                                                          {200, true, true, 24U, 8},
+                                                          {200, true, true, 36U, 8},
+                                                          {100, true, false, 0U, 15}}) {
+        const std::string name = std::format("webs, {} %, switch {}, wide {}, clock {}", speed, on, wide, clock);
         CAPTURE(name);
-        const auto check = run_with(web, root / std::format("web-{}{}{}", speed, on, wide), wide, speed, on,
-                                    "at 5 key a\nat 60 key a\n", 600, 15 * kTicks);
+        ui::set_access_clock(kFirst + clock);
+        const auto check = run_with(web, root / std::format("web-{}{}{}{}", speed, on, wide, clock), wide, speed, on,
+                                    "at 5 key a\nat 60 key a\n", 600, seconds * kTicks);
         told(name, check);
         CHECK(check.moved() > 100);
         CHECK((!on || std::max(check.rate(), check.rate_near()) <= kMost));

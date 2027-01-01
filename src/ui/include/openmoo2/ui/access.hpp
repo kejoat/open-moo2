@@ -64,6 +64,9 @@ inline constexpr int kEpilepsyFlashPercent = 80;
 [[nodiscard]] std::uint32_t access_clock() noexcept;
 // One tick of the 60 a second; the screen stack calls it.
 void tick_access_clock() noexcept;
+// For tests: it runs on from one run of the program to the next, and a measurement has to begin at a known place
+// (#2924).
+void set_access_clock(std::uint32_t ticks) noexcept;
 
 // ---- colours ----------------------------------------------------------------------------------------------------
 

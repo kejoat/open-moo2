@@ -259,7 +259,9 @@ the largest part of a view that flashed more than three times (limit 0.25) / the
 | game menu opened and closed eight times as fast as the keys come | 7 / 0.68 / 0.68 | 5 / 0.26 / 0.32 | 2 / 0.00 / 0.01 | 2 / 0.00 / 0.00 |
 
 - **Single small places flash more often, up to seven times a second:** in the shield test these are the beams and their hits, on 6 percent of the near view; with a shield that cannot be seen they are the
-  same. In the web test, at 200 percent on AUTO, the view jumps to another ship for one or two pictures and back, and the ball of a new web flies through. Both belong to the battle's own pictures.
+  same. In the web test the ball of a new web flies through; it belongs to the battle's own pictures.
+- **Jumps of the view (#2876, #2924):** on AUTO the view goes to a ship that shoots and back to its target after 3 pictures of 60 a second (at 200 percent 1 or 2), as the original does in two whole pictures. Three of them in a second were the third
+  flash over a quarter of a view. With the switch each place is seen for 20 ticks, a third of a second, at the least (`TacticalScreen::view_rests`); without it nothing changes.
 - **How long a shield is seen:** at 100 percent it goes with the original's, only a faint rest fades for up to a fifth of a second. With faster animations it is seen as long as at 100 percent (33 ticks), so up
   to about a quarter of a second longer than the battle's picture and the faint rest; gone with it, single shots at 200 percent would flash three times a second.
 - **Time:** ten webs in a hidden window of 5120x2160 with the real clock: as many pictures in the same time with and without, and one turn of the monitor in about 4100 missed in both.

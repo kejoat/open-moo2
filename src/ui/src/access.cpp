@@ -83,6 +83,10 @@ void tick_access_clock() noexcept {
     ++g_clock;
 }
 
+void set_access_clock(std::uint32_t ticks) noexcept {
+    g_clock = ticks;
+}
+
 Language access_language() noexcept {
     return g_language;
 }
