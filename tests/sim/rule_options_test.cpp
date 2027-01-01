@@ -641,3 +641,22 @@ TEST_CASE("rule options: the picks of an own race are one line with seven number
     CHECK(std::ranges::count_if(
               reg, [&](const RuleOptionDef& d) { return rule_choice_of(d.id) == choice && has_rule_line(d); }) == 1);
 }
+
+// The question boxes show the buttons of the original's picture, which read YES and NO with every language of the data
+// (CONFIRM.LBX is the same file in all of them, #2907): no German help calls them JA or NEIN.
+TEST_CASE("rule options: the German help names the buttons of a question as they read", "[sim][rules][options]") {
+    const auto has_word = [](std::string_view text, std::string_view word) {
+        for (std::size_t at = text.find(word); at != std::string_view::npos; at = text.find(word, at + 1)) {
+            const auto letter = [&](std::size_t i) { return i < text.size() && text[i] >= 'A' && text[i] <= 'Z'; };
+            if ((at == 0 || !letter(at - 1)) && !letter(at + word.size())) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (const RuleOptionDef& option : rule_option_registry()) {
+        INFO(option.id << ": " << option.help_de);
+        CHECK_FALSE(has_word(option.help_de, "JA"));
+        CHECK_FALSE(has_word(option.help_de, "NEIN"));
+    }
+}
