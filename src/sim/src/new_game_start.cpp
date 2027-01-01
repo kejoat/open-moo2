@@ -402,8 +402,9 @@ std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::
 // All set-up draws from one seed, in the original's order.
 NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& settings,
                             std::span<const HumanSetup> humans, std::uint32_t seed,
-                            const std::vector<PickBlock>& race_picks) {
+                            const std::vector<PickBlock>& race_picks, DrawSource* draws) {
     Rng rng(seed);
+    rng.set_draws(draws);
     NewGameStart start;
     start.leaders = leader_init_draws(rng, rules);
     start.players =

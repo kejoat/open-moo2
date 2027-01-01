@@ -217,7 +217,7 @@ private:
         const bool may = net_.host->play_here(1);
         // The row "seat": the host knows it as soon as his program has done anything with it.
         CHECK((may || !sure_ || !person_plays(*host().save)));
-        CHECK((!may || guest().empire().has_value()));
+        CHECK((!may || guest().secret() != app::SeatKey{}));  // his code is used up with the proof
         if (!may) {
             return;
         }
@@ -574,6 +574,8 @@ TEST_CASE("network turn: the seat is his from the packet on that proves his code
         CHECK_FALSE(net.host->code(1).has_value());
     }
     CHECK(free > 3);
-    CHECK(in_between == 1);  // only when the last word of the proof is lost
+    // Only when the last word of the proof is lost, alone or with the first message, which goes right behind it.
+    CHECK(in_between >= 1);
+    CHECK(in_between <= 2);
     CHECK(his == 3);
 }

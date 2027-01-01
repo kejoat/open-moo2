@@ -283,8 +283,9 @@ TEST_CASE("network join: a new game from the menu to the first turns of both (#2
     const std::string code = hosted.waiting_room().seats.at(1).code.value();
     page->type_code(code.substr(0, 4) + " " + code.substr(4, 3) + (code.back() == 'A' ? "B" : "A"));
     guest->click(ui::NetJoinScreen::join_rect());
+    rounds(2);  // the page calls
     until("a wrong code", [&] { return !page->view().busy; });
-    rounds(2);
+    CHECK_FALSE(page->view().message.empty());
     guest->keep("join-wrong-" + end);
     page->type_code(code);
     guest->click(ui::NetJoinScreen::join_rect());

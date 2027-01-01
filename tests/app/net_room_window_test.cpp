@@ -24,6 +24,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/net/word_door.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/net_room_screen.hpp"
@@ -59,9 +60,9 @@ Room four_seats() {
     Room room;
     room.seats = {seat(0, Who::mine), seat(1, Who::here, {.remove = Block::none}),
                   seat(2, Who::gone, {.remove = Block::none, .new_code = Block::none, .play_for = Block::none}),
-                  seat(3, Who::free, {.mine = Block::none})};
+                  seat(3, Who::free, {.new_code = Block::none, .mine = Block::none})};
     room.seats[2].gone_since = kNow - 3 * kMinute;
-    room.seats[3].code = "KRTM ABCD";
+    room.seats[3].code = "KRTMABCD";
     room.computers = 4;
     room.begin = Block::free;
     return room;
@@ -134,16 +135,48 @@ TEST_CASE("network room window: how long somebody is gone, the code and the warn
     CHECK(more(2) == "for less than a minute");
     room.seats[2].gone_since = kNow + 5;  // a clock that was read before the line ended
     CHECK(more(2) == "for less than a minute");
-    CHECK(more(3) == "Code KRTM ABCD");
-    room.seats[3].code.reset();  // until piece 6 the place is empty
-    CHECK(more(3).empty());
+    CHECK(more(3) == "free");
     CHECK(more(1).empty());
     room.seats[1].other_data = true;
     CHECK(more(1) == "has other game data");
 }
 
+TEST_CASE("network room window: the code stands large in two groups, and wrong ones are told (#2595)", "[app][net]") {
+    Room room = four_seats();
+    const auto view = [&room](Language language = Language::english) {
+        return app::net_room_view(room, kPlace, kNow, language);
+    };
+    CHECK(view().seats.at(3).state == "KRTM ABCD");
+    CHECK(view().battles.starts_with("Each code is for one seat"));
+    // Below the number from which the page warns nothing is said: somebody has mistyped it.
+    room.seats[3].wrong_codes = net::WordHost::kWarnFrom - 1;
+    CHECK(view().seats.at(3).more == "free");
+    CHECK(view().battles.starts_with("Each code is for one seat"));
+    room.seats[3].wrong_codes = 23;
+    CHECK(view().seats.at(3).state == "KRTM ABCD");
+    CHECK(view().seats.at(3).more == "23 wrong codes");
+    CHECK(view(Language::german).seats.at(3).more == "23 falsche Codes");
+    CHECK(view().battles.starts_with("Somebody is guessing codes"));
+    // Closed: no code, and the same button offers the seat again.
+    room.seats[3].wrong_codes = net::WordHost::kWrongOfWord;
+    room.seats[3].closed = true;
+    room.seats[3].code.reset();
+    CHECK(view().seats.at(3).state == "closed");
+    CHECK(view(Language::german).seats.at(3).state == "zu");
+    CHECK(view().battles.starts_with("Too many wrong codes"));
+    REQUIRE(view().seats.at(3).buttons.size() == 2);
+    CHECK(view().seats.at(3).buttons[0].action == Action::new_code);
+    CHECK(view().seats.at(3).buttons[0].word == "Offer again");
+    // Somebody here plays a seat that nobody has: its code stands there all the same.
+    room.seats[3] = seat(3, Who::stand_in, {.new_code = Block::none});
+    room.seats[3].code = "KRTMABCD";
+    CHECK(view().seats.at(3).state == "is played for");
+    CHECK(view().seats.at(3).more == "Code KRTM ABCD");
+}
+
 TEST_CASE("network room window: seats that cannot be remembered are named (#2766)", "[app][net]") {
     Room room = four_seats();
+    room.seats[3].code.reset();  // everybody is in
     CHECK(app::net_room_view(room, kPlace, kNow, Language::english).battles.find("are calculated") !=
           std::string::npos);
     room.unkept = true;
@@ -222,7 +255,7 @@ TEST_CASE("network room window: each state offers its buttons, dark while a turn
     Shown s(four_seats());
     using Seat = std::optional<std::uint16_t>;
     const std::set<std::pair<Action, Seat>> expected{
-        {Action::remove, 1}, {Action::remove, 2}, {Action::new_code, 2}, {Action::mine, 3}};
+        {Action::remove, 1}, {Action::remove, 2}, {Action::new_code, 2}, {Action::new_code, 3}, {Action::mine, 3}};
     for (const Action action : {Action::remove, Action::new_code, Action::mine}) {
         for (std::uint16_t empire = 0; empire < 4; ++empire) {
             CAPTURE(static_cast<int>(action), empire);
@@ -243,7 +276,7 @@ TEST_CASE("network room window: each state offers its buttons, dark while a turn
     s.click(*s.screen.place_of(Action::close));
     CHECK(s.pressed.size() == 2);
     s.pressed.clear();
-    CHECK(s.screen.mark_fields().places.size() == 6);  // the keyboard goes to what can be pressed
+    CHECK(s.screen.mark_fields().places.size() == 7);  // the keyboard goes to what can be pressed
     s.room.begin = Block::none;
     (void)s.screen.tick();
     s.click(*s.screen.place_of(Action::begin));
@@ -410,6 +443,23 @@ TEST_CASE("network room window: the metal box with the player's data (#2766, nee
             seat(e, e % 2 == 0 ? Who::here : Who::free,
                  e % 2 == 0 ? Room::Buttons{.remove = Block::none} : Room::Buttons{.mine = Block::none}));
     }
+    // A new game: whoever comes has no race yet, and a free seat has three buttons beside its code. And what the room
+    // says when somebody guesses, and when a seat is closed.
+    Room fresh = room;
+    fresh.to_be = fresh.can_add = true;
+    fresh.seats[0].buttons = {.choose = Block::none};
+    for (const std::size_t n : {std::size_t{2}, std::size_t{3}}) {
+        fresh.seats[n] = seat(static_cast<std::uint8_t>(n), Who::free,
+                              {.remove = Block::none, .new_code = Block::none, .mine = Block::none});
+        fresh.seats[n].person.chosen = false;
+        fresh.seats[n].code = n == 2 ? "WWWWWWWW" : "KRTMABCD";  // the widest one there can be
+    }
+    Room guessed = fresh;
+    guessed.seats[3].wrong_codes = 1723;
+    Room closed = room;
+    closed.seats[3].code.reset();
+    closed.seats[3].closed = true;
+    closed.seats[3].wrong_codes = net::WordHost::kWrongOfWord;
     for (const Language language : {Language::english, Language::german}) {
         const std::string end = language == Language::german ? "de" : "en";
         const auto open = [&](const Room& shown) {
@@ -426,6 +476,11 @@ TEST_CASE("network room window: the metal box with the player's data (#2766, nee
             told.may_return = shown.seats.size() > 4;  // either sentence has room in one line
             CHECK(ui::net_room_lines(*(*art)->base.fonts, app::net_room_view(told, kPlace, kNow, language).battles)
                       .size() == 1);
+            CHECK(ui::net_room_lines(*(*art)->base.fonts, view.battles).size() == 1);
+            for (const auto& seat : view.seats) {  // in the large letters; it is never shortened
+                CHECK((seat.buttons.size() < 3 || render::text_width(*(*art)->base.fonts, {.font = 4}, seat.state) <=
+                                                      ui::NetRoomScreen::kCodeRoom));
+            }
             return std::make_unique<ui::NetRoomScreen>(
                 std::move(*art), [view] { return view; },
                 [](Action, std::optional<std::uint16_t>) { return ui::Transition::stay(); });
@@ -444,6 +499,15 @@ TEST_CASE("network room window: the metal box with the player's data (#2766, nee
             stack.push(open(room));
             CHECK(stack.picture_size() == window.canvas);
             keep(stack, std::format("room-{}-{}", end, window.name), window.times);
+            stack.push(open(fresh));
+            keep(stack, std::format("room-new-{}-{}", end, window.name), window.times);
+        }
+        for (const auto& [shown, name] : {std::pair{&guessed, "guessed"}, std::pair{&closed, "closed"}}) {
+            ui::ScreenStack stack;
+            stack.set_fade_speed(0);
+            stack.set_canvas({1280, 540});
+            stack.push(open(*shown));
+            keep(stack, std::format("room-{}-{}", end, name), 1);
         }
         ui::ScreenStack stack;
         stack.set_fade_speed(0);

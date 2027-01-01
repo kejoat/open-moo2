@@ -185,10 +185,11 @@ struct NewGameStart {
     std::vector<RaceTraits> traits{};  // home world traits of each player, from the (customised) picks
     std::uint32_t rng_after = 0;       // the start-up stream after all of these draws
 };
-// The whole set-up from the galaxy seed: leader draws, then the players (the humans are the first ones).
+// The whole set-up from the galaxy seed: leader draws, then the players (the humans are the first ones). `draws`: a
+// number of its own for every draw (Rng::set_draws) instead of the seed.
 [[nodiscard]] NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& settings,
                                           std::span<const HumanSetup> humans, std::uint32_t seed,
-                                          const std::vector<PickBlock>& race_picks);
+                                          const std::vector<PickBlock>& race_picks, DrawSource* draws = nullptr);
 // The same with one human.
 [[nodiscard]] NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& settings,
                                           std::uint8_t human_race, std::uint8_t human_banner, std::uint32_t seed,
