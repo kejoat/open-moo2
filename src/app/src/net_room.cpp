@@ -27,11 +27,16 @@ NetRoom::Buttons buttons(Who who, bool running) {
             return {.remove = Block::none, .new_code = Block::none, .mine = Block::gone, .play_for = Block::none};
         case Who::mine:
             return blocked(Block::mine);
+        // REMOVE in every state in which somebody has the seat, or holds it on the way to it.
         case Who::joining:
-            return blocked(Block::joining);
+            return {
+                .remove = Block::none, .new_code = Block::joining, .mine = Block::joining, .play_for = Block::joining};
         case Who::stand_in:
         case Who::back:
-            return blocked(Block::stand_in);
+            return {.remove = Block::none,
+                    .new_code = Block::stand_in,
+                    .mine = Block::stand_in,
+                    .play_for = Block::stand_in};
     }
     return blocked(Block::no_game);
 }
@@ -52,7 +57,8 @@ NetRoom::Buttons buttons_to_be(Who who, const GameToBe& game, sim::PlayerId seat
                     .mine = who == Who::gone ? Block::gone : Block::here,
                     .play_for = Block::no_game};
         default:
-            return {Block::joining, Block::joining, Block::joining, Block::no_game, Block::no_game};
+            return {
+                .remove = Block::none, .new_code = Block::joining, .mine = Block::joining, .play_for = Block::no_game};
     }
 }
 

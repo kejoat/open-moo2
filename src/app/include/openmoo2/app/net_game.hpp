@@ -241,6 +241,13 @@ public:
     [[nodiscard]] ui::Transition leave();
     [[nodiscard]] bool over() const override { return over_; }
 
+    // The word of the other computer changes the screen here (a box, the room, the console): so often at once, then one
+    // in five seconds. So nobody there can keep him from pressing a button. True: once more, and it counts.
+    static constexpr int kMostChanges = 6;
+    static constexpr net::Millis kChangeEvery = 5000;
+    [[nodiscard]] bool may_change() const;
+    void note_change();
+
     // For the screen that opens the windows. The one of question `number` is open; `copy`: the game it shows, which is
     // his until he sits down in a program that has not had his seat yet.
     void shows(std::uint32_t number, const std::shared_ptr<const save::SaveFile>& copy);
@@ -253,6 +260,7 @@ public:
 private:
     [[nodiscard]] std::optional<Answer> ask(const Request& request);
     void look_who_plays();
+    [[nodiscard]] std::optional<ui::Transition> called_for();
     void keep_seat(net::Millis now);
     [[nodiscard]] bool other_secret();  // whether there is another way to ask for a seat after "no seat"
     void begin_try();                   // a line to the other computer, with the mods that are switched on now
@@ -264,6 +272,8 @@ private:
     std::unique_ptr<NetGuest> guest_;
     std::optional<RoomWord> room_{};
     NewGameChoices chosen_{};
+    int changes_ = kMostChanges;
+    net::Millis changes_since_ = 0;
     bool no_room_told_ = false;  // that the pictures of the room are missing
     std::shared_ptr<SeatStore> store_{};
     SeatStore::Guest kept_{};         // what the store has got last in this run

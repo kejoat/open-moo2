@@ -497,7 +497,7 @@ TEST_CASE("network room: the first seat on its way, lost or confirmed, and a dat
     const Room joining = host.waiting_room();
     CHECK(joining.begin == Block::joining);
     CHECK(joining.seats.at(2).who == Who::joining);
-    CHECK(joining.seats.at(2).buttons == blocked_by(Block::joining));
+    CHECK(joining.seats.at(2).buttons == Room::Buttons{Block::none, Block::joining, Block::joining, Block::joining});
     SECTION("cut before the seat arrives") {
         guest.leave();
         p.round();
@@ -1658,7 +1658,8 @@ TEST_CASE("network last person: he gets his seat back when the turn runs that so
     const Room played_for = host.waiting_room();
     CHECK(played_for.seats.at(0).who == Who::stand_in);
     CHECK(played_for.seats.at(0).gone_since == gone.seats[0].gone_since);
-    CHECK(played_for.seats.at(0).buttons == blocked_by(Block::stand_in));
+    CHECK(played_for.seats.at(0).buttons ==
+          Room::Buttons{Block::none, Block::stand_in, Block::stand_in, Block::stand_in});
     CHECK(played_for.begin == Block::none);
     g.host_sits_down();
     CHECK(g.host().viewer == 1);
@@ -1673,7 +1674,7 @@ TEST_CASE("network last person: he gets his seat back when the turn runs that so
     const Room back = host.waiting_room();
     CHECK(back.seats.at(0).who == Who::back);
     CHECK_FALSE(back.seats.at(0).gone_since);
-    CHECK(back.seats.at(0).buttons == blocked_by(Block::stand_in));
+    CHECK(back.seats.at(0).buttons == Room::Buttons{Block::none, Block::stand_in, Block::stand_in, Block::stand_in});
     const auto played = static_cast<std::uint32_t>(LastPerson::date(g.host()));
     g.host_plays();
     g.next_turn("the turn that was played for him");
