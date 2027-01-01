@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -54,12 +55,14 @@ private:
         OpenWindow window{};  // the windows that waited, the length of the journal and of the recording
         std::vector<WaitingWindows> loaded_windows{};
         std::shared_ptr<const CampaignGame> campaign{};
+        std::shared_ptr<const std::vector<mods::GameScript>> mod_scripts{};
         std::vector<BuildWait> build_waits{};
         std::vector<Scout> scouts{};
         std::shared_ptr<const sim::EmpireRecords> records{};
         std::optional<sim::InvaderPrices> invader_prices{};
         int council_winner = -1;
         std::map<std::uint16_t, std::shared_ptr<const SeatNews>> far_news{};
+        std::set<std::uint16_t> seats_elsewhere{};  // an order can take somebody out of the game (LeaveGame)
         std::uint16_t viewer = 0;
         bool turn_of_save = false;  // a turn a save had brought in its middle was under way
         // Several humans at one computer: whose view the session held, with the logs of all.

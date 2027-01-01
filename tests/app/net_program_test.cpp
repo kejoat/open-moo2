@@ -57,6 +57,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/net_room_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "script_question.hpp"
 #include "two_tables.hpp"
 
 using namespace two_tables;
@@ -2638,6 +2639,36 @@ TEST_CASE("network program: a game loaded in the middle of a turn keeps that tur
     CHECK(s->turn->again);
     CHECK(s->turn->council_winner == 2);
     // That such a turn then goes on to its end is tried with a real one (net_turn_data_test.cpp).
+    screens.reset(std::make_unique<Menu>());
+    s->net_game.reset();
+}
+
+// The question came with the load, whose screens go when the game is opened for others: without it no turn would end.
+TEST_CASE("network program: the question about the scripts of the game's mods comes back when others join it (#2801)",
+          "[app][net][mods][script]") {
+    const bool in_turn = GENERATE(false, true);
+    CAPTURE(in_turn);
+    const auto s = program(data_with_question("openmoo2-net-scripts"), with_one_person(game_of(2)));
+    s->viewer = 1;
+    s->mod_scripts = unknown_scripts();
+    if (in_turn) {
+        s->turn = std::make_shared<app::TurnRecord>();
+        s->turn->options = app::turn_switches(*s);
+        s->turn->kept = s->turn->again = true;
+    }
+    Millis now = 0;
+    const auto line = std::make_shared<bad_line::Connector>(now, bad_line::Weather{}, 1);
+    const auto game = std::make_shared<app::HostedGame>(*s, line, [&now] { return now; });
+    REQUIRE(game->open({1}).has_value());
+    s->net_game = game;
+    ui::ScreenStack screens;
+    screens.set_fade_speed(0);
+    screens.push(std::make_unique<Menu>());
+    app::show_net_game(*s, screens, "one door");
+    for (int n = 0; n < 60; ++n) {
+        screens.tick();
+    }
+    CHECK(screens.top()->name() == "confirm-box");
     screens.reset(std::make_unique<Menu>());
     s->net_game.reset();
 }

@@ -10,7 +10,9 @@
 #include <thread>
 #include <utility>
 
+#include "campaign_script.hpp"
 #include "door_seat.hpp"
+#include "mod_scripts.hpp"
 #include "net_room_window.hpp"
 #include "net_windows.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -55,6 +57,11 @@ void look_after_net_game(Session& session, ui::ScreenStack* screens) {
     }
 }
 
+// The questions about the scripts of the game went with the screens of the load: they come back (#2801).
+static std::unique_ptr<ui::Screen> behind_questions(Session& session, std::unique_ptr<ui::Screen> first) {
+    return behind_mod_question(session, behind_script_question(session, std::move(first)));
+}
+
 void show_net_game(Session& session, ui::ScreenStack& screens, const std::string& name) {
     // A game saved in the middle of a turn: its screen has the record and takes it along when it closes. So it closes
     // first, and the turn begins anew with the same record.
@@ -62,7 +69,7 @@ void show_net_game(Session& session, ui::ScreenStack& screens, const std::string
     screens.reset(others_play_screen(session, name));
     session.turn = turn;
     if (turn) {
-        screens.request(ui::Transition::restart(turn_screen(session, name)));
+        screens.request(ui::Transition::restart(behind_questions(session, turn_screen(session, name))));
         return;
     }
     auto next = open_next_player(session, name);
@@ -70,7 +77,7 @@ void show_net_game(Session& session, ui::ScreenStack& screens, const std::string
         OPENMOO2_LOG_ERROR("app", "the network game waits at the console: {}", next.error());
         return;
     }
-    screens.request(ui::Transition::restart(std::move(*next)));
+    screens.request(ui::Transition::restart(behind_questions(session, std::move(*next))));
 }
 
 // ---- the computer that decides ----

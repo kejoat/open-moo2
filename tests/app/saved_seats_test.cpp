@@ -17,7 +17,6 @@
 
 #include "../../src/app/src/alone_question.hpp"
 #include "../../src/app/src/mod_scripts.hpp"
-#include "../mods/mod_support.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/net_messages.hpp"
 #include "openmoo2/app/net_play.hpp"
@@ -30,6 +29,7 @@
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "script_question.hpp"
 #include "two_tables.hpp"
 
 using namespace two_tables;
@@ -347,20 +347,11 @@ TEST_CASE("saved seats: nothing of a loaded network game is seen before the ques
 // back only with the answer about the others, and no turn ends before that question is answered, too.
 TEST_CASE("saved seats: whoever goes on alone is asked about the scripts of the game's mods, too (#2766, #2801)",
           "[app][net][save][mods][script]") {
-    const fs::path data = data_with_boxes("openmoo2-saved-alone-scripts");
-    const auto part = test::square_picture(1, 3);
-    const auto spot = test::RleFrame(0).run(0, {3}).done();
-    const auto button = test::make_picture(1, 1, {spot, spot});
-    test::write_galaxy_file(data / "CONFIRM.LBX", test::make_lbx({part, button, button}));
-    test::ModFiles files = test::mod_files("test.script", "");
-    std::erase_if(files, [](const auto& item) { return item.first == "rules/numbers.json"; });
-    files.emplace_back("script/main.lua", "on('turn_end', function() end)");
-    const mods::ReadMod mod = test::read_mod(files);
-    REQUIRE(mod.mod);
+    const fs::path data = data_with_question("openmoo2-saved-alone-scripts");
     const auto host = program(data, game_of(2));
     host->viewer = 0;
     host->seats_elsewhere = {1};
-    host->mod_scripts = std::make_shared<const mods::GameScripts>(mods::scripts_of(std::vector{mod.mod}));
+    host->mod_scripts = unknown_scripts();
     const fs::path file = saved(*host, "SCRIPTS");
 
     const auto session = program(data, std::nullopt);

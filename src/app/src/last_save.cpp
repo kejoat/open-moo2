@@ -69,12 +69,14 @@ void LastSave::game_is_whole() {
     whole_.own_files = session_.own_files;
     whole_.loaded_windows = session_.loaded_windows;
     whole_.campaign = session_.campaign;
+    whole_.mod_scripts = session_.mod_scripts;
     whole_.build_waits = session_.build_waits;
     whole_.scouts = session_.scouts;
     whole_.records = session_.records;
     whole_.invader_prices = session_.invader_prices;
     whole_.council_winner = session_.council_winner;
     whole_.far_news = session_.far_news;
+    whole_.seats_elsewhere = session_.seats_elsewhere;
     whole_.viewer = session_.viewer;
     whole_.turn_of_save = turn_runs(session_) && session_.turn->again;
 }
@@ -86,12 +88,14 @@ bool LastSave::put_back() {
     session_.save = whole_.save;
     session_.loaded_windows = whole_.loaded_windows;
     session_.campaign = whole_.campaign;
+    session_.mod_scripts = whole_.mod_scripts;
     session_.build_waits = whole_.build_waits;
     session_.scouts = whole_.scouts;
     session_.records = whole_.records;
     session_.invader_prices = whole_.invader_prices;
     session_.council_winner = whole_.council_winner;
     session_.far_news = whole_.far_news;
+    session_.seats_elsewhere = whole_.seats_elsewhere;
     session_.viewer = whole_.viewer;
     session_.journal.resize(std::min(session_.journal.size(), whole_.window.journal));
     if (whole_.seats) {

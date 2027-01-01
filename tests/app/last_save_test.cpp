@@ -14,12 +14,15 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "../held_file.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/door.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/kept_games.hpp"
@@ -28,6 +31,7 @@
 #include "openmoo2/app/start_box.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/mods/script.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "running_game.hpp"
 
@@ -121,8 +125,16 @@ TEST_CASE("an error ends the program: the last whole game goes to a file of its 
     }
     SECTION("after an order in the same round: the game before it, with what belongs to it") {
         g.session.council_winner = 3;
+        const auto scripts = std::make_shared<const std::vector<mods::GameScript>>();
+        const auto news = std::make_shared<const app::SeatNews>();
+        g.session.mod_scripts = scripts;
+        g.session.far_news[1] = news;
+        g.session.seats_elsewhere = {1};
         CHECK(fails(g, Part::game, [&] {
                   change_game(g, 35003);
+                  g.session.mod_scripts = std::make_shared<const std::vector<mods::GameScript>>();
+                  g.session.far_news.clear();
+                  g.session.seats_elsewhere.clear();
                   g.session.build_waits.emplace_back();
                   g.session.council_winner = -1;
               }) == After::saved);
@@ -130,6 +142,10 @@ TEST_CASE("an error ends the program: the last whole game goes to a file of its 
         CHECK(g.session.journal.size() == orders);
         CHECK(g.session.build_waits.empty());
         CHECK(g.session.council_winner == 3);
+        CHECK(g.session.mod_scripts == scripts);  // not as a turn left them that did not happen (#2801)
+        REQUIRE(g.session.far_news.contains(1));
+        CHECK(g.session.far_news.at(1) == news);
+        CHECK(g.session.seats_elsewhere == std::set<std::uint16_t>{1});
     }
     SECTION("after the end of a turn in the same round: the game before it, also when it was the last turn") {
         g.session.save = played;
