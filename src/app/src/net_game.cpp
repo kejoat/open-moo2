@@ -686,10 +686,14 @@ void JoinedGame::frame() {
         }
         return;
     }
+    if (guest_->refused_at_door() && !std::exchange(refused_, true)) {
+        again_at_ = now + kAgainRefused;
+    }
     // After a minute he is asked first: a try that nobody answers lasts longer than the pause between two of them.
     if (!guest_->joining() && !guest_->final() && !guest_->closed() && !asked_ && now - *gone_ < kTriesFor &&
         now >= again_at_) {
         again_at_ = now + kAgainEvery;
+        refused_ = false;
         begin_try();
     }
 }

@@ -32,6 +32,7 @@
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/net_join_screen.hpp"
 #include "openmoo2/ui/net_room_screen.hpp"
@@ -154,6 +155,19 @@ struct Computer {
         }
         click(window->mark_fields().places.at(place));
     }
+    // The hint before the first game over a network (S53): its one button goes on.
+    void reads_hint(const std::string& picture) {
+        REQUIRE(shown() == "choice-box");
+        keep(picture);
+        for (int n = 0; n < 60; ++n) {  // an answer that comes at once counts for nothing
+            stack->tick();
+        }
+        const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(stack->top());
+        REQUIRE(box != nullptr);
+        const auto place = box->option_rect(0);
+        REQUIRE(place.has_value());
+        click(*place);
+    }
     void clicks_race(std::uint8_t race) {
         const render::Point at = ui::race_button_origin(race);
         click(render::Point{at.x + 20, at.y + 20});
@@ -252,6 +266,7 @@ TEST_CASE("network join: a new game from the menu to the first turns of both (#2
     };
     // START: the settings, the rules, and the race of the person here.
     host->chooses_network(ui::MultiplayerButton::start);
+    host->reads_hint("hint-en");
     REQUIRE(host->shown() == "new-game-options");
     host->click(render::Point{480, 403});
     rounds(60);
@@ -269,6 +284,7 @@ TEST_CASE("network join: a new game from the menu to the first turns of both (#2
 
     // JOIN: the page, first without any place.
     guest->chooses_network(ui::MultiplayerButton::join);
+    guest->reads_hint(other.empty() ? "hint-guest-en" : "hint-de");
     REQUIRE(guest->shown() == "net-join");
     rounds(2);
     const std::string end = other.empty() ? "en" : "de";
@@ -354,6 +370,7 @@ TEST_CASE("network join: a new game from the menu to the first turns of both (#2
     guest =
         std::make_unique<Computer>(other.empty() ? data : other, other.empty() ? Language::english : Language::german,
                                    folder / "guest", now, by_address, while_he_waits);
+    guest->session.network_hint_read = true;  // out of the settings file
     guest->chooses_network(ui::MultiplayerButton::join);
     rounds(20);
     page = dynamic_cast<ui::NetJoinScreen*>(guest->stack->top());
@@ -392,6 +409,7 @@ TEST_CASE("network join: every sentence of the page has room (#2877, needs MOO2_
                                         .host = people[n],
                                         .stardate = static_cast<std::uint32_t>(n == 2 ? 0 : 35010 + 37 * n)}));
         }
+        one.session.network_hint_read = true;
         one.chooses_network(ui::MultiplayerButton::join);
         now += 16;
         one.round();

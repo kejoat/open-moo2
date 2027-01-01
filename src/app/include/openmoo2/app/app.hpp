@@ -376,6 +376,10 @@ struct Session {
     // one he has had. Nobody is called before the main loop gives it a moment. Unset = nobody can join (as
     // new_net_game).
     std::function<std::shared_ptr<JoinedGame>(const std::string& place, const net::Known& key)> join_net_game{};
+    // The hint before the first network game was read (after_network_hint), and who writes that down (set by run()).
+    bool network_hint_read = false;
+    std::function<void()> on_network_hint{};
+    std::function<bool()> can_take_part{};  // tests only; unset = net::can_take_part()
     // The options of the program for the pages of a new game behind the room of a network game; they outlive it.
     const Options* new_game_options = nullptr;
     std::uint16_t viewer = 0;  // the player the screens show the game for
@@ -457,6 +461,9 @@ struct Session {
     std::shared_ptr<NetGame> net_game{};
     // Where the draws of a new game for it come from; unset = the operating system (new_game_draws.hpp, #2595).
     std::shared_ptr<sim::DrawSource> net_draws{};
+    // The next state of the random numbers of the running network game, out of the one it has (net_luck.hpp); unset = a
+    // number of the operating system. Tests that compare with a game at one computer give the same one back.
+    std::function<std::uint32_t(std::uint32_t)> net_luck{};
     // The campaign the running game belongs to (#620, Remake only); null = none, as in every ordinary game.
     std::shared_ptr<const CampaignGame> campaign{};
     bool campaign_files_changed = false;  // a drop while the list was open

@@ -140,6 +140,10 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.net_codes = std::string{value()};
         } else if (a == "--code") {
             o.net_code = std::string{value()};
+            if (result.error.empty() && (!o.net_code.starts_with('@') || o.net_code.size() < 2)) {
+                // The code itself would stand in the log, which holds the command line, and in the list of processes.
+                result.error = "--code takes @FILE, never the code itself";
+            }
         } else if (a == "--busy-shot") {
             o.busy_shot = std::string{value()};
         } else if (a == "--real-time") {

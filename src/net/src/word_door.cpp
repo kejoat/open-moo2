@@ -216,7 +216,7 @@ bool WordHost::make_room() {
         return false;
     }
     const std::size_t goes = any[randombytes_uniform(static_cast<std::uint32_t>(any.size()))];
-    visitors_[goes]->line->refuse(WordEnd::busy);
+    visitors_[goes]->line->refuse(WordEnd::crowd);
     visitors_.erase(visitors_.begin() + static_cast<std::ptrdiff_t>(goes));
     return true;
 }
@@ -242,7 +242,7 @@ void WordHost::let_visitors_in() {
         };
         visitor->line = std::make_unique<ProvenConnection>(std::move(line), finds, clock_, grow_);
         if (visitors_.size() >= kMostUnproven && !make_room()) {
-            visitor->line->refuse(WordEnd::busy);
+            visitor->line->refuse(WordEnd::crowd);
             continue;
         }
         visitors_.push_back(std::move(visitor));

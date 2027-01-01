@@ -11,6 +11,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <random>
 #include <span>
 #include <string>
 #include <string_view>
@@ -160,6 +161,10 @@ struct Opened {
     // What run() gives a session of the program.
     void dress(app::Session& s) {
         s.save_dir = saves;
+        s.net_luck = [this](std::uint32_t /*now*/) {
+            luck_given.push_back(static_cast<std::uint32_t>(luck_source()));
+            return luck_given.back();
+        };
         s.new_net_game = [this, &s] {
             auto game = std::make_shared<app::HostedGame>(s, line, [this] { return now; }, counted_luck);
             game->keep_seats_in(store);
@@ -360,7 +365,9 @@ struct Opened {
     Program host{};
     bool saved = false;  // leave_saved() has written the game
     int saves_asked = 0;
-    std::string from{};  // where all lines come from; "" = each from another place
+    std::mt19937 luck_source{170};            // the luck of the running game, the same in every run
+    std::vector<std::uint32_t> luck_given{};  // what it has got so far
+    std::string from{};                       // where all lines come from; "" = each from another place
     int lines = 0;
     std::function<void(app::Session&)> dress_guest{};  // what a test gives the program of a guest before it joins
 };
