@@ -346,7 +346,7 @@ inline constexpr auto kTail = std::to_array<Field>({
     {0x047C, 1, special, kPlain, 0, "reports are through", "his own"},
     {0x047D, 8, special, kPlain, 0, "something happened", "his own"},
     {0x0485, 9, special, kPlain, 0, "stars that ask nothing more", "where he has ships or colonies"},
-    {0x048E, 0x144, special, kPlain, 0, "events", "the flux, and what happens to him"},
+    {0x048E, 0x144, special, kPlain, 0, "events", "which run and where: the flux, and at his colonies"},
     {0x05D2, 0x708, special, kPlain, 0, "messages", "his own: turn-reports.md"},
     {0x0CDA, 0x18, special, kPlain, 0, "shares of the messages", "his own"},
     {0x0CF2, 2, special, kPlain, 0, "messages and news were shown", "his own"},
