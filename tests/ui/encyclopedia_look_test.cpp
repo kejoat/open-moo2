@@ -594,13 +594,13 @@ TEST_CASE("encyclopedia: the squares of the room keep their shape in every size 
 
 namespace {
 
-// So many squares of one colour with a name each, every one larger than the one before by `growing`.
+// So many squares of one colour with a long name each, every one larger than the one before by `growing`.
 std::shared_ptr<const ui::BookPicture> things(std::size_t count, std::int32_t growing) {
     auto out = std::make_shared<ui::BookPicture>();
     out->palette = {.start = 192, .colours = {formats::Vga6{50, 10, 40}}};
     for (std::size_t n = 0; n < count; ++n) {
         const std::int32_t side = 40 + growing * static_cast<std::int32_t>(n);
-        out->parts.push_back({ui::PixelImage({side, side}, 192), "Name" + std::to_string(n)});
+        out->parts.push_back({ui::PixelImage({side, side}, 192), "Longname" + std::to_string(n)});
     }
     return out;
 }
@@ -646,7 +646,7 @@ TEST_CASE("encyclopedia: the kinds of planets stand in the room in even rows, ea
             REQUIRE(s.picture_names().size() == one.count);
             for (std::size_t n = 0; n < one.count; ++n) {
                 const render::Rect& name = s.picture_names()[n].at;
-                CHECK(s.picture_names()[n].words == "Name" + std::to_string(n));
+                CHECK(s.picture_names()[n].words == "Longname" + std::to_string(n));
                 CHECK(name.x > room.x);
                 CHECK(name.x + name.w < room.x + room.w);
                 CHECK(name.y > room.y);
