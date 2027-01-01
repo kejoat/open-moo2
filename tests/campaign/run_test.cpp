@@ -190,6 +190,21 @@ TEST_CASE("campaign run: the lines of a save give the same run and map back", "[
     CHECK(*parse_marks(raid_lines, 2) == raids);
     CHECK(*parse_marks(std::vector<std::string>{"raid 2", "roads 7", "raid 0", "ship 3 0 free", "ship 2 1 held"}, 2) ==
           raids);  // in any order
+    // Wars that wait, also that of the last empire, stand right before the closed roads (#2326): each keeps its line.
+    MapMarks wars = raids;
+    sim::RecordTable owing;
+    sim::owe_council_war(owing, 1, 0);
+    sim::owe_council_war(owing, sim::kLockRow - 1, 2);
+    owing.set_mark(sim::kRoadTurns, 7);
+    for (int k = 0; k <= sim::kRoadTurns; ++k) {
+        wars.players[static_cast<std::size_t>(k)] = owing.mark(k);
+    }
+    std::vector<std::string> war_lines = raid_lines;
+    war_lines.insert(war_lines.end() - 1, {"council_war 1 0", "council_war 15 2"});
+    CHECK(mark_lines(wars) == war_lines);
+    REQUIRE(parse_mission(war_lines));
+    REQUIRE(parse_marks(war_lines, 2));
+    CHECK(*parse_marks(war_lines, 2) == wars);
     for (std::uint32_t& mark : all.ships) {
         mark |= sim::kShipRaidBit;
     }
