@@ -750,9 +750,12 @@ TEST_CASE("editor storage: what a program before 0.168 has noted is kept and tol
 
 TEST_CASE("editor storage: files of others stay, also those that are called like temporary ones", "[editor]") {
     const Place place{"others"};
-    const std::vector<fs::path> theirs{
-        place.folder / "text" / "en.json.tmp", place.folder / "campaign.json.tmp",    place.folder / "notes.txt",
-        place.folder / "text" / "readme.md",   place.copies / "saved.omcampaign.tmp", place.copies / "2026.omcampaign"};
+    const std::vector<fs::path> theirs{place.folder / "text" / "en.json.tmp",
+                                       place.folder / "campaign.json.tmp",
+                                       place.folder / "notes.txt",
+                                       place.folder / "text" / "own-notes.md",
+                                       place.copies / "saved.omcampaign.tmp",
+                                       place.copies / "2026.omcampaign"};
     for (const fs::path& file : theirs) {
         write(file, "somebody else's");
     }
