@@ -71,6 +71,16 @@ bool is_unknown(const Session& session, const mods::GameScript& script) {
     return script.runs() && !script_mark_allowed(session, mods::script_mark(*script.mod));
 }
 
+// The number a game's galaxy is made of (docs/re/rng.md).
+std::uint32_t galaxy_seed(const save::SaveFile& game) {
+    constexpr std::size_t kGalaxySeed = 0x108;
+    std::uint32_t out = 0;
+    for (std::size_t i = 0; i < sizeof out; ++i) {
+        out |= std::uint32_t{game.header.raw.at(kGalaxySeed + i)} << (8 * i);
+    }
+    return out;
+}
+
 // The scripts the player has not allowed do not run in this game: he has said no, or a new game got them by a way that
 // did not ask.
 void decline_unknown(const Session& session, mods::GameScripts& scripts) {
@@ -207,7 +217,7 @@ Expected<NewModScripts, std::string> begin_mod_scripts(const Session& session, s
     if (session.program_is_classic() || session.new_game_mods.scripted.empty()) {
         return out;
     }
-    mods::GameScripts scripts = mods::scripts_of(session.new_game_mods.scripted);
+    mods::GameScripts scripts = mods::scripts_of(session.new_game_mods.scripted, galaxy_seed(game));
     const auto all = [](const mods::GameScript&) { return true; };
     if (!alone) {
         for (std::size_t i = 0; i < kLanguages.size(); ++i) {

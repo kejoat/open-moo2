@@ -43,6 +43,13 @@ inline constexpr Limits kModLimits{.instructions = 500'000,
                                    .messages_per_turn = 2,
                                    .commands_per_turn = 128,
                                    .owner = Owner::mod};
+// What happens in a turn (is_happening) has a part of a mod's share of its own, which a mod gives up that listens to
+// it: how much happens never decides what turn_start and turn_end can still do. Such a moment that finds no room in its
+// part any more is left out, and that is no fault of the script.
+inline constexpr std::uint64_t kHappeningInstructions = 400'000;   // one of them, compiling included
+inline constexpr std::uint64_t kHappeningsInstructions = 500'000;  // all of a turn, with kEventCost for each
+inline constexpr std::uint32_t kMostHappenings = 16;               // in a turn
+inline constexpr std::uint32_t kHappeningsCommands = 64;           // all of a turn
 inline constexpr std::size_t kMaxScriptBytes = std::size_t{64} * 1024;
 // What an event costs of the turn's instructions on top of the script's own: making the room anew each time.
 inline constexpr std::uint64_t kEventCost = 20'000;
@@ -154,8 +161,13 @@ public:
     // Tells the script about a moment. Without a script (or when it does not listen) this is one bit test.
     void notify(const EventInfo& event, GameAccess& game) {
         if (wants(event.event)) {
-            dispatch(event, game);
+            (void)dispatch(event, game);
         }
+    }
+    // The same for something that happens, which has a part of its own of the turn's work. False = there was no room
+    // for it any more: nothing of it counts, also when the script had begun with it.
+    [[nodiscard]] bool tell_happening(const EventInfo& event, GameAccess& game) {
+        return !wants(event.event) || dispatch(event, game);
     }
 
     [[nodiscard]] const ScriptState& state() const noexcept { return state_; }
@@ -171,7 +183,8 @@ public:
     [[nodiscard]] const std::string& detail() const noexcept { return detail_; }
 
 private:
-    void dispatch(const EventInfo& event, GameAccess& game);
+    // False = something that happens, left out.
+    [[nodiscard]] bool dispatch(const EventInfo& event, GameAccess& game);
     void stop(Fault fault, const EventInfo& event, std::string_view message, std::string_view traceback);
 
     std::uint32_t events_ = 0;      // one bit per event the script listens to; 0 = no script, or stopped
@@ -184,6 +197,13 @@ private:
     std::string detail_;
     Fault start_fault_ = Fault::none;
     std::uint32_t printed_ = 0;  // lines in this turn; only the log depends on it, so it is not in the save
+    // What the happenings of the turn have used. All of them are told at one go, so no save lies between two.
+    struct Happenings {
+        std::uint32_t told = 0;
+        std::uint64_t instructions = 0;
+        std::uint32_t commands = 0;
+    };
+    Happenings happenings_{};
 };
 
 }  // namespace openmoo2::scripting

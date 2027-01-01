@@ -1,0 +1,9 @@
+lseen planets ..aBc.
+seen technologies 00000000000000000000000000000000000000000000000000000
+seen technologies effffffffffffffffffffffffffffffffffffffffffffffffffff
+seen technologies 00000000000000000000000000000000000000000000000000000
+script MARK 3 runs 3 22000 0 1
+dice 0123456789abcdef
+value trust 12
+script MARK 2 runs 3 22000 0 1
+value trust 7

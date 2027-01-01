@@ -5,12 +5,15 @@
 #include "../../src/app/src/mod_scripts.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <random>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -34,6 +37,7 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/mission.hpp"
 
 using namespace openmoo2;
 using namespace mod_script_game;
@@ -409,15 +413,48 @@ TEST_CASE("mod scripts in the program: real turns behind random orders", "[app][
         const auto pick = [&dice](int least, int most) {  // the same on every system, which a distribution is not
             return least + static_cast<int>(dice() % static_cast<unsigned>(most - least + 1));
         };
+        Game g(std::format("mod-script-random-{}", seed));
+        // Places of planets: those of the first colonies, and any others.
+        const auto state = save::to_turn_state(*g.session.save, "places");
+        REQUIRE(state.has_value());
+        std::vector<std::string> places;
+        for (int star = 0; star < state->num_stars; ++star) {
+            for (int orbit = 0; orbit < 5; ++orbit) {
+                const int planet = state->stars.i16(star, 0x4A + 2 * orbit);
+                if (planet >= 0 && state->planets.i16(planet, 0) >= 0) {
+                    places.push_back(std::format("{}, {}", star + 1, orbit + 1));
+                }
+            }
+        }
+        REQUIRE(places.size() == 3);
+        const auto place = [&] {
+            return pick(0, 2) > 0 ? places[static_cast<std::size_t>(pick(0, 2))]
+                                  : std::format("{}, {}", pick(0, state->num_stars + 1), pick(1, 5));
+        };
         std::string script;
         for (const char* moment : {"turn_start", "turn_end"}) {
             script += std::format("on('{}', function(e)\n", moment);
             for (int turn = 1; turn <= 8; ++turn) {
                 script += std::format("if e.turn == {} then\n", turn);
-                for (int n = pick(1, 40); n > 0; --n) {
+                for (int n = pick(1, 30); n > 0; --n) {
                     const int who = pick(1, 3);
                     const int whom = who % 3 + 1;
-                    switch (pick(0, 5)) {
+                    switch (pick(0, 9)) {
+                        case 6:
+                            script += std::format("act.give_research({}, {})\n", who, pick(1, 1'000'000));
+                            break;
+                        case 7:
+                        case 8:
+                            for (int owner = 1; owner <= 3; ++owner) {  // one of them has the colony
+                                script += std::format("act.add_people({}, {}, {})\n", owner, place(), pick(-42, 42));
+                            }
+                            break;
+                        case 9: {
+                            constexpr std::array<const char*, 4> kKinds{"none", "gold", "gems", "artifacts"};
+                            script += std::format("act.set_special({}, '{}')\n", place(),
+                                                  kKinds.at(static_cast<std::size_t>(pick(0, 3))));
+                            break;
+                        }
                         case 0:
                             script += std::format("act.give_money({}, {})\n", who, pick(-1'000'000, 1'000'000));
                             break;
@@ -440,7 +477,6 @@ TEST_CASE("mod scripts in the program: real turns behind random orders", "[app][
             }
             script += "end)\n";
         }
-        Game g(std::format("mod-script-random-{}", seed));
         g.add(script);
         g.begin();
         for (int turn = 1; turn <= 8; ++turn) {
@@ -455,6 +491,135 @@ TEST_CASE("mod scripts in the program: real turns behind random orders", "[app][
             CHECK(save::parse_save(*bytes, "random", save::SaveLayout::of(game)).has_value());
         }
     }
+}
+
+// What is told in real turns, against a count of its own from the tables of the game: every colony, outpost and
+// technology that came or went, also by an order between two turns, and the same when the game is saved and loaded
+// before every turn.
+TEST_CASE("mod scripts in the program: what happens in real turns is told (#2802)", "[app][mods][script][saves]") {
+    constexpr int kTurns = 60, kEmpires = 3;
+    test::ModFiles files = test::mod_files("test.news", "", R"("variables": [
+{"id": "founded", "type": "counter", "max": 1000, "each_empire": true},
+{"id": "lost", "type": "counter", "max": 1000, "each_empire": true},
+{"id": "known", "type": "counter", "max": 1000, "each_empire": true},
+{"id": "left", "type": "counter", "max": 1000}, {"id": "thrown", "type": "counter", "max": 1000000}])");
+    std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
+    files.emplace_back("script/main.lua", R"(
+on('colony_founded', function(e) act.add('founded_' .. e.who, 1) end)
+on('colony_lost', function(e) act.add('lost_' .. e.who, 1) end)
+on('technology_known', function(e) act.add('known_' .. e.who, 1) end)
+on('turn_end', function(e) act.add('left', e.left_out) act.add('thrown', game.random(0, 1000)) end))");
+    const auto reload = [](Game& g) {
+        REQUIRE(app::save_to_slot(g.session, 3, "piece").empty());
+        REQUIRE(
+            app::load_into_session(g.options, g.session, app::game_save_path(g.session, g.session.save_dir, "SAVE3"))
+                .has_value());
+    };
+    Game whole("mod-moments-whole"), pieces("mod-moments-pieces");
+    for (Game* g : {&whole, &pieces}) {
+        g->add(files, "test.news");
+        g->begin();
+        reload(*g);  // as every game a player goes on with
+    }
+    const auto value = [](const Game& g, const std::string& id) {
+        const mods::GameScript& script = g.session.mod_scripts->front();
+        const auto at = std::ranges::find(script.mod->variables, id, &mods::ScriptVariable::id);
+        REQUIRE(at != script.mod->variables.end());
+        return script.values.at(static_cast<std::size_t>(at - script.mod->variables.begin()));
+    };
+    // Owner and kind of every planet, and the known technologies, read anew from the game as it stands.
+    struct Look {
+        std::map<int, std::pair<int, bool>> planets{};
+        std::set<std::pair<int, int>> known{};
+    };
+    const auto look = [](const Game& g) {
+        const auto state = save::to_turn_state(*g.session.save, "look");
+        REQUIRE(state.has_value());
+        Look out;
+        for (int c = 0; c < state->num_colonies; ++c) {
+            if (const int owner = state->colonies.i8(c, 0); owner >= 0 && owner < kEmpires) {
+                out.planets[state->colonies.i16(c, 2)] = {owner, state->colonies.u8(c, 6) != 0};
+            }
+        }
+        for (int who = 0; who < kEmpires; ++who) {
+            for (int n = 1; n < 212; ++n) {
+                if (state->players.u8(who, 0x117 + n) == 3) {
+                    out.known.insert({who, n});
+                }
+            }
+        }
+        return out;
+    };
+    // A colony that comes between two turns, as by an order of the player.
+    const auto settle = [](Game& g) {
+        auto state = save::to_turn_state(*g.session.save, "settle");
+        REQUIRE(state.has_value());
+        for (int star = 0; star < state->num_stars; ++star) {
+            bool quiet = true;  // no guard that would take it in the same turn
+            for (int ship = 0; ship < state->num_ships; ++ship) {
+                quiet = quiet && state->ships.i16(ship, 0x65) != star;
+            }
+            sim::MissionState none;
+            if (quiet && sim::apply_campaign_order(
+                             *state, {}, none,
+                             {.kind = sim::CampaignOrderKind::create_colony, .who = 0, .star = star, .amount = 2},
+                             nullptr, app::play_rules(g.session).get())
+                             .empty()) {
+                save::SaveFile game = *g.session.save;
+                REQUIRE_FALSE(save::apply_turn_state(game, *state, "settle"));
+                g.session.save = std::make_shared<const save::SaveFile>(std::move(game));
+                return;
+            }
+        }
+        FAIL("no place for a colony");
+    };
+    std::array<std::int64_t, kEmpires> founded{}, lost{}, known{};
+    Look before = look(whole);
+    for (int turn = 1; turn <= kTurns; ++turn) {
+        INFO("turn " << turn);
+        if (turn == 5) {
+            settle(whole);
+            settle(pieces);
+        }
+        reload(pieces);
+        whole.turn();
+        pieces.turn();
+        REQUIRE(difference(whole.bytes(), pieces.bytes()) == "");
+        REQUIRE(mods::script_lines(*whole.session.mod_scripts) == mods::script_lines(*pieces.session.mod_scripts));
+        REQUIRE(whole.session.mod_scripts->front().runs());
+        const Look now = look(whole);
+        for (const auto& [planet, is] : now.planets) {
+            const auto was = before.planets.find(planet);
+            const bool other = was == before.planets.end() || was->second.first != is.first;
+            founded.at(static_cast<std::size_t>(is.first)) +=
+                other || (was->second.second && !is.second) ? std::int64_t{1} : std::int64_t{0};
+        }
+        for (const auto& [planet, was] : before.planets) {
+            const auto is = now.planets.find(planet);
+            const bool other = is == now.planets.end() || is->second.first != was.first;
+            lost.at(static_cast<std::size_t>(was.first)) += other ? std::int64_t{1} : std::int64_t{0};
+        }
+        for (const auto& [who, n] : now.known) {
+            known.at(static_cast<std::size_t>(who)) +=
+                before.known.contains({who, n}) ? std::int64_t{0} : std::int64_t{1};
+        }
+        before = now;
+        for (int who = 0; who < kEmpires; ++who) {
+            const auto at = static_cast<std::size_t>(who);
+            INFO("empire " << who + 1);
+            REQUIRE(value(whole, std::format("founded_{}", who + 1)) == founded[at]);
+            REQUIRE(value(whole, std::format("lost_{}", who + 1)) == lost[at]);
+            REQUIRE(value(whole, std::format("known_{}", who + 1)) == known[at]);
+        }
+        whole.session.pending_reports.clear();
+        pieces.session.pending_reports.clear();
+    }
+    CHECK(value(whole, "left") == 0);
+    CHECK(founded[0] >= 1);               // by the order
+    CHECK(founded[1] + founded[2] >= 1);  // by the turns themselves
+    CHECK(known[1] >= 1);
+    WARN("founded " << founded[0] << " " << founded[1] << " " << founded[2] << ", lost " << lost[0] + lost[1] + lost[2]
+                    << ", known " << known[0] << " " << known[1] << " " << known[2]);
 }
 
 TEST_CASE("mod scripts in the program: with several people they do not count, and that is said",

@@ -28,7 +28,8 @@ constexpr std::uint64_t kMostWork = 100'000'000;  // instructions of the whole t
 // Answers without a game: everything small, or everything large. Names that the mod does not have are noted.
 class Trial final : public scripting::GameAccess {
 public:
-    Trial(const Mod& mod, std::int64_t turn, bool large) : mod_(mod), turn_(turn), large_(large) {}
+    Trial(const Mod& mod, std::int64_t turn, bool large)
+        : mod_(mod), turn_(turn), large_(large), dice_(static_cast<std::uint64_t>(2 * turn) + (large ? 1U : 0U)) {}
     mutable std::vector<std::string> wrong{};    // orders with a wrong name: the script goes on, the game only says no
     mutable std::string no_answer{};             // the last question that ended the script
     mutable std::vector<AskedQuestion> asked{};  // what it would ask the person
@@ -47,6 +48,14 @@ public:
                 return Unexpected{no_answer};
             }
             return Value{*empire == 0};
+        }
+        if (question == Function::random) {
+            const std::int64_t from = std::get<std::int64_t>(args[0]), to = std::get<std::int64_t>(args[1]);
+            if (from > to) {
+                no_answer = std::format("game.random: there is no number from {} to {}", from, to);
+                return Unexpected{no_answer};
+            }
+            return Value{throw_dice(dice_, from, to)};
         }
         if (const auto known = condition_of(words(), question, args); !known) {
             no_answer = known.error();
@@ -101,11 +110,31 @@ private:
     const Mod& mod_;
     std::int64_t turn_;
     bool large_;
+    mutable std::uint64_t dice_;  // other throws in every turn, the same ones in every trial
 };
 
 struct BothWords {
     std::string_view en{}, de{};
 };
+
+// A moment of the made-up game. What happens goes through every empire, star and technology and every end of a battle.
+scripting::EventInfo made_up(Event event, std::int64_t turn, bool large) {
+    constexpr std::int64_t kStars = 36, kPlaces = 5, kLastTechnology = 211;
+    const std::int64_t who = turn % kEmpires + 1, whom = (turn + 1) % (kEmpires + 1);  // 0: a monster
+    return {.event = event,
+            .turn = turn,
+            .who = who,
+            .star = turn % kStars + 1,
+            .planet = turn % kPlaces + 1,
+            .outpost = large,
+            .technology = (turn * 2 + (large ? 1 : 0)) % kLastTechnology + 1,
+            .attacks = large ? who : whom,
+            .defends = large ? whom : who,
+            .winner = turn % 3 == 0   ? 0
+                      : turn % 3 == 1 ? who
+                                      : whom,
+            .left_out = large ? 3 : 0};
+}
 
 // A problem of the script's file; the words of Lua have no German.
 package::Problem problem_of(std::string_view words, std::uint32_t line = 0, bool warning = false,
@@ -226,8 +255,9 @@ public:
             return;
         }
         count(first);
-        for (const Event event : {Event::turn_start, Event::turn_end}) {
-            if (((first.events >> static_cast<unsigned>(event)) & 1U) != 0) {
+        for (std::size_t e = 0; e < scripting::kEventCount; ++e) {
+            const auto event = static_cast<Event>(e);
+            if (((first.events >> e) & 1U) != 0 && event != Event::answered) {  // that one hangs on the questions
                 out_.events.emplace_back(to_string(event));
                 moment(event);
             }
@@ -260,7 +290,7 @@ private:
                 break;
             }
             const std::int64_t turn = n / 2 + 1;
-            note(faults, once({.event = event, .turn = turn}, n % 2 != 0), turn);
+            note(faults, once(made_up(event, turn, n % 2 != 0), n % 2 != 0), turn);
             ++tried;
         }
         tell(faults, event, tried);
@@ -322,7 +352,10 @@ private:
 
     // One event; the message of a fault that has nothing to do with a wrong name.
     std::string once(const scripting::EventInfo& event, bool large) {
-        const scripting::Limits& limits = scripting::kModLimits;
+        scripting::Limits limits = scripting::kModLimits;
+        if (scripting::is_happening(event.event)) {
+            limits.instructions = scripting::kHappeningInstructions;
+        }
         const Trial trial(mod_, event.turn, large);
         scripting::ApiSession session(trial, limits.messages_per_turn, limits.commands_per_turn, limits.owner);
         const scripting::EngineResult result = engine_->run(mod_.script, event, session, limits);

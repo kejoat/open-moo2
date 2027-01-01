@@ -1,0 +1,8 @@
+son('colony_founded', function(e) act.add_people(e.who, e.star, e.planet, 3) end)
+on('colony_lost', function(e) if e.outpost then act.give_money(e.who, 50) end end)
+on('technology_known', function(e) act.give_research(e.who, e.technology) end)
+on('battle_fought', function(e)
+  if e.winner > 0 then act.set_special(e.star, game.random(1, 5), 'gold') end
+  act.add('trust', e.attacker - e.defender)
+end)
+on('turn_end', function(e) if e.left_out > 0 then act.tell(1, 'hello') end end)

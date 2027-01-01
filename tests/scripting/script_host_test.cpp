@@ -196,6 +196,83 @@ TEST_CASE("script host: the events of one turn share a limit", "[scripting][secu
     CHECK(host.state().stop->fault == Fault::instructions);
 }
 
+// What happens in a turn has its own part of the work and never decides what the end of the turn can do (#2802).
+TEST_CASE("script host: what happens has a part of its own of the turn's work", "[scripting][security]") {
+    FakeEngine engine;
+    engine.loaded.events = bit(Event::turn_end) | bit(Event::battle_fought);
+    std::vector<std::uint64_t> given;
+    std::uint64_t needs = 5'000;
+    std::size_t orders = 1;
+    engine.work = [&](ApiSession& session, const Limits& limits) {
+        given.push_back(limits.instructions);
+        for (std::size_t i = 0; i < orders; ++i) {
+            (void)session.call(Function::add, std::vector<Value>{Value{std::string("n")}, Value{std::int64_t{1}}});
+        }
+        return needs > limits.instructions ? EngineResult{.fault = Fault::instructions, .instructions = needs}
+                                           : EngineResult{.instructions = needs};
+    };
+    FakeCampaign campaign;
+    ScriptHost host;
+    REQUIRE(host.start(GameMode::remake, "x", engine, kModLimits).empty());
+    const EventInfo battle{.event = Event::battle_fought, .turn = 3};
+    const auto told = [&](int battles) {
+        int out = 0;
+        for (int i = 0; i < battles; ++i) {
+            out += host.tell_happening(battle, campaign) ? 1 : 0;
+        }
+        return out;
+    };
+    SECTION("small ones: a number of them") {
+        CHECK(told(100) == static_cast<int>(kMostHappenings));
+        CHECK(campaign.counters["n"] == static_cast<int>(kMostHappenings));
+        CHECK(host.state().instructions == 0);  // the end of the turn has all of its part
+        CHECK(host.state().commands == 0);
+    }
+    SECTION("large ones: what does not fit any more is no fault, and nothing of it counts") {
+        needs = 300'000;
+        CHECK(told(100) == 1);
+        CHECK(given == std::vector<std::uint64_t>{kHappeningInstructions, 500'000 - 320'000 - kEventCost});
+        CHECK(campaign.counters["n"] == 1);
+    }
+    SECTION("one that asks for more than any may have is a fault") {
+        needs = kHappeningInstructions + 1;
+        CHECK(told(1) == 1);
+        REQUIRE(host.state().stop);
+        CHECK(host.state().stop->event == Event::battle_fought);
+        CHECK(host.state().stop->fault == Fault::instructions);
+        CHECK(campaign.counters["n"] == 0);
+        return;
+    }
+    SECTION("their orders do not take those of the end of the turn") {
+        orders = 40;
+        CHECK(told(3) == 3);
+        CHECK(campaign.counters["n"] == static_cast<int>(kHappeningsCommands));
+    }
+    // Whatever has happened: the end of the turn has the same work and orders as in a quiet one.
+    CHECK_FALSE(host.state().stop);
+    campaign.counters["n"] = 0;
+    needs = kModLimits.instructions;
+    orders = kMaxCommands;
+    host.notify(kTurnEnd, campaign);
+    CHECK_FALSE(host.state().stop);
+    CHECK(campaign.counters["n"] == static_cast<int>(kMaxCommands));
+    CHECK(host.state().instructions == kModLimits.instructions + kEventCost);
+    // In a quiet turn it has no more: its author meets the limit when he tries it.
+    ScriptHost quiet;
+    REQUIRE(quiet.start(GameMode::remake, "x", engine, kModLimits).empty());
+    quiet.notify(kTurnEnd, campaign);
+    quiet.notify(kTurnEnd, campaign);
+    REQUIRE(quiet.state().stop);
+    CHECK(quiet.state().stop->fault == Fault::instructions);
+    // One that does not listen to such things keeps the whole.
+    engine.loaded.events = bit(Event::turn_end);
+    ScriptHost whole;
+    REQUIRE(whole.start(GameMode::remake, "x", engine, kModLimits).empty());
+    whole.notify(kTurnEnd, campaign);
+    whole.notify(kTurnEnd, campaign);
+    CHECK_FALSE(whole.state().stop);
+}
+
 TEST_CASE("script host: events without work are limited too", "[scripting][security]") {
     FakeEngine engine;
     FakeCampaign campaign;

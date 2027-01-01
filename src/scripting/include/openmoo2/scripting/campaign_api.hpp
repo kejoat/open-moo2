@@ -60,13 +60,22 @@ enum class Event : std::uint8_t {
     page,
     panel,
     answered,
+    colony_founded,
+    colony_lost,
+    technology_known,
+    battle_fought,
 };
-inline constexpr std::size_t kEventCount = 8;
+inline constexpr std::size_t kEventCount = 12;
 [[nodiscard]] std::string_view to_string(Event event) noexcept;
 // Whether such a script can listen to the moment, with the newest list or with an older one: a mod to the start and the
-// end of a turn and to the answer to its question, a window only to being filled, as a page or as a panel.
+// end of a turn, to the answer to its question and to what happens (is_happening), a window only to being filled, as a
+// page or as a panel.
 [[nodiscard]] bool has_event(Owner owner, Event event) noexcept;
 [[nodiscard]] bool has_event(Owner owner, Event event, int version) noexcept;
+// The moments of a mod that come as often as something happens: none in one turn, a hundred in another (#2802).
+[[nodiscard]] constexpr bool is_happening(Event event) noexcept {
+    return event >= Event::colony_founded && event <= Event::battle_fought;
+}
 
 // What the script is told about a moment; fields that do not belong to the event stay empty and are not passed on.
 struct EventInfo {
@@ -79,9 +88,18 @@ struct EventInfo {
     std::string goal{};       // goal_reached
     std::string screen{};     // panel: the screen it stands beside
     std::int64_t colony = 0;  // panel: the colony on that screen, its place in the list of his own; 0 = none of his
-    std::int64_t who = 0;     // answered: the empire that was asked, from 1
-    std::string question{};   // answered: the keys of act.ask
+    // For mods: empires, stars and the places of a planet at its star are counted from 1; 0 = nobody, or none of these.
+    std::int64_t who = 0;    // what happens; answered: the empire that was asked
+    std::string question{};  // answered: the keys of act.ask
     std::string answer{};
+    std::int64_t star = 0;
+    std::int64_t planet = 0;
+    bool outpost = false;
+    std::int64_t technology = 0;
+    std::int64_t attacks = 0;  // battle_fought
+    std::int64_t defends = 0;
+    std::int64_t winner = 0;
+    std::int64_t left_out = -1;  // turn_end of a mod: moments of this turn that it was not told; -1 = no such field
 };
 
 // Every function of the list. Questions first, then commands (from message on), then the parts of a window (from
@@ -118,6 +136,7 @@ enum class Function : std::uint8_t {
     met_empires,
     relation,
     dealings,
+    random,
     message,
     show_goal,
     end_goal,
@@ -135,6 +154,9 @@ enum class Function : std::uint8_t {
     change_relation,
     tell,
     show,
+    give_research,
+    add_people,
+    set_special,
     ask,
     heading,
     text,
@@ -147,7 +169,7 @@ enum class Function : std::uint8_t {
     empire_name,
     colony_name,
 };
-inline constexpr std::size_t kFunctionCount = 59;
+inline constexpr std::size_t kFunctionCount = 63;
 
 // Kinds of arguments and results.
 enum class Kind : std::uint8_t {
@@ -162,6 +184,8 @@ enum class Kind : std::uint8_t {
 };
 // The largest number a script of a mod may write for an empire; whether the game has it is the game's answer.
 inline constexpr std::int64_t kMostEmpireNumber = 99;
+// What a planet can have that is nothing but a value of it (act.set_special), in the order of sim::PlanetSpecial.
+inline constexpr std::array<std::string_view, 4> kPlanetSpecials{"none", "gold", "gems", "artifacts"};
 
 struct Param {
     std::string_view name{};
