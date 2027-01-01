@@ -28,8 +28,8 @@
 
 namespace openmoo2::ui {
 
-// The buttons below the seats, then those of a seat.
-enum class NetRoomAction : std::uint8_t { begin, settings, close, remove, new_code, mine, add, choose };
+// The buttons below the seats, then those of a seat. `who`: who may join, beside the address.
+enum class NetRoomAction : std::uint8_t { begin, settings, close, remove, new_code, mine, add, choose, who };
 
 // What the room shows. The names out of the game are in the codes of its fonts, all other words in UTF-8.
 struct NetRoomView {
@@ -54,6 +54,7 @@ struct NetRoomView {
     };
     std::string title{};
     std::string place{};  // what the others need
+    std::optional<Button> place_button{};
     std::vector<Seat> seats{};
     std::string players{};                        // how many computer players there are
     std::string battles{};                        // how battles are fought

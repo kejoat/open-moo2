@@ -29,7 +29,7 @@ constexpr std::int32_t kMostPitch = 36, kLeastPitch = 27;    // from one seat to
 constexpr std::int32_t kRoomyPitch = 30;                     // from here on a seat has the large letters
 
 // Where the parts of the room stand, 640 x 480.
-constexpr std::int32_t kPlaceTop = 91;
+constexpr std::int32_t kPlaceTop = 91, kPlaceButtonTop = 84;
 constexpr std::int32_t kSeatsTop = 111, kSeatsEnd = 330;
 constexpr std::int32_t kBannerLeft = 62, kNameLeft = 96, kStateLeft = 262, kRight = 584;
 static_assert(kRight - 3 * (kNarrowButton + kButtonGap) - NetRoomScreen::kCodeLeft == NetRoomScreen::kCodeRoom);
@@ -166,9 +166,16 @@ std::size_t NetRoomScreen::seats_in_sight() const noexcept {
     return std::min(view_.seats.size(), static_cast<std::size_t>((kSeatsEnd - kSeatsTop) / pitch()));
 }
 
-// The buttons in sight, in the order of the keyboard: those of the seats from left to right, then the three below.
+// The buttons in sight, in the order of the keyboard: the one of the address, those of the seats from left to right,
+// then the three below.
 std::vector<NetRoomScreen::Place> NetRoomScreen::places() const {
     std::vector<Place> out;
+    if (view_.place_button) {
+        out.push_back({.action = view_.place_button->action,
+                       .empire = std::nullopt,
+                       .rect = {kRight - kNarrowButton, kPlaceButtonTop, kNarrowButton, kButtonHeight},
+                       .button = &*view_.place_button});
+    }
     const std::int32_t wide_button = seat_button_width();
     for (std::size_t n = 0; n < seats_in_sight(); ++n) {
         const NetRoomView::Seat& seat = view_.seats[first_ + n];

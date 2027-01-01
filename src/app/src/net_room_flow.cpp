@@ -22,6 +22,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/net_address.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -73,9 +74,11 @@ std::string cannot_listen(Language language) {
                : "This computer cannot open a game for others now. The log file says why.";
 }
 
-// A box with a title, a text and answers; CLOSE and Escape do nothing. `choose` as in ChoiceBoxScreen.
-ui::Transition ask(Session& session, std::string title, std::string text, const std::vector<std::string>& answers,
-                   std::function<ui::Transition(std::size_t)> choose) {
+}  // namespace
+
+ui::Transition net_question(Session& session, std::string title, std::string text,
+                            const std::vector<std::string>& answers,
+                            std::function<ui::Transition(std::size_t)> choose) {
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
@@ -94,6 +97,13 @@ ui::Transition ask(Session& session, std::string title, std::string text, const 
                                    .next = words(session, "Next", "Weiter")},
         std::move(options),
         ui::ChoiceBoxScreen::Hooks{.choose = std::move(choose), .leave = [] { return ui::Transition::pop(); }}));
+}
+
+namespace {
+
+ui::Transition ask(Session& session, std::string title, std::string text, const std::vector<std::string>& answers,
+                   std::function<ui::Transition(std::size_t)> choose) {
+    return net_question(session, std::move(title), std::move(text), answers, std::move(choose));
 }
 
 // ---- closing the game ----
@@ -119,6 +129,68 @@ ui::Transition ask_close(Session& session) {
             };
             // Saved first, while it still says who sits elsewhere at this moment.
             return made && session.leave_saved ? session.leave_saved(leave) : leave();
+        });
+}
+
+// ---- who may join (#2595) ----
+
+ui::Transition open_there(Session& session, std::uint32_t address, bool others) {
+    HostedGame* const game = hosted(session);
+    if (game != nullptr) {
+        if (const auto place = game->open_at(address, others); !place) {
+            return cannot_open(session, place.error());
+        }
+    }
+    return ui::Transition::pop();
+}
+
+// Before people of other homes can come he reads what that means, in every game anew.
+ui::Transition ask_others(Session& session) {
+    return ask(session, words(session, "Other homes", "Andere Haushalte"),
+               words(session,
+                     std::format("Then every computer on the internet can knock here. Without a code nobody gets in. "
+                                 "Your router has to pass on UDP port {} to this computer, and the others need the "
+                                 "address of your router. In your next game this is off again.",
+                                 kUsualPort),
+                     std::format("Dann kann jeder Computer im Internet hier anklopfen. Ohne Code kommt niemand herein. "
+                                 "Dein Router muss den UDP-Port {} an diesen Computer weiterleiten, und die anderen "
+                                 "brauchen die Adresse deines Routers. Beim nächsten Spiel ist das wieder aus.",
+                                 kUsualPort)),
+               {words(session, "Let them join", "Beitreten lassen")}, [&session](std::size_t /*option*/) {
+                   HostedGame* const game = hosted(session);
+                   return open_there(session, game != nullptr ? game->where().chosen : 0, true);
+               });
+}
+
+// CHANGE beside the address: another address of this computer, and the switch for other homes.
+ui::Transition ask_who_may_join(Session& session) {
+    constexpr std::size_t kMostAddresses = 3;  // beside the one in use
+    HostedGame* const game = hosted(session);
+    const HostedGame::Where where = game->where();
+    std::vector<std::uint32_t> addresses;
+    std::vector<std::string> answers;
+    for (const std::uint32_t address : where.addresses) {
+        if (address != where.chosen && addresses.size() < kMostAddresses) {
+            addresses.push_back(address);
+            answers.push_back(words(session, "Use the address ", "Nimm die Adresse ") + net::text_of_ipv4(address));
+        }
+    }
+    answers.push_back(where.others ? words(session, "Only my home network again", "Wieder nur mein Heimnetz")
+                                   : words(session, "People of other homes, too", "Auch Leute aus anderen Haushalten"));
+    return ask(
+        session, words(session, "Who may join", "Wer beitreten darf"),
+        where.others
+            ? words(session, "Whoever has a code can join, also from other homes. In your next game this is off.",
+                    "Wer einen Code hat, kann beitreten, auch aus anderen Haushalten. Beim nächsten Spiel ist "
+                    "das wieder aus.")
+            : words(session, "Whoever has a code can join, but only in your home network.",
+                    "Wer einen Code hat, kann beitreten, aber nur in deinem Heimnetz."),
+        answers, [&session, addresses, others = where.others](std::size_t option) {
+            if (option < addresses.size()) {
+                return open_there(session, addresses[option], others);
+            }
+            const HostedGame* const now = hosted(session);
+            return others ? open_there(session, now != nullptr ? now->where().chosen : 0, false) : ask_others(session);
         });
 }
 
@@ -436,6 +508,8 @@ ui::Transition press_room(Session& session, const std::string& name, ui::NetRoom
             return open_menu_of_settings(session, false);
         case Action::close:
             return ask_close(session);
+        case Action::who:
+            return game->waiting_room().can_change ? ask_who_may_join(session) : ui::Transition::stay();
         case Action::remove:
             return empire ? ask_remove(session, *empire) : ui::Transition::stay();
         case Action::new_code:

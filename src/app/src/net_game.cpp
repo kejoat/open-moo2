@@ -88,6 +88,10 @@ void show_net_game(Session& session, ui::ScreenStack& screens, const std::string
 
 // ---- the computer that decides ----
 
+namespace {
+constexpr std::uint32_t kThisComputer = 0x7F000001;  // 127.0.0.1
+}
+
 HostedGame::HostedGame(Session& session, std::shared_ptr<net::Connector> connector, NetClock clock,
                        std::function<Luck()> luck, NetPatience patience)
     : session_(session),
@@ -145,7 +149,62 @@ Expected<std::string, std::string> HostedGame::listen() {
     if (!net::can_take_part()) {
         return Unexpected<std::string>{"the processor lacks AES, PCLMUL or AVX, or libsodium does not start"};
     }
-    return connector_->listen();
+    if (!home_.open_at) {
+        return connector_->listen();
+    }
+    look_for_address_ = clock_() + kLookForAddress;
+    where_ = {.addresses = home_.addresses(net::Reach::home), .chosen = kThisComputer};
+    Expected<std::string, std::string> place = Unexpected<std::string>{"this computer has no address"};
+    for (const std::uint32_t address : where_.addresses) {
+        if (place = home_.open_at(address, net::Reach::home); place) {
+            where_.chosen = address;
+            return place;
+        }
+    }
+    // In no network: the room is open all the same, and says so.
+    return where_.addresses.empty() ? home_.open_at(kThisComputer, net::Reach::home) : place;
+}
+
+Expected<std::string, std::string> HostedGame::open_at(std::uint32_t address, bool others) {
+    if (!host_ || !home_.open_at) {
+        return Unexpected<std::string>{"this game is open on this computer alone"};
+    }
+    const net::Reach most = others ? net::Reach::others : net::Reach::home;
+    where_.addresses = home_.addresses(most);
+    where_.others = others;
+    if (std::ranges::find(where_.addresses, address) == where_.addresses.end()) {
+        address = where_.addresses.empty() ? kThisComputer : where_.addresses.front();
+    }
+    const bool moves = address != where_.chosen;
+    auto place = home_.open_at(address, most);
+    host_->only(most);
+    OPENMOO2_LOG_INFO("app", "the network game: people of other homes may join: {}, another address: {}{}", others,
+                      moves, place ? std::string{} : ", failed: " + place.error());
+    if (place) {
+        where_.chosen = address;
+        place_ = *place;
+        moved_at_.reset();
+    }
+    return place;
+}
+
+// The network can give this computer another address at any time. Nobody finds the game at the old one then.
+void HostedGame::look_for_address() {
+    const net::Millis now = clock_();
+    if (!home_.open_at || now < look_for_address_) {
+        return;
+    }
+    look_for_address_ = now + kLookForAddress;
+    auto addresses = home_.addresses(where_.others ? net::Reach::others : net::Reach::home);
+    if (addresses == where_.addresses) {
+        return;
+    }
+    where_.addresses = std::move(addresses);
+    // None at all: the cable is out, and most likely it comes back with the same one.
+    if (!where_.addresses.empty() && std::ranges::find(where_.addresses, where_.chosen) == where_.addresses.end() &&
+        open_at(where_.addresses.front(), where_.others)) {
+        moved_at_ = now;
+    }
 }
 
 Expected<std::string, std::string> HostedGame::open_for(std::shared_ptr<GameToBe> next) {
@@ -279,6 +338,7 @@ void HostedGame::frame() {
         if (mods_listed_ != session_.mods) {  // switched on or off in the window Mods while the game is open
             compare_anew();
         }
+        look_for_address();
         host_->pump(clock_());
         keep_seats();
     }
@@ -345,6 +405,10 @@ NetRoom HostedGame::waiting_room() const {
     out.unkept = unkept_ && !out.seats.empty();
     out.may_return = out.unkept && may_return_;
     out.begun = host_ && !host_->gathers();
+    out.can_change = host_ && home_.open_at;
+    out.others = where_.others;
+    out.alone = out.can_change && where_.addresses.empty();
+    out.moved = moved_at_ && now() - *moved_at_ < kMovedFor;
     return out;
 }
 

@@ -36,6 +36,7 @@
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/core/scouts.hpp"
 #include "openmoo2/formats/palette.hpp"
+#include "openmoo2/net/address.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/scaling.hpp"
@@ -370,15 +371,17 @@ struct Session {
     // Saves the running game as every way out of it does, and asks when that fails; `then` follows (set by run(),
     // leave_saved in game_menu.hpp). Unset: `then` at once.
     std::function<ui::Transition(const std::function<ui::Transition()>& then)> leave_saved{};
-    // Makes this computer's end of a new network game (Remake, net_room_flow.hpp). Unset = there are none: until piece
-    // 6 only a hidden start option and the tests set it (docs/design/network-step-5.md).
+    // Makes this computer's end of a new network game (Remake, net_room_flow.hpp). Unset = there are none: in a program
+    // without a window, unless a start option asks for it (NetStart).
     std::function<std::shared_ptr<HostedGame>()> new_net_game{};
     // Makes this computer's end of a game that is open at `place`; `key`: the code of a seat there, or the secret of
     // one he has had. Nobody is called before the main loop gives it a moment. Unset = nobody can join (as
     // new_net_game).
     std::function<std::shared_ptr<JoinedGame>(const std::string& place, const net::Known& key)> join_net_game{};
-    // The hint before the first network game was read (after_network_hint), and who writes that down. Nobody does yet:
-    // only the hidden start option leads there.
+    // How far away the game may be that somebody joins here.
+    net::Reach join_reach = net::Reach::here;
+    // The hint before the first network game was read (after_network_hint), and who writes that down in the
+    // settings, so that it does not come again.
     bool network_hint_read = false;
     std::function<void()> on_network_hint{};
     std::function<bool()> can_take_part{};  // tests only; unset = net::can_take_part()
