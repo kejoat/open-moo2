@@ -37,7 +37,7 @@ void food(RuleWriter& w) {
             "point of industry instead, with {r461} they eat nothing.",
             "Jeder isst 1 Nahrung je Spielzug, auch Eingeborene. Mit der Eigenschaft {r460} isst man nur die Hälfte "
             "und verbraucht dafür einen halben Punkt Industrie, mit {r461} gar nichts.");
-    if (w.shown({6, 7, 8})) {
+    if (w.androids()) {
         w.say("Androids eat nothing, but each needs 1 industry. If it is missing, they die at once.",
               "Androiden essen nichts, brauchen aber je 1 Industrie. Fehlt sie, sterben sie sofort.");
     }
@@ -120,8 +120,9 @@ void growth(RuleWriter& w) {
         .say("{39}: one inhabitant more every 10 turns besides, as long as there is room.",
              "{39}: außerdem alle 10 Spielzüge ein Einwohner mehr, solange Platz ist.")
         .part()
-        .say("When people <rule:food|starve>, that is taken off the growth. Natives and androids never multiply.",
-             "Wenn Leute <rule:food|hungern>, geht das vom Wachstum ab. Eingeborene und Androiden vermehren sich nie.");
+        .say("When people <rule:food|starve>, that is taken off the growth. Natives{?a and androids} never multiply.",
+             "Wenn Leute <rule:food|hungern>, geht das vom Wachstum ab. Eingeborene{?a und Androiden} vermehren sich "
+             "nie.");
 }
 
 void population(RuleWriter& w) {
@@ -233,8 +234,8 @@ void morale(RuleWriter& w) {
             "Wo sie beginnt, hängt von deiner <rule:governments|Regierungsform> ab, siehe Tabelle, ebenso, was eine "
             "Kaserne für Infanterie oder Panzer dazugibt; beide zusammen zählen nicht doppelt.");
     }
-    w.say("If people of several races live in a colony, morale falls; natives and androids do not count.",
-          "Leben Leute mehrerer Völker in einer Kolonie, sinkt die Moral; Eingeborene und Androiden zählen nicht.")
+    w.say("If people of several races live in a colony, morale falls; natives{?a and androids} do not count.",
+          "Leben Leute mehrerer Völker in einer Kolonie, sinkt die Moral; Eingeborene{?a und Androiden} zählen nicht.")
         .say("{5}: this penalty is gone.", "{5}: Dieser Abzug entfällt.")
         .say("{147}: +10% under {r474} and {r475}, also in their better forms.",
              "{147}: +10 % unter {r474} und {r475}, auch in deren besserer Form.")
@@ -274,9 +275,10 @@ void pollution(RuleWriter& w) {
              "Was die meisten Gebäude selbst erzeugen, verschmutzt nicht.")
         .say("The only exception is {154}.", "Einzige Ausnahme ist {154}.")
         .say(
-            "People with the trait {r466} do not pollute, neither do androids: the more of them live there, the less "
+            "People with the trait {r466} do not pollute{?a, neither do androids}: the more of them live there, the "
+            "less "
             "is lost.",
-            "Leute mit der Eigenschaft {r466} verschmutzen nichts, Androiden auch nicht: Je mehr von ihnen dort "
+            "Leute mit der Eigenschaft {r466} verschmutzen nichts{?a, Androiden auch nicht}: Je mehr von ihnen dort "
             "leben, desto weniger geht verloren.")
         .part()
         .say("{142}: only half of what is made counts.", "{142}: Nur die Hälfte des Erzeugten zählt.")
@@ -311,9 +313,9 @@ void conquered(RuleWriter& w) {
         .say("{5}: one in 2 turns, whatever the government.", "{5}: einer in 2 Spielzügen, egal bei welcher Regierung.")
         .say(
             "The trait {r463} halves the time, {r462} doubles it. Your own people belong to you at once, and so do "
-            "natives and androids; with {r468} everybody does.",
+            "natives{?a and androids}; with {r468} everybody does.",
             "Die Eigenschaft {r463} halbiert die Zeit, {r462} verdoppelt sie. Leute deines eigenen Volkes gehören "
-            "sofort dazu, ebenso Eingeborene und Androiden; mit {r468} sogar alle.")
+            "sofort dazu, ebenso Eingeborene{?a und Androiden}; mit {r468} sogar alle.")
         .part()
         .say(
             "Until then they can rise for their old empire, as long as it exists: each of them adds about 1% to the "
@@ -405,11 +407,12 @@ void income(RuleWriter& w) {
         .fact("Industry taxed", "Besteuerte Industrie", "1 BC a point", "1 BC je Punkt")
         .fact("Spy", "Spion", "-1 BC", "-1 BC")
         .say(
-            "Every inhabitant pays taxes each turn; the trait {r447} changes how much. Natives and androids pay "
+            "Every inhabitant pays taxes each turn; the trait {r447} changes how much. Natives{?a and androids} pay "
             "nothing. <rule:morale|Morale> and buildings raise it, and so do some <rule:governments|governments>. "
             "These percentages are added up, never multiplied.",
-            "Jeder Einwohner zahlt in jedem Spielzug Steuern; die Eigenschaft {r447} ändert, wie viel. Eingeborene "
-            "und Androiden zahlen nichts. <rule:morale|Moral> und Gebäude erhöhen die Summe, ebenso manche "
+            "Jeder Einwohner zahlt in jedem Spielzug Steuern; die Eigenschaft {r447} ändert, wie viel. "
+            "Eingeborene{?a und Androiden} zahlen nichts. <rule:morale|Moral> und Gebäude erhöhen die Summe, ebenso "
+            "manche "
             "<rule:governments|Regierungsformen>. Diese Prozente werden zusammengezählt, nie multipliziert.")
         .say(
             "The tax rate is something else: it turns 0 to 50% of the industry that the people do not need themselves "
