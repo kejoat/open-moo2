@@ -147,10 +147,11 @@ TEST_CASE("lettering: our words look like the painted ones beside them (needs MO
         picture(surface, {0, 0, 4 * 150 + 20, at.y + 2}, 3, name + "-3x");
     };
     const std::vector<Label> metal_words{
-        {"Defaults", 92},    {"Accept", 92},        {"Standard", 92},      {"Übernehmen", 92},   {"New note", 110},
-        {"Neue Notiz", 110}, {"Close", 110},        {"Schließen", 110},    {"All kinds", 110},   {"Alle Arten", 110},
-        {"Tech tree", 110},  {"Encyclopedia", 144}, {"Enzyklopädie", 144}, {"Skip step", 100},   {"End guide", 100},
-        {"Auslassen", 100},  {"Beenden", 100},      {"Reset all", 130},    {"Alle zurück", 130}, {"Abbrechen", 100}};
+        {"Defaults", 92},    {"Accept", 92},     {"Standard", 92},      {"Übernehmen", 92},    {"New note", 110},
+        {"Neue Notiz", 110}, {"Close", 110},     {"Schließen", 110},    {"All kinds", 110},    {"Alle Arten", 110},
+        {"Tech tree", 110},  {"Tech-Baum", 130}, {"Encyclopedia", 144}, {"Enzyklopädie", 144}, {"Skip step", 100},
+        {"End guide", 100},  {"Auslassen", 100}, {"Beenden", 100},      {"Reset all", 130},    {"Alle zurück", 130},
+        {"Abbrechen", 100}};
     const std::vector<Label> console_words{{"Back", 92},     {"Zurück", 92}, {"Accept", 92},  {"Weiter", 92},
                                            {"Original", 92}, {"Galaxy", 92}, {"Galaxie", 92}, {"Clear", 68}};
     sheet(models[0], metal_words, "sheet-metal");
