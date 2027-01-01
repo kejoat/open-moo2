@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The panels of mods in a running game: switched on by the player, filled when they are seen (mod_panels.hpp).
+#include "mod_panels.hpp"
+
+#include <algorithm>
+#include <format>
+#include <string_view>
+#include <utility>
+
+#include "mod_scripts.hpp"
+#include "mod_windows.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/colony_screen.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+static_assert(mods::kPanelScreens.size() == ui::kModPanelScreens.size(), "one name in mod.json for each screen");
+static_assert(mods::kMostScripts * scripting::kPanelLimits.instructions <= scripting::kModLimits.instructions_per_turn,
+              "all panels beside a screen together do no more work than one script of a mod in a turn");
+
+// "my.mod:map", as the setting names a panel.
+std::string name_of(const mods::Mod& mod, std::size_t screen) {
+    return std::format("{}:{}", mod.head.id, mods::kPanelScreens.at(screen));
+}
+
+// Whether the list, names with blanks between them, has this one.
+bool has_name(std::string_view list, std::string_view name) {
+    while (!list.empty()) {
+        const std::size_t end = std::min(list.find(' '), list.size());
+        if (list.substr(0, end) == name) {
+            return true;
+        }
+        list.remove_prefix(std::min(end + 1, list.size()));
+    }
+    return false;
+}
+
+bool script_has_panel(const mods::GameScript& script, std::size_t screen) {
+    return script.runs() && !script.mod->window.empty() && script.mod->panels.at(screen);
+}
+
+std::string_view code_of(Language language) {
+    return language == Language::german ? "de" : "en";
+}
+
+}  // namespace
+
+bool panel_switched_on(const Session& session, const mods::Mod& mod, std::size_t screen) {
+    return !session.options.mod_panels.empty() && has_name(session.options.mod_panels, name_of(mod, screen));
+}
+
+void switch_panel(Session& session, const mods::Mod& mod, std::size_t screen, bool on) {
+    constexpr std::size_t kMostRemembered = 100;  // the oldest ones are forgotten
+    const std::string name = name_of(mod, screen);
+    std::vector<std::string> names;
+    std::string_view rest = session.options.mod_panels;
+    while (!rest.empty()) {
+        const std::size_t end = std::min(rest.find(' '), rest.size());
+        if (const std::string_view one = rest.substr(0, end); !one.empty() && one != name) {
+            names.emplace_back(one);
+        }
+        rest.remove_prefix(std::min(end + 1, rest.size()));
+    }
+    if (on) {
+        names.push_back(name);
+    }
+    std::string all;
+    for (std::size_t i = names.size() - std::min(names.size(), kMostRemembered); i < names.size(); ++i) {
+        all += all.empty() ? "" : " ";
+        all += names[i];
+    }
+    OPENMOO2_LOG_INFO("app", "panel {} of a mod is switched {}", log::untrusted(name), on ? "on" : "off");
+    session.options.mod_panels = std::move(all);
+    if (session.remember_options) {
+        session.remember_options(session.options);
+    }
+}
+
+bool game_has_panels(const Session& session) {
+    return mod_windows_open(session) && std::ranges::any_of(*session.mod_scripts, [](const mods::GameScript& s) {
+               return s.runs() && !s.mod->window.empty() &&
+                      std::ranges::find(s.mod->panels, true) != s.mod->panels.end();
+           });
+}
+
+std::size_t PanelsBeside::beside() const {
+    // The two first questions are all that a game without mods or without a panel is asked.
+    if (!session_.mod_scripts || session_.options.mod_panels.empty()) {
+        return 0;
+    }
+    const ui::Screen* const base = stack_.base();
+    const auto screen = base != nullptr ? ui::mod_panel_screen(base->name()) : std::nullopt;
+    // While a turn runs the strip stays, and only its words go: the map beside it does not move.
+    const bool has = screen && session_.in_game && session_.program_is_remake() && !session_.campaign &&
+                     std::ranges::any_of(*session_.mod_scripts, [&](const mods::GameScript& s) {
+                         return script_has_panel(s, *screen) && panel_switched_on(session_, *s.mod, *screen);
+                     });
+    return has ? *screen + 1 : 0;
+}
+
+void PanelsBeside::look(render::Size stage, std::int32_t factor) {
+    const std::size_t screen = beside();
+    if (screen != 0 && session_.assets && session_.assets.get() != art_of_) {
+        art_of_ = session_.assets.get();
+        if (auto art = ui::load_metal_art(*session_.assets)) {
+            panels_.set_art(std::move(*art));
+        } else {
+            OPENMOO2_LOG_ERROR("app", "no panels of mods: {}", art.error());
+        }
+    }
+    const ui::Screen* const base = stack_.base();
+    const bool free = screen != 0 && stack_.top() == base && !session_.run.active && mod_windows_open(session_);
+    panels_.look(base == nullptr ? std::string_view{} : base->name(), screen != 0, free, stage, factor);
+    if (screen == 0) {
+        filled_for_.reset();
+        game_.reset();
+        scripts_.reset();
+    }
+}
+
+std::optional<std::uint16_t> PanelsBeside::colony_on_screen() const {
+    const auto* const colony = dynamic_cast<const ui::ColonyScreen*>(stack_.base());
+    return colony != nullptr ? std::optional{colony->view().colony} : std::nullopt;
+}
+
+void PanelsBeside::fill() {
+    if (!panels_.wants_pages()) {
+        return;
+    }
+    const std::size_t screen = beside() - 1;
+    const auto colony = colony_on_screen();
+    For now{.game = session_.save.get(),
+            .scripts = session_.mod_scripts.get(),
+            .viewer = session_.viewer,
+            .language = session_.language,
+            .screen = screen,
+            .colony = colony,
+            .switched = session_.options.mod_panels};
+    if (filled_for_ == now) {
+        return;
+    }
+    filled_for_ = std::move(now);
+    game_ = session_.save;
+    scripts_ = session_.mod_scripts;
+    panels_.set_pages(filled(screen, colony), ++number_);
+}
+
+// The panels of this screen in the order of the mods, each with its own share of work.
+std::vector<ui::ModPage> PanelsBeside::filled(std::size_t screen, std::optional<std::uint16_t> colony) {
+    const auto words = [this](std::string_view en, std::string_view de) {
+        return std::string{session_.language == Language::german ? de : en};
+    };
+    std::vector<ui::ModPage> out;
+    work_ = 0;
+    std::optional<mods::WindowFacts> facts;
+    for (const mods::GameScript& script : *session_.mod_scripts) {
+        if (!script_has_panel(script, screen) || !panel_switched_on(session_, *script.mod, screen)) {
+            continue;
+        }
+        ui::ModPage& page = out.emplace_back();
+        page.whose = "Mod " + quoted_mod_title(*script.mod, session_.language);
+        if (!window_failed(session_, script) && !facts) {
+            auto known = window_facts(session_, colony);
+            if (!known) {
+                OPENMOO2_LOG_ERROR("app", "no panel of a mod: {}", known.error());
+                page.instead = words("This panel cannot be shown now.", "Diese Tafel lässt sich jetzt nicht zeigen.");
+                continue;
+            }
+            facts = std::move(*known);
+        }
+        if (!window_failed(session_, script)) {
+            ++runs_;
+            mods::FilledWindow window = mods::fill_window(*script.mod, script.shown, *facts, code_of(session_.language),
+                                                          mods::kPanelScreens.at(screen));
+            work_ += window.instructions;
+            if (window.fault == scripting::Fault::machine) {
+                OPENMOO2_LOG_ERROR("app", "no panel of a mod, this PC cannot run its script: {}", window.detail);
+                page.instead =
+                    words("This PC cannot show the panel just now.", "Dieser PC kann die Tafel gerade nicht zeigen.");
+                continue;
+            }
+            if (window.fault == scripting::Fault::none) {
+                page.parts = drawn_parts(window.parts);
+                if (page.parts.empty()) {
+                    page.instead = words("The mod shows nothing at the moment.", "Der Mod zeigt im Moment nichts.");
+                }
+                continue;
+            }
+            note_window_fault(session_, script, window);
+        }
+        page.instead = words(
+            "There is a mistake in a window of this mod. Its windows stay off until you load the game "
+            "again.",
+            "In einem Fenster dieses Mods ist ein Fehler. Seine Fenster bleiben aus, bis du das Spiel "
+            "neu lädst.");
+    }
+    return out;
+}
+
+bool PanelsBeside::next() {
+    if (panels_.next()) {
+        return true;
+    }
+    // Under a box, or where a panel is switched on that cannot be seen now, the key does nothing of its own.
+    if (stack_.fading() || beside() != 0 || stack_.top() != stack_.base() || !game_has_panels(session_)) {
+        return false;
+    }
+    stack_.request(open_game_scripts(session_));  // none is switched on here: this is where that is done
+    return true;
+}
+
+}  // namespace openmoo2::app

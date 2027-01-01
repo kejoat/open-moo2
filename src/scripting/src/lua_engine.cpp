@@ -39,7 +39,7 @@ struct Script {
     bool loading = true;            // the text itself runs; only then on() is allowed
     Owner owner = Owner::campaign;
     int version = 1;  // of the list of functions
-    std::array<int, kEventCount> handlers{LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF};
+    std::array<int, kEventCount> handlers{LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF};
 };
 
 Script& script_of(lua_State* lua) {
@@ -214,6 +214,13 @@ void push_event(lua_State* lua, const EventInfo& event) {
     }
     if (event.event == Event::goal_reached) {
         text("goal", event.goal);
+    }
+    if (event.event == Event::panel) {
+        text("screen", event.screen);
+        if (event.colony > 0) {
+            lua_pushinteger(lua, event.colony);
+            lua_setfield(lua, -2, "colony");
+        }
     }
 }
 

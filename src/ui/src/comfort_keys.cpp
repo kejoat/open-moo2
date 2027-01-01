@@ -6,6 +6,7 @@
 #include <array>
 
 #include "openmoo2/ui/key_map.hpp"
+#include "openmoo2/ui/mod_panels.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -56,7 +57,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 62> kHelp{{
+constexpr std::array<KeyHelp, 63> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
@@ -78,6 +79,8 @@ constexpr std::array<KeyHelp, 62> kHelp{{
     {"H", "H", "Encyclopedia", "Enzyklopädie", &ComfortFeatures::encyclopedia},
     {"X", "X", "Pages of the mods in this game", "Seiten der Mods in diesem Spiel", &ComfortFeatures::screen_keys,
      kModPagesKeyLine},
+    {"Shift + X", "Umschalt + X", "Panels of the mods beside the screen", "Tafeln der Mods neben dem Bildschirm",
+     &ComfortFeatures::screen_keys, kModPanelsKeyLine},
     {"G", "G", "Save, load, settings, quit", "Speichern, laden, Einstellungen, Ende", nullptr},
     {"N", "N", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys,
      "next_colony"},
@@ -260,6 +263,10 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
     if (event.key == Key::character && on.undo_orders && !event.shift && event.character == 'u' &&
         is_order_screen(screen)) {
         return ComfortAction::undo;
+    }
+    if (event.key == Key::character && on.screen_keys && event.shift && !event.repeat && event.character == 'x' &&
+        mod_panel_screen(screen)) {
+        return ComfortAction::mod_panels;
     }
     if (event.key == Key::character && screen == kMap) {
         if (on.screen_keys && !event.shift && !event.repeat && event.character == 'x') {

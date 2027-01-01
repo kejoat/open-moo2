@@ -1043,6 +1043,9 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Pages of the mods. Default: X, none.
 #key_mod_pages = X, none
 
+## Panels of the mods. Default: Shift+X, none.
+#key_mod_panels = Shift+X, none
+
 ## Encyclopedia. Default: H, none.
 #key_encyclopedia = H, none
 
@@ -1445,6 +1448,11 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Values: written by the program, or empty. Default: empty. Example: campaign_scripts_allowed =
 ## 0123456789abcdef0123456789abcdef
 #campaign_scripts_allowed =
+
+## The panels of mods that you have switched on, each as the name of the mod and the screen it stands beside
+## (map, colony, colonies or fleets).
+## Values: written by the program, or empty. Default: empty. Example: mod_panels_on = my.mod:map my.mod:colony
+#mod_panels_on =
 
 ## The last new game: its level, from the easiest (0) to the hardest (4).
 ## Values: a whole number 0 to 4. Default: 0. Example: new_game_difficulty = 2

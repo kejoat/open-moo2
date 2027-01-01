@@ -48,6 +48,7 @@
 #include "job_memory.hpp"
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
+#include "mod_panels.hpp"
 #include "mod_scripts.hpp"
 #include "net_luck.hpp"
 #include "net_room_flow.hpp"
@@ -6881,8 +6882,18 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             session.undo.observe(session);
         },
         options.headless ? options.guide_play : 0, options.guide_choice);
-    EditorTestBar test_bar(session, stack);  // over the map while a campaign of the editor is tested (#1638)
-    WindowPictures window_pictures;          // F12 (#2819)
+    EditorTestBar test_bar(session, stack);   // over the map while a campaign of the editor is tested (#1638)
+    PanelsBeside mod_panels(session, stack);  // of mods, beside the map and three other screens (#2846)
+    comforts.on_mod_panels([&mod_panels] { return mod_panels.next(); });
+    // A panel takes an event before the comforts; the tooltips have to hear where the pointer goes all the same.
+    const auto panel_takes = [&](const ui::InputEvent& ev, render::Point stage) {
+        if (!mod_panels.mouse(ev, stage, ev.pos)) {
+            return false;
+        }
+        (void)comforts.mouse(ev);
+        return true;
+    };
+    WindowPictures window_pictures;  // F12 (#2819)
     // Keys go through here: F12 saves a picture of the window, F10 opens the menu of the settings (also from an input
     // script), the comforts take their keys (Remake only), everything else goes to the stack.
     const auto deliver_key = [&](const ui::InputEvent& ev) {
@@ -6930,7 +6941,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             const bool classic = session.program_is_classic();
             meant = ui::with_sign(stack.top()->name(), *bound, classic);
         }
-        if (comforts.key(meant)) {
+        if (comforts.key(meant) || mod_panels.escape(meant)) {
             return;
         }
         play_click(stack.key_sound(meant));
@@ -6984,6 +6995,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         bool fills_height = false;
         int step = 0;
         std::optional<OwnStep> own{};  // of a screen with a size of its own (#1726)
+        std::size_t beside = 0;        // the panels of mods beside it (PanelsBeside::shape)
         bool operator==(const WantedSize&) const = default;
     };
     const auto wanted_size = [&] {
@@ -6995,11 +7007,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return WantedSize{.step = found.step, .own = found};
         }
         const bool fills_height = stack.fills_height();
-        return WantedSize{fills_height, fills_height ? 0
-                                                     : picture_step(picture_area(), options, comfort.widescreen,
-                                                                    comfort.picture_size, shows_more)};
+        return WantedSize{
+            fills_height,
+            fills_height ? 0
+                         : picture_step(picture_area(), options, comfort.widescreen, comfort.picture_size, shows_more),
+            {},
+            mod_panels.shape()};
     };
     WantedSize laid_for;
+    std::int32_t panel_factor = 1;  // dots of the picture per dot of a panel
     // The setting and the window may change at any time (settings screen, resizing, F11).
     render::Size logged_stage{};
     const auto lay_out = [&]() {
@@ -7014,12 +7030,23 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // By the finest size of all: a scene can lead to another screen than the one it came from (a landing, the
         // council, the map).
         stack.set_scene_fades(scene_changes_scale(picture_area(), options, comfort.widescreen, comfort.picture_size));
+        const std::int32_t factor =
+            now.chosen ? box_factor(picture_area(), options, comfort.widescreen, laid_for.step) : 1;
+        // The panels of mods take the first columns of the window, the screen gets the others.
+        panel_factor = factor;
+        mod_panels.look(now.logical, factor);
+        const bool strip = mod_panels.panels().strip() > 0;
+        const auto beside_panels = [strip](render::Size most, render::Size stage, std::int32_t dots) {
+            const std::int32_t rest = stage.w - (strip ? ui::mod_panel_strip(stage, dots) : 0);
+            return render::Size{std::min(most.w, rest), most.h};
+        };
+        const render::Presentation automatic = at_scale(false, 0);
         stack.set_canvas(
-            own ? now.logical : wide_canvas(options, comfort.widescreen, now),
+            own ? now.logical : beside_panels(wide_canvas(options, comfort.widescreen, now), now.logical, factor),
             {.now = now.chosen || own,
-             .box_factor = now.chosen ? box_factor(picture_area(), options, comfort.widescreen, laid_for.step) : 1,
-             .other_canvases = (comfort.picture_size > 0 || own) && wide,
-             .automatic = wide_canvas(options, comfort.widescreen, at_scale(false, 0))});
+             .box_factor = factor,
+             .other_canvases = (comfort.picture_size > 0 || own || laid_for.beside != 0) && wide,
+             .automatic = beside_panels(wide_canvas(options, comfort.widescreen, automatic), automatic.logical, 1)});
         if (laid_for.own) {
             stack.own_size_room(laid_for.own->larger, laid_for.own->finer, laid_for.own->steps);
         }
@@ -7032,11 +7059,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     };
     render::Presentation p = lay_out();
     // The picture sits in the middle of the canvas; its size depends on the visible screen.
-    const auto origin = [&]() { return picture_origin(p.logical, stack.picture_size()); };
+    const auto origin = [&]() { return picture_origin(p.logical, stack.picture_size(), mod_panels.panels().strip()); };
     const auto on_picture = [&](render::Point canvas_pixel) {
         const render::Point o = origin();
         return render::Point{canvas_pixel.x - o.x, canvas_pixel.y - o.y};
     };
+    comforts.on_panel_tooltip([&](render::Point at) {
+        const render::Point o = origin();
+        return mod_panels.panels().tooltip({at.x + o.x, at.y + o.y}, at);
+    });
     // Snapshots and scripted positions are those of the whole canvas with --canvas-width, else of the screen picture.
     const bool whole_canvas = options.canvas_width > 0 || options.canvas_from_window;
     std::optional<render::Point> mouse;            // last mouse position in canvas pixels; none until the mouse moved
@@ -7052,6 +7083,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         auto* const page = dynamic_cast<ui::SettingsScreen*>(stack.top());
         const std::optional<render::Point> on_page =
             page != nullptr && mouse ? std::optional{page->in_frame(on_picture(*mouse))} : std::nullopt;
+        const std::int32_t strip_before = mod_panels.panels().strip();
         p = lay_out();
         const render::Size window_before = std::exchange(laid_window, window.output_size());
         if (mouse_in_window && !(p == before)) {
@@ -7071,14 +7103,21 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             const bool rests = window_before != laid_window && mouse_in_window && !pointer_outside;
             comforts.picture_moved(rests ? std::optional{on_picture(*mouse)} : std::nullopt);
         }
+        if (strip_before != mod_panels.panels().strip()) {  // the screen lies elsewhere under the resting pointer
+            pointer_news.size_changed();
+            comforts.picture_moved(std::nullopt);
+        }
         if (mouse) {
             pointer_news.tell(stack, on_picture(*mouse), pointer_outside);
         }
     };
     // Before an input: with a chosen size the input before it may have opened a screen at another scale (#454).
     const auto follow_screen = [&] {
-        if ((comfort.picture_size > 0 || laid_for.own || stack.own_size()) && !(wanted_size() == laid_for)) {
+        const bool beside = laid_for.beside != 0 || mod_panels.shape() != 0;
+        if ((comfort.picture_size > 0 || laid_for.own || stack.own_size() || beside) && !(wanted_size() == laid_for)) {
             lay_out_again();
+        } else if (beside) {  // a box may have opened over the screen since the last event
+            mod_panels.look(p.logical, panel_factor);
         }
     };
     const auto wide_run = [&]() { return uses_wide_stage(options, comfort.widescreen); };
@@ -7157,7 +7196,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     };
     const auto compose = [&]() -> const render::Rgba32Image& {
         const bool stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
-        return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), stack.framed());
+        return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), stack.framed(),
+                                  &mod_panels.panels());
     };
     // The window's picture of a scene in true colours, as light as `level` says.
     const auto compose_scene = [&](std::int32_t level) {
@@ -7648,7 +7688,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     }
                     log_input(m, stack);
                     click_sound(m, guide.covers(m.pos) || test_bar.covers(m.pos));
-                    if (!guide.mouse(m) && !tutorial.mouse(m) && !test_bar.mouse(m) && !comforts.mouse(m)) {
+                    if (!guide.mouse(m) && !tutorial.mouse(m) && !test_bar.mouse(m) && !panel_takes(m, *mouse) &&
+                        !comforts.mouse(m)) {
                         stack.handle(m);
                         session.undo.observe(session);
                     }
@@ -7670,7 +7711,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     m.wheel = e.wheel;
                     m.wheel_part = parts ? e.wheel_part : 0;
                     log_input(m, stack);
-                    if (!guide.mouse(m) && !tutorial.mouse(m) && !comforts.mouse(m)) {
+                    if (!guide.mouse(m) && !tutorial.mouse(m) && !panel_takes(m, *mouse) && !comforts.mouse(m)) {
                         stack.handle(m);
                     }
                     break;
@@ -7686,6 +7727,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     guide.press_lost();
                     tutorial.press_lost();
                     test_bar.press_lost();
+                    mod_panels.panels().press_lost();
                     break;
                 case platform::EventType::resized:
                     break;
@@ -7773,7 +7815,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 log_input(scripted, stack);
                 click_sound(scripted, guide.covers(scripted.pos) || test_bar.covers(scripted.pos));
                 if (!guide.mouse(scripted) && !tutorial.mouse(scripted) && !test_bar.mouse(scripted) &&
-                    !comforts.mouse(scripted)) {
+                    !panel_takes(scripted, *mouse) && !comforts.mouse(scripted)) {
                     stack.handle(scripted);
                     session.undo.observe(session);
                 }
@@ -7829,7 +7871,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         keeper.look();
         lay_out_again();
         const auto draw_screens = [&] {
+            mod_panels.fill();
             stack.draw(surface);
+            mod_panels.panels().draw_over_picture(surface);
             tutorial.draw(surface);
             guide.draw(surface);
             test_bar.draw(surface);

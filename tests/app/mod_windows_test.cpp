@@ -648,4 +648,50 @@ TEST_CASE("mod page: the time it takes in the largest game", "[.window-perf]") {
         const double ms = milliseconds([&] { used = of(window).instructions; });
         std::cout << std::format("{}: {:.1f} ms, {} instructions\n", name, ms, used);
     }
+    // Panels (#2846): what one change of the game costs with all there can be.
+    for (const auto& [name, body] : std::vector<std::pair<std::string, std::string>>{
+             {"honest", "page.text('a') page.number(game.own('treasury'))"},
+             {"questions without end", "while true do game.own_at('income', 1) end"},
+             {"fractions as text", "while true do local a = string.format('%.99f', 1 / 3) end"}}) {
+        const mods::ReadMod read =
+            test::read_mod(with_window(std::string{kQuiet}, "on('panel', function() " + body + " end)"));
+        REQUIRE(read.mod);
+        const double ms = milliseconds([&] {
+            const auto now = app::window_facts(session);
+            for (int n = 0; n < 8; ++n) {
+                (void)mods::fill_window(*read.mod, {}, *now, "en", "map");
+            }
+        });
+        std::cout << std::format("facts and eight panels, {}: {:.1f} ms\n", name, ms);
+    }
+}
+
+// A panel beside a colony hears which one it is only of his own, by its place in his list (#2846): of every other one
+// the script gets nothing, so two games with another foreign colony on the screen are the same to it.
+TEST_CASE("mod panel: the colony on the screen is told only when it is his",
+          "[app][mods][script][window][panel][security]") {
+    save::SaveFile game = two_people();
+    secrets::prepare(game);
+    app::Session session;
+    session.rules = std::make_shared<const content::GameRules>(test::shipped_rules());
+    session.game_mode = session.program_mode.emplace(save::SidecarMode::modern);
+    session.save = std::make_shared<const save::SaveFile>(game);
+    std::size_t his = 0, others = 0;
+    for (std::size_t c = 0; c < game.colonies.size(); ++c) {
+        const auto facts = app::window_facts(session, static_cast<std::uint16_t>(c));
+        REQUIRE(facts.has_value());
+        if (game.colonies[c].owner == session.viewer) {
+            ++his;
+            REQUIRE(facts->colony_on_screen >= 1);
+            CHECK(facts->colony_on_screen <= facts->colonies.size());
+        } else {
+            ++others;
+            CHECK(facts->colony_on_screen == 0);
+        }
+    }
+    CHECK(his >= 1);
+    CHECK(others >= 1);
+    const auto none = app::window_facts(session);
+    REQUIRE(none.has_value());
+    CHECK(none->colony_on_screen == 0);
 }

@@ -52,6 +52,7 @@ struct WindowFacts {
     std::vector<Colony> colonies{};
     std::vector<Empire> empires{};
     std::vector<sim::TurnNumbers> turns{};  // the record of his empire, rising
+    std::size_t colony_on_screen = 0;       // its place in `colonies` from 1; 0 = the screen shows none of his
 };
 
 // One part as it is drawn.
@@ -82,11 +83,12 @@ struct FilledWindow {
     scripting::Fault fault = scripting::Fault::none;
     std::string detail{};  // for the log and the author, never for the player: words of the script
     std::uint64_t instructions = 0;
-    bool listens = false;  // the text has a function for the moment `page`
+    bool listens = false;  // the text has a function for the moment
 };
-// Runs window.lua of the script once. `shown` are the numbers of all persons: the script gets those of facts.person.
-// `language`: of the mod's words, "en" or "de".
+// Runs window.lua of the script once, for its page or, with the name of a screen (kPanelScreens), for its panel there.
+// `shown` are the numbers of all persons: the script gets those of facts.person. `language`: of the mod's words, "en"
+// or "de".
 [[nodiscard]] FilledWindow fill_window(const Mod& mod, std::span<const ShownNumber> shown, const WindowFacts& facts,
-                                       std::string_view language);
+                                       std::string_view language, std::string_view panel = {});
 
 }  // namespace openmoo2::mods

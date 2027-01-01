@@ -90,6 +90,10 @@ private:
     bool large_;
 };
 
+struct BothWords {
+    std::string_view en{}, de{};
+};
+
 // A problem of the script's file; the words of Lua have no German.
 package::Problem problem_of(std::string_view words, std::uint32_t line = 0, bool warning = false,
                             std::string_view file = kScriptFile) {
@@ -133,12 +137,14 @@ WindowFacts made_up_facts(const Mod& mod, bool large, std::vector<ShownNumber>& 
     return out;
 }
 
-// Fills the window of the mod with both, in each of its languages' words.
-void try_window(const Mod& mod, ScriptReport& out) {
+// Fills one window of the mod with both: its page, or its panel beside a screen. False = a mistake was found.
+bool try_window(const Mod& mod, std::string_view panel, ScriptReport& out, bool& listens) {
+    const std::string where = panel.empty() ? std::string{} : std::format(", panel \"{}\"", panel);
     for (const bool large : {false, true}) {
         std::vector<ShownNumber> shown;
-        const WindowFacts facts = made_up_facts(mod, large, shown);
-        const FilledWindow filled = fill_window(mod, shown, facts, mod.head.default_language);
+        WindowFacts facts = made_up_facts(mod, large, shown);
+        facts.colony_on_screen = panel == "colony" ? 1 : 0;
+        const FilledWindow filled = fill_window(mod, shown, facts, mod.head.default_language, panel);
         out.window_instructions = std::max(out.window_instructions, filled.instructions);
         if (filled.fault == scripting::Fault::machine) {
             throw scripting::MachineFault(filled.detail);
@@ -146,18 +152,44 @@ void try_window(const Mod& mod, ScriptReport& out) {
         if (filled.fault != scripting::Fault::none) {
             const scripting::ScriptPlace place = scripting::place_of(filled.detail);
             package::Problem problem = problem_of(place.words, place.line, false, kWindowFile);
-            problem.text.en += large ? " (tried with a large empire)" : " (tried with a new empire)";
-            problem.text.de += large ? " (mit einem großen Reich ausprobiert)" : " (mit einem neuen Reich ausprobiert)";
+            problem.text.en += std::format(" (tried with a {} empire{})", large ? "large" : "new", where);
+            problem.text.de += std::format(" (mit einem {} Reich ausprobiert{})", large ? "großen" : "neuen", where);
             package::tell(out.problems, std::move(problem));
+            return false;
+        }
+        listens = filled.listens;
+    }
+    return true;
+}
+
+// All windows of the mod; a moment without its function, and a function that is never asked, are told.
+void try_windows(const Mod& mod, ScriptReport& out) {
+    bool page = false;
+    if (!try_window(mod, {}, out, page)) {
+        return;
+    }
+    const auto tell = [&out](BothWords words) {
+        package::Problem problem = problem_of({}, 0, true, kWindowFile);
+        problem.text = {std::string{words.en}, std::string{words.de}};
+        package::tell(out.problems, std::move(problem));
+    };
+    const bool named = std::ranges::find(mod.panels, true) != mod.panels.end();
+    bool panel = false;
+    for (std::size_t s = 0; s < kPanelScreens.size(); ++s) {
+        // Without a name in mod.json one try finds out whether there is a function for it.
+        if ((mod.panels[s] || (!named && s == 0)) && !try_window(mod, kPanelScreens[s], out, panel)) {
             return;
         }
-        if (!filled.listens) {
-            package::Problem problem = problem_of({}, 0, true, kWindowFile);
-            problem.text = {"it has no function for the moment \"page\" and shows nothing",
-                            "es hat keine Funktion für den Moment \"page\" und zeigt nichts"};
-            package::tell(out.problems, std::move(problem));
-            return;
-        }
+    }
+    if (named && !panel) {
+        tell({"it has no function for the moment \"panel\", and mod.json names \"panels\"",
+              "es hat keine Funktion für den Moment \"panel\", und mod.json nennt \"panels\""});
+    } else if (!named && panel) {
+        tell({"mod.json names no \"panels\", so its function for the moment \"panel\" is never asked",
+              "mod.json nennt keine \"panels\", also wird seine Funktion für den Moment \"panel\" nie gefragt"});
+    } else if (!page && !panel) {
+        tell({"it has no function for the moment \"page\" and shows nothing",
+              "es hat keine Funktion für den Moment \"page\" und zeigt nichts"});
     }
 }
 
@@ -266,7 +298,7 @@ ScriptReport try_script(const Mod& mod) {
     try {
         Trials(mod, out).run();
         if (!mod.window.empty()) {
-            try_window(mod, out);
+            try_windows(mod, out);
         }
     } catch (const scripting::MachineFault& fault) {
         package::Problem problem = problem_of({});

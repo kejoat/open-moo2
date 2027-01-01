@@ -1,0 +1,8 @@
+won("panel", function(event)
+  if event.screen == "colony" then
+    page.text("hello") page.colony_name(event.colony)
+    page.bar("sum", game.colony(event.colony, "population"), 20)
+  else
+    page.bar("left", game.shown("sum"), event.turn)
+  end
+end)
