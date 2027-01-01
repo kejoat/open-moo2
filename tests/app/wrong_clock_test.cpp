@@ -362,7 +362,7 @@ TEST_CASE("wrong clock: the words say \"may be\" where nobody knows", "[app][sav
     fs::remove(g.root / "CLOSED.omsave");
     put(g, "RESCUED.omsave", 35040, "b", 60min);
     CHECK(has(question(Language::english), " NO loads the other save: "));
-    CHECK(has(question(Language::german), " NEIN lädt den anderen Spielstand: "));
+    CHECK(has(question(Language::german), " NO lädt den anderen Spielstand: "));
     fs::remove(g.root / "RESCUED.omsave");
     put(g, "CLOSED.omsave", 35060, "b", 60min);  // further
     text = question(Language::english);

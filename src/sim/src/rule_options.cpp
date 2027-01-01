@@ -1260,8 +1260,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "with NO: the word for the repeat still goes into the queue and repeats nothing or the wrong item. Fix: NO adds "
      "nothing.",
      "1.31: Der Knopf zum Wiederholen ist an, du wählst einen besonderen Kolonisten für einen vollen Planeten und "
-     "beantwortest die Frage mit NEIN: Das Wort für die Wiederholung kommt trotzdem in die Bauliste und wiederholt "
-     "nichts oder den falschen Auftrag. Behoben: NEIN fügt nichts hinzu.",
+     "beantwortest die Frage mit NO: Das Wort für die Wiederholung kommt trotzdem in die Bauliste und wiederholt "
+     "nichts oder den falschen Auftrag. Behoben: NO fügt nichts hinzu.",
      true},
     {"fix.ui.map_stays", F, true, true, "The map stays where you put it",
      "Die Karte bleibt, wo du sie hingeschoben hast",
@@ -1353,7 +1353,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "list is up to date.",
      "1.31: Verschiebst du einen Auftrag mit Wiederholung, geht der Auftrag dahinter verloren. Ein Auftrag, den du auf "
      "einen wiederholten legst, übernimmt dessen Wiederholung. Die Siedlungsbasis bleibt in der Liste, auch wenn kein "
-     "Planet mehr frei ist. JA bei der Frage nach endlosen Aufträgen kann auch den letzten löschen. Behoben: Auftrag "
+     "Planet mehr frei ist. YES bei der Frage nach endlosen Aufträgen kann auch den letzten löschen. Behoben: Auftrag "
      "und Wiederholung wandern gemeinsam, nichts geht verloren, und die Liste "
      "ist aktuell.",
      true},
