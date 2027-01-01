@@ -1487,7 +1487,7 @@
 			},
 			"right": {
 				"en": "The base can be ordered as often as there are planets for it, what is scrapped is told, and one YES gives up one base: the question names the price of one.",
-				"de": "Die Basis lässt sich so oft bestellen, wie es Planeten dafür gibt, Verschrottetes wird gemeldet, und ein JA gibt eine Basis auf: Die Frage nennt den Preis von einer."
+				"de": "Die Basis lässt sich so oft bestellen, wie es Planeten dafür gibt, Verschrottetes wird gemeldet, und ein YES gibt eine Basis auf: Die Frage nennt den Preis von einer."
 			},
 			"basis": "judgement",
 			"repair": {
@@ -10148,7 +10148,7 @@
 			},
 			"sees": {
 				"en": "You answer NO to a question in the build queue, and yet the word for a repeat is added. In the original the game can stand still afterwards.",
-				"de": "Du antwortest in der Bauliste auf eine Frage mit NEIN, und trotzdem kommt das Wort für eine Wiederholung dazu. Im Original kann das Spiel danach stehen bleiben."
+				"de": "Du antwortest in der Bauliste auf eine Frage mit NO, und trotzdem kommt das Wort für eine Wiederholung dazu. Im Original kann das Spiel danach stehen bleiben."
 			},
 			"when": {
 				"en": "With the button for repeating switched on, when a special colonist is chosen for a planet that is nearly full.",
@@ -10156,12 +10156,12 @@
 			},
 			"right": {
 				"en": "NO should add nothing.",
-				"de": "NEIN sollte nichts hinzufügen."
+				"de": "NO sollte nichts hinzufügen."
 			},
 			"basis": "judgement",
 			"repair": {
 				"en": "Leaves the mark for the repeat out after a NO. Neither mode has the standstill, even without the switch.",
-				"de": "Lässt das Zeichen für die Wiederholung nach einem NEIN weg. Den Stillstand gibt es in keinem Modus, auch ohne den Schalter nicht."
+				"de": "Lässt das Zeichen für die Wiederholung nach einem NO weg. Den Stillstand gibt es in keinem Modus, auch ohne den Schalter nicht."
 			},
 			"play": "only_then",
 			"default": {
