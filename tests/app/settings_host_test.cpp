@@ -411,12 +411,11 @@ TEST_CASE("settings pages: what the program wrote down while a page was open sta
     ComfortSettings page;  // the page's copy of the moment it was opened
     ComfortSettings stored = page;
     page.music_volume = 30;
-    stored.tutorial_offered = stored.network_hint_read = true;
+    stored.tutorial_offered = true;
     stored.game.last_slot = 7;
     stored.game.new_game.players = 3;
     const ComfortSettings now = app::settings_of_page(page, stored);
     CHECK(now.tutorial_offered);
-    CHECK(now.network_hint_read);
     // "Show tips again" on the page counts: a tip never comes while a page is open.
     stored.tip_wait_all_told = true;
     CHECK_FALSE(app::settings_of_page(page, stored).tip_wait_all_told);

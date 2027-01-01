@@ -166,7 +166,6 @@ struct ComfortSettings {
     // Whether the player knows of the choice of the game's texts (#1588). A file from before says no.
     bool data_language_told = true;
     bool tutorial_offered = false;   // the question of the first start was answered (#306)
-    bool network_hint_read = false;  // what a person reads before the first game over a network (S53, #2595)
     bool tip_wait_all_told = false;  // the tip about the key for all ships of a battle has come (#1053)
     AccessSettings access{};
     KeyBindings keys{};  // the player's own keys (#299)            // Modern: accessibility (#297), all off by default
