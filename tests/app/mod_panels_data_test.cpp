@@ -106,7 +106,7 @@ struct Window {
         ui::Surface surface;
         on.game.stack.draw(surface);
         beside.panels().draw_over_picture(surface);
-        return stage.compose(surface, size, nullptr, 10, std::nullopt, false, &beside.panels());
+        return stage.compose(surface, size, nullptr, 10, false, &beside.panels());
     }
     void picture(const std::string& name) {
         const render::Rgba32Image& all = frame();
