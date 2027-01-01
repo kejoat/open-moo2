@@ -32,6 +32,7 @@
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/app/own_files.hpp"
 #include "openmoo2/app/seat_store.hpp"
+#include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/private_file.hpp"
@@ -150,6 +151,41 @@ TEST_CASE("network mods: another game at the host is compared by its own switche
     REQUIRE(Opened::line_of(late).differences().size() == 1);
     CHECK(Opened::line_of(late).differences()[0].what == What::needed_switch);
     CHECK(Opened::line_of(late).differences()[0].id == needed);
+}
+
+// The rules of the settings, opened over the room of a new game: its mods were lost then, without a word (#2595).
+TEST_CASE("network new game: the mods it was set up with stay, also after a look at the rules in the settings (#2595)",
+          "[app][net][settings]") {
+    ui::ScreenStack stack;
+    app::Session session;
+    CHECK_FALSE(app::sets_up_new_game(stack, session));
+    Opened o("openmoo2-net-room-rules", 0);
+    o.gather({.race = 1, .ruler_name = "HOST", .banner = 1});
+    REQUIRE(o.host.shown() == "net-room");
+    CHECK(app::sets_up_new_game(*o.host.screens, *o.session));
+    // A game that runs has no new one behind the settings.
+    o.session->in_game = true;
+    CHECK_FALSE(app::sets_up_new_game(*o.host.screens, *o.session));
+    o.session->in_game = false;
+    o.session->net_game.reset();
+    CHECK_FALSE(app::sets_up_new_game(*o.host.screens, *o.session));
+}
+
+TEST_CASE("network mods: a new game keeps the mods it was set up with, whatever is switched in the room (#2595)",
+          "[app][net]") {
+    Opened o("openmoo2-net-room-mods", 0);
+    std::vector<app::ListedPart> mine{{.id = "test.worlds", .version = "1.0.0", .sha256 = std::string(64, 'a')}},
+        his = mine;
+    o.session->mods_on = [&mine] { return mine; };
+    o.dress_guest = [&his](app::Session& s) { s.mods_on = [&his] { return his; }; };
+    o.gather({.race = 1, .ruler_name = "HOST", .banner = 1});
+    // Switched off here, in the window over the room: the game has it all the same.
+    mine.clear();
+    o.session->mods = {"-test.worlds"};
+    o.rounds(20);
+    Program& guest = o.joins();
+    INFO(net::to_string(Opened::line_of(guest).ended()));
+    CHECK(Opened::line_of(guest).here());
 }
 
 // ---- a new game that is made with the choices of all (#2877) ----
@@ -415,6 +451,27 @@ TEST_CASE("network new game: a seat in the middle goes to a computer player, and
     o.host_sits_down();
     o.ends(o.host);
     o.until("her map", [&] { return back.shown() == "galaxy-map"; });
+}
+
+TEST_CASE("network new game: MINE is taken back with NEW CODE, and the seat waits for somebody elsewhere again (#2595)",
+          "[app][net]") {
+    Opened o("openmoo2-net-new-mine-back", 0);
+    o.gather(choice(4, 2, "ANNA"));
+    REQUIRE(o.game().next_game()->choose(1, choice(3, 0, "HERE")) == Verdict::taken);
+    o.game().host()->take_back(1);
+    o.game().host()->look_anew();
+    o.rounds(3);
+    REQUIRE(o.who(1) == Who::mine);
+    const auto* const room = dynamic_cast<const ui::NetRoomScreen*>(o.host.screens->top());
+    REQUIRE(room != nullptr);
+    CHECK_FALSE(room->place_of(Action::new_code, std::uint16_t{0}).has_value());  // the seat of this computer
+    o.press(Action::new_code, 1);
+    o.rounds(3);
+    CHECK(o.who(1) == Who::free);
+    CHECK(o.game().next_game()->choice(1) == nullptr);
+    Program& ben = o.joins();
+    CHECK(Opened::line_of(ben).here());
+    CHECK(o.who(1) == Who::here);
 }
 
 TEST_CASE("network new game: BEGIN right behind REMOVE, before the line of that guest has gone (#2877)", "[app][net]") {

@@ -335,7 +335,9 @@ void HostedGame::close_for_good() {
 void HostedGame::frame() {
     if (host_) {
         settle_seats();
-        if (mods_listed_ != session_.mods) {  // switched on or off in the window Mods while the game is open
+        // Switched on or off in the window Mods while the game is open. A new game that waits has the mods it was set
+        // up with, whatever is switched now: whoever joins it needs those.
+        if (!next_game() && mods_listed_ != session_.mods) {
             compare_anew();
         }
         look_for_address();
