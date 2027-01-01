@@ -51,6 +51,7 @@ enum class ComfortAction : std::uint8_t {
     battle_tab_target,
     next_track,  // another piece of music (#1882)
     mod_pages,   // the pages of the mods of this game (#2804)
+    mod_panels,  // their panels beside the open screen (#2846)
 };
 
 // True for the screens of a running game that close with Escape and leave nothing unfinished: the galaxy map, the lists
@@ -96,7 +97,8 @@ struct KeyHelp {
 [[nodiscard]] std::span<const KeyHelp> key_help() noexcept;
 // KeyHelp::action of the line that only a campaign has.
 inline constexpr std::string_view kCampaignKeyLine = "campaign_goals";
-// The same of the line that only a game with scripts of mods has.
+// The same of the lines that only a game with scripts of mods has.
 inline constexpr std::string_view kModPagesKeyLine = "mod_pages";
+inline constexpr std::string_view kModPanelsKeyLine = "mod_panels";
 
 }  // namespace openmoo2::ui

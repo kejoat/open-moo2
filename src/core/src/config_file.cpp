@@ -353,6 +353,27 @@ Key allowed_scripts_key() {
         .write = [](const PlayerConfig& c) { return Lines{c.comfort.game.allowed_scripts}; }};
 }
 
+// The panels of mods that are switched on (app/mod_panels.hpp): the id of the mod and the screen.
+Key mod_panels_key() {
+    return {.name = "mod_panels_on",
+            .meaning =
+                "The panels of mods that you have switched on, each as the name of the mod and the screen it stands "
+                "beside (map, colony, colonies or fleets).",
+            .values = "written by the program, or empty",
+            .example = "my.mod:map my.mod:colony",
+            .read =
+                [](PlayerConfig& c, std::string_view text) {
+                    constexpr std::size_t kMost = 8000;
+                    constexpr std::string_view kSigns = "abcdefghijklmnopqrstuvwxyz0123456789._-: ";
+                    if (text.size() > kMost || text.find_first_not_of(kSigns) != std::string_view::npos) {
+                        return false;
+                    }
+                    c.comfort.game.mod_panels = std::string{text};
+                    return true;
+                },
+            .write = [](const PlayerConfig& c) { return Lines{c.comfort.game.mod_panels}; }};
+}
+
 // The keys that need their own reading.
 Key language_key() {
     return {.name = "language",
@@ -1124,6 +1145,7 @@ void add_other_keys(std::vector<Key>& t) {
                            "The folder the page Load was led to last, to look for saved games there; empty = none.",
                            [](auto& c) -> auto& { return c.comfort.game.load_folder; }));
     t.push_back(allowed_scripts_key());
+    t.push_back(mod_panels_key());
     add_new_game_keys(t);
     // The options panel of a tactical battle, in the order of kBattleSwitchFields.
     constexpr std::array<std::string_view, kBattleSwitchFields.size()> kSwitchMeanings{

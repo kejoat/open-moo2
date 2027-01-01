@@ -206,7 +206,7 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
     const std::vector<std::pair<Names, Names>> expected{
         {sorted(both, only_campaigns), {"turn_start", "turn_end", "battle_start", "battle_round", "goal_reached"}},
         {sorted(both, only_mods), {"turn_start", "turn_end"}},
-        {sorted(all, only_windows), {"page"}}};
+        {sorted(all, only_windows), {"page", "panel"}}};
     REQUIRE(expected.size() == kOwnerCount);
     FakeCampaign game;
     for (std::size_t o = 0; o < kOwnerCount; ++o) {

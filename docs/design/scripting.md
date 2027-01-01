@@ -488,7 +488,7 @@ a title. What a campaign's script gets, costs and may do does not change by one 
 **Decided on 2026-12-31:** scripts may have windows in 1.0, all kinds of them (S208, section 13). Nothing of a script stands inside the calculation of a turn in 1.0 (S209): every forecast, tooltip and plan of a computer player
 works out the same numbers thousands of times, so each would have to ask the script, too, or show something else than what happens. Mods with numbers change all of these already.
 
-## 13. Windows of scripts (S208; the report page #2804 is built, #2845 to #2847 are planned)
+## 13. Windows of scripts (S208; the report page #2804 and the panels #2846 are built, #2845 and #2847 are planned)
 
 Decided (S208): in 1.0 a script may show report pages, ask with dialogs of its own, show panels on the screens of the game and give orders for the player. Not decided and not built: anything inside the calculation of a turn (S209).
 
@@ -504,7 +504,7 @@ at the player's own computer.
 | Its words are texts of the mod | Keys of `text/<language>.json` with places for numbers and names; the player's language as everywhere |
 | Nobody mistakes it for the program | The program writes the frame and the title "Mod X". The words of the script stand inside of it only |
 | It covers no question of the program | Windows of scripts lie below every box of the program. While a question, a box, a turn, a battle or saving and loading is open, none opens and no button of one can be pressed |
-| Work is counted | 500,000 instructions to fill one window. A page is filled when it is opened and kept until the game, its scripts or the language are others, so a mod works at most once between two changes of the game; never for each picture. Panels (#2846) need a sum over their windows |
+| Work is counted | 500,000 instructions to fill one window. A page is filled when it is opened and kept until the game, its scripts or the language are others, so a mod works at most once between two changes of the game; never for each picture. A panel has 150,000 and is filled only while it is seen; the eight that can stand beside one screen do together no more than one script of a mod in a turn |
 | The first fault switches the windows of this mod off | until the game is loaded again; one sentence. The rule script runs on. When the rule script has ended, its windows are gone, too |
 | The yes | One question for both texts; it says in its own words when the mod can also give orders |
 
@@ -514,7 +514,7 @@ at the player's own computer.
 |---|---|---|
 | 4, #2804, **built** | **Report page,** see below | The room for `window.lua`, the facts, the parts and their limits are made here, once for all |
 | 5, #2845 | **Dialogs.** The rule script asks one person: `act.ask(who, text, answers)`, at most 4 answers, one question of a mod in a turn. It waits among the reports of the turn; the answer is a moment, `answered`, at the next end of a turn | An answer is an order of the player like any other: journal, recording, host. Who closes the box or lets a network turn run out gives the answer that the author named as the one for that, so nobody waits for anybody |
-| 6, #2846 | **Panels** beside the map, the colony, the lists of colonies and the fleets. The same parts, at most 12 lines | Each is off until the player switches it on. The program chooses the place: the free room at the side of a wide window; at 4:3 a tab at the edge that opens over the picture and closes with the same key. Never over a button of the game, and gone while a box is open |
+| 6, #2846, **built** | **Panels** beside the map, the colony, the list of colonies and the fleets, see below. The same parts, at most 12 lines | Each is off until the player switches it on. The program chooses the place: a strip of its own at the side of a wide window; at 4:3 a tab at the edge that opens over the picture and closes with the same key. Never over a button of the game, and its words are gone while a box is open |
 | 7, #2847 | **Orders.** A button in a page or panel may give orders for the player, at most 64 with one press | Below |
 
 **The report page, as it is built.**
@@ -524,6 +524,19 @@ at the player's own computer.
 - **For the script:** `on("page", function(event) ... end)` names the parts from top to bottom. `page.heading`, `page.text` and `page.bar` begin a part with a text of the mod, whose places `{1}` to `{9}` the next values fill. `page.table` begins a table,
   `page.column` names its columns, `page.row` begins a row, whose cells the next values fill. A value is `page.number` (nil = a dash), `page.word` (a text of the mod), `page.empire_name` or `page.colony_name`, which name somebody by his place in a list. `{money}` and `{research}` in any text of a mod, messages included, are the units of the player's data (`mods::with_units`). Bars behind each other share their beginning and, with a number below 0 among them, a zero line.
 - **Limits of a page:** 200 parts, 8 columns, 500 rows of all tables together, 9 places in a text, 1,000 letters in a text, 60 in a cell, 20,000 on the page. A part costs 40 instructions, a question 200.
+
+**The panels, as they are built** (`ui/mod_panels.hpp` the place and the clicks, `app/src/mod_panels.*` which are on and what stands in them).
+
+- **For the player:** the list "Mods in this game" has a switch for each panel of the chosen mod, 1 to 4 or a click. All are off at first; the setting `mod_panels_on` keeps them, for every game. Shift + X opens the panels of the open screen, goes on to what had no room
+  and closes them; where none is switched on it opens the list. The small arrow in a panel folds it away to the tab, a click on the tab brings it back.
+- **The place:** the widened screens use every column, so there is no free room beside them, and whatever lies on one covers stars, lines, ships or a painting. So the program makes the room: the panels get the first 214 columns of the window, and the screen is laid out for the rest, as in a narrower
+  window. Nothing of it is covered. That is done where the rest keeps 640 columns and 4:3 (from 854 x 480 and 960 x 540 on). On a window wider than the widest picture the strip comes out of the stars beside it.
+  Everywhere else there is the tab, 8 columns wide, on the left frame of the screen in rows where none of the four has anything; the panel opens beside it, over the picture, and a click beside the panel closes it. The strip stands at the left because TURN and RETURN stay in the right corner then.
+- **One width everywhere:** a panel has the same lines in every window. Twelve of them, and `...` in the last one when there would be more; the line that says whose panel it is does not count. Several panels stand below each other in the order of the mods.
+- **While a box is open or a turn runs** the words are gone, nothing is filled and no click or key is taken. The strip itself stays, empty: otherwise the map would jump aside at every click on a star.
+- **For the script:** `"panels": ["map", "colony", "colonies", "fleets"]` in `mod.json` says beside which screens it has one. `on("panel", function(event) ... end)` names its parts as for a page; `event.screen` is one of those names, `event.colony` beside a colony its number in the list of his own, nil when it is none of them.
+- **Work:** 150,000 instructions for each panel, whatever others there are. It is filled again when the game, its scripts, the language, the switches or the colony on the screen are others. The facts are made once for all panels of a screen.
+- **A fault** in a panel puts out every window of this mod until the game is loaded again, and so does one in its page. The panel says it in a sentence of the program.
 
 **What a page can learn** is the plain structure `mods::WindowFacts` and nothing else. One function fills it, `app::window_facts()`, from `save::copy_for` and the record of the player's own turns; nothing behind it has the game.
 
@@ -543,7 +556,7 @@ script is that number. So a game begun with number 1 runs on as it did, without 
 **Each kind of script is named for what it may call.** Every row of the list of functions names the kinds that have it (`For`), and so does every moment. A new kind of script begins with nothing. A test lists by name what each kind has.
 
 **What the next pieces stand on:** `scripting/page.hpp` (the parts, their limits, one filling), `mods/window.hpp` (facts, finished texts), `app/src/mod_windows.*` (the seam, when windows open, the pages that are kept), `ui/mod_page_screen.hpp` (`mod_page_rows()`
-lays parts out for any width, so a panel can use it as it is). A button of #2847 is a new kind of part, a dialog of #2845 needs only the texts.
+lays parts out for any width; the panels use it). A button of #2847 is a new kind of part, a dialog of #2845 needs only the texts.
 
 The functions of `window.lua` (`functions_markdown(Owner::window)`; the same test):
 

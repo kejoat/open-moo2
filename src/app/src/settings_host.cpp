@@ -565,6 +565,7 @@ ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSetti
     out.game.declined_states = stored.game.declined_states;
     out.game.load_folder = stored.game.load_folder;
     out.game.allowed_scripts = stored.game.allowed_scripts;
+    out.game.mod_panels = stored.game.mod_panels;
     out.game.new_game = stored.game.new_game;
     out.tutorial_offered = stored.tutorial_offered;
     out.data_language_told = stored.data_language_told;

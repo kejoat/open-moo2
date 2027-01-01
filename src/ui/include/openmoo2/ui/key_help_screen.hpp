@@ -21,7 +21,7 @@
 namespace openmoo2::ui {
 
 // The lines that apply: those whose comfort is switched on, in a campaign its own, and in a game with scripts of mods
-// (`mod_pages`) the key of their pages.
+// (`mod_pages`) the keys of their pages and panels.
 [[nodiscard]] std::vector<KeyHelp> active_key_help(const ComfortFeatures& on, bool campaign = false,
                                                    bool mod_pages = false);
 

@@ -175,6 +175,7 @@ openmoo2_add_module(ui
         src/campaign_list_screen.cpp src/campaign_stations_screen.cpp
         src/mods_screen.cpp
         src/mod_page_screen.cpp
+        src/mod_panels.cpp
         src/game_scripts_screen.cpp
         src/editor_draw.cpp
         src/editor_keys.cpp

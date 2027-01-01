@@ -99,18 +99,18 @@ std::string PageBuilder::add(Function part, std::span<const Value> args) {
     }
 }
 
-FilledPage fill_page(ScriptEngine& engine, std::string_view text, const GameAccess& facts, std::int64_t turn) {
+FilledPage fill_page(ScriptEngine& engine, std::string_view text, const GameAccess& facts, const EventInfo& moment) {
     FilledPage out;
     PageBuilder builder;
     ApiSession session(facts, builder);
     try {
-        out.result = engine.run(text, {.event = Event::page, .turn = turn}, session, kWindowLimits);
+        out.result = engine.run(text, moment, session, moment.event == Event::panel ? kPanelLimits : kWindowLimits);
     } catch (const MachineFault& fault) {
         out.result = {.fault = Fault::machine, .message = fault.what()};
     } catch (const std::bad_alloc&) {
         out.result = {.fault = Fault::machine, .message = "this PC has no memory left"};
     }
-    out.listens = ((out.result.events >> static_cast<unsigned>(Event::page)) & 1U) != 0;
+    out.listens = ((out.result.events >> static_cast<unsigned>(moment.event)) & 1U) != 0;
     if (out.result.fault == Fault::none) {
         out.page = builder.take();
     }

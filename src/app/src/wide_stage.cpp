@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/ui/mod_panels.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::app {
@@ -157,14 +158,14 @@ bool PointerNews::tell(ui::ScreenStack& stack, render::Point at, bool outside) {
 }
 
 // Where the picture of the screens stands on the stage.
-render::Point picture_origin(render::Size stage, render::Size picture) noexcept {
-    return {(stage.w - picture.w) / 2, (stage.h - picture.h) / 2};
+render::Point picture_origin(render::Size stage, render::Size picture, std::int32_t strip) noexcept {
+    return {strip + (stage.w - strip - picture.w) / 2, (stage.h - picture.h) / 2};
 }
 
 // Builds the stage: the picture and what is around it.
 const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render::Size stage, ui::Backdrop* backdrop,
-                                              std::int32_t fade_level, bool framed) {
-    const render::Point at = picture_origin(stage, surface.pixels().size());
+                                              std::int32_t fade_level, bool framed, ui::ModPanels* panels) {
+    const render::Point at = picture_origin(stage, surface.pixels().size(), panels != nullptr ? panels->strip() : 0);
     const render::Rect hole{at.x, at.y, surface.width(), surface.height()};
     const formats::Palette palette = surface.rgb_palette(fade_level);
     if (canvas_.size() != stage) {
@@ -180,6 +181,9 @@ const render::Rgba32Image& WideStage::compose(const ui::Surface& surface, render
         } else {
             render::draw_surround(picture_, picture_, hole, 0);  // black
         }
+    }
+    if (panels != nullptr) {
+        panels->draw_strip(picture_, fade_level);
     }
     return picture_;
 }

@@ -301,14 +301,20 @@ std::string with_units(std::string_view text, const Units& units) {
 }
 
 FilledWindow fill_window(const Mod& mod, std::span<const ShownNumber> shown, const WindowFacts& facts,
-                         std::string_view language) {
+                         std::string_view language, std::string_view panel) {
     FilledWindow out;
     if (mod.window.empty()) {
         return out;
     }
     const auto engine = scripting::make_lua_engine();
     const WindowAccess access(mod, shown, facts);
-    const scripting::FilledPage page = scripting::fill_page(*engine, mod.window, access, facts.turn);
+    scripting::EventInfo moment{.event = scripting::Event::page, .turn = facts.turn};
+    if (!panel.empty()) {
+        moment.event = scripting::Event::panel;
+        moment.screen = panel;
+        moment.colony = static_cast<std::int64_t>(facts.colony_on_screen);
+    }
+    const scripting::FilledPage page = scripting::fill_page(*engine, mod.window, access, moment);
     out.fault = page.result.fault;
     out.instructions = page.result.instructions;
     out.listens = page.listens;

@@ -107,6 +107,7 @@ they do on the map (#1804, `InputEvent::of_map`). Tab moves the mark in the box 
 | B | the own notes on the map; in a star's box the star's note (#304) |
 | H | the encyclopedia, over a help box at its page (#305) |
 | X | the page of a mod, or the list of this game's scripts (#2804); only in a game with scripts of mods, and only there in the list of F1 |
+| Shift + X | the panels of mods beside the open screen: open, next ones, close (#2846); where none is switched on, the list of this game's scripts; over a box of the map it does nothing |
 | Shift + T | run turns until something wants the player (#294) |
 | U | map, fleet panel, colony, colonies list, planets list, leaders, races: take back the last order of the turn (#302, [`undo.md`](undo.md)) |
 | V | map: watch the game again; in the replay: back while the game runs, the next view after its end (#2428) (#300, [`replay.md`](replay.md)) |

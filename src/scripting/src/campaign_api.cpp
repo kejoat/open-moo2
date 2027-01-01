@@ -307,6 +307,8 @@ std::string_view to_string(Event event) noexcept {
             return "goal_reached";
         case Event::page:
             return "page";
+        case Event::panel:
+            return "panel";
     }
     return "?";
 }
@@ -321,6 +323,7 @@ bool has_event(Owner owner, Event event) noexcept {
         case Event::goal_reached:
             return includes(For::campaigns, owner);
         case Event::page:
+        case Event::panel:
             return includes(For::windows, owner);
     }
     return false;

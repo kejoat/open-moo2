@@ -73,14 +73,23 @@ inline constexpr Limits kWindowLimits{.instructions = 500'000,
                                       .commands_per_turn = 0,
                                       .owner = Owner::window};
 
+// A panel beside a screen (#2846) has a fixed share, whatever others there are: the eight that can stand beside one
+// screen do no more work together than one script of a mod may do in a turn.
+inline constexpr Limits kPanelLimits{.instructions = 150'000,
+                                     .instructions_per_turn = 150'000,
+                                     .messages_per_turn = 0,
+                                     .commands_per_turn = 0,
+                                     .owner = Owner::window};
+
 struct FilledPage {
     Page page{};            // empty after a fault
     EngineResult result{};  // what went wrong, and the work
-    bool listens = false;   // the text has a function for the moment `page`
+    bool listens = false;   // the text has a function for this moment
 };
-// Runs the text and its function for the moment `page`. Nothing of it stays: every filling starts from nothing. What
-// the game throws comes out of here as out of ScriptEngine::run; Fault::machine = this PC cannot run it now.
+// Runs the text and its function for the moment, `page` or `panel`. Nothing of it stays: every filling starts from
+// nothing. What the game throws comes out of here as out of ScriptEngine::run; Fault::machine = this PC cannot run it
+// now.
 [[nodiscard]] FilledPage fill_page(ScriptEngine& engine, std::string_view text, const GameAccess& facts,
-                                   std::int64_t turn);
+                                   const EventInfo& moment);
 
 }  // namespace openmoo2::scripting

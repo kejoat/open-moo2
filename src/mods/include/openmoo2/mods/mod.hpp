@@ -37,6 +37,9 @@ inline constexpr std::size_t kMostVariables = 64;
 // The second text, which fills the windows of the mod (#2804), and how many numbers the first one may pass on to it.
 inline constexpr std::string_view kWindowFile = "script/window.lua";
 inline constexpr std::size_t kMostShown = 32;
+// The screens that a panel of a mod can stand beside (#2846): the galaxy map, a colony, the list of colonies and the
+// fleets, in the order of ui::kModPanelScreens.
+inline constexpr std::array<std::string_view, 4> kPanelScreens{"map", "colony", "colonies", "fleets"};
 inline constexpr std::int64_t kMostCounter = 1'000'000'000;  // as in a campaign
 // What a save carries of a mod with a script: mod.json, the words and the script together.
 inline constexpr std::size_t kMostCarried = std::size_t{512} << 10;
@@ -89,6 +92,7 @@ struct Mod {
     std::vector<ScriptVariable> variables{};
     std::string window{};              // the text that fills its windows, empty = none; only beside a script
     std::vector<std::string> shown{};  // the names of the numbers that the script may show a person in them
+    std::array<bool, kPanelScreens.size()> panels{};  // beside which screens its window text fills a panel
     // mod.json, the words and both texts as a mod of their own, for the save; empty without a script.
     std::vector<std::uint8_t> carried{};
     std::string mark{};    // SHA-256 of it: what the player has allowed is asked for all the time
