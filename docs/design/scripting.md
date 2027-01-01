@@ -1,6 +1,6 @@
 # Scripts of campaigns: Lua in a closed room (issue #159)
 
-Status: second stage, 2026-12-27: the game calls the room for campaigns; the first piece of scripts in mods is built (section 12, #2801). For authors: [`docs/modding/scripts.md`](../modding/scripts.md). Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
+Status: second stage, 2026-12-27: the game calls the room for campaigns; of scripts in mods the rule script (section 12, #2801) and the report page (section 13, #2804) are built. For authors: [`docs/modding/scripts.md`](../modding/scripts.md). Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
 [ADR 0014](../decisions/0014-campaigns.md) with the decision S61 (campaigns may carry Lua). The room and its port of Lua
 are adapted from OpenA4 and its two security reviews.
 
@@ -415,7 +415,7 @@ The share of a mod is fixed and does not hang on how many others there are: a sc
 **Names.** A mod knows no map, so `who` is the number of an empire, from 1 to `game.empires()`; `game.person(who)` says whether a person plays it. Buildings and technologies have the numbers of section 3.
 Flags and counters are named in `mod.json` with their limits, as in a campaign.
 
-The functions of piece 1 (from the program, `functions_markdown(Owner::mod)`; a test compares them):
+The functions (from the program, `functions_markdown(Owner::mod)`; a test compares them):
 
 | Question | Arguments | Answer |
 |---|---|---|
@@ -445,6 +445,7 @@ The functions of piece 1 (from the program, `functions_markdown(Owner::mod)`; a 
 | `act.give_technology(who, number)` | number: a whole number from 0 to 999 | gives a technology |
 | `act.change_relation(who, whom, amount)` | amount: a whole number from -100 to 100 | changes what the two think of each other |
 | `act.tell(who, text)` | text: a key of a text (at most 120 characters) | shows a text of the mod to the person who plays the empire |
+| `act.show(who, name, number)` | number: a whole number from -1000000000 to 1000000000 | notes a number that window.lua may show to that person |
 
 Not for a mod: technology 0 and the four technologies that change the government of an empire, which nobody can take back.
 
@@ -477,16 +478,17 @@ a title. What a campaign's script gets, costs and may do does not change by one 
 | | What | Needs |
 |---|---|---|
 | 1, #2801, **built** | `script/main.lua` in a mod, `turn_start` and `turn_end`, questions about empires; orders for money, technology, relation, message, flag, counter; the yes, the save, the stop, `mod check`. Only in a game with one person: in others the mod does not count, and that is said | |
-| 2, #2802 | a colony founded or lost, a technology known, a battle fought, found by comparing before and after the turn; own dice from a row of their own in the save; research points, people, specials; ending a script by hand in a running game | 1 |
+| 2, #2802 | a colony founded or lost, a technology known, a battle fought, found by comparing before and after the turn; own dice from a row of their own in the save; research points, people, specials | 1 |
 | 3, #2803 | several people at one computer, network | 1, and the network steps |
-| 4 to 7, #2804, #2845, #2846, #2847 | windows: report page, dialogs, panels, orders (section 13) | 1, each the one before it |
+| 4, #2804, **built** | the report page, `act.show`, the list of a game's scripts with the end of one by hand (section 13) | 1 |
+| 5 to 7, #2845, #2846, #2847 | dialogs, panels, orders (section 13) | 4, each the one before it |
 | 8, #2805 | the sample mod, pages for authors, the page of functions | 1, 2 |
 | 9, #2806 | security reading by somebody else, long fuzzing | all |
 
 **Decided on 2026-12-31:** scripts may have windows in 1.0, all kinds of them (S208, section 13). Nothing of a script stands inside the calculation of a turn in 1.0 (S209): every forecast, tooltip and plan of a computer player
 works out the same numbers thousands of times, so each would have to ask the script, too, or show something else than what happens. Mods with numbers change all of these already.
 
-## 13. Windows of scripts (plan 2026-12-31, S208; pieces #2804 and after)
+## 13. Windows of scripts (S208; the report page #2804 is built, #2845 to #2847 are planned)
 
 Decided (S208): in 1.0 a script may show report pages, ask with dialogs of its own, show panels on the screens of the game and give orders for the player. Not decided and not built: anything inside the calculation of a turn (S209).
 
@@ -496,24 +498,75 @@ at the player's own computer.
 | Rule for every window | How |
 |---|---|
 | It sees only what this player may see | It never gets the game, only the player's copy (`save::copy_for`), also in a game for one: what the copy does not hold cannot be asked. At another computer there is nothing else anyway |
-| The rule script passes on only what it says aloud | `act.show(who, name, number)` notes a number for one person. It stands in the save, and in a network game only that person gets it. Flags and counters of `main.lua` stay hidden from `window.lua` |
+| The rule script passes on only what it says aloud | `act.show(who, name, number)` notes a number for one person. Its names stand in `mod.json` (`"shown": ["debt"]`, at most 32). It stays until it is overwritten, stands in the save (a line `shown <empire> <name> <number>` in `MSCR`), is no change of the game and no line of the journal, and is refused for an empire no person plays. In a network game only that person gets it. Flags and counters of `main.lua` stay hidden from `window.lua` |
 | It changes nothing by looking | Nothing of it is in a save or a recording; the same game with and without its windows is equal byte for byte |
 | It draws nothing itself | It names parts: heading, text, table, bar, button. The program places and draws them in its own look. No coordinates, no colours, no pictures of the script, so 640 x 480 to 21:9, larger letters and the keyboard are solved once |
 | Its words are texts of the mod | Keys of `text/<language>.json` with places for numbers and names; the player's language as everywhere |
 | Nobody mistakes it for the program | The program writes the frame and the title "Mod X". The words of the script stand inside of it only |
 | It covers no question of the program | Windows of scripts lie below every box of the program. While a question, a box, a turn, a battle or saving and loading is open, none opens and no button of one can be pressed |
-| Work is counted | 500,000 instructions to fill one window, 1,250,000 for all of one mod between two changes of the game. It is filled again when the game has changed, never for each picture |
-| The first fault switches the windows of this mod off | until the game is loaded again; one sentence. The rule script runs on |
+| Work is counted | 500,000 instructions to fill one window. A page is filled when it is opened and kept until the game, its scripts or the language are others, so a mod works at most once between two changes of the game; never for each picture. Panels (#2846) need a sum over their windows |
+| The first fault switches the windows of this mod off | until the game is loaded again; one sentence. The rule script runs on. When the rule script has ended, its windows are gone, too |
 | The yes | One question for both texts; it says in its own words when the mod can also give orders |
 
 **The pieces,** each with its own tests and in this order, because each stands on the one before it:
 
 | | What | What makes it safe |
 |---|---|---|
-| 4, #2804 | **Report page.** Opened from the window Mods and with a key of its own. Headings, texts, tables (at most 8 columns, 500 lines), bars. `act.show`. The numbers of the player's own empire turn by turn come from the record the game keeps already (`empire-record.md`) | The room for `window.lua`, the copy, the parts and their limits are made here, once for all |
+| 4, #2804, **built** | **Report page,** see below | The room for `window.lua`, the facts, the parts and their limits are made here, once for all |
 | 5, #2845 | **Dialogs.** The rule script asks one person: `act.ask(who, text, answers)`, at most 4 answers, one question of a mod in a turn. It waits among the reports of the turn; the answer is a moment, `answered`, at the next end of a turn | An answer is an order of the player like any other: journal, recording, host. Who closes the box or lets a network turn run out gives the answer that the author named as the one for that, so nobody waits for anybody |
 | 6, #2846 | **Panels** beside the map, the colony, the lists of colonies and the fleets. The same parts, at most 12 lines | Each is off until the player switches it on. The program chooses the place: the free room at the side of a wide window; at 4:3 a tab at the edge that opens over the picture and closes with the same key. Never over a button of the game, and gone while a box is open |
 | 7, #2847 | **Orders.** A button in a page or panel may give orders for the player, at most 64 with one press | Below |
+
+**The report page, as it is built.**
+
+- **For the player:** X on the galaxy map (a key of the player's own list) opens the page; with several pages the list of this game's scripts comes first. MODS in the game menu of a running game opens the same list: how each script stands, its page, the
+  button that ends its script in this game after a question, and the way to the window Mods. A script that was ended so stands in the save as `declined`. Nothing opens over a box, a turn or a battle: the key belongs to the map alone.
+- **For the script:** `on("page", function(event) ... end)` names the parts from top to bottom. `page.heading`, `page.text` and `page.bar` begin a part with a text of the mod, whose places `{1}` to `{9}` the next values fill. `page.table` begins a table,
+  `page.column` names its columns, `page.row` begins a row, whose cells the next values fill. A value is `page.number` (nil = a dash), `page.word` (a text of the mod), `page.empire_name` or `page.colony_name`, which name somebody by his place in a list.
+- **Limits of a page:** 200 parts, 8 columns, 500 rows of all tables together, 9 places in a text, 1,000 letters in a text, 60 in a cell, 20,000 on the page. A part costs 40 instructions, a question 200.
+
+**What a page can learn** is the plain structure `mods::WindowFacts` and nothing else. One function fills it, `app::window_facts()`, from `save::copy_for` and the record of the player's own turns; nothing behind it has the game.
+
+| Question | From | When it is not known |
+|---|---|---|
+| `turn`, `own`, `own_at` | his own record in the copy; the record of his turns (`empire-record.md`) | nil: a turn the record does not have |
+| `colony` | the colonies list of the copy: his own only | nil: behind the last one |
+| `met_empires`, `empire_name` | the list of races of the copy. An empire without a name there is left out | |
+| `relation`, `dealings` | the same list | nil while he has not met the empire: the copy has zeros there, and those are no answer. Gone: `gone`, no dealings |
+| `shown` | what `act.show` noted for him; the numbers of other persons are not looked at | nil |
+
+Lists are counted 1, 2, 3; no number of a record gets out. How an empire feels about him is not offered: the copy does not have it.
+
+**Each kind of script is named for what it may call.** Every row of the list of functions names the kinds that have it (`For`), and so does every moment. A new kind of script begins with nothing. A test lists by name what each kind has.
+
+**What the next pieces stand on:** `scripting/page.hpp` (the parts, their limits, one filling), `mods/window.hpp` (facts, finished texts), `app/src/mod_windows.*` (the seam, when windows open, the pages that are kept), `ui/mod_page_screen.hpp` (`mod_page_rows()`
+lays parts out for any width, so a panel can use it as it is). A button of #2847 is a new kind of part, a dialog of #2845 needs only the texts.
+
+The functions of `window.lua` (`functions_markdown(Owner::window)`; the same test):
+
+| Question | Arguments | Answer |
+|---|---|---|
+| `game.turn()` |  | number of the turn, from 1: a whole number from 0 to 1000000000 |
+| `game.shown(name)` |  | the number that main.lua has shown last with act.show: a whole number from -1000000000 to 1000000000, or nil |
+| `game.own(what)` | what: one of income, production, research, food, population, command_used, command_points, treasury, colonies | of the player's own empire now: a whole number from -1000000000 to 1000000000, or nil |
+| `game.own_at(what, turn)` | what: one of income, production, research, food, population, command_used, command_points; turn: a whole number from 1 to 1000000000 | the same at the start of an earlier turn: a whole number from -1000000000 to 1000000000, or nil |
+| `game.colony(number, what)` | number: a whole number from 1 to 999; what: one of population, most_population, production, food, research, income | of a colony in the list of his own: a whole number from -1000000000 to 1000000000, or nil |
+| `game.met_empires()` |  | how many empires are in the list of those he knows: a whole number from 0 to 1000000000 |
+| `game.relation(number)` | number: a whole number from 1 to 999 | how an empire of that list stands to him: one of none, non_aggression, alliance, peace, limited_war, war, total_war, gone, or nil |
+| `game.dealings(number, what)` | number: a whole number from 1 to 999; what: one of trade, research, spies | BC or RP a turn of a treaty, or his spies there: a whole number from -1000000000 to 1000000000, or nil |
+
+| Part | Arguments | What it does |
+|---|---|---|
+| `page.heading(text)` | text: a key of a text (at most 120 characters) | begins a part: a heading |
+| `page.text(text)` | text: a key of a text (at most 120 characters) | begins a part: some sentences |
+| `page.table()` |  | begins a part: a table |
+| `page.column(text)` | text: a key of a text (at most 120 characters) | names the next column of the table |
+| `page.row()` |  | begins a row of the table |
+| `page.bar(text, value, most)` | text: a key of a text (at most 120 characters); value: a whole number from -1000000000 to 1000000000, or nil; most: a whole number from 1 to 1000000000 | begins a part: a bar with its text, full at `most` |
+| `page.number(number)` | number: a whole number from -1000000000 to 1000000000, or nil | a number for the next place of the text or cell of the row; nil is a dash |
+| `page.word(text)` | text: a key of a text (at most 120 characters) | a text of the mod there |
+| `page.empire_name(number)` | number: a whole number from 0 to 999 | the name of an empire there, 0 = his own |
+| `page.colony_name(number)` | number: a whole number from 1 to 999 | the name of one of his colonies there |
 
 **Orders of a script for the player.**
 
