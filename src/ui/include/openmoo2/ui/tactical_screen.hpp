@@ -419,6 +419,7 @@ public:
     [[nodiscard]] HalfPace half_pace_told() const;
     [[nodiscard]] bool auto_on() const noexcept;      // the computer plays the viewer's side, or the one that moves
     [[nodiscard]] bool waiting() const;               // a ship of the human player waits for an order
+    [[nodiscard]] render::Point shown_view() const;   // the first cell of the view in the picture that is drawn now
     [[nodiscard]] bool animating() const noexcept;    // frames of an animation are still to be shown
     [[nodiscard]] bool box_waiting() const noexcept;  // a box (after a boarding) waits for a click or a key
     [[nodiscard]] bool ended() const noexcept { return ended_; }
@@ -440,7 +441,8 @@ private:
     void start();
     void advance();
     void show_next_frame();
-    [[nodiscard]] bool view_rests() const;  // "Epilepsy friendly": it has just jumped and stays for a moment
+    [[nodiscard]] bool view_rests() const noexcept;  // "Epilepsy friendly": it has just jumped and stays for a moment
+    void note_view();
     void note_move(const sim::TacticalMove& move);
     void close_box_sound();  // the boarding box fades its sound out when it closes
     void pass_on();          // WAIT for the ships of `to_pass_`
@@ -547,9 +549,9 @@ private:
     int chosen_ship_ = -1;                // the ship an order of the player has just chosen
     PressRest turn_rest_{};               // a letter meant for the ship before does nothing to the next one
     PressRest box_rest_{};                // nor does a key close a box that has just come up
-    std::optional<render::Point> frame_view_{};  // of the last frame shown
-    std::uint32_t view_came_ = 0;                // access_clock() at its last jump
-    int scrolled_ = 0;                           // passes the pointer has been at the screen's edge
+    std::optional<render::Point> seen_view_{};  // after the last tick
+    std::uint32_t view_came_ = 0;               // access_clock() at its last jump
+    int scrolled_ = 0;                          // passes the pointer has been at the screen's edge
     bool ended_ = false;
     std::int32_t wait_ = 0;
     std::int64_t ticks_ = 0;         // screen ticks (60 a second)
