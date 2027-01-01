@@ -251,7 +251,7 @@ std::vector<std::string> value_lines(std::string_view value, std::int32_t first,
 }
 
 // The places of every part for a canvas.
-EncyclopediaLayout encyclopedia_layout(render::Size canvas, const BookMeasures& words) noexcept {
+EncyclopediaLayout encyclopedia_layout(render::Size canvas, const BookMeasures& words, bool picture) noexcept {
     EncyclopediaLayout l;
     l.panel = {{kMargin, kPanelTop},
                {canvas.w - 2 * kMargin - kMetalPanelSize.w, canvas.h - 2 * kPanelTop - kMetalPanelSize.h}};
@@ -302,7 +302,8 @@ EncyclopediaLayout encyclopedia_layout(render::Size canvas, const BookMeasures& 
     const std::int32_t width = right - 4 - kBar - page_x;
     const std::int32_t text =
         std::min(width - std::max(width * kSidePercent / 100, kLeastSide) - kGutter - kBar, kMostText);
-    const bool third = text >= kLeastText;
+    const bool wide = text >= kLeastText;
+    const bool third = wide && picture;
     l.page = {page_x, top, third ? text : width, page_h};
     l.page_bar = {l.page.x + l.page.w + 8, top, kScrollBarWidth, page_h};
     if (third) {  // from wall to wall of the column and down to its end, unless that made it much higher than wide
@@ -311,6 +312,8 @@ EncyclopediaLayout encyclopedia_layout(render::Size canvas, const BookMeasures& 
         const render::Point at_room{divider_of(l.side) + kRule + kRoomEdge, l.rule_y + kRule + kRoomEdge};
         const std::int32_t w = right - kRoomEdge - at_room.x;
         l.room = {at_room.x, at_room.y, w, std::min(w * 5 / 4, bottom - kRoomEdge - at_room.y)};
+    } else if (wide) {  // no picture: the text has the room, but its lines stay short enough to read
+        l.page.w = std::min(width, kMostText);
     } else {  // below the name, which keeps the whole width
         const std::int32_t w = std::clamp(width - kValueGap - kLeastFacts, 120, kRoomSize.w);
         l.room = {l.page.x + width - w, top + kRoomFromRow * kBookLine, w, w * kRoomSize.h / kRoomSize.w};
@@ -390,7 +393,7 @@ void EncyclopediaScreen::canvas_changed() {
 
 // New size or other words: places anew and keeps the scroll places.
 void EncyclopediaScreen::place_parts() {
-    layout_ = encyclopedia_layout(frame_size(), measures_);
+    layout_ = encyclopedia_layout(frame_size(), measures_, with_picture_);
     const std::size_t first = list_scroll_.first();
     const std::size_t line = page_scroll_.first();
     buttons_ = ButtonRow{{layout_.back, layout_.tree, layout_.close}};
@@ -638,10 +641,22 @@ void EncyclopediaScreen::find_turning() {
     step_ = turning_ && page->picture && page->palette
                 ? nearest_frame(*turning_, to_pixels(*page->picture), *page->palette)
                 : 0;
+    look_at_room();
     trial_picture_.reset();
     motion_ = moving_ ? Motion::turns : trial_on() ? Motion::still : Motion::held;
     faded_ = motion_ == Motion::still ? StopPicture::kFadeTicks : 0;
     stale_ = true;
+}
+
+// A page without a picture gets the room of the third column; everything beside the page stays where it is (#2875).
+void EncyclopediaScreen::look_at_room() {
+    const bool picture = !page_ || turning_ || shows_ || book_->pages[*page_].picture;
+    if (picture == with_picture_) {
+        return;
+    }
+    with_picture_ = picture;
+    layout_ = encyclopedia_layout(frame_size(), measures_, with_picture_);
+    page_scroll_.set_place(layout_.page_bar, layout_.page_rows);
 }
 
 std::optional<std::size_t> EncyclopediaScreen::turning_frame() const {
