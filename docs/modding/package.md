@@ -100,7 +100,7 @@ end)
 - **Names of the game** are placed, not read: `page.colony_name(i)`, `page.empire_name(i)`, 0 is the player's own people. Lists go from 1 to `game.own("colonies")` and `game.met_empires()`.
 - **Units:** `{money}` and `{research}` in any text of the page, as in messages.
 - **Bars** that follow each other begin below each other. With a number below 0 among them they get a common zero line, and it goes to the left.
-- **Limits:** 500,000 instructions for one page, 200 parts, 8 columns, 500 rows of all tables together, 9 places `{1}` to `{9}` in a text. A text has one line of at most 1,000 letters, a cell 60; line breaks become blanks.
+- **Limits:** 500,000 instructions for one page, 200 parts, 8 columns, 500 rows of all tables together, 9 places `{1}` to `{9}` in a text. A text has one line of at most 1,000 letters, a cell 60, the whole page 20,000; line breaks become blanks.
 - **The first mistake puts the page out** until the game is loaded again; `main.lua` runs on. `openmoo2-tool mod check` fills the page with a new empire and with a large one.
 
 ## Names
