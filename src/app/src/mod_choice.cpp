@@ -742,12 +742,21 @@ ModShelf look_at_mods(const Options& options, const Session& session, ModLook lo
     return out;
 }
 
+// Whether a look into the folder can find a mod that counts.
+static bool any_mod_on(const Options& options, const Session& session) {
+    return !is_classic(session) && !options.no_mods &&
+           (!options.mods.empty() || std::ranges::any_of(read_wishes(session.mods), &ModWish::on));
+}
+
+std::vector<ListedPart> switched_on_mods(const Options& options, const Session& session) {
+    return any_mod_on(options, session) ? listed_mods(look_at_mods(options, session, ModLook::on))
+                                        : std::vector<ListedPart>{};
+}
+
 std::string take_mods(const Options& options, Session& session) {
     session.new_game_mods = {};
     session.new_game_mod_names.clear();
-    const std::vector<ModWish> wishes = read_wishes(session.mods);
-    if (is_classic(session) || options.no_mods ||
-        (options.mods.empty() && std::ranges::none_of(wishes, &ModWish::on))) {
+    if (!any_mod_on(options, session)) {
         return {};
     }
     const ModShelf shelf = look_at_mods(options, session, ModLook::on);
