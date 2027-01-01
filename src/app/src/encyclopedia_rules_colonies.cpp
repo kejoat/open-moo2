@@ -321,6 +321,11 @@ void conquered(RuleWriter& w) {
             "Bis dahin können sie sich für ihr altes Reich erheben, solange es das noch gibt: Jeder von ihnen bringt "
             "je Spielzug etwa 1 % Risiko. Schlagen sie deine Truppen, gehört die Kolonie wieder ihnen.")
         .say("{5}: the danger is only half as large.", "{5}: Die Gefahr ist nur halb so groß.")
+        .say(
+            "You can also have them killed, one a turn, but then the danger is twice as large. {r476} never allows "
+            "that, not even in its better form.",
+            "Du kannst sie auch töten lassen, einen je Spielzug, aber dann ist die Gefahr doppelt so groß. {r476} "
+            "erlaubt das nie, auch nicht in besserer Form.")
         .say("Conquered people cannot be moved to another colony before they are assimilated.",
              "Eroberte lassen sich erst nach der Eingliederung in eine andere Kolonie bringen.");
 }
@@ -621,10 +626,12 @@ void research_pages(RuleWriter& w) {
     } else {
         w.say(
             "A finished field normally gives only the technology that was chosen. The others can then no longer be "
-            "researched: they come only from trade, spies, conquest, leaders or events. With the trait {r465} you "
+            "researched: they come only from trade, spies, conquest, captured ships you scrap, leaders, events or "
+            "finds at stars. With the trait {r465} you "
             "get all of them, with {r464} you cannot choose.",
             "Ein fertiges Gebiet gibt gewöhnlich nur die gewählte Technologie. Die anderen lassen sich dann nicht "
-            "mehr erforschen: Sie kommen nur durch Handel, Spione, Eroberung, Anführer oder Ereignisse. Mit der "
+            "mehr erforschen: Sie kommen nur durch Handel, Spione, Eroberung, verschrottete erbeutete Schiffe, "
+            "Anführer, Ereignisse oder Funde bei Sternen. Mit der "
             "Eigenschaft {r465} erhältst du alle, mit {r464} kannst du nicht wählen.");
     }
     w.say("The last field of each branch can be researched again and again, each time at a higher cost.",
