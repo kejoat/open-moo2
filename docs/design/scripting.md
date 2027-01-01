@@ -416,10 +416,11 @@ set the same thing the later one has it, as with numbers. No mod can read or cha
   script does is a moment, not even for another mod. It stands in the save once, and only when a script listens to colonies or technologies. Missing, damaged or of another galaxy: nothing is told, and the scripts look anew.
 - **Their own part of the work.** A mod that listens to one of them has 500,000 instructions and 64 orders a turn for them, and 750,000 and 64 for `turn_start`, `turn_end` and `answered`, whether much happens or nothing. So how full a turn is never decides whether the end of the turn still
   runs, and an author meets his limit in the first quiet turn. One of them has 400,000 at most, and no more than 16 are told to one mod in a turn. What finds no room any more is left out, also when the script had begun with it: nothing of it counts, and it is no fault.
-  `turn_end` says in `left_out` how many that were.
+  `turn_end` says in `left_out` how many that were. Only the two messages of a turn are shared: who tells of two battles has none left at the end of the turn.
 
 **Dice.** `game.random(from, to)` gives a whole number, both ends included, each as likely as the others. Every script has a row of its own (64 bits, SplitMix64), which begins with a SHA-256 over `script_mark()` and the seed of the galaxy and stands in the save. So loading and ending the
-turn again gives the same throw, two mods do not disturb each other, and the random numbers of the game are neither used nor shown.
+turn again gives the same throw, two mods do not disturb each other, and the random numbers of the game are not used. A script cannot count back to the seed.
+A person could, from a few throws and with much calculating, for the seed has only 32 bits. In a game for one that is no secret, it stands in the save; before scripts run in a network game (#2803) the dice have to begin with a secret of the computer that decides.
 
 | Limit | One mod | All together |
 |---|---|---|
@@ -478,7 +479,7 @@ The functions (from the program, `functions_markdown(Owner::mod)`; a test compar
 - *Research:* an empire that works on no field. The points are added to those of the field; the next turn decides about it as always.
 - *People:* an outpost, a colony of somebody else, one without people or without room. They are of the owner's race; as many come as find room.
 - *Specials:* only what is nothing but a value of the planet. Refused are natives, a colony that waits to be found, the home of the guardian, a star with a find that somebody still gets or is told of, and a guarded star. The star follows its planet, for the lists of the
-  game look at both. In artifacts of a script nobody finds technologies.
+  game look at both; of two planets with different ones the star names only the last one that was set. In artifacts of a script nobody finds technologies.
 
 Not for a mod: technology 0 and the four technologies that change the government of an empire, which nobody can take back.
 

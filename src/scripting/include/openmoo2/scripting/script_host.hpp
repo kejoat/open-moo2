@@ -44,8 +44,9 @@ inline constexpr Limits kModLimits{.instructions = 500'000,
                                    .commands_per_turn = 128,
                                    .owner = Owner::mod};
 // What happens in a turn (is_happening) has a part of a mod's share of its own, which a mod gives up that listens to
-// it: how much happens never decides what turn_start and turn_end can still do. Such a moment that finds no room in its
-// part any more is left out, and that is no fault of the script.
+// it: how much happens never decides how much turn_start, turn_end and answered can still calculate and order. Only the
+// messages of a turn are shared, whoever comes first. Such a moment that finds no room in its part any more is left
+// out, and that is no fault of the script.
 inline constexpr std::uint64_t kHappeningInstructions = 400'000;   // one of them, compiling included
 inline constexpr std::uint64_t kHappeningsInstructions = 500'000;  // all of a turn, with kEventCost for each
 inline constexpr std::uint32_t kMostHappenings = 16;               // in a turn
