@@ -9,9 +9,6 @@
 #include <cstdint>
 #include <vector>
 
-#include "openmoo2/formats/palette_entry.hpp"
-#include "openmoo2/ui/pointer.hpp"
-
 namespace openmoo2::app {
 namespace {
 
@@ -32,21 +29,6 @@ std::vector<Under> under(std::int32_t count, double start, double scale) {
         const double part = to > first + 1 + 1e-6 ? (to - (first + 1)) / (to - from) : 0;
         out[static_cast<std::size_t>(i)] = {static_cast<std::int32_t>(first),
                                             static_cast<std::int32_t>(std::lround(std::min(part, 1.0) * 256))};
-    }
-    return out;
-}
-
-// The pointer's picture with transparency.
-render::Rgba32Image pointer_layer(const WideStage::Pointer& pointer, const formats::Palette& palette) {
-    constexpr auto kSide = static_cast<std::int32_t>(formats::kCursorSize);
-    render::Framebuffer8 patch({kSide, kSide}, 0);
-    ui::draw_pointer(patch, *pointer.images, pointer.number, {0, 0});
-    render::Rgba32Image out;
-    render::to_rgba32(patch, palette, out);
-    for (std::size_t i = 0; i < patch.pixels().size(); ++i) {
-        if (patch.pixels()[i] == 0) {
-            std::fill_n(out.bytes.begin() + static_cast<std::ptrdiff_t>(i * 4), 4, std::uint8_t{0});
-        }
     }
     return out;
 }
@@ -106,15 +88,6 @@ void lay_sharp(render::Rgba32Image& picture, const render::Rgba32Image& layer, d
             }
         }
     }
-}
-
-void lay_pointer(render::Rgba32Image& picture, const WideStage::Pointer& pointer, const formats::Palette& palette,
-                 double left, double top, double scale) {
-    const double size = pointer.percent / 100.0;
-    // The middle of the dot that clicks stays; a corner that clicks is the corner at every size.
-    const double back = pointer.hot == 0 ? 0 : (pointer.hot + 0.5) * pointer.factor * (1 - size);
-    lay_sharp(picture, pointer_layer(pointer, palette), left + ((pointer.at.x + back) * scale),
-              top + ((pointer.at.y + back) * scale), scale * pointer.factor * size);
 }
 
 }  // namespace openmoo2::app

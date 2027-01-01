@@ -366,14 +366,11 @@ std::optional<ui::MouseButton> mouse_button(std::uint8_t sdl_button) noexcept {
     }
 }
 
-// The pointer to draw into a snapshot (--snap-pointer): cursor number and screen position. The pointer is an overlay in
-// the original, so the default picture stays without it.
+// Classic's pointer to draw into a snapshot (--snap-pointer): cursor number and screen position. The pointer is an
+// overlay in the original, so the default picture stays without it.
 struct SnapPointer {
     int number = 0;
     render::Point at{};
-    int percent = 100;     // its size (#2425)
-    std::int32_t hot = 0;  // the point that clicks
-    bool clock = false;    // its thin hands stay in a small picture (#2602)
 };
 
 // Writes an RGB picture as PNG (--snapshot); false when the file cannot be written.
@@ -401,21 +398,14 @@ bool write_snapshot(const render::Rgba32Image& picture, const std::string& path)
     return write_png(path, picture.size, rgb);
 }
 
-// Where the pointer's picture goes: Classic as the original at even columns, the Remake where the mouse is.
-render::Point pointer_place(const Options& options, render::Point mouse) {
-    return options.presentation == Presentation::classic ? ui::original_pointer_place(mouse) : mouse;
-}
-
-// The pointer of a snapshot, only with --snap-pointer and a known mouse position.
+// The pointer of a snapshot in Classic, only with --snap-pointer and a known mouse position.
 std::optional<SnapPointer> pointer_for_snapshot(const Options& options, const ui::ScreenStack& stack,
-                                                const PointerClock& clock, const std::optional<render::Point>& mouse,
-                                                int percent) {
+                                                const PointerClock& clock, const std::optional<render::Point>& mouse) {
     if (!options.snap_pointer || !mouse) {
         return std::nullopt;
     }
-    const int number = clock.shown() ? clock.number() : stack.pointer_cursor(*mouse);
-    return SnapPointer{number, pointer_place(options, *mouse), percent, stack.pointer_hot(number),
-                       PointerClock::is_clock(number, stack.has("tactical"))};
+    return SnapPointer{clock.shown() ? clock.number() : stack.pointer_cursor(*mouse),
+                       ui::original_pointer_place(*mouse)};
 }
 
 // The player's own mouse pointers (#2426): the folder is looked at when they are first asked for after a choice.
@@ -497,8 +487,7 @@ bool write_snapshot(const ui::Surface& surface, const std::string& path, const s
     render::Framebuffer8 with_pointer;
     if (pointer && surface.pointer_images() != nullptr) {
         with_pointer = surface.pixels();
-        ui::draw_pointer(with_pointer, *surface.pointer_images(), pointer->number, pointer->at, pointer->percent,
-                         pointer->hot, pointer->clock);
+        ui::draw_pointer(with_pointer, *surface.pointer_images(), pointer->number, pointer->at);
     }
     const render::Framebuffer8& fb = with_pointer.width() > 0 ? with_pointer : surface.pixels();
     std::vector<std::uint8_t> rgb;
@@ -7148,56 +7137,25 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const auto follow_pointer = [&](const ui::PointerSetPtr& looks, int number, bool battle) {
         show_set(looks, number, battle, battle ? stack.pointer_hot(number) : 0, stack.pointer_factor());
     };
-    // What the screens said of the picture drawn last: it is put together once more for the clock when the question
-    // over them has gone (`again`).
+    // What the screens said of the picture drawn last, for the clock: the question over them may have gone.
     struct Look {
-        bool stars = false;
-        bool framed = false;
         bool battle = false;  // the pointers of a battle: other pictures under the same numbers
-        std::int32_t fade = ui::ScreenStack::kFadeSteps;
         std::int32_t pointer_factor = 1;
         std::int32_t clock_hot = 0;  // the dot of a battle's clock that clicks
     };
     Look look_drawn;
     const auto look_now = [&] {
-        return Look{
-            .stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround(),
-            .framed = stack.framed(),
-            .battle = stack.has("tactical"),
-            .fade = stack.fade_level(),
-            .pointer_factor = stack.pointer_factor(),
-            .clock_hot = stack.has("tactical") ? ui::kBattlePointerHot : 0};
+        return Look{.battle = stack.has("tactical"),
+                    .pointer_factor = stack.pointer_factor(),
+                    .clock_hot = stack.has("tactical") ? ui::kBattlePointerHot : 0};
     };
-    // The dot of the original's picture that clicks. That of a clock which is laid now belongs to the picture drawn
-    // last: its battle, or the question over it, may be closed already.
-    const auto pointer_dot = [&](int number) {
-        if (laid_clock == 0) {
-            return stack.pointer_hot(number);
-        }
-        g_clock_hot = look_drawn.clock_hot;
-        return look_drawn.clock_hot;
-    };
-    const auto compose = [&](bool with_pointer, bool again = false) -> const render::Rgba32Image& {
-        const Look look = again ? look_drawn : look_now();
-        std::optional<WideStage::Pointer> pointer;
-        if (with_pointer && mouse && surface.pointer_images() != nullptr) {
-            const int number = pointer_number();
-            pointer = {surface.pointer_images().get(), number,
-                       pointer_place(options, *mouse), look.pointer_factor,
-                       comfort.pointer_size,           pointer_dot(number)};
-        }
-        return wide_stage.compose(surface, p.logical, look.stars ? &backdrop : nullptr, look.fade, pointer,
-                                  look.framed);
+    const auto compose = [&]() -> const render::Rgba32Image& {
+        const bool stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
+        return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), stack.framed());
     };
     // The window's picture of a scene in true colours, as light as `level` says.
-    const auto compose_scene = [&](bool with_pointer, std::int32_t level) {
-        std::optional<WideStage::Pointer> pointer;
-        if (with_pointer && mouse && surface.pointer_images() != nullptr) {
-            const int number = pointer_number();
-            pointer = {surface.pointer_images().get(), number, *mouse, 1, comfort.pointer_size,
-                       stack.pointer_hot(number)};
-        }
-        return scene_stage.compose(scene, scene_place.frame, surface, level, pointer, origin());
+    const auto compose_scene = [&](std::int32_t level) {
+        return scene_stage.compose(scene, scene_place.frame, surface, level);
     };
     // The pixel of the window under the middle of the mouse's dot.
     const auto mouse_on_window = [&] {
@@ -7221,18 +7179,19 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         return {side > 0 ? ui::plain_arrow(side) : render::Rgba32Image{}, at};
     };
     const auto snapshot = [&](const std::string& path) {
-        // The pointer of a set is no part of the picture: laid over a copy, only for --snap-pointer.
+        // The Remake's pointer is no part of the picture: laid over a copy, only for --snap-pointer. The system's own
+        // arrow never comes to us.
         if (options.snap_pointer && mouse && pointer_set() && (scene.picture != nullptr || !scene_seen)) {
             render::Rgba32Image picture;
             render::Point at = *mouse;
             std::int32_t of = p.logical.h;
             if (scene.picture != nullptr) {
-                picture = *compose_scene(false, stack.fade_level()).picture;
+                picture = *compose_scene(stack.fade_level()).picture;
                 at = mouse_on_window();
                 at = {at.x - scene_place.place.x, at.y - scene_place.place.y};
                 of = p.dest.h;
             } else if (whole_canvas) {
-                picture = compose(false);
+                picture = compose();
             } else {
                 render::to_rgba32(surface.pixels(), surface.rgb_palette(stack.fade_level()), picture);
                 at = on_picture(*mouse);
@@ -7241,17 +7200,17 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return write_snapshot(picture, path);
         }
         if (scene.picture != nullptr) {
-            return write_snapshot(*compose_scene(options.snap_pointer, stack.fade_level()).picture, path);
+            return write_snapshot(*compose_scene(stack.fade_level()).picture, path);
         }
         if (scene_seen) {  // the last round drew nothing: what it left is still seen
             return write_snapshot(scene_stage.last(), path);
         }
         if (whole_canvas) {
-            return write_snapshot(compose(options.snap_pointer), path);
+            return write_snapshot(compose(), path);
         }
-        const std::optional<render::Point> at = mouse ? std::optional{on_picture(*mouse)} : std::nullopt;
-        return write_snapshot(surface, path,
-                              pointer_for_snapshot(options, stack, session.clock, at, comfort.pointer_size),
+        const std::optional<render::Point> at =
+            mouse && own_pointer() ? std::optional{on_picture(*mouse)} : std::nullopt;
+        return write_snapshot(surface, path, pointer_for_snapshot(options, stack, session.clock, at),
                               stack.fade_level());
     };
     // The main loop: events, scripted input, screen ticks, sound, drawing.
@@ -7332,10 +7291,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // A test run does it only when it makes up the error and names a folder.
     const bool saves_on_error = saves_on_close || (options.test_error && !options.save_dir.empty());
     LastSave last_save(session, saves_on_error ? LastSave::Save{write_error_save} : LastSave::Save{});
-    // Which picture was drawn last and for which screen: the clock is laid over it while that screen acts (#2477).
-    // Films and scenes in true colours open no game and end no turn.
-    enum class Drawn : std::uint8_t { other, plain, whole };
-    Drawn drawn = Drawn::other;
+    // Classic: the picture drawn last is that of a screen, no film, so the clock can be laid over it (#2477).
+    bool drawn_plain = false;
     const auto paint_canvas = [&](bool with_pointer) {
         if (canvas.size() != p.logical) {
             canvas.resize(p.logical);
@@ -7343,17 +7300,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         place_screen(surface.pixels(), canvas, bar_index);
         if (with_pointer && mouse) {
             const int number = pointer_number();
-            ui::draw_pointer(
-                canvas, *surface.pointer_images(), number, pointer_place(options, *mouse), comfort.pointer_size,
-                pointer_dot(number),
-                PointerClock::is_clock(number, laid_clock != 0 ? look_drawn.battle : stack.has("tactical")));
+            ui::draw_pointer(canvas, *surface.pointer_images(), number, ui::original_pointer_place(*mouse));
         }
     };
-    const render::Rgba32Image* laid_whole = nullptr;
     // The same picture with the clock of a wait that begins now, not shown yet. False: there is no pointer of ours.
     // The screen or question that was drawn may have closed in this round: its picture is still the one that is seen.
     const auto lay_clock = [&] {
-        if (drawn == Drawn::other || p != drawn_for || !mouse || !own_pointer() || window.unseen()) {
+        if (!drawn_plain || p != drawn_for || !mouse || !own_pointer() || window.unseen()) {
             return false;
         }
         laid_clock = session.clock.shown() ? session.clock.number() : session.clock.next();
@@ -7366,11 +7319,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         OPENMOO2_LOG_DEBUG("app", "the clock at the pointer: picture {}", laid_clock);
         g_clock_picture = laid_clock;
-        if (drawn == Drawn::whole) {
-            laid_whole = &compose(true, true);
-        } else {
-            paint_canvas(true);
-        }
+        g_clock_hot = look_drawn.clock_hot;
+        paint_canvas(true);
         laid_clock = 0;
         return true;
     };
@@ -7387,7 +7337,6 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         std::int32_t factor = 1;                           // its dots per dot of a letter
         ui::TurnLinePlace line{};                          // of the sign
         bool has_sign = false;
-        bool own_pointer = false;    // the game draws the pointer, else the system does
         bool system_waited = false;  // the sign came with the system's own waiting pointer
         ui::PointerSetPtr looks{};   // the set the system shows; null = its own arrow
         std::shared_ptr<const render::FontSet> fonts{};
@@ -7432,12 +7381,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 .light = kind == Seen::Kind::in_scene && beside ? stack.fade_level() : ui::ScreenStack::kFadeSteps,
                 .factor = factor,
                 .line = line,
-                .own_pointer = own_pointer(),
-                .looks = own_pointer() ? nullptr : pointer_set(),
+                .looks = pointer_set(),
                 .fonts = comforts.fonts(),
                 .german = session.language == Language::german};
     };
-    bool clock_laid = false;    // the picture for the sign has the clock at the pointer
     bool system_waits = false;  // the system's own waiting pointer is shown
     // Whether a set can show this number, itself or with the picture of the original's that stands in.
     const auto set_can_show = [&](const ui::PointerSetPtr& looks, int number, bool battle) {
@@ -7495,17 +7442,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         tell_test(picture);
         ++g_busy_signs;
-        if (clock_laid) {
-            ++g_clocks;
-            if (!session.clock.shown()) {
-                session.clock.count();
-            }
-        }
-        // Nothing can be clicked until the turn is over, so no place keeps the hand. The game's own pointer is in the
-        // picture already. The window goes on playing the film of a set, so the system's must not lie over it.
+        // Nothing can be clicked until the turn is over, so no place keeps the hand. The window goes on playing the
+        // film of a set, so the system's must not lie over it.
         if (seen.looks) {
             let_set_wait();
-        } else if (!seen.own_pointer) {
+        } else {
             window.show_wait_pointer(true);
             system_waits = true;
             ++g_waits;
@@ -7527,11 +7468,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         session.clock.hide();
         try {
             if (ticks_done - moved_at <= kStillMoving && lay_clock()) {
-                if (drawn == Drawn::whole) {
-                    window.present(*laid_whole, p);
-                } else {
-                    window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
-                }
+                window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
                 ++g_clocks;
             } else if (const auto looks = pointer_set(); looks && mouse && ticks_done - moved_at <= kStillMoving) {
                 const bool battle = stack.has("tactical");  // its pictures stay under the menu and the list of saves
@@ -7552,16 +7489,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         session.clock.count();
     };
     if (!classic_mode) {
-        // For the sign only: the original keeps its pointer in a turn that the player ends (#2506 wants the clock).
-        session.before_turn_runs = [&] {
-            try {
-                clock_laid = seen.kind != Seen::Kind::none && lay_clock();
-            } catch (const std::exception& e) {
-                clock_laid = false;
-                laid_clock = 0;
-                OPENMOO2_LOG_WARN("app", "the clock at the pointer is not laid: {}", e.what());
-            }
-        };
+        // The sign: the original keeps its pointer in a turn that the player ends (#2506 wants the clock).
         session.while_turn_runs = [&](const std::function<TurnStands()>& until_it_stands) {
             turn_stands = &until_it_stands;
             try {
@@ -7974,7 +7902,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // The original's pointer is an overlay of the displayed frame: not part of the screen picture (--snap) and
         // drawn only once the mouse was seen. The system pointer is hidden while the game has its own pictures.
         const bool original_pointer = own_pointer();
-        drawn = Drawn::other;
+        drawn_plain = false;
         if (const auto looks = original_pointer ? nullptr : pointer_set()) {
             const bool waits = session.clock.shown();
             const bool film = !stack.empty() && ui::is_film(stack.top()->name());  // the original shows none there
@@ -8023,8 +7951,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             film_stage.forget();
             // Beside the window a fade leaves the picture alone: the graphics card shows less of its light.
             const std::int32_t level = stack.fade_level();
-            const SceneStage::Shown shown =
-                compose_scene(original_pointer, beside ? ui::ScreenStack::kFadeSteps : level);
+            const SceneStage::Shown shown = compose_scene(beside ? ui::ScreenStack::kFadeSteps : level);
             window.present_scene(*shown.picture, scene_place.place, shown.fresh, p,
                                  beside ? level : ui::ScreenStack::kFadeSteps);
             tell_test(*shown.picture);
@@ -8035,16 +7962,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 backdrop_assets = session.assets.get();
                 backdrop.load(*session.assets);
             }
-            const render::Rgba32Image& whole = compose(original_pointer);
+            const render::Rgba32Image& whole = compose();
             window.present(whole, p);
-            drawn = Drawn::whole;
-            g_clocks += original_pointer && mouse && session.clock.shown() ? 1 : 0;
             tell_test(whole);
             note_seen(Seen::Kind::whole, &whole);
         } else {
             paint_canvas(original_pointer);
             window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
-            drawn = Drawn::plain;
+            drawn_plain = true;
             g_clocks += original_pointer && mouse && session.clock.shown() ? 1 : 0;
             if (options.test_picture) {
                 render::Rgba32Image shown;
@@ -8087,7 +8012,6 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     }
     window.on_session_end({});  // nothing is left to save
     session.while_turn_runs = {};
-    session.before_turn_runs = {};
     session.before_load = {};
     session.net_game.reset();  // the others hear that this program goes
     last_save.loop_ended();

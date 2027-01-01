@@ -207,7 +207,7 @@ TEST_CASE("main menu: which runs begin with its opening", "[app][options][menu]"
     CHECK(app::plays_menu_opening(o));
 }
 
-TEST_CASE("widescreen: the screen in the middle, darkened stars around it, the pointer on top", "[app][scene][wide]") {
+TEST_CASE("widescreen: the screen in the middle, darkened stars around it", "[app][scene][wide]") {
     content::DataFiles files(test::make_galaxy_data("openmoo2-wide-stage"));
     ui::Assets assets(files);
     ui::Backdrop backdrop;
@@ -224,7 +224,7 @@ TEST_CASE("widescreen: the screen in the middle, darkened stars around it, the p
     CHECK(app::picture_origin({960, 540}, {960, 480}) == render::Point{0, 30});
     CHECK(app::picture_origin({961, 541}, {960, 540}) == render::Point{0, 0});
     {
-        const render::Rgba32Image& p = stage.compose(surface, {960, 540}, &backdrop, 10, std::nullopt);
+        const render::Rgba32Image& p = stage.compose(surface, {960, 540}, &backdrop, 10);
         CHECK(p.size == render::Size{960, 540});
         CHECK(red(p, {160, 30}) == 255);
         CHECK(red(p, {799, 509}) == 255);
@@ -235,17 +235,10 @@ TEST_CASE("widescreen: the screen in the middle, darkened stars around it, the p
         CHECK(p.bytes[3] == 255);
     }
     // Half faded: the screen and the stars around it.
-    CHECK(red(stage.compose(surface, {960, 540}, &backdrop, 5, std::nullopt), {160, 30}) < 130);
-    CHECK(red(stage.compose(surface, {960, 540}, &backdrop, 0, std::nullopt), {30, 30}) == 0);
+    CHECK(red(stage.compose(surface, {960, 540}, &backdrop, 5), {160, 30}) < 130);
+    CHECK(red(stage.compose(surface, {960, 540}, &backdrop, 0), {30, 30}) == 0);
     // Without a star field: black.
-    CHECK(red(stage.compose(surface, {960, 540}, nullptr, 10, std::nullopt), {30, 30}) == 0);
-
-    formats::PaletteEntry images{};
-    images.cursors[0].fill(1);
-    const app::WideStage::Pointer pointer{&images, 1, {4, 5}};
-    const render::Rgba32Image& p = stage.compose(surface, {960, 540}, &backdrop, 10, pointer);
-    CHECK(red(p, {4, 5}) == 255);  // the pointer is visible outside the screen too
-    CHECK(red(p, {3, 5}) == 0);
+    CHECK(red(stage.compose(surface, {960, 540}, nullptr, 10), {30, 30}) == 0);
 }
 
 TEST_CASE("height of the canvas: a tall picture fills the stage", "[app][tall]") {
@@ -258,11 +251,11 @@ TEST_CASE("height of the canvas: a tall picture fills the stage", "[app][tall]")
     const auto red = [](const render::Rgba32Image& p, render::Point at) {
         return p.bytes[static_cast<std::size_t>(at.y) * p.pitch() + static_cast<std::size_t>(at.x) * 4];
     };
-    const render::Rgba32Image& full = stage.compose(surface, {960, 525}, nullptr, 10, std::nullopt);
+    const render::Rgba32Image& full = stage.compose(surface, {960, 525}, nullptr, 10);
     CHECK(red(full, {0, 0}) == 255);
     CHECK(red(full, {959, 524}) == 255);
     // On a larger stage it stands in the middle, black around it without a star field.
-    const render::Rgba32Image& middle = stage.compose(surface, {1000, 545}, nullptr, 10, std::nullopt);
+    const render::Rgba32Image& middle = stage.compose(surface, {1000, 545}, nullptr, 10);
     CHECK(red(middle, {20, 10}) == 255);
     CHECK(red(middle, {979, 534}) == 255);
     CHECK(red(middle, {20, 9}) == 0);
@@ -318,7 +311,7 @@ TEST_CASE("widescreen: a painted scene stands in a frame before the star field (
     };
     const auto light = [](int colour) { return colour * 255 / 63; };
     {
-        const render::Rgba32Image& p = stage.compose(surface, {854, 480}, &backdrop, 10, std::nullopt, true);
+        const render::Rgba32Image& p = stage.compose(surface, {854, 480}, &backdrop, 10, true);
         for (const std::int32_t y : {0, 77, 240, 479}) {
             CAPTURE(y);
             CHECK(red(p, 107, y) == 255);  // the scene
@@ -335,18 +328,17 @@ TEST_CASE("widescreen: a painted scene stands in a frame before the star field (
         CHECK(red(p, 30, 30) < 40);
     }
     // The frame fades with the scene.
-    CHECK(std::abs(red(stage.compose(surface, {854, 480}, &backdrop, 5, std::nullopt, true), 106, 9) - light(41) / 2) <=
-          1);
-    CHECK(red(stage.compose(surface, {854, 480}, &backdrop, 0, std::nullopt, true), 106, 9) == 0);
+    CHECK(std::abs(red(stage.compose(surface, {854, 480}, &backdrop, 5, true), 106, 9) - light(41) / 2) <= 1);
+    CHECK(red(stage.compose(surface, {854, 480}, &backdrop, 0, true), 106, 9) == 0);
     // Every other screen stands before the star field alone, at 4:3 nothing is around the scene, and without the
     // game's pictures it is black.
-    CHECK(red(stage.compose(surface, {854, 480}, &backdrop, 10, std::nullopt), 106, 9) == 0);
-    CHECK(stage.compose(surface, {640, 480}, &backdrop, 10, std::nullopt, true).size == render::Size{640, 480});
-    CHECK(red(stage.compose(surface, {854, 480}, nullptr, 10, std::nullopt, true), 106, 9) == 0);
+    CHECK(red(stage.compose(surface, {854, 480}, &backdrop, 10), 106, 9) == 0);
+    CHECK(stage.compose(surface, {640, 480}, &backdrop, 10, true).size == render::Size{640, 480});
+    CHECK(red(stage.compose(surface, {854, 480}, nullptr, 10, true), 106, 9) == 0);
     // Less room than a rail: its inner columns.
-    CHECK(std::abs(red(stage.compose(surface, {660, 480}, &backdrop, 10, std::nullopt, true), 0, 9) - light(32)) <= 1);
+    CHECK(std::abs(red(stage.compose(surface, {660, 480}, &backdrop, 10, true), 0, 9) - light(32)) <= 1);
     // A window higher than 4:3 (#617): nothing of the scene or its frame above and below.
-    const render::Rgba32Image& tall = stage.compose(surface, {960, 600}, &backdrop, 10, std::nullopt, true);
+    const render::Rgba32Image& tall = stage.compose(surface, {960, 600}, &backdrop, 10, true);
     CHECK(red(tall, 159, 60) > 0);
     CHECK(red(tall, 159, 539) > 0);
     for (const std::int32_t x : {159, 400, 800}) {
@@ -516,36 +508,4 @@ TEST_CASE("a window below 640x480 shows the whole picture in Classic and with wi
             CHECK_FALSE(p.sharp);
         }
     }
-}
-
-TEST_CASE("pointer size: over the stage the point that clicks stays (#2425)", "[app][wide][pointer]") {
-    ui::Surface surface;
-    surface.set_size({960, 540});
-    formats::Vga6Palette colours{};
-    colours[1] = {63, 63, 63};
-    surface.set_palette(colours);
-    app::WideStage stage;
-    const auto red = [](const render::Rgba32Image& p, std::int32_t x, std::int32_t y) {
-        return p.bytes[static_cast<std::size_t>(y) * p.pitch() + static_cast<std::size_t>(x) * 4];
-    };
-    formats::PaletteEntry full{}, middle{};
-    full.cursors[0].fill(1);
-    middle.cursors[0][12 * formats::kCursorSize + 12] = 1;
-    for (const int percent : {75, 100, 125, 150, 200, 400}) {
-        INFO(percent);
-        const std::int32_t side = 24 * percent / 100;
-        app::WideStage::Pointer pointer{&full, 1, {200, 100}, 1, percent, 0};
-        const render::Rgba32Image& a = stage.compose(surface, {960, 540}, nullptr, 10, pointer);
-        CHECK(red(a, 200, 100) == 255);
-        CHECK(red(a, 199, 100) == 0);
-        CHECK(red(a, 200 + side - 1, 100 + side - 1) == 255);
-        CHECK(red(a, 200 + side, 100) == 0);
-        pointer = {&middle, 1, {200, 100}, 1, percent, ui::kBattlePointerHot};
-        CHECK(red(stage.compose(surface, {960, 540}, nullptr, 10, pointer), 212, 112) > 120);
-    }
-    // Cut at the edges of the stage.
-    CHECK_NOTHROW(
-        stage.compose(surface, {960, 540}, nullptr, 10, app::WideStage::Pointer{&full, 1, {950, 530}, 2, 400, 0}));
-    CHECK_NOTHROW(
-        stage.compose(surface, {960, 540}, nullptr, 10, app::WideStage::Pointer{&full, 1, {0, 0}, 1, 400, 12}));
 }

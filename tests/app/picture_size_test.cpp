@@ -166,7 +166,7 @@ struct Shown {
         ui::Surface surface;
         surface.set_palette(colours);
         stack.draw(surface);
-        picture = &stage.compose(surface, p.logical, nullptr, 10, std::nullopt);
+        picture = &stage.compose(surface, p.logical, nullptr, 10);
         palette = surface.rgb_palette();
         origin = app::picture_origin(p.logical, stack.picture_size());
     }

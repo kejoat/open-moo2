@@ -2,11 +2,10 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A scene in true colours in the window (#904, docs/design/own-pictures.md, Remake only): the painted scene, over it
-// the texts, menus and boxes of the 640x480 screen, the mouse pointer, and the fade. Made with the window's own pixels,
+// the texts, menus and boxes of the 640x480 screen, and the fade. Made with the window's own pixels,
 // whatever its width.
 #include <array>
 #include <cstdint>
-#include <optional>
 
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/scaling.hpp"
@@ -37,10 +36,9 @@ public:
     // The screens are drawn twice, with the scene's first and second hole colour; what differs is where the scene shows
     // through, a little or whole. So boxes that only darken what lies below them darken the scene.
     void first_drawing(const ui::Surface& surface) { first_ = surface.pixels(); }
-    // `second` = the second drawing. `pointer` stands at a pixel of the stage, `origin` is the screen's place there.
+    // `second` = the second drawing.
     [[nodiscard]] Shown compose(const ui::TrueScene& scene, const ui::SceneFrame& frame, const ui::Surface& second,
-                                std::int32_t fade_level, const std::optional<WideStage::Pointer>& pointer,
-                                render::Point origin);
+                                std::int32_t fade_level);
     // The picture it has put together last.
     [[nodiscard]] const render::Rgba32Image& last() const noexcept { return picture_; }
     // Another screen is shown: the next scene starts anew.
@@ -53,9 +51,6 @@ private:
         ui::SceneFrame frame{};
         std::int32_t fade = 0;
         formats::Palette palette{};
-        int pointer = 0;
-        render::Point at{};
-        int pointer_percent = 100;
     };
     render::Framebuffer8 first_;
     render::Framebuffer8 old_first_;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// A true-colour scene with the 256-colour screen, the pointer and the fade over it.
+// A true-colour scene with the 256-colour screen and the fade over it.
 #include "scene_stage.hpp"
 
 #include <algorithm>
@@ -55,21 +55,13 @@ SceneArea scene_area(const render::Presentation& p, render::Size window, render:
 }
 
 SceneStage::Shown SceneStage::compose(const ui::TrueScene& scene, const ui::SceneFrame& frame,
-                                      const ui::Surface& second, std::int32_t fade_level,
-                                      const std::optional<WideStage::Pointer>& pointer, render::Point origin) {
+                                      const ui::Surface& second, std::int32_t fade_level) {
     const formats::Palette palette = second.rgb_palette();
-    const Made now{.scene = scene.number,
-                   .frame = frame,
-                   .fade = fade_level,
-                   .palette = palette,
-                   .pointer = pointer && pointer->images != nullptr ? pointer->number : -1,
-                   .at = pointer ? pointer->at : render::Point{},
-                   .pointer_percent = pointer ? pointer->percent : 100};
+    const Made now{.scene = scene.number, .frame = frame, .fade = fade_level, .palette = palette};
     const auto same = [](const render::Framebuffer8& a, const render::Framebuffer8& b) {
         return a.size() == b.size() && std::ranges::equal(a.pixels(), b.pixels());
     };
     if (made_ && now.scene == last_.scene && now.frame == last_.frame && now.fade == last_.fade &&
-        now.pointer == last_.pointer && now.at == last_.at && now.pointer_percent == last_.pointer_percent &&
         now.palette == last_.palette && same(first_, old_first_) && same(second.pixels(), old_second_)) {
         return {.picture = &picture_, .fresh = false};
     }
@@ -90,10 +82,6 @@ SceneStage::Shown SceneStage::compose(const ui::TrueScene& scene, const ui::Scen
             std::ranges::copy(glass.pixel, screen.bytes.begin() + static_cast<std::ptrdiff_t>(i * 4));
         }
         lay_sharp(picture_, screen, frame.left, frame.top, frame.scale);
-    }
-    if (now.pointer >= 0) {
-        lay_pointer(picture_, *pointer, palette, frame.left - (origin.x * frame.scale),
-                    frame.top - (origin.y * frame.scale), frame.scale);
     }
     render::dim(picture_, fade_level);
     old_first_ = first_;

@@ -2,10 +2,9 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Widescreen presentation (issue #164, docs/design/widescreen.md): which scaling a run uses, and the finished picture
-// of the window: the screen in the middle, the star field around it, the mouse pointer on top.
+// of the window: the screen in the middle, the star field around it.
 #include <cstdint>
 #include <functional>
-#include <optional>
 
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
@@ -99,19 +98,11 @@ private:
 // Puts together the picture of a widescreen window.
 class WideStage {
 public:
-    struct Pointer {
-        const formats::PaletteEntry* images = nullptr;
-        int number = 0;
-        render::Point at{};       // stage pixel
-        std::int32_t factor = 1;  // stage pixels per pixel of the pointer: it has the dots of the boxes (#454)
-        int percent = 100;        // the size the player has chosen (#2425)
-        std::int32_t hot = 0;     // the point that clicks (ui::Screen::pointer_hot)
-    };
     // `fade_level` 0..10 as ScreenStack::fade_level(); `backdrop` null = black around the screen; `framed`: the screen
     // is a painted scene and stands in a frame (ui::Screen::framed).
     [[nodiscard]] const render::Rgba32Image& compose(const ui::Surface& surface, render::Size stage,
                                                      ui::Backdrop* backdrop, std::int32_t fade_level,
-                                                     const std::optional<Pointer>& pointer, bool framed = false);
+                                                     bool framed = false);
 
 private:
     render::Framebuffer8 canvas_;
