@@ -117,6 +117,28 @@ std::set<TextName> meant_by(const Document& document, const Plan& from, const Pl
     return out;
 }
 
+// The guide lets go of an ending with several pages. A page of it that still has the program's words about the goals
+// follows them all the same (#2798). `document` = with the commands that are there already.
+void pages_follow(const Document& document, const Plan& from, const Plan& to, std::vector<Command>& commands,
+                  std::set<TextName>& meant) {
+    const std::string was = own_end(from), now = own_end(to);
+    if (was == now) {
+        return;
+    }
+    Ids fresh;
+    for (const Path& named : end_pages_named(document, to.map)) {
+        if (words_shown(document, named) != was) {
+            continue;
+        }
+        OwnText text = own_text(document, named, {}, &fresh);  // another part that shares it keeps the old words
+        if (text.before.empty()) {
+            meant.insert(name_of(text.at));
+        }
+        std::ranges::move(text.before, std::back_inserter(commands));
+        commands.push_back(set_value(std::move(text.at), text_value(now)));
+    }
+}
+
 // A plan that was made while a text was being typed (`was`), with the words that stand there now that it is finished.
 void follow(Plan& to, const Plan& was, const Plan& now) {
     const auto words = [](std::string& wanted, const std::string& before, const std::string& after) {
@@ -690,6 +712,9 @@ Words Work::change(std::string step, Plan to) {
             return *named;
         }
     }
+    if (Document trial = document_.without_steps(); trial.change({}, what->commands)) {
+        pages_follow(trial, plan_, to, what->commands, what->words);
+    }
     if (what->commands.empty() && plan_ == to) {
         return {};  // nothing was different
     }
@@ -938,15 +963,19 @@ Expected<Work::Change, Words> Work::with_words(std::vector<Command> commands) co
     if (after.ends && plan_.ends && plan_.end == own_end(plan_)) {
         after.end = own_end(*now);
     }
-    if (after == *now) {
-        return out;
+    if (after != *now) {
+        auto more = plan_changes(trial, after);
+        if (!more) {
+            return Unexpected<Words>{more.error()};
+        }
+        out.words = meant_by(trial, *now, after);
+        const bool taken = trial.change({}, *more).has_value();
+        std::ranges::move(*more, std::back_inserter(out.commands));
+        if (!taken) {
+            return out;  // whoever carries it out says why
+        }
     }
-    auto more = plan_changes(trial, after);
-    if (!more) {
-        return Unexpected<Words>{more.error()};
-    }
-    out.words = meant_by(trial, *now, after);
-    std::ranges::move(*more, std::back_inserter(out.commands));
+    pages_follow(trial, plan_, after, out.commands, out.words);
     return out;
 }
 

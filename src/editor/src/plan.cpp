@@ -31,6 +31,7 @@ struct Parts {
     const JsonValue* package = nullptr;
     const JsonValue* map = nullptr;
     const JsonValue* ending = nullptr;  // whose words belong to the map: a victory leads there
+    const JsonValue* paged = nullptr;   // the same when it has other pages than the one the guide shows
     std::size_t map_at = 0;
     std::string words_file{};  // "text/en.json"
     const JsonValue* words = nullptr;
@@ -78,9 +79,10 @@ Parts parts_of(const Document& document, std::string_view station) {
         out.ending = ending_after(*out.map, nodes);
         // Round a single map somebody has written more (#1778): the first ending belongs to it.
         out.ending = out.ending == nullptr && maps == 1 ? first_ending : out.ending;
-        if (out.ending != nullptr &&
-            (text_in(*out.ending, "result") != "victory" || page_text(list_in(*out.ending, "epilogue")).empty())) {
+        if (out.ending != nullptr && text_in(*out.ending, "result") != "victory") {
             out.ending = nullptr;
+        } else if (out.ending != nullptr && page_text(list_in(*out.ending, "epilogue")).empty()) {
+            out.paged = std::exchange(out.ending, nullptr);
         }
     }
     out.package = out.file->find("package");
@@ -853,6 +855,22 @@ Path end_named(const Document& document, std::string_view map) {
     const auto at = static_cast<std::size_t>(p.ending - list_in(*p.file, kStations).data());
     return {std::string{kMain},      std::string{kStations}, at,
             std::string{"epilogue"}, std::size_t{0},         std::string{"text"}};
+}
+std::vector<Path> end_pages_named(const Document& document, std::string_view map) {
+    const Parts p = parts_of(document, map);
+    std::vector<Path> out;
+    if (p.paged == nullptr) {
+        return out;
+    }
+    const auto at = static_cast<std::size_t>(p.paged - list_in(*p.file, kStations).data());
+    const std::vector<JsonValue>& pages = list_in(*p.paged, "epilogue");
+    for (std::size_t n = 0; n < pages.size(); ++n) {
+        if (!text_in(pages[n], "text").empty()) {
+            out.push_back(
+                {std::string{kMain}, std::string{kStations}, at, std::string{"epilogue"}, n, std::string{"text"}});
+        }
+    }
+    return out;
 }
 Path name_named(const Document& document, std::string_view place, std::string_view map) {
     const Parts p = parts_of(document, map);
