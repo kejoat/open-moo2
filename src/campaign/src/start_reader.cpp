@@ -21,12 +21,14 @@ constexpr int kLastPick = static_cast<int>(sim::kPickBytes) - 1, kLastGroup = 9,
 struct Range {
     int low = 0, high = 0, begins = 0;
 };
-Range range_of(StartOption option) noexcept {
+// `taken`: what the player can have taken. More than eight empires have a banner each, so "ask" goes on to the last
+// one there is; an author names only the eight that every map has.
+Range range_of(StartOption option, bool taken = false) noexcept {
     switch (option) {
         case StartOption::race:
             return {0, kLastRace, 0};
         case StartOption::banner:
-            return {0, kLastBanner, 0};
+            return {0, taken ? int{sim::kMostPlayers} - 1 : kLastBanner, 0};
         case StartOption::game_level:
             return {0, sim::kDifficultyCount - 1, 2};
         case StartOption::size:
@@ -49,8 +51,8 @@ bool is_switch(StartOption option) noexcept {
 }
 
 // What a value may be, for the sentences.
-std::string wanted(StartOption option, bool german) {
-    const Range r = range_of(option);
+std::string wanted(StartOption option, bool german, bool taken) {
+    const Range r = range_of(option, taken);
     if (is_switch(option)) {
         return german ? "true oder false" : "true or false";
     }
@@ -96,19 +98,19 @@ std::span<const JsonValue> StartReader::list(const JsonValue& v, std::string_vie
 
 // ---- the forms of an option ----
 
-std::optional<int> StartReader::value(const JsonValue& v, StartOption option) const {
+std::optional<int> StartReader::value(const JsonValue& v, StartOption option, bool taken) const {
     if (is_switch(option) && v.is_bool()) {
         return v.boolean ? 1 : 0;
     }
     if (option == StartOption::race && v.is_string() && v.string == "own") {
         return kOwnRace;
     }
-    const Range r = range_of(option);
+    const Range r = range_of(option, taken);
     if (!is_switch(option) && v.is_integer() && v.integer >= r.low && v.integer <= r.high) {
         return static_cast<int>(v.integer);
     }
-    tell_(v.line, std::format("\"{}\" is {}, not {}", to_string(option), wanted(option, false), json_excerpt(v)),
-          std::format("\"{}\" ist {}, nicht {}", to_string(option), wanted(option, true), json_excerpt(v)));
+    tell_(v.line, std::format("\"{}\" is {}, not {}", to_string(option), wanted(option, false, taken), json_excerpt(v)),
+          std::format("\"{}\" ist {}, nicht {}", to_string(option), wanted(option, true, taken), json_excerpt(v)));
     return std::nullopt;
 }
 
@@ -173,10 +175,8 @@ void StartReader::option(const JsonValue& v, StartOption option, Open& out) cons
     out = Open{.line = v.line};
     const std::string_view name = to_string(option);
     if (v.is_string() && v.string == "ask") {
-        const Range r = range_of(option);
-        // More than eight empires have a banner each, so a free choice goes on to the last one there is.
-        const int high = option == StartOption::banner ? int{sim::kMostPlayers} - 1 : r.high;
-        for (int n = r.low; n <= high; ++n) {
+        const Range r = range_of(option, true);
+        for (int n = r.low; n <= r.high; ++n) {
             out.values.push_back(n);
         }
         if (option == StartOption::race) {
@@ -355,7 +355,7 @@ void StartReader::chosen(const JsonValue& v, Condition& out) const {
     }
     out.number = static_cast<int>(*option);
     for (const JsonValue& item : list(*values, "one_of", 1, kMaxChoiceValues)) {
-        if (const auto one = value(item, *option)) {
+        if (const auto one = value(item, *option, true)) {
             add_once(out.values, *one);
         }
     }

@@ -37,7 +37,7 @@ Four places in the file; three of them exist.
 | `player` | `race` | 0 to 12, and `"own"` for an own race; `"ask"` = the 13 and an own one | a mistake, as today |
 | | `own_race` | only with `"own"` or `"ask"`, see below | 10 picks, as in a normal game |
 | | `ruler` | a text key = fixed; `"ask"` | a name of the race, nobody asks |
-| | `banner` | 0 to 7; `"ask"` offers 13 when more than eight empires play | colour 0 |
+| | `banner` | 0 to 7; `"ask"` offers 13 when more than eight empires play, and `chosen` may ask for all of them | colour 0 |
 | | `screens` | `"new_game"`: all windows, also when nothing is open; the ruler's name and the banner are the player's then, whatever stands beside it (the tutorial, #532) | only windows in which something is open |
 | `difficulty` | `levels` (new) | `easy`, `normal`, `hard`: those the list offers | all three, as today |
 | | `game_levels` | as today, one of the game's five levels for each of the three; or `"ask"`: the window offers all five, and the first two count as `easy`, the third as `normal`, the last two as `hard`. Not together with `levels` | as today |
