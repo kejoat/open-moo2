@@ -288,6 +288,8 @@ TEST_CASE("text rule: a repair that was pressed while its text was typed writes 
     const Path star = name_named(b.work->document(), b.work->plan().tasks.back().place, "map");
     // Emptied in the table, the name comes back when the field is left; the page complains of it until then.
     REQUIRE(b.work->type_row("t", b.row(star), "").empty());
+    b.work->tick(300);  // wait for the repair without leaving the field
+    REQUIRE(b.work->typing());
     const auto point = std::ranges::find(b.work->points(), Point::Repair::plan, &Point::repair);
     INFO(b.points());
     REQUIRE(point != b.work->points().end());

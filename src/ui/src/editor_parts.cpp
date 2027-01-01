@@ -393,7 +393,11 @@ editor::RuleNames data_names(std::shared_ptr<const EditorNames> names) {
     return out;
 }
 
-Bilingual lamp_words(editor::Work::Lamp lamp) noexcept {
+Bilingual lamp_words(const editor::Work& work) noexcept {
+    const auto lamp = work.lamp();
+    if (work.checking() && lamp == editor::Work::Lamp::saving) {
+        return {"checking ...", "prüft ..."};
+    }
     constexpr std::array<Bilingual, 5> kLamps{{{"", ""},
                                                {"saved", "gespeichert"},
                                                {"saving ...", "speichert ..."},

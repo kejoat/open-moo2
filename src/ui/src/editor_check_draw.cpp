@@ -138,7 +138,7 @@ void CheckScreen::draw_status(NativePainter& painter, const Places& at) {
     const std::size_t count = text_lines(words, right - left, at.font->measure()).size();
     editor_parts::draw_sentence(ink, *at.font, at.status, left, right, words);
     heard(words, count > 2 ? right - left + 1 : 0, right - left);
-    const std::string lamp = say(lamp_words(work().lamp()));
+    const std::string lamp = say(lamp_words(work()));
     painter.text(trouble ? kNotSaved : kSaved, {at.saved.x, at.saved.y + 4}, shortened(painter, kSaved, lamp, 130),
                  TextPlace::right);
 }

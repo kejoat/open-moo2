@@ -415,7 +415,7 @@ void MapRulesScreen::draw_status(NativePainter& painter, const Places& at) {
     if (at.tabs.empty() && taking()) {
         return;  // CLOSE stands there; what went wrong with saving is said in the line above
     }
-    const std::string lamp = say(lamp_words(work().lamp()));
+    const std::string lamp = say(lamp_words(work()));
     const std::int32_t beside = at.tabs.empty()               ? at.saved.x - 110
                                 : at.list_all.y < at.status.y ? at.list_all.x + at.list_all.w + kSocket
                                                               : at.tabs.back().x + at.tabs.back().w + kSocket;

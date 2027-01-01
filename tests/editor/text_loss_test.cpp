@@ -492,13 +492,10 @@ TEST_CASE("text loss review: a letter of a name asks the game once more than any
     const std::string first = *known.begin();
     b.by_hand({words(kEn, page, "So many: {counter:" + first + "}!"),
                words(kDe, page, "So viele: {counter:" + first + "}!")});
-    // What the page itself asks after every letter: twice when a mistake has a line.
-    std::size_t before = times_judged();
-    (void)b.work->document().check();
-    const std::size_t shown = times_judged() - before;
+    // The rename checks its references immediately. The check for display waits for a pause (#2684).
     std::string now = first;
     const auto type = [&](const std::string& said) {
-        before = times_judged();
+        const auto before = times_judged();
         const auto done = b.work->type_id("a name", IdKind::variable, "map", now, said);
         REQUIRE(done.has_value());
         now = *done;
@@ -507,13 +504,13 @@ TEST_CASE("text loss review: a letter of a name asks the game once more than any
         CHECK(b.at(kDe, page) == "So viele: {counter:" + now + "}!");
         return times_judged() - before;
     };
-    CHECK(type("The") == shown + 2);  // and once for the name of before
-    CHECK(type("The blue") == shown + 1);
-    CHECK(type("The blue ones") == shown + 1);
+    CHECK(type("The") == 2);  // and once for the name of before
+    CHECK(type("The blue") == 1);
+    CHECK(type("The blue ones") == 1);
     CHECK(now == "the_blue_ones");
-    CHECK(type("") == shown);  // it is what it was
+    CHECK(type("") == 0);  // it is what it was
     CHECK(now == first);
-    CHECK(type("Red") == shown + 1);
+    CHECK(type("Red") == 1);
     b.work->finish_typing();
     REQUIRE(b.work->undo());  // all of it is one step
     CHECK(ids_of(b.work->document(), IdKind::variable, "map") == Ids{first});

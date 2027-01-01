@@ -686,7 +686,7 @@ void ChartScreen::draw_status(NativePainter& painter, const Places& at) {
     }
     editor_parts::draw_sentence(ink, *at.font, at.status, left, right, words);
     heard(words, count > 2 ? right - left + 1 : 0, right - left);
-    const std::string lamp = say(lamp_words(work().lamp()));
+    const std::string lamp = say(lamp_words(work()));
     // Beside the tabs of a narrow panel "saved" has room, the longer words only a lamp.
     const std::int32_t beside = at.tabs.empty()               ? at.saved.x - 110
                                 : at.list_all.y < at.status.y ? at.list_all.x + at.list_all.w + kSocket

@@ -240,6 +240,39 @@ TEST_CASE("text table: a translation stands where the main language has the text
     CHECK(bytes(b.work->document()) == before);
 }
 
+// A pause updates the list without splitting the field's one undo step.
+TEST_CASE("text table: the reader waits for a pause in typing (#2684)", "[editor][texts]") {
+    Bench b;
+    b.german();
+    const std::string key = b.table().rows.front().key;
+    const auto before = times_judged();
+    REQUIRE(b.work->type_translation("t", key, "de", "A").empty());
+    b.work->tick(250);
+    REQUIRE(b.work->type_translation("t", key, "de", "Ab").empty());
+    b.work->tick(299);
+    CHECK(b.work->checking());
+    CHECK(b.work->lamp() == Work::Lamp::saving);
+    CHECK(b.work->advice().text.en == "Checking ...");
+    CHECK(times_judged() == before);
+    b.work->tick(1);
+    CHECK_FALSE(b.work->checking());
+    CHECK(times_judged() == before + 1);
+    CHECK(b.work->typing());
+    REQUIRE(b.work->type_translation("t", key, "de", "Abc").empty());
+    CHECK(times_judged() == before + 1);
+    b.work->finish_typing();
+    CHECK(times_judged() == before + 2);
+    REQUIRE(b.work->undo());
+    CHECK_FALSE(words_in(b.work->document(), "de").contains(key));
+    REQUIRE(b.work->redo());
+    CHECK(words_in(b.work->document(), "de").at(key) == "Abc");
+    REQUIRE(b.work->type_translation("t", key, "de", "Abcd").empty());
+    REQUIRE(b.work->checking());
+    REQUIRE(b.work->save_now());
+    CHECK_FALSE(b.work->checking());
+    CHECK(b.work->lamp() == Work::Lamp::saved);
+}
+
 TEST_CASE("text table: out and in again changes no letter", "[editor][texts]") {
     Bench b;
     for (int n = 0; n < 5; ++n) {
