@@ -192,12 +192,8 @@ std::string last_save_words(const Session& session) {
     const std::int32_t turn = ui::shown_turn(static_cast<std::int32_t>(newest->progress.stardate) - kFirstStardate);
     // "SAVE3" is slot 3; every other file has its name.
     const std::string name = content::to_utf8(file.stem());
-    constexpr std::string_view kSlot = "SAVE";
-    int slot = 0;
-    const char* const last = name.data() + name.size();
-    const bool numbered = is_slot_file(file) && name.starts_with(kSlot) &&
-                          std::from_chars(name.data() + kSlot.size(), last, slot).ptr == last && slot > 0;
-    return numbered
+    const int slot = slot_number(file);
+    return slot > 0
                ? words(session, std::format("slot {}, turn {}", slot, turn),
                        std::format("Platz {}, Spielzug {}", slot, turn))
                : words(session, std::format("{}, turn {}", name, turn), std::format("{}, Spielzug {}", name, turn));

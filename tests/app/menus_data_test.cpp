@@ -48,6 +48,7 @@
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/options_screen.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
+#include "openmoo2/ui/save_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "running_game.hpp"
 #include "tutorial_play.hpp"
@@ -1115,7 +1116,9 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             p.key('s');
             ui::InputEvent click;
             click.button = ui::MouseButton::left;
-            click.pos = {200, 25 + 24 + 31 * 2 + 10};  // the third row
+            const render::Rect third = ui::load_row_rect(ui::LoadPage::saves, 2);
+            click.pos = classic ? render::Point{200, 25 + 24 + 31 * 2 + 10}  // the third row
+                                : render::Point{third.x + 200, third.y + 10};
             click.type = ui::InputEvent::Type::mouse_down;
             p.stack.handle(click);
             click.type = ui::InputEvent::Type::mouse_up;
@@ -1140,7 +1143,7 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             REQUIRE(p.top() == "confirm-box");
             CHECK(date_there() == 35120);
             p.escape();
-            CHECK(p.top() == "game-menu");
+            CHECK(p.top() == "save-list");
             CHECK(date_there() == 35120);
             click.type = ui::InputEvent::Type::mouse_down;
             p.stack.handle(click);
@@ -1154,8 +1157,10 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             REQUIRE(p.top() == "confirm-box");
             p.key('y');  // there is room again
             CHECK(date_there() == 35101);
-            p.stack.tick();
-            CHECK(p.top() != "game-menu");  // written, so the menu closes as after every save
+            for (int n = 0; n < 60 && p.top() != "galaxy-map"; ++n) {
+                p.stack.tick();
+            }
+            CHECK(p.top() == "galaxy-map");  // written, so the window and the menu close as after every save
         }
     }
 }
@@ -1815,19 +1820,21 @@ TEST_CASE("menus: the words of a save without a name, of a closed folder and of 
     REQUIRE(app::load_game(p.options, p.session, dir / "SAVE10.GAM").has_value());
     auto menu = app::open_game_menu(p.options, p.session, p.game);
     REQUIRE(menu.has_value());
-    auto* screen = dynamic_cast<ui::GameMenuScreen*>(menu->get());
-    REQUIRE(screen != nullptr);
+    p.stack.push(std::move(*menu));
     ui::Surface surface;
     for (int n = 0; n < 40; ++n) {  // the panel comes out
-        (void)screen->tick();
+        p.stack.tick();
     }
-    (void)screen->handle(press(ui::Key::character, 's'));
-    screen->draw(surface);
-    REQUIRE(screen->state().page == ui::GameMenuPage::save);
-    CHECK(screen->state().lists.at(0).rows[0].stardate == "needs other rules");
+    p.key('s');
+    const auto* window = dynamic_cast<const ui::SaveScreen*>(p.stack.top());
+    REQUIRE(window != nullptr);
+    CHECK(window->slots().at(0).row.stardate == "needs other rules");
+    CHECK(window->slots().at(0).tag == "Slot 1");
     p.session.language = Language::german;
     ui::set_access_look({}, Language::german);
-    screen->draw(surface);
-    CHECK(screen->state().lists.at(0).rows[0].stardate == "braucht andere Regeln");
+    p.stack.tick();
+    p.stack.draw(surface);
+    CHECK(window->slots().at(0).row.stardate == "braucht andere Regeln");
+    CHECK(window->slots().at(0).tag == "Platz 1");
     ui::set_access_look({}, Language::english);
 }

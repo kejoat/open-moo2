@@ -9,6 +9,7 @@
 #endif
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cstring>
 #include <ctime>
@@ -524,38 +525,88 @@ SaveSlot look_again(SaveSlot slot, std::optional<DataLanguage> names) {
     return read_save_slot(slot.file, slot.number, names);
 }
 
-bool stands_in_slot(const std::array<SlotFiles, kSaveSlots>& slots, const fs::path& file) {
+bool stands_in_slot(std::span<const SlotFiles> slots, const fs::path& file) {
     return std::ranges::any_of(slots, [&file](const SlotFiles& s) { return s.first == file || s.second == file; });
 }
 
-bool is_slot_file(const fs::path& file) {
+int slot_number(const fs::path& file) {
+    constexpr std::string_view kSlot = "SAVE";
     const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
-    for (int n = 1; n <= kSaveSlots; ++n) {
-        if (stem == std::format("SAVE{}", n)) {
-            return true;
-        }
+    if (!stem.starts_with(kSlot) || stem.size() == kSlot.size() || stem[kSlot.size()] == '0') {
+        return 0;
     }
-    return false;
+    int number = 0;
+    const char* const last = stem.data() + stem.size();
+    const auto [end, ec] = std::from_chars(stem.data() + kSlot.size(), last, number);
+    return ec == std::errc{} && end == last && number >= 1 && number <= kMostSaveSlots ? number : 0;
+}
+
+bool is_slot_file(const fs::path& file) {
+    const int number = slot_number(file);
+    return number >= 1 && number <= kSaveSlots;
+}
+
+// The files of slot `n` among those of a folder.
+static SlotFiles files_of_slot(const std::vector<fs::path>& files, int n, bool original_only, bool classic) {
+    SlotFiles slot{.number = n, .first = find_file(files, slot_file_name(n, kOriginalSuffix))};
+    if (original_only) {
+        return slot;
+    }
+    slot.second = find_file(files, slot_file_name(n, save::kRemakeSuffix));
+    if (!classic) {
+        std::swap(slot.first, slot.second);
+    }
+    if (slot.first.empty() ||
+        (!slot.second.empty() && written_order(written_at(slot.second), written_at(slot.first)) > 0)) {
+        std::swap(slot.first, slot.second);  // the newer game stands in the slot; nobody knows = that of the mode
+    }
+    return slot;
 }
 
 std::array<SlotFiles, kSaveSlots> slot_files(const fs::path& dir, bool original_only, bool classic) {
     std::array<SlotFiles, kSaveSlots> out;
     const std::vector<fs::path> files = files_of(dir);
     for (int n = 1; n <= kSaveSlots; ++n) {
-        SlotFiles& slot = out[static_cast<std::size_t>(n - 1)];
-        slot.number = n;
-        slot.first = find_file(files, slot_file_name(n, kOriginalSuffix));
-        if (original_only) {
-            continue;
-        }
-        slot.second = find_file(files, slot_file_name(n, save::kRemakeSuffix));
-        if (!classic) {
-            std::swap(slot.first, slot.second);
-        }
-        if (slot.first.empty() ||
-            (!slot.second.empty() && written_order(written_at(slot.second), written_at(slot.first)) > 0)) {
-            std::swap(slot.first, slot.second);  // the newer game stands in the slot; nobody knows = that of the mode
-        }
+        out[static_cast<std::size_t>(n - 1)] = files_of_slot(files, n, original_only, classic);
+    }
+    return out;
+}
+
+std::vector<SlotFiles> more_slot_files(const fs::path& dir) {
+    std::vector<fs::path> files = files_of(dir);
+    std::erase_if(files, [](const fs::path& f) {
+        return slot_number(f) <= kSaveSlots || !(has_suffix(f, kOriginalSuffix) || has_suffix(f, save::kRemakeSuffix));
+    });
+    std::vector<int> numbers;
+    for (const fs::path& f : files) {
+        numbers.push_back(slot_number(f));
+    }
+    std::ranges::sort(numbers);
+    const auto twice = std::ranges::unique(numbers);
+    numbers.erase(twice.begin(), twice.end());
+    std::vector<SlotFiles> out;
+    for (const int n : numbers) {
+        out.push_back(files_of_slot(files, n, false, false));
+    }
+    return out;
+}
+
+std::vector<SaveSlot> slots_for_saving(const Session& session) {
+    const SaveList ten = own_slots(session);
+    std::vector<SaveSlot> out(ten.slots.begin(), ten.slots.end());
+    if (session.save_dir.empty() || session.program_is_classic()) {
+        return out;
+    }
+    const auto more = more_slot_files(session.save_dir);
+    const bool full = std::ranges::none_of(out, [](const SaveSlot& s) { return s.state == SlotState::empty; });
+    if (more.empty() && !full) {
+        return out;
+    }
+    const int last = more.empty() ? kSaveSlots : more.back().number;
+    for (int n = kSaveSlots + 1; n <= std::min(last + kFreeSlots, kMostSaveSlots); ++n) {
+        const auto there = std::ranges::find(more, n, &SlotFiles::number);
+        out.push_back(there == more.end() ? SaveSlot{.number = n}
+                                          : read_save_slot(there->first, n, names_shown(session)));
     }
     return out;
 }
@@ -727,8 +778,9 @@ std::string save_to_slot(Session& session, int number, std::string_view name, bo
     if (campaign_forbids_saving(session)) {
         return campaign_saving_text(session);
     }
-    if (number < 1 || number > kSaveSlots) {
-        return std::format("save slot {} does not exist, the slots are 1 to {}", number, kSaveSlots);
+    const int most = session.program_is_remake() ? kMostSaveSlots : kSaveSlots;
+    if (number < 1 || number > most) {
+        return std::format("save slot {} does not exist, the slots are 1 to {}", number, most);
     }
     save::SaveFile copy = *game_to_save(session);  // #554
     copy.header.description = name.empty() ? default_save_name(session) : std::string{name.substr(0, kNameLength)};

@@ -551,6 +551,9 @@ Transition GameMenuScreen::act(GameMenuButton button) {
             if (state_.save_shut) {
                 return call(actions_.no_save);
             }
+            if (actions_.save_page) {
+                return actions_.save_page();
+            }
             open_page(GameMenuPage::save);
             break;
         case GameMenuButton::load:

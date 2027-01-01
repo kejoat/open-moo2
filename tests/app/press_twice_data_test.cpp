@@ -724,6 +724,7 @@ TEST_CASE("press twice: a second quick Enter does nothing new in any window (nee
                              "research-box",
                              "ruler-name",
                              "rules",
+                             "save-list",
                              "science",
                              "settings",
                              "ship-design",
@@ -786,7 +787,7 @@ std::vector<Step> steps_of(std::string_view way) {
 // Every window of the Remake with a list that keys go through.
 std::vector<Listed> windows_with_lists() {
     return {
-        {.name = "game-menu", .way = "<s"},
+        {.name = "save-list", .way = "<s"},
         {.name = "load-list", .way = "<l"},
         {.name = "load-list", .way = "<l="},
         {.name = "load-list", .way = "<lf"},

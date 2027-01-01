@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,7 +24,9 @@
 
 namespace openmoo2::app {
 
-inline constexpr int kSaveSlots = 10;
+inline constexpr int kSaveSlots = 10;           // the original's, and all that Classic knows
+inline constexpr int kMostSaveSlots = 99;       // of the Remake (#2975): SAVE11 and on, as they are needed
+inline constexpr int kFreeSlots = 10;           // so many empty ones it offers behind those in use
 inline constexpr std::size_t kNameLength = 36;  // the description field of a save without its NUL
 inline constexpr int kAutoSaveSlot = 10;
 
@@ -58,7 +61,7 @@ enum class SaveTrouble : std::uint8_t {
 
 // One line of a load or save list.
 struct SaveSlot {
-    int number = 0;  // 1 .. 10; in the list of other files their place
+    int number = 0;  // 1 .. 10, in the Remake 1 .. 99; in the list of other files their place
     SlotState state = SlotState::empty;
     std::filesystem::path file{};  // empty for an empty slot
     std::string name{};            // the name the player gave it, in the codes of the game's fonts
@@ -175,9 +178,16 @@ struct SlotFiles {
 };
 [[nodiscard]] std::array<SlotFiles, kSaveSlots> slot_files(const std::filesystem::path& dir, bool original_only,
                                                            bool classic = false);
-[[nodiscard]] bool stands_in_slot(const std::array<SlotFiles, kSaveSlots>& slots, const std::filesystem::path& file);
+// The Remake's slots behind the ten that hold a file, by their number (#2975).
+[[nodiscard]] std::vector<SlotFiles> more_slot_files(const std::filesystem::path& dir);
+[[nodiscard]] bool stands_in_slot(std::span<const SlotFiles> slots, const std::filesystem::path& file);
+// The number of the slot a file name stands for, in either format and any letter case; 0 = it is another name.
+[[nodiscard]] int slot_number(const std::filesystem::path& file);
 // Whether a name is that of one of the ten slots, in either format.
 [[nodiscard]] bool is_slot_file(const std::filesystem::path& file);
+// The slots the Remake offers for saving: the ten; when all of them are taken, or one behind them is, as many as reach
+// kFreeSlots past the last one in use.
+[[nodiscard]] std::vector<SaveSlot> slots_for_saving(const Session& session);
 // The ten slots of the player's own folder, the first of list_saves().
 [[nodiscard]] SaveList own_slots(const Session& session);
 // The lists of the session, the own one first (always there); the others only when they hold a file.
@@ -185,9 +195,9 @@ struct SlotFiles {
 
 // The name a save gets when the player types none: ruler, race, number of colonies, as the original builds it.
 [[nodiscard]] std::string default_save_name(Session& session);
-// Writes the running game to slot 1 .. 10 of the save folder under `name` (empty = default_save_name) in the format of
-// its mode; creates the folder. The file is replaced only after the new one is complete. Returns the error text.
-// `confirmed`: the player has said yes to kept_question.
+// Writes the running game to slot 1 .. 10 (the Remake: 1 .. kMostSaveSlots) of the save folder under `name` (empty =
+// default_save_name) in the format of its mode; creates the folder. The file is replaced only after the new one is
+// complete. Returns the error text. `confirmed`: the player has said yes to kept_question.
 [[nodiscard]] std::string save_to_slot(Session& session, int number, std::string_view name, bool confirmed = false);
 // After save_to_slot did not work: the question whether to write all the same, UTF-8, when another game stands there
 // that would be lost (kept-games.md "When it cannot be kept"). Empty = nothing to ask; so always for a game of

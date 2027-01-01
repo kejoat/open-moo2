@@ -10,6 +10,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -32,6 +33,7 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/playthrough_names.hpp"
+#include "openmoo2/app/save_page.hpp"
 #include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -44,6 +46,7 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/ui/load_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/save_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "running_game.hpp"
 
@@ -1491,4 +1494,120 @@ TEST_CASE("playthrough names: two programs, a held file and a strange one lose n
         CHECK(name_of(3) == "three");
         CHECK(bytes_of(dir / "playthroughs-old.txt").find("a shopping list") != std::string::npos);
     }
+}
+
+// ---- more than ten slots (#2975) ----
+
+TEST_CASE("slots: ten while one of them is free, then ten more behind those in use (#2975)", "[app][save-page]") {
+    Game g = quiet_game("openmoo2-slots-count");
+    CHECK(app::slots_for_saving(g.session).size() == 10);
+    for (int n = 1; n <= 9; ++n) {
+        put(g.root / std::format("SAVE{}.GAM", n), 7, 35001, n);
+    }
+    CHECK(app::slots_for_saving(g.session).size() == 10);
+    put(g.root / "SAVE10.GAM", 7, 35001, 10);
+    auto slots = app::slots_for_saving(g.session);
+    REQUIRE(slots.size() == 20);
+    CHECK(slots[10].state == app::SlotState::empty);
+    CHECK(slots[19].number == 20);
+    put(g.root / "save14.gam", 7, 35014, 1);
+    fs::remove(g.root / "SAVE2.GAM");  // what stands behind the ten stays in reach
+    slots = app::slots_for_saving(g.session);
+    REQUIRE(slots.size() == 24);
+    CHECK(slots[1].state == app::SlotState::empty);
+    CHECK(slots[13].stardate_x10 == 35014);
+    put(g.root / "SAVE95.GAM", 7, 35001, 1);
+    CHECK(app::slots_for_saving(g.session).size() == static_cast<std::size_t>(app::kMostSaveSlots));
+    // Classic knows the original's ten, whatever lies in the folder.
+    g.session.program_mode = save::SidecarMode::classic;
+    CHECK(app::slots_for_saving(g.session).size() == 10);
+    CHECK_FALSE(app::save_to_slot(g.session, 11, "no").empty());
+    CHECK_FALSE(fs::exists(g.root / "SAVE11.GAM"));
+}
+
+TEST_CASE("slots: which file names are slots (#2975)", "[app][save-page]") {
+    for (const auto& [name, number] : std::vector<std::pair<const char*, int>>{{"SAVE1.GAM", 1},
+                                                                               {"save12.omsave", 12},
+                                                                               {"SAVE99.GAM", 99},
+                                                                               {"SAVE100.GAM", 0},
+                                                                               {"SAVE0.GAM", 0},
+                                                                               {"SAVE01.GAM", 0},
+                                                                               {"SAVE.GAM", 0},
+                                                                               {"SAVE-1.GAM", 0},
+                                                                               {"SAVE1a.GAM", 0},
+                                                                               {"AUTOSAVE2.GAM", 0}}) {
+        INFO(name);
+        CHECK(app::slot_number(name) == number);
+        CHECK(app::is_slot_file(name) == (number >= 1 && number <= 10));
+    }
+}
+
+TEST_CASE("slots: a game saved behind the tenth slot has its number on the page LOAD and loads (#2975)",
+          "[app][save-page][load-page]") {
+    Game g = quiet_game("openmoo2-slots-load");
+    for (int n = 1; n <= 10; ++n) {
+        REQUIRE(app::save_to_slot(g.session, n, "old").empty());
+    }
+    REQUIRE(app::save_to_slot(g.session, 13, "far behind").empty());
+    CHECK(g.session.options.last_slot == 13);
+    put(g.root / "SAVE13.GAM", 7, 35001, 50);
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    const auto lines = host->saves();
+    CHECK(bright_tag(lines) == "Slot 13");
+    CHECK(std::ranges::count(tags_of(lines), std::string{"Slot 13"}) == 1);
+    CHECK(std::ranges::count(tags_of(lines), std::string{"Slot 13, older"}) == 1);
+    const auto line = std::ranges::find(lines.lines, std::string{"Slot 13"}, &ui::LoadLine::tag);
+    REQUIRE(host->load(static_cast<std::size_t>(line - lines.lines.begin())).kind == ui::Transition::Kind::restart);
+}
+
+TEST_CASE("save window: saving, a slot that is emptied, and the slot the other format still has (#2975, #2976)",
+          "[app][save-page][delete-saves]") {
+    Game g = asking_game("openmoo2-save-window");
+    put(g.root / "SAVE2.GAM", 7, 35001, 5, "older");
+    REQUIRE(app::save_to_slot(g.session, 2, "newer").empty());
+    int closed = 0;
+    ui::ScreenStack stack;
+    auto made = std::make_unique<ui::SaveScreen>(nullptr, app::make_save_host(g.session, [&closed] { ++closed; }),
+                                                 Language::english);
+    const ui::SaveScreen* window = made.get();
+    stack.push(std::move(made));
+    const auto key = [&stack](ui::Key k, char c = 0) {
+        ui::InputEvent e;
+        e.key = k;
+        e.character = c;
+        stack.next_key_counts();
+        stack.handle(e);
+    };
+    REQUIRE(window->slots().size() == 10);
+    CHECK(window->chosen() == 1);
+    CHECK(window->slots()[1].row.name == "newer");
+    key(ui::Key::del);
+    const auto question = [&stack] { return dynamic_cast<const ui::ConfirmBoxScreen*>(stack.top()); };
+    REQUIRE(question() != nullptr);
+    CHECK(question()->text().find("newer") != std::string::npos);
+    CHECK(question()->text().find("older file of this slot stays") != std::string::npos);
+    SECTION("NO") {
+        key(ui::Key::character, 'n');
+        CHECK(fs::exists(g.root / "SAVE2.omsave"));
+    }
+    SECTION("YES, and once more for the older file") {
+        key(ui::Key::character, 'y');
+        stack.tick();
+        CHECK_FALSE(fs::exists(g.root / "SAVE2.omsave"));
+        CHECK(window->slots()[1].row.name == "older");
+        key(ui::Key::del);
+        REQUIRE(question() != nullptr);
+        CHECK(question()->text().find("stays") == std::string::npos);
+        key(ui::Key::character, 'y');
+        stack.tick();
+        CHECK(window->slots()[1].row.state == ui::SaveRow::State::empty);
+        CHECK(names_in(g.root).empty());
+    }
+    CHECK(closed == 0);
+    CHECK(stack.top() == window);
+    // The slot is free for a new save, and the window closes after it.
+    key(ui::Key::character, 's');
+    CHECK(closed == 1);
+    CHECK(stack.finished());
+    CHECK(fs::exists(g.root / "SAVE2.omsave"));
 }
