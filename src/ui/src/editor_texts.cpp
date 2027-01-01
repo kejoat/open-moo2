@@ -500,7 +500,8 @@ Transition TextsScreen::play() {
         tell(said(desk.points().front().text));
         return Transition::stay();
     }
-    if (!desk.save_now() && !std::exchange(play_anyway_, true)) {
+    // With two versions the own one is kept beside the other (#2888).
+    if (!desk.rescue() && !std::exchange(play_anyway_, true)) {
         tell(say({"Not saved yet. Once more starts the test all the same; the editor goes on trying to save.",
                   "Noch nicht gespeichert. Noch einmal startet den Test trotzdem; der Editor versucht weiter zu "
                   "speichern."}));

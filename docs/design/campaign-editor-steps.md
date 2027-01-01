@@ -103,7 +103,7 @@ the same way and may be anything (31 languages, no `campaign.json`). What is wri
 **Four rules**
 
 1. **A copy first.** Before anything is written over that is not exactly what this program wrote or read last, all of it goes to the copies, at that moment and every time, and is read again there. The page names the file.
-2. **Only our own goes.** Deleted are day copies with a name we give, that hold what we wrote, and nothing else. A new file never takes a name that is there.
+2. **Only our own goes.** Deleted are day copies with a name we give, that hold what we wrote, and the last copy of the own version while the question is open, when a newer one lies there (#2888); nothing else. A new file never takes a name that is there.
 3. **An error is no answer.** When the question cannot be shown nothing is chosen; an answer counts only for the versions that were shown, and *saved* is said only when the whole state was read again.
 4. **One way to read.** Whoever plays, lists, checks or packs a campaign asks `read_work()`, under the same lock.
 
@@ -125,6 +125,7 @@ campaign, or in which some files are new, some old and one is neither (a saving 
 - **The folder deleted:** the state stays, as the copies do, and the list shows it only when a saving was cut off or a part of the folder is left. **Renamed:** it opens under the new name like a folder without a state. **New:** a name is free only when neither a folder nor a state has it.
 - **Whoever else reads** gets the state while a saving is not done, else the folder; when the state cannot be read, or an older program has left a note, the line says so and CHANGE opens the campaign. The tool never writes where the editor saves.
 - **Leaving with the question open:** the own version becomes the state and the state of before a copy, so the next start asks again with all of it. A state of another program stays, then the own version goes to the copies. The page says which of the two it was before it lets go.
+- **Going on with the question open (#2888):** PLAY IT does the same, and the editor by itself every five minutes. Each time the new one takes the place of the own version that was kept last since the question came, so there is one and not one for each time. The state of before the question stays a copy, and a copy goes only when it still holds what was written there.
 - **Copies** are files like the state: one for each day of work (ten; the oldest go), and every version that was not chosen (these stay). The folders that programs before 0.169 have made stay as they are.
 - **What 0.165 to 0.168 left:** their note `unfinished` is never finished. It is renamed in one step to a copy, and the author is told where it lies, unless the folder says the same. **Opened with one of them again** a campaign is a folder as always; that program does not see the state, and what it saves is a version of somebody else here: the question.
 - **What this does not hold:** somebody who swaps a file in the instant between our look and our writing; files that are moved by hand between the folders of the editor; a program before 0.169 that brings a file of a cut-off saving back to exactly its old
@@ -419,7 +420,7 @@ text, nor something that is no text (a list that stands there by a slip), and a 
 | **TAKE IT** | All files of the other version, as one step; the own version is kept among the copies and comes back with Undo (3.4) | A mixture of both, half of a saving |
 | **KEEP MINE** | The own version; every other one is kept among the copies first | - |
 | **By itself, one second after the last change, ten after the first** | What the document says, unless the open field is empty | - |
-| **At once: PLAY, leaving, writing a table, the end of the program** | The same, after the open field is finished. While the question is open, the own version is kept beside the other one, and the next start asks again | - |
+| **At once: PLAY, leaving, writing a table, the end of the program** | The same, after the open field is finished. While the question is open, the own version is kept beside the other one, also every five minutes, and the next start asks again (3.4) | - |
 | **The first saving of a new campaign** | The same as every other: the state first, then the files | Over what somebody else has put into the folder meanwhile: that is the question |
 | **Another program at the same time** | One writes, the other waits up to a second and tries again, whoever is signed in at this computer (`FolderLock`). Each file is compared with what was read right before it is replaced | Over a version that is not known |
 

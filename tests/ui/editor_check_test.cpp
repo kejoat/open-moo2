@@ -954,3 +954,26 @@ TEST_CASE("editor, list of mistakes: SHOW ME for a star that cannot be settled l
     h.fields.type("x");
     CHECK(h.work().plan().tasks.back().name == "Lantern");
 }
+
+TEST_CASE("editor: PLAY IT keeps the own version beside the other one, on every page (#2888)", "[ui][editor][check]") {
+    for (const EditorPage page :
+         {EditorPage::words, EditorPage::chart, EditorPage::rules, EditorPage::check, EditorPage::texts}) {
+        CAPTURE(static_cast<int>(page));
+        Hands t({}, {1280, 720}, Language::english, page);
+        REQUIRE(t.work().type(editor::Work::Text::title, "t", "Mine").empty());
+        REQUIRE(t.work().save_now());
+        const fs::path folder = t.work().folder();
+        std::ofstream(folder / "text" / "en.json", std::ios::binary)
+            << R"({"title": "Theirs", "map.briefing": "a", "end.title": "b", "end.text": "c"})";
+        t.work().look_outside();
+        REQUIRE(t.work().lamp() == editor::Work::Lamp::outside);
+        REQUIRE(t.work().type(editor::Work::Text::title, "t", "Mine and better").empty());
+        t.fields.stack.tick();
+        t.click(editor_spot::kPlay);
+        CHECK(t.played == 1);
+        const auto again = editor::Work::open(folder, t.root, made_up_look());
+        REQUIRE(again.has_value());
+        CHECK((*again)->plan().title == "Mine and better");
+        fs::remove_all(t.root);
+    }
+}
