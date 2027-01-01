@@ -26,6 +26,7 @@
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/png.hpp"
@@ -374,6 +375,17 @@ TEST_CASE("page of a mod: it opens over no question, and a question lies over it
     question(answers);
     on.letter('x');
     CHECK(on.top() == "confirm-box");
+    // Nor by the game menu that F10 opens over the question (#2804): MODS is the window Mods there.
+    REQUIRE(app::settings_may_open(stack));
+    stack.request(app::open_menu_of_settings(on.s, app::only_map_open(stack)));
+    settle(stack);
+    REQUIRE(on.top() == "game-menu");
+    on.letter('m');
+    CHECK(on.top() == "mods");
+    press(stack, ui::Key::escape);
+    press(stack, ui::Key::escape);
+    settle(stack);
+    REQUIRE(on.top() == "confirm-box");
     press(stack, ui::Key::enter);
     CHECK(answers == 1);
     CHECK(on.top() == "galaxy-map");

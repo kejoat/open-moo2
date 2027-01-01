@@ -122,6 +122,7 @@ render::Point options_button(std::size_t b) {
 // A menu that does not move, and what its buttons called.
 struct Game {
     std::vector<std::string> calls{};
+    bool over_map = false;  // what the last page was told
     ui::GameMenuScreen menu{game_art(), still(), actions()};
 
 private:
@@ -132,7 +133,10 @@ private:
     }
     ui::GameMenuActions actions() {
         ui::GameMenuActions a;
-        a.page = [this](MenuWord w) { return note(std::string{ui::menu_word(w).en}); };
+        a.page = [this](MenuWord w, bool map) {
+            over_map = map;
+            return note(std::string{ui::menu_word(w).en});
+        };
         a.explain = [this](MenuWord w) { return note("? " + std::string{ui::menu_word(w).en}); };
         a.new_game = [this] { return note("new"); };
         a.quit = [this] { return note("quit"); };
@@ -671,7 +675,14 @@ TEST_CASE("game menu of the Remake: keys and help", "[ui][menus]") {
 
 TEST_CASE("game menu of the Remake away from the map: only the pages", "[ui][menus]") {
     Game g;
+    g.menu.handle(key(ui::Key::character, 'm'));
+    CHECK(g.over_map);
+    g.calls.clear();
     g.menu.set_only_pages(true);
+    g.menu.handle(key(ui::Key::character, 'm'));  // over something else: no page of a mod from there (#2804)
+    CHECK_FALSE(g.over_map);
+    CHECK(g.calls == std::vector<std::string>{"MODS"});
+    g.calls.clear();
     for (std::size_t b = 0; b < 5; ++b) {
         click(g.menu, game_button(b));
     }
@@ -816,7 +827,7 @@ TEST_CASE("game menu and options screen: Shift + Enter explains the lit button a
         ui::GameMenuState state;
         state.options.animations = false;
         ui::GameMenuActions actions;
-        actions.page = page;
+        actions.page = [&page](MenuWord w, bool /*over_map*/) { return page(w); };
         actions.explain = explain;
         return std::make_unique<ui::GameMenuScreen>(game_art(), std::move(state), std::move(actions));
     };

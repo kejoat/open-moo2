@@ -45,9 +45,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_options_screen(Session& 
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
-ui::Transition open_menu_page(Session& session, ui::MenuWord page) {
+ui::Transition open_menu_page(Session& session, ui::MenuWord page, bool over_map) {
     if (page == ui::MenuWord::mods) {
-        if (has_mod_windows(session)) {  // the scripts of this game first; its third button opens the window Mods
+        if (over_map &&
+            has_mod_windows(session)) {  // the scripts of this game first; its third button opens the window Mods
             return open_game_scripts(session);
         }
         return session.open_mods ? session.open_mods() : ui::Transition::stay();

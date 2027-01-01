@@ -23,7 +23,9 @@ namespace openmoo2::app {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_options_screen(Session& session);
 
 // The page of the settings behind a button of the menus, over the open screen; closing it leads back there.
-[[nodiscard]] ui::Transition open_menu_page(Session& session, ui::MenuWord page);
+// `over_map`: nothing but the map lies below the menu. Only then MODS leads to the scripts of this game and their
+// pages, which open over no question; else, and in a game without scripts, to the window Mods.
+[[nodiscard]] ui::Transition open_menu_page(Session& session, ui::MenuWord page, bool over_map = false);
 
 // The help box of a button that the player's own help texts do not know.
 [[nodiscard]] ui::Transition explain_menu_word(Session& session, ui::MenuWord word);

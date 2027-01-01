@@ -600,7 +600,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
             return page ? ui::Transition::push(std::move(*page))
                         : notice(session, render::utf8_to_font_text(page.error()));
         };
-        actions.page = [&session](ui::MenuWord page) { return open_menu_page(session, page); };
+        actions.page = [&session](ui::MenuWord page, bool over_map) { return open_menu_page(session, page, over_map); };
         actions.explain = [&session](ui::MenuWord word) { return explain_menu_word(session, word); };
     }
     auto menu = std::make_unique<ui::GameMenuScreen>(std::move(*art), std::move(start), std::move(actions));
