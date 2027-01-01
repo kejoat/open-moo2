@@ -3656,6 +3656,19 @@ TEST_CASE("network room flow: a request to sit down is refused while the people 
     CHECK(answer->code == app::Answer::Code::not_now);
     CHECK(answer->copy.empty());
     CHECK_FALSE(app::human_at_computer(*o.session).has_value());
+    // Once his program has heard of it, it does not ask any more, although he is the next one.
+    for (int n = 0; n < 20; ++n) {
+        o.round();
+        guest.pump(o.now);
+    }
+    REQUIRE(guest.turn()->gathers);
+    CHECK_FALSE(guest.may_sit());
+    host.gather(false);
+    for (int n = 0; n < 20; ++n) {
+        o.round();
+        guest.pump(o.now);
+    }
+    CHECK(guest.may_sit());
 }
 
 TEST_CASE("network room flow: a seat is taken here, freed, and offered anew (#2766, S206)", "[app][net]") {
