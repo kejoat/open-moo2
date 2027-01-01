@@ -61,15 +61,17 @@ Known known(const NetRoom::Seat& seat, net::Millis now, bool german) {
     return {"", "", {}};
 }
 
-// Whether a program is named as every one of ours: a version of digits and points and the number of a build.
-bool plain_program(std::string_view words) {
-    constexpr std::string_view kBetween = " build ";
-    const std::size_t at = words.find(kBetween);
-    const auto only = [](std::string_view part, std::string_view signs) {
-        return !part.empty() && part.find_first_not_of(signs) == std::string_view::npos;
-    };
-    return at != std::string_view::npos && only(words.substr(0, at), "0123456789.") &&
-           only(words.substr(at + kBetween.size()), "0123456789abcdef");
+std::string computers_text(int count, bool random, bool german) {
+    if (random) {
+        return german ? "Zufällig viele Computerspieler" : "A random number of computer players";
+    }
+    if (count == 0) {
+        return german ? "Ohne Computerspieler" : "Without computer players";
+    }
+    if (count == 1) {
+        return german ? "1 Computerspieler" : "1 computer player";
+    }
+    return std::format("{} {}", count, german ? "Computerspieler" : "computer players");
 }
 
 // A difference as the host reads it: it names what the host has, and of the guest's program only version and build.
@@ -125,6 +127,16 @@ std::string verdict_text(GameToBe::Verdict verdict, Language language) {
             return german ? "Diesen Platz gibt es nicht mehr." : "This seat is gone.";
     }
     return {};
+}
+
+bool plain_program(std::string_view words) {
+    constexpr std::string_view kBetween = " build ";
+    const std::size_t at = words.find(kBetween);
+    const auto only = [](std::string_view part, std::string_view signs) {
+        return !part.empty() && part.find_first_not_of(signs) == std::string_view::npos;
+    };
+    return at != std::string_view::npos && only(words.substr(0, at), "0123456789.") &&
+           only(words.substr(at + kBetween.size()), "0123456789abcdef");
 }
 
 std::array<std::string, ui::kConsoleButtons> console_words(Language language) {
@@ -196,11 +208,7 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
         }
         out.seats.push_back(std::move(line));
     }
-    out.players = room.random           ? words("A random number of computer players", "Zufällig viele Computerspieler")
-                  : room.computers == 0 ? words("Without computer players", "Ohne Computerspieler")
-                  : room.computers == 1
-                      ? words("1 computer player", "1 Computerspieler")
-                      : std::to_string(room.computers) + words(" computer players", " Computerspieler");
+    out.players = computers_text(room.computers, room.random, german);
     // What the people have to know goes before what is only good to know.
     out.battles = room.may_return ? words("Seats not remembered: whoever you removed may be back after a new start.",
                                           "Plätze nicht gemerkt: Entfernte können nach einem Neustart wieder da sein.")
@@ -226,6 +234,73 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
             out.buttons.begin() + 1,
             {.action = Action::add, .word = words("One more seat", "Noch ein Platz"), .enabled = room.can_add});
     }
+    return out;
+}
+
+ui::NetRoomView guest_room_view(const GuestRoom& room, Language language) {
+    const bool german = language == Language::german;
+    const auto words = [german](std::string_view en, std::string_view de) { return std::string{german ? de : en}; };
+    using Sits = RoomWord::Who;
+    ui::NetRoomView out;
+    out.title = words("Game in the home network", "Spiel im Heimnetz");
+    out.place = words("Joined at:  ", "Beigetreten bei:  ") + room.place;
+    bool chosen = true;
+    for (const RoomWord::Seat& seat : room.word.seats) {
+        const bool his = seat.number == room.word.you;
+        ui::NetRoomView::Seat line{.empire = seat.number,
+                                   .race = seat.race_picture,
+                                   .banner = seat.banner,
+                                   .name = render::turned_name(seat.name, room.word.letters, room.letters),
+                                   .race_name = !seat.chosen ? std::string{}
+                                                : seat.race.empty()
+                                                    ? (room.people ? room.people(seat.race_picture) : "")
+                                                    : render::turned_name(seat.race, room.word.letters, room.letters),
+                                   .there = seat.who == Sits::here || seat.who == Sits::host,
+                                   .no_banner = !seat.chosen};
+        if (!seat.chosen) {
+            line.name = render::utf8_to_font_text(words("No race yet", "Noch kein Volk"));
+        }
+        switch (seat.who) {
+            case Sits::free:
+                line.state = words("free", "frei");
+                break;
+            case Sits::host:
+                line.state = words("here", "da");
+                line.more = words("at the computer that calculates", "am Computer, der rechnet");
+                break;
+            case Sits::joining:
+                line.state = words("is joining", "kommt gerade");
+                break;
+            case Sits::here:
+                line.state = words("here", "da");
+                break;
+            case Sits::gone:
+                line.state = words("gone", "nicht da");
+                break;
+        }
+        if (his) {
+            chosen = seat.chosen;
+            line.state = words("you", "du");
+            line.more = room.waits ? words("your choice is on its way", "deine Wahl ist unterwegs")
+                                   : words("at this computer", "an diesem Computer");
+            if (room.word.game) {
+                line.buttons.push_back(
+                    {.action = Action::choose, .word = words("Race", "Volk"), .enabled = !room.waits});
+            }
+        }
+        out.seats.push_back(std::move(line));
+    }
+    const bool random = room.word.game && room.word.game->settings.random_players;
+    out.players = computers_text(room.word.computers, random, german);
+    out.battles = room.word.game ? room.settings
+                                 : words("Battles with players at other computers are calculated.",
+                                         "Kämpfe mit Spielern an anderen Computern werden berechnet.");
+    out.refused = chosen ? words("The game begins when everybody is here.", "Das Spiel beginnt, wenn alle da sind.")
+                         : words("Choose a race, a name and a banner. The game begins when everybody has done so.",
+                                 "Wähle Volk, Namen und Banner. Das Spiel beginnt, wenn alle gewählt haben.");
+    out.escape = Action::close;
+    out.buttons = {{.action = Action::settings, .word = words("Settings", "Einstellungen"), .enabled = true},
+                   {.action = Action::close, .word = words("Leave the game", "Spiel verlassen"), .enabled = true}};
     return out;
 }
 

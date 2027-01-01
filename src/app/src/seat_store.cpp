@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The file with the secrets of the seats (seat_store.hpp). A line each, the game used last at the end:
-//   openmoo2-network-seats 1
+//   openmoo2-network-seats 2
 //   host <game> <empire> <secret> <check>
-//   guest <place> <secret> <check>
+//   guest <place> <secret> <whose computer, or -> <stardate x 10, 0 = not begun> <check>
+// Version 1 had no name and no date behind a guest's secret; it is read, and written anew as version 2.
 // The check is the beginning of the SHA-256 of what stands before it. No text of the file ever goes into the log.
 #include "openmoo2/app/seat_store.hpp"
 
@@ -13,6 +14,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <set>
 #include <system_error>
 #include <tuple>
@@ -24,11 +26,13 @@
 #include "openmoo2/core/private_file.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/sha256.hpp"
+#include "openmoo2/net/wire.hpp"
 
 namespace openmoo2::app {
 namespace {
 
-constexpr std::string_view kHead = "openmoo2-network-seats 1", kAnyHead = "openmoo2-network-seats ";
+constexpr std::string_view kHead = "openmoo2-network-seats 2", kOldHead = "openmoo2-network-seats 1",
+                           kAnyHead = "openmoo2-network-seats ", kNobody = "-";
 constexpr std::size_t kMostBytes = std::size_t{64} << 10U, kMostPlace = 260, kCheckDigits = 16;
 constexpr std::size_t kMostWord = 3 * kMostPlace;  // a place as word_of() writes it
 constexpr std::string_view kDigits = "0123456789abcdef";
@@ -38,6 +42,8 @@ struct Entry {
     std::string key{};  // the number of the game, or the place
     sim::PlayerId empire = 0;
     SeatSecret secret{};
+    std::string name = std::string{kNobody};  // as word_of() writes it
+    std::uint32_t date = 0;
 };
 
 bool all_digits(std::string_view text) noexcept {
@@ -61,6 +67,30 @@ std::string word_of(const std::string& place) {
         }
     }
     return out;
+}
+
+// And back.
+std::string text_of(std::string_view word) {
+    std::string out;
+    for (std::size_t n = 0; n < word.size(); ++n) {
+        unsigned code = 0;
+        if (word[n] == '%' && n + 2 < word.size() &&
+            std::from_chars(word.data() + n + 1, word.data() + n + 3, code, 16).ptr == word.data() + n + 3) {
+            out += static_cast<char>(static_cast<unsigned char>(code));
+            n += 2;
+        } else {
+            out += word[n];
+        }
+    }
+    return out;
+}
+
+// A whole number as a word, nothing else.
+template <class Number>
+bool number_of(std::string_view word, Number& out) {
+    const char* const last = word.data() + word.size();
+    const auto [end, ec] = std::from_chars(word.data(), last, out);
+    return ec == std::errc{} && end == last;
 }
 
 std::string hex_of(const SeatSecret& secret) {
@@ -90,7 +120,7 @@ std::string check_of(std::string_view line) {
 
 std::string line_of(const Entry& e) {
     const std::string line = e.host ? std::format("host {} {} {}", e.key, e.empire, hex_of(e.secret))
-                                    : std::format("guest {} {}", e.key, hex_of(e.secret));
+                                    : std::format("guest {} {} {} {}", e.key, hex_of(e.secret), e.name, e.date);
     return line + " " + check_of(line);
 }
 
@@ -106,21 +136,24 @@ std::optional<Entry> entry_of(std::string_view line) {
         rest.remove_prefix(std::min(end + 1, rest.size()));
     }
     Entry out{.host = !words.empty() && words[0] == "host"};
-    if (words.size() != (out.host ? 4U : 3U) || (!out.host && words[0] != "guest")) {
+    const bool old = !out.host && words.size() == 3;
+    if (words.size() != (out.host ? 4U : old ? 3U : 5U) || (!out.host && words[0] != "guest")) {
         return std::nullopt;
     }
-    const auto secret = secret_of(words.back());
+    const auto secret = secret_of(words[out.host ? 3 : 2]);
     if (!secret || (out.host ? !is_game_id(words[1]) : !is_place(words[1]))) {
         return std::nullopt;
     }
-    out.key = std::string{words[1]};
-    out.secret = *secret;
-    if (out.host) {
-        const char* const end_of_word = words[2].data() + words[2].size();
-        const auto [end, ec] = std::from_chars(words[2].data(), end_of_word, out.empire);
-        if (ec != std::errc{} || end != end_of_word) {
+    if (!out.host && !old) {
+        if (!is_place(words[3]) || !number_of(words[4], out.date)) {
             return std::nullopt;
         }
+        out.name = std::string{words[3]};
+    }
+    out.key = std::string{words[1]};
+    out.secret = *secret;
+    if (out.host && !number_of(words[2], out.empire)) {
+        return std::nullopt;
     }
     return out;
 }
@@ -151,8 +184,9 @@ Content content_of(const std::filesystem::path& file) {
         line = line.ends_with('\r') ? line.substr(0, line.size() - 1) : line;
         if (!head) {
             head = true;
-            out.foreign = line != kHead && line.starts_with(kAnyHead);
-            damaged += line == kHead ? 0U : 1U;
+            const bool known = line == kHead || line == kOldHead;
+            out.foreign = !known && line.starts_with(kAnyHead);
+            damaged += known ? 0U : 1U;
         } else if (auto entry = entry_of(line)) {
             out.entries.push_back(std::move(*entry));
         } else {
@@ -170,8 +204,9 @@ Content content_of(const std::filesystem::path& file) {
     return out;
 }
 
-// Takes the entries of `key` out, puts the new ones at the end, and lets the games go that are too many.
-bool write(const std::filesystem::path& file, bool host, const std::string& key, const std::vector<Entry>& now) {
+// Takes the entries out that the new ones replace (`goes`), puts those at the end, and lets the games go that are too
+// many.
+bool write(const std::filesystem::path& file, const std::function<bool(const Entry&)>& goes, std::vector<Entry> now) {
     const FolderLock alone(file.parent_path(), std::chrono::milliseconds{500});
     if (alone.busy()) {  // another run of the program reads and writes there: its seats would be lost
         OPENMOO2_LOG_WARN("app", "'{}': another program is busy there, the seats are not kept now",
@@ -182,18 +217,26 @@ bool write(const std::filesystem::path& file, bool host, const std::string& key,
     if (there.foreign) {
         return false;
     }
-    const auto same = [&](const Entry& e) { return e.host == host && e.key == key; };
-    if (now.empty() && std::ranges::none_of(there.entries, same)) {
+    if (now.empty() && std::ranges::none_of(there.entries, goes)) {
         // No file is made to say that there is nothing. Where the folder is gone it may come back with the seats.
         std::error_code ec;
         return std::filesystem::is_directory(file.parent_path(), ec);
     }
-    std::erase_if(there.entries, same);
+    for (Entry& e : now) {  // what nobody has said anew stays as it was known
+        const auto before = std::ranges::find_if(
+            there.entries, [&e](const Entry& b) { return !b.host && b.key == e.key && b.secret == e.secret; });
+        if (!e.host && before != there.entries.end()) {
+            e.name = e.name == kNobody ? before->name : e.name;
+            e.date = e.date == 0 ? before->date : e.date;
+        }
+    }
+    std::erase_if(there.entries, goes);
     there.entries.insert(there.entries.end(), now.begin(), now.end());
     std::set<std::pair<bool, std::string>> games;
     std::vector<Entry> kept;
     for (auto e = there.entries.rbegin(); e != there.entries.rend(); ++e) {  // from the newest
-        const std::pair game{e->host, e->key};
+        // Two seats of a guest at one address belong to two games.
+        const std::pair game{e->host, e->host ? e->key : e->key + " " + hex_of(e->secret)};
         const auto many = std::ranges::count_if(games, [&e](const auto& known) { return known.first == e->host; });
         if (games.contains(game) || static_cast<std::size_t>(many) < SeatStore::kMostGames) {
             games.insert(game);
@@ -248,7 +291,21 @@ bool SeatStore::keep_seats(const std::string& game, const Seats& seats) {
     for (const auto& [empire, secret] : seats) {
         now.push_back({.host = true, .key = game, .empire = empire, .secret = secret});
     }
-    return write(file_, true, game, now);
+    return write(file_, [&game](const Entry& e) { return e.host && e.key == game; }, std::move(now));
+}
+
+std::vector<SeatStore::Guest> SeatStore::guest_seats() const {
+    std::vector<Guest> out;
+    for (const Entry& e : content_of(file_).entries) {
+        if (!e.host) {
+            const std::string name = e.name == kNobody ? std::string{} : text_of(e.name);
+            out.insert(out.begin(), {.place = text_of(e.key),
+                                     .secret = e.secret,
+                                     .host = net::signs_allowed(name, net::Signs::printed) ? name : std::string{},
+                                     .stardate = e.date});
+        }
+    }
+    return out;
 }
 
 std::optional<SeatSecret> SeatStore::seat_at(const std::string& place) const {
@@ -260,12 +317,21 @@ std::optional<SeatSecret> SeatStore::seat_at(const std::string& place) const {
     return out;
 }
 
-bool SeatStore::keep_seat_at(const std::string& place, const SeatSecret& secret) {
-    const std::string word = word_of(place);
-    if (word.empty() || secret == SeatSecret{}) {
+bool SeatStore::keep_seat_at(const Guest& seat) {
+    const std::string word = word_of(seat.place);
+    if (word.empty() || seat.secret == SeatSecret{}) {
         return false;
     }
-    return write(file_, false, word, {{.host = false, .key = word, .secret = secret}});
+    const std::string name = seat.host == kNobody ? "%2d" : word_of(seat.host);
+    const auto goes = [&](const Entry& e) {
+        return !e.host && e.key == word && (e.secret == seat.secret || e.date == 0);
+    };
+    return write(file_, goes,
+                 {{.host = false,
+                   .key = word,
+                   .secret = seat.secret,
+                   .name = name.empty() ? std::string{kNobody} : name,
+                   .date = seat.stardate}});
 }
 
 }  // namespace openmoo2::app

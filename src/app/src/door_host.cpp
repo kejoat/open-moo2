@@ -299,24 +299,22 @@ void HostTable::no_seat(sim::PlayerId empire) {
     }
 }
 
+DataLanguage HostTable::letters() const {
+    return names_language(session_);
+}
+
 // What the people have chosen for a game that is not made yet.
 HostTable::Roster HostTable::roster_to_be() const {
-    constexpr std::size_t kRaceNameString = 645;  // of the texts of the data, one for each race (new_game.cpp)
     Roster out{.computers = next_->computers(), .random = next_->settings().random_players};
     for (const sim::PlayerId seat : next_->seats()) {
         Person& person = out.people.emplace_back(Person{.empire = seat, .chosen = false});
         if (const NewGameChoices* const his = next_->choice(seat)) {
             person = {.empire = seat,
                       .name = his->ruler_name,
-                      .race = his->custom_name,
+                      .race = his->custom_name.empty() ? people_name(session_, his->race) : his->custom_name,
                       .race_picture = his->race,
-                      .banner = his->banner};
-            if (person.race.empty() && session_.assets) {
-                if (const auto texts = session_.assets->data_e_strings()) {
-                    const auto people = (*texts)->at(kRaceNameString + his->race);
-                    person.race = people ? std::string{*people} : std::string{};
-                }
-            }
+                      .banner = his->banner,
+                      .own_race = !his->custom_name.empty()};
         }
     }
     return out;
@@ -351,7 +349,8 @@ HostTable::Roster HostTable::roster() const {
                               .name = player.leader,
                               .race = player.race,
                               .race_picture = player.raw[kRaceByte],
-                              .banner = player.raw[kBannerByte]});
+                              .banner = player.raw[kBannerByte],
+                              .own_race = player.race != people_name(session_, player.raw[kRaceByte])});
     }
     const auto count = std::min<std::size_t>(game.player_count, game.players.size());
     for (std::size_t e = 0; e < count; ++e) {
