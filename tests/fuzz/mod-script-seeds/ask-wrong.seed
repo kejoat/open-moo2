@@ -1,0 +1,6 @@
+son('turn_end', function(e)
+  pcall(act.ask, 1, 'hello', { 'hello', nil, 'sum', closed = 'sum' })
+  pcall(act.ask, 1, 'hello', setmetatable({}, { __index = function() return 'hello' end }))
+  act.ask(2, 'hello', { 'hello', closed = 'hello' })
+  act.ask(1, 'hello', { 'hello', 'sum', 'title', 'none', closed = 'none' })
+end)

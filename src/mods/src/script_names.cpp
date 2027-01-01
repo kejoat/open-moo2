@@ -45,6 +45,13 @@ Expected<int, std::string> number_of(Function function, const Value& arg) {
     return static_cast<int>(number);
 }
 
+// "" = the mod has the text in its own language, which every other one falls back to.
+std::string text_fault(const Mod& mod, const std::string& key) {
+    const std::string& language = mod.head.default_language;
+    return mod.words.has(key, language) ? std::string{}
+                                        : std::format("there is no text {} in text/{}.json", key, language);
+}
+
 // Takes what was found, or keeps the first reason why not.
 struct Taking {
     std::string fault{};
@@ -81,6 +88,22 @@ Expected<int, std::string> empire_of(const ScriptWords& words, const Value& arg)
         return Unexpected{std::format("there is no empire {}: the game has {}", number, words.empires)};
     }
     return static_cast<int>(number - 1);
+}
+
+Expected<AskedQuestion, std::string> question_of(const ScriptWords& words, const scripting::Command& command) {
+    const auto& answers = std::get<scripting::Answers>(command.args[2]);
+    AskedQuestion out{.text = std::get<std::string>(command.args[1]), .answers = answers.keys};
+    const auto empire = empire_of(words, command.args[0]);
+    std::string fault = empire ? text_fault(words.mod, out.text) : empire.error();
+    for (const std::string& key : out.answers) {
+        fault = fault.empty() ? text_fault(words.mod, key) : std::move(fault);
+    }
+    if (!fault.empty()) {
+        return Unexpected{std::move(fault)};
+    }
+    out.empire = static_cast<std::uint8_t>(*empire);
+    out.closed = static_cast<std::uint8_t>(std::ranges::find(out.answers, answers.closed) - out.answers.begin());
+    return out;
 }
 
 Expected<sim::MissionCondition, std::string> condition_of(const ScriptWords& words, Function question,
@@ -153,9 +176,8 @@ Expected<sim::CampaignOrder, std::string> order_of(const ScriptWords& words, con
             o.kind = CampaignOrderKind::message;
             take(o.who, empire_of(words, args[0]));
             o.text = std::get<std::string>(args[1]);
-            const std::string& language = words.mod.head.default_language;
-            if (take.fault.empty() && !words.mod.words.has(o.text, language)) {
-                take.fault = std::format("there is no text {} in text/{}.json", o.text, language);
+            if (take.fault.empty()) {
+                take.fault = text_fault(words.mod, o.text);
             }
             break;
         }

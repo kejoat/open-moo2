@@ -1,0 +1,7 @@
+son('turn_start', function(e)
+  act.ask(1, 'hello', { 'hello', 'sum', closed = 'sum' })
+end)
+on('answered', function(e)
+  if e.answer == 'hello' then act.give_money(e.who, 200) act.ask(e.who, 'sum', { 'title', closed = 'title' }) end
+  act.add('trust', 1)
+end)

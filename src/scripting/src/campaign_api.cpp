@@ -83,6 +83,8 @@ constexpr std::array<Param, 3> kSetTreaty{empire("who"), empire("whom"), one_of(
 constexpr std::array<Param, 3> kLockTreaty{empire("who"), empire("whom"), number("turns", 1, 1000)};
 constexpr std::array<Param, 2> kTell{empire("who"), Param{.name = "text", .kind = Kind::text_key}};
 constexpr std::array<Param, 3> kRelation{empire("who"), empire("whom"), number("amount", -100, 100)};
+constexpr std::array<Param, 3> kAsk{empire("who"), Param{.name = "text", .kind = Kind::text_key},
+                                    Param{.name = "answers", .kind = Kind::answers}};
 
 using F = Function;
 constexpr For kBoth = For::both, kMods = For::mods, kWindows = For::windows;
@@ -136,6 +138,9 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::change_relation, "change_relation", true, kYesNo, kRelation, "changes what the two think of each other", kBoth},
     {F::tell, "tell", true, kYesNo, kTell, "shows a text of the mod to the person who plays the empire", kMods},
     {F::show, "show", true, kYesNo, kShow, "notes a number that window.lua may show to that person", kMods, false, 2},
+    {F::ask, "ask", true, kYesNo, kAsk,
+     "asks the person who plays the empire; what he answers comes at the end of the next turn as `answered`", kMods,
+     false, 3},
     {F::heading, "heading", true, kYesNo, kText, "begins a part: a heading", kWindows, true},
     {F::text, "text", true, kYesNo, kText, "begins a part: some sentences", kWindows, true},
     {F::table, "table", true, kYesNo, {}, "begins a part: a table", kWindows, true},
@@ -178,8 +183,23 @@ bool valid_text_key(std::string_view text) {
     return std::ranges::all_of(text, [](char c) { return is_id_char(c) || c == '.'; });
 }
 
+// 1 to kMostAnswers keys, none of them twice, and the one for "closed" among them.
+bool valid_answers(const Answers& answers) {
+    const std::vector<std::string>& keys = answers.keys;
+    if (keys.empty() || keys.size() > kMostAnswers || std::ranges::find(keys, answers.closed) == keys.end()) {
+        return false;
+    }
+    for (auto key = keys.begin(); key != keys.end(); ++key) {
+        if (!valid_text_key(*key) || std::find(keys.begin(), key, *key) != key) {
+            return false;
+        }
+    }
+    return true;
+}
+
 std::string_view kind_of(const Value& value) {
-    constexpr std::array<std::string_view, 4> kNames{"nil", "a boolean", "a number", "a text"};
+    constexpr std::array<std::string_view, 5> kNames{"nil", "a boolean", "a number", "a text", "a table"};
+    static_assert(kNames.size() == std::variant_size_v<Value>);
     return kNames[value.index()];
 }
 
@@ -220,6 +240,12 @@ std::string expectation(const Param& param, Owner owner) {
             return std::format("a key of a text (at most {} characters)", kMaxTextKeyLength);
         case Kind::choice:
             return "one of " + choices_text(param.choices);
+        case Kind::answers:
+            return std::format(
+                "a table of 1 to {} keys of texts, each another one, and `closed` = the one of them that counts when "
+                "he "
+                "closes the box",
+                kMostAnswers);
     }
     return "?";
 }
@@ -251,6 +277,8 @@ bool matches(const Param& param, const Value& value, Owner owner) {
             return text != nullptr && valid_text_key(*text);
         case Kind::choice:
             return text != nullptr && std::ranges::find(param.choices, *text) != param.choices.end();
+        case Kind::answers:
+            return std::holds_alternative<Answers>(value) && valid_answers(std::get<Answers>(value));
     }
     return false;
 }
@@ -265,6 +293,13 @@ std::string shown(const Value& value) {
     }
     if (const auto* text = std::get_if<std::string>(&value)) {
         return std::format("'{}'", log::untrusted(*text, 60));
+    }
+    if (const auto* answers = std::get_if<Answers>(&value)) {
+        std::string out;
+        for (const std::string& key : answers->keys) {
+            out += std::format("'{}', ", log::untrusted(key, 60));
+        }
+        return std::format("{{{}closed = '{}'}}", out, log::untrusted(answers->closed, 60));
     }
     return "nil";
 }
@@ -309,11 +344,17 @@ std::string_view to_string(Event event) noexcept {
             return "page";
         case Event::panel:
             return "panel";
+        case Event::answered:
+            return "answered";
     }
     return "?";
 }
 
 bool has_event(Owner owner, Event event) noexcept {
+    return has_event(owner, event, newest_version(owner));
+}
+
+bool has_event(Owner owner, Event event, int version) noexcept {
     switch (event) {
         case Event::turn_start:
         case Event::turn_end:
@@ -325,6 +366,8 @@ bool has_event(Owner owner, Event event) noexcept {
         case Event::page:
         case Event::panel:
             return includes(For::windows, owner);
+        case Event::answered:
+            return includes(For::mods, owner) && version >= info(Function::ask).since;
     }
     return false;
 }
@@ -410,6 +453,8 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
         refused_ = "too many commands in this turn";
     } else if (function == Function::tell && messages_ >= kMaxModMessages) {
         refused_ = "too many messages in this event";
+    } else if (function == Function::ask && questions_ >= kMaxModQuestions) {
+        refused_ = "too many questions in this turn";
     } else if (words && messages_ >= messages_left_) {
         refused_ = "too many messages in this turn";
     } else if (const std::string why = access_.refusal(command); !why.empty()) {
@@ -420,6 +465,7 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
         return Value{false};
     }
     messages_ += words ? std::size_t{1} : std::size_t{0};
+    questions_ += function == Function::ask ? std::size_t{1} : std::size_t{0};
     map_ends_ = function == Function::end_map;
     commands_.push_back(std::move(command));
     return Value{true};

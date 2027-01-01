@@ -455,6 +455,7 @@ std::vector<Line> table() {
         line<sim::SeeColoniesList>(Seen::nothing, "opens a screen",
                                    [](Game&) -> Order { return sim::SeeColoniesList{}; }),
         line<sim::LeaveGame>(Seen::read, "only the host of a network game gives it, and all see it at once"),
+        line<sim::AnswerMod>(Seen::read, "the game stays as it is, only the script of the mod hears it (#2845)"),
     };
 }
 
