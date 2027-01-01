@@ -608,6 +608,35 @@ TEST_CASE("network game: a host cannot give somebody another secret, and not fil
     }
 }
 
+TEST_CASE("network game: the word of a host changes the screen of a guest only now and then (#2877)", "[app][net]") {
+    Net net({});
+    TwoTables t(test::make_galaxy_data("openmoo2-net-flips"), 2, {});
+    OtherHost host(net, app::make_game_list(*t.host, {}, true));
+    const auto session = program(t.data, std::nullopt);
+    app::JoinedGame joined(
+        *session, std::shared_ptr<net::Connector>(std::shared_ptr<void>{}, &net.connector), net.place, [] {},
+        [&net] { return net.now; });
+    for (int n = 0; n < 200; ++n) {
+        host.step();
+        joined.frame();
+        (void)joined.calls();
+    }
+    REQUIRE(joined.guest().here());
+    // Another game with each word, and one that is over and is not.
+    int changes = 0;
+    const Millis since = net.now;
+    for (std::uint32_t n = 0; net.now - since < 60'000; ++n) {
+        if (n % 5 == 0) {
+            host.say(app::NetKind::turn, app::write_turn({.game = n, .stardate = 35000, .over = n % 10 == 0}).value());
+        }
+        host.step();
+        joined.frame();
+        changes += joined.calls() ? 1 : 0;
+    }
+    CHECK(changes > 6);
+    CHECK(changes <= app::JoinedGame::kMostChanges + 60'000 / app::JoinedGame::kChangeEvery + 1);
+}
+
 TEST_CASE("network game: a guest takes only what he has asked for and what he can show (#1971)", "[app][net]") {
     Net net({});
     TwoTables t(test::make_galaxy_data("openmoo2-net-other-host"), 2, {});

@@ -233,10 +233,14 @@ bool write(const std::filesystem::path& file, const std::function<bool(const Ent
     std::erase_if(there.entries, goes);
     there.entries.insert(there.entries.end(), now.begin(), now.end());
     std::set<std::pair<bool, std::string>> games;
+    std::map<std::string, std::size_t> at_place;
     std::vector<Entry> kept;
     for (auto e = there.entries.rbegin(); e != there.entries.rend(); ++e) {  // from the newest
         // Two seats of a guest at one address belong to two games.
         const std::pair game{e->host, e->host ? e->key : e->key + " " + hex_of(e->secret)};
+        if (!e->host && ++at_place[e->key] > SeatStore::kMostAtPlace) {
+            continue;
+        }
         const auto many = std::ranges::count_if(games, [&e](const auto& known) { return known.first == e->host; });
         if (games.contains(game) || static_cast<std::size_t>(many) < SeatStore::kMostGames) {
             games.insert(game);

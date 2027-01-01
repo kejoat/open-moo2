@@ -39,6 +39,9 @@ struct GuestRoom {
 // The words of the console's buttons at the computer that decides: save, room, play for somebody, do not wait.
 [[nodiscard]] std::array<std::string, ui::kConsoleButtons> console_words(Language language);
 
+// The one button of the console at the computer of a guest.
+[[nodiscard]] std::string leave_word(Language language);
+
 // Whether a program is named as every one of ours: a version of digits and points and the number of a build.
 [[nodiscard]] bool plain_program(std::string_view words);
 
