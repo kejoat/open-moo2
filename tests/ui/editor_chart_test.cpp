@@ -907,7 +907,6 @@ TEST_CASE("editor, chart: medals, points, a line and ranks by mouse and keys at 
             CHECK(t.spot(kOwnLine).on);
             t.press(kOwnLine);
             CHECK_FALSE(t.spot(kOwnLine).on);
-            show(end, 2);
             t.click(kRanks);
             CHECK(t.work().chart().ranks);
             t.press(kRanks);

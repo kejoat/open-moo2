@@ -553,4 +553,4 @@ your own. The sample [`the-caravan`](design/campaign-format/the-caravan/campaign
 - **The ways not seen** are only counted, their titles are not told. What the answers at the start have closed does not count.
 - With `"saving": "never"` there are no points, no medals and no card.
 - **Your own test in the editor** shows the medals, the points and the card as a player will see them, and keeps nothing.
-- **In the editor:** on the chart a map has Silver and Gold with their turns, an ending its points, the page Campaign the ranks of your own. Each puts its texts into the table of texts. Lines with a condition are written in the file.
+- **In the editor:** on the chart a map has Silver and Gold with their turns, an ending its points and the ranks of your own, which hold for the whole campaign. Each puts its texts into the table of texts. Lines with a condition are written in the file.

@@ -39,7 +39,7 @@ struct Places {
     render::Rect title{}, by_hand{}, picture{}, facts{};
     std::array<render::Rect, kMapPages> map_pages{};
     render::Rect map_play_on{}, map_bring{}, map_fleet{}, map_leader{};
-    render::Rect awards{}, own_line{};  // silver and gold, or the points of an ending (#2929)
+    render::Rect awards{}, gold{}, own_line{}, ranks{};  // silver, or the points of an ending (#2929)
     std::array<render::Rect, 2> results{};
     render::Rect page_row{};
     std::array<render::Rect, kPageButtons> page_buttons{};
@@ -56,7 +56,7 @@ struct Places {
     std::vector<render::Rect> starts{};
     std::array<render::Rect, editor::kStories> stories{}, story_words{};
     std::int32_t stories_top = 0;
-    render::Rect campaign_note{}, guide{}, play_on{}, ranks{};
+    render::Rect campaign_note{}, guide{}, play_on{};
 };
 
 // The drawing of the chart as it was worked out last.

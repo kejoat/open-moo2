@@ -83,7 +83,11 @@ TEST_CASE("campaign editor: from the list to a test and back (needs MOO2_LBX_DIR
         CHECK_FALSE(bar.key(press_of(ui::Key::character, 'q', true)));
         CHECK(bar.key(press_of(ui::Key::character, 'g', true)));  // the only goal: the map is won
         CHECK(app::campaign_map_ended(p.session));
-        CHECK(p.read_boxes().size() == 2);  // the result and the author's words
+        // The page after the map, the author's words, and the card, as a player sees them.
+        const std::vector<std::string> end = p.read_boxes();
+        REQUIRE(end.size() == 3);
+        CHECK(end.front() == "campaign-result");
+        CHECK(end.back() == "campaign-card");
         // The end of the campaign leads back to the desk, not to the main menu.
         REQUIRE(p.stack.top()->name() == "campaign-editor");
         CHECK(p.menus == 0);

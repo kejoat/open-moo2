@@ -15,6 +15,7 @@
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/ui/campaign_pages.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 
@@ -91,6 +92,9 @@ struct Program {
             const std::string_view name = stack.top()->name();
             if (const auto* box = dynamic_cast<const ui::TitledBoxScreen*>(stack.top())) {
                 titles.push_back(box->title());
+                press(ui::Key::enter);
+            } else if (dynamic_cast<const ui::CampaignPage*>(stack.top()) != nullptr) {  // after a map, or the card
+                titles.emplace_back(name);
                 press(ui::Key::enter);
             } else if (name == "galaxy-map" || name == "main-menu" || name == "campaign-editor") {
                 stack.tick();

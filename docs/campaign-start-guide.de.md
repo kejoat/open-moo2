@@ -554,4 +554,4 @@ eigene Worte dazuschreiben. Das Beispiel [`the-caravan`](design/campaign-format/
 - **Die nicht gesehenen Wege** werden nur gezählt, ihre Titel stehen nicht da. Was die Antworten am Anfang verschlossen haben, zählt nicht.
 - Mit `"saving": "never"` gibt es keine Punkte, keine Medaillen und keine Urkunde.
 - **Dein eigener Test im Editor** zeigt die Medaillen, die Punkte und die Urkunde, wie ein Spieler sie sieht, und behält nichts davon.
-- **Im Editor:** Auf dem Bild der Geschichte hat eine Karte Silber und Gold mit ihren Spielzügen, ein Ende seine Punkte, die Seite Kampagne die eigenen Ränge. Jedes davon legt seine Texte in die Tabelle der Texte. Zeilen mit einer Bedingung schreibst du in die Datei.
+- **Im Editor:** Auf dem Bild der Geschichte hat eine Karte Silber und Gold mit ihren Spielzügen, ein Ende seine Punkte und die eigenen Ränge, die für die ganze Kampagne gelten. Jedes davon legt seine Texte in die Tabelle der Texte. Zeilen mit einer Bedingung schreibst du in die Datei.
