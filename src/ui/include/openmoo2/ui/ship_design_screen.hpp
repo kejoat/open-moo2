@@ -65,6 +65,7 @@ struct ShipDesignTexts {
     std::string special_taken_short{};            // the same for two systems of one name (message 66)
     std::string special_excluded{};               // format: article, name, article, name (message 67)
     bool german = false;                          // the language of our own two headings
+    DataLanguage data = DataLanguage::english;    // of the names, for their order
     bool small_word = true;                       // English data: the word for a damage of its own stands in font 1
     std::string no_arc{};                         // format: weapons of this kind have no arc (message 79)
 
@@ -136,6 +137,9 @@ struct DesignScreenMemory {
     // The name differed from the stored one when the screen was left: the picture arrows leave the name alone until a
     // box or a click on a size resets it (a forgotten reset of the original).
     bool name_changed = false;
+    // Remake (#2988): how the two lists are sorted.
+    DesignSort weapon_sort{};
+    DesignSort special_sort{};
 };
 
 // The ship design screen: edits one design slot and builds it.
@@ -223,8 +227,8 @@ public:
     [[nodiscard]] bool on_fill_button(render::Point at) const { return !box_open() && hit(at).part == Part::fill; }
     // False: the game designs the ships itself, the screen only shows them.
     [[nodiscard]] bool builds() const noexcept { return static_cast<bool>(store_); }
-    // Remake (#2989): the boxes for shields, computers and special systems look like the weapon box. Without the call
-    // they are the original's.
+    // Remake: the boxes for shields, computers and special systems look like the weapon box (#2989), and the headings
+    // of weapons and special systems sort (#2988). Without the call they are the original's.
     void set_own_boxes(bool on) noexcept { own_boxes_ = on; }
     // Shared with the program, which keeps it for the next opening; call it before the first input.
     void set_memory(std::shared_ptr<DesignScreenMemory> memory);
@@ -293,6 +297,8 @@ private:
     void open_special(int slot);
     void open_weapon(int slot);
     void fill_weapon_rows(bool first_time);
+    void fill_special_rows();
+    void sort_list(DesignColumn column);  // a click on a heading
     void refresh_weapon_rows();
     void choose_weapon(int row);
     void accept_weapon();
