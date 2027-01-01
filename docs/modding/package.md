@@ -48,10 +48,12 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 - **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12.
 - **What has to last** stands in `variables` of `mod.json`: `{ "id": "debt", "type": "counter", "min": 0, "max": 50, "start": 0 }` or `{ "id": "seen", "type": "flag" }`. With `"each_empire": true` there is one for each empire: `"debt_" .. who`.
 - **Limits:** 500,000 instructions for one moment, 1,250,000 for a turn; 64 orders at one moment, 128 in a turn; one message to a person at one moment, two in a turn. `mod.json`, the texts and the script together at most 512 KiB, because every save holds them.
+- **A message is one line** of at most 600 letters, behind the title of your mod; line breaks become blanks.
+- **Technologies:** not 0 and not the four that change the government; such an order says `false`.
 - **`act.tell(who, text)` shows a text of `text/` to the person who plays the empire.** Your script sees the whole game, that person does not. Do not tell anybody what he cannot know, for example where a strange fleet stands or how much another empire owns. No check can
   find that for you. Tell each person only of his own empire.
 - **When it counts:** from the next new game on, in a game with one person. The game holds the script itself and goes on without your file. At most 8 mods with a script count in one game, one after the other in the order of the list.
-- **The player is asked** before he switches on a mod with a script, and again when its text is another one. `--mod FOLDER` counts as a yes: try your mod with it.
+- **The player is asked** before he switches on a mod with a script, and again when the script, a text or `mod.json` is another one. `--mod FOLDER` counts as a yes: try your mod with it.
 - **The first mistake ends the script** for this game; the player reads one sentence, the log names the line. `openmoo2-tool mod check` tries the script in a hundred turns with made-up answers.
 
 ```lua
