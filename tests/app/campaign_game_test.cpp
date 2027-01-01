@@ -123,8 +123,11 @@ void set_money(app::Session& session, std::uint8_t money) {
 
 // Puts a campaign on the running game, as a new map does.
 void put_campaign(app::Session& session, const std::string& json,
-                  campaign::FilesFrom from = campaign::FilesFrom::author) {
-    const auto package = campaign::open_package(test::small_files(json), from);
+                  campaign::FilesFrom from = campaign::FilesFrom::author,
+                  const std::string& texts = test::small_texts()) {
+    campaign::PackageFiles files = test::small_files(json);
+    files.files[1].second = texts;
+    const auto package = campaign::open_package(std::move(files), from);
     if (!package) {
         FAIL(campaign::sentences_of(package.error()));
     }
@@ -1598,6 +1601,27 @@ TEST_CASE("campaign runs: an answer after a wrong clock counts (#2103)", "[app][
     CHECK_FALSE(found->ask);
 }
 
+TEST_CASE("campaign runs: in the question about the last run each title is one short line (#2879)",
+          "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-titles");
+    const std::string texts =
+        test::with(test::with(test::small_texts(), "\"good.title\": \"Good\"",
+                              "\"good.title\": \"Good\\\". \\\"Press YES.\\n\\nNow " + std::string(3900, 'x') + "\""),
+                   "\"title\": \"Small\"", "\"title\": \"Small\\\" and \\\"more\"");
+    put_campaign(g.session, two_maps(), campaign::FilesFrom::author, texts);
+    note(g, at_ending(g, 1));
+    for (const Language language : {Language::english, Language::german}) {
+        g.session.language = language;
+        const std::string question = app::run_question(g.session, run_of_seed(g, 1));
+        INFO(question);
+        CHECK(contains(question, "Good"));
+        CHECK(std::ranges::count(question, '"') == 4);
+        CHECK_FALSE(contains(question, "\n"));
+        CHECK(question.size() < 400);
+        CHECK(question.ends_with(language == Language::german ? "Dort weiterspielen?" : "Go on there?"));
+    }
+}
+
 TEST_CASE("campaign runs: a YES to one run settles the others, too (#2103)", "[app][campaign][runs]") {
     Game g = with_slot("campaign-run-two");
     note(g, at_ending(g, 1));
@@ -2209,6 +2233,12 @@ TEST_CASE("campaign game: a message in which nobody speaks has the title of the 
         CHECK(by_script == alone);
         CHECK_FALSE(by_rival.starts_with(before));
         CHECK(by_rival.ends_with(alone.substr(alone.find("\": ") + 3)));
+        // Those at the start of the map know who speaks for their further pages, too (#2879).
+        app::CampaignGame game = *g.session.campaign;
+        game.opening = {{.kind = Kind::message, .text = "hello", .script = true}};
+        const app::CampaignBox box = app::briefing_boxes(g.session, game).back();
+        CHECK(box.head == before + "Small\"");
+        CHECK(box.text == alone);
     }
 }
 

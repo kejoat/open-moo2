@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/campaign_boxes.hpp"
 #include "../../src/app/src/campaign_script.hpp"
 #include "../campaign/campaign_support.hpp"
 #include "../test_tmp.hpp"
@@ -20,6 +21,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/campaign/run.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -32,6 +34,7 @@
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/titled_box.hpp"
+#include "screen_picture.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -296,6 +299,69 @@ TEST_CASE("campaign script: a turn left in its battle ends like one played throu
     CHECK(left.loads > 0);
     CHECK(left.game == through.game);
     CHECK(left.log == through.log);
+}
+
+TEST_CASE("campaign script: every page of a message says who speaks (#2879) (needs MOO2_LBX_DIR)",
+          "[app][campaign][script][data][ui][native]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p(dir, test::unique_root("campaign-message-pages"));
+    app::Session& s = p.session;
+    const auto fonts = s.assets->fonts();
+    REQUIRE(fonts.has_value());
+    std::string many;
+    for (int i = 0; i < 50; ++i) {
+        many += "\\nLine";
+    }
+    campaign::PackageFiles files = test::small_files();
+    files.files[1].second =
+        test::with(test::small_texts(), "{ \"title\"",
+                   R"({ "news": "The gate is open.\n---\nA second page of the same message.", "many": "Lines:)" + many +
+                       "\", \"title\"");
+    const auto package = campaign::open_package(std::move(files), campaign::FilesFrom::author);
+    REQUIRE(package.has_value());
+    app::CampaignGame game{.package = *package, .run = campaign::start_run(**package, campaign::Level::normal, 5)};
+    game.run.station = "first";
+    using Kind = sim::MissionNews::Kind;
+    for (const Language language : {Language::english, Language::german}) {
+        s.language = language;
+        const bool german = language == Language::german;
+        const std::string who = german ? "Kampagne \"Small\"" : "Campaign \"Small\"";
+        const std::string tail = german ? "-de" : "-en";
+        // Between two turns.
+        const auto told = [&](const char* text) {
+            return app::news_reports(s, game, {{.kind = Kind::message, .text = text, .script = true}});
+        };
+        CHECK(told("many").size() == 3);
+        for (const std::string& page : told("many")) {
+            CHECK(page.starts_with(who + ":"));
+            CHECK(ui::titled_box_pages(**fonts, page).size() == 1);
+        }
+        s.pending_reports = told("news");
+        REQUIRE(s.pending_reports.size() == 2);
+        for (const char* number : {"1", "2"}) {
+            CHECK(s.pending_reports.front().starts_with(who + ":"));
+            ui::Transition box = app::next_turn_report(s);
+            REQUIRE(box.next != nullptr);
+            p.stack.push(std::move(box.next));
+            test::picture(p.stack, std::string{"campaign-message-page-"} + number + tail);
+            p.press(ui::Key::enter);
+        }
+        // At the start of a map.
+        ui::Transition box =
+            app::show_campaign_boxes(s, {{.title = "First", .text = who + ": One.\n---\nTwo.", .head = who}}, {});
+        REQUIRE(box.next != nullptr);
+        p.stack.push(std::move(box.next));
+        for (const char* number : {"1", "2"}) {
+            const auto* shown = dynamic_cast<const ui::TitledBoxScreen*>(p.stack.top());
+            REQUIRE(shown != nullptr);
+            CHECK(shown->text().starts_with(who + ":"));
+            test::picture(p.stack, std::string{"campaign-opening-page-"} + number + tail);
+            p.press(ui::Key::enter);
+        }
+    }
 }
 
 TEST_CASE(
