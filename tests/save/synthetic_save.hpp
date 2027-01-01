@@ -73,7 +73,8 @@ inline save::Bytes synthetic_galaxy_save_bytes(std::uint32_t seed = 7) {
 namespace openmoo2::test {
 
 // The same galaxy as a game that can be loaded: no record names one that does not exist (#689, #991). Empty orbits,
-// free colonies, ships and leaders, every planet at star 0 without a colony; no wormhole, and no empire names anything.
+// free colonies, ships and leaders, every planet at star 0 without a colony; no wormhole, and no empire names anything but
+// a form of government there is.
 inline save::Bytes loadable_galaxy_save_bytes(std::uint32_t seed = 7) {
     save::Bytes b = synthetic_galaxy_save_bytes(seed);
     const auto none = [&](std::size_t off) { b[off] = b[off + 1] = 0xFF; };
@@ -105,6 +106,7 @@ inline save::Bytes loadable_galaxy_save_bytes(std::uint32_t seed = 7) {
         none(at + 0x29);                  // home planet
         b[at + 0x40] = b[at + 0x41] = 0;  // colonists on their way
         b[at + 0x59E] = b[at + 0x5A1] = 0xFF;
+        b[at + 0x89F] = 2;  // the government
     }
     // No invader ships (#2045): the three tables of nine counters.
     for (const std::size_t table :

@@ -243,8 +243,10 @@ std::vector<Damage> damages(const Game& game, std::size_t each, std::size_t draw
 }
 
 // Loads the damaged game as the program does and plays it on. Returns whether it was let in. With `strays` the colonies
-// afterwards that belong to no empire of the game are counted there.
-bool load_and_play(const Game& game, const Damage& damage, int turns, int* strays = nullptr) {
+// afterwards that belong to no empire of the game are counted there; `stopped` gets the reason of a turn that did not
+// run.
+bool load_and_play(const Game& game, const Damage& damage, int turns, int* strays = nullptr,
+                   std::string* stopped = nullptr) {
     save::Bytes image = game.image;
     for (const auto& [at, value] : damage.bytes) {
         image[at] = value;
@@ -265,7 +267,10 @@ bool load_and_play(const Game& game, const Damage& damage, int turns, int* stray
         return false;
     }
     for (int turn = 0; turn < turns; ++turn) {
-        if (!sim::run_turn(*state, game.rules).ok) {
+        if (const sim::TurnReport report = sim::run_turn(*state, game.rules); !report.ok) {
+            if (stopped != nullptr) {
+                *stopped = report.error;
+            }
             break;  // the program tells the reason, and the game stays as it was
         }
     }
@@ -312,6 +317,27 @@ TEST_CASE("damaged turns: a game with one wrong byte is refused or played on (#1
     int strays = 0;
     CHECK(load_and_play(wide, claims, 1, &strays));
     CHECK(strays == 0);
+}
+
+// What the rules know of a race: its number, its colour, the character of its computer player and its 31 picks, in use
+// and chosen anew. Only the government has to be one there is; whatever else stands there, the turn runs.
+TEST_CASE("damaged turns: no value of a race that is let in keeps a turn from running (#2880)", "[save][turn][links]") {
+    constexpr std::size_t kGovernment = 0x89F, kPicks = 31;
+    std::vector<std::size_t> places{0x25, 0x26, 0x27, 0x205, 0x206};
+    for (std::size_t k = 0; k < 2 * kPicks; ++k) {
+        places.push_back(kGovernment + k);
+    }
+    const Game game = eight(12, true);
+    const std::size_t second = game.layout.at(save::kPlayerOffset) + game.layout.player_size();
+    for (const std::size_t place : places) {
+        for (const int value : {8, 14, 127, 128, 255}) {
+            INFO("byte " << place << " = " << value);
+            const Damage damage{.bytes = {{second + place, static_cast<std::uint8_t>(value)}}, .place = "a race"};
+            std::string stopped;
+            CHECK(load_and_play(game, damage, 2, nullptr, &stopped) == (place != kGovernment));
+            CHECK(stopped.empty());
+        }
+    }
 }
 
 // The player's own games in the folder OPENMOO2_DAMAGED_GAMES (never part of the repository), without one the made-up

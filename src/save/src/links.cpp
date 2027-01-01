@@ -21,7 +21,7 @@ constexpr std::uint16_t kNone = 0xFFFF;
 constexpr int kLastModeWithStar = 2;  // ships: 0 at the star, 1 on the way (500 + star), 2 ordered (1000 + star)
 constexpr int kModeStep = 500;
 constexpr int kColonists = 42, kTravellers = 25;  // places for colonists: in a colony, on their way for an empire
-constexpr int kBuildings = 49, kLeaders = 67;
+constexpr int kBuildings = 49, kLeaders = 67, kGovernments = 8;
 constexpr int kFirstShipCode = -100;  // a build list names ship slot n as -100 - n
 constexpr std::size_t kOriginalPlanets = 360;
 // Offsets in the records (docs/re/formats/save.md).
@@ -33,7 +33,8 @@ constexpr int kMostGrowth = 999;                    // thousandths of a colonist
 constexpr std::size_t kStarWormhole = 0x29, kStarLeaders = 0x42, kStarRallies = 0x54;
 constexpr std::size_t kLeaderSize = 0x3B, kLeaderIsColonial = 0x23, kLeaderPost = 0x35, kLeaderTravel = 0x37,
                       kLeaderStatus = 0x39, kLeaderEmpire = 0x3A;
-constexpr std::size_t kPlayerHome = 0x29, kPlayerTravellers = 0x40, kPlayerAiStar = 0x59E, kPlayerOffer = 0x5A1;
+constexpr std::size_t kPlayerHome = 0x29, kPlayerTravellers = 0x40, kPlayerAiStar = 0x59E, kPlayerOffer = 0x5A1,
+                      kPlayerGovernment = 0x89F;
 constexpr std::size_t kShipLeader = 0x74;
 constexpr std::uint8_t kByteNone = 0xFF;
 constexpr int kIdle = 0, kOnTheWay = 1, kOffered = 4, kFree = 0xFF;  // status of a leader
@@ -153,8 +154,9 @@ std::optional<BrokenLink> broken_leader(const SaveFile& save, std::size_t stars)
     return std::nullopt;
 }
 
-// What an empire names: its home planet, the star its computer player gathers at, the leader offered to it; and its
-// list of colonists under way with their planets.
+// What an empire names: its home planet, the star its computer player gathers at, the leader offered to it, its form of
+// government (the one value of its race that the turn cannot do without, #2880); and its list of colonists under way
+// with their planets.
 std::optional<BrokenLink> broken_empire(const SaveFile& save, std::size_t e, std::size_t stars, std::size_t planets) {
     using enum RecordKind;
     const auto& raw = save.players[e].raw;
@@ -166,6 +168,9 @@ std::optional<BrokenLink> broken_empire(const SaveFile& save, std::size_t e, std
     }
     if (const int offer = byte_link(raw[kPlayerOffer]); !names_one(offer, kLeaders)) {
         return found({.kind = empire, .record = e, .names = leader, .number = offer, .count = kLeaders});
+    }
+    if (const int form = raw[kPlayerGovernment]; form >= kGovernments) {
+        return found({.kind = empire, .record = e, .names = government, .number = form, .count = kGovernments});
     }
     const int under_way = s16_at(raw, kPlayerTravellers);
     if (under_way < 0 || under_way > kTravellers) {

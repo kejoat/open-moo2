@@ -708,6 +708,19 @@ TEST_CASE("app: a damaged game is refused with a sentence and the running game s
         CHECK(too_many.error().find("empire 0 has 26 colonists on their way, the most possible is 25") !=
               std::string::npos);
         CHECK(session.save == running);
+        // A form of government that does not exist: the turn could not be ended (#2880).
+        damaged = f.save;
+        damaged.players[0].raw[0x89F] = 9;
+        REQUIRE(app::write_game_save(session, damaged, load.load).empty());
+        const auto ruled = app::open_galaxy_map(load, session);
+        REQUIRE_FALSE(ruled);
+        CHECK(ruled.error().find("empire 0 refers to government 9, which does not exist") != std::string::npos);
+        session.language = Language::german;
+        const auto regiert = app::open_galaxy_map(load, session);
+        REQUIRE_FALSE(regiert);
+        CHECK(regiert.error().find("Reich 0 verweist auf Regierungsform 9") != std::string::npos);
+        CHECK(session.save == running);
+        session.language = Language::english;
         // What may name nobody just as well is no reason to lose the game (#1386).
         constexpr std::size_t kLeader = 7 * 0x3B, kStatus = 0x39, kEmployer = 0x3A;
         damaged = f.save;
