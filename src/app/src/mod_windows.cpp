@@ -105,6 +105,21 @@ ui::ModPagePart drawn(const mods::WindowPart& part) {
     return out;
 }
 
+// In place of a page whose window.lua has a fault.
+std::string fault_words(const Session& session, const std::string& title) {
+    return session.language == Language::german
+               ? std::format(
+                     "In der Seite des Mods {} ist ein Fehler. Sie bleibt aus, bis du das Spiel "
+                     "neu lädst. Das Spiel und das Skript des Mods laufen weiter. Der Autor "
+                     "findet die Stelle in der Logdatei des Programms.",
+                     title)
+               : std::format(
+                     "There is a mistake in the page of the mod {}. It stays off until you load "
+                     "the game again. The game and the script of the mod go on. The author finds "
+                     "the place in the log file of the program.",
+                     title);
+}
+
 ui::Transition notice(Session& session, const std::string& error) {
     return cannot_open(session, error);
 }
@@ -176,6 +191,15 @@ ui::ModPage mod_page(Session& session, std::size_t script) {
     ui::ModPage out;
     if (!has_mod_page(session, script)) {
         out.instead = own(session, "This page cannot be opened now.", "Diese Seite lässt sich jetzt nicht öffnen.");
+        // An open page with a fault, asked for again in another language.
+        if (mod_windows_open(session) && script < session.mod_scripts->size()) {
+            const mods::GameScript& off = (*session.mod_scripts)[script];
+            if (off.runs() && page_failed(session, off)) {
+                const std::string title = quoted_mod_title(*off.mod, session.language);
+                out.whose = "Mod " + title;
+                out.instead = fault_words(session, title);
+            }
+        }
         return out;
     }
     const mods::GameScript& one = (*session.mod_scripts)[script];
@@ -207,17 +231,7 @@ ui::ModPage mod_page(Session& session, std::size_t script) {
             OPENMOO2_LOG_ERROR("app", "the page of the mod {} is off until the game is loaded again: {}: {}",
                                log::untrusted(one.mod->head.id), scripting::to_string(filled.fault), filled.detail);
             kept = {.mark = std::move(kept.mark), .fault = true};
-            out.instead = session.language == Language::german
-                              ? std::format(
-                                    "In der Seite des Mods {} ist ein Fehler. Sie bleibt aus, bis du das Spiel "
-                                    "neu lädst. Das Spiel und das Skript des Mods laufen weiter. Der Autor "
-                                    "findet die Stelle in der Logdatei des Programms.",
-                                    title)
-                              : std::format(
-                                    "There is a mistake in the page of the mod {}. It stays off until you load "
-                                    "the game again. The game and the script of the mod go on. The author finds "
-                                    "the place in the log file of the program.",
-                                    title);
+            out.instead = fault_words(session, title);
             return out;
         }
         kept = {.mark = std::move(kept.mark),
@@ -261,8 +275,10 @@ ui::Transition open_page(Session& session, std::size_t script, bool over_list) {
             return to;
         };
     }
-    return ui::Transition::push(std::make_unique<ui::ModPageScreen>(std::move(*art), mod_page(session, script),
-                                                                    session.language, std::move(scripts)));
+    auto page = std::make_unique<ui::ModPageScreen>(std::move(*art), mod_page(session, script), session.language,
+                                                    std::move(scripts));
+    page->set_page_source([&session, script] { return mod_page(session, script); });
+    return ui::Transition::push(std::move(page));
 }
 
 }  // namespace

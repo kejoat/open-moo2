@@ -234,6 +234,31 @@ TEST_CASE("page of a mod: every key does what it says", "[ui][mods][window]") {
     CHECK(from_list.handle(pressed(Key::character, 'm')).kind == Kind::pop);
 }
 
+// F10 over the open page: its title and buttons follow, and the page is filled again (#2804).
+TEST_CASE("page of a mod: an open page follows another language", "[ui][mods][window][language]") {
+    struct Back {  // the other tests expect English
+        ~Back() { set_access_look({}, Language::english); }
+    } back;
+    set_access_look({}, Language::english);
+    int filled = 0;
+    ModPageScreen page(nullptr, {.when = "Turn 2"}, Language::english);
+    page.set_page_source([&filled] {
+        ++filled;
+        return ModPage{.when = "Spielzug 2"};
+    });
+    Surface surface;
+    page.draw(surface);
+    (void)page.handle(pressed(Key::down));
+    CHECK(filled == 0);  // the script does not run for a look
+    CHECK(page.page().when == "Turn 2");
+    set_access_look({}, Language::german);
+    page.draw(surface);  // also while the settings still lie over it
+    CHECK(page.page().when == "Spielzug 2");
+    page.draw(surface);
+    (void)page.handle(pressed(Key::down));
+    CHECK(filled == 1);
+}
+
 TEST_CASE("scripts of a game: the list by keyboard and mouse", "[ui][mods][window]") {
     std::vector<GameScriptRow> now{{.title = "A", .state = "runs", .page = true, .runs = true},
                                    {.title = "B", .state = "runs", .runs = true},
