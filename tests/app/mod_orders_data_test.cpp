@@ -6,7 +6,10 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
 #include <format>
+#include <fstream>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,7 +20,10 @@
 #include "../../src/app/src/wide_stage.hpp"
 #include "../../src/ui/src/book_look.hpp"
 #include "mod_window_walk.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/core/config_file.hpp"
 #include "openmoo2/core/game_options.hpp"
+#include "openmoo2/platform/platform.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/mod_orders_screen.hpp"
@@ -353,6 +359,79 @@ TEST_CASE("orders of a mod: a setting changed in the game menu leaves the switch
     CHECK(on.s.options.*value == !before);
     CHECK(on.s.options.mod_orders == "0123456789abcdef:press");
     CHECK(on.s.options.mod_panels == "0123456789abcdef:map");
+}
+
+// The program itself, without a window on the screen: a mod works for a second by itself when the map opens. The sign
+// stands once and the note comes; and somebody who closes the program while it stands does not wait for anything else.
+TEST_CASE("orders of a mod: the sign of a long start of a turn, and the program closed below it (needs MOO2_LBX_DIR)",
+          "[app][mods][script][orders][input-script][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-orders-run");
+    fs::create_directories(root / "saves");
+    PlayerConfig settings;
+    {
+        OnMap on(dir, {sample("test.taxes", "on('my_turn', function() act.tax(20) end)", R"(, "orders": ["my_turn"])")},
+                 52);
+        const mods::Mod& mod = *on.s.mod_scripts->at(0).mod;
+        app::switch_orders(on.s, mod, app::OrderSwitch::my_turn, true);
+        settings.comfort.game.mod_orders = on.s.options.mod_orders;
+        settings.comfort.game.allowed_scripts = mods::script_mark(mod).substr(0, 32);
+        // A first research project, so that no question stands in the way.
+        constexpr std::size_t kFieldState = 0xC4, kFields = 83;
+        constexpr std::uint8_t kResearchable = 2;
+        save::SaveFile game = *on.s.save;
+        std::size_t field = 1;
+        while (field < kFields && game.players[on.s.viewer].raw[kFieldState + field] != kResearchable) {
+            ++field;
+        }
+        REQUIRE(field < kFields);
+        game.players[on.s.viewer].research_target = static_cast<std::uint8_t>(field);
+        REQUIRE(app::write_game_save(on.s, game, root / "game.omsave").empty());
+    }
+    std::ofstream(root / "openmoo2.ini", std::ios::binary) << format_config(settings);
+    std::ofstream(root / "script.txt", std::ios::binary) << "at 40 key enter\nat 60 key escape\n";
+    for (const bool closed : {false, true}) {
+        CAPTURE(closed);
+        bool asked = false;
+        app::Options o;
+        o.headless = o.mute = true;
+        o.canvas_width = 1280;
+        o.canvas_height = 540;
+        o.data_dir = dir;
+        o.load = content::to_utf8(root / "game.omsave");
+        o.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        o.save_dir = content::to_utf8(root / "saves");
+        o.settings_file = content::to_utf8(root / "openmoo2.ini");
+        o.input_script = content::to_utf8(root / "script.txt");
+        o.frames = 400;
+        o.test_slow_turn = 900;
+        std::vector<std::string> screens;
+        o.test_picture = [&screens](const render::Rgba32Image& /*picture*/, std::string_view screen) {
+            screens.emplace_back(screen);
+        };
+        o.test_session = [&](app::Session& session) {
+            session.while_turn_runs = [&asked, closed, sign = session.while_turn_runs](const auto& until_it_stands) {
+                sign(until_it_stands);
+                constexpr std::uint32_t kClose = 2;  // the terminal the program was started from is closed
+                if (closed && !asked) {
+                    asked = platform::console_asks_to_end(kClose);
+                }
+            };
+        };
+        CHECK(app::run(o) == 0);
+        CHECK(app::busy_signs_shown() == 1);
+        if (asked) {  // Windows
+            CHECK(screens.size() < 200);
+        } else {
+            CHECK(screens.size() >= 390);
+            CHECK(std::ranges::find(screens, "mod-orders") != screens.end());
+        }
+    }
+    std::error_code gone;
+    fs::remove_all(root, gone);
 }
 
 // The words of the note go through the wrapping of lines, which gives the signs of the fonts: an umlaut once came out
