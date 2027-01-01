@@ -194,6 +194,10 @@ public:
             case CampaignOrderKind::lock_treaty:
             case CampaignOrderKind::change_relation:
                 return relations(o);
+            case CampaignOrderKind::give_research:
+            case CampaignOrderKind::add_people:
+            case CampaignOrderKind::set_special:
+                return apply_script_order(g_, r_, o);
             default:
                 return std::format("order {} is not known", static_cast<int>(o.kind));
         }
@@ -981,6 +985,10 @@ std::string game_order_fault(const TurnState& game, const CampaignOrder& o) {
             return o.kind == CampaignOrderKind::lock_treaty && o.amount < 1
                        ? std::format("a treaty cannot be locked for {} turns", o.amount)
                        : std::string{};
+        case CampaignOrderKind::give_research:
+        case CampaignOrderKind::add_people:
+        case CampaignOrderKind::set_special:
+            return script_order_fault(game, o);
         default:
             return {};  // Orders looks itself: no script gives these
     }
@@ -992,12 +1000,13 @@ std::string apply_game_order(TurnState& game, const TurnRules& rules, const Miss
 }
 
 std::string campaign_order_text(const CampaignOrder& order) {
-    static constexpr std::array<std::string_view, 28> kNames{
+    static constexpr std::array<std::string_view, 31> kNames{
         "message",         "show_scene",    "show_goal",     "end_goal",     "set_flag",        "add",
         "end_map",         "give_money",    "reveal_star",   "create_ships", "remove_group",    "hold_group",
         "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",     "lock_treaty",
         "change_relation", "remove_ships",  "give_leader",   "bring_leader", "lock_technology", "limit_research",
-        "take_technology", "bring_field",   "change_planet", "lock_leader"};
+        "take_technology", "bring_field",   "change_planet", "lock_leader",  "give_research",   "add_people",
+        "set_special"};
     static constexpr std::array<std::string_view, 5> kTreaties{"non_aggression", "alliance", "trade", "research",
                                                                "none"};
     std::string out = std::format("campaign {}", kNames[static_cast<std::size_t>(order.kind) % kNames.size()]);
