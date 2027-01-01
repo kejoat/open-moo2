@@ -23,6 +23,8 @@
 namespace openmoo2::ui {
 
 struct ShipDesignTexts;
+struct DesignSpecialBox;
+struct DesignWeaponBox;
 
 using DesignSprite = std::shared_ptr<const render::Sprite>;
 
@@ -108,6 +110,14 @@ struct DesignBoxField {
     render::Rect rect{};
     DesignBoxHit hit{};
 };
+
+// A box that looks like the weapon box: all of it, and the field of its list up to the scroll bar.
+struct DesignBoxPlace {
+    render::Rect box{};
+    render::Rect list{};
+};
+[[nodiscard]] DesignBoxPlace own_box_place(const DesignSpecialBox& box);
+[[nodiscard]] DesignBoxPlace own_box_place(const DesignWeaponBox& box);
 
 // How a box is drawn besides its model.
 struct DesignBoxLook {

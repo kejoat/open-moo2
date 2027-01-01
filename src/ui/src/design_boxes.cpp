@@ -774,6 +774,11 @@ void DesignSpecialBox::draw(Surface& surface, const DesignBoxArt& art, const ren
     surface.clear_clip();
 }
 
+DesignBoxPlace own_box_place(const DesignSpecialBox& box) {
+    const ListLayout l = own_layout(static_cast<int>(box.options.size()));
+    return {.box = l.box, .list = {l.first_row.x, l.list, l.first_row.w, l.low - l.list}};
+}
+
 // ---- weapons ----
 
 // The buttons, filters, lines in sight, arcs or racks and modifications of the weapon box.
@@ -845,6 +850,12 @@ ScreenHelp DesignWeaponBox::help() const {
         none = Rect{kWeaponX + 28, l.list + kWeaponFirstRow + kWeaponPitch * (row - scroll.first()), 571, 13};
     }
     return help::design_weapon_box(box, l.low, racks(), none);
+}
+
+DesignBoxPlace own_box_place(const DesignWeaponBox& box) {
+    const WeaponLayout l = weapon_layout(static_cast<int>(box.rows.size()));
+    return {.box = from_corners(kWeaponX, l.top, kWeaponX + kWeaponWidth, l.low + kWeaponBottom),
+            .list = {kWeaponX + 28, l.list, 571, l.low - l.list}};
 }
 
 // The weapon box: arcs or racks, modifications, filters and the weapon list.

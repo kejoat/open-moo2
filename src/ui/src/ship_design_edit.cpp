@@ -116,6 +116,9 @@ void ShipDesignScreen::canvas_changed() {
             : nullptr;
     under_ = {};
     darkened_ = {};
+    if (picture_) {
+        picture_->move(picture_place());
+    }
 }
 
 bool ShipDesignScreen::can_build() const {
@@ -189,6 +192,11 @@ MarkFields ShipDesignScreen::mark_fields() const {
     if (typing_ || !warning_.empty() || !notice_.empty()) {
         return {};
     }
+    if (picture_) {  // the keys close it, wherever the mark stands
+        MarkFields out;
+        out.anywhere = true;
+        return out;
+    }
     if (box_open()) {
         return box_mark_fields();
     }
@@ -241,7 +249,7 @@ MarkFields ShipDesignScreen::mark_fields() const {
 
 // Button or field sound by what is under the pointer.
 ClickSound ShipDesignScreen::click_sound(Point at) const {
-    if (!warning_.empty() || !notice_.empty()) {
+    if (!warning_.empty() || !notice_.empty() || picture_) {
         return ClickSound::field;
     }
     if (box_open()) {
@@ -288,6 +296,7 @@ void ShipDesignScreen::close_box() {
     part_.reset();
     special_.reset();
     weapon_.reset();
+    picture_.reset();
     OPENMOO2_LOG_DEBUG("ui", "ship design: box closed");
     box_pressed_ = {};
     if (remake_input()) {
@@ -581,6 +590,9 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
+    if (picture_input(event)) {
+        return Transition::stay();
+    }
     if (event.type == Type::key_down) {
         return key(event);
     }
@@ -649,8 +661,70 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
     return done ? Transition::stay() : act(h);
 }
 
+// Where the window with the picture stands beside or over the open box.
+Rect ShipDesignScreen::picture_place() const {
+    const Point moved{places_.middle(), places_.down() / 2};
+    DesignBoxPlace at = weapon_ ? own_box_place(*weapon_) : own_box_place(*special_);
+    for (Rect* const r : {&at.box, &at.list}) {
+        r->x += moved.x;
+        r->y += moved.y;
+    }
+    return design_picture_place({places_.width, places_.height}, at.box, at.list);
+}
+
+// Opens the window for the line under a point, in place of one that is open.
+bool ShipDesignScreen::open_picture(Point at) {
+    if (!own_boxes_ || !picture_source_ || (!weapon_ && !special_)) {
+        return false;
+    }
+    const DesignBoxHit on = box_hit(at);
+    if (on.kind != BoxKind::row) {
+        return false;
+    }
+    const auto line = static_cast<std::size_t>(on.index);
+    const int part = weapon_ ? weapon_->rows[line].weapon : special_->options[line].special;
+    if (part <= 0) {
+        return false;
+    }
+    const sim::DesignRules& rules = design_.design_rules();
+    const auto id = static_cast<std::size_t>(part);
+    const int tech = weapon_ ? rules.weapon[id][0] : rules.special[id][0];
+    if (picture_ && picture_->tech() == tech) {
+        return false;  // the same line once more closes it
+    }
+    auto picture = picture_source_(tech);
+    OPENMOO2_LOG_DEBUG("ui", "ship design: picture of technology {} asked, {}", tech, picture ? "shown" : "none");
+    if (!picture) {
+        return false;
+    }
+    picture_.emplace(std::move(*picture), tech, picture_place());
+    return true;
+}
+
+// The window with the picture takes every click and key while it is open: they only close it or show another one.
+bool ShipDesignScreen::picture_input(const InputEvent& event) {
+    using Type = InputEvent::Type;
+    const bool press = event.type == Type::mouse_down;
+    if (press && event.button == MouseButton::right && open_picture(event.pos)) {
+        return true;
+    }
+    if (!picture_ || (!press && event.type != Type::key_down)) {
+        return false;
+    }
+    const bool closes = press ? event.button == MouseButton::left || event.button == MouseButton::right
+                              : event.key == Key::escape || event.key == Key::enter || event.key == Key::space;
+    if (closes) {
+        picture_.reset();
+        OPENMOO2_LOG_DEBUG("ui", "ship design: picture closed");
+    }
+    return true;
+}
+
 // A pass of the screen loop: a held count button repeats.
 Transition ShipDesignScreen::tick() {
+    if (picture_) {  // in the pace of the encyclopedia
+        picture_->tick((!pictures_move_ || pictures_move_()) && !access_look().calm);
+    }
     memory_->name_changed = design_.name_changed();
     if (!passes_.tick()) {
         return Transition::stay();
@@ -1134,6 +1208,9 @@ void ShipDesignScreen::draw(Surface& surface) {
                     weapon_->draw(frame, art_->boxes, *art_->fonts, art_->texts, look);
                 }
             });
+        }
+        if (picture_) {
+            picture_->draw(surface, art_->boxes);
         }
     } else {
         ShipDesignLook look;

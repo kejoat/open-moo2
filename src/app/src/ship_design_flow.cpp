@@ -60,7 +60,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> make_screen(Session& session,
         std::make_unique<ui::ShipDesignScreen>(std::move(design), std::move(*art), std::move(open), std::move(store));
     screen->keep_alive(std::move(source));
     screen->set_memory(session.design_memory);
-    screen->set_own_boxes(session.program_is_remake());
+    if (session.program_is_remake()) {
+        screen->set_own_boxes(true);
+        screen->set_pictures([&session](int tech) { return ui::load_design_picture(*session.assets, tech); },
+                             [&session] { return session.options.animations && !session.comforts.book_still; });
+    }
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 

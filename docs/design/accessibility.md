@@ -182,7 +182,7 @@ freighter box, planet choice, summaries over the map, leader notice and offer, r
 bombing and a scrapping, garrison, a monster's demand, battle question, the box while turns run (#1602), a leader who speaks in a campaign. The words in the rooms of a campaign (#1937) have letters of double size instead, on every canvas. The goals of a campaign (#2927), beside the map
 and in their window, have larger letters in the same room instead. The page after a map of a campaign (#2929) is enlarged from 1032 columns on, where twice its size has room; else it has larger letters, too. The card at
 the end of a campaign stays as it is: it is a table that fills the picture. Windows with lists
-(notes, search, build lists, settings), the star box and the fleet panel stay. A help text of the usual width has room for this
+(notes, search, build lists, settings), the star box, the fleet panel and the boxes of the ship design (weapons, special systems, shields, computers, the picture beside them) stay. A help text of the usual width has room for this
 only on a wide canvas. A smaller picture size (#454, [`tall-screens.md`](tall-screens.md) "Step 10") gives more room: a large map, and boxes that
 stay as large as before. Code: `ui/box_zoom.*`, `ui/screen_stack.cpp`.
 
