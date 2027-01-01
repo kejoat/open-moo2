@@ -627,7 +627,7 @@ Expected<Work::Change, Words> Work::commands_for(const Plan& to) {
                 Words{std::format("The map \"{}\" was made by hand and fits this race only. Change it in the files "
                                   "of the campaign.",
                                   s.title),
-                      std::format("Die Karte \"{}\" wurde von Hand gemacht und gilt nur für dieses Volk. Ändere es in "
+                      std::format("Die Karte \"{}\" wurde von Hand gemacht und gilt nur für dieses Volk. Ändere sie in "
                                   "den Dateien der Kampagne.",
                                   s.title)}};
         }

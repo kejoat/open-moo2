@@ -373,7 +373,7 @@ std::string galaxy_words(const GalaxyFacts& galaxy, bool german) {
     if (near.good_near >= kManyNear) {
         return out + pick(german, "That is much room: a quiet beginning.", "Das ist viel Platz: ein ruhiger Anfang.");
     }
-    return out + pick(german, "That suits a quick map.", "Das passt für eine schnelle Karte.");
+    return out + pick(german, "That suits a quick map.", "Das passt zu einer schnellen Karte.");
 }
 
 std::string star_words(const GalaxyFacts& galaxy, int star, bool german, bool changed_later) {
@@ -386,7 +386,7 @@ std::string star_words(const GalaxyFacts& galaxy, int star, bool german, bool ch
     }
     const int turns = turns_between(galaxy, home_of(galaxy, 0), star);
     std::string out = pick(german, std::format("{} turn{} from the player. ", turns, turns == 1 ? "" : "s"),
-                           std::format("{} Spielz{} vom Spieler. ", turns, turns == 1 ? "ug" : "üge"));
+                           std::format("{} Spielz{} vom Spieler entfernt. ", turns, turns == 1 ? "ug" : "üge"));
     if (s.home > 0) {
         return out + pick(german, "The home of an opponent.", "Die Heimat eines Gegners.");
     }
@@ -715,7 +715,7 @@ std::vector<Advice> all_advice(const Plan& plan, const GalaxyFacts& galaxy) {
             out.push_back(
                 {.kind = Advice::Kind::look,
                  .text = {std::format("That takes {} turns at least, but the time ends with turn {}.", least, t.until),
-                          std::format("Das dauert mindestens {} Spielzüge, die Zeit endet aber mit {}.", least,
+                          std::format("Das dauert mindestens {} Spielzüge, die Zeit endet aber mit Spielzug {}.", least,
                                       t.until)},
                  .repaired = changed(later),
                  .button = {std::format("Turn {}", later.until), std::format("Spielzug {}", later.until)},

@@ -429,7 +429,7 @@ void CampaignListScreen::draw(Surface& surface) {
                                                  {"Back", "Zurück"},
                                                  {"Make your own", "Selbst bauen"},
                                                  {"Change", "Ändern"},
-                                                 {"Go on", "Weiter"},
+                                                 {"Go on", "Weiterspielen"},
                                                  {"Stations", "Stationen"}}};
     for (std::size_t i = 0; i < buttons_.count(); ++i) {
         if (!has_button(i)) {

@@ -589,10 +589,10 @@ ui::Transition ask_to_leave(const Options& options, Session& session, const camp
                               "Willst du aufhören und zum Hauptmenü zurück? Es wird nichts gespeichert.");
     } else if (run_is_kept(session, run)) {
         text = campaign_words(session,
-                              "Do you want to leave the campaign? You can go on here later, with Continue in the main "
-                              "menu or in the list of campaigns.",
-                              "Willst du die Kampagne verlassen? Du kannst später hier weiterspielen, mit Fortsetzen "
-                              "im Hauptmenü oder in der Liste der Kampagnen.");
+                              "Do you want to leave the campaign? You can go on here later, with CONTINUE in the main "
+                              "menu or with Go on in the list of campaigns.",
+                              "Willst du die Kampagne verlassen? Du kannst später hier weiterspielen, mit CONTINUE "
+                              "im Hauptmenü oder mit Weiterspielen in der Liste der Kampagnen.");
     } else if (run.results.empty()) {
         text = campaign_words(session, "Do you want to leave the campaign? Nothing is saved before the first map.",
                               "Willst du die Kampagne verlassen? Vor der ersten Karte wird nichts gespeichert.");

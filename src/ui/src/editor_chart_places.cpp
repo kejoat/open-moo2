@@ -564,7 +564,7 @@ void ChartScreen::key_spots(std::vector<Spot>& out, const Places& at) const {
     const std::array<LargeKey, kConsoleKeys> keys{
         {{kBack, {"Back", "Zurück"}, true},
          {kUndo, {"Undo", "Rückgängig"}, !work().undo_name().empty()},
-         {kRedo, {"Redo", "Erneut"}, !work().redo_name().empty()},
+         {kRedo, {"Redo", "Wiederholen"}, !work().redo_name().empty()},
          {kRemoveTask, {"Remove", "Entfernen"}, s != nullptr && !place_->chart.pick && chart().stations.size() > 1},
          {kShow, {"Show it", "Zeigen"}, words},
          {kHelp, {"Help", "Hilfe"}, true}}};

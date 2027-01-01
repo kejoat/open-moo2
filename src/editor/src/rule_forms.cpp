@@ -194,7 +194,7 @@ std::vector<Form> make_conditions() {
     };
     add({.name = "asked_for",
          .group = empires,
-         .title = {"The player opens a talk", "Der Spieler beginnt Gespräche"},
+         .title = {"The player opens a talk", "Der Spieler beginnt ein Gespräch"},
          .sentence = {"{who} has opened a talk with {whom} in this turn",
                       "{who} hat in diesem Spielzug ein Gespräch mit {whom:d} begonnen"},
          .slots = {side(who(), About::player), side(whom(), About::rival)}});
@@ -625,7 +625,7 @@ std::vector<Form> make_effects() {
                     .kind = SlotKind::group,
                     .ask = {"What are these ships called?", "Wie heißen diese Schiffe?"},
                     .optional = true,
-                    .add = {"a name for them", "ein Name"}},
+                    .add = {"a name for them", "ein Name für sie"}},
                    {.member = "hold",
                     .kind = SlotKind::truth,
                     .ask = {"Do they stay where they are?", "Bleiben sie, wo sie sind?"},
@@ -657,7 +657,7 @@ std::vector<Form> make_effects() {
                               {"free", {"they are free again", "sie sind wieder frei"}}}}}});
     add({.name = "set_treaty",
          .group = empires,
-         .title = {"Two empires sign a treaty", "Zwei Reiche schließen Verträge"},
+         .title = {"Two empires sign a treaty", "Zwei Reiche schließen einen Vertrag"},
          .sentence = {"{who} has {treaty} with {whom} from now on", "{who} hat ab jetzt {treaty} mit {whom:d}"},
          .slots = {who(), treaty(true), whom()},
          .simple = true});

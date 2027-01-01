@@ -1846,15 +1846,15 @@ std::optional<std::pair<std::string, std::string>> ChartScreen::help_of(int id) 
              {"Ships keep their crew and officers. Allow leaders too for ships with officers. Designs brings the "
               "player's plans. In bring.ships set choose, max_hull, group and at_least with a reserve design.",
               "Schiffe behalten Besatzung und Offiziere. Erlaube für Schiffe mit Offizier auch Anführer. Entwürfe "
-              "nimmt die Baupläne mit. In bring.ships stehen choose, max_hull, group und at_least mit reserve."}},
+              "nimmt die Baupläne mit. In bring.ships setzt du choose, max_hull, group und at_least mit einem reserve-Entwurf."}},
         Help{kLeaderBefore,
              kLeaderAfter,
              {"Reserve a leader", "Einen Anführer sperren"},
              {"Use the arrows to find a leader. Light the lamp to keep this leader out of all offers, finds and "
-              "rewards on this map. A leader in the bag waits. An event can release the leader or give them to an "
+              "rewards on this map. A leader the player has from earlier maps waits too. An event can release the leader or give them to an "
               "empire.",
               "Wähle mit den Pfeilen einen Anführer. Leuchtet die Lampe, bekommt ihn auf dieser Karte kein Reich "
-              "durch ein Angebot, einen Fund oder eine Belohnung. In der Tasche wartet er. Ein Ereignis kann ihn "
+              "durch ein Angebot, einen Fund oder eine Belohnung. Auch wer ihn von früher hat, muss warten. Ein Ereignis kann ihn "
               "freigeben oder einem Reich geben."}},
         Help{kRemoveTask,
              kRemoveTask,
