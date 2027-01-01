@@ -196,8 +196,8 @@ end)
 - **Items of a building list** have numbers: 1 to 48 the buildings, as in `main.lua`; 202 trade goods, 203 housing, 207 a spy, 211 a transport, 212 a colony ship, 215 freighters, 216 the largest warship, 217 an outpost ship, 250 to 254 his own designs. 300 = a ship that is
   being built already. `game.can_build(i, number)` says whether a colony can build it now, `page.item_name(number)` writes its name.
 - **`true` means "named", not "done".** `false` and a second value with the reason come when it cannot be given by what he knows. What the game itself refuses later you never hear; the player reads it. What changes nothing is left out.
-- **By itself it is more careful:** what he has ordered himself in this turn or the one before stays as it is; nothing is bought that makes debts; one armed ship stays at a colony. Your mod acts once in a turn, when he sees the map.
-- **Limits:** 64 orders and 500,000 instructions for one press or one start of a turn, 40 buttons on a page. `act` works only in these two moments, `page` only in the others. A mistake gives none of the orders and puts out the windows of the mod.
+- **By itself it is more careful:** what he has ordered himself in this turn or the one before stays as it is; what leads to debts or famine is taken back at once, such as a tax rate below what the upkeep needs, a building whose upkeep nobody can pay, or too few farmers, and after eight of those the rest is not tried in this turn; one armed ship stays at a colony. Your mod acts once in a turn, when he sees the map.
+- **Limits:** 64 orders and 500,000 instructions for one press or one start of a turn, 40 buttons on a page. `act.people` can be several orders of the game where several peoples live; what is beyond 64 is not given. `act` works only in these two moments, `page` only in the others. A mistake gives none of the orders and puts out the windows of the mod.
 
 ## Names
 
