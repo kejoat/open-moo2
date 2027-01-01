@@ -39,7 +39,8 @@ Der Raum zeigt die Adresse dieses Computers im Heimnetz. **ÄNDERN** daneben bie
 - **Eine andere Adresse,** wenn der Computer mehrere hat, zum Beispiel über Kabel und über WLAN. Nimm die des Netzes, in dem
   die anderen sind.
 - **Auch Leute aus anderen Haushalten.** Das ist in jedem neuen Spiel aus. Dann können nur Leute in deinem Heimnetz beitreten,
-  alle anderen werden abgewiesen. Ist es an, kann jeder Computer im Internet anklopfen, aber ohne Code kommt niemand herein.
+  alle anderen werden abgewiesen. Ist es an, kann jeder Computer im Internet anklopfen, aber ohne Code kommt niemand herein. Schaltest
+  du es wieder aus, bleibt, wer schon einen Platz hat, bis die Verbindung endet.
 
 Für Leute aus anderen Haushalten muss das Spiel von außen erreichbar sein. Dafür gibt es zwei Wege:
 
@@ -48,12 +49,17 @@ Für Leute aus anderen Haushalten muss das Spiel von außen erreichbar sein. Daf
   sich dort mehrere Haushalte eine Adresse teilen.
 - **Ein privates Netz über das Internet** (VPN), das eure Computer verbindet, als stünden sie in einem Haushalt. Die Adresse ist
   die, die dieses Netz deinem Computer gegeben hat. Adressen, die mit 100.64 bis 100.127 beginnen, stehen nur zur Wahl, wenn
-  auch Leute aus anderen Haushalten beitreten dürfen.
+  auch Leute aus anderen Haushalten beitreten dürfen. Ist es eine andere private Adresse (10, 172.16 bis 172.31 oder 192.168),
+  dann zählen alle in diesem Netz wie dein Haushalt und können anklopfen, auch wenn das aus ist. Netze mit anderen Nummern
+  stehen nicht zur Wahl.
 
 Bevor dein Programm eine Adresse außerhalb deines Heimnetzes anruft, fragt es dich jedes Mal.
 
-**Bekommt der Computer eine andere Adresse,** sagt es der Raum. Lies den anderen die neue vor. Wer schon einen Platz hatte,
-braucht dann einen neuen Code.
+**Bekommt der Computer eine andere Adresse** im selben Netz, sagt es der Raum. Lies den anderen die neue vor. Wer schon einen
+Platz hatte, braucht dann einen neuen Code. Ist die Adresse weg und der Computer nur noch in anderen Netzen, kann niemand
+beitreten, bis du mit **ÄNDERN** eine wählst oder die alte wieder da ist.
+
+**Verlässt du das Spiel** ins Hauptmenü oder ist es zu Ende, endet auch das Netzwerkspiel. Öffne es wieder mit NETWORK, LOAD.
 
 ## Spielen
 
@@ -95,7 +101,9 @@ braucht dann einen neuen Code.
 | Was du liest | Was hilft |
 | --- | --- |
 | Unter dieser Adresse antwortet niemand | Ist der Raum am anderen Computer offen? Ist es die Adresse, die jetzt dort steht? Hat Windows dort gefragt, und wurde es erlaubt? Sind beide im selben Netz (nicht einer im Gastnetz des Routers)? Aus einem anderen Haushalt: Ist das im Raum eingeschaltet? |
-| Dieser Computer ist gerade in keinem Netz | Verbinde ihn über Kabel oder WLAN. Der Raum zeigt die Adresse nach wenigen Sekunden von selbst |
+| Dieser Computer ist gerade in keinem Netz | Verbinde ihn über Kabel oder WLAN und wähle dann mit ÄNDERN seine Adresse |
+| Gerade kann niemand beitreten | Die Adresse ist weg oder geht noch nicht: Warte ein paar Sekunden oder wähle mit ÄNDERN eine andere |
+| Windows erlaubt private Netzwerke, und trotzdem kommt niemand herein | Vielleicht gilt dein Heimnetz in Windows als öffentlich: Einstellungen, Netzwerk und Internet, dein Netzwerk, *Privates Netzwerk* |
 | Der Code stimmt nicht, oder die Verbindung ist abgebrochen | noch einmal eingeben, Buchstabe für Buchstabe. I und O kommen nicht vor |
 | Zu viele Versuche | zehn Minuten warten |
 | Ihr habt verschiedene Versionen, Regeln oder Mods | beides wird genannt; das ältere Programm erneuern oder die Mods gleich einschalten |
