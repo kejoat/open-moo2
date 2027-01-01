@@ -14,7 +14,7 @@ namespace openmoo2::ui {
 namespace {
 
 // Distances, in pixels: the same everywhere, so nothing comes near an edge.
-constexpr std::int32_t kSide = 14, kTopSpace = 9, kPitch = 15, kPieceGap = 12;
+constexpr std::int32_t kEdge = 14, kTopSpace = 9, kPitch = 15, kPieceGap = 12;
 constexpr std::int32_t kSmallest = -3;     // pieces of its height the box can be lower than the original's dialog
 constexpr std::int32_t kResultPieces = 3;  // the page after a map is as wide as the list of the campaigns
 constexpr std::int32_t kMostPieces = 10;   // the card gets no wider: a line must stay one line for the eye
@@ -167,11 +167,11 @@ ClickSound CampaignPage::click_sound(render::Point at) const {
 }
 
 std::int32_t CampaignPage::text_left() const noexcept {
-    return panel_.list().x + kSide;
+    return panel_.list().x + kEdge;
 }
 
 std::int32_t CampaignPage::text_width() const noexcept {
-    return panel_.list().w - 2 * kSide;
+    return panel_.list().w - 2 * kEdge;
 }
 
 void CampaignPage::arrange(NativePainter& painter, std::int32_t pieces_wide, std::int32_t head) {
@@ -284,7 +284,7 @@ void CampaignPage::draw_box(NativePainter& painter, Surface& surface, std::strin
         const Line& line = lines_[scroller_.first() + v];
         const std::int32_t y = top + static_cast<std::int32_t>(v) * kPitch;
         if (line.rule) {
-            const std::int32_t right = list.x + list.w - kSide - (scroller_.scrolls() ? kScrollBarWidth : 0);
+            const std::int32_t right = list.x + list.w - kEdge - (scroller_.scrolls() ? kScrollBarWidth : 0);
             surface.pixels().fill_rect({left, y - 2, right - left, 1}, painter.colour({24, 24, 27}));
         }
         for (const Piece& p : line.pieces) {
@@ -556,7 +556,7 @@ void CampaignCardScreen::draw_head(NativePainter& painter) {
         return;
     }
     constexpr std::int32_t kPlateHeight = 15, kPlateWidth = 24, kFarthest = 72, kNearest = 38, kLower = 20;
-    constexpr formats::Vga6 kGround{3, 5, 12}, kEdge{24, 27, 36}, kLine{16, 24, 44}, kLastGround{8, 12, 36},
+    constexpr formats::Vga6 kGround{3, 5, 12}, kPlateEdge{24, 27, 36}, kLine{16, 24, 44}, kLastGround{8, 12, 36},
         kUnseenGround{2, 3, 5}, kUnseenEdge{13, 14, 17};
     const auto wide = [&](const CampaignCardPage::Stop& s) {
         return std::max(kPlateWidth, painter.width(kValue, s.sign) + 2 * 8);
@@ -587,7 +587,7 @@ void CampaignCardScreen::draw_head(NativePainter& painter) {
             (void)write(painter, Piece::Look::quiet, {unseen.x + unseen.w / 2, unseen.y + 3}, "?", TextPlace::centre,
                         unseen.w);
         }
-        draw_plate(painter, {x, y, w, kPlateHeight}, stop.end ? kLastGround : kGround, kEdge);
+        draw_plate(painter, {x, y, w, kPlateHeight}, stop.end ? kLastGround : kGround, kPlateEdge);
         (void)write(painter, Piece::Look::value, {x + w / 2, y + 3}, stop.sign, TextPlace::centre, w);
     }
 }
