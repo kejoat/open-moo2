@@ -43,7 +43,7 @@ struct OrderSource {
     std::shared_ptr<const sim::ColoniesListView> colonies{};  // the list of his own from it
     std::shared_ptr<const sim::TurnRules> rules{};
     sim::PlayerId person = 0;
-    sim::ViewOptions view{};
+    sim::ViewOptions view{};  // raw rules: window_facts() always fills it with session_view_options(session)
 };
 // The facts with the tax rate alone; the lists come at the first question (mods::OrderFacts::need). `keys` gets the
 // records behind each list together with it, so it has to live as long as the facts do, and so has the session.
