@@ -1705,6 +1705,7 @@ Transition MapRulesScreen::key(const InputEvent& e) {
                 return press(texts_spot::kTextsPage);
             }
             if (e.number == kNextKey) {
+                desk_->work->finish_typing();  // while typing there is no list
                 const std::size_t count = points().size();
                 point_ = count > 0 ? (std::min(point_, count - 1) + 1) % count : 0;
                 tell({});
