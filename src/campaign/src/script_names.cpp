@@ -95,7 +95,7 @@ Named<int> ScriptNames::number(Function function, std::int64_t number) const {
     const bool leader = function == Function::has_leader || function == Function::give_leader;
     const Row row = building ? Row{"building", "Gebäude", 1, kLastBuilding}
                     : leader ? Row{"leader", "Anführer", 0, kLastLeader}
-                             : Row{"technology", "Technologie", 0, kLastTechnology};
+                             : Row{"technology", "Technologie", 1, kLastTechnology};
     if (number < row.first || number > row.last) {
         return Unexpected{BothWords{
             std::format("there is no {} {}: the numbers go from {} to {}", row.en, number, row.first, row.last),

@@ -174,3 +174,37 @@ TEST_CASE("campaign checks: a weapon that is heavy mount and point defence at on
     CHECK(contains(both, "a weapon is only one of them"));
     CHECK(contains(both, "Eine Waffe ist nur eines davon"));
 }
+
+TEST_CASE("campaign checks: technology 0 is none", "[campaign][script]") {
+    const auto gives = [](std::string_view number) {
+        return changed({{kMessage, "{ \"do\": \"give_technology\", \"who\": \"player\", \"number\": " +
+                                       std::string{number} + " }"}});
+    };
+    const auto knows = [](std::string_view number) {
+        return changed(
+            {{kTreasury, "{ \"is\": \"technology\", \"who\": \"player\", \"number\": " + std::string{number} + " }"}});
+    };
+    for (const std::string_view number : {"1", "211"}) {
+        opens(gives(number));
+        opens(knows(number));
+    }
+    says(gives("0"), "0 does not fit here (number): it is a whole number from 1 to 211", "von 1 bis 211");
+    says(knows("0"), "0 does not fit here (number): it is a whole number from 1 to 211", "von 1 bis 211");
+    opens(
+        changed({{kTreasury, "{ \"is\": \"leader\", \"who\": \"player\", \"number\": 0 }"}}));  // leaders begin with 0
+    // A script asks and orders with the same numbers.
+    const auto script = [](const std::string& text) {
+        PackageFiles files =
+            small_files(with(small_campaign(), "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": ["));
+        files.files.emplace_back("script/main.lua", text);
+        std::ranges::sort(files.files);
+        const auto package = open_package(files);
+        REQUIRE(package.has_value());
+        return sentences_of(try_script(**package).problems);
+    };
+    const auto orders = [&](const std::string& call) { return script("on('turn_end', function() " + call + " end)"); };
+    CHECK_FALSE(orders("act.give_technology('player', 0)").empty());
+    CHECK_FALSE(orders("local x = game.has_technology('player', 0)").empty());
+    CHECK(orders("act.give_technology('player', 1)").empty());
+    CHECK(orders("local x = game.has_technology('player', 1)").empty());
+}

@@ -682,7 +682,9 @@ private:
                     }
                 }
             } else {
-                out.number = need_whole(v, "number", what, building ? 1 : 0, high);
+                // Leaders begin with 0; technology 0 is none. In a save it may stand: nobody knows it.
+                const int low = form->kind == ConditionKind::leader || (saved_ && !building) ? 0 : 1;
+                out.number = need_whole(v, "number", what, low, high);
             }
         }
         if (const JsonValue* m = form->since ? v.find("since") : nullptr) {
@@ -1023,7 +1025,7 @@ private:
             only(v, what, {"do", "who", "number"});
             out.kind = CampaignOrderKind::give_technology;
             out.who = id_in(v, "who", what);
-            out.number = need_whole(v, "number", what, 0, kMaxTechnology);
+            out.number = need_whole(v, "number", what, saved_ ? 0 : 1, kMaxTechnology);  // the game refuses 0
         } else if (name == "give_building") {
             who_and_place({"do", "who", "place", "orbit", "number"}, CampaignOrderKind::give_building);
             out.orbit = whole_in(v, "orbit", kMaxOrbit, -1);
