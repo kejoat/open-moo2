@@ -570,10 +570,11 @@ void add_war_facts(const Session& session, std::vector<ui::PageFact>& to,
     }
 }
 
-// What the page tells of a map in numbers.
+// What the page tells of a map in numbers. `counts`: the story goes on with this result, so its points are in the sum,
+// also those of a defeat; else the map is tried again.
 std::vector<ui::PageFact> result_facts(const Session& session, const campaign::Package& package,
                                        const campaign::MapResult& result, const campaign::MapNumbers& numbers,
-                                       bool goals_named) {
+                                       bool goals_named, bool counts) {
     using enum campaign::Figure;
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
     const campaign::Awards awards = campaign::awards_of(package.campaign);
@@ -586,7 +587,7 @@ std::vector<ui::PageFact> result_facts(const Session& session, const campaign::P
                        .value = medal_words(session, result.medal),
                        .medal = medal_sign(result.medal)});
     }
-    if (awards.points && result.result != sim::kMissionLost) {
+    if (awards.points && counts) {
         out.push_back({.label = say("Points", "Punkte"), .value = std::to_string(result.points)});
     }
     if (!goals_named && numbers.at(goals_of) > 0) {
@@ -1254,7 +1255,7 @@ ui::CampaignResultPage result_page(const Session& session, const CampaignGame& g
         }
     }
     const campaign::MapNumbers numbers = again || next.numbers.empty() ? campaign::MapNumbers{} : next.numbers.back();
-    out.facts = result_facts(session, *game.package, result, numbers, true);
+    out.facts = result_facts(session, *game.package, result, numbers, true, !again);
     if (!again) {
         out.along = can_come_along(session, *game.package, game.run.station, next, words.context.money_unit);
     }
@@ -1274,7 +1275,7 @@ ui::CampaignResultPage last_result_page(const Session& session, const campaign::
     ui::CampaignResultPage out{
         .title = result_title(session, result),
         .map = result.station,
-        .facts = result_facts(session, package, result, campaign::numbers_of(run, run.results.size() - 1), false),
+        .facts = result_facts(session, package, result, campaign::numbers_of(run, run.results.size() - 1), false, true),
         .go = campaign_words(session, "Continue", "Weiter")};
     if (map == nullptr) {
         return out;
@@ -1299,6 +1300,12 @@ ui::Transition show_result_page(Session& session, ui::CampaignResultPage page, u
     if (!art) {
         OPENMOO2_LOG_WARN("app", "campaign: the page after the map is not shown: {}", art.error());
         return hooks.go();
+    }
+    // What comes behind it takes its place, as with the boxes of the story: this page is wider than most of them.
+    for (std::function<ui::Transition()>* const hook : {&hooks.go, &hooks.other}) {
+        if (*hook) {
+            *hook = [then = std::move(*hook)] { return ui::in_my_place(then()); };
+        }
     }
     return ui::Transition::push(
         std::make_unique<ui::CampaignResultScreen>(std::move(*art), std::move(page), std::move(hooks)));

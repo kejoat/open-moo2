@@ -188,7 +188,8 @@ TEST_CASE("campaign pages: one button reads on, two ask", "[ui][campaign][card]"
     (void)won.handle(click({5, 5}));
     (void)won.handle(pressed(ui::Key::enter));
     (void)won.handle(pressed(ui::Key::escape));
-    (void)won.handle(pressed(ui::Key::character, ' '));
+    (void)won.handle(pressed(ui::Key::space));
+    (void)won.handle(pressed(ui::Key::tab));  // there is only one
     (void)won.handle(pressed(ui::Key::down));
     CHECK(one.did == "gggg");
 
@@ -211,6 +212,13 @@ TEST_CASE("campaign pages: one button reads on, two ask", "[ui][campaign][card]"
     (void)end.handle(click({5, 5}));
     (void)end.handle(pressed(ui::Key::escape));  // leaves the card, and never into another way
     CHECK(card.did == "g");
+    // Without a mouse: Tab goes to and fro, the arrows to their side; Escape stays what it is.
+    for (const ui::Key key :
+         {ui::Key::tab, ui::Key::enter, ui::Key::tab, ui::Key::space, ui::Key::right, ui::Key::right, ui::Key::space,
+          ui::Key::left, ui::Key::enter, ui::Key::right, ui::Key::escape}) {
+        (void)end.handle(pressed(key));
+    }
+    CHECK(card.did == "gogogg");
 }
 
 TEST_CASE("campaign pages: every word has its place in both languages at every size (needs MOO2_LBX_DIR)",
@@ -267,6 +275,11 @@ TEST_CASE("campaign pages: every word has its place in both languages at every s
                 surface.set_size(size);
                 page.draw(surface);
                 check_places(page, size.w == 640);
+                // The light shows where the keys stand.
+                REQUIRE(page.mark_fields().chosen.has_value());
+                CHECK(*page.mark_fields().chosen == page.buttons().rect(0));
+                (void)page.handle(pressed(ui::Key::tab));
+                CHECK(*page.mark_fields().chosen == page.buttons().rect(1));
                 const render::Rect box = page.panel().rect();
                 CHECK(box.x >= 16);
                 CHECK(box.x + box.w <= size.w - 16);

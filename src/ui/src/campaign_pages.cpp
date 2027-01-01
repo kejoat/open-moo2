@@ -100,13 +100,24 @@ Transition CampaignPage::tick() {
     return Transition::stay();
 }
 
-// Enter and Space press the first button, Escape the one that leaves. The arrows turn the lines.
+// The light stands on a button: Enter and Space press it, Tab, Left and Right move it where there are two. Escape
+// presses the one that leaves. Up, Down and the pages turn the lines.
 Transition CampaignPage::handle(const InputEvent& e) {
     const auto page = static_cast<std::int32_t>(std::max<std::size_t>(scroller_.visible(), 2)) - 1;
     if (e.type == InputEvent::Type::key_down) {
         switch (e.key) {
             case Key::enter:
-                return press(0);
+            case Key::space:
+                return press(chosen_);
+            case Key::tab:
+                chosen_ = (chosen_ + 1) % buttons_.count();
+                break;
+            case Key::left:
+                chosen_ = 0;
+                break;
+            case Key::right:
+                chosen_ = buttons_.count() - 1;
+                break;
             case Key::escape:
                 return press(escape_);
             case Key::up:
@@ -120,11 +131,6 @@ Transition CampaignPage::handle(const InputEvent& e) {
                 break;
             case Key::page_down:
                 scroller_.scroll_by(page);
-                break;
-            case Key::character:
-                if (e.character == ' ') {
-                    return press(0);
-                }
                 break;
             default:
                 break;
@@ -142,6 +148,15 @@ Transition CampaignPage::handle(const InputEvent& e) {
         return Transition::stay();
     }
     return any_click_ && buttons_.count() == 1 ? press(0) : Transition::stay();
+}
+
+MarkFields CampaignPage::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    if (buttons_.count() > 1 && arranged_) {
+        out.chosen = buttons_.rect(chosen_);
+    }
+    return out;
 }
 
 ClickSound CampaignPage::click_sound(render::Point at) const {

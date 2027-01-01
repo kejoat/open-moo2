@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "../campaign/campaign_support.hpp"
 #include "../test_tmp.hpp"
 #include "kept_copies.hpp"
 #include "made_up_galaxy.hpp"
@@ -705,6 +706,20 @@ TEST_CASE("chart: medals, points, ranks and lines of one's own come and go, what
     CHECK_FALSE(edit.toggle_line("sea").has_value());
     CHECK_FALSE(edit.set_points("well", 5).has_value());
     CHECK_FALSE(edit.set_medal("sea", true, 5).has_value());
+
+    // The highest rank can be reached: of two maps that exclude each other only one counts.
+    const auto story = Document::open(test::small_files(test::two_ways()));
+    REQUIRE(story.has_value());
+    const Chart ways = read_chart(*story);
+    const auto ranks = ChartEdit(*story, ways).toggle_ranks();
+    REQUIRE(ranks.has_value());
+    const auto list = std::ranges::find_if(ranks->commands, [](const Command& c) {
+        return c.at == Path{std::string{"campaign.json"}, std::string{"ranks"}};
+    });
+    REQUIRE(list != ranks->commands.end());
+    const JsonValue* const most = list->value.items.back().find("points");
+    REQUIRE(most != nullptr);
+    CHECK(most->integer == 100 + 40 + 30 + 50);  // first, left, the good ending; not the 30 of the other map as well
 }
 
 TEST_CASE("chart: what comes along into a map is switched on and off, limits by hand stay (#2488)", "[editor][chart]") {

@@ -125,10 +125,14 @@ std::optional<std::pair<MapKey, MapNumbers>> read_map(const std::vector<std::str
 
 }  // namespace
 
+bool tells_card(const Campaign& campaign) noexcept {
+    return campaign.saving != Saving::never || campaign.tried_out;
+}
+
 Awards awards_of(const Campaign& campaign) noexcept {
     Awards out;
-    if (campaign.saving == Saving::never) {
-        return out;  // it leaves no trace: no points and no medals (S78)
+    if (!tells_card(campaign)) {
+        return out;
     }
     for (const Station& s : campaign.stations) {
         const bool silver = any(s.map.silver_turns);

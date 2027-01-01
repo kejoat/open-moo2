@@ -44,26 +44,6 @@ MapNumbers some_numbers(std::int64_t base) {
     return out;
 }
 
-// A story with a choice: first -> fork -> (left -> good | right -> bad | bad), both maps small.
-std::string two_ways() {
-    const auto map = [](std::string_view id, std::string_view to) {
-        return "{ \"id\": \"" + std::string{id} +
-               R"(", "kind": "map", "title": "title", "galaxy": { "source": "generated", "seed": 8, "size": 0 },
-"empires": [{ "id": "me", "control": "human" }, { "id": "other", "control": "computer" }],
-"goals": [{ "id": "one", "need": "required", "points": 30, "when": { "is": "turn_reached", "turn": 5 } }],
-"links": [{ "on": "won", "to": ")" +
-               std::string{to} + "\" }] },\n";
-    };
-    const std::string fork =
-        R"({ "id": "fork", "kind": "choice", "title": "title", "text": "title", "options": [
-{ "id": "l", "text": "title", "to": "left" }, { "id": "r", "text": "title", "to": "right" }, { "id": "b", "text": "title", "to": "bad" }] },
-)";
-    std::string json = test::with(test::small_campaign(), "{ \"on\": \"won\", \"to\": \"good\" }",
-                                  "{ \"on\": \"won\", \"to\": \"fork\" }");
-    return test::with(std::move(json), "{ \"id\": \"good\"",
-                      fork + map("left", "good") + map("right", "bad") + "{ \"id\": \"good\"");
-}
-
 }  // namespace
 
 TEST_CASE("campaign card: the sums of a run are those on paper", "[campaign][card]") {
@@ -147,6 +127,14 @@ TEST_CASE("campaign card: no medals and no points where no map and no ending has
     const Awards never = of(test::with(all, "\"start\": \"first\",", "\"start\": \"first\", \"saving\": \"never\","));
     CHECK_FALSE(never.medals);
     CHECK_FALSE(never.points);
+    // Its author's test keeps nothing either, but shows what a player will see.
+    campaign::Campaign tried = package_of(all)->campaign;
+    tried.saving = Saving::never;
+    CHECK_FALSE(tells_card(tried));
+    tried.tried_out = true;
+    CHECK(tells_card(tried));
+    CHECK(awards_of(tried).medals);
+    CHECK(awards_of(tried).points);
 }
 
 TEST_CASE("campaign card: the author's ranks at, below and above their borders", "[campaign][card]") {
@@ -246,7 +234,7 @@ TEST_CASE("campaign card: mistakes of the author are told", "[campaign][card]") 
 }
 
 TEST_CASE("campaign card: the way names the places he has come to and what he has not seen", "[campaign][card]") {
-    const auto package = package_of(two_ways());
+    const auto package = package_of(test::two_ways());
     const Campaign& c = package->campaign;
     Run run = start_run(*package, Level::normal, 7);
     run.results = {{.station = "first", .result = "won"}, {.station = "left", .result = "won"}};
@@ -364,4 +352,14 @@ TEST_CASE("campaign card: the file of a run has it in a part that older programs
     CHECK(file.entrances[2].run.tried == again.run.tried);
     CHECK(file.entrances[2].run.numbers.size() == 1);
     CHECK_FALSE(begin_again(file, 2, 5).entrances.back().run.tried);  // a new run tries it for the first time
+
+    // He takes the end back and wins once more, in as many turns and with the same points: those battles count now,
+    // also when the program has ended in between, and what older stations say of that map does not.
+    Entrance other_end = at("left", {a}, {some_numbers(50)});
+    other_end.run.attempts = 2;
+    file.current = take_entrance(file, other_end);
+    CHECK(file.entrances[2].run.numbers == std::vector<MapNumbers>{some_numbers(50)});
+    const auto later = read_run_file(write_run_file(file));
+    REQUIRE(later.has_value());
+    CHECK(later->last().numbers == std::vector<MapNumbers>{some_numbers(50)});
 }

@@ -510,6 +510,7 @@ void note_station(Session& session, const campaign::Package& package, const camp
         }
         const bool stays = file.current == at && file.entrances[at].run.attempts == run.attempts;
         file.entrances[at].run.attempts = run.attempts;  // he may play an earlier try again
+        file.entrances[at].run.tried = run.tried;        // with what was tried before that one
         file.finished = file.finished && file.current == at;
         file.played = note.turn || (file.played && stays && !note.begins);
         file.current = at;
@@ -976,11 +977,18 @@ std::vector<StoredRun> runs_like(const Session& session, const campaign::Run& ru
 
 std::vector<std::string> stations_seen(const Session& session, const campaign::Run& run) {
     std::vector<std::string> out;
-    if (session.campaign_way && !session.campaign_way->file.entrances.empty() &&
-        campaign::same_run(session.campaign_way->file.last(), run)) {
-        for (const campaign::Entrance& e : session.campaign_way->file.entrances) {
-            out.push_back(e.run.station);
+    const auto take = [&](const campaign::RunFile& file) {
+        if (!file.entrances.empty() && file.last().campaign == run.campaign && file.last().sha256 == run.sha256) {
+            for (const campaign::Entrance& e : file.entrances) {
+                out.push_back(e.run.station);
+            }
         }
+    };
+    for (const StoredRun& r : stored_runs(session)) {
+        take(r.file);
+    }
+    if (session.campaign_way) {  // it may have no file
+        take(session.campaign_way->file);
     }
     return out;
 }
