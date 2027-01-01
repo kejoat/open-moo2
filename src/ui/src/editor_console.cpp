@@ -195,17 +195,16 @@ void EditorScreen::console_spots(std::vector<Spot>& out) const {
         Bilingual word, longer;
         bool enabled;
     };
-    const std::array<LargeKey, kConsoleKeys> keys{
-        {{kBack, {"Back", "Zurück"}, {}, true},
-         {kUndo, {"Undo", "Rückgängig"}, {}, !work().undo_name().empty()},
-         {kRedo, {"Redo", "Erneut"}, {}, !work().redo_name().empty()},
-         // Beside a text "Remove" would read as if it took the text away.
-         {kRemoveTask,
-          {"Remove", "Entfernen"},
-          {"Remove goal", "Ziel entfernen"},
-          chosen_task() != nullptr && at.goals.w > 0},
-         {kShow, {"Show it", "Zeigen"}, {}, true},
-         {kHelp, {"Help", "Hilfe"}, {}, true}}};
+    const std::array<LargeKey, kConsoleKeys> keys{{{kBack, {"Back", "Zurück"}, {}, true},
+                                                   {kUndo, {"Undo", "Rückgängig"}, {}, !work().undo_name().empty()},
+                                                   {kRedo, {"Redo", "Erneut"}, {}, !work().redo_name().empty()},
+                                                   // Beside a text "Remove" would read as if it took the text away.
+                                                   {kRemoveTask,
+                                                    {"Remove", "Entfernen"},
+                                                    {"Remove goal", "Ziel entfernen"},
+                                                    chosen_task() != nullptr && at.goals.w > 0},
+                                                   {kShow, {"Show it", "Zeigen"}, {}, true},
+                                                   {kHelp, {"Help", "Hilfe"}, {}, true}}};
     for (std::size_t i = 0; i < keys.size(); ++i) {
         constexpr std::int32_t kLongWord = 104;
         const LargeKey& k = keys[i];
