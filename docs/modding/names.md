@@ -38,7 +38,7 @@ names stay on your screen, a mod needs only the number. `openmoo2-tool mod check
 ## What a name may be
 
 - One line, not empty, without a blank at its ends, no longer than the table says. That is the longest name of its kind in the five languages of the game.
-- Letters without an accent, German umlauts and ß, digits and ordinary signs. Not `$ # | [ ] { }`, which the German game shows as umlauts, and not `%`. Dashes and quotation
+- Letters without an accent, German umlauts and ß, digits and ordinary signs. Not `$ # | [ ] { }`, which the German game shows as umlauts, not `%`, and not `@ ^ ~`, for which the game's letters have other signs. Dashes and quotation
   marks are drawn in their simple form, an ellipsis counts as three letters.
 - Short names look best. One very long name makes a whole list small, a narrow panel cuts it off at its edge, and from about 24 letters on a name can run into the next column on the design
   screen and in the review of technologies.
