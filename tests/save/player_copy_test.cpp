@@ -1541,3 +1541,62 @@ TEST_CASE("player copy: time and size in the largest game", "[.copy-perf]") {
         CHECK(size > 0);
     }
 }
+
+TEST_CASE("player copy: of an event that runs it has the place, and nothing of what is to come (#2965)",
+          "[save][copy]") {
+    const save::SaveFile game = games().at("ships and colonies of strangers");
+    constexpr sim::PlayerId kMe = 0;
+    constexpr std::size_t kBytes = 9;
+    using Event = std::array<std::uint8_t, kBytes>;
+    const auto put = [](save::SaveFile& g, std::size_t kind, const Event& e) {
+        std::ranges::copy(
+            e, g.tail.begin() + static_cast<std::ptrdiff_t>(save::kEventOffset + kind * kBytes - save::kTailOffset));
+    };
+    const auto event_of = [](const save::SaveFile& g, std::size_t kind) {
+        Event e{};
+        std::copy_n(
+            g.tail.begin() + static_cast<std::ptrdiff_t>(save::kEventOffset + kind * kBytes - save::kTailOffset),
+            kBytes, e.begin());
+        return e;
+    };
+    std::size_t colony = 0;
+    while (colony < game.colonies.size() && game.colonies[colony].owner != kMe) {
+        ++colony;
+    }
+    REQUIRE(colony < 0xFF);
+    const std::size_t star = game.planets[game.colonies[colony].planet].star;
+    const auto low = [](std::size_t n) { return static_cast<std::uint8_t>(n); };
+    constexpr std::uint8_t kNone = 0xFF;
+    const Event empty{kNone, 0, 0, kNone, kNone, kNone, kNone, kNone, kNone};
+
+    // Who loses the next ship is drawn a turn before, and nobody hears of it.
+    check_secret(game, kMe, "the next one to lose a ship",
+                 [&](save::SaveFile& g) { put(g, 26, {low(kMe), 2, 3, kNone, kNone, kNone, kNone, kNone, kNone}); });
+    // How long a kind of event that is over rests (opt.events.come_again), and whom it had met.
+    for (const std::size_t kind : {std::size_t{9}, std::size_t{16}, std::size_t{17}, std::size_t{25}}) {
+        check_secret(game, kMe, std::format("the rest of event {}", kind), [&](save::SaveFile& g) {
+            put(g, kind, {low(kMe), 3, 150, low(kind == 25 ? star : colony), 0, 1, 0, 1, 0});
+        });
+    }
+    // At his own colony or star: that it runs and where, as his screens and his sums need it.
+    for (const std::size_t kind :
+         {std::size_t{2}, std::size_t{14}, std::size_t{16}, std::size_t{17}, std::size_t{24}, std::size_t{25}}) {
+        const bool at_star = kind == 14 || kind == 24 || kind == 25;
+        for (const std::uint8_t state : {std::uint8_t{2}, std::uint8_t{4}, std::uint8_t{6}}) {
+            CAPTURE(kind, state);
+            save::SaveFile g = game;
+            put(g, kind, {low(kMe), state, 7, low(at_star ? star : colony), 0, 10, 20, 30, 40});
+            const Event told = event_of(copy_of(g, kMe), kind);
+            Event place = empty;
+            place[1] = state;
+            place[3] = low(at_star ? star : colony);
+            place[4] = 0;
+            CHECK(told == place);
+        }
+    }
+    save::SaveFile g = game;
+    put(g, 9, {kNone, 4, 7, kNone, kNone, 1, 0, 1, 0});
+    Event flux = empty;
+    flux[1] = 4;
+    CHECK(event_of(copy_of(g, kMe), 9) == flux);  // everybody's ships feel it
+}
