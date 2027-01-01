@@ -178,8 +178,14 @@ std::size_t BookLinker::best(std::span<const std::size_t> pages, ui::BookArea ar
     return same != pages.end() ? *same : pages.front();
 }
 
-// Every title that stands in the text, the longest one at each place, each page once.
-void BookLinker::names(ui::BookPage& page, std::size_t at) const {
+// Every title that stands in the text, the longest one at each place, each page once. A word that a sentence has taken
+// for its own page leads to no other one, also when that page is hidden.
+void BookLinker::names(ui::BookPage& page, std::size_t at, std::span<const LinkSentence> sentences) const {
+    const auto taken = [&sentences](const std::string& title) {
+        return std::ranges::any_of(sentences, [&title](const LinkSentence& s) {
+            return std::ranges::any_of(s.words, [&title](const std::string& w) { return plain(w).letters == title; });
+        });
+    };
     const Plain text = plain(page.text);
     const std::string_view letters = text.letters;
     for (std::size_t i = 0; i < letters.size(); ++i) {
@@ -201,7 +207,7 @@ void BookLinker::names(ui::BookPage& page, std::size_t at) const {
             }
             const std::size_t to = best(titles_.at(*title), page.area);
             const std::size_t last = i + title->size() - 1;
-            if (to != at && *title != plain(page.name).letters && !hidden_(to) && !linked(page, to)) {
+            if (to != at && *title != plain(page.name).letters && !hidden_(to) && !linked(page, to) && !taken(*title)) {
                 add(page, {.page = to, .at = text.at[i], .size = text.at[last] + 1 - text.at[i]});
             }
             i = last;
@@ -226,7 +232,10 @@ void BookLinker::page(std::size_t at, std::span<const LinkSentence> sentences, s
         }
         bool all = true;
         for (const std::size_t p : pages) {
-            all = name(page, p) && all;
+            const bool named = name(page, p) || std::ranges::any_of(s.words, [&](const std::string& word) {
+                                   return place(page, p, word);
+                               });
+            all = named && all;
         }
         if (all || s.before.empty()) {
             continue;
@@ -248,7 +257,7 @@ void BookLinker::page(std::size_t at, std::span<const LinkSentence> sentences, s
             place(page, static_cast<std::size_t>(rule - book_.pages.begin()), word);
         }
     }
-    names(page, at);
+    names(page, at, sentences);
     if (!more.empty()) {
         page.text += page.text.empty() ? "" : "\n\n";
         for (ui::BookLink& link : in_more) {

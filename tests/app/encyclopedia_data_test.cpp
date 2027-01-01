@@ -720,6 +720,17 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         CHECK(std::ranges::any_of(b.matches(render::font_text_to_utf8(
                                       (**mod_names)[466 + 9], static_cast<DataLanguage>(session.assets->language()))),
                                   [&b](std::size_t i) { return b.pages[i].id == "missile-modifications"; }));
+        // The page about capturing ships means the boarding device (190), which the German text calls by the name of
+        // the troop ship (189, #2915).
+        const auto capture = b.page_of_record(218);
+        REQUIRE(capture);
+        const auto leads_to = [&](int technology) {
+            return std::ranges::any_of(b.pages[*capture].links, [&](const ui::BookLink& link) {
+                return b.pages[link.page].area == ui::BookArea::technologies && b.pages[link.page].turns == technology;
+            });
+        };
+        CHECK(leads_to(190));
+        CHECK_FALSE(leads_to(189));
         const auto gravity = b.page_of_record(340);
         REQUIRE(gravity);
         CHECK(b.pages[*gravity].facts.size() == 3);

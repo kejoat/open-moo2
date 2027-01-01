@@ -23,6 +23,7 @@ struct LinkSentence {
     std::string after{};
     std::vector<std::size_t> pages{};
     std::vector<std::string> notes{};  // behind the name of each page, in brackets; none or as many as pages
+    std::vector<std::string> words{};  // what this text calls its page, though another one has that name
 };
 
 // Words that lead to a rule page of ours, each of them where the text names it. Without that page they stay words.
@@ -54,7 +55,7 @@ private:
     static bool add(ui::BookPage& page, ui::BookLink link);  // false = the place is taken
     bool place(ui::BookPage& page, std::size_t to, std::string_view words) const;
     bool name(ui::BookPage& page, std::size_t to) const;
-    void names(ui::BookPage& page, std::size_t at) const;
+    void names(ui::BookPage& page, std::size_t at, std::span<const LinkSentence> sentences) const;
     [[nodiscard]] std::size_t best(std::span<const std::size_t> pages, ui::BookArea area) const;
 
     ui::Book& book_;

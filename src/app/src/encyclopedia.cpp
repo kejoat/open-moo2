@@ -50,6 +50,8 @@ using ui::BookPage;
 // Numbers of help records (docs/re/formats/lbx-text.md "Help records"): the technologies have the number of the
 // application; these ranges are the other subjects of the encyclopedia.
 constexpr std::uint16_t kHowToFirst = 212, kHowToLast = 227;
+constexpr std::uint16_t kCaptureShips = 218;
+constexpr int kTroopShip = 189, kBoardingDevice = 190;  // technologies
 // Record 228 stands for "no modification": its text says that nobody should see it.
 constexpr std::uint16_t kModFirst = 229, kModLast = 240;
 // Record 338 heads the chain of the planets list's column helps: its button leads to the first of them.
@@ -770,8 +772,14 @@ private:
     void how_to() {
         for (std::uint16_t record = kHowToFirst; record <= kHowToLast; ++record) {
             BookPage page{.area = BookArea::how_to};
-            if (record_page(page, record)) {
-                add(std::move(page));
+            if (!record_page(page, record)) {
+                continue;
+            }
+            const std::size_t at = add(std::move(page));
+            // The German text calls the boarding device by the name of the troop ship (#2915).
+            if (const auto device = tech_page_.find(kBoardingDevice);
+                record == kCaptureShips && device != tech_page_.end()) {
+                sentences_[at].push_back({.pages = {device->second}, .words = {title_of(kTroopShip)}});
             }
         }
     }
