@@ -300,8 +300,8 @@ objects of `campaign-next.md` 3.5; a missing one is named with id, version and n
 
 - **The file:** one text, `script/main.lua`, and in `mod.json` the flags and counters it remembers something in, written as in `campaign.json`: `"variables": [{ "id": "debt", "type": "counter", "min": 0, "max": 1000 }]`.
   With `"each_empire": true` there is one for every empire, `debt_1`, `debt_2` and so on. Texts it shows are keys of `text/<language>.json`. A script without `variables` is allowed, `variables` without a script are a mistake.
-- **The window:** a fifth sign, *script*, on the line; the details say which moments it listens to. The question comes when the mod is switched on; after a no it stays off.
-- **The save:** two critical sections. `MDEF` holds for each script a small mod file with nothing but `mod.json`, the words and the script; it is read by the reader of mods with all its checks, as any file of a stranger. `MSCR`
+- **The window:** a fifth sign, *script*, on the line; the details say which moments it listens to. The question comes when the mod is switched on; after a no it stays off. The yes counts for `mod.json`, the words and the script together.
+- **The save:** two critical sections. `MDEF` holds for each script a small mod file with nothing but `mod.json`, the words and the script; nothing else may be in it and no more than 512 KiB, which is looked at before anything is read; then the reader of mods reads it with all its checks, as any file of a stranger. `MSCR`
   holds the state as lines: check number of the text, number of the script rules, how it stands, what it has used, its flags and counters, messages not read yet. No script = neither section, and the save is what it was, byte for byte.
 - **A save whose script cannot be read or would run in another way here** (other text, other prices) is loaded all the same; the script has ended, and the player is told. An older program refuses the save, for it would play on
   without the script and nobody would know. A game given back to the original goes without its scripts; the program says so before.
