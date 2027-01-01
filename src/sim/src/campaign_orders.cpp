@@ -149,6 +149,9 @@ public:
             OPENMOO2_LOG_WARN("campaign", "a ship does not come along: {}", why);
             return -1;
         }
+        if (ship) {  // the author's reserve is a ship of this map
+            g_.ships.set_mark(slot, g_.ships.mark(slot) | kShipBroughtBit);
+        }
         s_.arrivals.push_back(slot);
         return slot;
     }
@@ -455,7 +458,7 @@ private:
             }
         }
         for (const int slot : ships) {
-            g_.ships.set_mark(slot, ship_mark(o.index, o.hold));
+            g_.ships.set_mark(slot, ship_mark(o.index, o.hold) | (g_.ships.mark(slot) & kShipBroughtBit));
         }
         return {};
     }

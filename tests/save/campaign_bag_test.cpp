@@ -29,6 +29,7 @@
 #include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/leader_orders.hpp"
 #include "openmoo2/sim/leaders.hpp"
+#include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
 using campaign::Bag;
@@ -694,6 +695,7 @@ TEST_CASE("campaign fleet: a whole fleet comes along after turns at home, with t
             game.ships.w8(slot, k, bytes[static_cast<std::size_t>(k)]);
         }
         game.ships.w8(slot, 0x5D, builder);
+        game.ships.set_mark(slot, 0);  // won or captured on this map: none of them came along (#2885)
         names.push_back(sim::fleet_record(game.ships, slot).design.name);
         return slot;
     };
@@ -2008,5 +2010,66 @@ TEST_CASE("campaign bag: who gets all of a field can still research what the map
             CHECK((map.game->players.u8(0, kTech + all.back()) == 1) == !whole);
             CHECK(along.fields == (finished ? std::vector<int>{field} : std::vector<int>{}));
         }
+    }
+}
+
+TEST_CASE("campaign fleet: a ship that came along keeps its better drive, a weaker one is improved (#2885)",
+          "[save][campaign]") {
+    constexpr int kDrive = 0x13, kSpeed = 0x60;
+    for (const bool group : {false, true}) {
+        CAPTURE(group);
+        NewMap map;
+        auto& g = *map.game;
+        map.mission.groups = 1;
+        map.mission.arrival_group = group ? 0 : -1;
+        map.state.groups = {0};
+        map.mission.designs.push_back({.name = "Gift", .hull = 1, .drive = 6});
+        Bring take;
+        take.ships.emplace();
+        const Bag bag{.ships = {{.design = {.name = "Fast", .hull = 1, .picture = 8}, .drive = 6, .armour = 1},
+                                {.design = {.name = "Slow", .hull = 1, .picture = 8}, .drive = 1, .armour = 1}}};
+        REQUIRE(map.bring(bag, take).ships.size() == 2);
+        // A present of the author on this map, without a group: as before it gets what the empire knows.
+        REQUIRE(sim::apply_campaign_order(g, map.mission, map.state,
+                                          {.kind = sim::CampaignOrderKind::create_ships,
+                                           .who = 0,
+                                           .star = g.planets.u8(g.players.u16(0, 0x29), 2),
+                                           .index = -1,
+                                           .number = 0,
+                                           .amount = 1},
+                                          nullptr, &all_rules())
+                    .empty());
+        const auto slot = [&g](const std::string& name) {
+            for (int i = 0; i < g.num_ships; ++i) {
+                if (sim::fleet_record(g.ships, i).design.name == name) {
+                    return i;
+                }
+            }
+            FAIL("no ship " << name);
+        };
+        const int fast = slot("Fast"), slow = slot("Slow"), gift = slot("Gift");
+        const int speed = g.ships.u8(fast, kSpeed);
+        // The empire learns the second drive meanwhile.
+        g.players.w8(0, kTech + all_rules().design.drive[1][0], 3);
+        g.players.w8(0, kTech + all_rules().design.drive[2][0], 3);
+        for (int turn = 0; turn < 3; ++turn) {
+            const auto report = sim::run_turn(g, all_rules(), {});
+            INFO(report.error);
+            REQUIRE(report.ok);
+        }
+        CHECK(g.ships.u8(fast, kDrive) == 6);
+        CHECK(g.ships.u8(fast, kSpeed) == speed);
+        CHECK(g.ships.u8(slow, kDrive) == 2);
+        CHECK(g.ships.u8(gift, kDrive) == 2);
+        // So it goes on to the map after this one.
+        const Bag after = campaign::bag_after(bag, {}, g, 0, true, false);
+        const auto next =
+            std::ranges::find(after.ships, std::string{"Fast"}, [](const sim::FleetShip& s) { return s.design.name; });
+        REQUIRE(next != after.ships.end());
+        CHECK(next->drive == 6);
+        // Another ship in the slot did not come along.
+        g.ships.w8(fast, 0x64, 5);
+        sim::tidy_ship_marks(g);
+        CHECK_FALSE(sim::ship_brought(g.ships, fast));
     }
 }

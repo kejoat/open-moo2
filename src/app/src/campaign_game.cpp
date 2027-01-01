@@ -1947,6 +1947,8 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
     sidecar.campaign_more = campaign::more_lines(
         session.campaign->run, game != nullptr ? game->campaign_marks.players : std::vector<std::uint32_t>{},
         start ? &session.campaign->opening : nullptr);
+    sidecar.campaign_came = campaign::came_lines(
+        session.campaign->run, game != nullptr ? game->campaign_marks.ships : std::vector<std::uint32_t>{});
     sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
 }
 
@@ -2086,6 +2088,12 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
             marks->players.resize(std::max(marks->players.size(), at + 1));
             marks->players[at] = more.hired[word];
         }
+    }
+    for (const int slot : campaign::parse_came(
+             sidecar.campaign_came, *run)) {  // they keep a better drive (#2885); a save from before does not tell them
+        const auto at = static_cast<std::size_t>(slot);
+        marks->ships.resize(std::max(marks->ships.size(), at + 1));
+        marks->ships[at] |= sim::kShipBroughtBit;
     }
     game.campaign_marks = {.ships = std::move(marks->ships), .players = std::move(marks->players)};
     out->state = std::move(*state);

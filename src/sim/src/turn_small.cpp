@@ -971,8 +971,9 @@ void ships_refresh(TurnState& ts, const PerEmpire<int>& drive, const std::functi
             const int best = drive[static_cast<std::size_t>(owner)];
             const int old = sh.u8(s, kShipDrive);
             // A ship of a campaign's group keeps the drive its author gave it: none, or a better one than the empire
-            // has.
-            const bool given = ship_group(sh, s) >= 0 && (old == 0 || old > best);
+            // has. One that came along from an earlier map keeps a better one, too.
+            const bool given =
+                (ship_group(sh, s) >= 0 && (old == 0 || old > best)) || (ship_brought(sh, s) && old > best);
             if (old != best && !given) {
                 OPENMOO2_LOG_TRACE("sim", "ship {} of empire {}: drive {} replaces drive {}", s, owner, best, old);
                 const int hull = sh.u8(s, 0x10);
