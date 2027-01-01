@@ -1,0 +1,436 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The page of a mod: its rows, the window round them (mod_page_screen.hpp).
+#include "openmoo2/ui/mod_page_screen.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <utility>
+
+#include "book_look.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/book_buttons.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+// Sizes of the window. Lines longer than that are hard to follow, and a table would have holes.
+constexpr std::int32_t kMargin = 8, kPanelTop = 4;
+constexpr std::int32_t kMostPanel = 760;
+constexpr std::int32_t kInset = 14;  // from the edge of the dark field to what is read, the same on all sides
+constexpr std::int32_t kRule = 3;    // the line of the frame below the first line
+
+// Distances in a table and beside a bar.
+constexpr std::int32_t kLeastGap = 8, kMostGap = 36;
+constexpr std::int32_t kBarGap = 12;
+constexpr std::int32_t kMostBar = 280;
+constexpr std::int32_t kBarHeight = 8;
+constexpr std::int32_t kBarDown = 2;
+constexpr std::string_view kUnknown = "-";
+
+constexpr TextLook kTitle{
+    .font = 4, .shade = {30, 30, 33}, .body = {49, 49, 51}, .outline = 1, .outline_colour = {9, 9, 11}};
+// The ground of a bar, its green and the warm colour below 0.
+constexpr formats::Vga6 kBarGround{1, 14, 1}, kBarGreen{25, 42, 19}, kBarBelow{44, 24, 12};
+
+// Cuts a text for so many pixels; dots say that it goes on.
+std::string fitted(std::string text, const TextLook& look, std::int32_t width, const LookWidth& measure) {
+    if (measure(look, text) <= width) {
+        return text;
+    }
+    while (!text.empty() && measure(look, text + "...") > width) {
+        drop_last_character(text);
+    }
+    return text + "...";
+}
+
+// The text in lines of this width; a word that is longer goes on in the next line.
+std::vector<std::string> lines_of(std::string_view text, const TextLook& look, std::int32_t width,
+                                  const LookWidth& measure) {
+    std::vector<std::string> out;
+    std::string line;
+    while (!text.empty()) {
+        const std::size_t space = std::min(text.find(' '), text.size());
+        std::string word{text.substr(0, space)};
+        text.remove_prefix(std::min(space + 1, text.size()));
+        if (word.empty()) {
+            continue;
+        }
+        if (!line.empty() && measure(look, line + " " + word) <= width) {
+            line += " " + word;
+            continue;
+        }
+        if (!line.empty()) {
+            out.push_back(std::exchange(line, {}));
+        }
+        while (measure(look, word) > width) {
+            std::string part = word;
+            while (part.size() > 1 && measure(look, part) > width) {
+                const std::size_t before = part.size();
+                drop_last_character(part);
+                if (part.empty() || part.size() == before) {
+                    break;
+                }
+            }
+            if (part.empty() || part.size() >= word.size()) {
+                break;  // not even one letter has room: it stands there all the same
+            }
+            word.erase(0, part.size());
+            out.push_back(std::move(part));
+        }
+        line = std::move(word);
+    }
+    if (!line.empty()) {
+        out.push_back(std::move(line));
+    }
+    return out;
+}
+
+// The columns of a table: how wide each is, where it begins and whether numbers stand in it.
+struct Columns {
+    std::vector<std::int32_t> width{}, x{};
+    std::vector<bool> numbers{};
+};
+Columns columns_of(const ModPagePart& part, std::int32_t width, const LookWidth& measure) {
+    const std::size_t count = part.columns.size();
+    Columns out{.width = std::vector<std::int32_t>(count, 0),
+                .x = std::vector<std::int32_t>(count, 0),
+                .numbers = std::vector<bool>(count, false)};
+    std::vector<std::int32_t> least(count, 0);  // what its numbers need: they are never cut
+    std::vector<bool> words(count, false);
+    for (std::size_t c = 0; c < count; ++c) {
+        out.width[c] = measure(book_look::kLabel, part.columns[c]);
+        for (const std::vector<ModPagePart::Cell>& row : part.rows) {
+            if (c >= row.size() || row[c].text.empty()) {
+                continue;
+            }
+            const std::int32_t w = measure(row[c].number ? book_look::kValue : book_look::kText, row[c].text);
+            out.width[c] = std::max(out.width[c], w);
+            if (row[c].number) {
+                least[c] = std::max(least[c], w);
+                out.numbers[c] = true;
+            } else {
+                words[c] = true;
+            }
+        }
+        out.numbers[c] = out.numbers[c] && !words[c];
+    }
+    // Too wide together: the widest give way first, each down to what its numbers need.
+    const auto sum = [&](std::int32_t most) {
+        std::int32_t all = 0;
+        for (std::size_t c = 0; c < count; ++c) {
+            all += std::max(std::min(out.width[c], most), least[c]);
+        }
+        return all;
+    };
+    const auto gaps = static_cast<std::int32_t>(std::max<std::size_t>(count, 1) - 1);
+    const std::int32_t room = width - gaps * kLeastGap;
+    std::int32_t low = 0, high = width;
+    while (low < high) {  // the largest width that lets all of them stand side by side
+        const std::int32_t middle = low + (high - low + 1) / 2;
+        if (sum(middle) <= room) {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+    for (std::size_t c = 0; c < count; ++c) {
+        out.width[c] = std::max(std::min(out.width[c], low), least[c]);
+    }
+    const std::int32_t gap = gaps == 0 ? 0 : std::clamp((width - sum(low)) / gaps, kLeastGap, kMostGap);
+    std::int32_t at = 0;
+    for (std::size_t c = 0; c < count; ++c) {
+        out.x[c] = at;
+        at += out.width[c] + gap;
+    }
+    return out;
+}
+
+using Row = ModPageRow;
+
+void add_table(std::vector<Row>& out, const ModPagePart& part, std::int32_t width, const LookWidth& measure) {
+    const Columns at = columns_of(part, width, measure);
+    const auto piece = [&](std::size_t c, const std::string& text, const TextLook& look, bool right, bool value) {
+        return Row::Piece{.x = right ? at.x[c] + at.width[c] : at.x[c],
+                          .text = fitted(text, look, at.width[c], measure),
+                          .right = right,
+                          .value = value};
+    };
+    Row head{.kind = Row::Kind::columns};
+    for (std::size_t c = 0; c < part.columns.size(); ++c) {
+        head.pieces.push_back(piece(c, part.columns[c], book_look::kLabel, at.numbers[c], false));
+    }
+    out.push_back(std::move(head));
+    for (const std::vector<ModPagePart::Cell>& cells : part.rows) {
+        Row row{.kind = Row::Kind::cells};
+        for (std::size_t c = 0; c < std::min(cells.size(), part.columns.size()); ++c) {
+            const ModPagePart::Cell& cell = cells[c];
+            row.pieces.push_back(piece(c, cell.text, cell.number ? book_look::kValue : book_look::kText,
+                                       at.numbers[c] || cell.number, cell.number));
+        }
+        out.push_back(std::move(row));
+    }
+}
+
+// Bars that follow each other have their words, numbers and beginnings below each other.
+void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int32_t width, const LookWidth& measure) {
+    const auto number = [](const ModPagePart& bar) {
+        return bar.value ? std::format("{}", *bar.value) : std::string{kUnknown};
+    };
+    std::int32_t words = 0, numbers = 0;
+    for (const ModPagePart& bar : bars) {
+        words = std::max(words, measure(book_look::kText, bar.text));
+        numbers = std::max(numbers, measure(book_look::kValue, number(bar)));
+    }
+    words = std::min(words, width * 45 / 100);
+    const std::int32_t right = words + kBarGap + numbers;
+    const std::int32_t bar_x = right + kBarGap;
+    const std::int32_t bar_width = std::clamp(width - bar_x, 0, kMostBar);
+    for (const ModPagePart& bar : bars) {
+        Row row{.kind = Row::Kind::bar, .bar_x = bar_x, .bar_width = bar_width};
+        row.pieces.push_back({.x = 0, .text = fitted(bar.text, book_look::kText, words, measure)});
+        row.pieces.push_back({.x = right, .text = number(bar), .right = true, .value = true});
+        if (bar.value) {
+            const std::int64_t most = std::max<std::int64_t>(bar.most, 1);
+            const std::int64_t part = std::min(*bar.value < 0 ? -*bar.value : *bar.value, most);
+            row.full = static_cast<std::int32_t>(part * bar_width / most);
+            row.full = part > 0 ? std::max(row.full, std::min(1, bar_width)) : 0;  // a little is not nothing
+            row.below_zero = *bar.value < 0;
+        } else {
+            row.bar_width = 0;  // not known: an empty bar would say 0
+        }
+        out.push_back(std::move(row));
+    }
+}
+
+}  // namespace
+
+ModPageLayout mod_page_layout(render::Size canvas) noexcept {
+    ModPageLayout l;
+    const std::int32_t width = std::min(canvas.w - 2 * kMargin, kMostPanel);
+    l.panel = {{(canvas.w - width) / 2, kPanelTop},
+               {width - kMetalPanelSize.w, canvas.h - 2 * kPanelTop - kMetalPanelSize.h}};
+    const render::Rect field = l.panel.list();
+    const std::int32_t left = field.x + kInset;
+    const std::int32_t right = field.x + field.w - kInset;
+    l.whose = {left, field.y + 7};
+    l.rule_y = l.whose.y + kModPagePitch + 4;
+    const std::int32_t top = l.rule_y + kRule + kInset - 4;
+    const std::int32_t bottom = field.y + field.h - kInset / 2;
+    l.visible = static_cast<std::size_t>(std::max((bottom - top) / kModPagePitch, 1));
+    const std::int32_t height = static_cast<std::int32_t>(l.visible) * kModPagePitch;
+    l.bar = {right - kScrollBarWidth + kInset / 2, top, kScrollBarWidth, height};
+    l.rows = {left, top, l.bar.x - kInset - left, height};
+    const BookButtons buttons = book_buttons(l.panel);
+    l.scripts = buttons.back;
+    l.close = buttons.close;
+    return l;
+}
+
+std::vector<ModPageRow> mod_page_rows(const ModPage& page, std::int32_t width, const LookWidth& measure) {
+    std::vector<Row> out;
+    const auto text = [&](std::string_view words, const TextLook& look, Row::Kind kind) {
+        for (std::string& line : lines_of(words, look, width, measure)) {
+            Row row{.kind = kind};
+            row.pieces.push_back({.x = 0, .text = std::move(line)});
+            out.push_back(std::move(row));
+        }
+    };
+    if (!page.instead.empty()) {
+        text(page.instead, book_look::kText, Row::Kind::text);
+        return out;
+    }
+    for (std::size_t i = 0; i < page.parts.size();) {
+        const ModPagePart& part = page.parts[i];
+        if (!out.empty()) {
+            out.push_back({});
+        }
+        std::size_t next = i + 1;
+        switch (part.kind) {
+            case ModPagePart::Kind::heading:
+                text(part.text, kTitle, Row::Kind::heading);
+                break;
+            case ModPagePart::Kind::text:
+                text(part.text, book_look::kText, Row::Kind::text);
+                break;
+            case ModPagePart::Kind::table:
+                if (!part.columns.empty()) {
+                    add_table(out, part, width, measure);
+                }
+                break;
+            case ModPagePart::Kind::bar:
+                while (next < page.parts.size() && page.parts[next].kind == ModPagePart::Kind::bar) {
+                    ++next;
+                }
+                add_bars(out, std::span{page.parts}.subspan(i, next - i), width, measure);
+                break;
+        }
+        i = next;
+    }
+    return out;
+}
+
+ModPageScreen::ModPageScreen(std::shared_ptr<const MetalArt> art, ModPage page, Language language,
+                             std::function<Transition()> scripts)
+    : art_(std::move(art)),
+      page_(std::move(page)),
+      language_(language),
+      scripts_(std::move(scripts)),
+      layout_(mod_page_layout(kScreenSize)),
+      scroller_(layout_.bar, layout_.visible),
+      buttons_({layout_.scripts, layout_.close}) {
+    OPENMOO2_LOG_DEBUG("ui", "page of a mod: {} parts", page_.parts.size());
+}
+
+render::Size ModPageScreen::largest_canvas() const noexcept {
+    constexpr render::Size kLargest{1720, 720};
+    return kLargest;
+}
+
+void ModPageScreen::canvas_changed() {
+    place_parts();
+}
+
+// Another size: the same row stays at the top.
+void ModPageScreen::place_parts() {
+    layout_ = mod_page_layout(frame_size());
+    const std::size_t first = scroller_.first();
+    buttons_ = ButtonRow{{layout_.scripts, layout_.close}};
+    scroller_ = ListScroller{layout_.bar, layout_.visible};
+    scroller_.set_total(first + layout_.visible);
+    scroller_.scroll_to(first);
+    stale_ = true;
+}
+
+std::int32_t ModPageScreen::scroll_list(std::int32_t lines) {
+    const auto before = static_cast<std::int32_t>(scroller_.first());
+    scroller_.scroll_by(lines);
+    return static_cast<std::int32_t>(scroller_.first()) - before;
+}
+
+Transition ModPageScreen::press(std::size_t button) {
+    return button == 0 && scripts_ ? scripts_() : Transition::pop();
+}
+
+// Arrows and pages move the text, M opens the list of the scripts, Escape and Enter close, and so does the key that has
+// opened the page.
+Transition ModPageScreen::key(const InputEvent& e) {
+    const auto page = static_cast<std::int32_t>(layout_.visible) - 1;
+    const auto all = static_cast<std::int32_t>(rows_.size());
+    switch (e.key) {
+        case Key::escape:
+        case Key::enter:
+            return Transition::pop();
+        case Key::up:
+            scroller_.scroll_by(-1);
+            break;
+        case Key::down:
+            scroller_.scroll_by(1);
+            break;
+        case Key::page_up:
+            scroller_.scroll_by(-page);
+            break;
+        case Key::page_down:
+        case Key::space:
+            scroller_.scroll_by(page);
+            break;
+        case Key::home:
+            scroller_.scroll_by(-all);
+            break;
+        case Key::end:
+            scroller_.scroll_by(all);
+            break;
+        case Key::character:
+            if (e.character == 'x' && !e.repeat) {
+                return Transition::pop();
+            }
+            if (e.character == 'm') {
+                return press(0);
+            }
+            break;
+        default:
+            break;
+    }
+    return Transition::stay();
+}
+
+Transition ModPageScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        return key(e);
+    }
+    const bool button_held = buttons_.active();
+    if (const auto clicked = buttons_.handle(e)) {
+        return press(*clicked);
+    }
+    if (button_held || buttons_.active() || scroller_.handle(e) || e.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    // A right click leaves, and so does a click beside the window, as with the other dialogs.
+    const bool leaves =
+        e.button == MouseButton::right || (e.button == MouseButton::left && !layout_.panel.rect().contains(e.pos));
+    return leaves ? Transition::pop() : Transition::stay();
+}
+
+ClickSound ModPageScreen::click_sound(render::Point at) const {
+    if (buttons_.at(at)) {
+        return ClickSound::button;
+    }
+    return scroller_.scrolls() && scroller_.bar().contains(at) ? ClickSound::field : ClickSound::none;
+}
+
+void ModPageScreen::draw_row(NativePainter& painter, const ModPageRow& row, render::Point at) const {
+    render::Framebuffer8& s = painter.surface().pixels();
+    if (row.kind == Row::Kind::bar && row.bar_width > 0) {
+        const render::Rect whole{at.x + row.bar_x, at.y + kBarDown, row.bar_width, kBarHeight};
+        s.fill_rect(whole, painter.colour(kBarGround));
+        s.fill_rect({whole.x, whole.y, row.full, whole.h}, painter.colour(row.below_zero ? kBarBelow : kBarGreen));
+    }
+    for (const Row::Piece& piece : row.pieces) {
+        const TextLook& look = row.kind == Row::Kind::heading   ? kTitle
+                               : row.kind == Row::Kind::columns ? book_look::kLabel
+                               : piece.value                    ? book_look::kValue
+                                                                : book_look::kText;
+        painter.text(look, {at.x + piece.x, at.y}, piece.text, piece.right ? TextPlace::right : TextPlace::left);
+    }
+}
+
+void ModPageScreen::draw(Surface& surface) {
+    if (!art_) {
+        return;
+    }
+    surface.clear_clip();
+    const MetalArt& art = *art_;
+    NativePainter painter(surface, art.palette, art.fonts.get());
+    if (std::exchange(stale_, false)) {
+        rows_ = mod_page_rows(page_, layout_.rows.w, [&painter](const TextLook& look, std::string_view text) {
+            return painter.width(look, text);
+        });
+        const std::size_t first = scroller_.first();
+        scroller_.set_total(rows_.size());
+        scroller_.scroll_to(first);
+    }
+    constexpr Bilingual kHead{"Page of a mod", "Seite eines Mods"};
+    draw_metal_panel(painter, art, layout_.panel, kHead.in(language_), 0);
+    const std::int32_t right = layout_.rows.x + layout_.rows.w;
+    const std::int32_t taken =
+        painter.text(book_look::kLabel, {right, layout_.whose.y}, page_.when, TextPlace::right) + kBarGap;
+    painter.text(book_look::kOpen, layout_.whose,
+                 shortened(painter, book_look::kOpen, page_.whose, right - taken - layout_.whose.x));
+    draw_metal_rule(painter, art, layout_.panel, layout_.rule_y);
+    for (std::size_t v = 0; v < layout_.visible && scroller_.first() + v < rows_.size(); ++v) {
+        draw_row(painter, rows_[scroller_.first() + v],
+                 {layout_.rows.x, layout_.rows.y + static_cast<std::int32_t>(v) * kModPagePitch});
+    }
+    if (scroller_.scrolls()) {
+        draw_scroll_bar(surface, art.scroll, scroller_);
+    }
+    constexpr std::array<Bilingual, kModPageButtons> kButtons{{{"Mods", "Mods"}, {"Close", "Schließen"}}};
+    for (std::size_t b = 0; b < kButtons.size(); ++b) {
+        draw_socket(painter, art, buttons_.rect(b));
+        draw_button(painter, art.button, buttons_.rect(b), kButtons[b].in(language_), buttons_.held() == b, true);
+    }
+}
+
+}  // namespace openmoo2::ui

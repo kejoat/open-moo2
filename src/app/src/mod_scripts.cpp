@@ -99,33 +99,41 @@ void add(BothTexts& texts, const BothTexts& more) {
 
 // ---- words ----
 
-std::string mod_script_question(const Session& session, const std::string& title) {
-    return session.language == Language::german
-               ? std::format(
-                     "Der Mod {} hat ein Skript, ein kleines Programm seines Autors. Es kann dein Spiel ändern "
-                     "und sonst nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Einschalten?",
-                     quoted_title(title, kLongestName))
-               : std::format(
-                     "The mod {} has a script, a small program by its author. It can change your game and "
-                     "nothing else: no files, no network, no other program. Switch it on?",
-                     quoted_title(title, kLongestName));
+std::string quoted_mod_title(const mods::Mod& mod, Language language) {
+    return title_of(mod, language);
+}
+
+std::string mod_script_question(const Session& session, const std::string& title, bool pages) {
+    const std::string name = quoted_title(title, kLongestName);
+    if (session.language == Language::german) {
+        return std::format(
+            "Der Mod {} hat ein Skript, ein kleines Programm seines Autors. Es kann dein Spiel ändern {}und sonst "
+            "nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Einschalten?",
+            name, pages ? "und dir Seiten zeigen " : "");
+    }
+    return std::format(
+        "The mod {} has a script, a small program by its author. It can change your game {}and nothing else: no files, "
+        "no network, no other program. Switch it on?",
+        name, pages ? "and show you pages " : "");
 }
 
 std::string mod_load_question(const Session& session, const mods::GameScripts& scripts) {
     const std::string titles = titles_of(
         scripts, session.language, [&session](const mods::GameScript& s) { return is_unknown(session, s); },
         1);  // the box with YES and NO has little room
+    const bool pages = std::ranges::any_of(
+        scripts, [&session](const mods::GameScript& s) { return is_unknown(session, s) && !s.mod->window.empty(); });
     return session.language == Language::german
                ? std::format(
-                     "Dieses Spiel hat Skripte von Mods, die hier neu sind: {}. Sie können ein Spiel ändern und "
+                     "Dieses Spiel hat Skripte von Mods, die hier neu sind: {}. Sie können ein Spiel ändern {}und "
                      "sonst nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Von jetzt an erlauben? "
                      "Bei Nein geht dieses Spiel ohne sie weiter.",
-                     titles)
+                     titles, pages ? "und Seiten zeigen " : "")
                : std::format(
-                     "This game has scripts of mods that are new here: {}. They can change a game and nothing "
+                     "This game has scripts of mods that are new here: {}. They can change a game {}and nothing "
                      "else: no files, no network, no other program. Allow them from now on? With No this game "
                      "goes on without them.",
-                     titles);
+                     titles, pages ? "and show pages " : "");
 }
 
 std::string mod_script_report(const mods::GameScripts& scripts, const mods::ScriptNews& news, Language language) {

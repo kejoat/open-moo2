@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The page of a mod and the list of a game's scripts (#2804) without the player's data: where the parts stand, that a
+// number is never cut, and that everything works with the keyboard alone. Letters are six pixels wide here.
+#include "openmoo2/ui/mod_page_screen.hpp"
+
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <format>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/ui/game_scripts_screen.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::ui;
+
+namespace {
+
+constexpr std::int32_t kLetter = 6;
+std::int32_t six_wide(const TextLook& /*look*/, std::string_view text) {
+    return static_cast<std::int32_t>(text.size()) * kLetter;
+}
+using Row = ModPageRow;
+using Part = ModPagePart;
+
+std::vector<Row> rows_of(std::vector<Part> parts, std::int32_t width = 600) {
+    return mod_page_rows({.parts = std::move(parts)}, width, six_wide);
+}
+// The pixels a piece covers, from and to.
+std::pair<std::int32_t, std::int32_t> span_of(const Row::Piece& p) {
+    const std::int32_t w = six_wide({}, p.text);
+    return p.right ? std::pair{p.x - w, p.x} : std::pair{p.x, p.x + w};
+}
+// Nothing leaves the page, nothing touches its neighbour.
+void check_apart(const std::vector<Row>& rows, std::int32_t width) {
+    for (const Row& row : rows) {
+        std::int32_t last = 0;
+        bool first = true;
+        for (const Row::Piece& piece : row.pieces) {
+            if (piece.text.empty()) {
+                continue;
+            }
+            const auto [from, to] = span_of(piece);
+            INFO(piece.text << " from " << from << " to " << to);
+            CHECK(from >= (first ? 0 : last + 6));
+            CHECK(to <= width);
+            last = to;
+            first = false;
+        }
+        if (row.bar_width > 0) {
+            CHECK(row.bar_x >= last + 6);
+            CHECK(row.bar_x + row.bar_width <= width);
+            CHECK(row.full <= row.bar_width);
+        }
+    }
+}
+
+InputEvent pressed(Key key, char character = 0) {
+    InputEvent e;
+    e.type = InputEvent::Type::key_down;
+    e.key = key;
+    e.character = character;
+    return e;
+}
+using Kind = Transition::Kind;
+
+}  // namespace
+
+TEST_CASE("page of a mod: its window stands inside of every canvas", "[ui][mods][window]") {
+    for (const render::Size canvas : {render::Size{640, 480}, {960, 720}, {1280, 540}, {853, 480}, {1720, 720}}) {
+        INFO(canvas.w << "x" << canvas.h);
+        const ModPageLayout l = mod_page_layout(canvas);
+        const render::Rect panel = l.panel.rect(), field = l.panel.list();
+        CHECK(panel.x >= 8);
+        CHECK(panel.y >= 4);
+        CHECK(panel.x + panel.w <= canvas.w - 8);
+        CHECK(panel.y + panel.h <= canvas.h - 4);
+        CHECK(std::abs(panel.x - (canvas.w - panel.x - panel.w)) <= 1);  // in the middle
+        // What is read keeps the same distance on both sides, and the scroll bar stands between.
+        CHECK(l.rows.x - field.x == 14);
+        CHECK(l.bar.x - (l.rows.x + l.rows.w) == 14);
+        CHECK(l.bar.x + l.bar.w < field.x + field.w);
+        CHECK(l.whose.y > field.y);
+        CHECK(l.rule_y > l.whose.y + kModPagePitch);
+        CHECK(l.rows.y > l.rule_y + 3);
+        CHECK(l.rows.y + l.rows.h <= field.y + field.h);
+        CHECK(l.visible >= 20);
+        for (const render::Rect& b : {l.scripts, l.close}) {
+            CHECK(b.y >= field.y + field.h);
+            CHECK(b.x >= panel.x + 8);
+            CHECK(b.x + b.w <= panel.x + panel.w - 8);
+            CHECK(b.y + b.h <= panel.y + panel.h);
+        }
+        // Eight columns of the longest numbers: none is cut.
+        Part table{.kind = Part::Kind::table};
+        std::vector<Part::Cell> cells;
+        for (int c = 0; c < 8; ++c) {
+            table.columns.push_back("A heading that is much too long");
+            cells.push_back({.text = "-1000000000", .number = true});
+        }
+        table.rows.push_back(cells);
+        const auto rows = rows_of({table}, l.rows.w);
+        REQUIRE(rows.size() == 2);
+        for (const Row::Piece& piece : rows[1].pieces) {
+            CHECK(piece.text == "-1000000000");
+        }
+        check_apart(rows, std::max(l.rows.w, 8 * 11 * kLetter + 7 * 8));
+    }
+}
+
+TEST_CASE("page of a mod: a table stands in columns, numbers below each other", "[ui][mods][window]") {
+    Part table{.kind = Part::Kind::table, .columns = {"Colony", "People", "Food"}};
+    table.rows = {{{"Sol III", false}, {"8", true}, {"-12", true}},
+                  {{"A name that is long", false}, {"12", true}, {"-", true}},
+                  {{"Short", false}, {"", false}, {"", false}}};
+    const auto rows = rows_of({table});
+    REQUIRE(rows.size() == 4);
+    check_apart(rows, 600);
+    CHECK(rows[0].kind == Row::Kind::columns);
+    for (std::size_t c = 1; c < 3; ++c) {  // the heading ends where its numbers end
+        CHECK(rows[0].pieces[c].right);
+        CHECK(rows[0].pieces[c].x == rows[1].pieces[c].x);
+        CHECK(rows[1].pieces[c].x == rows[2].pieces[c].x);
+        CHECK(rows[1].pieces[c].value);
+    }
+    CHECK_FALSE(rows[1].pieces[0].right);
+    // Too narrow for all: the words give way, never a number.
+    const auto narrow = rows_of({table}, 150);
+    check_apart(narrow, 150);
+    CHECK(narrow[2].pieces[0].text.ends_with("..."));
+    CHECK(narrow[1].pieces[2].text == "-12");
+}
+
+TEST_CASE("page of a mod: bars begin below each other and are as full as their number", "[ui][mods][window]") {
+    const auto bar = [](std::string text, std::optional<std::int64_t> value, std::int64_t most = 100) {
+        return Part{.kind = Part::Kind::bar, .text = std::move(text), .value = value, .most = most};
+    };
+    const auto rows = rows_of({bar("Turn 1", 50), bar("Turn 10", 100), bar("Below", -25), bar("Nothing", 0),
+                               bar("A little", 1, 1'000'000'000), bar("More than full", 1'000'000'000, 1),
+                               bar("Not known", std::nullopt), bar("Least", -1'000'000'000, 1'000'000'000)});
+    REQUIRE(rows.size() == 8);  // no gaps between them
+    check_apart(rows, 600);
+    const std::int32_t width = rows[0].bar_width;
+    CHECK(width > 100);
+    for (const Row& row : rows) {
+        CHECK(row.bar_x == rows[0].bar_x);
+    }
+    CHECK(rows[0].full == width / 2);
+    CHECK(rows[1].full == width);
+    CHECK(rows[2].full == width / 4);
+    CHECK(rows[2].below_zero);
+    CHECK(rows[2].pieces[1].text == "-25");  // not by its colour alone
+    CHECK(rows[3].full == 0);
+    CHECK(rows[4].full == 1);
+    CHECK(rows[5].full == width);
+    CHECK(rows[6].bar_width == 0);
+    CHECK(rows[6].pieces[1].text == "-");
+    CHECK(rows[7].full == width);
+}
+
+TEST_CASE("page of a mod: words go on in the next line, whatever they are", "[ui][mods][window]") {
+    const auto text = [](std::string words) { return Part{.kind = Part::Kind::text, .text = std::move(words)}; };
+    const auto rows = rows_of({{.kind = Part::Kind::heading, .text = "Head"}, text("one two three four five")}, 60);
+    REQUIRE(rows.size() == 5);
+    CHECK(rows[0].kind == Row::Kind::heading);
+    CHECK(rows[1].kind == Row::Kind::gap);
+    CHECK(rows[2].pieces[0].text == "one two");
+    CHECK(rows[3].pieces[0].text == "three four");
+    for (const Row& row : rows_of({text(std::string(500, 'W'))}, 60)) {
+        CHECK(six_wide({}, row.pieces[0].text) <= 60);
+    }
+    // A width without room for a letter, a page without anything, letters of several bytes.
+    CHECK_FALSE(rows_of({text("\xC3\xA4\xC3\xB6\xC3\xBC")}, 1).empty());
+    CHECK(rows_of({}).empty());
+    CHECK(rows_of({text(""), text("   ")}).size() <= 2);
+    CHECK(mod_page_rows({.parts = {text("no")}, .instead = "a sentence"}, 600, six_wide).at(0).pieces[0].text ==
+          "a sentence");
+}
+
+TEST_CASE("page of a mod: every key does what it says", "[ui][mods][window]") {
+    int opened = 0;
+    ModPageScreen page(nullptr, {.whose = "Mod \"A\""}, Language::english, [&opened] {
+        ++opened;
+        return Transition::stay();
+    });
+    CHECK_FALSE(page.opaque());
+    for (const InputEvent& leaves : {pressed(Key::escape), pressed(Key::enter), pressed(Key::character, 'x')}) {
+        CHECK(page.handle(leaves).kind == Kind::pop);
+    }
+    InputEvent held = pressed(Key::character, 'x');
+    held.repeat = true;
+    CHECK(page.handle(held).kind == Kind::stay);  // the key that opened it, still down
+    CHECK(page.handle(pressed(Key::character, 'm')).kind == Kind::stay);
+    CHECK(opened == 1);
+    for (const Key key : {Key::up, Key::down, Key::page_up, Key::page_down, Key::home, Key::end, Key::space}) {
+        CHECK(page.handle(pressed(key)).kind == Kind::stay);
+    }
+    // Opened from the list its button goes back there.
+    ModPageScreen from_list(nullptr, {}, Language::german);
+    CHECK(from_list.handle(pressed(Key::character, 'm')).kind == Kind::pop);
+}
+
+TEST_CASE("scripts of a game: the list by keyboard and mouse", "[ui][mods][window]") {
+    std::vector<GameScriptRow> now{{.title = "A", .state = "runs", .page = true, .runs = true},
+                                   {.title = "B", .state = "runs", .runs = true},
+                                   {.title = "C", .state = "ended"}};
+    std::vector<std::string> done;
+    GameScriptsScreen::Actions actions;
+    actions.rows = [&now] { return now; };
+    actions.open = [&done](std::size_t i) {
+        done.push_back(std::format("open {}", i));
+        return Transition::stay();
+    };
+    actions.end = [&done](std::size_t i) {
+        done.push_back(std::format("end {}", i));
+        return Transition::stay();
+    };
+    GameScriptsScreen list(nullptr, Language::english, actions);
+    CHECK_FALSE(list.enabled(GameScriptsButton::mods));  // nowhere to go
+    (void)list.handle(pressed(Key::enter));
+    (void)list.handle(pressed(Key::down));
+    CHECK(list.chosen() == 1);
+    CHECK_FALSE(list.enabled(GameScriptsButton::page));
+    (void)list.handle(pressed(Key::enter));  // it has no page
+    (void)list.handle(pressed(Key::character, 'e'));
+    (void)list.handle(pressed(Key::down));
+    (void)list.handle(pressed(Key::down));
+    CHECK(list.chosen() == 2);
+    (void)list.handle(pressed(Key::character, 'e'));  // ended already
+    CHECK(done == std::vector<std::string>{"open 0", "end 1"});
+    // What a question over the list has changed is there at the next look.
+    now[2].runs = true;
+    (void)list.tick();
+    CHECK(list.enabled(GameScriptsButton::end));
+    now.clear();
+    (void)list.tick();
+    CHECK_FALSE(list.enabled(GameScriptsButton::end));
+    CHECK(list.handle(pressed(Key::enter)).kind == Kind::stay);
+    CHECK(list.handle(pressed(Key::escape)).kind == Kind::pop);
+    for (std::size_t b = 0; b < kGameScriptsButtons; ++b) {
+        const render::Rect r = game_scripts_button_rect(static_cast<GameScriptsButton>(b));
+        const render::Rect panel = kGameScriptsPanel.rect();
+        CHECK(r.x > panel.x + 8);
+        CHECK(r.x + r.w < panel.x + panel.w - 8);
+        CHECK((b == 0 || r.x >= game_scripts_button_rect(static_cast<GameScriptsButton>(b - 1)).x + r.w + 4));
+    }
+}

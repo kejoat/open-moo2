@@ -56,7 +56,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 61> kHelp{{
+constexpr std::array<KeyHelp, 62> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
@@ -76,6 +76,7 @@ constexpr std::array<KeyHelp, 61> kHelp{{
     {"U", "U", "Take back the last order", "Letzten Befehl zurücknehmen", &ComfortFeatures::undo_orders},
     {"V", "V", "Watch the game again and go back", "Spiel noch einmal ansehen und zurück", &ComfortFeatures::replays},
     {"H", "H", "Encyclopedia", "Enzyklopädie", &ComfortFeatures::encyclopedia},
+    {"X", "X", "Pages of the mods in this game", "Seiten der Mods in diesem Spiel", &ComfortFeatures::screen_keys},
     {"G", "G", "Save, load, settings, quit", "Speichern, laden, Einstellungen, Ende", nullptr},
     {"N", "N", "Next colony that builds nothing", "Nächste Kolonie ohne Bauauftrag", &ComfortFeatures::idle_keys,
      "next_colony"},
@@ -260,6 +261,9 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
         return ComfortAction::undo;
     }
     if (event.key == Key::character && screen == kMap) {
+        if (on.screen_keys && !event.shift && !event.repeat && event.character == 'x') {
+            return ComfortAction::mod_pages;
+        }
         if (on.run_turns && event.shift && event.character == 't') {
             return ComfortAction::run_turns;
         }

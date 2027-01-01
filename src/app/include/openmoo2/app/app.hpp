@@ -95,6 +95,8 @@ struct GameScript;
 
 namespace openmoo2::app {
 
+struct ModPages;  // mod_windows.hpp
+
 // Scaling rules of a presentation mode (ADR 0004): Classic = fixed 640x480 at the largest whole factor; Modern =
 // native: the canvas follows the window at a whole-number zoom, never below 640x480.
 // (Widescreen runs: wide_stage.hpp.)
@@ -480,6 +482,8 @@ struct Session {
     // The scripts of mods the running game was begun with (#2801, mods/script.hpp); null = none, as in Classic and in a
     // campaign.
     std::shared_ptr<const std::vector<mods::GameScript>> mod_scripts{};
+    // The pages of their windows that are filled (#2804); never in a save. Null = none was opened yet.
+    std::shared_ptr<ModPages> mod_pages{};
     int script_misses =
         0;  // turns behind each other that did not count because this PC could not run the script (#159)
     // The empire whose election the human accepted, -1 = none: in the original's memory only, not in a save.
@@ -513,6 +517,7 @@ struct Session {
         net_game_id.clear();
         campaign.reset();
         mod_scripts.reset();
+        mod_pages.reset();
         script_misses = 0;
         pending_landing.reset();
         pending_reports.clear();
