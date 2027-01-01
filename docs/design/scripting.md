@@ -514,7 +514,7 @@ at the player's own computer.
 |---|---|---|
 | 4, #2804, **built** | **Report page,** see below | The room for `window.lua`, the facts, the parts and their limits are made here, once for all |
 | 5, #2845 | **Dialogs.** The rule script asks one person: `act.ask(who, text, answers)`, at most 4 answers, one question of a mod in a turn. It waits among the reports of the turn; the answer is a moment, `answered`, at the next end of a turn | An answer is an order of the player like any other: journal, recording, host. Who closes the box or lets a network turn run out gives the answer that the author named as the one for that, so nobody waits for anybody |
-| 6, #2846, **built** | **Panels** beside the map, the colony, the list of colonies and the fleets, see below. The same parts, at most 12 lines | Each is off until the player switches it on. The program chooses the place: a strip of its own at the side of a wide window; at 4:3 a tab at the edge that opens over the picture and closes with the same key. Never over a button of the game, and its words are gone while a box is open |
+| 6, #2846, **built** | **Panels** beside the map, the colony, the list of colonies and the fleets, see below. The same parts, at most 12 lines | Each is off until the player switches it on. The program chooses the place: a strip of its own at the side of a wide window; at 4:3 a tab at the edge that opens over the picture and closes with the same key. Never over a button of the game. While a box is open its words and the tab are gone; the strip stays, empty, so that the screen beside it does not move |
 | 7, #2847 | **Orders.** A button in a page or panel may give orders for the player, at most 64 with one press | Below |
 
 **The report page, as it is built.**
