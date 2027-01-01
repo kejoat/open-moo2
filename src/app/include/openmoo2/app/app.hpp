@@ -495,6 +495,9 @@ struct Session {
     std::shared_ptr<const std::vector<mods::GameScript>> mod_scripts{};
     // The pages of their windows that are filled (#2804); never in a save. Null = none was opened yet.
     std::shared_ptr<ModPages> mod_pages{};
+    // Whether the goals of the campaign stand beside the map when it is seen (#2927): the window knows (PanelsBeside).
+    // Null = no window, so they do not.
+    std::function<bool()> goals_in_view{};
     int script_misses =
         0;  // turns behind each other that did not count because this PC could not run the script (#159)
     // The empire whose election the human accepted, -1 = none: in the original's memory only, not in a save.

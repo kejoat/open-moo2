@@ -113,7 +113,20 @@ std::size_t PanelsBeside::beside() const {
     return has ? *screen + 1 : 0;
 }
 
+// The briefing asks before the map has its first picture, so what the map will look like is worked out.
+PanelsBeside::PanelsBeside(Session& session, ui::ScreenStack& stack) : session_(session), stack_(stack) {
+    session_.goals_in_view = [this] {
+        return goals_beside_map(session_) && !panels_.folded() && ui::mod_panel_strip(stage_, factor_) > 0;
+    };
+}
+
+PanelsBeside::~PanelsBeside() {
+    session_.goals_in_view = {};
+}
+
 void PanelsBeside::look(render::Size stage, std::int32_t factor) {
+    stage_ = stage;
+    factor_ = factor;
     const std::size_t screen = beside();
     if (screen != 0 && session_.assets && session_.assets.get() != art_of_) {
         art_of_ = session_.assets.get();
