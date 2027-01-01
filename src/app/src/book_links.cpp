@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <charconv>
-#include <iterator>
 #include <optional>
 #include <utility>
 
@@ -218,7 +217,13 @@ void BookLinker::page(std::size_t at, std::span<const LinkSentence> sentences, s
     std::vector<ui::BookLink> in_more;
     for (const LinkSentence& s : sentences) {
         std::vector<std::size_t> pages;
-        std::ranges::copy_if(s.pages, std::back_inserter(pages), [this](std::size_t p) { return !hidden_(p); });
+        std::vector<std::string> notes;
+        for (std::size_t i = 0; i < s.pages.size(); ++i) {
+            if (!hidden_(s.pages[i])) {
+                pages.push_back(s.pages[i]);
+                notes.push_back(i < s.notes.size() && !s.notes[i].empty() ? " (" + s.notes[i] + ")" : std::string{});
+            }
+        }
         bool all = true;
         for (const std::size_t p : pages) {
             all = name(page, p) && all;
@@ -230,7 +235,7 @@ void BookLinker::page(std::size_t at, std::span<const LinkSentence> sentences, s
         for (std::size_t i = 0; i < pages.size(); ++i) {
             more += i == 0 ? "" : i + 1 < pages.size() ? ", " : and_;
             in_more.push_back({.page = pages[i], .at = more.size(), .size = book_.pages[pages[i]].name.size()});
-            more += book_.pages[pages[i]].name;
+            more += book_.pages[pages[i]].name + notes[i];
         }
         more += s.after;
     }

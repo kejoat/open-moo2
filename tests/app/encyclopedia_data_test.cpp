@@ -675,14 +675,25 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         }
         // The picks: the price of the data's text is gone, that of the running rules stands above it (#2815). The page
         // about gravity has a line for each class (#2813).
+        // Our list of races stands below it, with what each of them has (#2917).
+        const std::string races = render::utf8_to_font_text(
+            language == Language::german ? "\n\nVölker mit dieser Eigenschaft: " : "\n\nRaces with this trait: ");
+        std::size_t with_amounts = 0;
         for (const std::size_t i : b.in_area(ui::BookArea::abilities)) {
             CAPTURE(b.pages[i].name, b.pages[i].text);
-            CHECK(b.pages[i].text.size() > 40);
-            CHECK(b.pages[i].text == app::without_pick_prices(b.pages[i].text));
-            CHECK(b.pages[i].text.find("]:") == std::string::npos);
-            CHECK(b.pages[i].text.find("):") == std::string::npos);
-            CHECK(b.pages[i].text.find_first_of("[(") != 0);
+            const std::size_t own = b.pages[i].text.find(races);
+            const std::string text = b.pages[i].text.substr(0, own);
+            CHECK(text.size() > 40);
+            CHECK(text == app::without_pick_prices(text));
+            CHECK(text.find("]:") == std::string::npos);
+            CHECK(text.find("):") == std::string::npos);
+            CHECK(text.find_first_of("[(") != 0);
+            const std::string list = own == std::string::npos ? std::string{} : b.pages[i].text.substr(own);
+            with_amounts += list.find(" (+") != std::string::npos || list.find(" (-") != std::string::npos
+                                ? std::size_t{1}
+                                : std::size_t{0};
         }
+        CHECK(with_amounts == 9);  // every group of amounts
         // Our pages name the modifications of weapons as the data does, the right one in each place: the long mount
         // halves the distance (1), point defence doubles it (2), auto fire shoots three times (7), one has four
         // warheads (9).

@@ -22,6 +22,7 @@ struct LinkSentence {
     std::string before{};  // font codes
     std::string after{};
     std::vector<std::size_t> pages{};
+    std::vector<std::string> notes{};  // behind the name of each page, in brackets; none or as many as pages
 };
 
 // Words that lead to a rule page of ours, each of them where the text names it. Without that page they stay words.
