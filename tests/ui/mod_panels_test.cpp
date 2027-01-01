@@ -249,8 +249,8 @@ TEST_CASE("panels of a mod: in a narrow window it opens over the picture", "[ui]
     CHECK(b.click({600, 400}));  // beside it: closes, and the screen does not get the click
     CHECK_FALSE(b.panels.open());
     CHECK(b.panels.next());
-    CHECK(b.panels.escape(leave()));
-    CHECK_FALSE(b.panels.escape(leave()));
+    CHECK(b.panels.key(leave()));
+    CHECK_FALSE(b.panels.key(leave()));
     // Another screen begins without it.
     CHECK(b.panels.next());
     b.look(true, true, "fleets");
@@ -295,7 +295,7 @@ TEST_CASE("panels of a mod: nothing of them reacts while something lies over the
             CHECK_FALSE(b.event(Type::mouse_up, at));
         }
         CHECK_FALSE(b.panels.next());
-        CHECK_FALSE(b.panels.escape(leave()));
+        CHECK_FALSE(b.panels.key(leave()));
         CHECK_FALSE(b.panels.wants_pages());
         CHECK_FALSE(b.panels.tab());
         CHECK(b.panels.strip() == mod_panel_strip(stage, 1));  // the screen beside it does not move

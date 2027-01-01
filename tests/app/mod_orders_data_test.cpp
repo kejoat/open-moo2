@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Orders of a mod (#2847) as a player meets them, with the player's data: the buttons on its page and its panel, the
+// note, the two switches and their question, what binds, the sign on the map. In both languages, on 640x480 and
+// 1280x540, by keyboard alone. Needs MOO2_LBX_DIR. OPENMOO2_SCREEN_DUMP: a folder for the pictures.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <format>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "../../src/app/src/mod_order_windows.hpp"
+#include "../../src/app/src/mod_orders.hpp"
+#include "../../src/app/src/mod_panels.hpp"
+#include "../../src/app/src/wide_stage.hpp"
+#include "../../src/ui/src/book_look.hpp"
+#include "mod_window_walk.hpp"
+#include "openmoo2/ui/choice_box.hpp"
+#include "openmoo2/ui/mod_orders_screen.hpp"
+#include "openmoo2/ui/mod_page_screen.hpp"
+
+using namespace openmoo2;
+using namespace mod_window_walk;
+using app::OrderSwitch;
+
+namespace {
+
+constexpr std::array<render::Size, 2> kSizes{{{640, 480}, {1280, 540}}};
+
+// A steward: what an author would do with the list of orders.
+constexpr std::string_view kSteward = R"(
+local function offer()
+  page.button("tax", "tax", 30) page.number(30)
+  page.button("goods", "goods", 0)
+  page.button("scrap", "scrap", 1)
+end
+on("page", function()
+  page.heading("head")
+  page.text("idle") page.number(game.own("colonies")) page.number(game.tax())
+  offer()
+  page.text("list")
+  page.table()
+  page.column("colony") page.column("people") page.column("price")
+  for i = 1, game.own("colonies") do
+    page.row() page.colony_name(i) page.number(game.colony(i, "population")) page.number(game.price(i))
+  end
+end)
+on("panel", function()
+  page.text("idle") page.number(game.own("colonies")) page.number(game.tax())
+  offer()
+end)
+on("press", function(event)
+  if event.button == "tax" then
+    act.tax(event.number)
+  elseif event.button == "scrap" then
+    act.scrap(event.number)
+  else
+    if game.own("income") < 0 then act.tax(20) end
+    local chosen = false
+    for n = 1, game.choices() do chosen = chosen or game.choice(n, "chosen") == 1 end
+    if not chosen then act.research(1) end
+    for i = 1, game.own("colonies") do
+      if not game.item(i, 1) then act.build(i, 207) act.build(i, 203) end
+      if game.own("food") < 0 then act.people(i, "workers", "farmers", 1) end
+    end
+  end
+end)
+on("my_turn", function()
+  act.tax(40)
+  for i = 1, game.own("colonies") do act.build(i, 207) end
+end)
+)";
+
+test::ModFiles steward() {
+    test::ModFiles files =
+        sample("test.steward", std::string{kSteward}, R"(, "panels": ["map"], "orders": ["press", "my_turn"])");
+    for (auto& [name, text] : files) {
+        if (name == "text/en.json") {
+            text = R"({"title": "The Steward", "head": "What the steward offers",
+"idle": "Colonies: {1}. Tax rate: {2} %.", "tax": "Taxes {1} %", "goods": "Put all in order",
+"scrap": "Scrap a fleet", "list": "What the first item of each list would cost:", "colony": "Colony",
+"people": "People", "price": "Price"})";
+        } else if (name == "text/de.json") {
+            text = R"({"title": "Der Verwalter", "head": "Was der Verwalter anbietet",
+"idle": "Kolonien: {1}. Steuersatz: {2} %.", "tax": "Steuern {1} %", "goods": "Alles ordnen",
+"scrap": "Flotte verschrotten", "list": "Was der erste Auftrag jeder Liste kosten würde:", "colony": "Kolonie",
+"people": "Bewohner", "price": "Preis"})";
+        }
+    }
+    return files;
+}
+
+// The window of the program: the screens, and the panels beside them, as the main loop puts them together.
+struct Window {
+    OnMap& on;
+    app::PanelsBeside beside{on.s, on.game.stack};
+    app::WideStage stage{};
+    render::Size size{1280, 540};
+
+    void lay_out() {
+        beside.look(size, 1);
+        on.game.stack.set_canvas({size.w - beside.panels().strip(), size.h});
+    }
+    void picture_of_all(const std::string& name) {
+        lay_out();
+        beside.fill();
+        ui::Surface surface;
+        on.game.stack.draw(surface);
+        beside.draw_over_picture(surface);
+        const render::Rgba32Image& all = stage.compose(surface, size, nullptr, 10, false, &beside.panels());
+        const std::string folder = content::environment_variable("OPENMOO2_SCREEN_DUMP");
+        if (folder.empty()) {
+            return;
+        }
+        std::vector<std::uint8_t> rgb;
+        for (std::size_t i = 0; i < all.bytes.size(); i += 4) {
+            rgb.insert(rgb.end(), {all.bytes[i], all.bytes[i + 1], all.bytes[i + 2]});
+        }
+        const auto png =
+            formats::encode_png_rgb(static_cast<std::uint32_t>(size.w), static_cast<std::uint32_t>(size.h), rgb);
+        std::ofstream(fs::path{folder} / (name + ".png"), std::ios::binary)
+            .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+    }
+    // A key as the program hands it on: the panels hear it before the screen.
+    void type(ui::Key key, bool shift = false) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = key;
+        e.shift = shift;
+        if (!beside.key(e)) {
+            on.game.stack.handle(e);
+        }
+        settle(on.game.stack);
+    }
+};
+
+// The note needs a moment before it takes an answer.
+void rest(OnMap& on) {
+    for (int n = 0; n < 40; ++n) {
+        on.game.stack.tick();
+    }
+}
+
+}  // namespace
+
+TEST_CASE("orders of a mod: page, note, switches, questions, sign, in both languages (needs MOO2_LBX_DIR)",
+          "[app][mods][script][orders][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    OnMap on(dir, {steward()}, 52);
+    REQUIRE(on.s.mod_scripts);
+    REQUIRE(on.s.mod_scripts->size() == 1);
+    Window window{.on = on};
+    const mods::Mod& mod = *on.s.mod_scripts->at(0).mod;
+    const auto start = on.s.save;
+    for (const Language language : {Language::english, Language::german}) {
+        on.s.language = language;
+        const std::string_view code = language == Language::german ? "de" : "en";
+        for (const render::Size canvas : kSizes) {
+            CAPTURE(canvas.w, code);
+            const auto name = [&](std::string_view what) {
+                return std::format("orders-{}-{}x{}-{}", what, canvas.w, canvas.h, code);
+            };
+            window.size = canvas;
+            on.s.options.mod_orders.clear();
+            on.s.options.mod_panels.clear();
+            on.s.save = start;
+            window.lay_out();
+            // The list with both switches off, the question before the second one.
+            on.s.game_menu();
+            on.game.stack.request(app::open_game_scripts(on.s));
+            REQUIRE(on.top() == "game-scripts");
+            on.letter('5');
+            CHECK(app::may_order(on.s, mod, OrderSwitch::press));
+            // The question: a box that grows, in the usual letters, with NO as its first answer.
+            for (const char answer : {'1', '2'}) {
+                on.letter('6');
+                REQUIRE(on.top() == "choice-box");
+                const auto* box = dynamic_cast<const ui::ChoiceBoxScreen*>(on.game.stack.top());
+                CHECK(box->pages().size() == 1);  // all of it at once, at 640x480, too
+                CHECK_FALSE(app::may_order(on.s, mod, OrderSwitch::my_turn));
+                rest(on);
+                window.picture_of_all(name("question-turn"));
+                on.letter(answer);
+                CHECK(app::may_order(on.s, mod, OrderSwitch::my_turn) == (answer == '2'));
+            }
+            REQUIRE(on.top() == "game-scripts");
+            CHECK(app::may_order(on.s, mod, OrderSwitch::my_turn));
+            window.picture_of_all(name("switches"));
+            // Its page: a button by the keys, the note, the list, back.
+            press(on.game.stack, ui::Key::enter);
+            REQUIRE(on.top() == "mod-page");
+            window.picture_of_all(name("page"));
+            const auto before = on.s.save;
+            window.type(ui::Key::tab);
+            window.type(ui::Key::tab);
+            window.picture_of_all(name("page-chosen"));
+            window.type(ui::Key::enter);
+            REQUIRE(on.top() == "mod-orders");
+            CHECK(*on.s.save != *before);
+            rest(on);
+            window.picture_of_all(name("note"));
+            on.letter('s');
+            window.picture_of_all(name("note-list"));
+            const auto* note = dynamic_cast<const ui::ModOrdersScreen*>(on.game.stack.top());
+            REQUIRE(note != nullptr);
+            for (const ui::ModOrdersNote::Line& line : note->note().lines) {
+                INFO(line.text);
+                CHECK(line.text.find('?') == std::string::npos);
+                CHECK_FALSE(line.text.starts_with(": "));
+            }
+            on.letter('u');
+            CHECK(*on.s.save == *before);
+            window.picture_of_all(name("note-back"));
+            press(on.game.stack, ui::Key::escape);
+            REQUIRE(on.top() == "mod-page");
+            // What binds asks first; NO leaves everything.
+            window.type(ui::Key::tab);
+            window.type(ui::Key::enter);
+            REQUIRE(on.top() == "confirm-box");
+            window.picture_of_all(name("question-scrap"));
+            on.letter('n');
+            CHECK(*on.s.save == *before);
+            REQUIRE(on.top() == "mod-page");
+            for (int n = 0; n < 4 && on.top() != "galaxy-map"; ++n) {
+                press(on.game.stack, ui::Key::escape);
+            }
+            REQUIRE(on.top() == "galaxy-map");
+            // The panel beside the map, and the sign: a mod may act by itself.
+            app::switch_panel(on.s, mod, 0, true);
+            window.lay_out();
+            if (canvas.w == 640) {
+                window.picture_of_all(name("sign"));
+                if (!window.beside.panels().open()) {
+                    REQUIRE(window.beside.next());
+                }
+            }
+            window.picture_of_all(name("panel"));
+            window.type(ui::Key::tab, true);
+            window.type(ui::Key::enter);
+            REQUIRE(on.top() == "mod-orders");
+            rest(on);
+            press(on.game.stack, ui::Key::escape);
+            REQUIRE(on.top() == "galaxy-map");
+        }
+    }
+}
+
+TEST_CASE("orders of a mod: by itself when the map opens, and not one pixel without it (needs MOO2_LBX_DIR)",
+          "[app][mods][script][orders][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    OnMap on(dir, {steward()}, 52);
+    Window window{.on = on};
+    const mods::Mod& mod = *on.s.mod_scripts->at(0).mod;
+    window.lay_out();
+    const auto pixels = [&] {
+        window.lay_out();
+        ui::Surface surface;
+        on.game.stack.draw(surface);
+        const auto alone = surface.pixels();
+        window.beside.draw_over_picture(surface);
+        return std::ranges::equal(surface.pixels().pixels(), alone.pixels());
+    };
+    CHECK(pixels());  // off: no sign
+    window.beside.act();
+    CHECK(on.top() == "galaxy-map");
+    app::switch_orders(on.s, mod, OrderSwitch::my_turn, true);
+    CHECK_FALSE(pixels());
+    window.beside.act();  // this turn was settled while it was off
+    CHECK(on.top() == "galaxy-map");
+    // The next turn: as if it had just begun.
+    save::SaveFile later = *on.s.save;
+    save::set_full_stardate(later, save::full_stardate(later) + 1);
+    on.s.save = std::make_shared<const save::SaveFile>(std::move(later));
+    const auto before = on.s.save;
+    window.beside.act();
+    REQUIRE(on.top() == "mod-orders");
+    CHECK(*on.s.save != *before);
+    rest(on);
+    for (const Language language : {Language::english, Language::german}) {
+        const auto orders = dynamic_cast<const ui::ModOrdersScreen*>(on.game.stack.top())->note();
+        CHECK(orders.can_go_back);
+        on.s.language = language;
+        window.picture_of_all(std::format("orders-turn-note-{}", language == Language::german ? "de" : "en"));
+    }
+    window.beside.act();  // the note is open: nothing more
+    on.letter('u');
+    CHECK(*on.s.save == *before);
+    press(on.game.stack, ui::Key::escape);
+    window.beside.act();
+    CHECK(on.top() == "galaxy-map");
+    // A click on the sign leads to the list with its switch.
+    window.lay_out();
+    const render::Point sign{ui::kModSign.x + 3, ui::kModSign.y + 8};
+    CHECK(window.beside.covers(sign, sign));
+    CHECK_FALSE(window.beside.tooltip(sign, sign).empty());
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = sign;
+    CHECK(window.beside.mouse(e, sign, sign));
+    CHECK(on.top() == "game-scripts");
+}
+
+// The words of the note go through the wrapping of lines, which gives the signs of the fonts: an umlaut once came out
+// as a question mark and took the letters behind it along. Each window must draw what a plain text in its place is.
+TEST_CASE("orders of a mod: umlauts in every text of the note (needs MOO2_LBX_DIR)",
+          "[app][mods][script][orders][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Menu game(dir, save::SidecarMode::modern);
+    const auto art = ui::load_metal_art(*game.session.assets);
+    REQUIRE(art.has_value());
+    const auto drawn = [&](const ui::ModOrdersNote& note, bool list, std::string_view plain, render::Point at) {
+        ui::ModOrdersScreen screen(*art, note, Language::german, {});
+        for (int n = 0; n < 40; ++n) {
+            (void)screen.tick();
+        }
+        if (list) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::key_down;
+            e.key = ui::Key::character;
+            e.character = 's';
+            (void)screen.handle(e);
+            REQUIRE(screen.shows_list());
+        }
+        ui::Surface surface;
+        surface.set_palette((*art)->palette);
+        screen.draw(surface);
+        if (!plain.empty()) {
+            ui::NativePainter painter(surface, (*art)->palette, (*art)->fonts.get());
+            painter.text(ui::book_look::kText, at, plain);
+        }
+        return surface.pixels();
+    };
+    const auto same = [](const auto& a, const auto& b) { return std::ranges::equal(a.pixels(), b.pixels()); };
+    for (const std::string_view text : {"1 war nicht möglich.", "Ä Ö Ü ä ö ü ß", "Zurück für Größe"}) {
+        INFO(text);
+        const render::Point words{ui::kModOrdersPanel.at.x + 38, ui::kModOrdersPanel.at.y + 75};
+        CHECK(same(drawn({.words = std::string{text}}, false, {}, {}), drawn({}, false, text, words)));
+        const render::Point first{ui::kModOrdersList.at.x + 38, ui::kModOrdersList.at.y + 75};
+        CHECK(same(drawn({.lines = {{.text = std::string{text}, .given = true}}}, true, {}, {}),
+                   drawn({.lines = {{.text = "", .given = true}}}, true, text, first)));
+    }
+}

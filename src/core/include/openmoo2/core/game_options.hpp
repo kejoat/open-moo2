@@ -108,6 +108,7 @@ struct GameOptions {
     std::string load_folder{};      // the folder chosen last on the page LOAD, UTF-8 (#1800, Remake)
     std::string allowed_scripts{};  // nor this: the scripts of campaigns the player has said yes to (#159)
     std::string mod_panels{};       // nor this: the panels of mods he has switched on (#2846, app/mod_panels.hpp)
+    std::string mod_orders{};       // nor this: the mods that may give orders for him (#2847, app/mod_orders.hpp)
 
     friend bool operator==(const GameOptions&, const GameOptions&) = default;
 };

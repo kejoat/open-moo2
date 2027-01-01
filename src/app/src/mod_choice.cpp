@@ -1120,14 +1120,16 @@ ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModS
         if (shelf->fixed || script_mark_allowed(session, mark)) {
             return std::nullopt;
         }
-        auto question = ask_for_marks(
-            session, mod_script_question(session, title_of(file, language_of(session)), !file.read.mod->window.empty()),
-            {mark}, [then = std::move(then)](bool yes) {
-                if (yes) {
-                    then();
-                }
-                return ui::Transition::stay();
-            });
+        auto question =
+            ask_for_marks(session,
+                          mod_script_question(session, title_of(file, language_of(session)),
+                                              !file.read.mod->window.empty(), file.read.mod->wants_orders()),
+                          {mark}, [then = std::move(then)](bool yes) {
+                              if (yes) {
+                                  then();
+                              }
+                              return ui::Transition::stay();
+                          });
         if (!question) {  // without the question the mod stays off
             OPENMOO2_LOG_ERROR("app", "mods: the question about a script cannot be shown: {}", question.error());
             return ui::Transition::stay();

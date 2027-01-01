@@ -25,7 +25,7 @@ namespace openmoo2::ui {
 
 // One part of the page (UTF-8, each text one line).
 struct ModPagePart {
-    enum class Kind : std::uint8_t { heading, text, table, bar };
+    enum class Kind : std::uint8_t { heading, text, table, bar, button };
     struct Cell {
         std::string text{};
         bool number = false;  // right in its column
@@ -42,13 +42,16 @@ struct ModPagePart {
     bool plain = false;   // of a bar: only its number
     bool named = false;   // of a bar: its name has room before the bar has
     bool follows = false;  // no empty line before it
+    std::string button{};  // what goes back to whoever filled the page when it is pressed (#2847)
+    std::int64_t number = 0;
 };
 struct ModPage {
     std::string whose{};  // "Mod "The Loan"", the program's words
     std::string when{};   // "Turn 51", at the right of the same line
     std::vector<ModPagePart> parts{};
-    std::string instead{};  // a sentence of the program in place of the parts
-    bool large = false;     // of the goals: larger letters, for players who have switched on larger boxes (#2927)
+    std::string instead{};   // a sentence of the program in place of the parts
+    bool large = false;      // of the goals: larger letters, for players who have switched on larger boxes (#2927)
+    bool may_press = false;  // he has allowed that the buttons give orders (#2847); else they are dim
 };
 
 // How wide a text is in a look, in pixels.
@@ -76,7 +79,12 @@ struct ModPageLayout {
 
 // A row as it is drawn; places count from the left edge of ModPageLayout::rows.
 struct ModPageRow {
-    enum class Kind : std::uint8_t { gap, heading, text, columns, cells, bar };
+    enum class Kind : std::uint8_t { gap, heading, text, columns, cells, bar, buttons, rest };  // rest: below buttons
+    struct Button {
+        std::int32_t x = 0, width = 0;
+        std::string text{};
+        std::size_t part = 0;  // place in ModPage::parts
+    };
     struct Piece {
         std::int32_t x = 0;  // its left edge, or its right one
         std::string text{};
@@ -88,6 +96,7 @@ struct ModPageRow {
     };
     Kind kind = Kind::gap;
     std::vector<Piece> pieces{};
+    std::vector<Button> buttons{};
     // A bar: its ground, and how much of it is full from `zero` on, to the right or, below 0, to the left and in
     // another colour. Bars that follow each other have one zero line; it is 0 where none of them is below 0.
     std::int32_t bar_x = 0, bar_width = 0, zero = 0, full = 0;
@@ -105,8 +114,22 @@ struct ModPageRow {
                                              const LookWidth& measure);
 // All of the cut text under a point, which counts from the upper left corner of the row; empty = nothing is cut there.
 [[nodiscard]] std::string_view whole_text_at(const ModPageRow& row, render::Point at) noexcept;
+// A row of buttons is higher than a line: the row behind it (`rest`) belongs to it.
+inline constexpr std::int32_t kModPageButtonHeight = 20;
+// The button under a point that counts from the upper left corner of its row: the place of its part.
+[[nodiscard]] std::optional<std::size_t> mod_page_button_at(const ModPageRow& row, render::Point at) noexcept;
+// How the buttons stand: which one is held down, which one the keys have chosen.
+struct ModPageButtons {
+    const ButtonArt* art = nullptr;
+    bool may_press = false;
+    std::optional<std::size_t> held{}, chosen{};  // parts
+};
+// The next part with a button behind `from` (or before it), round the ends; nothing = the page has none.
+[[nodiscard]] std::optional<std::size_t> next_mod_page_button(const ModPage& page, std::optional<std::size_t> from,
+                                                              bool back);
 // Draws a row with its upper left corner at `at`.
-void draw_mod_page_row(NativePainter& painter, const ModPageRow& row, render::Point at);
+void draw_mod_page_row(NativePainter& painter, const ModPageRow& row, render::Point at,
+                       const ModPageButtons& buttons = {});
 
 // The window of the goals of a campaign (key O, #2927) is the same one with another head and CLOSE alone, in the
 // middle.
@@ -122,15 +145,23 @@ public:
     // The page again, for another language of the windows, which can be chosen over this one (F10).
     void set_page_source(std::function<ModPage()> source) { source_ = std::move(source); }
     ModPageScreen(std::shared_ptr<const MetalArt> art, ModPage page, Language language, GoalsWindow goals);
+    // What a press of a button does (#2847), and the page again when the game has changed since; nothing = it has not.
+    struct Hooks {
+        std::function<Transition(const std::string& button, std::int64_t number)> press{};
+        std::function<std::optional<ModPage>()> again{};
+    };
+    void set_hooks(Hooks hooks) { hooks_ = std::move(hooks); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return goals_ ? "campaign-goals" : "mod-page"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override;
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void press_lost() override {
         scroller_.let_go();
         buttons_.let_go();
+        held_.reset();
     }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
@@ -155,8 +186,13 @@ private:
     Transition press(std::size_t button);
     [[nodiscard]] Transition leave() const;
     [[nodiscard]] ButtonRow button_row() const;
+    Transition press_part(std::size_t part);
+    void choose_button(bool back);
+    [[nodiscard]] std::optional<std::size_t> part_at(render::Point at) const;
 
     std::shared_ptr<const MetalArt> art_;
+    Hooks hooks_{};
+    std::optional<std::size_t> held_{}, chosen_{};  // buttons of the page, by their parts
     ModPage page_;
     LiveLanguage language_;
     Language shown_language_ = language_;  // that of `page_`

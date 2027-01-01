@@ -11,6 +11,7 @@
 
 #include "fleet_handlers.hpp"
 #include "game_inputs.hpp"
+#include "mod_orders.hpp"
 #include "mod_windows.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -853,6 +854,9 @@ void Comforts::take_back_order() {
     const bool german = session_.language == Language::german;
     if (const auto what = session_.undo.take_back(session_)) {
         OPENMOO2_LOG_INFO("app", "order taken back ({})", undo_what_text(*what, false));
+        if (*what == UndoWhat::script) {
+            log_orders_taken_back(session_);
+        }
         const std::string_view thing = undo_what_text(*what, german);
         message("order taken back", std::format("Taken back: {}", undo_what_text(*what, false)),
                 std::format("Zurückgenommen: {}", german ? thing : undo_what_text(*what, true)));
