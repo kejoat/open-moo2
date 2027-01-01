@@ -24,6 +24,7 @@
 #include "../test_tmp.hpp"
 #include "new_game_walk.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -83,13 +84,13 @@ test::ModFiles sample(const std::string& id, const std::string& window) {
     for (auto& [name, text] : files) {
         if (name == "text/en.json") {
             text = R"({"title": "The Loan", "debt.head": "Your debt",
-"debt.text": "You still owe {1} BC to the traders of the rim. At the end of every turn they take {2} BC until nothing is left.",
+"debt.text": "You still owe {1} {money} to the traders of the rim. At the end of every turn they take {2} {money} until nothing is left.",
 "debt.bar": "still to pay", "empire.head": "Your empire", "turn": "Turn", "income": "Income", "production": "Industry",
 "research": "Research", "food": "Food", "income.head": "Income of the last 50 turns", "income.turn": "Turn {1}",
 "colonies.head": "Your colonies", "colony": "Colony", "people": "People"})";
         } else if (name == "text/de.json") {
             text = R"({"title": "Der Kredit", "debt.head": "Deine Schulden",
-"debt.text": "Du schuldest den Händlern am Rand noch {1} BC. Am Ende jedes Spielzugs nehmen sie sich {2} BC, bis nichts mehr offen ist.",
+"debt.text": "Du schuldest den Händlern am Rand noch {1} {money}. Am Ende jedes Spielzugs nehmen sie sich {2} {money}, bis nichts mehr offen ist.",
 "debt.bar": "noch zu zahlen", "empire.head": "Dein Reich", "turn": "Spielzug", "income": "Einnahmen",
 "production": "Industrie", "research": "Forschung", "food": "Nahrung",
 "income.head": "Einnahmen der letzten 50 Spielzüge", "income.turn": "Spielzug {1}", "colonies.head": "Deine Kolonien",
@@ -257,6 +258,8 @@ TEST_CASE("page of a mod: by key and from the game menu, both languages, every s
             picture(stack, canvas, name("top"));
             // Every word of the program and of the mod finds its room: nothing is cut at these sizes.
             REQUIRE(page->rows().size() > 60);
+            CHECK(page->page().parts.at(1).text.find(
+                      app::names_language(on.s) == DataLanguage::german ? "180 MC" : "180 BC") != std::string::npos);
             for (const ui::ModPageRow& row : page->rows()) {
                 for (const ui::ModPageRow::Piece& piece : row.pieces) {
                     INFO(piece.text);

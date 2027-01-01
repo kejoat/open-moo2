@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "campaign_script.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/core/log.hpp"
@@ -17,6 +18,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/units.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -136,7 +138,13 @@ std::string mod_load_question(const Session& session, const mods::GameScripts& s
                      titles, pages ? "and show pages " : "");
 }
 
-std::string mod_script_report(const mods::GameScripts& scripts, const mods::ScriptNews& news, Language language) {
+mods::Units units_of(const Session& session) {
+    const unsigned language = unit_language(session);
+    return {.money = std::string{ui::money_unit(language)}, .research = std::string{ui::research_unit(language)}};
+}
+
+std::string mod_script_report(const mods::GameScripts& scripts, const mods::ScriptNews& news, Language language,
+                              const mods::Units& units) {
     const mods::GameScript& script = scripts.at(news.script);
     const bool de = language == Language::german;
     const std::string title = title_of(*script.mod, language);
@@ -144,7 +152,7 @@ std::string mod_script_report(const mods::GameScripts& scripts, const mods::Scri
         // One line: the box stays low, and who speaks stands at its top whatever the text is.
         std::string text = script.mod->words.find(news.text, de ? "de" : "en", script.mod->head.default_language);
         std::ranges::replace(text, '\n', ' ');
-        return std::format("Mod {}: {}", title, shortened(text, kLongestText));
+        return std::format("Mod {}: {}", title, shortened(mods::with_units(text, units), kLongestText));
     }
     const StopWords stop = stop_words_of(script.state.stop.value_or(scripting::ScriptStop{}), language);
     return de ? std::format(
@@ -209,7 +217,8 @@ Expected<NewModScripts, std::string> begin_mod_scripts(const Session& session, s
         }
     }
     for (const mods::ScriptNews& news : step.news) {
-        out.reports.push_back(render::utf8_to_font_text(mod_script_report(scripts, news, session.language)));
+        out.reports.push_back(
+            render::utf8_to_font_text(mod_script_report(scripts, news, session.language, units_of(session))));
     }
     out.journal = std::move(step.journal);
     out.scripts = std::make_shared<const mods::GameScripts>(std::move(scripts));
@@ -271,8 +280,8 @@ void store_mod_scripts_turn(Session& session, ModScriptsTurn turn) {
         std::ranges::move(save::journal_lines(stardate, order), std::back_inserter(session.journal));
     }
     for (const mods::ScriptNews& news : turn.step.news) {
-        session.pending_reports.push_back(
-            render::utf8_to_font_text(mod_script_report(*session.mod_scripts, news, session.language)));
+        session.pending_reports.push_back(render::utf8_to_font_text(
+            mod_script_report(*session.mod_scripts, news, session.language, units_of(session))));
     }
 }
 
