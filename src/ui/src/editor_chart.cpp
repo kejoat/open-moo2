@@ -1892,7 +1892,7 @@ std::optional<std::pair<std::string, std::string>> ChartScreen::help_of(int id) 
               "dasselbe."}},
         Help{kRedo,
              kRedo,
-             {"Redo", "Wiederholen"},
+             {"Redo", "Erneut"},
              {"Does again what you have taken back. Ctrl + Y does the same.",
               "Tut wieder, was du zurückgenommen hast. Strg + Y tut dasselbe."}},
         Help{kZoom,
