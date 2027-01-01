@@ -17,21 +17,6 @@
 			"why": "It gives authors nearly everything that a rule worked out by a script can do, and the numbers on the screen stay true."
 		},
 		{
-			"id": "Q173",
-			"when": "now",
-			"issue": 2499,
-			"title": "Encyclopedia: after trying it, what shall the picture do when you stop it?",
-			"asked": "2027-01-01",
-			"about": "You wanted to try both ways. Open local/looks/encyclopedia-2499/index.html on your computer (double click): twelve technologies with the real pictures, size and speed. At the top you switch between the ways for all at once; a click on a picture, or the button under it, stops it and lets it go on. Since the picture makes a whole turn (your choice, Q169), 157 of the 172 technologies show a view close to the still picture, so a smooth change is possible now. It was judged for all 172: it looks right for about 150, in about 12 the light changes visibly, in about 10 two views overlap for a moment. Only in the Remake.",
-			"options": [
-				{ "key": "B", "name": "It halts as it stands", "means": "As today. It stops at once, nothing jumps, for all 172. The halted picture is a little darker and has fine lines." },
-				{ "key": "C", "name": "It turns on and flows into the still picture", "means": "After the click it turns on to the nearest view, 1.2 seconds on average and 2.5 at most, then the clear still picture comes softly. The about 10 in which two views overlap simply halt as in B. Small work." },
-				{ "key": "A", "name": "It jumps to the still picture", "means": "At once the clear still picture, scaled to the same size and place. For many technologies the thing is suddenly seen from another side." }
-			],
-			"recommend": "B",
-			"why": "A stop that stops at once feels right, and it is the same for every picture. C is pretty, but you wait more than a second for it, and it has exceptions."
-		},
-		{
 			"id": "Q165",
 			"when": "now",
 			"issue": 2620,
@@ -53,6 +38,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S216", "issue": 2499, "date": "2027-01-01", "title": "Encyclopedia: a stopped picture halts as it stands, after the owner has tried all ways", "decision": "B: it halts as it stands.", "effect": "The program stays as it is; the trial setting for the other ways goes out of the code." },
 		{ "id": "S215", "issue": 2499, "date": "2027-01-01", "title": "Encyclopedia: a stopped picture halts as it stands, and the owner tries both ways", "decision": "B for now: the turning picture halts, nothing jumps. The owner would like to try both ways, to see whether the change to the clear still picture can be made smooth and is worth it.", "effect": "The program stays as it is. A page to try both, with a smooth change as a third way, is made for the owner; after it he decides." },
 		{ "id": "S214", "issue": 2875, "date": "2027-01-01", "title": "Encyclopedia: a page without a picture is the text alone", "decision": "A: the text alone in one calm area, without the line.", "effect": "The pages without a picture follow this look; what is still missing of it comes with the next batches." },
 		{ "id": "S213", "issue": 2641, "date": "2027-01-01", "title": "Epilepsy friendly: shield and burning web flow calmly", "decision": "A: calm, at most two flashes a second.", "effect": "Nothing changes: this is how it is since batch 169; batch 170 also keeps the view of a battle calm." },
