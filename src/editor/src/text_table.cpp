@@ -44,6 +44,8 @@ struct Place {
     bool counted = false;  // "page 2"
 };
 
+}  // namespace
+
 // Where a text stands, in the words of the editor.
 Words where_words(const Path& named) {
     constexpr std::array<Place, 16> kPlaces{{{"title", "name", "Name"},
@@ -81,6 +83,8 @@ Words where_words(const Path& named) {
     const std::size_t number = number_at(named, at + 1) + 1;
     return {std::format("{} {}", place->en, number), std::format("{} {}", place->de, number)};
 }
+
+namespace {
 
 // The words of a file, by their names. A campaign may have thousands of them, and find() looks at each member.
 using Said = std::map<std::string_view, const std::string*>;

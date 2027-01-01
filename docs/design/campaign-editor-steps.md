@@ -358,6 +358,8 @@ have no list: they are about one map and tell its worst mistake.
   the file, the ways and names, the texts, and a later one begins when the one before is right: then the line says that more may come up.
 - **A hint of the guide leads to the value it is about** (#2822): the number of systems, the last turn, the opponent, the star. A time that is too short is told once (#2823), by the reader only for goals the guide does not know (numbers for each difficulty).
   A number of systems above what any galaxy has is a hint, however large it is (#2821). An empty page, question or answer is a hint (#2824).
+- **A sentence calls a goal and a text as the pages do** (#2921): a goal, defeat or event by its line in the list of goals and events, a text by its station and "page 2". Only a text that is missing keeps its name of the file: who mends it looks for that.
+  With too many systems each level has its own number (#2920), and a star that does not exist is one line, the one with the repair (#2922).
 - **Every map has its galaxy** (#2820), also those behind the first one: the program looks at it in a small campaign of its own, whose one map is always called `map`.
 - **Keys:** the arrows walk through the list, Page Up and Page Down, Home and End, Enter = SHOW ME, F8 the next one, F5 plays, F1 lists the keys of the page. A double click on a line is SHOW ME, too.
 

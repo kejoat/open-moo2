@@ -14,6 +14,7 @@
 
 #include "json_parts.hpp"
 #include "openmoo2/campaign/campaign.hpp"
+#include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/editor/chart_edit.hpp"
 #include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/editor/plain_words.hpp"
@@ -35,13 +36,10 @@ bool names_stations(Fault fault) {
     return std::ranges::find(kFaults, fault) != kFaults.end();
 }
 
-std::string shown_title(const Chart& chart, const std::string& id) {
-    const ChartStation* s = chart.find(id);
-    std::string out = s != nullptr && !s->title.empty() ? s->title : id;
-    // A sentence has two lines: a long title is cut, between two letters.
-    constexpr std::size_t kMost = 30;
-    if (out.size() > kMost) {
-        std::size_t end = kMost - 3;
+// A sentence has two lines: what is long is cut, between two letters.
+std::string shortened(std::string out, std::size_t most) {
+    if (out.size() > most) {
+        std::size_t end = most - 3;
         while (end > 0 && (static_cast<unsigned char>(out[end]) & 0xC0U) == 0x80U) {
             --end;
         }
@@ -49,9 +47,24 @@ std::string shown_title(const Chart& chart, const std::string& id) {
     }
     return out;
 }
+std::string shown_title(const Chart& chart, const std::string& id) {
+    const ChartStation* s = chart.find(id);
+    return shortened(s != nullptr && !s->title.empty() ? s->title : id, 30);
+}
 
-Words words_of(const Chart& chart, const campaign::Problem& problem) {
+// `called`: what the page says instead of the first value, which is a word of the file; empty = that one stays.
+Words words_of(const Chart& chart, const campaign::Problem& problem, const Words& called) {
     campaign::Problem p = problem;
+    if (!called.empty() && !p.values.empty()) {
+        const auto said = [&](bool german) {
+            campaign::Problem own = p;
+            own.values.front() = german ? called.de : called.en;
+            return plain_words(campaign::numbered(own.fault, std::move(own.values), own.file, own.line,
+                                                  shown_title(chart, own.station), own.warning),
+                               german);
+        };
+        return {said(false), said(true)};
+    }
     if (p.fault != Fault::none && p.fault != Fault::cannot_open) {
         if (names_stations(p.fault)) {
             for (std::string& value : p.values) {
@@ -145,6 +158,73 @@ bool names_a_text(Fault fault) {
                                  Fault::letters_not_shown,   Fault::signs_of_german_letters,
                                  Fault::text_too_long};
     return std::ranges::find(kFaults, fault) != kFaults.end();
+}
+
+// What the texts page calls a text: "The storm: page 2". A title is called by what it says. Of a text that only the
+// file knows, or that is missing there, the name stays: whoever mends it looks for that (#2921).
+Words called_text(const Chart& chart, const std::vector<NamedText>& texts, const campaign::Problem& p) {
+    if (!names_a_text(p.fault) || p.fault == Fault::text_missing || p.fault == Fault::text_misspelt ||
+        p.values.empty()) {
+        return {};
+    }
+    std::string_view key = p.values.front();
+    auto text = std::ranges::find(texts, key, &NamedText::key);
+    if (text == texts.end() && key.ends_with(campaign::kLightText)) {  // the second text of a guide's page
+        key.remove_suffix(campaign::kLightText.size());
+        text = std::ranges::find(texts, key, &NamedText::key);
+    }
+    if (text == texts.end()) {
+        return {};
+    }
+    const std::string title = text->station.empty() ? std::string{} : shown_title(chart, text->station);
+    if (p.fault == Fault::title_long && !title.empty()) {
+        Words out;
+        out.en = out.de = title;
+        return out;
+    }
+    const Words where = where_words(text->named);
+    const std::string before = title.empty() ? std::string{} : title + ": ";
+    return {before + where.en, before + where.de};
+}
+
+// What the page of the goals calls the goal, defeat or event a sentence is about: as its list shows it, never by the
+// id, which only the file has (#2921).
+Words called_rule(const Document& document, const std::string& station, const Path& at, Fault fault,
+                  const GalaxyFacts* galaxy, const RuleNames& data) {
+    constexpr std::array kFaults{Fault::true_at_once,  Fault::start_is_enough,  Fault::goal_too_late,
+                                 Fault::goal_too_high, Fault::goal_lost_before, Fault::never_again,
+                                 Fault::no_own_words,  Fault::waits_in_circle};
+    if (std::ranges::find(kFaults, fault) == kFaults.end() || at.size() < 2) {
+        return {};
+    }
+    const auto words = [&](bool german) {
+        RuleNames names = data;
+        names.empire = [&](std::string_view id) {  // an opponent is called as its people
+            const JsonValue* list = document.find({std::string{kMain}, std::string{kStations}});
+            const auto& maps = list != nullptr ? list->items : std::vector<JsonValue>{};
+            const auto map =
+                std::ranges::find_if(maps, [&](const JsonValue& m) { return text_in(m, "id") == station; });
+            for (const JsonValue& e : map != maps.end() ? list_in(*map, "empires") : std::vector<JsonValue>{}) {
+                const auto race = whole_in(e, "race");
+                if (text_in(e, "id") == id && race && *race >= 0 && *race < 100 && data.race) {
+                    return data.race(static_cast<int>(*race));
+                }
+            }
+            return std::string{};
+        };
+        names.star = [&](int star) {
+            const bool there = galaxy != nullptr && star >= 0 && static_cast<std::size_t>(star) < galaxy->stars.size();
+            return there ? galaxy->stars[static_cast<std::size_t>(star)].name : std::string{};
+        };
+        const std::vector<Rule> rules = read_rules(document, station, names, german);
+        const auto found = std::ranges::find_if(
+            rules, [&](const Rule& r) { return r.at.size() == 2 && r.at[0] == at[0] && r.at[1] == at[1]; });
+        std::string said = found != rules.end() ? shortened(found->short_words, 30) : std::string{};
+        std::ranges::replace(said, '"', '\'');  // the sentence puts its own round all of it
+        return said;
+    };
+    Words out{words(false), words(true)};
+    return out.en.empty() || out.de.empty() ? Words{} : out;
 }
 
 Path in_node(const Chart& chart, const std::string& station, std::initializer_list<Step> more) {
@@ -573,7 +653,8 @@ bool only_in_file(const Document& document, const Plan& plan, const Advice& advi
 }
 
 std::vector<Point> points_of(const Document& document, const Chart& chart, const std::vector<Finding>& found,
-                             const std::vector<Plan>& plans, const KnownGalaxy& known, std::string_view naming) {
+                             const std::vector<Plan>& plans, const KnownGalaxy& known, std::string_view naming,
+                             const RuleNames& names) {
     std::vector<Point> out;
     open_ways(chart, out);
     // An ending has words: without the file for them none can be made, and the reader says what is wrong with it.
@@ -705,7 +786,13 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                  .text_key = name});
             continue;
         }
-        const Words text = words_of(chart, f.problem);
+        Words called = called_text(chart, texts, f.problem);
+        if (called.empty()) {
+            const auto plan = std::ranges::find(plans, station, &Plan::map);
+            called = called_rule(document, station, in_map(f.at), f.problem.fault,
+                                 plan != plans.end() ? known(*plan) : nullptr, names);
+        }
+        const Words text = words_of(chart, f.problem, called);
         // A text that two parts share is one text: the first map has the title of the campaign until it gets its own.
         if (!where.empty() && std::ranges::any_of(out, [&](const Point& p) {
                 return p.where == where && p.file == f.problem.file && p.text.en == text.en;
