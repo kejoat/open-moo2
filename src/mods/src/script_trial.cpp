@@ -244,7 +244,8 @@ private:
 
     void count(const scripting::EngineResult& result) {
         const std::uint64_t used = std::min(result.instructions, scripting::kModLimits.instructions);
-        work_ += used;
+        work_ += used + scripting::kEventCost;  // the room that is made for it, as in a game
+        ++out_.runs;
         out_.instructions = std::max(out_.instructions, used);
     }
 

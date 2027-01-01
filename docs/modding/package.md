@@ -91,7 +91,7 @@ end)
 ```
 
 - **The box** comes behind the messages of the turn, with the title of your mod. The question and its one to four answers are texts of `text/`: the question at most 300 letters, an answer 60, each one line; what is longer is cut.
-- **`closed` is the answer that counts when he gives none:** he closes the box, his turn runs out, his empire is beaten. Name the one that binds him least. The box tells him which one it is.
+- **`closed` is the answer that counts when he gives none:** he closes the box, his turn runs out, his empire is beaten. Name the one that binds him least. The game itself tells him in the box which one it is, also when there is only one.
 - **`answered` comes at the end of the turn,** before `turn_end`, once for every question. `event.question` and `event.answer` are the names you wrote. Nothing is remembered from the moment you asked: what you need later goes into `variables`.
 - **One question of a mod in a turn.** In `answered` you may ask the next one; he sees it in the next turn. `act.ask` says `false` for an empire that no person plays.
 - **Write so that he can decide:** what it costs, what he gets. What is promised in an answer has to happen in `answered`.

@@ -120,12 +120,16 @@ std::vector<ChoicePage> pages_with_note(const render::FontSet& fonts, const std:
         if (pages.size() == 1) {
             pages.front().emplace_back();
             for (const std::string& line : lines) {
-                pages.front().push_back({.text = line});
+                pages.front().push_back({.text = line, .note = true});
             }
             return pages;
         }
     }
-    return choice_pages(fonts, note + "\n\n" + text, options);
+    std::vector<ChoicePage> pages = choice_pages(fonts, note + "\n\n" + text, options);
+    for (std::size_t i = 0; i < std::min(lines.size(), pages.front().size()); ++i) {
+        pages.front()[i].note = true;
+    }
+    return pages;
 }
 
 }  // namespace
@@ -140,6 +144,19 @@ LetterRamp shaded(const Surface& surface, const LetterRamp& ramp, int percent) {
             *part = static_cast<std::uint8_t>(std::min(*part * percent / 100, kBrightest));
         }
         out[i] = finder.closest(c);
+    }
+    return out;
+}
+
+LetterRamp note_letters(const Surface& surface, const LetterRamp& ramp) {
+    const ColourFinder finder(surface.palette());
+    LetterRamp out{};
+    for (std::size_t i = 0; i < ramp.size(); ++i) {
+        constexpr int kPercent = 125, kBrightest = 56;
+        const formats::Vga6 c = surface.palette()[ramp[i]];
+        const auto grey =
+            static_cast<std::uint8_t>(std::min(int{std::max({c.r, c.g, c.b})} * kPercent / 100, kBrightest));
+        out[i] = finder.closest({grey, grey, grey});
     }
     return out;
 }
@@ -159,7 +176,7 @@ ChoiceBoxScreen::ChoiceBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::s
       options_(std::move(options)),
       hooks_(std::move(hooks)),
       place_(place),
-      rest_(kRestTicks) {
+      rest_(rest_ticks()) {
     const render::FontSet none{};
     const render::FontSet& measured = fonts_ ? *fonts_ : none;
     pages_ = pages_with_note(measured, words_.text, options_, words_.note);
@@ -169,6 +186,15 @@ ChoiceBoxScreen::ChoiceBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::s
     if (const std::int32_t pitch = render::layout_paragraph(measured, style, "A", kNoticeTextWidth).pitch; pitch > 0) {
         pitch_ = pitch;
     }
+}
+
+std::int32_t ChoiceBoxScreen::rest_ticks() const noexcept {
+    return hooks_.leave_answers ? kLongRestTicks : kRestTicks;
+}
+
+// Escape and CLOSE.
+Transition ChoiceBoxScreen::leave() {
+    return !hooks_.leave || (hooks_.leave_answers && rest_ > 0) ? Transition::stay() : hooks_.leave();
 }
 
 // All pages have the height of the longest, so "Next" and "Back" stay where they are.
@@ -260,7 +286,7 @@ MarkFields ChoiceBoxScreen::mark_fields() const {
 void ChoiceBoxScreen::turn(bool forward) {
     if (forward ? page_ + 1 < pages_.size() : page_ > 0) {
         page_ = forward ? page_ + 1 : page_ - 1;
-        rest_ = kRestTicks;
+        rest_ = rest_ticks();
         forget_mark();
         OPENMOO2_LOG_DEBUG("ui", "choice box: page {} of {}", page_ + 1, pages_.size());
     }
@@ -285,7 +311,7 @@ Transition ChoiceBoxScreen::click(render::Point at, bool again) {
         return Transition::stay();
     }
     if (hit(close_rect())) {
-        return hooks_.leave ? hooks_.leave() : Transition::stay();
+        return leave();
     }
     if (hit(next_rect()) || only_text()) {
         if (page_ == 0 && again && !hit(next_rect())) {
@@ -311,7 +337,7 @@ Transition ChoiceBoxScreen::handle(const InputEvent& event) {
     using Type = InputEvent::Type;
     if (event.type == Type::key_down) {
         if (event.key == Key::escape) {
-            return hooks_.leave ? hooks_.leave() : Transition::stay();
+            return leave();
         }
         const bool number = event.key == Key::character && event.character >= '1' && event.character <= '9';
         return number && !event.ctrl && !event.alt ? choose(static_cast<std::size_t>(event.character - '1'))
@@ -341,7 +367,7 @@ void ChoiceBoxScreen::draw(Surface& surface) {
     draw_box_title(surface, *fonts_, plain, box.at, words_.title);
     constexpr int kReason = 84;
     const LetterRamp bright = shaded(surface, plain, kBrightLetters), dim = shaded(surface, plain, kDimLetters),
-                     reason = shaded(surface, plain, kReason);
+                     reason = shaded(surface, plain, kReason), note = note_letters(surface, plain);
     const auto pointed = [&](const std::optional<render::Rect>& field) {
         return field && pointer_ && field->contains(*pointer_);
     };
@@ -356,7 +382,7 @@ void ChoiceBoxScreen::draw(Surface& surface) {
     for (const ChoiceLine& line : pages_[page_]) {
         const std::int32_t x = box.at.x + kBodyAt.x;
         if (line.option < 0) {
-            print({x, y}, plain, line.text);
+            print({x, y}, line.note ? note : plain, line.text);
         } else {
             const auto option = static_cast<std::size_t>(line.option);
             const bool open = options_[option].open;

@@ -36,6 +36,7 @@ struct ChoiceLine {
     int option = -1;      // -1 = the text above the options
     bool reason = false;  // says why the option is closed
     bool first = false;   // the first line of the option: it has the number
+    bool note = false;    // the program's own word about the options (ChoiceBoxScreen::Words::note)
 };
 using ChoicePage = std::vector<ChoiceLine>;
 
@@ -51,11 +52,15 @@ using LetterRamp = std::array<std::uint8_t, formats::kFontColourSlots>;
 inline constexpr int kBrightLetters = 150, kDimLetters = 68;
 [[nodiscard]] LetterRamp shaded(const Surface& surface, const LetterRamp& ramp, int percent);
 
+// The letters of a note: as bright as white paper in the shade, without a colour, so that nobody takes them for the
+// green ones of the text, whatever colours he can tell apart.
+[[nodiscard]] LetterRamp note_letters(const Surface& surface, const LetterRamp& ramp);
+
 class ChoiceBoxScreen final : public Screen {
 public:
     // `back` and `next` are the words of the two fields that turn the pages. `note` is about the options: it stands
     // below them when everything fits on one page, else before the text, so that the first page has it. `air`: so many
-    // rows more between the title and what follows.
+    // rows more between the title and what follows. The note has letters of its own: the text may be a stranger's.
     struct Words {
         std::string title{}, text{}, back{}, next{};
         std::string note{};
@@ -66,7 +71,10 @@ public:
         std::function<Transition(std::size_t option)> choose{};
         // Escape or CLOSE; its box lies over this one. Empty: there is no way but an answer, and no CLOSE is shown.
         std::function<Transition()> leave{};
+        // Leaving is an answer, too: it rests like one after a page has come, and both rest longer (kLongRestTicks).
+        bool leave_answers = false;
     };
+    static constexpr std::int32_t kLongRestTicks = 30;  // half a second: who taps through the boxes before it is caught
     ChoiceBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts, Words words,
                     std::vector<ChoiceOption> options, Hooks hooks, BoxPlace place = BoxPlace::map);
 
@@ -105,6 +113,8 @@ private:
     [[nodiscard]] bool only_text() const;  // no option on this page: a click anywhere goes on
     [[nodiscard]] bool open_here(std::size_t option) const;
     void turn(bool forward);
+    [[nodiscard]] std::int32_t rest_ticks() const noexcept;
+    Transition leave();
     Transition choose(std::size_t option);
     Transition click(render::Point at, bool again);  // `again`: the second or a later click of a series
 
