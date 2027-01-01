@@ -81,8 +81,9 @@ struct Options {
     std::uint16_t net_port = 0;
     std::vector<std::uint16_t> net_seats{};
     std::string net_place{};
-    // --codes FILE: the host writes the code of each free seat there. --code WORD or @FILE: that of --join, or the
-    // first one in that file, for which it waits a while. Two programs of a test have nobody who reads a code out.
+    // --codes FILE: the host writes the code of each free seat there, for his own account alone, and takes the file
+    // away at the end. --code @FILE: --join takes the first one in it, for which it waits a while. Two programs of a
+    // test have nobody who reads a code out; on the command line a code would stand in the log.
     std::string net_codes{}, net_code{};
     // Hidden, too: NETWORK in the multi-player set-up opens games on 127.0.0.1 at this port (--network PORT, #2766).
     std::uint16_t network_port = 0;

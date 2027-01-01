@@ -145,6 +145,7 @@ private:
     void begin(TwoTables& tables, std::uint16_t e, app::Session& session) {
         const app::NetClock clock = [this] { return real ? app::steady_millis() : now; };
         if (!tables.host->net_game) {
+            tables.host->net_luck = [](std::uint32_t now) { return now; };  // compared with a game at one computer
             auto game = std::make_shared<app::HostedGame>(*tables.host, line, clock, counted_luck);
             const auto opened = game->open({});
             REQUIRE(opened.has_value());
@@ -1291,7 +1292,7 @@ TEST_CASE("network files: whoever guesses is heard five times, and the others pl
         ends.push_back(guest.ended());
     }
     std::vector<net::Ended> expected(net::WordHost::kWrongOfAddress, net::Ended::wrong_code);
-    expected.push_back(net::Ended::full);
+    expected.push_back(net::Ended::locked_out);
     CHECK(ends == expected);
 }
 

@@ -49,6 +49,7 @@
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
 #include "mod_scripts.hpp"
+#include "net_luck.hpp"
 #include "net_room_flow.hpp"
 #include "net_start.hpp"
 #include "net_windows.hpp"
@@ -4057,6 +4058,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (mod_question_waits(session)) {
         return mod_question_waits_text(session);
     }
+    if (!session.turn || !session.turn->again) {  // a turn out of a save goes on with the state it was started with
+        take_fresh_luck(session, "before a turn");
+    }
     auto prepared = prepare_turn(session);
     const auto turn_started = std::chrono::steady_clock::now();
     if (!prepared) {
@@ -4316,6 +4320,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         session.replay.jobs(session, jobs_before, fresh_jobs, state->job_memory);
     }
     session.replay.turned(session, std::move(recorded), *before);
+    take_fresh_luck(session, "after a turn");
     tell_replay_too_large(session);
     // The original plays only the button's click here (recorded, docs/re/game-audio.md); the sound is the Remake's own.
     if (session.program_is_remake()) {
@@ -6851,6 +6856,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         stored.tip_wait_all_told = comfort.tip_wait_all_told = true;
         store_settings();
     });
+    // The hint before the first network game was read (#2595): it does not come again, nor in the next run.
+    session.network_hint_read = stored.network_hint_read;
+    session.on_network_hint = [&] {
+        stored.network_hint_read = comfort.network_hint_read = true;
+        store_settings();
+    };
     bool script_shift = false;  // Shift is held down in an input script
     bool script_ctrl = false;   // and Ctrl
     OneButton one_button;

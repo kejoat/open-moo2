@@ -255,7 +255,7 @@ ui::OthersView others_view(const Session& session, const TurnWord* turn, const s
     } else if (turn->gathers) {
         out.line = words("The game begins when everybody is here", "Das Spiel beginnt, wenn alle da sind");
     } else if (turn->running && who.empty()) {
-        out.line = words("The turn is calculated", "Die Runde wird berechnet");
+        out.line = words("The turn is calculated", "Der Spielzug wird berechnet");
     } else if (turn->running) {
         out.line = who + words(" has to decide", " muss entscheiden");
     } else if (!who.empty()) {
@@ -276,6 +276,12 @@ std::string why_not_connected(const Session& session, const NetGuest& guest) {
             return german ? "Das Spiel wurde am anderen Computer geschlossen."
                           : "The game was closed at the other computer.";
         case net::Ended::no_seat:
+            if (guest.refused_at_door()) {
+                return german ? "In diesem Spiel ist kein Platz für dich, oder die Verbindung wurde gestört. Wer es "
+                                "geöffnet hat, kann dir einen neuen Code geben."
+                              : "There is no seat for you in this game, or the line was disturbed. Whoever opened it "
+                                "can give you a new code.";
+            }
             return german ? "In diesem Spiel ist kein Platz für dich. Wer es geöffnet hat, kann dir einen neuen Code "
                             "geben."
                           : "There is no seat for you in this game. Whoever opened it can give you a new code.";
@@ -291,6 +297,9 @@ std::string why_not_connected(const Session& session, const NetGuest& guest) {
             return german ? "Dein Platz wird jetzt an einem anderen Computer gespielt."
                           : "Your seat is now played at another computer.";
         case net::Ended::full:
+            return german ? "Dort wollen gerade zu viele auf einmal herein. Bitte versuche es gleich noch einmal."
+                          : "Too many are trying to join there at the moment. Please try again soon.";
+        case net::Ended::locked_out:
             return german ? "Zu viele Versuche. Bitte warte zehn Minuten." : "Too many tries. Please wait ten minutes.";
         case net::Ended::other_version:
         case net::Ended::other_parts: {

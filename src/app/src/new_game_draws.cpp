@@ -33,8 +33,14 @@ std::uint32_t NumberedDraws::next() noexcept {
 }
 
 std::shared_ptr<sim::DrawSource> draws_of_new_game(const Options& options, const Session& session) {
-    if (!session.net_game || !session.program_is_remake() || options.seed) {
+    if (!session.net_game || !session.program_is_remake()) {
         return nullptr;
+    }
+    if (options.seed) {
+        if (options.headless) {
+            return nullptr;  // a test makes the same game again
+        }
+        OPENMOO2_LOG_WARN("app", "--seed does not count for a network game: nobody may know how it was made");
     }
     return session.net_draws ? session.net_draws : std::make_shared<NumberedDraws>();
 }

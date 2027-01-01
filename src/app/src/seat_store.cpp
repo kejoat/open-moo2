@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The file with the secrets of the seats (seat_store.hpp). A line each, the game used last at the end:
-//   openmoo2-network-seats 2
+//   openmoo2-network-seats 3
 //   host <game> <empire> <secret> <check>
 //   guest <place> <secret> <whose computer, or -> <stardate x 10, 0 = not begun> <check>
-// Version 1 had no name and no date behind a guest's secret; it is read, and written anew as version 2.
+// A secret: its name, which goes over the line openly (8 bytes), and the 32 bytes that never do. The seats in a file of
+// versions 1 and 2 do not count.
 // The check is the beginning of the SHA-256 of what stands before it. No text of the file ever goes into the log.
 #include "openmoo2/app/seat_store.hpp"
 
