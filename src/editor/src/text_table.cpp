@@ -68,6 +68,9 @@ Words where_words(const Path& named) {
     if (part == "scenes") {
         return {std::format("talk {}", number_at(named, 2) + 1), std::format("Gespräch {}", number_at(named, 2) + 1)};
     }
+    if (part == "variables") {  // the name of one the player sees (#2927)
+        return {"count", "Zahl"};
+    }
     const std::size_t at = part == kStations ? kNode : 2;
     const auto place = std::ranges::find(kPlaces, member_at(named, at), &Place::member);
     if (place == kPlaces.end()) {

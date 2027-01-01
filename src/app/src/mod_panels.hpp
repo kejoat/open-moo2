@@ -85,6 +85,7 @@ private:
         std::string switched{};
         friend bool operator==(const For&, const For&) = default;
     };
+    [[nodiscard]] std::string_view base_name() const;  // of the screen that fills the picture, as the panels count it
     [[nodiscard]] std::optional<std::uint16_t> colony_on_screen() const;
     [[nodiscard]] std::vector<ui::ModPage> filled(std::size_t screen, std::optional<std::uint16_t> colony);
 

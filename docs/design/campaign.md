@@ -1231,7 +1231,7 @@ their own files. See `tests/platform/window_test.cpp` and `tests/app/campaign_fi
 
 **Beside the map.** From 16:9 on (854 x 480) a strip of 214 dots at the left shows the title of the map, the counters the author shows, and the goals that are still open with how far they are. The map is laid out for
 the rest, so no star and no button is covered. It is the strip of the panels of mods (#2846, `ui/mod_panels`), which a campaign does not have: `PanelsBeside` fills it from `goals_beside()` then. What differs there: it takes all the
-height instead of twelve lines; its button GOALS does what the key O does; its words stay while a box is open, for else they would flicker at every click on a star; where a window has no room for it there is no tab either,
+height instead of twelve lines; its button GOALS does what the key O does; its words stay while a box is open, for else they would flicker at every click on a star, and while a turn asks its questions, where they are those from before it; where a window has no room for it there is no tab either,
 so nothing of it is seen at 4:3. The small arrow or Shift + X folds it away. Not there: while a guide speaks (it says itself what is to be done), without a campaign, in Classic, with the setting `campaign_goals` off.
 
 **The window of the goals** (key O) is the metal window of a mod's page with a head of its own and CLOSE in the middle: counters, goals under their headings with how they stand, what loses the map, then the briefing.
