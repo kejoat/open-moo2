@@ -107,16 +107,37 @@ ui::Transition call(JoinPage& page, const NetAddress& address, const SeatKey& ke
     return ui::Transition::stay();
 }
 
+// Before an address outside of the home network is called he is asked, each time: whoever listens there sees his
+// address on the internet (#2595).
+ui::Transition call_or_ask(JoinPage& page, const NetAddress& address, const SeatKey& key, bool of_before) {
+    Session& session = page.session;
+    if (address.reach() != net::Reach::others) {
+        return call(page, address, key, of_before);
+    }
+    const auto words = [&session](std::string_view english, std::string_view german) {
+        return render::utf8_to_font_text(say(session, english, german));
+    };
+    return net_question(session, words("Another home", "Anderer Haushalt"),
+                        words("This address is outside of your home network. The computer there sees your address on "
+                              "the internet. Join only people you know.",
+                              "Diese Adresse liegt außerhalb deines Heimnetzes. Der Computer dort sieht deine Adresse "
+                              "im Internet. Tritt nur bei Leuten bei, die du kennst."),
+                        {words("Join", "Beitreten")}, [&page, address, key, of_before](std::size_t /*option*/) {
+                            (void)call(page, address, key, of_before);
+                            return ui::Transition::pop();
+                        });
+}
+
 ui::Transition press_join(JoinPage& page, const std::string& typed, const std::string& typed_code) {
     const auto address = typed_address(typed);
-    if (!address) {
+    if (!address || address->reach() == net::Reach::nobody) {
         page.message = say(page.session, "This is no address. It looks like 192.168.1.20 or 192.168.1.20:47624.",
                            "Das ist keine Adresse. Sie sieht aus wie 192.168.1.20 oder 192.168.1.20:47624.");
         return ui::Transition::stay();
     }
-    if (!address->is_here()) {  // until the home network opens (#2595)
-        page.message = say(page.session, "Games on other computers cannot be joined in this version yet.",
-                           "Spielen auf anderen Computern kann man in dieser Version noch nicht beitreten.");
+    if (!net::within(address->reach(), page.session.join_reach)) {
+        page.message = say(page.session, "This program was started only for games on this computer.",
+                           "Dieses Programm wurde nur für Spiele auf diesem Computer gestartet.");
         return ui::Transition::stay();
     }
     // A code goes before a seat of an earlier game at this address: whoever types one has just got it.
@@ -128,11 +149,11 @@ ui::Transition press_join(JoinPage& page, const std::string& typed, const std::s
             page.screen->ask_code();
             return ui::Transition::stay();
         }
-        return call(page, *address, *code, false);
+        return call_or_ask(page, *address, *code, false);
     }
     const auto store = store_of(page.session);
     if (const auto known = store ? store->seat_at(address->text()) : std::nullopt) {
-        return call(page, *address, *known, true);
+        return call_or_ask(page, *address, *known, true);
     }
     page.message = say(page.session, "Please type your code, too. The person who opened the game reads it out to you.",
                        "Bitte gib auch deinen Code ein. Wer das Spiel geöffnet hat, liest ihn dir vor.");
@@ -147,7 +168,9 @@ ui::Transition press_place(JoinPage& page, std::size_t place) {
     const SeatStore::Guest seat = page.seats[place];
     page.screen->type(seat.place);
     const auto address = typed_address(seat.place);
-    return address && address->is_here() ? call(page, *address, seat.secret, true) : press_join(page, seat.place, {});
+    return address && net::within(address->reach(), page.session.join_reach)
+               ? call_or_ask(page, *address, seat.secret, true)
+               : press_join(page, seat.place, {});
 }
 
 // The line goes, and nobody at the other end waits for it.

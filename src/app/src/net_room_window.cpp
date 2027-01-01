@@ -9,6 +9,8 @@
 #include <utility>
 
 #include "openmoo2/app/game_list.hpp"
+#include "openmoo2/app/net_address.hpp"
+#include "openmoo2/net/address.hpp"
 #include "openmoo2/net/word_door.hpp"
 #include "openmoo2/render/text.hpp"
 
@@ -61,6 +63,14 @@ Known known(const NetRoom::Seat& seat, net::Millis now, bool german) {
                     german ? "spielt ab dem nächsten Spielzug" : "plays from the next turn on"};
     }
     return {"", "", {}};
+}
+
+// The title says at once whether only the home network can come in.
+std::string title_of(bool others, bool german) {
+    if (others) {
+        return german ? "Spiel übers Internet" : "Game over the internet";
+    }
+    return german ? "Spiel im Heimnetz" : "Game in the home network";
 }
 
 std::string computers_text(int count, bool random, bool german) {
@@ -178,8 +188,16 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
     const bool german = language == Language::german;
     const auto words = [german](std::string_view en, std::string_view de) { return std::string{german ? de : en}; };
     ui::NetRoomView out;
-    out.title = words("Game in the home network", "Spiel im Heimnetz");
-    out.place = words("Address for the others:  ", "Adresse für die anderen:  ") + place;
+    out.title = title_of(room.others, german);
+    // The address at home is none for people of other homes: they need the one of the router.
+    const auto address = typed_address(place);
+    const bool only_home = room.others && address && address->reach() != net::Reach::others;
+    out.place = (only_home ? words("Address in your home network:  ", "Adresse in deinem Heimnetz:  ")
+                           : words("Address for the others:  ", "Adresse für die anderen:  ")) +
+                place;
+    if (room.can_change) {
+        out.place_button = {.action = Action::who, .word = words("Change", "Ändern")};
+    }
     bool free_codes = false, closed = false;
     int guessed = 0;  // the most wrong codes of one seat
     for (const NetRoom::Seat& seat : room.seats) {
@@ -238,18 +256,23 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
     // Of a game that is made nobody knows any more whether the number was to stay a secret (#705).
     out.players = room.to_be ? computers_text(room.computers, room.random, german) : std::string{};
     // What the people have to know goes before what is only good to know.
-    out.battles = room.may_return ? words("Seats not remembered: whoever you removed may be back after a new start.",
-                                          "Plätze nicht gemerkt: Entfernte können nach einem Neustart wieder da sein.")
-                  : room.unkept   ? words("Seats not remembered: after a new start everybody needs a new code.",
-                                          "Plätze nicht gemerkt: Nach einem Neustart braucht jeder einen neuen Code.")
-                  : closed        ? words("Too many wrong codes: that seat takes nobody until you offer it again.",
-                                          "Zu viele falsche Codes: Der Platz nimmt niemanden, bis du ihn neu anbietest.")
-                  : guessed > 0   ? words("Somebody is guessing codes. Nobody finds one in so few tries.",
-                                          "Jemand rät Codes. In so wenigen Versuchen findet niemand einen.")
-                  : free_codes    ? words("Each code is for one seat. Read it out to the person who is to have it.",
-                                          "Jeder Code gehört zu einem Platz. Lies ihn der Person vor, die ihn bekommt.")
-                                  : words("Battles with players at other computers are calculated.",
-                                          "Kämpfe mit Spielern an anderen Computern werden berechnet.");
+    out.battles = room.alone   ? words("This computer is in no network now, so nobody else can join.",
+                                       "Dieser Computer ist gerade in keinem Netz, darum kann niemand beitreten.")
+                  : room.moved ? words("This computer has a new address. Tell it to the others.",
+                                       "Dieser Computer hat eine neue Adresse. Sag sie den anderen.")
+                  : room.may_return
+                      ? words("Seats not remembered: whoever you removed may be back after a new start.",
+                              "Plätze nicht gemerkt: Entfernte können nach einem Neustart wieder da sein.")
+                  : room.unkept ? words("Seats not remembered: after a new start everybody needs a new code.",
+                                        "Plätze nicht gemerkt: Nach einem Neustart braucht jeder einen neuen Code.")
+                  : closed      ? words("Too many wrong codes: that seat takes nobody until you offer it again.",
+                                        "Zu viele falsche Codes: Der Platz nimmt niemanden, bis du ihn neu anbietest.")
+                  : guessed > 0 ? words("Somebody is guessing codes. Nobody finds one in so few tries.",
+                                        "Jemand rät Codes. In so wenigen Versuchen findet niemand einen.")
+                  : free_codes  ? words("Each code is for one seat. Read it out to the person who is to have it.",
+                                        "Jeder Code gehört zu einem Platz. Lies ihn der Person vor, die ihn bekommt.")
+                                : words("Battles with players at other computers are calculated.",
+                                        "Kämpfe mit Spielern an anderen Computern werden berechnet.");
     for (const NetRoom::Refusal& refusal : room.refused) {  // the newest one that says something
         out.refused = refusal_text(refusal, language);
         if (!out.refused.empty()) {
@@ -276,7 +299,8 @@ ui::NetRoomView guest_room_view(const GuestRoom& room, Language language) {
     const auto words = [german](std::string_view en, std::string_view de) { return std::string{german ? de : en}; };
     using Sits = RoomWord::Who;
     ui::NetRoomView out;
-    out.title = words("Game in the home network", "Spiel im Heimnetz");
+    const auto address = typed_address(room.place);
+    out.title = title_of(address && address->reach() == net::Reach::others, german);
     out.place = words("Joined at:  ", "Beigetreten bei:  ") + room.place;
     bool chosen = true;
     for (const RoomWord::Seat& seat : room.word.seats) {
