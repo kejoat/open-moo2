@@ -21,6 +21,7 @@
 #include "../save/wide_game.hpp"
 #include "../work_time.hpp"
 #include "mod_script_game.hpp"
+#include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
@@ -30,6 +31,11 @@
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/comfort_keys.hpp"
+#include "openmoo2/ui/fleet_panel.hpp"
+#include "openmoo2/ui/key_map.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/star_system_popup.hpp"
 #include "secrets.hpp"
 
 using namespace openmoo2;
@@ -507,6 +513,56 @@ TEST_CASE("mod page: the words of the program in both languages", "[app][mods][s
         g.session.scripts_allowed.clear();
         CHECK(app::mod_load_question(g.session, *g.session.mod_scripts).find(pages) != std::string::npos);
         app::allow_script_mark(g.session, mods::script_mark(*g.session.mod_scripts->front().mod), false);
+    }
+}
+
+// The box of a star or a fleet closed at X before anybody had asked whether there is a page at all.
+TEST_CASE("mod page: its key leaves a box over the map alone", "[app][mods][script][window]") {
+    Game g("openmoo2-mod-page-over-box");
+    const auto game = g.session.save;
+    const auto sidecar = g.session.sidecar;
+    auto map = app::open_galaxy_map(g.options, g.session);
+    REQUIRE(map.has_value());
+    g.session.save = game;  // opening the map has loaded the file the game was made from
+    g.session.sidecar = sidecar;
+    ui::ScreenStack stack;
+    stack.push(std::move(*map));
+    const ComfortSettings settings;
+    app::Comforts comforts(g.options, g.session, stack, settings);
+    sim::FleetPanelView fleet;
+    fleet.ships.resize(1);
+    // X as the program hands it on in the window of this name; true = it was used up.
+    const auto press_x = [&comforts](const std::string& window) {
+        const auto meant = ui::apply_key_bindings(window, {.key = ui::Key::character, .character = 'x'}, KeyBindings{});
+        REQUIRE(meant.has_value());
+        REQUIRE(meant->of_map == ui::is_map_box(window));
+        return comforts.key(*meant);
+    };
+    for (const bool with_script : {false, true}) {
+        CAPTURE(with_script);
+        if (with_script) {
+            g.add(with_window(std::string{kQuiet}, "on('page', function() page.text('a', 1) end)"), "test.page");
+            (void)g.begin();
+        }
+        REQUIRE(app::has_mod_windows(g.session) == with_script);
+        for (const bool of_a_star : {true, false}) {
+            CAPTURE(of_a_star);
+            if (of_a_star) {
+                stack.push(std::make_unique<ui::StarSystemPopup>(std::make_shared<ui::StarSystemPopupArt>(),
+                                                                 render::Point{100, 100}, nullptr));
+            } else {
+                stack.push(std::make_unique<ui::FleetPanel>(fleet, std::make_shared<ui::FleetPanelArt>(),
+                                                            render::Point{100, 100}, ui::FleetPanelHooks{}));
+            }
+            const std::string name{stack.top()->name()};
+            REQUIRE(ui::is_map_box(name));
+            CHECK_FALSE(press_x(name));
+            REQUIRE(stack.size() == 2);
+            CHECK(stack.top()->name() == name);
+            stack.request(ui::Transition::pop());
+            REQUIRE(stack.size() == 1);
+        }
+        CHECK(press_x("galaxy-map") == with_script);  // on the map it is taken only when there is something to open
     }
 }
 

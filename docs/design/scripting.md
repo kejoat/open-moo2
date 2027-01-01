@@ -519,7 +519,7 @@ at the player's own computer.
 
 **The report page, as it is built.**
 
-- **For the player:** X on the galaxy map (a key of the player's own list) opens the page; with several pages the list of this game's scripts comes first. MODS in the game menu of a running game opens the same list: how each script stands, its page, the
+- **For the player:** X on the galaxy map (a key of the player's own list) opens the page; over the box of a star or a fleet it does nothing, as in a game without scripts; with several pages the list of this game's scripts comes first. MODS in the game menu of a running game opens the same list: how each script stands, its page, the
   button that ends its script in this game after a question, and the way to the window Mods. A script that was ended so stands in the save as `declined`; an older save of the game still has it, and the question says so. Nothing opens over a box, a turn or a battle: the key belongs to the map alone. In the main menu MODS is the window Mods, also when a game was left.
 - **For the script:** `on("page", function(event) ... end)` names the parts from top to bottom. `page.heading`, `page.text` and `page.bar` begin a part with a text of the mod, whose places `{1}` to `{9}` the next values fill. `page.table` begins a table,
   `page.column` names its columns, `page.row` begins a row, whose cells the next values fill. A value is `page.number` (nil = a dash), `page.word` (a text of the mod), `page.empire_name` or `page.colony_name`, which name somebody by his place in a list. `{money}` and `{research}` in any text of a mod, messages included, are the units of the player's data (`mods::with_units`). Bars behind each other share their beginning and, with a number below 0 among them, a zero line.

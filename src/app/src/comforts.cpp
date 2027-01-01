@@ -415,15 +415,16 @@ bool Comforts::take_key(const ui::InputEvent& event) {
     if (!goals && !action) {
         return false;
     }
+    // The pages of the mods open from the map alone: a box stays open, and a game without scripts leaves the key free.
+    if (action == ui::ComfortAction::mod_pages && (over_box || !has_mod_windows(session_))) {
+        return false;
+    }
     if (over_box && back_to_map() == nullptr) {
         return true;  // the box wants something first
     }
     if (goals) {
         stack_.request(open_campaign_goals(session_, stack_.top()));
         return true;
-    }
-    if (*action == ui::ComfortAction::mod_pages && !has_mod_windows(session_)) {
-        return false;  // a game without scripts of mods leaves the key free
     }
     if (*action == ui::ComfortAction::design_fill) {
         return press_fill_ship();
