@@ -96,6 +96,10 @@ TEST_CASE("mod names: what the game cannot show is a mistake with file and line"
     wrong(R"("building:7": "Café")", "do not have in every language: é");
     wrong(R"("building:7": "Yard $1 [x]")", "do not have in every language: $ [ ]");
     wrong(R"("building:7": "Yard %s")", "must not have the sign %");  // a text of the game would fill it
+    for (const std::string sign : {"@", "^", "~"}) {                  // the fonts draw other signs there (#2874)
+        wrong(R"("building:7": "Yard )" + sign + "x\"", "the sign " + sign + ", which the game draws as another one");
+    }
+    CHECK(of_names(R"({"building:7": "Yard_2 `a` & <b> + c"})").mod);
     // Signs nobody sees: a line, the code of a colour, one that turns the text.
     wrong(R"("building:7": "Yard\nQuit")", "cannot be seen (U+000A)");
     wrong(R"("building:7": "Yard\u0081")", "cannot be seen (U+0081)");

@@ -583,6 +583,15 @@ private:
                            std::format("\"{}\" darf das Zeichen % nicht enthalten", key));
             return false;
         }
+        // The fonts have other signs in these places: a tilde, the dot of a list, nothing.
+        if (const std::size_t at = text.find_first_of("@^~"); at != std::string::npos) {
+            fields.mistake(
+                value.line,
+                std::format("\"{}\" must not have the sign {}, which the game draws as another one", key, text[at]),
+                std::format("\"{}\" darf das Zeichen {} nicht enthalten, weil das Spiel dafür ein anderes zeichnet",
+                            key, text[at]));
+            return false;
+        }
         // As it is drawn: a blank at which no line ends is a blank, an ellipsis is three signs.
         std::string shown;
         for (std::size_t at = 0; at < text.size(); at += utf8_sign(std::string_view{text}.substr(at))) {
