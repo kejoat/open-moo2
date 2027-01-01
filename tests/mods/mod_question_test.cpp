@@ -357,8 +357,9 @@ TEST_CASE("mod question: a game begun with an older program has neither act.ask 
         CHECK_FALSE(scripting::has_event(scripting::Owner::mod, scripting::Event::answered, version));
         // Nor does a save of then hold a question.
         Played p(std::string{kAsks});
-        std::vector<std::string> lines = mods::script_lines(p.scripts);
-        lines[0] = std::format("script {} {} runs 1 0 0 0", mods::script_mark(*p.scripts[0].mod), version);
+        std::vector<std::string> lines{
+            std::format("script {} {} runs 1 0 0 0", mods::script_mark(*p.scripts[0].mod), version)};
+        CHECK(read_lines(p.scripts, lines).scripts.at(0).runs());  // without the question it is right
         lines.emplace_back("question 1 2 1 0 ask yes no");
         const mods::ReadScripts read = read_lines(p.scripts, lines);
         REQUIRE(read.scripts.size() == 1);
@@ -424,8 +425,9 @@ TEST_CASE("mod question: whatever a save says of a question, it is read, and the
     (void)p.turn(true);
     (void)p.turn();
     const std::vector<std::string> good = mods::script_lines(p.scripts);
-    REQUIRE(good.size() == 2);
-    CHECK(good[1] == "question 1 2 2 0 ask yes no later");
+    REQUIRE(good.size() == 3);
+    REQUIRE(good[1].starts_with("dice "));
+    CHECK(good[2] == "question 1 2 2 0 ask yes no later");
     const auto stands = [&](const std::vector<std::string>& lines) {
         const mods::ReadScripts read = read_lines(p.scripts, lines);
         REQUIRE(read.scripts.size() == 1);
@@ -436,7 +438,7 @@ TEST_CASE("mod question: whatever a save says of a question, it is read, and the
     for (const std::string line : {"question 1 2 2 3 ask yes no later",
                                    "question 13 1000000000 4 4 ask yes no later never", "question 1 2 1 0 ask yes"}) {
         INFO(line);
-        CHECK(stands({good[0], line}));
+        CHECK(stands({good[0], good[1], line}));
     }
     for (const std::string line :
          {"question", "question 1 2 2 0 ask", "question 0 2 2 0 ask yes no", "question 14 2 2 0 ask yes no",
@@ -446,9 +448,9 @@ TEST_CASE("mod question: whatever a save says of a question, it is read, and the
           "question 1 2 2 0 ask yes no later never fifth", "question x 2 2 0 ask yes no",
           "question 1 2 2 0 ask yes no later never fifth yes no later", "question  1 2 2 0 ask yes no"}) {
         INFO(line);
-        CHECK_FALSE(stands({good[0], line}));
+        CHECK_FALSE(stands({good[0], good[1], line}));
     }
-    CHECK_FALSE(stands({good[0], good[1], good[1]}));  // one script has one question
+    CHECK_FALSE(stands({good[0], good[1], good[2], good[2]}));  // one script has one question
 }
 
 // ---- the trial of the tool ----
