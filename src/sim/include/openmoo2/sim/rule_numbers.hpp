@@ -10,6 +10,9 @@
 
 namespace openmoo2::sim {
 
+// The places for inhabitants in the record of a colony: more never live there, whatever the planet could hold (#1183).
+inline constexpr int kMostPeople = 42;
+
 // What a colonist makes in this gravity (0 low, 1 normal, 2 heavy; another one gives `other`), in quarters: 4 = all.
 [[nodiscard]] constexpr int gravity_quarters(int gravity, bool light_race, bool heavy_race, int other = 4) noexcept {
     switch (gravity) {

@@ -7,8 +7,10 @@
 #include <cstddef>
 #include <string>
 
+#include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/rule_numbers.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/ui/score_screen.hpp"
 #include "rule_writer.hpp"
 
@@ -17,6 +19,18 @@ namespace {
 
 std::string technology_mark(int app) {
     return "{" + num(app) + "}";
+}
+
+// A page about what a person does in a battle, in a game that works out all of them (#2817).
+void only_by_hand(RuleWriter& w) {
+    if (w.book().game && !w.book().game->tactical) {
+        w.say(
+             "In this game all battles are <rule:computed|worked out at once>; this page is about those fought by "
+             "hand.",
+             "In diesem Spiel werden alle Kämpfe <rule:computed|sofort berechnet>; diese Seite gilt für Kämpfe von "
+             "Hand.")
+            .part();
+    }
 }
 
 void hitting(RuleWriter& w) {
@@ -33,13 +47,14 @@ void hitting(RuleWriter& w) {
                "%3% hit, damage %4%", "%3 % treffen, Schaden %4 %",
                {num(first), num(first + kSquares - 1), chance, damage});
     }
+    only_by_hand(w);
     w.say(
         "A beam weapon hits by its attack and the defence of its target. The table shows how many of 100 shots hit "
-        "when both are equal. Each point the attack is higher makes one hit more, each point it is lower one hit "
-        "less, but 5 of 100 always hit.",
+        "when both are equal. Each point the attack is higher makes one hit more, each point it is lower one hit less, "
+        "down to 5 of 100.",
         "Bei Strahlenwaffen entscheiden der Angriff des Schützen und die Verteidigung des Ziels. Die Tabelle zeigt, "
         "wie viele von 100 Schüssen treffen, wenn beide gleich sind. Jeder Punkt, den der Angriff höher ist, bringt "
-        "einen Treffer mehr, jeder Punkt weniger einen weniger, aber 5 von 100 treffen immer.");
+        "einen Treffer mehr, jeder Punkt weniger einen weniger, bis hinunter zu 5 von 100.");
     if (c.distance == sim::DistanceWeight::strong || c.distance == sim::DistanceWeight::very_strong) {
         w.say("In this game even the best attack makes up for the distance only by half, as its rules say.",
               "In diesem Spiel macht auch der beste Angriff die Entfernung nur zur Hälfte wett, so wollen es die "
@@ -56,6 +71,8 @@ void hitting(RuleWriter& w) {
             "Punkte je Punkt Tempo, dazu Mannschaft, die Eigenschaft {r448}, Offiziere und Geräte. Ein Schiff, das "
             "sich nicht mehr bewegen kann, ist um 20 Punkte leichter zu treffen; bloßes Stehenbleiben schadet nicht.")
         .say("{26} adds 50 points to the attack.", "{26} bringt 50 Punkte Angriff.")
+        .say("{53}: of 100 shots that would hit, about 30 miss all the same.",
+             "{53}: Von 100 Schüssen, die treffen würden, gehen etwa 30 trotzdem daneben.")
         .part()
         .say("{m1}: only half of the distance counts, and the damage is half as large again.",
              "{m1}: Nur die halbe Entfernung zählt, und der Schaden ist anderthalbmal so groß.")
@@ -74,6 +91,7 @@ void damage(RuleWriter& w) {
         const std::string label = technology_mark(w.rules().tactical.shield_tech[k]);
         w.fact(label, label, "takes %1 off every hit", "nimmt jedem Treffer %1", {num(c.shield_level[k])});
     }
+    only_by_hand(w);
     w.say(
          "A shield works twice. First it takes a fixed amount off every single hit; many weak shots can fail at that "
          "completely. What is left uses up the points of the side that was hit. Only when these are gone does the "
@@ -114,13 +132,14 @@ void missiles(RuleWriter& w) {
         .fact("{116}", "{116}", "40 points less for targets of your missiles",
               "40 Punkte weniger für Ziele deiner Raketen")
         .fact("{160}", "{160}", "70 points less for targets of your missiles",
-              "70 Punkte weniger für Ziele deiner Raketen")
-        .say(
-            "Missiles and torpedoes need no aim: distance and attack do not count. They miss only as often as the "
-            "target evades: 70 points of evasion are 70 of 100 missiles. Crews, officers and devices give such points.",
-            "Raketen und Torpedos brauchen kein Zielen: Entfernung und Angriff zählen nicht. Sie verfehlen nur so oft, "
-            "wie das Ziel ausweicht: 70 Punkte Ausweichen sind 70 von 100 Raketen. Solche Punkte geben Mannschaft, "
-            "Offiziere und Geräte.")
+              "70 Punkte weniger für Ziele deiner Raketen");
+    only_by_hand(w);
+    w.say(
+         "Missiles and torpedoes need no aim: distance and attack do not count. They miss as often as the target "
+         "evades: 70 points of evasion are 70 of 100 missiles. Crews, officers and devices give such points.",
+         "Raketen und Torpedos brauchen kein Zielen: Entfernung und Angriff zählen nicht. Sie verfehlen so oft, wie "
+         "das Ziel ausweicht: 70 Punkte Ausweichen sind 70 von 100 Raketen. Solche Punkte geben Mannschaft, "
+         "Offiziere und Geräte.")
         .part()
         .say(
             "Both take time to arrive. Missiles and fighters can be shot down on their way, torpedoes cannot. Weapons "
@@ -130,6 +149,8 @@ void missiles(RuleWriter& w) {
             "Waffen mit {m2} schießen von selbst "
             "auf sie, wenn sie das Schiff erreichen.")
         .say("{13}: every shot can stop one missile.", "{13}: Jeder Schuss kann eine Rakete aufhalten.")
+        .say("{53}: of 100 missiles that would hit, about 30 miss all the same.",
+             "{53}: Von 100 Raketen, die treffen würden, gehen etwa 30 trotzdem daneben.")
         .part()
         .say(
             "Fighters fly to the target, attack, come home for new ammunition and start again. If their ship is lost "
@@ -139,24 +160,59 @@ void missiles(RuleWriter& w) {
             "nicht.");
 }
 
+// How many weapons of a kind (1 missiles, 2 torpedoes) take a modification, and how many there are: what the design
+// screen allows a kind, and the weapon's own list (DesignEditor::allowed_mods asks for both).
+struct Takers {
+    int some = 0, all = 0;
+};
+Takers takers(const sim::DesignRules& rules, int kind, int modification) {
+    sim::DesignState none;
+    const sim::ShipDesign design(rules, none);
+    Takers out;
+    for (int weapon = 1; weapon < sim::kDesignWeapons; ++weapon) {
+        const auto row = static_cast<std::size_t>(weapon);
+        if (rules.weapon[row][0] > 0 && rules.weapon[row][1] == kind) {
+            ++out.all;
+            const bool own = ((rules.weapon_flags[row][2] >> modification) & 1) != 0;
+            out.some += own && design.mod_bit_allowed(weapon, modification) ? 1 : 0;
+        }
+    }
+    return out;
+}
+
 // What a modification of missiles and torpedoes does, with its price in the rules of the game. The data has no help
 // record for most of them, so the names in its texts lead here (#2816).
 void missile_modifications(RuleWriter& w) {
+    constexpr int kMissiles = 1, kTorpedoes = 2;
     struct Row {
         int number;
         std::string_view english, german;
     };
-    constexpr std::array<Row, 7> kRows{
+    constexpr std::array<Row, 8> kRows{
         {{9, "4 warheads, each with its own damage", "4 Sprengköpfe, jeder mit eigenem Schaden"},
          {10, "the target evades only half as often", "das Ziel weicht nur halb so oft aus"},
          {11, "stands twice as many hits on its way", "hält unterwegs doppelt so viel aus"},
          {12, "4 squares faster", "4 Felder schneller"},
          {13, "strikes the drive, past the armour", "trifft den Antrieb, an der Panzerung vorbei"},
          {14, "damage +50%", "Schaden +50 %"},
-         {8, "strikes all four shield sides", "trifft alle vier Schildseiten"}}};
+         {8, "strikes all four shield sides", "trifft alle vier Schildseiten"},
+         {5, "loses no damage on its way", "verliert unterwegs keinen Schaden"}}};
     w.page("missile-modifications", "Modifications of missiles", "Umbauten von Raketen",
            "torpedo warheads armoured faster rebuild", "Torpedo Sprengköpfe Modifikation gepanzert schneller");
+    std::string missiles, torpedoes, single;  // the names of those each kind takes
+    const auto add = [](std::string& list, int number) { list += (list.empty() ? "{m" : ", {m") + num(number) + "}"; };
     for (const Row& row : kRows) {
+        const Takers by_missiles = takers(w.rules().design, kMissiles, row.number);
+        const Takers by_torpedoes = takers(w.rules().design, kTorpedoes, row.number);
+        if (by_missiles.some + by_torpedoes.some == 0) {
+            continue;
+        }
+        if (by_missiles.some > 0) {
+            add(missiles, row.number);
+        }
+        if (by_torpedoes.some > 0) {
+            add(by_torpedoes.some == by_torpedoes.all ? torpedoes : single, row.number);
+        }
         const auto& price = w.rules().design.weapon_mod[static_cast<std::size_t>(row.number)];  // cost and space
         const std::string label = "{m" + num(row.number) + "}";
         w.found_by_modification(row.number);
@@ -168,31 +224,46 @@ void missile_modifications(RuleWriter& w) {
                    std::string{row.german} + "; Kosten %1 %, Platz %2 %", {signed_num(price[1]), signed_num(price[2])});
         }
     }
+    if (w.book().game && !w.book().game->tactical) {
+        w.say("In this game ships are designed by themselves, without modifications of yours.",
+              "In diesem Spiel werden Schiffe von selbst entworfen, ohne Umbauten von dir.")
+            .part();
+    }
     w.say(
-         "On the design screen you can modify missiles and torpedoes. The table shows what each modification does, and "
-         "by how much it makes the weapon dearer and larger. Several can be combined.",
-         "Auf dem Entwurfsbildschirm kannst du Raketen und Torpedos umbauen. Die Tabelle zeigt, was jeder Umbau tut "
-         "und um wie viel er die Waffe teurer und größer macht. Mehrere lassen sich verbinden.")
-        .say("The first five are for missiles. Torpedoes take {m10}, {m14} and {m8}, one kind also {m12}.",
-             "Die ersten fünf sind für Raketen. Torpedos nehmen {m10}, {m14} und {m8}, eine Art auch {m12}.")
-        .part()
+        "On the design screen missiles and torpedoes can be modified. The table shows what each "
+        "modification does, and by how much it makes the weapon dearer and larger. Several can be "
+        "combined.",
+        "Auf dem Entwurfsbildschirm lassen sich Raketen und Torpedos umbauen. Die Tabelle zeigt, was "
+        "jeder Umbau tut und um wie viel er die Waffe teurer und größer macht. Mehrere lassen sich "
+        "verbinden.");
+    if (!missiles.empty()) {
+        w.say("Missiles take " + missiles + ".", "Raketen nehmen " + missiles + ".");
+    }
+    if (!torpedoes.empty()) {
+        w.say("Torpedoes take " + torpedoes + ".", "Torpedos nehmen " + torpedoes + ".");
+    }
+    if (!single.empty()) {
+        w.say("Only some torpedoes take " + single + ".", "Nur manche Torpedos nehmen " + single + ".");
+    }
+    w.part()
         .say(
-            "Most are offered only when you have researched one or two fields further in the branch of the weapon. So "
-            "older missiles have more of them than new ones.",
-            "Die meisten gibt es erst, wenn du im Zweig der Waffe ein oder zwei Gebiete weiter geforscht hast. Ältere "
-            "Raketen haben daher mehr davon als neue.")
+            "Most are offered only when you have researched one or two fields further in the branch of the "
+            "weapon. So older missiles have more of them than new ones.",
+            "Die meisten gibt es erst, wenn du im Zweig der Waffe ein oder zwei Gebiete weiter geforscht "
+            "hast. Ältere Raketen haben daher mehr davon als neue.")
         .say("{m13} needs the technology {59}.", "{m13} braucht die Technologie {59}.")
         .part()
         .say(
-            "The warheads separate only at the target: shot down on the way, all four are lost with one missile. How "
-            "missiles work at all stands on the page <rule:missiles>.",
-            "Die Sprengköpfe trennen sich erst am Ziel: Wird die Rakete unterwegs abgeschossen, sind alle vier "
-            "verloren. Wie Raketen überhaupt wirken, steht auf der Seite <rule:missiles>.");
+            "The warheads separate only at the target: shot down on the way, all four are lost with one "
+            "missile. How missiles work at all stands on the page <rule:missiles>.",
+            "Die Sprengköpfe trennen sich erst am Ziel: Wird die Rakete unterwegs abgeschossen, sind alle "
+            "vier verloren. Wie Raketen überhaupt wirken, steht auf der Seite <rule:missiles>.");
 }
 
 void retreat(RuleWriter& w) {
     w.page("retreat", "Order of a battle and retreat", "Ablauf und Rückzug", "initiative turn flee withdraw rounds end",
            "Initiative Reihenfolge fliehen zurückziehen Runden Ende Kampf");
+    only_by_hand(w);
     if (w.on(sim::kShipInitiativeRule)) {
         w.say(
             "In every round the ships of both sides act one after the other, by their initiative: speed plus a tenth "
@@ -223,37 +294,52 @@ void retreat(RuleWriter& w) {
         .say("Beaten ships may stay only if their empire has a colony or an outpost at the star that was not attacked.",
              "Geschlagene Schiffe bleiben nur, wenn ihr Reich bei dem Stern eine Kolonie oder einen Außenposten hat, "
              "um den nicht gekämpft wurde.");
+    if (!w.on("fix.combat.lost_colony_retreat")) {
+        w.say("In this game one that the battle destroyed still counts for that.",
+              "In diesem Spiel zählt dafür auch eine, die der Kampf zerstört hat.");
+    }
 }
 
 void boarding(RuleWriter& w) {
     w.page("boarding", "Boarding a ship", "Ein Schiff entern", "marines capture raid board take",
-           "Marines Soldaten erobern kapern überfallen entern")
+           "Marines Soldaten erobern kapern überfallen entern");
+    only_by_hand(w);
+    w.say(
+         "With BOARD a ship sends up to half of its marines to an enemy ship that is at most 3 squares away and cannot "
+         "move any more. That works once a turn.",
+         "Beim Entern schickt ein Schiff bis zur Hälfte seiner Marines auf ein feindliches Schiff, das höchstens 3 "
+         "Felder entfernt ist und sich nicht mehr bewegen kann. Das geht einmal je Zug.")
         .say(
-            "With BOARD a ship sends up to half of its marines to an enemy ship right beside it that cannot move any "
-            "more. That works once a turn.",
-            "Beim Entern schickt ein Schiff bis zur Hälfte seiner Marines auf ein feindliches Schiff direkt daneben, "
-            "das sich nicht mehr bewegen kann. Das geht einmal je Zug.")
-        .say("{190}: 4 squares are near enough, and the target may move, but its shield on that side must be down.",
-             "{190}: 4 Felder sind nah genug, und das Ziel darf sich bewegen, aber sein Schild auf dieser Seite muss "
-             "weg sein.")
+            "{190}: 12 squares are near enough, and the target may move, but then its shield on that side must be "
+            "down.",
+            "{190}: 12 Felder sind nah genug, und das Ziel darf sich bewegen, aber dann muss sein Schild auf dieser "
+            "Seite weg sein.")
+        .say("{45} on the target: only a third of the marines arrive that way.",
+             "{45} auf dem Ziel: So kommt nur ein Drittel der Marines an.")
+        .say("{81} on the target: nobody arrives that way.", "{81} auf dem Ziel: So kommt niemand an.")
         .part()
         .say(
             "You choose what they do. A raid destroys devices and weapons; most of the marines come back. A capture is "
             "a fight to the end: in each round both sides throw 1 to 100 and add their strength, and the lower one "
-            "loses a marine, on a tie both. If yours are left, the ship is yours, provided you win the battle. It does "
-            "not fight on in it.",
+            "loses a marine, on a tie both. If yours are left, the ship is yours, provided you win the battle.",
             "Du wählst, was sie tun. Ein Überfall zerstört Geräte und Waffen; die meisten Marines kommen zurück. Eine "
             "Eroberung geht bis zum Ende: In jeder Runde würfeln beide Seiten 1 bis 100 und zählen ihre Stärke dazu, "
             "und wer weniger hat, verliert einen Marine, bei Gleichstand beide. Bleiben deine übrig, gehört das Schiff "
-            "dir, wenn du den Kampf gewinnst. In diesem Kampf macht es nicht mehr mit.")
+            "dir, wenn du den Kampf gewinnst.")
+        .say("{150} on the target: in half of the cases it blows itself up instead.",
+             "{150} auf dem Ziel: In der Hälfte der Fälle sprengt es sich stattdessen selbst.")
         .say("The strength is that of <rule:ground|ground troops>.",
              "Die Stärke ist die von "
              "<rule:ground|Bodentruppen>.")
-        .say("{159}: the defenders get +20.", "{159}: Die Verteidiger bekommen +20.")
-        .part()
-        .say("Scrap a captured ship at one of your colonies: it can teach you technologies you do not have.",
-             "Verschrotte ein erobertes Schiff bei einer deiner Kolonien: Es kann dir Technologien bringen, die du "
-             "nicht hast.");
+        .say("{159}: the defenders get +20.", "{159}: Die Verteidiger bekommen +20.");
+    if (w.on("fix.combat.captured_ship_rests") || w.on(sim::kShipInitiativeRule)) {
+        w.say("A captured ship rests until the battle is over; only with the trait {r468} can you use it at once.",
+              "Ein erobertes Schiff ruht, bis der Kampf vorbei ist; nur mit der Eigenschaft {r468} kannst du es sofort "
+              "einsetzen.");
+    }
+    w.part().say("Scrap a captured ship at one of your colonies: it can teach you technologies you do not have.",
+                 "Verschrotte ein erobertes Schiff bei einer deiner Kolonien: Es kann dir Technologien bringen, die du "
+                 "nicht hast.");
 }
 
 void bombing(RuleWriter& w) {
@@ -296,9 +382,15 @@ void bombing(RuleWriter& w) {
             "Kolonie zurückbleiben, in der Gebäude stehen, aber niemand mehr lebt. Computerreiche "
             "nehmen das übel, auch die, die du nicht angreifst.");
     }
-    w.say("{107}: biological weapons kill only half as many.", "{107}: Biologische Waffen töten nur halb so viele.")
-        .say("{193}: biological weapons kill only a quarter.", "{193}: Biologische Waffen töten nur ein Viertel.")
-        .say("{129} stops biological weapons completely.", "{129} hält biologische Waffen ganz ab.");
+    w.say("{107}: biological weapons work only half as often.", "{107}: Biologische Waffen wirken nur halb so oft.");
+    if (w.shown({107})) {
+        w.say("{193}: only a quarter as often, but not together with {107}; then it stays at a half.",
+              "{193}: nur ein Viertel so oft, aber nicht zusammen mit {107}; dann bleibt es bei der Hälfte.");
+    } else {
+        w.say("{193}: biological weapons work only a quarter as often.",
+              "{193}: Biologische Waffen wirken nur ein Viertel so oft.");
+    }
+    w.say("{129} stops biological weapons completely.", "{129} hält biologische Waffen ganz ab.");
 }
 
 void ground(RuleWriter& w) {
@@ -350,11 +442,17 @@ void ground(RuleWriter& w) {
             "Einwohner, desto eher. Die <rule:conquered|Eroberten> brauchen Zeit, sich an dich zu gewöhnen.")
         .say(
             "With the trait {r468} a colony can be taken without landing after the battle is won, if a ship of the "
-            "third class or larger is "
-            "there and the enemy does not have this trait himself.",
+            "third class or larger is there. It does not work against an enemy with the same trait.",
             "Mit der Eigenschaft {r468} lässt sich eine Kolonie nach gewonnenem Kampf ohne Landung übernehmen, wenn "
-            "ein Schiff der dritten "
-            "Klasse oder ein größeres dort ist und der Feind diese Eigenschaft nicht selbst hat.");
+            "ein Schiff der dritten Klasse oder ein größeres dort ist. Gegen einen Feind mit derselben Eigenschaft "
+            "geht das nicht.");
+    if (w.on("fix.leaders.mind_reader_guard")) {
+        w.say("A leader who reads minds and serves at the star prevents it, too.",
+              "Auch ein Anführer, der Gedanken liest und bei dem Stern dient, verhindert es.");
+    } else {
+        w.say("A leader who hunts spies and serves at the star prevents it, too.",
+              "Auch ein Anführer, der Spione jagt und bei dem Stern dient, verhindert es.");
+    }
 }
 
 void computed(RuleWriter& w) {
@@ -376,10 +474,11 @@ void computed(RuleWriter& w) {
             "aushält. Es gibt keine Entfernung, keine Schildseiten, kein Entern und keinen Rückzug.")
         .say(
             "In the first 3 rounds missiles fly, from the third on beams fire, too, and from the fourth on the "
-            "attacker "
-            "bombs the colony. After 50 rounds the attacker withdraws if a defender is left.",
+            "attacker bombs the colony. The defences of a planet fire in every round. After 50 rounds the attacker "
+            "withdraws if a defender is left.",
             "In den ersten 3 Runden fliegen Raketen, ab der dritten feuern auch Strahlenwaffen, und ab der vierten "
-            "bombardiert der Angreifer die Kolonie. Nach 50 Runden zieht sich der Angreifer zurück, wenn noch ein "
+            "bombardiert der Angreifer die Kolonie. Die Abwehr eines Planeten feuert in jeder Runde. Nach 50 Runden "
+            "zieht sich der Angreifer zurück, wenn noch ein "
             "Verteidiger da ist.")
         .say("Nobody gains <rule:crews|experience> in such a battle.",
              "In einem solchen Kampf gewinnt niemand <rule:crews|Erfahrung>.");
@@ -390,9 +489,11 @@ void events(RuleWriter& w) {
     w.page("events", "Events", "Ereignisse", "random disaster plague comet pirates monster supernova luck news",
            "Zufall Katastrophe Seuche Komet Piraten Monster Supernova Glück Nachrichten")
         .say(
-            "Random events begin after turn %1. The longer nothing has happened, the likelier the next one, and higher "
+            "Random events begin in turn %1 at the earliest. The longer nothing has happened, the likelier the next "
+            "one, and higher "
             "<rule:difficulty|levels> bring more of them.",
-            "Zufällige Ereignisse beginnen nach Spielzug %1. Je länger nichts geschehen ist, desto eher kommt das "
+            "Zufällige Ereignisse beginnen frühestens in Spielzug %1. Je länger nichts geschehen ist, desto eher kommt "
+            "das "
             "nächste, und höhere <rule:difficulty|Stufen> bringen mehr davon.",
             {num(e.first_turn)})
         .say("Exploding stars come from turn %1 on.", "Explodierende Sterne kommen ab Spielzug %1.",
@@ -404,7 +505,8 @@ void events(RuleWriter& w) {
     }
     if (w.on("opt.events.come_again")) {
         w.say("After its end each kind has a rest of %1 turns before it can come again.",
-              "Nach ihrem Ende macht jede Art %1 Spielzüge Pause, bevor sie wiederkommen kann.", {num(e.slot_period)});
+              "Nach ihrem Ende macht jede Art %1 Spielzüge Pause, bevor sie wiederkommen kann.",
+              {num(sim::kComeAgainAfter)});
     } else {
         w.say("Each kind comes at most once in a game, so long games grow quiet.",
               "Jede Art kommt in einem Spiel höchstens einmal, lange Spiele werden also ruhig.");
@@ -463,9 +565,11 @@ void invaders(RuleWriter& w) {
             {num(r.wave_ships)})
         .part()
         .say(
-            "They prefer large empires, and the smallest one is spared. How much your inhabitants count depends on the "
+            "They prefer large empires; the smallest one is usually spared. How much your inhabitants count depends on "
+            "the "
             "<rule:difficulty|level>: on the easiest %1%, on the middle one %2%, on the hardest %3%.",
-            "Am liebsten nehmen sie große Reiche, das kleinste bleibt verschont. Wie sehr deine Einwohner zählen, "
+            "Am liebsten nehmen sie große Reiche; das kleinste bleibt meist verschont. Wie sehr deine Einwohner "
+            "zählen, "
             "hängt von der <rule:difficulty|Stufe> ab: auf der leichtesten %1 %, auf der mittleren %2 %, auf der "
             "schwersten %3 %.",
             {num(r.human_weight_pct[0]), num(r.human_weight_pct[2]), num(r.human_weight_pct[4])})
@@ -482,9 +586,9 @@ void difficulty(RuleWriter& w) {
            "hard easy impossible computer players bonus cheat", "schwer leicht Stufe unmöglich Computergegner Bonus");
     for (std::size_t k = 0; k < e.ai_production_bonus.size(); ++k) {
         const std::string label = "{w" + num(static_cast<std::int64_t>(ui::kDifficultyStrings[k])) + "}";
-        const int half = e.ai_production_bonus[k] / 2;  // tenths of a point
-        w.fact(label, label, "%1 industry or research", "%1 Industrie oder Forschung",
-               {(half > 0 ? "+" : "") + tenths(half, w.book().language)});
+        const int bonus = e.ai_production_bonus[k] * 5;  // from twentieths to hundredths of a point
+        w.fact(label, label, "%1 industry or research each", "je %1 Industrie oder Forschung",
+               {(bonus > 0 ? "+" : "") + decimal(bonus, 100, w.book().language)});
     }
     w.say(
          "The level changes nothing about your colonies, ships and prices. It changes what computer empires get: the "
@@ -505,20 +609,28 @@ void difficulty(RuleWriter& w) {
 
 void ending(RuleWriter& w) {
     w.page("ending", "Ways to win and to lose", "Sieg und Niederlage", "victory win lose defeat end goal",
-           "gewinnen verlieren Ende Ziel Sieger")
-        .say(
-            "You win in one of three ways: no other empire is left, the <rule:votes|council> elects you and you "
-            "accept, "
-            "or you destroy the defenders of the <rule:invaders|invaders'> home.",
-            "Du gewinnst auf einem von drei Wegen: Kein anderes Reich ist übrig, der <rule:votes|Rat> wählt dich und "
-            "du nimmst an, oder du zerstörst die Verteidiger der Heimat der <rule:invaders|Invasoren>.")
-        .part()
-        .say(
-            "You lose with your last colony. Ships and outposts do not save you. You also lose when somebody else is "
-            "elected and you accept it.",
-            "Du verlierst mit deiner letzten Kolonie. Schiffe und Außenposten retten dich nicht. Du verlierst auch, "
-            "wenn ein anderer gewählt wird und du es annimmst.")
-        .say("A campaign can set goals of its own.", "Eine Kampagne kann eigene Ziele haben.")
+           "gewinnen verlieren Ende Ziel Sieger");
+    const auto& game = w.book().game;
+    w.say("You win when no other empire is left.", "Du gewinnst, wenn kein anderes Reich mehr übrig ist.");
+    if (!game || !game->several_people) {
+        w.say("You also win when the <rule:votes|council> elects you and you accept.",
+              "Du gewinnst auch, wenn der <rule:votes|Rat> dich wählt und du annimmst.");
+    }
+    if (!game || game->invaders) {
+        w.say("You also win when you destroy the defenders of the <rule:invaders|invaders'> home.",
+              "Du gewinnst auch, wenn du die Verteidiger der Heimat der <rule:invaders|Invasoren> zerstörst.");
+    }
+    w.part().say(
+        "You lose with your last colony; ships and outposts do not count. Only if it is lost after the battles of "
+        "a turn, for example in a rising, can a colony ship save you that settles at once.",
+        "Du verlierst mit deiner letzten Kolonie; Schiffe und Außenposten zählen nicht. Nur wenn sie nach den "
+        "Kämpfen eines Spielzugs verloren geht, etwa durch einen Aufstand, kann dich ein Kolonieschiff retten, das "
+        "sofort siedelt.");
+    if (!game || !game->several_people) {
+        w.say("You also lose when somebody else is elected and you accept it.",
+              "Du verlierst auch, wenn ein anderer gewählt wird und du es annimmst.");
+    }
+    w.say("A campaign can set goals of its own.", "Eine Kampagne kann eigene Ziele haben.")
         .part()
         .say("What your reign was worth stands on the page <rule:score>.",
              "Was deine Herrschaft wert war, steht auf der Seite <rule:score>.");
@@ -544,9 +656,9 @@ void score(RuleWriter& w) {
     if (game) {
         w.say(
             "A quick end brings points: in this game you begin with %1 and lose one every turn. In a very long game "
-            "that goes below zero.",
+            "that goes below zero. Whoever has no colony left gets nothing for it.",
             "Ein schnelles Ende bringt Punkte: In diesem Spiel beginnst du mit %1 und verlierst in jedem Spielzug "
-            "einen. In einem sehr langen Spiel geht das unter null.",
+            "einen. In einem sehr langen Spiel geht das unter null. Wer keine Kolonie mehr hat, bekommt dafür nichts.",
             {num(time)});
     } else {
         w.say(
@@ -570,6 +682,10 @@ void score(RuleWriter& w) {
             "Am Ende gibt es einen Zuschlag auf alles: %1 % für jeden Punkt, den du nicht für dein Volk ausgegeben "
             "hast. Der Schwierigkeitsgrad zählt nicht.",
             {num(e.pick_unit)});
+    if (e.pick_flat != 100) {
+        w.say("In this game the sum counts only as %1% before that.",
+              "In diesem Spiel zählt die Summe davor nur als %1 %.", {num(e.pick_flat)});
+    }
 }
 
 }  // namespace

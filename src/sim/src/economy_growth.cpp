@@ -12,6 +12,7 @@
 
 namespace openmoo2::sim {
 using namespace econ;
+static_assert(kPopPlaces == kMostPeople);  // what the encyclopedia says
 
 // Max population of `race` by planet size and type: pollution_proof races get +25 % climate, water_dweller races see
 // tundra and swamp as terran and ocean and terran as gaia, underground races add (size + 1) x 2.

@@ -18,6 +18,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/sim/src/ship_design_internal.hpp"
 #include "../sim/economy_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
@@ -60,6 +61,11 @@ app::PlayRules rules_of(int other) {
     r.council.first_turn += other * 5;
     r.council.interval += other * 7;
     r.council.vote_divisor += other * 3;
+    if (other == 2) {  // a majority of half
+        r.council.need_mul = 1;
+        r.council.need_add = 1;
+        r.council.need_div = 2;
+    }
     more(r.espionage.bonus_value, 1);
     more(r.espionage.gov_defence, 2);
     more(r.movement.drive_parsecs, 1);
@@ -368,7 +374,7 @@ TEST_CASE("rule pages: the numbers of colonies and money are those of the rules 
         }
         // Morale in steps of 5 %, the surcharge of climates.
         has(en, "morale", std::format("R475R: {}%", e.government_morale[2] * 5));
-        has(en, "morale", std::format("Barracks, not R476R: +{}%", e.barracks_morale[2] * 5));
+        has(en, "morale", std::format("Barracks, R475R: +{}%", e.barracks_morale[2] * 5));
         has(en, "morale",
             std::format("Capital lost: {}% to {}%", e.no_capital_morale[2] * 5, e.no_capital_morale[0] * 5));
         has(en, "climate-upkeep", std::format("W539W: +{}%", e.maintenance_percent[0]));
@@ -439,7 +445,7 @@ TEST_CASE("rule pages: the numbers of empires, ships and leaders are those of th
                 std::format("{} {}: {} points", n, n == 1 ? "spy" : "spies", sim::Espionage::spy_power(n)));
         }
         has(en, "spies", std::format("T182T: +{}", rules.espionage.bonus_value[4]));
-        has(en, "spies", std::format("holds {} at most", rules.endgame.max_spies));
+        has(en, "spies", std::format("holds {} at most", sim::kMaxSpies));
         // The council.
         const sim::CouncilRules& c = rules.council;
         has(en, "council",
@@ -507,7 +513,7 @@ TEST_CASE("rule pages: the numbers of battles and of the end are those of the ru
         has(en, "ground", std::format("T187T: +{}", rules.combat.ground_armour[1][2]));
         has(en, "ground", std::format("T124T: +{}", rules.combat.ground_shield[1][2]));
         has_not(en, "ground", "T145T");  // the first rifle adds nothing
-        has(en, "events", std::format("begin after turn {}.", rules.events.first_turn));
+        has(en, "events", std::format("begin in turn {} at the earliest.", rules.events.first_turn));
         has(en, "events", std::format("Exploding stars come from turn {} on.", rules.events.late_turn));
         const sim::InvaderRules& i = rules.small.invaders;
         has(en, "invaders", std::format("Average start: first means in turn {}", i.delay[1] + i.period));
@@ -517,8 +523,8 @@ TEST_CASE("rule pages: the numbers of battles and of the end are those of the ru
                         i.human_weight_pct[2], i.human_weight_pct[4]));
         // Twentieths of a point (docs/re/economy.md "Job output").
         const auto& bonus = rules.economy.ai_production_bonus;
-        has(en, "difficulty", std::format("W328W: +{:.1f} industry", bonus[4] / 20.0));
-        has(en, "difficulty", std::format("W545W: {:.1f} industry", bonus[0] / 20.0));
+        has(en, "difficulty", std::format("W328W: +{} industry", bonus[4] / 20.0));
+        has(en, "difficulty", std::format("W545W: {} industry", bonus[0] / 20.0));
         const sim::EndgameRules& e = rules.endgame;
         has(en, "score", std::format("Field of research: {}", e.area_points));
         has(en, "score", std::format("Empire you beat: {}", e.conquest_points));
@@ -548,18 +554,55 @@ TEST_CASE("rule pages: the modifications of missiles do what the page says (#281
     state.ships.w16(1, sim::sf::missile_defence, 70);
     CHECK(combat.missile_evasion(1, 0, 0, kMissile) == 70);
     CHECK(combat.missile_evasion(1, 0, kHalfEvasion, kMissile) == 35);
-    // Which weapons take which: bits 9 to 13 for missiles, 8, 10 and 14 for all torpedoes, 12 for one of them.
-    const auto mask = [&rules](int weapon) { return rules.design.weapon_flags[static_cast<std::size_t>(weapon)][2]; };
-    for (const int missile : {14, 15, 16, 17}) {
-        CHECK(mask(missile) == 0x3E00);
+    // Which weapons take which: as the design screen offers them to an empire that has researched everything.
+    sim::DesignState known;
+    known.players = sim::RecordTable(sim::kDesignPlayerRecord, 1);
+    for (int field = 0xC4; field <= 0x116; ++field) {  // every field is finished
+        known.players.w8(0, field, 3);
     }
-    int fast = 0;
-    for (const int torpedo : {18, 19, 20}) {
-        CHECK((mask(torpedo) & 0x4500) == 0x4500);
-        CHECK((mask(torpedo) & 0x2A00) == 0);
-        fast += (mask(torpedo) & kFast) != 0 ? 1 : 0;
+    for (int tech = 1; tech < sim::kResearchApps; ++tech) {
+        known.players.w8(0, 0x117 + tech, 3);
     }
-    CHECK(fast == 1);
+    const sim::ShipDesign design(rules.design, known);
+    const std::string text = whole(Reader(rules).pages().at("missile-modifications"));
+    const auto listed = [&text](std::string_view before) {  // the numbers the sentence names
+        std::set<int> out;
+        const std::size_t begin = text.find(before);
+        REQUIRE(begin != std::string::npos);
+        const std::string line = text.substr(begin, text.find('.', begin) - begin);
+        for (int number = 1; number < 15; ++number) {
+            if (line.find(std::format("\"M{}M\"", number)) != std::string::npos) {
+                out.insert(number);
+            }
+        }
+        return out;
+    };
+    const auto offered = [&](int kind, bool by_all) {
+        std::set<int> some, all;
+        for (int number = 1; number < 15; ++number) {
+            all.insert(number);
+        }
+        for (int weapon = 1; weapon < sim::kDesignWeapons; ++weapon) {
+            const auto& row = rules.design.weapon[static_cast<std::size_t>(weapon)];
+            if (row[0] <= 0 || row[1] != kind) {
+                continue;
+            }
+            const int mods = sim::dsg::offered_mods(rules.design, design, known.players, 0, weapon);
+            for (int number = 1; number < 15; ++number) {
+                if ((mods >> number & 1) != 0) {
+                    some.insert(number);
+                } else {
+                    all.erase(number);
+                }
+            }
+        }
+        return by_all ? all : some;
+    };
+    CHECK(listed("Missiles take ") == offered(1, false));
+    CHECK(listed("Torpedoes take ") == offered(2, true));
+    CHECK(listed("Only some torpedoes take ") == std::set<int>{5});
+    CHECK(offered(2, false).contains(5));
+    CHECK_FALSE(offered(2, false).contains(12));
 }
 
 // The sentences follow the switches of the game, as the older pages did (#706, #1692).
@@ -582,6 +625,13 @@ TEST_CASE("rule pages: they say what the switches of the game make of the rules 
     has(none, "breakthrough", "also those above the cost.");
     has(with({"opt.research.keep_surplus"}), "breakthrough", "count for the next field");
     has(none, "score", "Guardian of Orion beaten: 100");
+    // What a loser may keep, who stops a take-over, and what a captured ship may do.
+    has(none, "retreat", "one that the battle destroyed still counts");
+    has_not(with({"fix.combat.lost_colony_retreat"}), "retreat", "still counts");
+    has(none, "ground", "who hunts spies");
+    has(with({"fix.leaders.mind_reader_guard"}), "ground", "who reads minds");
+    has_not(none, "boarding", "rests until the battle is over");
+    has(with({"fix.combat.captured_ship_rests"}), "boarding", "rests until the battle is over");
     app::PlayRules changed = rules;
     changed.endgame.no_orion = true;
     has_not(Reader(changed).pages(), "score", "Orion");
@@ -592,6 +642,53 @@ TEST_CASE("rule pages: they say what the switches of the game make of the rules 
     has_not(Reader(changed).pages(), "hitting", "as its rules say");
     changed.combat.distance = sim::DistanceWeight::strong;
     has(Reader(changed).pages(), "hitting", "only by half, as its rules say.");
+}
+
+// What a game does not have is not promised: the council with several people, invaders, battles by hand.
+TEST_CASE("rule pages: they promise only what the running game has (#2817)", "[app][book]") {
+    const app::PlayRules rules = rules_of(0);
+    Reader reader(rules);
+    has(reader.pages(), "ending", "|council> elects you");
+    has(reader.pages(), "ending", "home.");
+    has_not(reader.pages(), "boarding", "In this game");
+    reader.game = {.stars = 71, .size = 3, .empires = 5, .invaders = false, .tactical = false, .several_people = true};
+    const auto few = reader.pages();
+    has(few, "ending", "You win when no other empire is left.");
+    has_not(few, "ending", "elect");
+    has_not(few, "ending", "|invaders'> home");
+    for (const std::string id : {"hitting", "damage", "missiles", "retreat", "boarding"}) {
+        has(few, id, "In this game all battles are <rule:computed|worked out at once>");
+    }
+    has(few, "missile-modifications", "In this game ships are designed by themselves");
+}
+
+// Values only a mod has: the page says nothing false.
+TEST_CASE("rule pages: odd numbers of a mod make no sentence false (#2817)", "[app][book]") {
+    app::PlayRules rules = rules_of(0);
+    rules.economy.integration_rate[0] = 0;
+    rules.economy.buy_rate = {2, 2, 2};
+    rules.economy.ai_production_bonus[1] = -1;
+    rules.economy.barracks_morale[0] = 0;
+    rules.economy.size_pop_base[2] = 100;
+    rules.endgame.pick_flat = 50;
+    rules.small.treaty_trade_pct[1] = 80;
+    const auto en = Reader(rules).pages();
+    has(en, "conquered", "R474R: never");
+    has_not(en, "buying", "it pays to wait");
+    has(en, "difficulty", "W280W: -0.05 industry");
+    has(en, "morale", "Barracks, R474R: +0%");
+    has(en, "morale", "Barracks, R475R: +20%");
+    has(en, "score", "the sum counts only as 50%");
+    has(en, "trade", "Trade, T42T: 80% of the value");
+    // No more people than a colony has places, as the game counts.
+    Colony c(rules.economy);
+    c.state.planets.w8(0, 8, 7);
+    c.people(1);
+    sim::Economy economy(c.state, c.rules);
+    economy.colony_pass(0);
+    CHECK(economy.max_population(0, 0) == sim::kMostPeople);
+    has(en, "population", std::format("room for {}.", economy.max_population(0, 0)));
+    has(en, "population", std::format("More than {} never fit", sim::kMostPeople));
 }
 
 // #2813: the page about gravity names every class with the numbers of the rules, also for those used to another one.
@@ -635,6 +732,9 @@ TEST_CASE("rule pages: the text of a race pick loses the prices of the data (#28
     CHECK(without_pick_prices("(Costo: -5) Le razze (2).") == "Le razze (2).");
     CHECK(without_pick_prices("They grow. Never below 1. Steps are -0.5 a [-4], +1 b [3].  ") ==
           "They grow. Never below 1.");
+    CHECK(without_pick_prices("They grow. Two (2) survive. Keep them.") == "They grow. Two (2) survive. Keep them.");
+    CHECK(without_pick_prices("They grow. One (1) or two (2). Keep them.") ==
+          "They grow. One (1) or two (2). Keep them.");
     CHECK(without_pick_prices("Sie wachsen.\nStufen: -10 (-2), 10 (2).") == "Sie wachsen.");
     // Nothing of that kind: as it is, also a text of a mod.
     for (const std::string text : {"", "Plain words.", "Two of 10 (or more): fine.", "[4] stars", "Cost[8]:"}) {

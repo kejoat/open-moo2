@@ -125,9 +125,15 @@ std::string signed_num(std::int64_t value) {
     return std::format("{:+}", value);
 }
 
-std::string tenths(std::int64_t value, Language language) {
-    const std::int64_t all = std::abs(value);
-    return std::format("{}{}{}{}", value < 0 ? "-" : "", all / 10, language == Language::german ? "," : ".", all % 10);
+std::string decimal(std::int64_t value, int parts, Language language) {
+    std::int64_t rest = std::abs(value) % parts;
+    std::string digits;
+    for (int place = parts / 10; place > 0 && rest > 0; place /= 10) {
+        digits += static_cast<char>('0' + rest / place);
+        rest %= place;
+    }
+    return std::format("{}{}{}{}", value < 0 ? "-" : "", std::abs(value) / parts,
+                       digits.empty() ? "" : (language == Language::german ? "," : "."), digits);
 }
 
 std::vector<RuleHeading> rule_pages(const RulesBook& book) {
@@ -224,22 +230,27 @@ std::string without_pick_prices(std::string text) {
             break;
         }
     }
-    // The steps of a trait: the last sentence, which holds nothing but amounts and prices.
+    // The steps of a trait: the last sentence, when it has two prices or more and ends with one.
+    std::size_t first = 0;
+    std::size_t last_end = 0;
+    int prices = 0;
     for (std::size_t at = 0; at < text.size(); ++at) {
-        if (price_end(text, at) == 0) {
-            continue;
+        if (const std::size_t end = price_end(text, at); end != 0) {
+            first = prices == 0 ? at : first;
+            last_end = end;
+            ++prices;
         }
-        std::size_t begin = at;
-        while (begin > 1 && !(blank(text[begin - 1]) && (text[begin - 2] == '.' || text[begin - 2] == '!'))) {
-            --begin;
-        }
-        if (begin > 1) {
-            text.erase(begin);
-            while (!text.empty() && blank(text.back())) {
-                text.pop_back();
-            }
-        }
-        break;
+    }
+    if (prices < 2 || text.find_first_not_of(". \n", last_end) != std::string::npos) {
+        return text;
+    }
+    std::size_t begin = first;
+    while (begin > 1 && !(blank(text[begin - 1]) && (text[begin - 2] == '.' || text[begin - 2] == '!'))) {
+        --begin;
+    }
+    if (begin > 1) {
+        text.erase(begin);
+        text.erase(text.find_last_not_of(" \n") + 1);
     }
     return text;
 }

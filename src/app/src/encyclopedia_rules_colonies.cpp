@@ -28,10 +28,6 @@ std::string word_mark(std::size_t word) {
     return "{w" + num(static_cast<std::int64_t>(word)) + "}";
 }
 
-// By government 0..7: a trait of the race or the technology that brings it.
-constexpr std::array<std::string_view, 8> kForms{"{t474}", "{42}", "{t475}", "{92}",
-                                                 "{t476}", "{65}", "{t477}", "{77}"};
-
 void food(RuleWriter& w) {
     constexpr int kStarvation = 20;  // turns in which one missing food costs an inhabitant: 1000 / (2 x 25)
     w.page("food", "Food and hunger", "Nahrung und Hunger", "eat starve starvation famine farmer harvest",
@@ -74,8 +70,8 @@ void food(RuleWriter& w) {
 void freighters(RuleWriter& w) {
     w.page("freighters", "Freighters", "Frachter", "transport carry food colonists cargo",
            "Transport Nahrung Kolonisten befördern Fracht")
-        .fact("For 1 food", "Für 1 Nahrung", "1 freighter", "1 Frachter")
-        .fact("For 1 colonist", "Für 1 Kolonist", "5 freighters", "5 Frachter")
+        .fact("For 1 food", "Je Nahrung", "1 freighter", "1 Frachter")
+        .fact("For 1 colonist", "Je Kolonist", "5 freighters", "5 Frachter")
         .fact("Upkeep", "Unterhalt", "1 BC a turn for 2 in use", "1 BC je Spielzug für 2 im Einsatz")
         .say(
             "Freighters bring food to colonies that have too little and <rule:settling|colonists> to another star. "
@@ -144,15 +140,16 @@ void population(RuleWriter& w) {
                  word_mark(ui::kPlanetClimateWords[kClimate]) + " (%2%): room for %3.",
              std::string{"Beispiel: Größe "} + word_mark(ui::kPlanetSizeWords[kMediumPlanet]) + " (%1), Klima " +
                  word_mark(ui::kPlanetClimateWords[kClimate]) + " (%2 %): Platz für %3.",
-             {num(base), num(percent), num((percent * base + 50) / 100)})
+             {num(base), num(percent), num(std::min((percent * base + 50) / 100, sim::kMostPeople))})
         .part()
         .say(
             "Each race has its own limit. With {r455} it is 2 to 10 higher, the more the larger the planet. With "
             "{r466} the climate counts 25 percentage points more, up to 100. For people with {r454} wet worlds are "
-            "better than they look.",
+            "better than they look. More than %1 never fit on a planet.",
             "Jedes Volk hat seine eigene Grenze. Mit {r455} liegt sie um 2 bis 10 höher, je größer der Planet, desto "
             "mehr. Mit {r466} zählt das Klima 25 Prozentpunkte mehr, höchstens 100. Für Leute mit {r454} sind nasse "
-            "Welten besser, als sie aussehen.")
+            "Welten besser, als sie aussehen. Mehr als %1 passen auf keinen Planeten.",
+            {num(sim::kMostPeople)})
         .say("{3}: +5 in every colony.", "{3}: +5 in jeder Kolonie.")
         .say("{61}: +2 in the colony.", "{61}: +2 in der Kolonie.")
         .say("{183}: the climate gets milder step by step.", "{183}: Das Klima wird Schritt für Schritt milder.")
@@ -206,7 +203,8 @@ void morale(RuleWriter& w) {
            "Stimmung Zufriedenheit Unruhe Kaserne Hauptstadt")
         .fact("{t474}", "{t474}", "%1%", "%1 %", {percent_of(e.government_morale[0])})
         .fact("{t475}", "{t475}", "%1%", "%1 %", {percent_of(e.government_morale[2])})
-        .fact("Barracks, not {t476}", "Kaserne, nicht {t476}", "%1%", "%1 %", {percent_of(e.barracks_morale[2])})
+        .fact("Barracks, {t474}", "Kaserne, {t474}", "%1%", "%1 %", {percent_of(e.barracks_morale[0])})
+        .fact("Barracks, {t475}", "Kaserne, {t475}", "%1%", "%1 %", {percent_of(e.barracks_morale[2])})
         .fact("Several races", "Mehrere Völker", "-20%", "-20 %")
         .fact("{86}", "{86}", "+20%", "+20 %")
         .fact("{141}", "{141}", "+30%", "+30 %")
@@ -223,10 +221,10 @@ void morale(RuleWriter& w) {
             "zahlen: +20 % Moral geben 20 % der Grundleistung dazu, -20 % ziehen 20 % ab.")
         .part()
         .say(
-            "Under {r474} and {r475} every colony begins below zero. A barracks for infantry or tanks makes up for "
-            "it; both together do not count twice. Under {r476} they do nothing for the morale.",
-            "Unter {r474} und {r475} beginnt jede Kolonie unter null. Eine Kaserne für Infanterie oder Panzer gleicht "
-            "das aus; beide zusammen zählen nicht doppelt. Unter {r476} bringen sie keine Moral.")
+            "Under {r474} and {r475} every colony begins below zero. A barracks for infantry or tanks helps against "
+            "that; both together do not count twice. Under {r476} they do nothing for the morale.",
+            "Unter {r474} und {r475} beginnt jede Kolonie unter null. Eine Kaserne für Infanterie oder Panzer hilft "
+            "dagegen; beide zusammen zählen nicht doppelt. Unter {r476} bringen sie keine Moral.")
         .say("If people of several races live in a colony, morale falls; natives and androids do not count.",
              "Leben Leute mehrerer Völker in einer Kolonie, sinkt die Moral; Eingeborene und Androiden zählen nicht.")
         .say("{5}: this penalty is gone.", "{5}: Dieser Abzug entfällt.")
@@ -264,7 +262,8 @@ void pollution(RuleWriter& w) {
                  " leisten die Arbeiter %1. %2 schaden nicht, vom Rest geht die Hälfte verloren: Es bleiben %3.",
              {num(made), num(clean), num(made - lost)})
         .part()
-        .say("What buildings make by themselves does not pollute.", "Was Gebäude selbst erzeugen, verschmutzt nicht.")
+        .say("What most buildings make by themselves does not pollute.",
+             "Was die meisten Gebäude selbst erzeugen, verschmutzt nicht.")
         .say("The only exception is {154}.", "Einzige Ausnahme ist {154}.")
         .say(
             "People with the trait {r466} do not pollute, neither do androids: the more of them live there, the less "
@@ -286,9 +285,13 @@ void conquered(RuleWriter& w) {
            "assimilation assimilate integrate rebellion revolt uprising foreign",
            "Assimilation Eingliederung eingliedern Aufstand Rebellion erheben fremd");
     for (std::size_t g = 0; g < kForms.size(); ++g) {
-        const std::int32_t rate = std::max(e.integration_rate[g], 1);
-        w.fact(kForms[g], kForms[g], "one in %1 turns", "einer in %1 Spielzügen",
-               {num((kAssimilated + rate - 1) / rate)});
+        const std::int32_t rate = e.integration_rate[g];
+        if (rate <= 0) {
+            w.fact(kForms[g], kForms[g], "never", "nie");
+        } else {
+            w.fact(kForms[g], kForms[g], "one in %1 turns", "einer in %1 Spielzügen",
+                   {num((kAssimilated + rate - 1) / rate)});
+        }
     }
     w.say(
          "People of another race whose colony you conquer work 25% less until they are assimilated, one after the "
@@ -323,10 +326,11 @@ void settling(RuleWriter& w) {
         .say(
             "{109}: founds an outpost, also on asteroids and gas giants. Nobody lives there, but it "
             "<rule:speed|extends "
-            "the range> of your ships like a colony. Later a colony ship can turn it into a real one.",
+            "the range> of your ships like a colony. If it stands on a planet, a colony ship can later turn it into a "
+            "real one.",
             "{109}: gründet einen Außenposten, auch auf Asteroiden und Gasriesen. Dort lebt niemand, aber er "
-            "<rule:speed|vergrößert die Reichweite> deiner Schiffe wie eine Kolonie. Später kann ein Kolonieschiff "
-            "eine echte daraus machen.")
+            "<rule:speed|vergrößert die Reichweite> deiner Schiffe wie eine Kolonie. Steht er auf einem Planeten, kann "
+            "ein Kolonieschiff später eine echte daraus machen.")
         .part()
         .say(
             "You can also move colonists from one colony to another. At the same star that happens at once. To "
@@ -421,17 +425,20 @@ void buying(RuleWriter& w) {
         .fact("From 1/10 to 1/2", "Von 1/10 bis 1/2", "%1 BC a point", "%1 BC je Punkt", {num(e.buy_rate[1])})
         .fact("First tenth", "Erstes Zehntel", "%1 BC a point", "%1 BC je Punkt", {num(e.buy_rate[2])})
         .say(
-            "BUY pays for all that is missing of the first item in the build list. It is ready at the end of the turn. "
-            "The less is done, the dearer is each point, so it pays to wait until half of it is there.",
+            "BUY pays for all that is missing of the first item in the build list. It is ready at the end of the turn.",
             "Ein Kauf bezahlt alles, was am ersten Eintrag der Bauliste noch fehlt. Er ist am Ende des Spielzugs "
-            "fertig. Je weniger getan ist, desto teurer ist jeder Punkt. Es lohnt sich also zu warten, bis die Hälfte "
-            "da ist.")
-        .say(
-            "Example: something for %1 industry costs %2 BC when nothing is done yet, %3 BC when a tenth is done, and "
-            "%4 BC when half is done.",
-            "Beispiel: Etwas für %1 Industrie kostet %2 BC, wenn noch nichts getan ist, %3 BC, wenn ein Zehntel getan "
-            "ist, und %4 BC, wenn die Hälfte getan ist.",
-            {num(kPrice), price(0), price(kPrice / 10), price(kPrice / 2)})
+            "fertig.");
+    if (e.buy_rate[0] < e.buy_rate[1] && e.buy_rate[1] <= e.buy_rate[2]) {
+        w.say(
+            "The less is done, the dearer is each point, so it pays to wait until half of it is there.",
+            "Je weniger getan ist, desto teurer ist jeder Punkt. Es lohnt sich also zu warten, bis die Hälfte da ist.");
+    }
+    w.say(
+         "Example: something for %1 industry costs %2 BC when nothing is done yet, %3 BC when a tenth is done, and "
+         "%4 BC when half is done.",
+         "Beispiel: Etwas für %1 Industrie kostet %2 BC, wenn noch nichts getan ist, %3 BC, wenn ein Zehntel getan "
+         "ist, und %4 BC, wenn die Hälfte getan ist.",
+         {num(kPrice), price(0), price(kPrice / 10), price(kPrice / 2)})
         .part()
         .say(
             "What the colony makes in that turn is not lost, it counts for the next item. You can buy once a turn in "
@@ -481,8 +488,8 @@ void deficit(RuleWriter& w) {
     w.page("deficit", "When the money runs out", "Wenn das Geld ausgeht", "debt bankrupt deficit sell scrap broke",
            "Schulden Bankrott Pleite Verkauf verschrotten Minus")
         .fact("1.", "1.", "most buildings with upkeep", "die meisten Gebäude mit Unterhalt")
-        .fact("2.", "2.", "outpost ships, then troop ships, then warships",
-              "Außenposten-, dann Truppen-, dann Kriegsschiffe")
+        .fact("2.", "2.", "outpost ships, then troop ships and warships",
+              "Außenposten-, dann Truppen- und Kriegsschiffe")
         .fact("3.", "3.", "buildings for industry and money", "Gebäude für Industrie und Geld")
         .fact("4.", "4.", "colony ships", "Kolonieschiffe")
         .fact("5.", "5.", "spies", "Spione")
@@ -497,12 +504,12 @@ void deficit(RuleWriter& w) {
             "es reicht.")
         .part()
         .say(
-            "The cheapest building and the weakest warship go first; some important buildings are kept "
-            "longer. A building brings half of its price, a ship at one of your colonies a quarter, "
-            "elsewhere nothing.",
-            "Das billigste Gebäude und das schwächste Kriegsschiff sind zuerst dran; einige wichtige Gebäude "
-            "bleiben länger. Ein Gebäude bringt die Hälfte seines Preises, ein Schiff bei einer deiner "
-            "Kolonien ein Viertel, anderswo nichts.")
+            "The cheapest building and the weakest warship go first; some important buildings are kept longer. A "
+            "building brings half of its price. A ship brings a quarter, but only at one of your colonies, so ships "
+            "there go before those elsewhere.",
+            "Das billigste Gebäude und das schwächste Kriegsschiff sind zuerst dran; einige wichtige Gebäude bleiben "
+            "länger. Ein Gebäude bringt die Hälfte seines Preises. Ein Schiff bringt ein Viertel, aber nur bei einer "
+            "deiner Kolonien; darum gehen Schiffe dort vor denen anderswo.")
         .say(
             "If you use more than a third above your <rule:command|command points>, ships go before "
             "everything else.",
@@ -562,12 +569,12 @@ void research_pages(RuleWriter& w) {
     w.page("breakthrough", "Research breakthrough", "Durchbruch in der Forschung",
            "technology chance points surplus finished", "Technologie Chance Punkte Überschuss fertig")
         .say(
-            "When the collected points reach the cost of a field, it is not finished yet. From then on every turn has "
-            "a chance of success, and it grows with the points above the cost: a tenth more than the cost gives 10%, "
-            "twice the cost 100%.",
-            "Erreichen die gesammelten Punkte die Kosten eines Gebiets, ist es noch nicht fertig. Von da an gibt es in "
-            "jedem Spielzug eine Chance, und sie wächst mit den Punkten über den Kosten: ein Zehntel mehr als die "
-            "Kosten gibt 10 %, das Doppelte der Kosten 100 %.");
+            "When the collected points reach the cost of a field, it is not finished yet. Only points above the cost "
+            "give a chance, anew in every turn: at least 1%, with a tenth more than the cost 10%, with twice the cost "
+            "100%.",
+            "Erreichen die gesammelten Punkte die Kosten eines Gebiets, ist es noch nicht fertig. Erst Punkte über den "
+            "Kosten geben eine Chance, in jedem Spielzug neu: mindestens 1 %, bei einem Zehntel mehr als den Kosten 10 "
+            "%, beim Doppelten 100 %.");
     if (w.on("opt.research.keep_surplus")) {
         w.say(
             "When it succeeds, only the cost is used up: the points above it count for the next field, as the rules "
