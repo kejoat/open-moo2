@@ -47,6 +47,7 @@ enum class Fault : std::uint8_t {
     leader_earlier,        // leader, earlier map
     leader_brought,        // leader
     no_reserve,            // a fleet can be empty on Hard
+    officers_stay,         // -; "bring" takes ships, and neither this map nor a later one takes leaders
     // somebody speaks
     scene_never_shown,     // scene
     speaker_between_maps,  // empire, scene; a sequence shows the scene, and no map is there

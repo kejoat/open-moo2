@@ -98,6 +98,18 @@ void bring_plans(Bag& along, const Bag& bag, const Bring& bring, sim::TurnState&
 // What some map behind this station takes at this level, the station itself not counted: what waits now has a chance.
 struct TakenBehind {
     bool leaders = false, ships = false, designs = false;
+    // The largest hull that one of them takes, and one that takes leaders, too; -1 = none (#2886).
+    int hull = 5, officer_hull = 5;
+    // One of them takes leaders when no map takes ships any more: an officer goes there without his ship.
+    bool officer_alone = false;
+    // Whether one of them can take this ship. Its officer comes along with it or not at all.
+    [[nodiscard]] bool takes(const sim::FleetShip& ship) const {
+        return ships && ship.design.hull <= (ship.officer >= 0 ? officer_hull : hull);
+    }
+    // The same for its officer, who waits with it: he goes on alone only when no map takes ships any more.
+    [[nodiscard]] bool takes_officer(const sim::FleetShip& ship) const {
+        return leaders && (!ships || officer_alone || takes(ship));
+    }
 };
 [[nodiscard]] TakenBehind taken_behind(const Campaign& campaign, std::string_view station, Level level);
 

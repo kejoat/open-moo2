@@ -310,17 +310,35 @@ TEST_CASE("campaign fleet: one page marks a ship with its officer or a ship alon
                      "Nur Anführer warten auf eine spätere Karte."},
           std::tuple{campaign::TakenBehind{false, true, true}, "Only ships wait for a later map.",
                      "Nur Schiffe warten auf eine spätere Karte."},
+          // The ship with the officer can never come, the other one can (#2886).
+          std::tuple{campaign::TakenBehind{.leaders = true, .ships = true, .officer_hull = -1},
+                     "Not all of the others can wait.", "Nicht alle übrigen können warten."},
           std::tuple{campaign::TakenBehind{false, false, true}, "The others stay behind for good.",
                      "Die übrigen bleiben für immer zurück."}}) {
         for (const Language language : {Language::english, Language::german}) {
             g.session.language = language;
-            const app::LeaderBox box(g.session, nullptr, fonts, {}, choice, {}, 0, ui::BoxPlace::screen, {}, {}, {},
+            auto open = choice;  // nobody is marked yet
+            open.rows[0].marked = open.rows[1].marked = false;
+            const app::LeaderBox box(g.session, nullptr, fonts, {}, open, {}, 0, ui::BoxPlace::screen, {}, {}, {},
                                      later);
             CHECK(box.about_others() == render::utf8_to_font_text(language == Language::german ? de : en));
+            // The ship with the officer comes along: the others are the other ship, and it is asked for alone.
+            const app::LeaderBox one(g.session, nullptr, fonts, {}, choice, {}, 0, ui::BoxPlace::screen, {}, {}, {},
+                                     later);
+            CHECK(one.about_others() ==
+                  render::utf8_to_font_text(
+                      language == Language::german
+                          ? (later.ships ? "Die übrigen warten auf eine spätere Karte."
+                                         : "Die übrigen bleiben für immer zurück.")
+                          : (later.ships ? "The others wait for a later map." : "The others stay behind for good.")));
             auto alone = choice;  // no leader: what becomes of leaders says nothing
             alone.rows = {{{-1, 0}, 0, true, false, 0}, {{-1, 0}, 0, true, false, 1}};
             const app::LeaderBox ships(g.session, nullptr, fonts, {}, alone, {}, 0, ui::BoxPlace::screen, {}, {}, {},
                                        later);
+            if (later.ships && later.officer_hull < 0) {
+                CHECK(ships.about_others() == render::utf8_to_font_text(language == Language::german ? de : en));
+                continue;  // the one with the officer cannot, the other one can
+            }
             const bool wait = later.ships;
             CHECK(ships.about_others() ==
                   render::utf8_to_font_text(
@@ -618,6 +636,71 @@ TEST_CASE("campaign fleet: the first map that takes nobody any more says so in o
         CHECK(boxes(none, all, "second", bag).find(end) == std::string::npos);
         CHECK(boxes("", all, "third", bag).find(end) == std::string::npos);
         CHECK(boxes("", "", "third", bag).find(end) == std::string::npos);
+    }
+}
+
+TEST_CASE("campaign fleet: a ship waits only for a map that can take it (#2886)", "[app][campaign][bag]") {
+    auto g = test::saves::running_game("campaign-never-taken", save::SidecarMode::modern);
+    auto& s = g.session;
+    using sim::ShipPass;
+    const auto page = [&](const std::string& second, const std::string& third, Bag bag, std::vector<ShipPass> why) {
+        auto json = test::with(three_maps(false), R"("id": "second",)", R"("id": "second", )" + second);
+        json = test::with(json, R"("id": "third", "kind": "map",)", R"("id": "third", "kind": "map", )" + third);
+        app::CampaignGame game;
+        game.package = package_of(json);
+        game.run = campaign::start_run(*game.package, campaign::Level::normal, 5);
+        game.run.results.push_back({.station = "first", .result = "won", .turns = 2});
+        game.run.station = "second";
+        game.run.bag = std::move(bag);
+        game.along.ship_results = std::move(why);
+        game.mission = campaign::make_mission(game.package->campaign, game.station().map, game.run.level);
+        game.state = campaign::start_map(game.run, game.mission);
+        const auto box = app::briefing_boxes(s, game).front();
+        return box.text + "\n" + box.details;
+    };
+    const auto has = [](const std::string& text, std::string_view part) { return text.find(part) != text.npos; };
+    const std::string ships = R"("bring": { "ships": {} }, )",
+                      small = R"("bring": { "leaders": {}, "ships": { "max_hull": 2 } }, )",
+                      leaders = R"("bring": { "leaders": {} }, )",
+                      both = R"("bring": { "leaders": {}, "ships": {} }, )";
+    const Bag with_officer{.leaders = {{3, 50}}, .ships = {{.design = {.name = "Flag"}, .officer = 3}}};
+    for (const bool de : {false, true}) {
+        CAPTURE(de);
+        s.language = de ? Language::german : Language::english;
+        const std::string stays = de ? "Zurück bleiben, weil" : "Staying behind, as",
+                          waits = de ? "Auf eine spätere Karte warten" : "Waiting for a later map",
+                          officer = de ? "1 Schiff: der Offizier kann nicht" : "1 ship: the officer cannot",
+                          size = de ? "1 Schiff: zu groß" : "1 ship: too large",
+                          one_stays = de ? "bleibt zurück: " : "stays behind: ",
+                          one_waits = de ? "wartet: " : "waits: ";
+        // No later map takes leaders, so the pair never comes.
+        std::string text = page(ships, ships, with_officer, {ShipPass::officer});
+        INFO(text);
+        CHECK((has(text, stays) && has(text, officer) && has(text, one_stays)));
+        CHECK_FALSE((has(text, waits) || has(text, one_waits)));
+        // One does: now they wait, the leader as well.
+        text = page(ships, both, with_officer, {ShipPass::officer});
+        CHECK((has(text, waits) && has(text, one_waits)));
+        CHECK_FALSE((has(text, stays) || has(text, one_stays)));
+        // It takes leaders, but no ships any more: the officer goes there alone, the ship stays.
+        text = page(ships, leaders, with_officer, {ShipPass::officer});
+        CHECK((has(text, waits) && has(text, stays) && has(text, one_stays)));
+        // Too large for this map and for every later one. A smaller one beside it that was not chosen waits.
+        Bag fleet = with_officer;
+        fleet.ships.front().design = {.name = "Giant", .hull = 3, .picture = 24};
+        fleet.ships.push_back({.design = {.name = "Courier"}});
+        text = page(small, small, fleet, {ShipPass::size, ShipPass::left});
+        INFO(text);
+        CHECK((has(text, stays) && has(text, size) && has(text, waits)));
+        CHECK(text.find(waits) < text.find(stays));
+        CHECK(text.find(stays) < text.find(size));
+        CHECK(has(text, de ? "Courier (0 XP) wartet: " : "Courier (0 XP) waits: "));
+        CHECK(has(text, de ? "(0 XP) bleibt zurück: zu groß" : "(0 XP) stays behind: too large"));
+        // Of one reason one can wait and one cannot.
+        text = page(small, both, fleet, {ShipPass::space, ShipPass::space});
+        CHECK_FALSE(has(text, stays));
+        text = page(small, small, fleet, {ShipPass::space, ShipPass::space});
+        CHECK((has(text, stays) && has(text, waits)));
     }
 }
 

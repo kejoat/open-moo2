@@ -166,10 +166,9 @@ void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules&
     }
 }
 
-}  // namespace
-
-TakenBehind taken_behind(const Campaign& campaign, std::string_view station, Level level) {
-    TakenBehind out;
+// The stations behind this one, each once; itself only when a way leads back to it.
+std::vector<const Station*> stations_behind(const Campaign& campaign, std::string_view station) {
+    std::vector<const Station*> out;
     std::set<std::string_view> visited;
     std::vector<std::string_view> open;
     const auto follow = [&](const Station& from) {
@@ -187,12 +186,35 @@ TakenBehind taken_behind(const Campaign& campaign, std::string_view station, Lev
         if (!next || !visited.insert(id).second) {
             continue;
         }
-        const auto& bring = next->map.bring;
-        out.leaders =
-            out.leaders || (bring.leaders && (!bring.leaders->choose || bring.leaders->choose->at(level) > 0));
-        out.ships = out.ships || (bring.ships && bring.ships->choose.at(level) > 0);
-        out.designs = out.designs || bring.designs;
+        out.push_back(next);
         follow(*next);
+    }
+    return out;
+}
+bool takes_leaders(const Station& s, Level level) {
+    const auto& leaders = s.map.bring.leaders;
+    return leaders && (!leaders->choose || leaders->choose->at(level) > 0);
+}
+bool takes_ships(const Station& s, Level level) {
+    return s.map.bring.ships && s.map.bring.ships->choose.at(level) > 0;
+}
+
+}  // namespace
+
+TakenBehind taken_behind(const Campaign& campaign, std::string_view station, Level level) {
+    TakenBehind out{.hull = -1, .officer_hull = -1};
+    for (const Station* const s : stations_behind(campaign, station)) {
+        const bool leaders = takes_leaders(*s, level);
+        out.leaders = out.leaders || leaders;
+        out.designs = out.designs || s->map.bring.designs;
+        if (takes_ships(*s, level)) {
+            out.ships = true;
+            out.hull = std::max(out.hull, s->map.bring.ships->max_hull);
+            out.officer_hull = std::max(out.officer_hull, leaders ? s->map.bring.ships->max_hull : -1);
+        } else if (leaders && !out.officer_alone) {  // see release_officers()
+            out.officer_alone = std::ranges::none_of(stations_behind(campaign, s->id),
+                                                     [&](const Station* l) { return takes_ships(*l, level); });
+        }
     }
     return out;
 }

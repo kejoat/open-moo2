@@ -177,17 +177,41 @@ ui::Transition LeaderBox::tick() {
 }
 
 std::string LeaderBox::about_others() const {
-    const bool leaders = std::ranges::any_of(choice_.rows, [](const auto& row) { return row.leader.number >= 0; });
-    const bool ships = !choice_.ships.empty();
-    const bool leaders_wait = leaders && later_.leaders, ships_wait = ships && later_.ships;
-    if (!leaders_wait && !ships_wait) {
+    const auto takes = [this](const sim::FleetShip& s) { return later_.takes(s); };
+    // An officer waits with his ship, or goes on alone when no map takes ships any more.
+    const auto leader_waits = [&](const campaign::LeaderChoice::Row& row) {
+        const auto ship = static_cast<std::size_t>(row.ship);
+        return row.ship < 0 || ship >= choice_.ships.size() ? later_.leaders
+                                                            : later_.takes_officer(choice_.ships[ship]);
+    };
+    std::size_t leaders = 0, leaders_wait = 0, ships = 0, ships_wait = 0;
+    for (const auto& row : choice_.rows) {
+        if (row.marked) {
+            continue;  // this one comes along
+        }
+        if (const auto ship = static_cast<std::size_t>(row.ship); row.ship >= 0 && ship < choice_.ships.size()) {
+            ++ships;
+            ships_wait += takes(choice_.ships[ship]) ? std::size_t{1} : std::size_t{0};
+        }
+        if (row.leader.number >= 0) {
+            ++leaders;
+            leaders_wait += leader_waits(row) ? std::size_t{1} : std::size_t{0};
+        }
+    }
+    if (leaders + ships == 0) {
+        return {};
+    }
+    if (leaders_wait + ships_wait == 0) {
         return say("The others stay behind for good.", "Die übrigen bleiben für immer zurück.");
     }
     if (leaders_wait == leaders && ships_wait == ships) {
         return say("The others wait for a later map.", "Die übrigen warten auf eine spätere Karte.");
     }
-    return leaders_wait ? say("Only leaders wait for a later map.", "Nur Anführer warten auf eine spätere Karte.")
-                        : say("Only ships wait for a later map.", "Nur Schiffe warten auf eine spätere Karte.");
+    if ((leaders_wait > 0 && leaders_wait < leaders) || (ships_wait > 0 && ships_wait < ships)) {
+        return say("Not all of the others can wait.", "Nicht alle übrigen können warten.");
+    }
+    return leaders_wait > 0 ? say("Only leaders wait for a later map.", "Nur Anführer warten auf eine spätere Karte.")
+                            : say("Only ships wait for a later map.", "Nur Schiffe warten auf eine spätere Karte.");
 }
 
 ui::Transition LeaderBox::click(render::Point at) {

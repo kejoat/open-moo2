@@ -11,6 +11,7 @@
 #include <set>
 #include <utility>
 
+#include "openmoo2/campaign/bag.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/research.hpp"
 #include "openmoo2/core/sha256.hpp"
@@ -924,6 +925,20 @@ private:
         }
     }
 
+    // Whether ships come to this map on some level on which neither it nor a later map takes leaders (#2886).
+    [[nodiscard]] bool officers_stay(const Station& s) const {
+        const Bring& bring = s.map.bring;
+        for (std::size_t i = 0; i < kLevels; ++i) {
+            const auto level = static_cast<Level>(i);
+            const bool leaders = bring.leaders && (!bring.leaders->choose || bring.leaders->choose->at(level) > 0);
+            if (c_.open.levels[i] && bring.ships && bring.ships->choose.at(level) > 0 && !leaders &&
+                !taken_behind(c_, s.id, level).leaders) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Something is to come along into a map that no way from another map leads to. Only a warning: the lower bound of
     // the money gives something there all the same.
     void bring_from_nowhere() {
@@ -957,6 +972,10 @@ private:
                        ships->choose.at(Level::hard) > 0 && !ships->at_least.at(Level::hard)) {
                 station_ = s.id;
                 problem(s.map.bring.line, Fault::no_reserve, {}, true);
+            }
+            if (ships && behind.contains(s.id) && officers_stay(s)) {
+                station_ = s.id;
+                problem(s.map.bring.line, Fault::officers_stay, {}, true);
             }
         }
         station_.clear();
