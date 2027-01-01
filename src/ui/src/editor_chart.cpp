@@ -1928,10 +1928,12 @@ std::optional<std::pair<std::string, std::string>> ChartScreen::help_of(int id) 
         Help{kRanks,
              kRanks,
              {"Ranks", "Ränge"},
-             {"The card at the end names a rank, by the points of the whole campaign. Here you give the ranks names of "
-              "your own. Without that the game has five: Cadet, Lieutenant, Captain, Commodore, Admiral.",
-              "Die Urkunde am Ende nennt einen Rang, nach den Punkten der ganzen Kampagne. Hier gibst du den Rängen "
-              "eigene Namen. Sonst hat das Spiel fünf: Kadett, Leutnant, Kapitän, Kommodore, Admiral."}},
+             {"The card at the end names a rank, by the points of the whole campaign, whatever ending it is. Here you "
+              "give the ranks names of your own. Without that the game has five: Cadet, Lieutenant, Captain, "
+              "Commodore, Admiral.",
+              "Die Urkunde am Ende nennt einen Rang, nach den Punkten der ganzen Kampagne, bei jedem Ende. Hier gibst "
+              "du "
+              "den Rängen eigene Namen. Sonst hat das Spiel fünf: Kadett, Leutnant, Kapitän, Kommodore, Admiral."}},
         Help{kLeaderBefore,
              kLeaderAfter,
              {"Reserve a leader", "Einen Anführer sperren"},

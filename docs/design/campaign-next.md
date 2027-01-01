@@ -401,7 +401,7 @@ the check warns of a "not" that is true from the first turn on.
 
 ### Step 12. Result and score card (built but for the list of the best and the picture, #2929)
 
-How it came out stands in [`campaign.md`](campaign.md) section 29, for authors in [`../campaign-start-guide.md`](../campaign-start-guide.md) section 16.
+How it came out stands in [`campaign.md`](campaign.md) section 30, for authors in [`../campaign-start-guide.md`](../campaign-start-guide.md) section 16.
 
 - **Player:** after each map one short page: turns, goals, medal, what goes along; at the end the card: the way with the stations not seen, one line per map, the sums, points, rank; own best list
   for each campaign; the card as a picture. Proposed look: the draft of 2026-12-19. **Author:** `ranks` (five names), medals per map, and lines with a condition, written like an epilogue.

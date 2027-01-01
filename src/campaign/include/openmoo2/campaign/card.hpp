@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// What the page after a map and the card at the end of a campaign tell (#2929, docs/design/campaign.md section 29):
+// What the page after a map and the card at the end of a campaign tell (#2929, docs/design/campaign.md section 30):
 // the numbers of each map with their sums, the rank, the way with the places not seen, the author's lines. Pure
 // functions of the run and the campaign; points and medals are judged in run.hpp.
 #include <array>
