@@ -942,6 +942,11 @@ TEST_CASE("rule pages: what was missing or wrong in play (#2909)", "[app][book]"
     has(de, "contact", "ebenso wenig eine Kolonie, zu der die gerade Linie nahe an einem Schwarzen Loch vorbeiführt.");
     has(en, "speed", "That does not work when a black hole lies close to the straight line between them.");
     has(de, "speed", "Das geht nicht, wenn ein Schwarzes Loch nahe der geraden Linie dazwischen liegt.");
+    has(en, "speed", "If one end of a wormhole is in range and you have been there, the other end is in range, too.");
+    has(de, "speed", "Ende eines Wurmlochs in Reichweite und warst du schon dort, gilt das auch für das andere Ende.");
+    has(en, "speed", "or of those of an ally. That does not work when");  // not said of the slowest ship
+    has(de, "speed", "oder zu denen eines Verbündeten. Das geht nicht, wenn");
+    has(en, "speed", "is in range, too. The ship with the shortest range counts for the whole fleet.");
     // Fifty points of the table, not half of it: as the rules work it out in every band.
     has(en, "hitting", "and the damage in the table is 50 higher.");
     has(en, "hitting", "and the damage in the table is 50 lower. So it does next to nothing far away.");
