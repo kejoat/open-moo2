@@ -230,9 +230,16 @@ TEST_CASE("the scripts of mods: every box fits the screen (needs MOO2_LBX_DIR)",
         // letters must stay those of a notice at least.
         const auto plain = test::read_mod(scripted("local a = 1", "A Loan for Everybody")).mod;
         REQUIRE(plain);
+        // With a page the question at a load is longer (#2804).
+        test::ModFiles with_page = files;
+        with_page.emplace_back("script/window.lua", "on('page', function() end)");
+        const auto paged = test::read_mod(with_page).mod;
+        REQUIRE(paged);
+        REQUIRE_FALSE(paged->window.empty());
         for (const std::string& question :
              {app::mod_script_question(s, title, true), app::mod_load_question(s, mods::scripts_of(std::vector{mod})),
               app::mod_load_question(s, mods::scripts_of(std::vector(8, mod))),
+              app::mod_load_question(s, mods::scripts_of(std::vector(8, paged))),
               app::mod_script_question(s, "A Loan for Everybody", false),
               app::end_script_question(s, mods::scripts_of(std::vector{mod}).front()),
               app::mod_load_question(s, mods::scripts_of(std::vector(2, plain)))}) {
