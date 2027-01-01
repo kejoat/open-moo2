@@ -17,6 +17,10 @@ TEST_CASE("utf-8: a stranger's title stays between its quotation marks (#2801)",
     CHECK(quoted_title("\u201eA\u201c \u00abB\u00bb\nC", 40) == "\"'A' 'B' C\"");
     CHECK(quoted_title(std::string(50, 'x'), 20) == "\"" + std::string(14, 'x') + " ... " + std::string(6, 'x') + "\"");
     CHECK(quoted_title("\u00c4pfel", 40) == "\"\u00c4pfel\"");
+    // Two single ones look like a double one, whatever they are written with.
+    CHECK(quoted_title("A\"\" b ''C", 40) == "\"A' b 'C\"");
+    CHECK(quoted_title("A\u2019\u2019 b \u2018'`\u201aC\u2039\u203a", 40) == "\"A' b 'C'\"");
+    CHECK(quoted_title("Rock 'n' roll", 40) == "\"Rock 'n' roll\"");
 }
 
 TEST_CASE("utf-8: what is and what is not (#1045)", "[core][utf8]") {

@@ -37,7 +37,8 @@ void append_utf8(std::string& out, std::uint32_t c);
 [[nodiscard]] std::string shortened(std::string_view text, std::size_t most);
 
 // The title somebody else has written, for a sentence of the program: in quotation marks, one line, shortened() to
-// `most` letters. Quotation marks inside of it become ', so that it ends where the program ends it.
+// `most` letters. Quotation marks inside of it become ', never two in a row, which would look like one of the
+// program's: so it ends where the program ends it.
 [[nodiscard]] std::string quoted_title(std::string_view title, std::size_t most);
 
 // Whether the name of a file is text on this system. Elsewhere it is bytes, and any of them count.
