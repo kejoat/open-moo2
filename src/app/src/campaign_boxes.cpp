@@ -20,6 +20,7 @@
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -350,11 +351,12 @@ std::string usual_defeat(const Session& session, const CampaignGame& game) {
 // A message of the map: who speaks and the author's text. One of a script, and one in which nobody speaks (#2534), has
 // the title of the campaign before it, so that nobody takes it for a message of the program.
 std::string message_text(const Session& session, const Words& words, const sim::MissionNews& news) {
+    constexpr std::size_t kLongestTitle = 80;
     const std::string who =
         !news.script && news.who >= 0 && words.names.empire ? words.names.empire(news.who) : std::string{};
     if (who.empty()) {
-        return std::format("{} \"{}\": {}", campaign_words(session, "Campaign", "Kampagne"),
-                           words.say(words.context.campaign->title), words.say(news.text));
+        return std::format("{} {}: {}", campaign_words(session, "Campaign", "Kampagne"),
+                           quoted_title(words.say(words.context.campaign->title), kLongestTitle), words.say(news.text));
     }
     return std::format("{}: {}", who, words.say(news.text));
 }

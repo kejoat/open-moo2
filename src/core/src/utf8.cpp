@@ -253,4 +253,18 @@ std::string shortened(std::string_view text, std::size_t most) {
     return std::format("{} ... {}", text.substr(0, head), text.substr(std::max(tail, head)));
 }
 
+std::string quoted_title(std::string_view title, std::size_t most) {
+    std::string out = shortened(title, most);
+    std::ranges::replace_if(out, [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
+    // The straight one, and every sign that is read as one: double quotes of all languages, angle quotes, a double
+    // prime.
+    for (const std::string_view mark : {"\"", "\u201c", "\u201d", "\u201e", "\u201f", "\u00ab", "\u00bb", "\u2033",
+                                        "\u2036", "\u275d", "\u275e", "\u301d", "\u301e", "\u301f", "\uff02"}) {
+        for (std::size_t at = out.find(mark); at != std::string::npos; at = out.find(mark, at + 1)) {
+            out.replace(at, mark.size(), "'");
+        }
+    }
+    return '"' + out + '"';
+}
+
 }  // namespace openmoo2
