@@ -656,6 +656,8 @@ TEST_CASE("rule pages: they say what the switches of the game make of the rules 
     has(none, "breakthrough", "also those above the cost.");
     has(with({"opt.research.keep_surplus"}), "breakthrough", "count for the next field");
     has(none, "score", "Guardian of Orion beaten: 100");
+    has(none, "votes", "The colony on the planet of Orion helps whoever owns it.");
+    has(Reader(rules, Language::german).pages(), "votes", "Die Kolonie auf dem Planeten von Orion hilft dem");
     // What a loser may keep, who stops a take-over, and what a captured ship may do.
     has(none, "retreat", "one that the battle destroyed still counts");
     has_not(with({"fix.combat.lost_colony_retreat"}), "retreat", "still counts");
@@ -666,6 +668,8 @@ TEST_CASE("rule pages: they say what the switches of the game make of the rules 
     app::PlayRules changed = rules;
     changed.endgame.no_orion = true;
     has_not(Reader(changed).pages(), "score", "Orion");
+    changed.council.no_orion = true;
+    has_not(Reader(changed).pages(), "votes", "Orion");
     // The distance counts in five steps: the table is that of the step.
     has(none, "hitting", "From 22 squares: 6% hit");
     changed.combat.distance = sim::DistanceWeight::very_weak;
