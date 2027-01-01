@@ -151,11 +151,12 @@ std::vector<RuleHeading> rule_pages(const RulesBook& book) {
 RulePage gravity_lines(const RulesBook& book) {
     constexpr int kQuarter = 25;  // percent
     constexpr std::uint16_t kLightRace = 452, kHeavyRace = 453;
-    const auto percent = [](int gravity, bool light, bool heavy) {
-        return std::format("{} %", (sim::gravity_quarters(gravity, light, heavy) - 4) * kQuarter);
+    const auto percent = [&book](int gravity, bool light, bool heavy) {
+        return std::format("{}{}", (sim::gravity_quarters(gravity, light, heavy) - 4) * kQuarter,
+                           book.language == Language::german ? " %" : "%");
     };
     RuleWriter w(book);
-    w.heading("", "").page("gravity", "", "", "", "");
+    w.heading("", "").page("gravity", "", "", "low heavy normal worlds", "Schwerkraft leicht schwer");
     for (int gravity = 0; gravity < static_cast<int>(ui::kPlanetGravityWords.size()); ++gravity) {
         const std::string all = percent(gravity, false, false);
         std::string value = all;
