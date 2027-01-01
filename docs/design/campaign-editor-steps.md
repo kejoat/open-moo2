@@ -115,7 +115,7 @@ compared once more right before; read everything again; write the state *done* a
 | before the state has its name (disk full, too) | the version before, state and folder |
 | after it, before, between or behind the single files (killed; a file held or write-protected; disk full) | the new version, from the state. Every file of the folder is the one before or the one after, so the saving goes on without a question, after a copy of the folder as it was found; the lamp says which file is in the way. Leaving is safe |
 | after *done* | the new version |
-| the folder is anything else than *done* says, or than before and after allow (a text program, OpenMOO2 before 0.168, a restored backup) | the question. Both lie there whole; nothing is written before the answer |
+| the folder is anything else than *done* says, or than before and after allow (a text program, OpenMOO2 before 0.169, a restored backup) | the question. Both lie there whole; nothing is written before the answer |
 
 **The question** shows for each version whose it is, its time and in how many texts and stations they differ. TAKE IT / KEEP MINE: the other one goes to the copies first and is read again there; only then it may be written over. A folder that is no
 campaign, or in which some files are new, some old and one is neither (a saving was cut off and then a file changed), cannot be taken, only the other answer is offered.
@@ -125,9 +125,9 @@ campaign, or in which some files are new, some old and one is neither (a saving 
 - **The folder deleted:** the state stays, as the copies do, and the list shows it only when a saving was cut off or a part of the folder is left. **Renamed:** it opens under the new name like a folder without a state. **New:** a name is free only when neither a folder nor a state has it.
 - **Whoever else reads** gets the state while a saving is not done, else the folder; when the state cannot be read, or an older program has left a note, the line says so and CHANGE opens the campaign. The tool never writes where the editor saves.
 - **Leaving with the question open:** the own version becomes the state and the state of before a copy, so the next start asks again with all of it. A state of another program stays, then the own version goes to the copies. The page says which of the two it was before it lets go.
-- **Copies** are files like the state: one for each day of work (ten; the oldest go), and every version that was not chosen (these stay). The folders that programs before 0.168 have made stay as they are.
-- **What 0.165 and 0.166 left:** their note `unfinished` is never finished. It is renamed in one step to a copy, and the author is told where it lies, unless the folder says the same. **Opened with 0.166 again** a campaign is a folder as always; that program does not see the state, and what it saves is a version of somebody else here: the question.
-- **What this does not hold:** somebody who swaps a file in the instant between our look and our writing; files that are moved by hand between the folders of the editor; a program before 0.168 that brings a file of a cut-off saving back to exactly its old
+- **Copies** are files like the state: one for each day of work (ten; the oldest go), and every version that was not chosen (these stay). The folders that programs before 0.169 have made stay as they are.
+- **What 0.165 to 0.168 left:** their note `unfinished` is never finished. It is renamed in one step to a copy, and the author is told where it lies, unless the folder says the same. **Opened with one of them again** a campaign is a folder as always; that program does not see the state, and what it saves is a version of somebody else here: the question.
+- **What this does not hold:** somebody who swaps a file in the instant between our look and our writing; files that are moved by hand between the folders of the editor; a program before 0.169 that brings a file of a cut-off saving back to exactly its old
   bytes. It has to hold for a stop at any moment, two windows of the editor, a text program, an older version, a folder that is kept in step with others, and a disk that is full or write-protected.
 
 **What goes:** the note with its rules, finishing it for oneself and for others, the way back after a fault, the first saving as a way of its own, taking copies apart file by file.

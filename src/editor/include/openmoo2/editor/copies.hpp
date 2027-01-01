@@ -3,7 +3,7 @@
 #pragma once
 // The versions of a campaign that are kept beside its folder (docs/design/campaign-editor-steps.md section 3.4, #1498,
 // #2840): each one file (kept_version.hpp), in a folder of their own outside of the campaign. The folders that programs
-// before 0.168 have made there stay as they are.
+// before 0.169 have made there stay as they are.
 #include <cstddef>
 #include <filesystem>
 #include <string>

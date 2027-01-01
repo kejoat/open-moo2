@@ -161,7 +161,7 @@ Words older_note_words(const std::string& where) {
                     "speichern wollte, liegt in {}. Sieh nach, ob die Texte der Kampagne die richtigen sind.",
                     where)};
 }
-// What a program before 0.168 noted of a saving that was cut off; it is whole when its campaign.json is there.
+// What a program before 0.169 noted of a saving that was cut off; it is whole when its campaign.json is there.
 fs::path older_note(const Copies& copies) {
     const fs::path note = copies.folder() / "unfinished";
     std::error_code ec;

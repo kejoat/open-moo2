@@ -720,7 +720,7 @@ TEST_CASE("editor storage: the state of a newer program, or one that is held, is
 #endif
 }
 
-TEST_CASE("editor storage: what a program before 0.168 has noted is kept and told, and never finished", "[editor]") {
+TEST_CASE("editor storage: what a program before 0.169 has noted is kept and told, and never finished", "[editor]") {
     for (const bool same : {false, true}) {
         INFO("the folder says the same: " << same);
         const Place place{"note"};
