@@ -7,6 +7,7 @@
 
 #include "alone_question.hpp"
 #include "game_inputs.hpp"
+#include "net_join_flow.hpp"
 #include "net_room_flow.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -142,6 +143,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const 
                                static_cast<int>(button));
             if (button == ui::MultiplayerButton::cancel) {
                 return ui::Transition::pop().fading(true, true);
+            }
+            if (mode == ui::MultiplayerMode::network && button == ui::MultiplayerButton::join &&
+                session.program_is_remake() && session.join_net_game) {
+                auto page = open_join_page(session);
+                return page ? ui::Transition::push(std::move(*page)).fading(true, true)
+                            : cannot_open(session, page.error());
             }
             const bool start = button == ui::MultiplayerButton::start;
             const bool network =

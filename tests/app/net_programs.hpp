@@ -168,6 +168,7 @@ struct Opened {
         s.main_menu = [] { return ui::Transition::restart(std::make_unique<Menu>()); };
         s.game_menu = [] { return ui::Transition::push(std::make_unique<Menu>()); };
         s.leave_saved = [this, &s](const std::function<ui::Transition()>& then) {
+            ++saves_asked;
             saved = app::write_quick_save(s, saves / "left.omsave").empty();
             return then();
         };
@@ -181,6 +182,7 @@ struct Opened {
     }
     // START of a new game: two people gather, and whoever sits here has chosen `first` (#2877). The galaxy is made up.
     void gather(const app::NewGameChoices& first, std::uint8_t players = 5) {
+        session->new_game_rule_options = recommended_rules();  // as the window with the rules leaves them
         auto room = app::gather_in_room(options, *session, to_be(players), first);
         INFO((room ? std::string{} : room.error()));
         REQUIRE(room.has_value());
@@ -321,6 +323,13 @@ struct Opened {
             return host.shown() == "galaxy-map" && !host.screens->fading();
         });
     }
+    // His program goes and does not come back by itself.
+    static void ends_program(Program& guest) {
+        line_of(guest).leave();
+        guest.screens = std::make_unique<ui::ScreenStack>();
+        guest.screens->push(std::make_unique<Menu>());
+        guest.session->net_game.reset();
+    }
     void ends(Program& who) { who.screens->request(app::end_seat(*who.session, "one door")); }
 
     struct Guest {
@@ -337,7 +346,8 @@ struct Opened {
     std::unique_ptr<app::Session> session;
     std::deque<Guest> guests{};
     Program host{};
-    bool saved = false;                                // leave_saved() has written the game
+    bool saved = false;  // leave_saved() has written the game
+    int saves_asked = 0;
     std::function<void(app::Session&)> dress_guest{};  // what a test gives the program of a guest before it joins
 };
 

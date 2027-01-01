@@ -352,8 +352,8 @@ std::unique_ptr<Connection> LibraryConnector::accept() {
 std::unique_ptr<Connection> LibraryConnector::connect(const std::string& place) {
     SteamNetworkingIPAddr there;
     there.Clear();
-    if (!library_runs || !there.ParseString(place.c_str()) || there.m_port == 0) {
-        return nullptr;
+    if (!library_runs || !there.ParseString(place.c_str()) || there.m_port == 0 || !there.IsLocalHost()) {
+        return nullptr;  // no place, or another computer: the home network opens with piece 6 (#2595)
     }
     LineLibrary::look_after();
     const auto how = settings(way_.first_packets);

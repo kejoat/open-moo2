@@ -38,6 +38,11 @@ namespace openmoo2::app {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> net_room_screen(Session& session,
                                                                                  const std::string& name);
 
+// The room as the guest of this program sees it while the people gather (JoinedGame): his own race, settings, leave. It
+// goes on to the console by itself when the game begins.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> joined_room_screen(Session& session,
+                                                                                    const std::string& name);
+
 // The buttons of the console at this computer: save, room, play for, do not wait. None at any other computer.
 enum class ConsoleAction : std::uint8_t { save, room, play_for, do_not_wait };
 inline constexpr net::Millis kNoWaitAfter = 30'000;  // so long whoever is asked has at least

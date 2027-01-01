@@ -7,12 +7,14 @@
 // seat. Never in a save, the log, a crash report or a recording. An entry that is damaged does not count: that seat
 // needs a new code.
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/app/net_messages.hpp"
 
@@ -33,9 +35,21 @@ public:
     // the log says why.
     bool keep_seats(const std::string& game, const Seats& seats);
 
-    // The seat of a guest at an address, as he types it.
+    // A seat of a guest: the address as he typed it, whose computer that is (UTF-8, "" = nobody has said it) and the
+    // stardate x 10 of the last look at the game; 0 = it had not begun yet.
+    struct Guest {
+        std::string place{};
+        SeatSecret secret{};
+        std::string host{};
+        std::uint32_t stardate = 0;
+        friend bool operator==(const Guest&, const Guest&) = default;
+    };
+    // The one used last first. There can be more than one at the same address: one for each game there.
+    [[nodiscard]] std::vector<Guest> guest_seats() const;
+    // That used last at this address.
     [[nodiscard]] std::optional<SeatSecret> seat_at(const std::string& place) const;
-    bool keep_seat_at(const std::string& place, const SeatSecret& secret);
+    // Another game at the same address keeps its seat, unless it has never begun.
+    bool keep_seat_at(const Guest& seat);
 
 private:
     std::filesystem::path file_;

@@ -14,9 +14,11 @@
 
 #include "battle_questions.hpp"
 #include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/core/rule_changes.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -44,6 +46,7 @@ constexpr std::size_t kMostName = 64;       // of an empire, star, leader
 constexpr std::size_t kMostSentence = 512;  // of a refusal, a box of the turn
 constexpr std::size_t kMostId = 80, kMostVersion = 32, kHash = 64;
 constexpr std::size_t kMostMods = 200, kMostSwitches = 512;  // as many mods as the window lists
+constexpr std::size_t kMostRaceChanges = 200;                // the tables of the races have fewer numbers
 constexpr std::size_t kMostTechs = 1000, kMostOffers = 512;
 constexpr std::size_t kMostPlayed = kMostPlayedTurns;
 constexpr std::size_t kMostOwnLines = 8192;  // of each kind, as HostTable takes them
@@ -177,6 +180,63 @@ void reply_fields(Wire& w, Ref<Wire, NetReply> reply) {
     w.whole(reply.number, "number");
     any_int(w, reply.answer.first, "answer");
     any_int(w, reply.answer.second, "second answer");
+}
+
+// ---- the room ----
+
+template <class Wire>
+void letters_field(Wire& w, Ref<Wire, DataLanguage> letters) {
+    w.choice(letters, DataLanguage::italian, "letters");
+}
+template <class Wire>
+void room_seat_fields(Wire& w, Ref<Wire, RoomWord::Seat> seat) {
+    w.whole(seat.number, 0, kMostEmpire, "seat");
+    w.choice(seat.who, RoomWord::Who::gone, "who sits there");
+    w.flag(seat.chosen, "chosen");
+    w.words(seat.name, kMostName, "name");
+    w.words(seat.race, kMostName, "race");
+    w.whole(seat.race_picture, 0, sim::kRaceCount - 1, "picture of the race");
+    w.whole(seat.banner, 0, kMostEmpire, "banner");
+}
+template <class Wire>
+void new_game_fields(Wire& w, Ref<Wire, RoomWord::Game> game) {
+    w.whole(game.settings.difficulty, 0, sim::kDifficultyCount - 1, "difficulty");
+    w.whole(game.settings.galaxy_size, 0, sim::kGalaxySizeCount - 1, "size of the galaxy");
+    w.whole(game.settings.galaxy_age, 0, sim::kGalaxyAgeCount - 1, "age of the galaxy");
+    w.whole(game.settings.players, sim::kMinPlayers, sim::kMostPlayers, "empires");
+    w.whole(game.settings.tech_level, 0, sim::kTechLevelCount - 1, "technology");
+    w.flag(game.settings.random_events, "events");
+    w.flag(game.settings.antarans, "invaders");
+    w.flag(game.settings.random_players, "random number of empires");
+    w.list(game.race_changes, kMostRaceChanges, "numbers of the races", [](Wire& in, Ref<Wire, std::string> line) {
+        in.exact(line, kMostId, Signs::printed, "number of the races");
+    });
+}
+template <class Wire>
+void room_fields(Wire& w, Ref<Wire, RoomWord> room) {
+    w.list(room.seats, sim::kMostEmpires, "seats",
+           [](Wire& in, Ref<Wire, RoomWord::Seat> seat) { room_seat_fields(in, seat); });
+    w.whole(room.you, 0, kMostEmpire, "his seat");
+    w.whole(room.computers, 0, sim::kMostEmpires, "computer players");
+    w.maybe(room.game, "new game", [](Wire& in, Ref<Wire, RoomWord::Game> game) { new_game_fields(in, game); });
+    letters_field(w, room.letters);
+    w.whole(room.heard, "his choice");
+    w.choice(room.verdict, GameToBe::Verdict::no_seat, "what came of it");
+}
+
+template <class Wire>
+void choice_word_fields(Wire& w, Ref<Wire, ChoiceWord> choice) {
+    w.whole(choice.number, "number");
+    w.whole(choice.chosen.race, "race");
+    w.whole(choice.chosen.banner, "banner");
+    w.exact(choice.chosen.ruler_name, kMostName, Signs::printed, "name");
+    w.exact(choice.chosen.custom_name, kMostName, Signs::printed, "name of the race");
+    w.maybe(choice.chosen.custom_picks, "picks", [](Wire& in, Ref<Wire, sim::PickBlock> picks) {
+        for (auto& pick : picks) {
+            in.whole(pick, "pick");
+        }
+    });
+    letters_field(w, choice.letters);
 }
 
 // ---- requests ----
@@ -667,8 +727,10 @@ std::size_t largest_message(NetKind kind) noexcept {
         case NetKind::seat:
         case NetKind::reply:
         case NetKind::turn:
+        case NetKind::choice:
             return kKilo;
         case NetKind::list:
+        case NetKind::room:
             return 64 * kKilo;
         case NetKind::request:
             return sim::kMostOrderText + kKilo;
@@ -751,6 +813,36 @@ NetBytes write_turn(const TurnWord& turn) {
 }
 NetRead<TurnWord> read_turn(std::span<const std::uint8_t> bytes) {
     return read_plain<TurnWord>(bytes, [](WireReader& r, TurnWord& t) { turn_fields(r, t); });
+}
+
+NetBytes write_room(const RoomWord& room) {
+    return write_plain(room, NetKind::room, [](WireWriter& w, const RoomWord& r) { room_fields(w, r); });
+}
+NetRead<RoomWord> read_room(std::span<const std::uint8_t> bytes) {
+    auto room = read_plain<RoomWord>(bytes, [](WireReader& r, RoomWord& word) { room_fields(r, word); });
+    if (!room) {
+        return room;
+    }
+    if (std::ranges::find(room->seats, room->you, &RoomWord::Seat::number) == room->seats.end()) {
+        return Unexpected<std::string>{"a room without a seat for him"};
+    }
+    if (room->game) {
+        for (const std::string& line : room->game->race_changes) {
+            if (!line.starts_with(kRaceTables)) {
+                return Unexpected<std::string>{"a number of another table among those of the races"};
+            }
+        }
+        if (const std::string fault = rule_changes_fault(room->game->race_changes); !fault.empty()) {
+            return Unexpected<std::string>{fault};
+        }
+    }
+    return room;
+}
+NetBytes write_choice(const ChoiceWord& choice) {
+    return write_plain(choice, NetKind::choice, [](WireWriter& w, const ChoiceWord& c) { choice_word_fields(w, c); });
+}
+NetRead<ChoiceWord> read_choice(std::span<const std::uint8_t> bytes) {
+    return read_plain<ChoiceWord>(bytes, [](WireReader& r, ChoiceWord& c) { choice_word_fields(r, c); });
 }
 
 NetKind kind_of(const Request& request) noexcept {

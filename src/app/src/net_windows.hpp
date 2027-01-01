@@ -29,6 +29,9 @@ namespace openmoo2::app {
 [[nodiscard]] ui::OthersView others_view(const Session& session, const TurnWord* turn, const std::string& instead,
                                          bool names = true);
 
+// Why there is no connection, in the guest's language (UTF-8): the sentence of that box and of the page to join.
+[[nodiscard]] std::string why_not_connected(const Session& session, const NetGuest& guest);
+
 // The box of a guest without a connection: why, as far as that is known, and the ways on: another try, unless it would
 // end alike, or the main menu. It calls Session::net_game. The error names what is missing for it.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> no_connection_box(Session& session,
