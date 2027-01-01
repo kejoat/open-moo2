@@ -23,6 +23,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/espionage.hpp"
 #include "openmoo2/sim/rule_numbers.hpp"
 #include "openmoo2/ui/text_input.hpp"
@@ -682,6 +683,27 @@ TEST_CASE("rule pages: what is easily left out stands there in both languages (#
     // Who cannot flee ("battles: ..." in tests/sim/battles_test.cpp holds the rule).
     has(en, "retreat", "without a warship cannot flee: they are all destroyed, unless the battle was about a colony");
     has(de, "retreat", "ohne Kriegsschiff können nicht fliehen: Sie werden alle zerstört, außer wenn");
+    // Whoever is elected: a refusal brings the others to the other candidate, and war with him.
+    has(en, "votes",
+        "all other empires join the one elected, or the other candidate if that was you, and he is at war");
+    has(de, "votes", "alle anderen Reiche dem Gewählten an, oder dem anderen Kandidaten, wenn du das warst, und er");
+    for (const int session : {sim::council_human_elected, sim::council_other_elected}) {
+        CAPTURE(session);
+        constexpr int kMe = 0, kOther = 1, kThird = 2;
+        sim::CouncilState s;
+        s.num_players = 3;
+        s.current = kMe;
+        s.session = session;
+        s.cand = {kMe, kOther};
+        s.side = session == sim::council_human_elected ? 0 : 1;
+        for (int p = 0; p < 3; ++p) {
+            s.players.w8(p, 0xE72, 0xFF);  // nobody's vassal
+        }
+        sim::Council(s, rules.council).answer_result(1);
+        CHECK(std::ranges::count(s.effects, sim::CouncilEffect{sim::CouncilEffectKind::absorb, {kThird, kOther}}) == 1);
+        REQUIRE_FALSE(s.effects.empty());
+        CHECK(s.effects.back() == sim::CouncilEffect{sim::CouncilEffectKind::declare_war, {kOther, kMe}});
+    }
 }
 
 // What a game does not have is not promised: the council with several people, invaders, battles by hand.
