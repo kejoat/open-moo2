@@ -1060,8 +1060,8 @@ std::string game_order_fault(const TurnState& game, const CampaignOrder& o) {
             if (!plays(game, o.who)) {
                 return std::format("empire {} is not in the game", o.who);
             }
-            return o.number >= 0 && o.number < kTechnologies ? std::string{}
-                                                             : std::format("there is no technology {}", o.number);
+            return o.number > 0 && o.number < kTechnologies ? std::string{}
+                                                            : std::format("there is no technology {}", o.number);
         case CampaignOrderKind::lock_technology:
         case CampaignOrderKind::limit_research:
         case CampaignOrderKind::take_technology: {
