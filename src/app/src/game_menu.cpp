@@ -16,6 +16,7 @@
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/load_page.hpp"
 #include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/save_page.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -361,6 +362,11 @@ ui::Transition ask_before_deleting(Session& session, std::string text, std::func
     return box ? ui::Transition::push(std::move(box)) : ui::Transition::stay();
 }
 
+ui::Transition save_failed(Session& session, int number, const std::string& name, const std::string& err,
+                           const std::function<ui::Transition()>& after) {
+    return not_saved(session, number, name, err, after);
+}
+
 ui::Transition open_saved_game(const Options& options, Session& session, const std::filesystem::path& file) {
     return into_game(load_slot(options, session, read_save_slot(file, 0), false));
 }
@@ -613,6 +619,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
             return page ? ui::Transition::push(std::move(*page))
                         : notice(session, render::utf8_to_font_text(page.error()));
         };
+        actions.save_page = [&session, saved_later] {
+            auto page = open_save_page(session, [saved_later] { *saved_later = true; });
+            return page ? ui::Transition::push(std::move(*page))
+                        : notice(session, render::utf8_to_font_text(page.error()));
+        };
         actions.page = [&session](ui::MenuWord page, bool over_map) { return open_menu_page(session, page, over_map); };
         actions.explain = [&session](ui::MenuWord word) { return explain_menu_word(session, word); };
     }
@@ -630,6 +641,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
 ui::Transition ask_about_last_slot(const Options& options, Session& session, bool load) {
     const int number = session.options.last_slot;
     OPENMOO2_LOG_DEBUG("app", "map key: {} the slot used last, {}", load ? "load" : "save", number);
+    // Classic's alone; a slot behind the ten was used in the Remake (#2975).
     if (!session.assets || !session.save || number < 1 || number > kSaveSlots) {
         return ui::Transition::stay();
     }

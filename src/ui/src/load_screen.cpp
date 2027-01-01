@@ -8,6 +8,7 @@
 
 #include "metal_list.hpp"
 #include "openmoo2/core/log.hpp"
+#include "save_rows.hpp"
 #include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
@@ -16,6 +17,8 @@ namespace {
 using metal_list::kDim;
 using metal_list::kHint;
 using metal_list::kLabel;
+using save_rows::draw_note;
+using save_rows::scroll_rect;
 
 // The original's menu pictures of the three kinds of games.
 constexpr std::string_view kArchive = "GAME.LBX";
@@ -55,11 +58,6 @@ constexpr TextLook kLit{.font = 2,
                         .shade_outline = formats::Vga6{18, 9, 2},
                         .hspace = 1};
 
-render::Rect scroll_rect() noexcept {
-    const render::Rect list = kLoadPanel.list();
-    return {list.x + list.w - kScrollRight, list.y + 2, kScrollBarWidth, kListHeight - 4};
-}
-
 // A small folder, drawn with the colours of the letters.
 void draw_folder_sign(NativePainter& painter, render::Point at) {
     render::Framebuffer8& s = painter.surface().pixels();
@@ -70,8 +68,17 @@ void draw_folder_sign(NativePainter& painter, render::Point at) {
     s.fill_rect({at.x + 1, at.y + 3, 9, 1}, painter.colour(kLabel.shade));
 }
 
+}  // namespace
+
+namespace save_rows {
+
+render::Rect scroll_rect() noexcept {
+    const render::Rect list = kLoadPanel.list();
+    return {list.x + list.w - kScrollRight, list.y + 2, kScrollBarWidth, kListHeight - 4};
+}
+
 // Below the list: the path, of which the end is shown when it is too long, and the note.
-void draw_note(NativePainter& painter, std::string_view path, std::string_view note, bool list_empty = false) {
+void draw_note(NativePainter& painter, std::string_view path, std::string_view note, bool list_empty) {
     const render::Rect list = kLoadPanel.list();
     const std::int32_t room = list.w - 2 * kTextLeft;
     render::Point at{list.x + kTextLeft, list.y + kNoteDown};
@@ -89,7 +96,76 @@ void draw_note(NativePainter& painter, std::string_view path, std::string_view n
     }
 }
 
-}  // namespace
+render::Rect button_rect(std::size_t at, std::size_t count) noexcept {
+    const auto all = static_cast<std::int32_t>(count), n = static_cast<std::int32_t>(at);
+    const std::int32_t room = kLoadPanel.rect().w - 2 * kButtonEdge;
+    const std::int32_t width = std::min((room - (all - 1) * kButtonGap) / all, kButtonWidth);
+    const std::int32_t first = kButtonEdge + width / 2, last = kLoadPanel.rect().w - kButtonEdge - width / 2;
+    // A button alone stands at the right like the last one of several.
+    return kLoadPanel.button(count == 1 ? last : first + (last - first) * n / (all - 1), width);
+}
+
+char key_of(std::span<const Bilingual> words, std::size_t which, Language language) noexcept {
+    std::uint32_t taken = 0;  // a bit for each letter
+    for (std::size_t w = 0; w < words.size(); ++w) {
+        for (const char c : words[w].in(language)) {
+            const char small = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+            if (small >= 'a' && small <= 'z' && (taken >> (small - 'a') & 1U) == 0) {
+                if (w == which) {
+                    return small;
+                }
+                taken |= 1U << (small - 'a');
+                break;
+            }
+        }
+    }
+    return 0;
+}
+
+render::Point name_at(std::size_t visible_row) noexcept {
+    return {kLoadPanel.list().x + kTextLeft, load_row_rect(LoadPage::saves, visible_row).y + kNameDown};
+}
+
+void draw_save(NativePainter& painter, const LoadArt& art, std::size_t visible_row, const LoadLine& line, bool dark,
+               bool named) {
+    const render::Rect list = kLoadPanel.list();
+    const std::int32_t left = list.x + kTextLeft, right = list.x + list.w - kTextRight;
+    const std::int32_t y = load_row_rect(LoadPage::saves, visible_row).y;
+    const bool empty = line.row.state == SaveRow::State::empty;
+    const TextLook& name = line.bright && !dark ? kLit : dark || empty ? kDim : kLabel;
+    const TextLook& small = line.bright && !dark ? kSmallLit : kSmall;
+    const std::string& words = empty ? art.empty_line : line.row.name;
+    constexpr std::int32_t kGap = 8;
+    const std::int32_t room = right - left - painter.line_width(name, words) - kGap;
+    if (named) {
+        painter.line(name, {left, y + kNameDown}, words);
+    }
+    if (room > 0) {
+        painter.text(small, {right, y + kNameDown + 2}, shortened(painter, small, line.tag, room), TextPlace::right);
+    }
+    if (empty) {
+        return;
+    }
+    painter.line(small, {left, y + kLineDown}, line.row.stardate);
+    painter.line(small, {left + kDateRight, y + kLineDown}, line.row.date);
+    const PixelImage& icon = art.icons.at(std::min<std::size_t>(line.row.icon, art.icons.size() - 1));
+    painter.image(icon, {right - icon.size.w, y + kLineDown - 2});
+}
+
+const TextLook& lit_name() noexcept {
+    return kLit;
+}
+
+void draw_rules(NativePainter& painter, const MetalArt& art, LoadPage page) {
+    const LoadRows rows = load_rows(page);
+    const std::int32_t top = kLoadPanel.list().y;
+    for (std::int32_t n = 1; page != LoadPage::folders && n < static_cast<std::int32_t>(rows.visible); ++n) {
+        draw_metal_rule(painter, art, kLoadPanel, top + n * rows.pitch - 2);
+    }
+    draw_metal_rule(painter, art, kLoadPanel, top + kListHeight - 1);
+}
+
+}  // namespace save_rows
 
 LoadNote load_note(const NativePainter& painter, bool path_shown, bool list_empty, std::string_view note) {
     LoadNote out{.lines = painter.wrap(kHint, note, kLoadPanel.list().w - 2 * kTextLeft)};
@@ -168,18 +244,13 @@ std::span<const LoadButton> load_buttons(LoadPage page) noexcept {
     return {};
 }
 
-// All of one width, over the whole row; a button alone stands at the right like the last one of several.
 render::Rect load_button_rect(LoadPage page, LoadButton button) noexcept {
     const auto row = load_buttons(page);
     const auto found = std::ranges::find(row, button);
     if (found == row.end()) {
         return {};
     }
-    const auto count = static_cast<std::int32_t>(row.size()), at = static_cast<std::int32_t>(found - row.begin());
-    const std::int32_t room = kLoadPanel.rect().w - 2 * kButtonEdge;
-    const std::int32_t width = std::min((room - (count - 1) * kButtonGap) / count, kButtonWidth);
-    const std::int32_t first = kButtonEdge + width / 2, last = kLoadPanel.rect().w - kButtonEdge - width / 2;
-    return kLoadPanel.button(count == 1 ? last : first + (last - first) * at / (count - 1), width);
+    return save_rows::button_rect(static_cast<std::size_t>(found - row.begin()), row.size());
 }
 
 LoadScreen::LoadScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<LoadHost> host, Language language)
@@ -530,24 +601,13 @@ Bilingual LoadScreen::word_of(LoadButton button) const noexcept {
     return {};
 }
 
-// The key of a button: the first letter of its word that no button before it has. So LÖSCHEN is not L beside LADEN.
 char LoadScreen::key_of(LoadButton button) const noexcept {
-    std::string taken;
-    for (const LoadButton b : load_buttons(page_)) {
-        char key = 0;
-        for (const char c : word_of(b).in(language_)) {
-            const char small = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
-            if (small >= 'a' && small <= 'z' && taken.find(small) == std::string::npos) {
-                key = small;
-                break;
-            }
-        }
-        if (b == button) {
-            return key;
-        }
-        taken += key;
+    const auto row = load_buttons(page_);
+    std::vector<Bilingual> words;
+    for (const LoadButton b : row) {
+        words.push_back(word_of(b));
     }
-    return 0;
+    return save_rows::key_of(words, static_cast<std::size_t>(std::ranges::find(row, button) - row.begin()), language_);
 }
 
 // The mark has the arrows, Enter and the page keys; here are the letters of the buttons, Escape and Backspace.
@@ -765,34 +825,19 @@ void LoadScreen::draw_games(NativePainter& painter) const {
 }
 
 void LoadScreen::draw_saves(NativePainter& painter) const {
-    const render::Rect list = kLoadPanel.list();
-    const std::int32_t left = list.x + kTextLeft, right = list.x + list.w - kTextRight;
     const bool empty = saves_.lines.empty();
     const bool note_in_list = load_note(painter, false, empty, saves_.note).in_list;
     for (std::size_t v = 0; v < scroller_.visible(); ++v) {
-        const std::int32_t y = load_row_rect(page_, v).y;
         const std::size_t i = scroller_.first() + v;
         if (i >= saves_.lines.size()) {
             if (!note_in_list) {
-                painter.line(kDim, {left, y + kNameDown}, art_->empty_line);
+                painter.line(kDim, save_rows::name_at(v), art_->empty_line);
             }
             continue;
         }
-        const LoadLine& line = saves_.lines[i];
-        const bool bright = line.bright && !deleting_;
-        const TextLook& name = deleting_ && !line.can_go ? kDim : bright ? kLit : kLabel;
-        const TextLook& small = bright ? kSmallLit : kSmall;
-        constexpr std::int32_t kGap = 8;
-        const std::int32_t room = right - left - painter.line_width(name, line.row.name) - kGap;
-        painter.line(name, {left, y + kNameDown}, line.row.name);
-        if (room > 0) {
-            painter.text(small, {right, y + kNameDown + 2}, shortened(painter, small, line.tag, room),
-                         TextPlace::right);
-        }
-        painter.line(small, {left, y + kLineDown}, line.row.stardate);
-        painter.line(small, {left + kDateRight, y + kLineDown}, line.row.date);
-        const PixelImage& icon = art_->icons.at(std::min<std::size_t>(line.row.icon, art_->icons.size() - 1));
-        painter.image(icon, {right - icon.size.w, y + kLineDown - 2});
+        LoadLine line = saves_.lines[i];
+        line.bright = line.bright && !deleting_;
+        save_rows::draw_save(painter, *art_, v, line, deleting_ && !line.can_go);
     }
     constexpr Bilingual kWhich{"Which saved game shall be deleted? Click it.",
                                "Welcher Spielstand soll gelöscht werden? Klick ihn an."};
@@ -852,18 +897,11 @@ void LoadScreen::draw(Surface& surface) {
                      : page_ == LoadPage::places ? kPlaces.in(language_)
                                                  : kFolders.in(language_),
                      0);
-    const LoadRows rows = load_rows(page_);
-    const std::int32_t top = kLoadPanel.list().y;
     // A long note in an empty list has no bars through its lines.
     const bool noted =
         (page_ == LoadPage::saves && saves_.lines.empty() && load_note(painter, false, true, saves_.note).in_list) ||
         (page_ == LoadPage::games && games_.games.empty() && load_note(painter, false, true, games_.note).in_list);
-    if (page_ != LoadPage::folders && !noted) {
-        for (std::int32_t n = 1; n < static_cast<std::int32_t>(rows.visible); ++n) {
-            draw_metal_rule(painter, art, kLoadPanel, top + n * rows.pitch - 2);
-        }
-    }
-    draw_metal_rule(painter, art, kLoadPanel, top + kListHeight - 1);
+    save_rows::draw_rules(painter, art, noted ? LoadPage::folders : page_);
     switch (page_) {
         case LoadPage::games:
             draw_games(painter);

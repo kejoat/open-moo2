@@ -128,6 +128,7 @@ openmoo2_add_module(ui
         src/game_menu.cpp
         src/game_menu_screen.cpp
         src/load_screen.cpp
+        src/save_screen.cpp
         src/menu_colours.cpp
         src/ground_model.cpp
         src/ground_screen.cpp

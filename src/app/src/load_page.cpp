@@ -249,22 +249,12 @@ public:
         }
         const std::size_t i = shown_[line];
         const ReadSave& save = found_[i];
-        const ui::SaveRow& row = lines_[i].row;
-        const bool known = row.state != ui::SaveRow::State::damaged;
-        // Name and star date stand in the codes of the fonts already, the other words do not.
-        std::string text = codes(words("Delete this saved game?", "Diesen Spielstand löschen?")) + " ";
-        text += known ? std::format("{} ({}, {})", row.name, codes(lines_[i].tag), row.stardate) : codes(lines_[i].tag);
-        text += ". " + codes(where_they_go());
         const bool older = std::ranges::any_of(found_, [&save](const ReadSave& other) {
             return save.kind == SaveListKind::own && other.kind == SaveListKind::own_second &&
                    other.slot.number == save.slot.number;
         });
-        if (older) {
-            text +=
-                " " + codes(words("The older file of this slot stays.", "Die ältere Datei dieses Platzes bleibt."));
-        }
-        return ask_before_deleting(
-            session_, std::move(text),
+        return ask_about_save(
+            session_, lines_[i], older,
             [this, goes = std::vector<SaveToDelete>{{save.slot.file, save.stamp}}] { return delete_now(goes); });
     }
 
@@ -423,17 +413,6 @@ private:
     // Only in the player's own folder, and not before all of it is known.
     [[nodiscard]] bool may_change() const { return place_ == SavePlace::current && done_; }
 
-    [[nodiscard]] std::string where_they_go() const {
-        return german() ? std::format(
-                              "Gelöschtes liegt im Ordner \"{}\" bei deinen Spielständen und lässt sich von dort "
-                              "noch laden.",
-                              kDeletedFolder)
-                        : std::format(
-                              "What is deleted goes to the folder \"{}\" beside your saved games and can still "
-                              "be loaded from there.",
-                              kDeletedFolder);
-    }
-
     // The question about a playthrough: all its saves of this folder, and of its backups those that hold this very
     // game. A file another program holds belongs to it when it was read before; then nothing can go, and the player is
     // told.
@@ -467,7 +446,7 @@ private:
         } else if (backups > 1) {
             text += codes(std::format(" {} {} {}", words("and", "und"), backups, words("backups", "Sicherungen")));
         }
-        text += ". " + codes(where_they_go());
+        text += ". " + codes(where_deleted_text(session_));
         if (session_.in_game && session_.save && game_of(session_, *session_.save) == game.game) {
             text += " " + codes(words("You are playing it just now: it goes on, and leaving it saves it again.",
                                       "Du spielst sie gerade: Sie geht weiter, und beim Verlassen wird sie wieder "
@@ -491,52 +470,9 @@ private:
         }
         read_saves();
         renewed_ = true;
-        return deletion.result == Deletion::Result::done ? ui::Transition::pop()
-                                                         : save_notice(session_, codes(not_deleted(deletion)));
-    }
-
-    [[nodiscard]] std::string not_deleted(const Deletion& deletion) const {
-        using Result = Deletion::Result;
-        const std::string name = content::to_utf8(deletion.file.filename());
-        std::string why;
-        switch (deletion.result) {
-            case Result::done:
-                return {};
-            case Result::changed:
-                why = german() ? std::format("{} ist inzwischen anders oder nicht mehr da.", name)
-                               : std::format("{} has changed meanwhile or is gone.", name);
-                break;
-            case Result::held:
-                why = german() ? std::format("{} ist gerade in einem anderen Programm geöffnet.", name)
-                               : std::format("{} is open in another program just now.", name);
-                break;
-            case Result::busy:
-                why = words("Another OpenMOO2 is working with these saved games just now.",
-                            "Ein anderes OpenMOO2 arbeitet gerade mit diesen Spielständen.");
-                break;
-            case Result::no_folder:
-                why = german() ? std::format(
-                                     "Der Ordner \"{}\" lässt sich nicht beschreiben. Vielleicht ist der "
-                                     "Datenträger voll oder schreibgeschützt.",
-                                     kDeletedFolder)
-                               : std::format(
-                                     "The folder \"{}\" cannot be written to. Perhaps the disk is full or "
-                                     "write-protected.",
-                                     kDeletedFolder);
-                break;
-            case Result::torn:
-                return german() ? std::format(
-                                      "{} ist in einem anderen Programm geöffnet, mitten im Löschen. Ein Teil "
-                                      "der Dateien liegt noch im Ordner \"{}\". OpenMOO2 holt sie zurück, sobald "
-                                      "du diese Liste wieder öffnest.",
-                                      name, kDeletedFolder)
-                                : std::format(
-                                      "{} is open in another program, in the middle of the deletion. Some files "
-                                      "are still in the folder \"{}\". OpenMOO2 brings them back when you open "
-                                      "this list again.",
-                                      name, kDeletedFolder);
-        }
-        return why + " " + words("Nothing was deleted.", "Es wurde nichts gelöscht.");
+        return deletion.result == Deletion::Result::done
+                   ? ui::Transition::pop()
+                   : save_notice(session_, codes(not_deleted_text(session_, deletion)));
     }
 
     // ---- the saves ----

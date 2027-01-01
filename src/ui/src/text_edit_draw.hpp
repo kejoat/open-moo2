@@ -12,6 +12,8 @@
 
 namespace openmoo2::ui {
 
+inline constexpr formats::Vga6 kMarkColour{4, 14, 34};  // behind what is marked
+
 // Pixels of a name in a style of the game's fonts.
 [[nodiscard]] TextWidth name_width(const render::FontSet& fonts, const render::TextStyle& style);
 // The marked part of a name, drawn before its letters.

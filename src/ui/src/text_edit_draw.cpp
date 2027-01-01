@@ -7,11 +7,6 @@
 #include "openmoo2/ui/colour_finder.hpp"
 
 namespace openmoo2::ui {
-namespace {
-
-constexpr formats::Vga6 kMarkColour{4, 14, 34};
-
-}  // namespace
 
 // ---- names in the game's fonts ---------------------------------------------------------------------------------
 

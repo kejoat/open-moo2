@@ -1443,7 +1443,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Written by the program: what it remembers from the last time.
 
 ## The save slot used last; 0 = none.
-## Values: a whole number 0 to 10. Default: 0. Example: game_last_slot = 3
+## Values: a whole number 0 to 99. Default: 0. Example: game_last_slot = 3
 #game_last_slot = 0
 
 ## The later states of your games that you did not want to continue with; Continue does not offer them again.

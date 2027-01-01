@@ -172,6 +172,7 @@ struct GameMenuActions {
     std::function<void()> keep_volumes{};  // the button is let go beside the bar it has moved: no sample
     std::function<void(const GameOptions&)> options{};
     std::function<Transition()> load_page{};      // Remake: LOAD opens a page of its own (load_screen.hpp)
+    std::function<Transition()> save_page{};      // the same for SAVE (save_screen.hpp)
     std::function<Transition()> more_settings{};  // the remake's own settings (GameMenuState::more_settings)
     // Remake: a page of the settings, which comes back here. `over_map`: the menu lies over the map and nothing else.
     std::function<Transition(MenuWord page, bool over_map)> page{};

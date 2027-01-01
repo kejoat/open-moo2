@@ -6,8 +6,10 @@
 #include <string>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/deleted_saves.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/load_screen.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::app {
@@ -29,6 +31,18 @@ void cut_to_row(const Session& session, std::string& name);
 // cannot be shown.
 [[nodiscard]] ui::Transition ask_before_deleting(Session& session, std::string text,
                                                  std::function<ui::Transition()> yes);
+
+// The question whether the save on a line shall go. `older`: its slot has a second file, which stays.
+[[nodiscard]] ui::Transition ask_about_save(Session& session, const ui::LoadLine& line, bool older,
+                                            std::function<ui::Transition()> yes);
+// Where deleted saves go, and why nothing was deleted: sentences for the player, UTF-8.
+[[nodiscard]] std::string where_deleted_text(const Session& session);
+[[nodiscard]] std::string not_deleted_text(const Session& session, const Deletion& deletion);
+
+// The box after a save that failed (`err`, for the log): what is wrong, or the question whether to write over a game
+// that cannot be kept. `after`: what follows when he has said yes and it worked.
+[[nodiscard]] ui::Transition save_failed(Session& session, int number, const std::string& name, const std::string& err,
+                                         const std::function<ui::Transition()>& after);
 
 // From a list of the menus into the game: the picture fades out and the map fades in; a message about a failure does
 // not.

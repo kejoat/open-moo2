@@ -1180,7 +1180,7 @@ void add_other_keys(std::vector<Key>& t) {
                                [m = kMonitorParts[i].member](auto& c) -> auto& { return c.comfort.monitor.own.*m; }));
     }
     t.push_back(build_list_key());
-    t.push_back(number_key("game_last_slot", "The save slot used last; 0 = none.", 0, 10, 3,
+    t.push_back(number_key("game_last_slot", "The save slot used last; 0 = none.", 0, 99, 3,
                            [](auto& c) -> auto& { return c.comfort.game.last_slot; }));
     t.push_back(declined_states_key());
     t.push_back(folder_key("game_load_folder",

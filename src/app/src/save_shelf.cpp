@@ -317,10 +317,12 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
         }
         return out;
     }
-    std::array<SlotFiles, kSaveSlots> slots;
+    std::vector<SlotFiles> slots;
     if (!folders.own.empty()) {
         std::vector<Wanted> older;
-        slots = slot_files(folders.own, false);
+        const auto ten = slot_files(folders.own, false);
+        slots.assign(ten.begin(), ten.end());
+        std::ranges::move(more_slot_files(folders.own), std::back_inserter(slots));
         for (const SlotFiles& slot : slots) {
             if (!slot.first.empty()) {
                 out.push_back({slot.first, SaveListKind::own, slot.number, {}});
