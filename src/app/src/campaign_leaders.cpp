@@ -295,7 +295,7 @@ void LeaderBox::draw(ui::Surface& surface) {
     if (blocked_) {
         const auto& row = choice_.rows[focus_];
         hint = row.available && (row.leader.number < 0 || choice_.places[row.kind] > 0)
-                   ? say("No place left: unmark another one first.", "Kein Platz mehr: wähle zuerst eine andere ab.")
+                   ? say("No place left: unmark another one first.", "Kein Platz mehr: wähle zuerst etwas ab.")
                    : say("Cannot come to this map.", "Kann auf diese Karte nicht mitkommen.");
         style.colours = bright;
     }
