@@ -294,6 +294,10 @@ void StartReader::levels(const JsonValue& v, std::array<bool, kLevels>& out) con
             tell_(item.line, std::format("\"levels\" has easy, normal and hard, not {}", json_excerpt(item)),
                   std::format("\"levels\" kennt easy, normal und hard, nicht {}", json_excerpt(item)));
         } else {
+            if (out[static_cast<std::size_t>(*level)] && !saved_) {
+                tell_(item.line, std::format("\"levels\" has the value {} twice", json_excerpt(item)),
+                      std::format("\"levels\" hat den Wert {} zweimal", json_excerpt(item)));
+            }
             out[static_cast<std::size_t>(*level)] = true;
         }
     }

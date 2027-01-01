@@ -2207,7 +2207,15 @@ private:
             (void)text_of(b, "based_on", kLongestSource);
         }
         for (const JsonValue& l : list(*p, "languages", 1, kMostLanguages)) {
-            out.languages.push_back(language(l, "languages"));
+            std::string code = language(l, "languages");
+            if (!code.empty() && std::ranges::find(out.languages, code) != out.languages.end()) {
+                if (!saved_) {
+                    both(l.line, std::format("\"languages\" has the value {} twice", json_excerpt(l)),
+                         std::format("\"languages\" hat den Wert {} zweimal", json_excerpt(l)));
+                }
+                continue;
+            }
+            out.languages.push_back(std::move(code));
         }
         if (const JsonValue* m = need(*p, "default_language", what)) {
             out.default_language = language(*m, "default_language");
