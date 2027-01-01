@@ -26,12 +26,14 @@ void contact(RuleWriter& w) {
            "kennen")
         .say(
             "Two empires meet when a colony or an outpost of one lies within one and a half times the "
-            "<rule:speed|range> (rounded down) of the other's ships. Ships that meet do not count. So better fuel "
-            "cells and colonies "
+            "<rule:speed|range> (rounded down) of the other's ships. Ships that meet do not count, nor does a colony "
+            "when "
+            "a black hole lies close to the straight line to it. So better fuel cells and colonies "
             "farther out lead to new contacts.",
             "Zwei Reiche lernen sich kennen, wenn eine Kolonie oder ein Außenposten des einen in der anderthalbfachen, "
             "abgerundeten <rule:speed|Reichweite> der Schiffe des anderen liegt. Schiffe, die sich begegnen, zählen "
-            "nicht. Bessere "
+            "nicht, ebenso wenig eine Kolonie, zu der die gerade Linie nahe an einem Schwarzen Loch vorbeiführt. "
+            "Bessere "
             "Treibstoffzellen und Kolonien weiter draußen führen also zu neuen Kontakten.")
         .say(
             "Without contact there are no talks, no <rule:treaties|treaties> and no <rule:spies|spies>. If neither "
@@ -346,6 +348,8 @@ void speed(RuleWriter& w) {
             "Eine Flotte kann zu jedem Stern fliegen, der in ihrer Reichweite zu einer deiner Kolonien oder "
             "Außenposten liegt, oder zu denen eines Verbündeten. Für die ganze Flotte zählt das Schiff mit der "
             "kürzesten Reichweite.")
+        .say("That does not work when a black hole lies close to the straight line between them.",
+             "Das geht nicht, wenn ein Schwarzes Loch nahe der geraden Linie dazwischen liegt.")
         .say("{63}: half as much range again for the ship that has them.",
              "{63}: anderthalbfache Reichweite für das Schiff, das sie hat.")
         .say(
