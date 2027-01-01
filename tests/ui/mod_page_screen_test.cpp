@@ -402,6 +402,23 @@ TEST_CASE("page of the goals: a counter with a bar and one that is only a number
     check_apart(rows, 600);
 }
 
+// In the narrow strip the name of a counter is read before its bar is long; the bars of mods stay as they were.
+TEST_CASE("page of the goals: the name of a counter has room before its bar", "[ui][campaign][goals]") {
+    const auto row = [](bool named) {
+        return rows_of({{.kind = Part::Kind::bar, .text = "burning lamps", .value = 5, .most = 10, .named = named}},
+                       190)
+            .at(0);
+    };
+    CHECK(row(true).pieces.at(0).text == "burning lamps");
+    CHECK(row(true).bar_width >= 40);
+    CHECK(row(false).pieces.at(0).text.ends_with("..."));
+    const auto endless =
+        rows_of({{.kind = Part::Kind::bar, .text = std::string(80, 'w'), .value = 5, .most = 10, .named = true}}, 190);
+    CHECK(endless[0].pieces.at(0).text.ends_with("..."));
+    CHECK(endless[0].bar_width >= 40);
+    check_apart(endless, 190);
+}
+
 TEST_CASE("page of the goals: O closes it, and what follows comes whichever way it closes", "[ui][campaign][goals]") {
     int followed = 0;
     const auto made = [&followed](bool then) {

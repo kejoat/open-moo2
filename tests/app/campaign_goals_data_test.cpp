@@ -280,7 +280,7 @@ TEST_CASE("campaign goals: beside the map in a wide window, nothing in the other
             const std::string words = words_of(block);
             INFO(words);
             CHECK(block.whose == (german ? "Dunkle Häfen" : "Dark Harbours"));
-            CHECK(words.find(german ? "Brennende" : "Lamps lit 5") != std::string::npos);
+            CHECK(words.find(german ? "Brennende Lampen 5" : "Lamps lit 5") != std::string::npos);  // not cut
             CHECK(words.find(german ? "Briefe 3" : "Letters 3") != std::string::npos);
             CHECK(words.find(german ? "Triff den Hüter" : "Meet the keeper") == std::string::npos);  // reached
             CHECK(words.find(german ? "Davon weiß" : "Nobody knows") == std::string::npos);          // hidden
@@ -371,6 +371,37 @@ TEST_CASE("campaign goals: the key O and the button open the same window (needs 
     }
 }
 
+TEST_CASE("campaign goals: the words stay under a box, and the map does not move (needs MOO2_LBX_DIR)",
+          "[app][campaign][goals][panel][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p{dir, test::unique_root("campaign-goals-box") / "saves", Language::english};
+    p.start(lamps());
+    const auto strip = [&p] {
+        const render::Rgba32Image& all = p.frame();
+        std::vector<std::uint8_t> out;
+        for (std::int32_t y = 0; y < all.size.h; ++y) {
+            const auto* row = all.bytes.data() + static_cast<std::size_t>(y) * all.pitch();
+            out.insert(out.end(), row, row + static_cast<std::size_t>(ui::kModPanelWidth) * 4);
+        }
+        return out;
+    };
+    const auto before = strip();
+    REQUIRE(p.beside.panels().strip() == ui::kModPanelWidth);
+    p.press(ui::Key::character, 'c');  // the list of the colonies fills the window: there the strip is gone
+    REQUIRE(p.stack.top()->name() == "colonies-list");
+    (void)p.frame();
+    CHECK(p.beside.panels().strip() == 0);
+    p.press(ui::Key::escape);
+    REQUIRE(p.stack.top()->name() == "galaxy-map");
+    CHECK((strip() == before));
+    p.stack.request(app::open_campaign_goals(p.session, p.stack.top()));
+    REQUIRE(p.stack.top()->name() == "campaign-goals");
+    CHECK((strip() == before));
+}
+
 TEST_CASE("campaign goals: three lines after loading, none at the start of a map (needs MOO2_LBX_DIR)",
           "[app][campaign][goals][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
@@ -408,8 +439,8 @@ TEST_CASE("campaign goals: three lines after loading, none at the start of a map
         REQUIRE_FALSE(texts.empty());
         INFO(texts.front());
         CHECK(texts.front().starts_with(title));  // before everything else
-        CHECK(texts.front().find(render::utf8_to_font_text(
-                  german ? "Spielzug 2. 10 Ziele sind offen." : "Turn 2. 10 goals are open.")) != std::string::npos);
+        CHECK(texts.front().find(render::utf8_to_font_text(german ? "Spielzug 2. 9 Ziele sind offen."
+                                                                  : "Turn 2. 9 goals are open.")) != std::string::npos);
         CHECK(recaps(q.read_boxes()) == 0);  // once
         q.session.comforts.campaign_goals = false;
         q.load("SAVE4");

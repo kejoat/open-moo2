@@ -155,7 +155,7 @@ void PanelsBeside::fill() {
             .screen = screen,
             .colony = colony,
             .switched = session_.options.mod_panels};
-    if (filled_for_ == now) {
+    if (filled_for_ == now && panels_.has_pages()) {
         return;
     }
     filled_for_ = std::move(now);
