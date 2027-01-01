@@ -360,10 +360,10 @@ void Comforts::tell_window_picture(const std::filesystem::path& file, bool in_pi
     const std::string name = content::to_utf8(file.filename());
     const std::string folder = content::to_utf8(file.parent_path());
     message("picture of the window saved",
-            in_pictures ? std::format("Picture saved: {}\nin the folder OpenMOO2 of your pictures", name)
-                        : std::format("Picture saved: {}\nin the folder {}", name, folder),
-            in_pictures ? std::format("Bild gespeichert: {}\nim Ordner OpenMOO2 deiner Bilder", name)
-                        : std::format("Bild gespeichert: {}\nim Ordner {}", name, folder));
+            in_pictures ? std::format("Picture saved:\n{}\nin the folder OpenMOO2 of your pictures", name)
+                        : std::format("Picture saved:\n{}\nin the folder {}", name, folder),
+            in_pictures ? std::format("Bild gespeichert:\n{}\nim Ordner OpenMOO2 deiner Bilder", name)
+                        : std::format("Bild gespeichert:\n{}\nim Ordner {}", name, folder));
 }
 
 // A key or click during a run of turns stops it.
