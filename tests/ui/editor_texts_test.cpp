@@ -22,6 +22,7 @@
 #include "../test_tmp.hpp"
 #include "field_stack.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -146,6 +147,22 @@ std::string read_file(const fs::path& file) {
 }
 
 }  // namespace
+
+// A long heading alone is a warning. Exceed the file reader's limit, then act before the next tick.
+TEST_CASE("editor, all texts: play and the list check the last letter immediately (#2684)", "[ui][editor][texts]") {
+    for (const bool play : {false, true}) {
+        Table t;
+        const std::string too_long(campaign::kMaxTextLength + 1, 'x');
+        REQUIRE(t.work().type(editor::Work::Text::title, "title", too_long).empty());
+        REQUIRE(t.work().checking());
+        t.function(play ? 5 : 7);
+        CHECK_FALSE(t.work().checking());
+        REQUIRE_FALSE(t.work().points().empty());
+        CHECK(t.work().points().front().kind == editor::Advice::Kind::stop);
+        CHECK(t.played == 0);
+        CHECK(t.here() == play);
+    }
+}
 
 TEST_CASE("editor, all texts: a campaign is translated with the keys alone", "[ui][editor][texts]") {
     for (const render::Size canvas : {render::Size{640, 480}, render::Size{1280, 720}, render::Size{1920, 540}}) {
