@@ -738,6 +738,23 @@ TEST_CASE("rule pages: what is easily left out stands there in both languages (#
         const sim::Economy economy(c.state, c.rules);
         CHECK(sim::ground::word(sim::garrison_block(c.state, economy, rules.combat, 0), 0xE) == (other == 0 ? 2 : 1));
     }
+    // A leader with that gift: a colony at his star loses less.
+    has(en, "pollution", "A leader with a gift for it lowers pollution in all your colonies at the star.");
+    has(de, "pollution", "Ein Anführer mit Talent dafür senkt die Verschmutzung in allen deinen Kolonien");
+    const auto left = [&rules](bool leader) {
+        constexpr int kLeader = 5;
+        Colony c(rules.economy);
+        c.rules.mineral_industry[2] = 1;
+        c.people(36);
+        c.state.stars.w8(c.state.planets.i16(0, 2), 0x42, kLeader);
+        c.state.leaders.w8(kLeader, 0x3A, 0);
+        c.state.leaders.w8(kLeader, 0x2A, leader ? 1 : 0);
+        sim::Economy economy(c.state, c.rules);
+        REQUIRE(economy.colony_officer(0) == kLeader);
+        economy.colony_pass(0);
+        return c.state.colonies.i16(0, 0xE9);
+    };
+    CHECK(left(true) > left(false));
     // Whoever is elected: a refusal brings the others to the other candidate, and war with him.
     has(en, "votes",
         "all other empires join the one elected, or the other candidate if that was you, and he is at war");
