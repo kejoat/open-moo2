@@ -56,7 +56,7 @@ public:
         never_shown();
         const Station* first = c_.station(c_.start);
         if (first == nullptr) {
-            problem(0, Fault::no_such_station, {c_.start});
+            problem(c_.start_line, Fault::no_such_station, {c_.start});
         }
         for (const Link& way : c_.start_ways) {
             if (c_.station(way.to) == nullptr) {
