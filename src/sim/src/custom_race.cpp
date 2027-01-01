@@ -173,7 +173,7 @@ CustomRace CustomRace::from_picks(const std::array<std::int8_t, kPickBytes>& pic
     for (std::size_t g = 0; g < kStatGroups; ++g) {
         c.stat[g] = static_cast<std::uint8_t>(picks[1 + g] >= 1 && picks[1 + g] <= 3 ? picks[1 + g] : 0);
     }
-    c.government = static_cast<std::uint8_t>((picks[0] / 2) % static_cast<int>(kGovernments));
+    c.government = static_cast<std::uint8_t>(static_cast<std::uint8_t>(picks[0]) / 2U % kGovernments);  // always one
     for (std::size_t a = 0; a < kAbilityOptions; ++a) {
         if (a == kPoorHome) {
             c.ability[a] = picks[15] < 0;

@@ -23,7 +23,8 @@ namespace openmoo2::app {
 class SeatStore {
 public:
     using Seats = std::map<sim::PlayerId, SeatSecret>;
-    static constexpr std::size_t kMostGames = 16;  // of each kind; the one that was used longest ago goes
+    static constexpr std::size_t kMostGames = 16;   // of each kind; the one that was used longest ago goes
+    static constexpr std::size_t kMostAtPlace = 4;  // of them for a guest at one address, which cannot push others out
 
     // Reads and writes nothing yet. Every call looks at the file anew: two programs may run.
     explicit SeatStore(std::filesystem::path file) : file_(std::move(file)) {}

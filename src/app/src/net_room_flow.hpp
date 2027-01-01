@@ -48,7 +48,7 @@ enum class ConsoleAction : std::uint8_t { save, room, play_for, do_not_wait };
 inline constexpr net::Millis kNoWaitAfter = 30'000;  // so long whoever is asked has at least
 [[nodiscard]] std::vector<ui::ConsoleButton> console_buttons(const Session& session);
 [[nodiscard]] ui::Transition press_console(Session& session, const std::string& name, ConsoleAction action);
-// Puts them on the console.
+// Puts them on the console; at the computer of a guest the one that leaves the game.
 void offer_console_buttons(Session& session, const std::string& name, ui::HandOverScreen& console);
 
 // The room over a console or a turn goes when somebody at this computer has something to do below it.
