@@ -541,6 +541,9 @@ TEST_CASE("network windows: a notice closes when another game is open at the hos
     const fs::path folder = test::unique_root("openmoo2-net-guest-old-notice");
     fs::create_directories(folder);
     Two p(save, folder, {.least = 1, .most = 10});
+    // Another state of this very game: he keeps his seat in it.
+    const fs::path before = folder / "before.omsave";
+    REQUIRE(app::write_quick_save(p.host->session, before).empty());
     p.both_end_their_turn();
     p.until_there("battle-target");
     p.click_there(first_enemy_fleet(*p.guest_screens));
@@ -549,7 +552,7 @@ TEST_CASE("network windows: a notice closes when another game is open at the hos
     CHECK(p.there() == "battle-attacked");
     app::Options options;
     options.data_dir = data_folder();
-    auto game = app::load_game(options, p.host->session, save);
+    auto game = app::load_game(options, p.host->session, before);
     INFO((game ? std::string{} : game.error()));
     REQUIRE(game.has_value());
     p.host->stack.request(std::move(*game).transition());
