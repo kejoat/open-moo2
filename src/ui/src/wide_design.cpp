@@ -23,6 +23,7 @@ constexpr std::int32_t kMostGap = 24;      // nor the gaps between its parts
 constexpr std::int32_t kLettersTop = 27, kLettersBottom = 37;      // of the title
 constexpr std::int32_t kTitleLeftCut = 284, kTitleRightCut = 570;  // beside the lettering
 constexpr std::int32_t kBarTop = 440, kBarBottom = 467;            // the two plates and the buttons
+constexpr std::int32_t kMetalTop = 436, kMetalBottom = 471;        // the open metal beside them
 constexpr std::int32_t kCostCut = 100, kFreeCut = 290;             // inside the two plates
 // The bare metal left of the plate with the free space and of the three buttons.
 constexpr std::array<std::int32_t, 4> kMetalCuts{150, 365, 452, 538};
@@ -97,7 +98,9 @@ render::Framebuffer8 make_wide(const render::Framebuffer8& original, const Desig
     }
     const std::array<std::int32_t, 4> before{p.plate(), p.free_x() + p.plate(), p.clear_x(), p.cancel_x()};
     for (std::size_t k = 0; k < bar.size(); ++k) {
-        fill_metal(out, original, {bar[k].at + before[k], kBarTop, bar[k].count, kBarBottom - kBarTop}, kBarMetal);
+        // From edge to edge: the rows right below the plates show their lower edge, which must not go on here (#2992).
+        fill_metal(out, original, {bar[k].at + before[k], kMetalTop, bar[k].count, kMetalBottom - kMetalTop},
+                   kBarMetal);
     }
     return out;
 }

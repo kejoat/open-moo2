@@ -4,6 +4,7 @@
 // design, the boxes, BUILD and CANCEL. Data-gated comparison with captures: ship_design_data_test.cpp.
 #include "openmoo2/ui/ship_design_screen.hpp"
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
@@ -823,6 +824,46 @@ TEST_CASE("wide ship design: the background is continued without holes, its ends
         CHECK(out.at({500 + p.cancel_x(), 450}) == pixel(500, 450));
         CHECK(out.at({580 + p.build_x(), 450}) == pixel(580, 450));
         CHECK(out.at({430 + p.shield_x(), 100}) == pixel(430, 100));
+    }
+}
+
+TEST_CASE("wide ship design: no edge of a plate goes on in the metal beside it (#2992)", "[ui][ship_design][wide]") {
+    // Metal everywhere (5), the two plates and the three buttons with their edges (9) at the places of the original.
+    constexpr std::array<render::Rect, 5> kPlates{
+        {{18, 440, 125, 29}, {157, 440, 204, 29}, {371, 438, 75, 31}, {458, 438, 75, 31}, {545, 438, 75, 31}}};
+    render::Sprite picture;
+    picture.size = {640, 480};
+    picture.coding = render::Sprite::Coding::raw;
+    picture.bytes.assign(std::size_t{640} * 480, 5);
+    for (const render::Rect& r : kPlates) {
+        for (std::int32_t y = r.y; y < r.y + r.h; ++y) {
+            for (std::int32_t x = r.x; x < r.x + r.w; ++x) {
+                picture.bytes[static_cast<std::size_t>(y * 640 + x)] = 9;
+            }
+        }
+    }
+    for (const render::Size canvas : {render::Size{640, 480}, {854, 480}, {960, 540}, {1280, 540}, {1280, 720}}) {
+        INFO(canvas.w << " x " << canvas.h);
+        const ui::DesignPlaces p = ui::DesignPlaces::for_canvas(canvas);
+        ui::Surface surface;
+        surface.set_size(canvas);
+        surface.draw(ui::make_wide_design_background(picture, p), {0, 0});
+        const std::array<std::array<std::int32_t, 2>, 5> moved{{{0, p.plate()},
+                                                                {p.free_x(), p.free_x() + p.plate()},
+                                                                {p.clear_x(), p.clear_x()},
+                                                                {p.cancel_x(), p.cancel_x()},
+                                                                {p.build_x(), p.build_x()}}};
+        for (std::size_t k = 0; k + 1 < kPlates.size(); ++k) {
+            std::size_t edges = 0;
+            for (std::int32_t x = kPlates[k].x + kPlates[k].w + moved[k][1]; x < kPlates[k + 1].x + moved[k + 1][0];
+                 ++x) {
+                for (std::int32_t y = 436; y < 471; ++y) {
+                    edges += surface.pixels().at({x, y + p.down()}) == 9 ? std::size_t{1} : std::size_t{0};
+                }
+            }
+            CAPTURE(k);
+            CHECK(edges == 0);
+        }
     }
 }
 
