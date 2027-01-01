@@ -105,6 +105,9 @@ struct Plan {
 // Where campaign.json names the other texts of a map; empty = there is no such text.
 [[nodiscard]] Path begin_named(const Document& document, std::string_view map);
 [[nodiscard]] Path end_named(const Document& document, std::string_view map);
+// The same for each page of an ending that the plan does not show, because it has several or one made by hand; empty =
+// the plan shows the ending, or a victory leads to none.
+[[nodiscard]] std::vector<Path> end_pages_named(const Document& document, std::string_view map);
 [[nodiscard]] Path name_named(const Document& document, std::string_view place, std::string_view map);
 
 // The id for the next thing of a kind: "rival", "rival_2" ...

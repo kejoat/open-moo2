@@ -188,6 +188,77 @@ TEST_CASE("text loss: the words of an ending follow the goals, whoever wrote tho
     CHECK(b.work->plan().end != before);
 }
 
+TEST_CASE("text loss: the program's words on one of several pages of an ending follow the goals, too (#2798)",
+          "[editor][rules][loss]") {
+    Bench b;
+    const std::string end = b.work->chart().find("map")->ways.front().to;
+    REQUIRE(b.work->change_chart("page", [&](const ChartEdit& e) { return e.add_page(end); }).fault.empty());
+    REQUIRE(b.work->change_chart("page", [&](const ChartEdit& e) { return e.add_page(end); }).fault.empty());
+    const auto page = [&](std::size_t n) { return page_of(b.work->document(), *b.work->chart().find(end), n); };
+    REQUIRE(b.work->type_text("t", page(1).named, "My own page", {}).empty());
+    b.work->finish_typing();
+    const std::string before = page(0).words, last = page(2).words;
+    REQUIRE(before == own_end(b.work->plan()));
+    REQUIRE_FALSE(b.work->plan().ends);  // the guide shows no such ending
+    const auto follows = [&] {
+        CHECK(page(0).words == own_end(b.work->plan()));
+        CHECK(page(1).words == "My own page");
+        CHECK(page(2).words == last);
+    };
+    SECTION("a goal of the page of the rules") {
+        for (const char* name : {"eliminated", "treasury"}) {
+            const auto did = b.work->change_rules("goal", "map",
+                                                  [&](const RuleEdit& e) { return e.add_goal(*condition_form(name)); });
+            INFO(did.fault.en);
+            REQUIRE(did.fault.empty());
+            follows();
+        }
+        const auto did = b.work->change_rules(
+            "goal", "map", [](const RuleEdit& e) { return e.remove({std::string{"goals"}, std::size_t{0}}); });
+        REQUIRE(did.fault.empty());
+        follows();
+        CHECK(page(0).words != before);
+        for (int n = 0; n < 3; ++n) {  // one step each
+            REQUIRE(b.work->undo());
+        }
+        CHECK(page(0).words == before);
+    }
+    SECTION("a goal of the guide") {
+        Plan to = b.work->plan();
+        to.tasks.push_back(to.tasks.front());
+        to.tasks.back().id = "conquest";
+        to.tasks.back().card = Card::destroy;
+        to.tasks.back().rival = to.rivals.front().id;
+        to.tasks.back().must = true;
+        const Words fault = b.work->change("goal", to);
+        INFO(fault.en);
+        REQUIRE(fault.empty());
+        follows();
+        CHECK(page(0).words != before);
+        REQUIRE(b.work->undo());
+        CHECK(page(0).words == before);
+    }
+    SECTION("words that another part shows, too, stay there") {
+        const Path map_title = b.in_map({std::string{"title"}});
+        b.by_hand({set_value(map_title, text_value(b.key(page(0).named)))});
+        const auto did = b.work->change_rules(
+            "goal", "map", [&](const RuleEdit& e) { return e.add_goal(*condition_form("eliminated")); });
+        INFO(did.fault.en);
+        REQUIRE(did.fault.empty());
+        follows();
+        CHECK(page(0).words != before);
+        CHECK(b.said(map_title, kEn) == before);
+    }
+    SECTION("words of the author on the first page stay") {
+        REQUIRE(b.work->type_text("t", page(0).named, "My end", {}).empty());
+        b.work->finish_typing();
+        const auto did = b.work->change_rules(
+            "goal", "map", [&](const RuleEdit& e) { return e.add_goal(*condition_form("eliminated")); });
+        REQUIRE(did.fault.empty());
+        CHECK(page(0).words == "My end");
+    }
+}
+
 TEST_CASE("text loss: what has no room in the file leaves the text as it was, and the page says so (#2758)",
           "[editor][texts][loss]") {
     Bench b;
