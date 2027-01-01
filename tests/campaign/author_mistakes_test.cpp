@@ -237,3 +237,15 @@ TEST_CASE("campaign checks: no language and no difficulty stands in its list twi
     REQUIRE(saved.campaign);
     CHECK(saved.campaign->languages == std::vector<std::string>{"en", "de"});
 }
+
+TEST_CASE("campaign checks: a flag in the place of a counter in a text is told", "[campaign]") {
+    PackageFiles files = small_files(changed({{kBoth, kEnglishOnly}}));
+    const std::string plain = files.files[1].second;
+    files.files[1].second = with(plain, "{ruler}", "{ruler} {counter:trust}");
+    CHECK(warnings_of(files).empty());
+    files.files[1].second = with(plain, "{ruler}", "{ruler} {counter:met}");
+    const std::string told = warnings_of(files);
+    INFO(told);
+    CHECK(contains(told, "{counter:met}"));
+    CHECK(contains(told, "text/en.json"));
+}

@@ -168,7 +168,7 @@ private:
 // The placeholders of one text key, each once with the languages that have it: those that are wrong everywhere, and
 // those that name a place, an empire or the date, which depends on the station.
 struct KeyNames {
-    std::map<std::string, std::vector<std::string>, std::less<>> wrong{}, names{};
+    std::map<std::string, std::vector<std::string>, std::less<>> wrong{}, names{}, flags{};  // flags: as counters
 };
 KeyNames names_in(const Campaign& campaign, const Texts& texts, const std::string& key) {
     KeyNames out;
@@ -181,13 +181,15 @@ KeyNames names_in(const Campaign& campaign, const Texts& texts, const std::strin
             [&](std::string_view inside) {
                 const Placeholder p = split(inside);
                 const bool named = p.kind == "place" || p.kind == "empire" || p.kind == "date";
-                const bool right = is_known(p) && (p.kind != "counter" ||
-                                                   std::ranges::find(campaign.variables, p.value, &Variable::id) !=
-                                                       campaign.variables.end());
-                if (right && !named) {
+                const auto variable = p.kind == "counter"
+                                          ? std::ranges::find(campaign.variables, p.value, &Variable::id)
+                                          : campaign.variables.end();
+                const bool right = is_known(p) && (p.kind != "counter" || variable != campaign.variables.end());
+                const bool flag = right && p.kind == "counter" && !variable->counter;
+                if (right && !named && !flag) {
                     return;
                 }
-                auto& list = right ? out.names : out.wrong;
+                auto& list = flag ? out.flags : right ? out.names : out.wrong;
                 const auto at = list.find(inside);
                 auto& languages = at == list.end() ? list[std::string{inside}] : at->second;
                 if (languages.empty() || languages.back() != language) {
@@ -604,6 +606,21 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
         const KeyNames& found = read[use.key] = names_in(campaign, texts, use.key);
         for (const auto& [name, languages] : found.wrong) {
             tell(use.key, use.station, name, languages);
+        }
+        for (const auto& [name, languages] : found.flags) {
+            for (const std::string& language : languages) {  // it was shown like that before, so it stays a number
+                problem(
+                    {.warning = true,
+                     .file = std::format("text/{}.json", language),
+                     .line = texts.line(use.key, language),
+                     .station = use.station,
+                     .text = std::format("the text \"{}\" shows {{{}}}, but that is a flag, no counter: the player "
+                                         "reads 0 or 1",
+                                         use.key, name),
+                     .text_de = std::format("der Text \"{}\" zeigt {{{}}}, das ist aber ein Schalter (\"flag\"), kein "
+                                            "Zähler: Der Spieler liest 0 oder 1",
+                                            use.key, name)});
+            }
         }
         for (const auto& [name, languages] : found.names) {
             if (use.station.empty() && !by_script.contains(use.key)) {  // a text of the whole campaign stands on no map
