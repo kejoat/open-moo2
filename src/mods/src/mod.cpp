@@ -28,6 +28,9 @@
 
 namespace openmoo2::mods {
 
+// The fonts of the game have other signs in these places: a tilde, the dot of a list, nothing (#2874).
+constexpr std::string_view kDrawnAsOthers = "@^~";
+
 using package::Fields;
 using package::Place;
 using package::Problem;
@@ -513,7 +516,11 @@ private:
             if (!read.inside) {
                 no_such_thing(key, read.thing.kind, value.line, fields);
             } else if (name_fits(key, *read.thing.kind, value, fields)) {
-                list.emplace(key, value.string);
+                std::string shown = value.string;
+                // An author is told (name_fits). Somebody who has the mod goes on with it, and reads a stroke there.
+                std::ranges::replace_if(
+                    shown, [](char c) { return kDrawnAsOthers.find(c) != std::string_view::npos; }, '-');
+                list.emplace(key, std::move(shown));
             }
         }
     }
@@ -558,8 +565,8 @@ private:
 
     // One line, no longer than the longest name of its kind, and only signs that the fonts of the game have, whatever
     // the language of the player's data is.
-    static bool name_fits(const std::string& key, const formats::NameKind& kind, const JsonValue& value,
-                          const Fields& fields) {
+    [[nodiscard]] bool name_fits(const std::string& key, const formats::NameKind& kind, const JsonValue& value,
+                                 const Fields& fields) const {
         const std::string text = fields.text(value, key, kind.longest);
         if (text.empty()) {
             return false;
@@ -583,14 +590,18 @@ private:
                            std::format("\"{}\" darf das Zeichen % nicht enthalten", key));
             return false;
         }
-        // The fonts have other signs in these places: a tilde, the dot of a list, nothing.
-        if (const std::size_t at = text.find_first_of("@^~"); at != std::string::npos) {
-            fields.mistake(
-                value.line,
-                std::format("\"{}\" must not have the sign {}, which the game draws as another one", key, text[at]),
-                std::format("\"{}\" darf das Zeichen {} nicht enthalten, weil das Spiel dafür ein anderes zeichnet",
-                            key, text[at]));
-            return false;
+        if (const std::size_t at = text.find_first_of(kDrawnAsOthers); at != std::string::npos) {
+            const std::string
+                en =
+                    std::format("\"{}\" must not have the sign {}, which the game draws as another one", key, text[at]),
+                de =
+                    std::format("\"{}\" darf das Zeichen {} nicht enthalten, weil das Spiel dafür ein anderes zeichnet",
+                                key, text[at]);
+            if (whole_) {
+                fields.mistake(value.line, en, de);
+                return false;
+            }
+            fields.warning(value.line, en, de);
         }
         // As it is drawn: a blank at which no line ends is a blank, an ellipsis is three signs.
         std::string shown;

@@ -38,7 +38,7 @@ Namen bleiben auf deinem Bildschirm, ein Mod braucht nur die Zahl. `openmoo2-too
 ## Wie ein Name sein darf
 
 - Eine Zeile, nicht leer, ohne Leerzeichen am Anfang oder Ende, nicht länger als in der Tabelle. Das ist der längste Name seiner Art in den fünf Sprachen des Spiels.
-- Buchstaben ohne Akzent, Umlaute und ß, Ziffern und gewöhnliche Zeichen. Nicht `$ # | [ ] { }`, die das deutsche Spiel als Umlaute zeigt, und nicht `%`. Striche und
+- Buchstaben ohne Akzent, Umlaute und ß, Ziffern und gewöhnliche Zeichen. Nicht `$ # | [ ] { }`, die das deutsche Spiel als Umlaute zeigt, nicht `%` und nicht `@ ^ ~`, für die die Schrift des Spiels andere Zeichen hat (`mod check` lehnt sie ab; ein Mod, der doch eines hat, läuft weiter, mit einem Strich an der Stelle). Striche und
   Anführungszeichen erscheinen in ihrer einfachen Form, Auslassungspunkte zählen als drei Buchstaben.
 - Kurze Namen sehen am besten aus. Ein einziger sehr langer Name macht eine ganze Liste klein, ein schmales Feld schneidet ihn an seinem Rand ab, und ab etwa 24 Buchstaben kann ein
   Name beim Schiffsentwurf und in der Übersicht der Technologien in die nächste Spalte laufen.
