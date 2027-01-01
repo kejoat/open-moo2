@@ -361,7 +361,7 @@ std::vector<Form> make_conditions() {
                    {.member = "number",
                     .kind = SlotKind::technology,
                     .ask = {"Which technology?", "Welche Technologie?"},
-                    .least = 0,
+                    .least = 1,
                     .most = kMostTechnology,
                     .usual = 100}},
          .simple = true});
@@ -556,7 +556,7 @@ std::vector<Form> make_effects() {
                    {.member = "number",
                     .kind = SlotKind::technology,
                     .ask = {"Which technology?", "Welche Technologie?"},
-                    .least = 0,
+                    .least = 1,
                     .most = kMostTechnology,
                     .usual = 100}},
          .simple = true});
