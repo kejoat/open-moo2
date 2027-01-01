@@ -2,6 +2,29 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q169",
+			"when": "now",
+			"issue": 2811,
+			"title": "Encyclopedia: a whole turn with a softer part, or a swing where every picture is clear?",
+			"asked": "2027-01-01",
+			"about": "You wished that the pictures of technologies turn all the way round, if the game's pictures allow it, and more slowly. They do: the 30 pictures of each technology are a whole turn. But on one side, 9 of the 30, the game shows them with stripes and noise, as in a hologram, and you wanted no flicker. The program can take stripes and noise out and even the light, but those 9 pictures are a little softer than the others. Both ways run at 12 pictures a second instead of 18. The scene after a finished research field stays as in the original.",
+			"pictures": [
+				{ "title": "The turn, every third picture", "note": "From the running program. In A the first three of the ten are from the softer part; then it begins again at the left. B goes through its seven and back.", "images": [
+					{ "file": "q169-1.webp", "label": "A: a whole turn", "alt": "Two rows of ten small pictures: a cannon and a rocket in ten positions, once all the way round", "width": 1387, "height": 275 },
+					{ "file": "q169-2.webp", "label": "B: a wide swing", "alt": "Two rows of seven small pictures: the same cannon and rocket, the positions seen from the front are missing", "width": 970, "height": 275 }
+				] },
+				{ "title": "How soft it is", "note": "From near, as it stands on your screen at half its size.", "images": [
+					{ "file": "q169-3.webp", "label": "Left one of the 9 softer pictures, right a clear one", "alt": "Two pictures of a rocket in a room of green lines, the left one with softer surfaces", "width": 828, "height": 406 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "A whole turn", "means": "The thing turns on and on in the same direction, once round in 2.5 seconds. For less than a second of it, it looks a little softer. This is built now." },
+				{ "key": "B", "name": "A wide swing", "means": "The 9 pictures are left out. The thing turns two thirds of the way round, then back. Every picture is clear, but it changes direction every two seconds, as it did before, only wider." }
+			],
+			"recommend": "A",
+			"why": "It is what you asked for, and in motion the softer part hardly shows: the outline is exact and the light changes evenly."
+		},
+		{
 			"id": "Q165",
 			"when": "now",
 			"issue": 2620,
