@@ -274,7 +274,10 @@ void add_bars(std::vector<Row>& out, std::span<const ModPagePart> bars, std::int
         words = std::max(words, measure(book_look::kText, bar.text));
         numbers = std::max(numbers, measure(book_look::kValue, number(bar)));
     }
-    words = std::min(words, width * kMostWords / 100);
+    constexpr std::int32_t kLeastBar = 40;
+    const std::int32_t usual = width * kMostWords / 100;
+    const bool named = std::ranges::any_of(bars, &ModPagePart::named);
+    words = std::min(words, named ? std::max(usual, width - 2 * kBarGap - numbers - kLeastBar) : usual);
     const std::int32_t right = words + kBarGap + numbers;
     const std::int32_t bar_x = right + kBarGap;
     const std::int32_t bar_width = std::clamp(width - bar_x, 0, kMostBar);

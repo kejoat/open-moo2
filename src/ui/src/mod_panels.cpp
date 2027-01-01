@@ -72,6 +72,10 @@ ModPanelBlock mod_panel_block(const ModPage& page, const LookWidth& measure, std
             y = out.lines.empty() ? y : out.height + kPartGap;  // one gap, however many parts have no line
             continue;
         }
+        if (height > 0 && row.kind == ModPageRow::Kind::heading && !out.lines.empty() &&
+            out.lines.back().row.kind != ModPageRow::Kind::heading) {
+            y += kPartGap;  // the goals under it belong together
+        }
         const bool full = height > 0 ? y + kModPagePitch > height : out.lines.size() == kModPanelLines;
         if (full && !out.lines.empty()) {  // one more than there is room for
             ModPageRow more{.kind = ModPageRow::Kind::text};
