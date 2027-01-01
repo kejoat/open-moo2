@@ -343,7 +343,7 @@ std::vector<ui::GameScriptRow> game_script_rows(const Session& session) {
                               .page = has_mod_page(session, i),
                               .runs = s.runs() && mod_windows_open(session)};
         const bool faulty_page = s.runs() && !s.mod->window.empty() && window_failed(session, s);
-        for (std::size_t p = 0; row.runs && !faulty_page && !s.mod->window.empty() && p < row.panels.size(); ++p) {
+        for (std::size_t p = 0; row.runs && !s.mod->window.empty() && p < row.panels.size(); ++p) {
             row.panels[p] = s.mod->panels[p] ? std::optional{panel_switched_on(session, *s.mod, p)} : std::nullopt;
         }
         row.state = row.page   ? words("runs, has a page", "läuft, hat eine Seite")

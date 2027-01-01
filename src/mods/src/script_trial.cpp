@@ -138,12 +138,14 @@ WindowFacts made_up_facts(const Mod& mod, bool large, std::vector<ShownNumber>& 
 }
 
 // Fills one window of the mod with both: its page, or its panel beside a screen. False = a mistake was found.
-bool try_window(const Mod& mod, std::string_view panel, ScriptReport& out, bool& listens) {
+// `his`: the colony beside a panel is one of his own.
+bool try_window(const Mod& mod, std::string_view panel, bool his, ScriptReport& out, bool& listens) {
     const std::string where = panel.empty() ? std::string{} : std::format(", panel \"{}\"", panel);
+    const bool stranger = panel == "colony" && !his;
     for (const bool large : {false, true}) {
         std::vector<ShownNumber> shown;
         WindowFacts facts = made_up_facts(mod, large, shown);
-        facts.colony_on_screen = panel == "colony" ? 1 : 0;
+        facts.colony_on_screen = panel == "colony" && his ? 1 : 0;
         const FilledWindow filled = fill_window(mod, shown, facts, mod.head.default_language, panel);
         out.window_instructions = std::max(out.window_instructions, filled.instructions);
         if (filled.fault == scripting::Fault::machine) {
@@ -153,7 +155,9 @@ bool try_window(const Mod& mod, std::string_view panel, ScriptReport& out, bool&
             const scripting::ScriptPlace place = scripting::place_of(filled.detail);
             package::Problem problem = problem_of(place.words, place.line, false, kWindowFile);
             problem.text.en += std::format(" (tried with a {} empire{})", large ? "large" : "new", where);
+            problem.text.en += stranger ? " It is the colony of another empire: event.colony is nil." : "";
             problem.text.de += std::format(" (mit einem {} Reich ausprobiert{})", large ? "großen" : "neuen", where);
+            problem.text.de += stranger ? " Es ist die Kolonie eines anderen Reichs: event.colony ist nil." : "";
             package::tell(out.problems, std::move(problem));
             return false;
         }
@@ -165,7 +169,7 @@ bool try_window(const Mod& mod, std::string_view panel, ScriptReport& out, bool&
 // All windows of the mod; a moment without its function, and a function that is never asked, are told.
 void try_windows(const Mod& mod, ScriptReport& out) {
     bool page = false;
-    if (!try_window(mod, {}, out, page)) {
+    if (!try_window(mod, {}, true, out, page)) {
         return;
     }
     const auto tell = [&out](BothWords words) {
@@ -177,7 +181,10 @@ void try_windows(const Mod& mod, ScriptReport& out) {
     bool panel = false;
     for (std::size_t s = 0; s < kPanelScreens.size(); ++s) {
         // Without a name in mod.json one try finds out whether there is a function for it.
-        if ((mod.panels[s] || (!named && s == 0)) && !try_window(mod, kPanelScreens[s], out, panel)) {
+        if ((mod.panels[s] || (!named && s == 0)) && !try_window(mod, kPanelScreens[s], true, out, panel)) {
+            return;
+        }
+        if (mod.panels[s] && kPanelScreens[s] == "colony" && !try_window(mod, kPanelScreens[s], false, out, panel)) {
             return;
         }
     }
