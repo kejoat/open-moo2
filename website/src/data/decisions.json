@@ -4,7 +4,7 @@
 		{
 			"id": "Q174",
 			"when": "later",
-			"issue": 2938,
+			"issue": 2962,
 			"title": "Mods with scripts: may a script change numbers of the rules while a game runs?",
 			"asked": "2027-01-01",
 			"about": "A mod changes numbers of the rules today, and they are fixed when a game begins. A script of a mod acts between two turns, but it cannot touch these numbers. Authors want rules that hang on how the game stands, for example: people grow more slowly in an empire that is at war. You decided that no script stands in the middle of the calculation of a turn in 1.0 (S209). That can stay: the script works out the number at the end of a turn, and the whole next turn uses it. Nothing waits for this answer but one of 23 pieces that bring our mods at least up to the community patch 1.50.",
