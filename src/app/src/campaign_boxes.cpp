@@ -1287,7 +1287,7 @@ ui::CampaignCardPage card_page(const Session& session, const campaign::Package& 
             return std::ranges::any_of(figures, [&](campaign::Figure f) { return numbers(i).at(f) > 0; });
         });
     };
-    if (awards.medals) {
+    if (awards.medals && any([&](std::size_t i) { return run.results[i].medal != campaign::Medal::none; })) {
         column(
             say("Medal", "Medaille"), 1, [&](std::size_t i) { return medal_words(session, run.results[i].medal); }, {},
             true);

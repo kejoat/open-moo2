@@ -241,7 +241,7 @@ TEST_CASE("campaign pages: every word has its place in both languages at every s
                 surface.set_palette((*metal)->palette);
                 page.draw(surface);
                 check_places(page);
-                CHECK(page.scroller().scrolls() == (goals == 12));
+                CHECK(page.scroller().scrolls() == (goals == 12 && !lost));
                 keep(surface, std::format("result-{}-{}{}", tongue, goals, lost ? "-lost" : ""));
                 if (goals == 12) {  // the last line comes into sight, too
                     for (int n = 0; n < 50; ++n) {

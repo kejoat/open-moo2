@@ -1076,6 +1076,9 @@ TEST_CASE("campaign card: a column nothing fills is not there (#2929)", "[app][c
     const std::string all = test::small_campaign();
     // An older program has counted nothing: no goals, battles and ships.
     CHECK(heads(all) == "Medal;Turns;Points;");
+    run.results[0].medal = campaign::Medal::none;
+    CHECK(heads(all) == "Turns;Points;");  // none of his maps brought one
+    run.results[0].medal = campaign::Medal::silver;
     const std::string no_medals = test::with(all, "\"medals\": { \"gold_turns\": 5, \"silver_turns\": 10 },", "");
     CHECK(heads(no_medals) == "Turns;Points;");
     const std::string nothing = test::with(

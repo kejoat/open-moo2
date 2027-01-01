@@ -30,6 +30,7 @@
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/campaign_pages.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -435,13 +436,14 @@ std::shared_ptr<const campaign::Package> two_maps(bool story) {
 }
 
 bool box_there(Program& p) {
-    return dynamic_cast<const ui::TitledBoxScreen*>(p.stack.top()) != nullptr;
+    return dynamic_cast<const ui::TitledBoxScreen*>(p.stack.top()) != nullptr ||
+           dynamic_cast<const ui::CampaignPage*>(p.stack.top()) != nullptr;
 }
 
 // Reads every box until another screen is on top; its name.
 std::string read_on(Program& p) {
     for (int n = 0; n < 200; ++n) {
-        if (dynamic_cast<const ui::TitledBoxScreen*>(p.stack.top()) != nullptr) {
+        if (box_there(p)) {
             p.press(ui::Key::enter);
         } else if (p.shown() == "galaxy-map" && app::campaign_map_ended(p.session)) {
             p.stack.tick();

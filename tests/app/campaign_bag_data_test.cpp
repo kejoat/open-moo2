@@ -273,7 +273,7 @@ TEST_CASE("campaign bag: choose, load the first turn and choose again on defeat 
         CHECK(employers(p.session, 33) == std::vector<int>{0, 0, 20});
         p.end_map_as([](sim::MissionState& state) { state.result = "lost"; });
         p.read();
-        REQUIRE(p.top() == "confirm-box");
+        REQUIRE(p.top() == "campaign-result");  // its first button: once more from the start
         p.press(ui::Key::enter);
         REQUIRE(p.top() == "campaign-leaders");
         p.stack.set_canvas({1280, 720}, {.now = true});

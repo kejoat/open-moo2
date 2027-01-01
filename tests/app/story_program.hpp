@@ -128,7 +128,9 @@ struct StoryProgram {
         int still = 0;
         for (int guard = 0, boxes = 0; guard < 400 && still < 5 && boxes < most; ++guard) {
             const std::string name = top();
-            if (name == "main-menu" || name == "choice-box" || name == "confirm-box") {
+            const auto* const page = dynamic_cast<const ui::CampaignPage*>(stack.top());
+            const bool asks = page != nullptr && name == "campaign-result" && page->buttons().count() > 1;
+            if (name == "main-menu" || name == "choice-box" || name == "confirm-box" || asks) {
                 return;
             }
             if (name == "galaxy-map") {
