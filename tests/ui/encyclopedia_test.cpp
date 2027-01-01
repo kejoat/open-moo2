@@ -179,6 +179,51 @@ TEST_CASE("encyclopedia: links, back and search", "[ui][book]") {
     CHECK(s.handle(key(ui::Key::escape)).kind == Kind::pop);
 }
 
+// Each letter may open another page; Back leads to the one before the search (#2918).
+TEST_CASE("encyclopedia: Back after a search leads to the page before it (#2918)", "[ui][book]") {
+    auto many = std::make_shared<ui::Book>();
+    for (const std::string name : {"abd", "abc", "axx", "zzz"}) {
+        many->pages.push_back({.area = Area::technologies, .name = name, .key = name, .text = "text"});
+    }
+    ui::EncyclopediaScreen s(nullptr, many, Language::english);
+    const auto open = [&] { return many->pages[*s.page()].name; };
+    const auto type = [&s](std::string_view letters) {
+        for (const char c : letters) {
+            s.handle(key(ui::Key::character, c));
+        }
+    };
+    const auto back = [&s] {  // the right button goes back, whatever is typed
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_down;
+        e.button = ui::MouseButton::right;
+        return s.handle(e).kind;
+    };
+    s.open(3);
+    REQUIRE(open() == "zzz");
+    type("a");
+    CHECK(open() == "abc");
+    type("x");
+    CHECK(open() == "axx");
+    s.handle(key(ui::Key::backspace));
+    type("bd");
+    CHECK(open() == "abd");
+    CHECK(back() == Kind::stay);
+    CHECK(open() == "zzz");
+    // A page that was opened on purpose stays in the history, also the one the search had found.
+    for (int k = 0; k < 3; ++k) {
+        s.handle(key(ui::Key::backspace));
+    }
+    REQUIRE(s.query().empty());
+    type("a");
+    CHECK(open() == "abc");
+    s.handle(key(ui::Key::down));
+    CHECK(open() == "abd");
+    CHECK(back() == Kind::stay);
+    CHECK(open() == "abc");
+    CHECK(back() == Kind::stay);
+    CHECK(open() == "zzz");
+}
+
 // A chosen link: the four arrows go round the links of the page, and nothing leaves it (#2916).
 TEST_CASE("encyclopedia: Left and Right go from link to link as Up and Down do (#2916)", "[ui][book]") {
     using Key = ui::Key;
