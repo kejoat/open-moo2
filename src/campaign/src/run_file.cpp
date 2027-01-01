@@ -324,6 +324,9 @@ std::vector<std::uint8_t> write_run_file(const RunFile& file) {
     append_section(out, kCamp, text_bytes(stations_text(file.entrances)));
     append_section(out, kFiles, file.files);
     std::vector<const Run*> runs;
+    if (file.current < file.entrances.size()) {  // of two that the lines cannot tell apart his own counts
+        runs.push_back(&file.entrances[file.current].run);
+    }
     std::ranges::transform(file.entrances, std::back_inserter(runs), [](const Entrance& e) { return &e.run; });
     if (const std::vector<std::string> lines = card_lines(runs); !lines.empty()) {
         std::string text;
@@ -515,7 +518,7 @@ std::size_t take_entrance(RunFile& file, Entrance entrance) {
             found->run.attempts = entrance.run.attempts;
             found->run.tried = entrance.run.tried;
         }
-        if (found->run.numbers.empty()) {
+        if (!entrance.run.numbers.empty()) {  // the end that counts now may be another one with the same points
             found->run.numbers = std::move(entrance.run.numbers);
         }
         if (found->behind.empty()) {

@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <map>
+#include <string>
 #include <utility>
 
 #include "json_parts.hpp"
@@ -52,6 +54,65 @@ void put_number(const Document& document, Path at, std::string_view member, int 
         }
         out.commands.push_back(erase_value(std::move(at)));
     }
+}
+
+// Of a number for each difficulty the one for normal: the ranks are compared after its per cent, which is 100 there.
+std::int64_t points_in(const JsonValue& part) {
+    const JsonValue* number = part.find("points");
+    if (number != nullptr && number->is_object()) {
+        number = number->find("normal");
+    }
+    return number != nullptr && number->is_integer() ? std::clamp<std::int64_t>(number->integer, 0, kMostAward) : 0;
+}
+
+// The most points a way through the story can bring: of ways that part only one is walked, and who loses a map has not
+// reached what he had to. A way round, which the page tells as a mistake, ends where it began.
+class BestWay {
+public:
+    BestWay(const Document& document, const Chart& chart) : document_(document), chart_(chart) {}
+    std::int64_t from(const std::string& station) {
+        const ChartStation* const s = chart_.find(station);
+        if (s == nullptr) {
+            return 0;
+        }
+        const auto [known, fresh] = best_.try_emplace(station, 0);
+        if (!fresh) {
+            return known->second;
+        }
+        std::int64_t must = 0, may = 0, own = 0;
+        if (const JsonValue* const node = document_.find({std::string{kMain}, std::string{kStations}, s->node})) {
+            own = s->kind == StationKind::ending ? points_in(*node) : 0;
+            for (const JsonValue& goal : list_in(*node, "goals")) {
+                (text_in(goal, "need") == "optional" ? may : must) += points_in(goal);
+            }
+        }
+        std::int64_t behind = own + must + may;
+        for (const ChartWay& way : s->ways) {
+            const bool lost = way.kind == WayKind::lost;
+            if (!way.to.empty()) {
+                behind = std::max(behind, own + may + (lost ? 0 : must) + from(way.to));
+            }
+        }
+        for (const std::string& to : s->more_to) {
+            behind = std::max(behind, own + must + may + from(to));
+        }
+        best_[station] = behind;
+        return behind;
+    }
+
+private:
+    const Document& document_;
+    const Chart& chart_;
+    std::map<std::string, std::int64_t> best_{};
+};
+
+std::int64_t best_way(const Document& document, const Chart& chart) {
+    BestWay ways(document, chart);
+    std::int64_t out = 0;
+    for (const ChartWay& start : chart.start) {
+        out = std::max(out, ways.from(start.to));
+    }
+    return out;
 }
 
 }  // namespace
@@ -122,20 +183,9 @@ ChartResult ChartEdit::toggle_ranks() const {
     if (words_file().empty()) {
         return refuse("The texts of this campaign are missing.", "Die Texte dieser Kampagne fehlen.");
     }
-    // They begin as the game measures its own: by what the goals of all maps and the best ending give together.
-    std::int64_t whole = 0, best = 0;
-    for (const ChartStation& s : chart_.stations) {
-        const JsonValue* const node = document_.find({std::string{kMain}, std::string{kStations}, s.node});
-        if (node == nullptr) {
-            continue;
-        }
-        best = std::max(best, whole_in(*node, "points").value_or(0));
-        for (const JsonValue& goal : list_in(*node, "goals")) {
-            whole += std::clamp<std::int64_t>(whole_in(goal, "points").value_or(0), 0, kMostAward);
-        }
-    }
     constexpr std::int64_t kWithoutPoints = 400;
-    whole = whole + best > 0 ? whole + best : kWithoutPoints;
+    const std::int64_t best = best_way(document_, chart_);
+    const std::int64_t whole = best > 0 ? best : kWithoutPoints;
     constexpr std::array<Said, campaign::kMostRanks> kNames{{{"Cadet", "Kadett"},
                                                              {"Lieutenant", "Leutnant"},
                                                              {"Captain", "Kapitän"},

@@ -698,16 +698,15 @@ Expected<ui::Transition, std::string> enter_one(const Options& options, Session&
     return show_campaign_boxes(
         session, ending_boxes(session, *package, run, seat),
         [&options, &session, package, run, seat, done] {
-            if (package->campaign.saving == campaign::Saving::never) {
+            if (!campaign::tells_card(package->campaign)) {
                 return done();
             }
-            const std::vector<StoredRun> kept =
-                run_is_kept(session, run) ? runs_like(session, run) : std::vector<StoredRun>{};
-            return show_card_page(session,
-                                  card_page(session, *package, run, seat, stations_seen(session, run), !kept.empty()),
-                                  {.go = done, .other = [&options, &session, run, kept] {
-                                       note_finished(session, run);  // he has read the ending
-                                       return open_stations(options, session, kept);
+            const bool again = run_is_kept(session, run) && !runs_like(session, run).empty();
+            return show_card_page(session, card_page(session, *package, run, seat, stations_seen(session, run), again),
+                                  {.go = done, .other = [&options, &session, run] {
+                                       note_finished(session,
+                                                     run);  // he has read the ending: nothing to go on with any more
+                                       return open_stations(options, session, runs_like(session, run));
                                    }});
         },
         story_place(session, run));
@@ -1123,21 +1122,20 @@ campaign::MapNumbers numbers_of_map(const Session& session, const sim::TurnState
     const sim::EmpireRecord* const record =
         session.records && seat < session.records->size() ? &session.records->at(seat) : nullptr;
     const std::int64_t noted = record != nullptr ? static_cast<std::int64_t>(record->turns.size()) : 0;
+    // A whole one has the start and every turn since; of a very long game the oldest are gone.
     if (record != nullptr && record->since == 0 &&
-        noted >= std::min(turns, static_cast<std::int64_t>(sim::kMostRecordTurns))) {
-        sim::WarRow all;
-        for (const sim::WarRow& w : record->wars) {
-            all.won += w.won;
-            all.lost += w.lost;
-            all.drawn += w.drawn;
-            all.destroyed += w.destroyed;
-            all.ships_lost += w.ships_lost;
+        noted > std::min(turns, static_cast<std::int64_t>(sim::kMostRecordTurns) - 1)) {
+        for (const auto& [figure, part] :
+             {std::pair{Figure::battles_won, &sim::WarRow::won}, std::pair{Figure::battles_lost, &sim::WarRow::lost},
+              std::pair{Figure::battles_drawn, &sim::WarRow::drawn},
+              std::pair{Figure::ships_destroyed, &sim::WarRow::destroyed},
+              std::pair{Figure::ships_lost, &sim::WarRow::ships_lost}}) {
+            std::int64_t sum = 0;  // a save of somebody's may have the largest number in every row
+            for (const sim::WarRow& w : record->wars) {
+                sum += w.*part;
+            }
+            out.set(figure, sum);
         }
-        out.set(Figure::battles_won, all.won);
-        out.set(Figure::battles_lost, all.lost);
-        out.set(Figure::battles_drawn, all.drawn);
-        out.set(Figure::ships_destroyed, all.destroyed);
-        out.set(Figure::ships_lost, all.ships_lost);
         out.set(Figure::ships_built, record->ships_built);
     } else if (turns == 0) {  // it ended before its first turn: nothing can have happened
         for (const Figure f : {Figure::battles_won, Figure::battles_lost, Figure::battles_drawn,
@@ -1163,7 +1161,7 @@ MapEnd after_running_map(const Session& session) {
     MapEnd out{.result = campaign::judge_map(game.run, game.station(), game.mission, game.state, turns)};
     campaign::Bag bag;
     const bool fills = campaign::fills_bag(game.package->campaign);
-    const bool card = game.package->campaign.saving != campaign::Saving::never;
+    const bool card = campaign::tells_card(game.package->campaign);
     campaign::MapNumbers numbers;
     if (session.save && (fills || card)) {
         const auto state = save::to_turn_state(*session.save, "end of the map");

@@ -223,7 +223,7 @@ cannot be pressed now is dimmer than the others, but its word can still be read 
 - **What nobody has touched follows.** A number, a limit or a text that is still the program's own is made anew when the galaxy or a goal changes; the author's own never is. Nothing is stored for that: a value is the program's as long as it is
   what the program would write.
 - **Weak, equal, strong** change only the start of the opponent: without its first ships, as in every game, with 300 BC and a second colony ship.
-- **A test** is the campaign with `"saving": "never"`: no save, no points, no medals. The bar: to the editor (Ctrl + E), a goal counts as reached (Ctrl + G), ten turns (Ctrl + T, up to the first question), the goals (Ctrl + O or O). It can be
+- **A test** is the campaign with `"saving": "never"`: nothing of it is kept. Medals, points and the card are shown as a player will see them (#2929). The bar: to the editor (Ctrl + E), a goal counts as reached (Ctrl + G), ten turns (Ctrl + T, up to the first question), the goals (Ctrl + O or O). It can be
   folded. The end of the campaign leads back to the desk, too, and so does leaving it before its first map. Only a game that keeps nothing and was begun by the editor is a test; every start of a campaign forgets an older one.
 - **Every way out** (table in `tests/app/campaign_editor_ways_data_test.cpp`): Escape, QUIT, the X of the window, the end of Windows and an error in the program save first. When that fails the player is asked where he can answer (X, QUIT) or told
   first (Escape, PLAY IT); behind a test it is tried again every five seconds. When another program has changed the files, the own version goes to the copies. A real crash costs at most what was changed since the last saving, usually a second.

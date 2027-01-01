@@ -361,6 +361,8 @@ struct Campaign {
     // Set by settled(): the number of empires is or can be drawn by lot, so the usual log does not name it (#2637).
     bool secret_players = false;
     Saving saving = Saving::any_time;
+    // Never in a file: its author tries it in the editor. Nothing is kept, but he sees medals, points and the card.
+    bool tried_out = false;
     bool play_on = true;        // whether the player may stay on a map he has won, as long as a goal is open (#2444)
     std::vector<Rank> ranks{};  // rising; none = those of the program (card.hpp)
     int race = 0;               // of an own race the one of its picture

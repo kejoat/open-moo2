@@ -47,6 +47,26 @@ inline std::string with(std::string text, std::string_view from, std::string_vie
     return text.replace(at, from.size(), to);
 }
 
+// A story with a choice: first -> fork -> (left -> good | right -> bad | bad), both maps small.
+inline std::string two_ways() {
+    const auto map = [](std::string_view id, std::string_view to) {
+        return "{ \"id\": \"" + std::string{id} +
+               R"(", "kind": "map", "title": "title", "galaxy": { "source": "generated", "seed": 8, "size": 0 },
+"empires": [{ "id": "me", "control": "human" }, { "id": "other", "control": "computer" }],
+"goals": [{ "id": "one", "need": "required", "points": 30, "when": { "is": "turn_reached", "turn": 5 } }],
+"links": [{ "on": "won", "to": ")" +
+               std::string{to} + "\" }] },\n";
+    };
+    const std::string fork =
+        R"({ "id": "fork", "kind": "choice", "title": "title", "text": "title", "options": [
+{ "id": "l", "text": "title", "to": "left" }, { "id": "r", "text": "title", "to": "right" }, { "id": "b", "text": "title", "to": "bad" }] },
+)";
+    std::string json =
+        with(small_campaign(), "{ \"on\": \"won\", \"to\": \"good\" }", "{ \"on\": \"won\", \"to\": \"fork\" }");
+    return with(std::move(json), "{ \"id\": \"good\"",
+                fork + map("left", "good") + map("right", "bad") + "{ \"id\": \"good\"");
+}
+
 // The largest fleet that can wait for a later map, a thousand ships that are all different and other ones for each
 // `map`: no campaign does that, but the file of its run gets too large with some eighty of them.
 inline std::vector<sim::FleetShip> thousand_ships(int map) {

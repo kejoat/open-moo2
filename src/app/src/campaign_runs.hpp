@@ -141,7 +141,7 @@ void yes_to_run(Session& session, const StoredRun& run, const ContinueStep& step
                                        const campaign::RunFile& run);
 // The run as it lies on the disk, for that window; none when it has no file.
 [[nodiscard]] std::vector<StoredRun> runs_like(const Session& session, const campaign::Run& run);
-// The stations the player has come to in this run, on any of its ways.
+// The stations the player has come to in any run of the same campaign: "Another way" begins a run of its own.
 [[nodiscard]] std::vector<std::string> stations_seen(const Session& session, const campaign::Run& run);
 // The window with all stations of these runs.
 [[nodiscard]] ui::Transition open_stations(const Options& options, Session& session,

@@ -1077,10 +1077,10 @@ std::optional<std::pair<std::string, std::string>> TextsScreen::help_of(int id) 
         Help{kPlay,
              kPlay,
              {"Play it", "Spielen"},
-             {"Starts your campaign from its beginning. A bar over the map leads back here. Nothing of it is saved, "
-              "and there are no points.",
+             {"Starts your campaign from its beginning. A bar over the map leads back here. Nothing of it is saved. "
+              "Medals, points and the card at the end come as for a player.",
               "Startet deine Kampagne von vorn. Eine Leiste über der Karte führt hierher zurück. Davon wird nichts "
-              "gespeichert, und es gibt keine Punkte."}},
+              "gespeichert. Medaillen, Punkte und die Urkunde am Ende kommen wie beim Spieler."}},
         Help{kUndo,
              kUndo,
              {"Undo", "Rückgängig"},

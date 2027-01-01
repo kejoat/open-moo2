@@ -24,6 +24,8 @@ struct Awards {
     bool medals = false;
 };
 [[nodiscard]] Awards awards_of(const Campaign& campaign) noexcept;
+// Whether it has a card at its end: not one that leaves no trace (S78), but for its author's test.
+[[nodiscard]] bool tells_card(const Campaign& campaign) noexcept;
 
 // How many goals were shown and how many of them reached.
 void note_goals(MapNumbers& numbers, const sim::MissionState& state) noexcept;

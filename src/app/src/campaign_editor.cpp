@@ -303,6 +303,8 @@ ui::Transition start_test(const Options& options, Session& session, const std::s
                         : editor::plain_words(*mistake, session.language == Language::german));
     }
     auto test = std::make_shared<campaign::Package>(**package);
+    // A campaign that leaves no trace has no card for its players, so its author sees none either.
+    test->campaign.tried_out = test->campaign.saving != campaign::Saving::never;
     test->campaign.saving = campaign::Saving::never;
     const std::string id = test->campaign.id;
     if (!desk->script_known && !script_allowed(session, *test)) {
@@ -481,8 +483,8 @@ std::string help_of_bar(const Session& session) {
          {"the next goal counts as reached", "das nächste Ziel gilt als erreicht"},
          {"ten turns pass, until a question comes", "zehn Spielzüge vergehen, bis eine Frage kommt"},
          {"the goals and how far they are", "die Ziele und wie weit sie sind"}}};
-    std::string out = campaign_words(session, "Nothing of this game is saved, and it gives no points.",
-                                     "Von diesem Spiel wird nichts gespeichert, und es gibt keine Punkte.");
+    std::string out =
+        campaign_words(session, "Nothing of this game is saved.", "Von diesem Spiel wird nichts gespeichert.");
     for (std::size_t i = 0; i < kMeans.size(); ++i) {
         out += std::format(" {} + {}: {}.", campaign_words(session, "Ctrl", "Strg"),
                            static_cast<char>(kLetters[i] - 'a' + 'A'), kMeans[i].in(session.language));
