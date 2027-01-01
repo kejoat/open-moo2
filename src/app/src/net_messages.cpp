@@ -169,7 +169,6 @@ template <class Wire>
 void seat_fields(Wire& w, Ref<Wire, SeatWord> seat) {
     w.maybe(seat.empire, "empire",
             [](Wire& in, Ref<Wire, sim::PlayerId> empire) { in.whole(empire, 0, kMostEmpire, "empire"); });
-    w.block(seat.secret, "secret");
     w.list(seat.played, kMostPlayed, "turns played for him",
            [](Wire& in, Ref<Wire, std::uint32_t> date) { in.whole(date, "date"); });
     w.maybe(seat.turn, "turn", [](Wire& in, Ref<Wire, TurnWord> turn) { turn_fields(in, turn); });

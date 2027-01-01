@@ -24,12 +24,15 @@ public:
     // Without an option, too, it tells the session how to name its mods (Session::mods_on).
     [[nodiscard]] std::string begin(Session& session, ui::ScreenStack& stack, std::function<void()> system);
     // In every round of the main loop.
-    void frame();
+    void frame(const Session& session);
 
 private:
     struct Library;
     void name_mods(Session& session) const;
+    [[nodiscard]] std::string code_of_option(const std::function<void()>& system) const;
+    void write_codes(const Session& session);
     const Options& options_;
+    std::string codes_{};  // what --codes holds now
     std::unique_ptr<Library> library_;
 };
 

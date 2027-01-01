@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// A line inside one program that is as bad as a test wants it (#1971): it loses packets, brings them late, twice and
-// in another order, shortens them and is cut. Everything follows from a seed and a clock the test moves, so a run is
-// the same everywhere. It is a net::Connector as a real one would be; the place is a word of its own.
+// A line inside one program that is as bad as a test wants it (#1971). As the library of the real line (#2483) it
+// brings every packet once, whole and in its order, as long as it lives: what the weather loses or shortens comes
+// later, and whatever was sent behind it waits. A `raw` one brings them as they come: lost, twice, shortened and in
+// another order. Both are cut. Everything follows from a seed and a clock the test moves, so a run is the same
+// everywhere. It is a net::Connector as a real one would be; the place is a word of its own.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -29,7 +31,9 @@ struct Weather {
     int shortened = 0, cut = 0;
     Millis least = 0, most = 0;  // on the way; packets overtake each other when these differ
     std::size_t largest = 1200;
+    bool raw = false;
 };
+inline constexpr Millis kSentAgain = 200;  // so much later comes what was lost
 struct Counts {
     int sent = 0, lost = 0, twice = 0, shortened = 0, cut = 0, overtaken = 0;
 };
@@ -93,6 +97,7 @@ private:
         std::vector<Under> to[2]{};
         std::uint64_t numbers = 0;
         std::uint64_t last[2]{};
+        Millis last_due[2]{};
         bool open = true;
     };
     class End final : public openmoo2::net::Connection {
@@ -118,6 +123,19 @@ private:
             const int copies = w.happens(w.weather.lost) ? 0 : w.happens(w.weather.twice) ? 2 : 1;
             w.counts.lost += copies == 0 ? 1 : 0;
             w.counts.twice += copies == 2 ? 1 : 0;
+            if (!w.weather.raw) {
+                const bool shortened = w.happens(w.weather.shortened);
+                w.counts.shortened += shortened ? 1 : 0;
+                const auto more = static_cast<std::uint32_t>(w.weather.most - w.weather.least + 1);
+                const Millis due =
+                    w.clock + w.weather.least + Millis{w.roll(more)} + (copies == 0 || shortened ? kSentAgain : 0);
+                Millis& last = wire_->last_due[1 - side_];
+                w.counts.overtaken += due < last ? 1 : 0;
+                last = std::max(last, due);
+                wire_->to[1 - side_].push_back(
+                    {.due = last, .number = ++wire_->numbers, .data = Packet(packet.begin(), packet.end())});
+                return;
+            }
             for (int n = 0; n < copies; ++n) {
                 Packet data(packet.begin(), packet.end());
                 if (w.happens(w.weather.shortened)) {
@@ -132,6 +150,14 @@ private:
         }
         std::optional<Packet> receive() override {
             auto& row = wire_->to[side_];
+            if (!wire_->world->weather.raw) {
+                if (row.empty() || nothing_arrives() || row.front().due > wire_->world->clock) {
+                    return std::nullopt;
+                }
+                Packet out = std::move(row.front().data);
+                row.erase(row.begin());
+                return out;
+            }
             const auto next =
                 std::ranges::min_element(row, {}, [](const Wire::Under& u) { return std::pair{u.due, u.number}; });
             if (next == row.end() || next->due > wire_->world->clock) {
@@ -146,13 +172,19 @@ private:
         std::size_t largest_packet() const noexcept override { return wire_->world->weather.largest; }
         // Whoever closes it is through at once; the other side notices when everything sent before has arrived. Of a
         // cut both hear at once.
-        bool open() const noexcept override { return wire_->open || (!closed_ && !wire_->to[side_].empty()); }
+        bool open() const noexcept override {
+            return wire_->open || (!closed_ && !wire_->to[side_].empty() && !nothing_arrives());
+        }
         void close() override {
             closed_ = true;
             wire_->open = false;
         }
 
     private:
+        // In such a weather all is lost, however often it is sent.
+        [[nodiscard]] bool nothing_arrives() const noexcept {
+            return !wire_->world->weather.raw && wire_->world->weather.lost >= 10000;
+        }
         std::shared_ptr<Wire> wire_;
         int side_;
         bool closed_ = false;

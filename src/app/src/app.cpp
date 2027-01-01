@@ -7878,7 +7878,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 session.undo.observe(session);
             }
         }
-        net_start.frame();
+        net_start.frame(session);
         dropped.take_up(options, session, stack);
         windows_of_the_round(session, stack, program_words);
         last_save.game_is_whole();

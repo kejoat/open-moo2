@@ -43,7 +43,9 @@ struct NetRoom {
         std::optional<net::Millis> gone_since{};  // on the host's clock, also while somebody plays for them
         net::Ended ended = net::Ended::no;
         bool other_data = false;            // warning from the comparison of the two lists
-        std::optional<std::string> code{};  // an invitation for a free seat, from piece 6
+        std::optional<std::string> code{};  // of a seat that nobody has: to be read out to one person
+        bool closed = false;                // no code any more after too many wrong ones, until it is offered anew
+        int wrong_codes = 0;                // of this offer
         Buttons buttons{};
         friend bool operator==(const Seat&, const Seat&) = default;
     };

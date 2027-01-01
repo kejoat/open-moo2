@@ -85,6 +85,9 @@ struct EditorDesk;
 namespace openmoo2::save {
 struct SaveFile;
 }
+namespace openmoo2::net {
+struct Known;  // the code of a seat or the secret that follows it (net/word_door.hpp)
+}
 namespace openmoo2::campaign {
 struct Package;
 struct Run;
@@ -369,10 +372,10 @@ struct Session {
     // Makes this computer's end of a new network game (Remake, net_room_flow.hpp). Unset = there are none: until piece
     // 6 only a hidden start option and the tests set it (docs/design/network-step-5.md).
     std::function<std::shared_ptr<HostedGame>()> new_net_game{};
-    // Makes this computer's end of a game that is open at `place`; `secret`: of a seat he has had there, zeros = none.
-    // Nobody is called before the main loop gives it a moment. Unset = nobody can join (as new_net_game).
-    std::function<std::shared_ptr<JoinedGame>(const std::string& place, const std::array<std::uint8_t, 16>& secret)>
-        join_net_game{};
+    // Makes this computer's end of a game that is open at `place`; `key`: the code of a seat there, or the secret of
+    // one he has had. Nobody is called before the main loop gives it a moment. Unset = nobody can join (as
+    // new_net_game).
+    std::function<std::shared_ptr<JoinedGame>(const std::string& place, const net::Known& key)> join_net_game{};
     // The options of the program for the pages of a new game behind the room of a network game; they outlive it.
     const Options* new_game_options = nullptr;
     std::uint16_t viewer = 0;  // the player the screens show the game for

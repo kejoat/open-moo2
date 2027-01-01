@@ -136,6 +136,10 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             } else if (result.error.empty()) {
                 o.net_place = std::string{v};
             }
+        } else if (a == "--codes") {
+            o.net_codes = std::string{value()};
+        } else if (a == "--code") {
+            o.net_code = std::string{value()};
         } else if (a == "--busy-shot") {
             o.busy_shot = std::string{value()};
         } else if (a == "--real-time") {
@@ -548,6 +552,9 @@ std::string option_conflict(const Options& o) {
         if (o.presentation == Presentation::classic || o.net_port != 0 || !o.net_place.empty()) {
             return "--network does not work with --classic, --host or --join";
         }
+    }
+    if ((!o.net_codes.empty() && o.net_port == 0) || (!o.net_code.empty() && o.net_place.empty())) {
+        return "--codes goes with --host, --code with --join";
     }
     if (o.net_port != 0 || !o.net_place.empty() || !o.net_seats.empty()) {
         if (!o.headless) {

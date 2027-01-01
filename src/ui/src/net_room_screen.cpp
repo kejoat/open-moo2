@@ -22,15 +22,16 @@ constexpr std::string_view kArchive = "MULTIGM.LBX";
 constexpr std::size_t kBoxEntry = 11, kButtonEntry = 13, kFirstBanner = 46, kBannerColours = 8;
 constexpr render::Size kBoxSize{408, 245};  // the original's, before it is made larger
 
-constexpr std::int32_t kSeatButtonWidth = 86, kButtonGap = 6;
+// A seat of a new game that nobody has can have three buttons beside its code.
+constexpr std::int32_t kSeatButtonWidth = 86, kNarrowButton = 78, kButtonGap = 4;
 constexpr std::int32_t kBelowGap = 16, kBelowGapOfMany = 6;  // between the buttons of the game: up to three, and more
-constexpr std::int32_t kMostPitch = 36, kLeastPitch = 27;     // from one seat to the next
-constexpr std::int32_t kRoomyPitch = 30;                      // from here on a seat has the large letters
+constexpr std::int32_t kMostPitch = 36, kLeastPitch = 27;    // from one seat to the next
+constexpr std::int32_t kRoomyPitch = 30;                     // from here on a seat has the large letters
 
 // Where the parts of the room stand, 640 x 480.
 constexpr std::int32_t kPlaceTop = 91;
 constexpr std::int32_t kSeatsTop = 111, kSeatsEnd = 330;
-constexpr std::int32_t kBannerLeft = 62, kNameLeft = 96, kStateLeft = 262, kRight = 584;
+constexpr std::int32_t kBannerLeft = 62, kNameLeft = 96, kStateLeft = 236, kRight = 584;
 constexpr std::int32_t kPlayersTop = 332, kBattlesTop = 346, kRefusedTop = 359, kButtonsTop = 410;
 
 // Of a button of the game; with more than three of them each is a little smaller.
@@ -154,6 +155,12 @@ std::int32_t NetRoomScreen::pitch() const noexcept {
     return std::clamp((kSeatsEnd - kSeatsTop) / count, kLeastPitch, kMostPitch);
 }
 
+// The same in all rows, so that the buttons stand below each other.
+std::int32_t NetRoomScreen::seat_button_width() const noexcept {
+    const bool three = std::ranges::any_of(view_.seats, [](const auto& seat) { return seat.buttons.size() > 2; });
+    return three ? kNarrowButton : kSeatButtonWidth;
+}
+
 std::size_t NetRoomScreen::seats_in_sight() const noexcept {
     return std::min(view_.seats.size(), static_cast<std::size_t>((kSeatsEnd - kSeatsTop) / pitch()));
 }
@@ -161,17 +168,17 @@ std::size_t NetRoomScreen::seats_in_sight() const noexcept {
 // The buttons in sight, in the order of the keyboard: those of the seats from left to right, then the three below.
 std::vector<NetRoomScreen::Place> NetRoomScreen::places() const {
     std::vector<Place> out;
+    const std::int32_t wide_button = seat_button_width();
     for (std::size_t n = 0; n < seats_in_sight(); ++n) {
         const NetRoomView::Seat& seat = view_.seats[first_ + n];
         const std::int32_t top = kSeatsTop + static_cast<std::int32_t>(n) * pitch();
-        auto left =
-            kRight + kButtonGap - static_cast<std::int32_t>(seat.buttons.size()) * (kSeatButtonWidth + kButtonGap);
+        auto left = kRight + kButtonGap - static_cast<std::int32_t>(seat.buttons.size()) * (wide_button + kButtonGap);
         for (const NetRoomView::Button& button : seat.buttons) {
             out.push_back({.action = button.action,
                            .empire = seat.empire,
-                           .rect = {left, top + (pitch() - kButtonHeight) / 2, kSeatButtonWidth, kButtonHeight},
+                           .rect = {left, top + (pitch() - kButtonHeight) / 2, wide_button, kButtonHeight},
                            .button = &button});
-            left += kSeatButtonWidth + kButtonGap;
+            left += wide_button + kButtonGap;
         }
     }
     const std::size_t many = view_.buttons.size();
@@ -321,7 +328,8 @@ void NetRoomScreen::draw_seat(NativePainter& painter, const NetRoomView::Seat& s
     state.body = seat.no_banner ? kPlain : ink(base + kBright);
     const std::int32_t high = fonts.faces[first.font].height + 1;
     const std::int32_t y = top + (pitch() - high - fonts.faces[second.font].height) / 2;
-    const std::int32_t end = kRight - static_cast<std::int32_t>(seat.buttons.size()) * (kSeatButtonWidth + kButtonGap);
+    const std::int32_t end =
+        kRight - static_cast<std::int32_t>(seat.buttons.size()) * (seat_button_width() + kButtonGap);
     constexpr std::int32_t kGap = 8;
     write(surface, fonts, first, {kNameLeft, y}, seat.name, kStateLeft - kNameLeft - kGap);
     write(surface, fonts, second, {kNameLeft, y + high}, seat.race_name, kStateLeft - kNameLeft - kGap);

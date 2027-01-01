@@ -37,6 +37,7 @@
 #include "openmoo2/ui/net_room_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "seat_keys.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -47,9 +48,9 @@ namespace {
 
 constexpr const char* kHere = "127.0.0.1:47624";
 
-app::SeatSecret counted() {
+app::Luck counted() {
     static std::uint8_t number = 0;
-    app::SeatSecret out{};
+    app::Luck out{};
     out[3] = ++number;
     out[9] = 1;
     return out;
@@ -98,7 +99,7 @@ struct Computer {
         session.new_net_game = [this, line] {
             return std::make_shared<app::HostedGame>(session, line, [this] { return clock; }, counted);
         };
-        session.join_net_game = [this, line, others](const std::string& place, const app::SeatSecret& secret) {
+        session.join_net_game = [this, line, others](const std::string& place, const app::SeatKey& secret) {
             return std::make_shared<app::JoinedGame>(session, line, place, others, [this] { return clock; }, secret);
         };
         stack->set_fade_speed(0);
@@ -274,9 +275,18 @@ TEST_CASE("network join: a new game from the menu to the first turns of both (#2
     guest->keep("join-first-" + end);
     auto* page = dynamic_cast<ui::NetJoinScreen*>(guest->stack->top());
     page->type("127.0.0.1:9");
+    page->type_code("abcd efgh");
     guest->click(ui::NetJoinScreen::join_rect());
     until("nobody answers", [&] { return !page->view().busy && !page->view().message.empty(); });
     page->type(kHere);
+    auto& hosted = dynamic_cast<app::HostedGame&>(*host->session.net_game);
+    const std::string code = hosted.waiting_room().seats.at(1).code.value();
+    page->type_code(code.substr(0, 4) + " " + code.substr(4, 3) + (code.back() == 'A' ? "B" : "A"));
+    guest->click(ui::NetJoinScreen::join_rect());
+    until("a wrong code", [&] { return !page->view().busy; });
+    rounds(2);
+    guest->keep("join-wrong-" + end);
+    page->type_code(code);
     guest->click(ui::NetJoinScreen::join_rect());
     until("the room of the guest", [&] { return guest->shown() == "net-room"; });
     rounds(20);
@@ -297,7 +307,6 @@ TEST_CASE("network join: a new game from the menu to the first turns of both (#2
     guest->clicks_banner(5);
     REQUIRE(guest->shown() == "net-room");
     rounds(40);
-    auto& hosted = dynamic_cast<app::HostedGame&>(*host->session.net_game);
     REQUIRE(hosted.next_game()->choice(1) != nullptr);
     CHECK(hosted.next_game()->choice(1)->race == 7);
     CHECK(hosted.next_game()->choice(1)->banner == 5);
@@ -377,10 +386,8 @@ TEST_CASE("network join: every sentence of the page has room (#2877, needs MOO2_
         app::SeatStore store(one.session.seats_file);
         const std::vector<std::string> people{"Anna", "Dorothea-Marie", "Ben", "Cleopatra", "Emil"};
         for (std::size_t n = 0; n < people.size(); ++n) {
-            app::SeatSecret secret{};
-            secret[0] = static_cast<std::uint8_t>(n + 1);
             REQUIRE(store.keep_seat_at({.place = std::format("192.168.1.{}:47624", 20 + n),
-                                        .secret = secret,
+                                        .secret = test::seat_key(static_cast<std::uint8_t>(n + 1)),
                                         .host = people[n],
                                         .stardate = static_cast<std::uint32_t>(n == 2 ? 0 : 35010 + 37 * n)}));
         }
@@ -392,8 +399,9 @@ TEST_CASE("network join: every sentence of the page has room (#2877, needs MOO2_
         CHECK(page.view().places[0].more.starts_with("Emil"));
         const auto fonts = one.session.assets->fonts();
         REQUIRE(fonts.has_value());
-        constexpr std::int32_t kBeforeField = 140;  // the room of the word before the field
+        constexpr std::int32_t kBeforeField = 68, kBeforeCode = 54;  // the room of the words before the fields
         CHECK(render::text_width(**fonts, {.font = 3}, render::utf8_to_font_text(page.view().address)) <= kBeforeField);
+        CHECK(render::text_width(**fonts, {.font = 3}, render::utf8_to_font_text(page.view().code)) <= kBeforeCode);
         one.click(ui::NetJoinScreen::join_rect());  // the newest place is another computer
         one.round();
         CHECK_FALSE(page.view().message.empty());

@@ -276,7 +276,12 @@ std::string why_not_connected(const Session& session, const NetGuest& guest) {
             return german ? "Das Spiel wurde am anderen Computer geschlossen."
                           : "The game was closed at the other computer.";
         case net::Ended::no_seat:
-            return german ? "In diesem Spiel ist kein Platz für dich." : "There is no seat for you in this game.";
+            return german ? "In diesem Spiel ist kein Platz für dich. Wer es geöffnet hat, kann dir einen neuen Code "
+                            "geben."
+                          : "There is no seat for you in this game. Whoever opened it can give you a new code.";
+        case net::Ended::wrong_code:
+            return german ? "Der Code stimmt nicht, oder die Verbindung ist abgebrochen. Bitte gib ihn noch einmal ein."
+                          : "The code is not right, or the line broke. Please type it again.";
         case net::Ended::other_game:
             return german ? "Am anderen Computer wurde ein anderes Spiel geladen. Darin hast du keinen Platz: Du "
                             "brauchst einen neuen Code."
@@ -286,8 +291,7 @@ std::string why_not_connected(const Session& session, const NetGuest& guest) {
             return german ? "Dein Platz wird jetzt an einem anderen Computer gespielt."
                           : "Your seat is now played at another computer.";
         case net::Ended::full:
-            return german ? "Dort wollen gerade zu viele auf einmal herein. Bitte versuche es gleich noch einmal."
-                          : "Too many are trying to join there at the moment. Please try again soon.";
+            return german ? "Zu viele Versuche. Bitte warte zehn Minuten." : "Too many tries. Please wait ten minutes.";
         case net::Ended::other_version:
         case net::Ended::other_parts: {
             int room = 3;  // so many fit into the box
