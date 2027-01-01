@@ -2294,6 +2294,9 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
                 : "This game stands in the middle of a turn. Press TURN to go on there.");
         return failed("the game stands in the middle of a turn that waits for a file of the game data");
     }
+    if (std::holds_alternative<sim::AnswerMod>(command.order)) {
+        return give_mod_answer(session, command);  // it needs no file and leaves the game as it is
+    }
     look_for_missing_file(session);
     auto state = save::to_turn_state(*session.save, session.save_name);
     if (!state) {
@@ -2975,6 +2978,10 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         OPENMOO2_LOG_DEBUG("app", "turn_prompt: report, {} reports and {} news left", session.pending_reports.size(),
                            session.pending_news.size());
         return tell(next_turn_report(session));  // the news of the turn, one box after the other
+    }
+    if (mod_asks(session)) {  // behind the messages of the mods, which stand among the reports
+        OPENMOO2_LOG_DEBUG("app", "turn_prompt: question of a mod");
+        return show(mod_question_box(session));
     }
     if (scene_waits(session)) {  // behind the messages of the campaign, which stand among the reports
         return show(show_waiting_scenes(session, [&session, &map] {

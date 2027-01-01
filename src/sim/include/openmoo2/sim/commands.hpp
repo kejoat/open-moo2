@@ -399,6 +399,16 @@ struct LeaveGame {
 };
 inline constexpr int kMostPersonality = 5, kMostObjective = 5, kMostClassMix = 3, kMostTheme = 6;
 
+// The answer to a question of a mod (Remake, #2845, TurnState::mod_questions): it changes nothing of the game, its
+// script hears of it at the end of this turn. `turn`: of the question, so that an answer that comes late never counts
+// for a later one.
+struct AnswerMod {
+    std::uint8_t script = 0;  // its place among the scripts of the game
+    std::uint8_t answer = 0;  // from 0
+    std::uint32_t turn = 0;
+    friend bool operator==(const AnswerMod&, const AnswerMod&) = default;
+};
+
 // One order of one player.
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
@@ -407,7 +417,7 @@ struct Command {
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
                  UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip, AnswerEmpire, TalkScene,
-                 SendSpies, OpenBuildScreen, SeeColoniesList, LeaveGame>
+                 SendSpies, OpenBuildScreen, SeeColoniesList, LeaveGame, AnswerMod>
         order{};
     // An order of the audience with another human at the same computer (game mode 1, docs/re/hotseat.md): what he
     // answered. Gifts, wars, ends of treaties and surrenders need no agreement, but he has to have been shown them.
@@ -451,7 +461,8 @@ enum class CommandRefusal : std::uint8_t {
     bad_refit,           // a refit the popups would not have allowed (technology, ship, design slot, yard rule)
     no_contact,          // diplomacy: the player has not met that empire
     will_not_talk,       // diplomacy: the empire refuses an audience (relations at the bottom, or total war)
-    not_possible,        // diplomacy: the original's menu would show the entry dim (nothing to change, a war runs ...)
+    not_possible,        // diplomacy: the original's menu would show the entry dim (nothing to change, a war runs ...);
+                         // an answer to a mod that has not asked
     bad_proposal,        // diplomacy: a proposal or break number the audience does not have
     not_allowed,         // the star may not be named by this empire now (not its only colony there)
     bad_leader,          // no such leader in the empire's service or waiting for its answer
@@ -624,6 +635,7 @@ struct MovePlan {
 //   colonies-list <player>                          (the list was opened, #2049)
 //   leave-game <player> [<personality> <objective> <class mix> <theme>]     (with them a computer player goes on)
 //   spies <player> <from empire> <to empire> <count>          (the player's own number = at home)
+//   mod-answer <player> <script> <turn of the question> <answer>     (both counted from 0, #2845)
 [[nodiscard]] std::string to_text(const Command& command);
 // The longest text of an order: more than any order needs, and as much as a line of a save's list of orders holds.
 inline constexpr std::size_t kMostOrderText = 16384;  // a move of 2000 ships has up to 10,000 (#1382)

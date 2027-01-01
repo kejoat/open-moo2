@@ -479,6 +479,13 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
         case ReplayEntry::Kind::order: {
             const std::string text(entry.data.begin(), entry.data.end());
             auto command = sim::parse_command(text);
+            if (command && std::holds_alternative<sim::AnswerMod>(command->order)) {
+                // No script runs in a recording: what came of the answer stands in the turn behind it.
+                if (shadow_.save->header.rng_seed != entry.rng) {
+                    return fail(entry, shadow_.save->header.rng_seed, entry.after);
+                }
+                break;
+            }
             shadow_.data_notice.clear();
             const auto done = command ? issue_command(shadow_, *command) : sim::CommandResult{};
             if (!shadow_.data_notice.empty()) {

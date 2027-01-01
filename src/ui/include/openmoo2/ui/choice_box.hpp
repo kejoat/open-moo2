@@ -53,9 +53,13 @@ inline constexpr int kBrightLetters = 150, kDimLetters = 68;
 
 class ChoiceBoxScreen final : public Screen {
 public:
-    // `back` and `next` are the words of the two fields that turn the pages.
+    // `back` and `next` are the words of the two fields that turn the pages. `note` is about the options: it stands
+    // below them when everything fits on one page, else before the text, so that the first page has it. `air`: so many
+    // rows more between the title and what follows.
     struct Words {
         std::string title{}, text{}, back{}, next{};
+        std::string note{};
+        std::int32_t air = 0;
     };
     // What happens then; a `push` of `choose` takes the place of this box, a `restart` happens as it is.
     struct Hooks {

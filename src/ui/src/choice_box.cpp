@@ -107,6 +107,27 @@ std::vector<ChoicePage> parted_pages(const render::FontSet& fonts, std::string_v
     return pages;
 }
 
+// The pages with what is to say about the options (ChoiceBoxScreen::Words::note).
+std::vector<ChoicePage> pages_with_note(const render::FontSet& fonts, const std::string& text,
+                                        const std::vector<ChoiceOption>& options, const std::string& note) {
+    if (note.empty()) {
+        return choice_pages(fonts, text, options);
+    }
+    const std::vector<std::string> lines = wrapped(fonts, note, kNoticeTextWidth);
+    const std::size_t needed = lines.size() + 1;  // with an empty line before it
+    if (needed < kTitledBoxLines) {
+        std::vector<ChoicePage> pages = choice_pages(fonts, text, options, kTitledBoxLines - needed);
+        if (pages.size() == 1) {
+            pages.front().emplace_back();
+            for (const std::string& line : lines) {
+                pages.front().push_back({.text = line});
+            }
+            return pages;
+        }
+    }
+    return choice_pages(fonts, note + "\n\n" + text, options);
+}
+
 }  // namespace
 
 LetterRamp shaded(const Surface& surface, const LetterRamp& ramp, int percent) {
@@ -141,7 +162,7 @@ ChoiceBoxScreen::ChoiceBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::s
       rest_(kRestTicks) {
     const render::FontSet none{};
     const render::FontSet& measured = fonts_ ? *fonts_ : none;
-    pages_ = choice_pages(measured, words_.text, options_);
+    pages_ = pages_with_note(measured, words_.text, options_, words_.note);
     render::ParagraphStyle style;
     style.font = kNoticeFont;
     style.outline_style = 0;
@@ -157,7 +178,7 @@ NoticeLayout ChoiceBoxScreen::layout() const {
         most = std::max(most, page.size());
     }
     most += pages_.size() > 1 ? kTurnLines : 0;
-    return titled_box_layout(static_cast<std::int32_t>(most) * pitch_ - 1, place_);
+    return titled_box_layout(static_cast<std::int32_t>(most) * pitch_ - 1 + words_.air, place_);
 }
 
 bool ChoiceBoxScreen::only_text() const {
@@ -174,7 +195,8 @@ std::optional<render::Rect> ChoiceBoxScreen::option_rect(std::size_t option) con
     const auto count = static_cast<std::int32_t>(std::ranges::count_if(page, is));
     const auto before = static_cast<std::int32_t>(first - page.begin());
     const render::Point at = layout().at;
-    return render::Rect{at.x + kFieldLeft, at.y + kBodyAt.y - 1 + before * pitch_, kFieldWidth, count * pitch_};
+    return render::Rect{at.x + kFieldLeft, at.y + kBodyAt.y + words_.air - 1 + before * pitch_, kFieldWidth,
+                        count * pitch_};
 }
 
 std::optional<render::Rect> ChoiceBoxScreen::back_rect() const {
@@ -330,7 +352,7 @@ void ChoiceBoxScreen::draw(Surface& surface) {
         style.colours = ramp;
         render::draw_text(surface.pixels(), *fonts_, style, at, text, nullptr);
     };
-    std::int32_t y = box.at.y + kBodyAt.y;
+    std::int32_t y = box.at.y + kBodyAt.y + words_.air;
     for (const ChoiceLine& line : pages_[page_]) {
         const std::int32_t x = box.at.x + kBodyAt.x;
         if (line.option < 0) {

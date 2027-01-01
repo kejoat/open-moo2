@@ -70,7 +70,7 @@ public:
                 kOneOf<T, ChooseResearch, ProposeTreaty, BreakTreaty, DeclareWar, Surrender, ToggleIgnore, SetSpyMode,
                        Demand, OfferGift, ExchangeTech, NameStar, SetTaxRate, ScrapFreighters, AnswerLeaderOffer,
                        StoreDesign, ReadReport, RelocateShips, EngageStar, ChoosePicksAgain, AnswerEmpire, TalkScene,
-                       SendSpies, OpenBuildScreen, SeeColoniesList, LeaveGame>,
+                       SendSpies, OpenBuildScreen, SeeColoniesList, LeaveGame, AnswerMod>,
                 "an order whose numbers nobody translates");
         }
     }

@@ -10,6 +10,7 @@
 #include <string_view>
 #include <utility>
 
+#include "mod_scripts.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -279,7 +280,7 @@ std::shared_ptr<const save::SaveFile> game_to_save(const Session& session) {
 
 bool waiting_windows(const Session& session) noexcept {
     return session.pending_invaders || !session.pending_news.empty() || !session.pending_reports.empty() ||
-           session.pending_summary || scene_waits(session);
+           session.pending_summary || scene_waits(session) || mod_asks(session);
 }
 
 std::vector<std::string> waiting_window_lines(const Session& session) {
