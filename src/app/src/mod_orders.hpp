@@ -72,6 +72,9 @@ struct ModOrders {
 // The map is open at the start of his turn: the next script whose turn is not settled yet acts, or is settled without
 // acting. Nothing = every one is settled. Asked until then, each time when the note of the one before is closed.
 [[nodiscard]] std::optional<ModOrders> next_orders_of_turn(Session& session);
+// The same for the screen: when a mod works longer than a moment, the sign of a long turn comes (#2121), and what is
+// pressed meanwhile is not done.
+[[nodiscard]] std::optional<ModOrders> next_orders_with_sign(Session& session);
 // Takes all of them back in one step, also with the comfort "undo" off. False when something has happened since.
 bool take_mod_orders_back(Session& session, const ModOrders& orders);
 // A line in the message log: the orders of a mod went back, by the note or by the key of the undo.

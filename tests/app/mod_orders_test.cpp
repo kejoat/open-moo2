@@ -8,8 +8,10 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <chrono>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -821,6 +823,32 @@ TEST_CASE("mod orders: his newest yes is never forgotten, and as many as the set
     CHECK(app::may_order(g.session, g.mod(), OrderSwitch::press));
     CHECK(app::may_order(g.session, g.mod(), OrderSwitch::my_turn));
     CHECK(kept.size() <= kMostModOrders);
+}
+
+// The sign itself is that of a long turn (early_press_test.cpp); here: it is asked for, and the orders are the same.
+TEST_CASE("mod orders: a mod that works longer by itself gets the sign of a long turn", "[app][mods][script][orders]") {
+    Orders quick("mod-orders-quick", "act.tax(30)", "act.tax(20)");
+    Orders slow("mod-orders-slow", "act.tax(30)", "act.tax(20)");
+    for (Orders* g : {&quick, &slow}) {
+        int signs = 0;
+        bool over = false;
+        g->allow(OrderSwitch::my_turn);
+        g->read_all();
+        g->session.test_turn_time = std::chrono::milliseconds{g == &slow ? 900 : 0};
+        g->session.while_turn_runs = [&](const std::function<app::TurnStands()>& until_it_stands) {
+            ++signs;
+            over = until_it_stands() == app::TurnStands::happened;
+        };
+        const auto orders = app::next_orders_with_sign(g->session);
+        REQUIRE(orders.has_value());
+        CHECK(orders->given == 1);
+        CHECK(signs == (g == &slow ? 1 : 0));
+        CHECK(over == (g == &slow));
+        CHECK(g->session.stood_still == (g == &slow));
+        CHECK_FALSE(app::next_orders_with_sign(g->session).has_value());
+        CHECK(signs == (g == &slow ? 1 : 0));  // nothing to do: no other thread, no sign
+    }
+    CHECK(slow.bytes() == quick.bytes());
 }
 
 TEST_CASE("mod orders: behind a button he may ruin himself, but he reads it first", "[app][mods][script][orders]") {
