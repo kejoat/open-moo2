@@ -498,7 +498,7 @@ Nothing here is changed by this plan. What each would bring, cost and risk:
 | **S31:** no own films (#290) | own beginning and end, own news | a decoder that reads files of strangers, three more libraries, larger files than a mod may have | stay with it. It is the one ability of others that stays open |
 | **C5, Q66 and "never the program's own words"** | whole translations | see 2.7 | stay with it; piece 14 changes texts of the game only, never questions of the program |
 
-**The one question (written, not asked): may a script of a mod change numbers of the rules while a game runs, between two turns?**
+**The one question (#2962; written, not asked): may a script of a mod change numbers of the rules while a game runs, between two turns?**
 
 - A: **Yes, between two turns, and only numbers that the mod names beforehand.** The script works out a number at the end of a turn; the whole next turn, each forecast and each computer player uses it. Nothing is asked in the middle of a calculation, so S209 stays as it is. The player sees in the list of the game's scripts
   which numbers are changed now.
@@ -513,29 +513,29 @@ In the order of their use for players and authors. Each is one hand-in of one ag
 
 | # | Piece | What is there then | Size | Needs | Side by side |
 |---|---|---|---|---|---|
-| 1 | **Switches in a mod** | `"switches"` in a file of `rules/`: a mod sets the switches of the Rules window for a new game. The window shows who set what, and the player has the last word | M | | A |
-| 2 | **Values: what a colony gives** | buildings, technologies, morale, governments, trade goods as tables | M | | B |
-| 3 | **Values: people, freight, prices** | growth, housing, people on the way, what a ship lands, prices of colony ships and spies, refit and scrap | M | 2 | B |
-| 4 | **Pictures, part 1** | a PNG takes the place of one still picture (step 6) | M | | C |
-| 5 | **Races as values** | traits of the 13 races (step 8) | M | | A |
-| 6 | **Leaders as values** | skills, level and price of each leader, price of a skill (step 8) | M | 5 | A |
-| 7 | **Values: weapons and drives** | speeds, reach, arcs, racks, missiles, fighters | M | | D |
-| 8 | **Values: devices, defence** | cloaks, shields, repair, bases, batteries and garrisons of planets | M | 7 | D |
-| 9 | **Values: boarding, ground, flow** | raids, tanks and militia, commandos, bombs, rounds of a battle | M | 8 | D |
-| 10 | **A script sees single things** | stars, planets, colonies, ships, designs, leaders, spies, people on the way; the same words as the lists of #2847 | M | #2847 | E |
-| 11 | **A script and the galaxy** | the moment `galaxy_made` before the first turn: planets, finds, colour and size of stars, later stars themselves | M | 10 | E |
-| 12 | **Several files for a script** | `script/lib/NAME.lua`, `use("NAME")` | S | #2805 | E |
-| 13 | **Values: command, scanners, spies** | with the number of foreign spies shown, as about, or not at all | M | 3 | B |
-| 14 | **Texts of the game** | `texts/LANGUAGE.json`: single texts by place, with their gaps for names and numbers checked | M | | F |
-| 15 | **Choices of a mod** | the author names up to 16 choices; the player sets them in the window Mods; numbers and scripts hang on them; the save keeps them | M | 1 | A |
-| 16 | **A mod that takes the place of older ones** | `"replaces"` in `mod.json` | S | | A |
-| 17 | **Pictures, part 2** | animations; the tool writes a folder of PNG out of the author's own copy and back | M | 4 | C |
-| 18 | **More moments and orders of scripts** | ship built, leader hired, treaty made, event begun; a building, a leader, a ship of an own design, a colony | M | 10 | E |
-| 19 | **Values: monsters, guardian, events** | their ships, hit points, how long they stay | M | 7 | D |
-| 20 | **Values: start, research, computer players** | money and ships of a start, smaller parts, likes of the computer players | M | 13 | B |
-| 21 | **A script changes numbers between two turns** | only after the owner's yes (16.3) | M | 2, 10 | E |
-| 22 | **A panel beside a battle** | `"battle"` as a fifth screen of `panels`, shows what the player sees there | S | #2846, 10 | E |
-| 23 | **Lists, and a newer version in a running game** | a number for each star or colony; the author's own step from one version to the next, only when the player asks for it | M | 10, 15 | E |
+| 1, #2942 | **Switches in a mod** | `"switches"` in a file of `rules/`: a mod sets the switches of the Rules window for a new game. The window shows who set what, and the player has the last word | M | | A |
+| 2, #2943 | **Values: what a colony gives** | buildings, technologies, morale, governments, trade goods as tables | M | | B |
+| 3, #2944 | **Values: people, freight, prices** | growth, housing, people on the way, what a ship lands, prices of colony ships and spies, refit and scrap | M | 2 | B |
+| 4, #2945 | **Pictures, part 1** | a PNG takes the place of one still picture (step 6) | M | | C |
+| 5, #2946 | **Races as values** | traits of the 13 races (step 8) | M | | A |
+| 6, #2947 | **Leaders as values** | skills, level and price of each leader, price of a skill (step 8) | M | 5 | A |
+| 7, #2948 | **Values: weapons and drives** | speeds, reach, arcs, racks, missiles, fighters | M | | D |
+| 8, #2949 | **Values: devices, defence** | cloaks, shields, repair, bases, batteries and garrisons of planets | M | 7 | D |
+| 9, #2950 | **Values: boarding, ground, flow** | raids, tanks and militia, commandos, bombs, rounds of a battle | M | 8 | D |
+| 10, #2951 | **A script sees single things** | stars, planets, colonies, ships, designs, leaders, spies, people on the way; the same words as the lists of #2847 | M | #2847 | E |
+| 11, #2952 | **A script and the galaxy** | the moment `galaxy_made` before the first turn: planets, finds, colour and size of stars, later stars themselves | M | 10 | E |
+| 12, #2953 | **Several files for a script** | `script/lib/NAME.lua`, `use("NAME")` | S | #2805 | E |
+| 13, #2954 | **Values: command, scanners, spies** | with the number of foreign spies shown, as about, or not at all | M | 3 | B |
+| 14, #2955 | **Texts of the game** | `texts/LANGUAGE.json`: single texts by place, with their gaps for names and numbers checked | M | | F |
+| 15, #2956 | **Choices of a mod** | the author names up to 16 choices; the player sets them in the window Mods; numbers and scripts hang on them; the save keeps them | M | 1 | A |
+| 16, #2957 | **A mod that takes the place of older ones** | `"replaces"` in `mod.json` | S | | A |
+| 17, #2958 | **Pictures, part 2** | animations; the tool writes a folder of PNG out of the author's own copy and back | M | 4 | C |
+| 18, #2959 | **More moments and orders of scripts** | ship built, leader hired, treaty made, event begun; a building, a leader, a ship of an own design, a colony | M | 10 | E |
+| 19, #2960 | **Values: monsters, guardian, events** | their ships, hit points, how long they stay | M | 7 | D |
+| 20, #2961 | **Values: start, research, computer players** | money and ships of a start, smaller parts, likes of the computer players | M | 13 | B |
+| 21, #2962 | **A script changes numbers between two turns** | only after the owner's yes (16.3) | M | 2, 10 | E |
+| 22, #2963 | **A panel beside a battle** | `"battle"` as a fifth screen of `panels`, shows what the player sees there | S | #2846, 10 | E |
+| 23, #2964 | **Lists, and a newer version in a running game** | a number for each star or colony; the author's own step from one version to the next, only when the player asks for it | M | 10, 15 | E |
 
 Races, leaders, pictures were steps 6 and 8 of section 13 and keep what stands there. Campaigns that need mods (step 9) and the pages `pictures`, `scripting` and `sharing` are no part of the comparison and stay as planned. #2805 (pages and sample) describes what is built when it comes; each piece brings its own lines for the pages later.
 
