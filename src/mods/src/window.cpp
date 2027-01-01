@@ -204,7 +204,7 @@ private:
     [[nodiscard]] std::string words(const std::string& name) const {
         std::string out = mod_.words.find(name, language_, mod_.head.default_language);
         std::ranges::replace(out, '\n', ' ');
-        return out;
+        return with_units(out, facts_.units);  // before any value stands in it
     }
     [[nodiscard]] std::string written(const PageValue& value) const {
         const auto place = static_cast<std::size_t>(std::max<std::int64_t>(value.number, 1) - 1);
@@ -262,6 +262,30 @@ private:
 };
 
 }  // namespace
+
+std::string with_units(std::string_view text, const Units& units) {
+    std::string out;
+    while (!text.empty()) {
+        const std::size_t at = std::min(text.find('{'), text.size());
+        out += text.substr(0, at);
+        text.remove_prefix(at);
+        bool found = false;
+        for (const auto& [place, unit] :
+             {std::pair{std::string_view{"{money}"}, std::string_view{units.money}},
+              std::pair{std::string_view{"{research}"}, std::string_view{units.research}}}) {
+            if (!found && text.starts_with(place)) {
+                out += unit;
+                text.remove_prefix(place.size());
+                found = true;
+            }
+        }
+        if (!found && !text.empty()) {  // a brace of another kind
+            out += text.front();
+            text.remove_prefix(1);
+        }
+    }
+    return out;
+}
 
 FilledWindow fill_window(const Mod& mod, std::span<const ShownNumber> shown, const WindowFacts& facts,
                          std::string_view language) {

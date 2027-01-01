@@ -13,6 +13,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/mods/script.hpp"
+#include "openmoo2/mods/window.hpp"
 
 namespace openmoo2::app {
 
@@ -73,8 +74,10 @@ struct LoadedModScripts {
 // The question before a loaded game: it names the first running script that he has not allowed and how many more there
 // are.
 [[nodiscard]] std::string mod_load_question(const Session& session, const mods::GameScripts& scripts);
+// The units of the player's data, for the texts of a mod.
+[[nodiscard]] mods::Units units_of(const Session& session);
 // One piece of news as a text for the player.
 [[nodiscard]] std::string mod_script_report(const mods::GameScripts& scripts, const mods::ScriptNews& news,
-                                            Language language);
+                                            Language language, const mods::Units& units = {});
 
 }  // namespace openmoo2::app

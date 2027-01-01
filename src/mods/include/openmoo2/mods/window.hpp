@@ -20,6 +20,15 @@
 
 namespace openmoo2::mods {
 
+// What the player's data call money and research points: "BC" and "RP" in the English ones, "MC" and "FP" in the
+// German. An author writes {money} and {research} in any text that a player reads in a game.
+struct Units {
+    std::string money{"BC"};
+    std::string research{"RP"};
+};
+// The text with both put in; everything else in braces stays.
+[[nodiscard]] std::string with_units(std::string_view text, const Units& units);
+
 // Everything a window can learn. Lists have the numbers 1, 2, 3 ... for the script: never the number of a record, for
 // gaps between those tell how much there is that the player does not know (docs/design/player-copy.md). All names
 // UTF-8.
@@ -37,7 +46,8 @@ struct WindowFacts {
     std::int64_t turn = 1;    // the one he plays, from 1
     std::uint8_t person = 0;  // whose eyes these are, from 0: which of the shown numbers are his
     std::string own_name{};   // of his people
-    sim::TurnNumbers now{};   // his empire
+    Units units{};
+    sim::TurnNumbers now{};  // his empire
     std::int64_t treasury = 0;
     std::vector<Colony> colonies{};
     std::vector<Empire> empires{};

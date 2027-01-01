@@ -24,6 +24,8 @@
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/save/player_copy.hpp"
 #include "openmoo2/scripting/campaign_api.hpp"
+#include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "secrets.hpp"
 
@@ -433,10 +435,18 @@ TEST_CASE("mod page: the time it takes in the largest game", "[.window-perf]") {
     settings.tech_level = 2;
     auto input = test::make_input(settings, 0x0515'6700, test::plain_picks(), kHuman);
     input.room_for_ships = true;
+    static const sim::GalaxyInputs inputs = test::synthetic_inputs();
+    auto stars = sim::new_game_galaxy_settings(settings, input.start, test::rules().leaders, 0x0515'6700);
+    const std::vector<std::string> largest{"opt.galaxy.triple_stars"};
+    stars.options = sim::galaxy_options_from(largest);
+    const auto galaxy = sim::generate_galaxy(test::rules().galaxy, inputs, stars);
+    REQUIRE(galaxy.has_value());
+    input.galaxy = *galaxy;
     auto made = save::build_new_game_save(input, "new");
     REQUIRE(made.has_value());
     save::SaveFile game = test::many_empires(*made);
     const save::Ship some = *std::ranges::find_if(game.ships, [](const save::Ship& x) { return x.used(); });
+    game.ships.resize(static_cast<std::size_t>(sim::kMostShipSlots));  // no game has more
     for (std::size_t i = 0; i < game.ships.size(); ++i) {
         if (i >= game.ship_count || !game.ships[i].used()) {
             game.ships[i] = some;
@@ -461,6 +471,11 @@ TEST_CASE("mod page: the time it takes in the largest game", "[.window-perf]") {
     session.rules = std::make_shared<const content::GameRules>(test::shipped_rules());
     session.game_mode = session.program_mode.emplace(save::SidecarMode::modern);
     session.save = std::make_shared<const save::SaveFile>(game);
+    auto records = std::make_shared<sim::EmpireRecords>();
+    for (std::int32_t turn = 0; turn < static_cast<std::int32_t>(sim::kMostRecordTurns); ++turn) {
+        records->at(0).turns.push_back({.turn = turn, .income = turn});
+    }
+    session.records = std::move(records);
     std::cout << std::format("all facts {:.1f} ms\n",
                              milliseconds([&session] { REQUIRE(app::window_facts(session).has_value()); }));
     const auto facts = app::window_facts(session);

@@ -50,7 +50,7 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 - **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12.
 - **What has to last** stands in `variables` of `mod.json`: `{ "id": "debt", "type": "counter", "min": 0, "max": 50, "start": 0 }` or `{ "id": "seen", "type": "flag" }`. With `"each_empire": true` there is one for each empire: `"debt_" .. who`.
 - **Limits:** 500,000 instructions for one moment, 1,250,000 for a turn; 64 orders at one moment, 128 in a turn; one message to a person at one moment, two in a turn. `mod.json`, the texts and the script together at most 512 KiB, because every save holds them.
-- **A message is one line** of at most 600 letters, behind the title of your mod; line breaks become blanks.
+- **A message is one line** of at most 600 letters, behind the title of your mod; line breaks become blanks. Write `{money}` and `{research}` for the units: the game puts in what the player's data call them (BC and RP, in the German data MC and FP).
 - **Technologies:** not 0 and not the four that change the government; such an order says `false`.
 - **`act.tell(who, text)` shows a text of `text/` to the person who plays the empire.** Your script sees the whole game, that person does not. Do not tell anybody what he cannot know, for example where a strange fleet stands or how much another empire owns. No check can
   find that for you. Tell each person only of his own empire.
@@ -81,7 +81,7 @@ fits every screen and both languages.
 ```lua
 on("page", function(event)
   page.heading("debt.head")                     -- texts are names in text/, as everywhere
-  page.text("debt.text")                        -- "You still owe {1} BC."
+  page.text("debt.text")                        -- "You still owe {1} {money}."
   page.number(game.shown("debt"))               -- fills {1}
   page.bar("debt.bar", game.shown("debt"), 200) -- full at 200
 
@@ -98,6 +98,8 @@ end)
 - **`nil` means "he does not know",** and the page shows a dash. A turn the game has no record of, an empire he has not met: do not calculate with the answer before you have looked at it, `(game.own_at("income", turn) or 0)`.
 - **What only your script knows** goes over by name: `"shown": ["debt"]` in `mod.json`, `act.show(who, "debt", 120)` in `main.lua`, `game.shown("debt")` in `window.lua`. The number stays until you show another one. It is meant for this person's eyes, as with `act.tell`.
 - **Names of the game** are placed, not read: `page.colony_name(i)`, `page.empire_name(i)`, 0 is the player's own people. Lists go from 1 to `game.own("colonies")` and `game.met_empires()`.
+- **Units:** `{money}` and `{research}` in any text of the page, as in messages.
+- **Bars** that follow each other begin below each other. With a number below 0 among them they get a common zero line, and it goes to the left.
 - **Limits:** 500,000 instructions for one page, 200 parts, 8 columns, 500 rows of all tables together, 9 places `{1}` to `{9}` in a text. A text has one line of at most 1,000 letters, a cell 60; line breaks become blanks.
 - **The first mistake puts the page out** until the game is loaded again; `main.lua` runs on. `openmoo2-tool mod check` fills the page with a new empire and with a large one.
 
