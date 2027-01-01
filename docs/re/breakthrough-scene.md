@@ -23,6 +23,9 @@ monitor and opens the choice of the next field. A field without a known applicat
 The 211 application pictures are at most 208 wide and 270 high. Five of them (1, 3, 44, 110, 122) also use the colours 252 and 253, which come from the room's palette (`SCIENCE.LBX` 0, colours 192 to 255); a window with another
 palette has to take the two from there (*read* in the files, 2026-12-30, #2415).
 
+The application's picture has 30 frames, a whole turn of 12 degrees each; frame 0 shows the front. Frames 0 to 8 are disturbed like a hologram (3, 6 and 7 with stripes every three or four rows, the others with noise), their
+outline is intact; 9 to 29 are clear. 39 of 211, all buildings, hardly change from frame to frame. Measured on the files of 1.31 English (#2471, #2811).
+
 The applications come in the order of the field's table (4 per field, 0x17590E + 0x17 x field), only those with state 3.
 
 ## Technologies captured with a colony (#1196)
