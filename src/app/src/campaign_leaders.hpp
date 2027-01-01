@@ -31,7 +31,8 @@ public:
               std::shared_ptr<const render::FontSet> fonts, const ui::LeadersTexts& texts,
               campaign::LeaderChoice choice, sim::EconomyState state, int who, ui::BoxPlace place,
               std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave,
-              const std::vector<std::string>& hulls = {});  // the game's names of the hull classes
+              const std::vector<std::string>& hulls = {},  // the names of the hull classes
+              bool waits = true);                          // whether a later map can take those who are not marked
     [[nodiscard]] std::string_view name() const noexcept override { return "campaign-leaders"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool renews_map() const noexcept override { return true; }
@@ -68,6 +69,7 @@ private:
     void toggle();
 
     const Session& session_;
+    bool waits_ = true;
     std::shared_ptr<const ui::NoticeBoxArt> art_;
     std::shared_ptr<const render::FontSet> fonts_;
     campaign::LeaderChoice choice_;
@@ -91,7 +93,7 @@ private:
 // A null screen when there is nothing to decide. The new game is only read.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
     const Session& session, const save::SaveFile& game, const sim::Mission& mission, const campaign::Bag& bag,
-    const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits, ui::BoxPlace place,
-    std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave);
+    const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits, bool waits,
+    ui::BoxPlace place, std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave);
 
 }  // namespace openmoo2::app

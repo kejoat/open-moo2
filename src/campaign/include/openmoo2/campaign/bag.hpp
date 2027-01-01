@@ -95,6 +95,11 @@ void bring_plans(Bag& along, const Bag& bag, const Bring& bring, sim::TurnState&
                  int who, sim::MissionStep& step);
 // Whether a map on some way from this station on takes ships at this level, or designs.
 [[nodiscard]] bool fleet_ahead(const Campaign& campaign, std::string_view station, Level level, bool designs = false);
+// What some map behind this station takes at this level, the station itself not counted: what waits now has a chance.
+struct TakenBehind {
+    bool leaders = false, ships = false, designs = false;
+};
+[[nodiscard]] TakenBehind taken_behind(const Campaign& campaign, std::string_view station, Level level);
 
 // Behind set_knowledge(): a technology that the map takes away again at once (`lacks`, #2502) has not come along, nor
 // has its field, which is open again. The bag of the run still has both for a later map.

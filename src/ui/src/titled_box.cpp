@@ -180,8 +180,16 @@ TitledBoxScreen::TitledBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::s
       place_(place) {}
 
 // Any key or click closes, or goes on to the follow-up screen.
+Transition TitledBoxScreen::tick() {
+    rest_ = std::max(rest_ - 1, 0);
+    return Transition::stay();
+}
+
 Transition TitledBoxScreen::handle(const InputEvent& event) {
     if (event.type != InputEvent::Type::key_down && event.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    if (rest_ > 0 && event.type == InputEvent::Type::mouse_down) {
         return Transition::stay();
     }
     if (details_ && ((event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right) ||

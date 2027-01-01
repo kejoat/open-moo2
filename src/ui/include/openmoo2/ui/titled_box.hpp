@@ -15,6 +15,7 @@
 
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/field_mark.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -67,6 +68,10 @@ public:
     [[nodiscard]] bool reads_on() const noexcept override { return true; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    // For boxes of the Remake that follow each other: a click this soon was the second one of a double click on the
+    // window before, and nobody has read this one yet. Keys rest in the stack (ScreenStack).
+    void rest_clicks() noexcept { rest_ = kMarkRestTicks; }
     // A click counts where and when the button is let go, as in the original.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return one_field_key(key); }
@@ -95,6 +100,7 @@ private:
     std::uint8_t text_base_ = kNoticeTextBase;
     BoxPlace place_ = BoxPlace::screen;
     bool cut_names_ = false;
+    std::int32_t rest_ = 0;  // ticks in which no click counts
     std::function<Transition()> follow_up_{};
     std::function<Transition()> leave_{};
     std::function<Transition()> details_{};

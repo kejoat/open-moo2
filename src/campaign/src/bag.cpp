@@ -168,25 +168,46 @@ void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules&
 
 }  // namespace
 
-bool fleet_ahead(const Campaign& campaign, std::string_view station, Level level, bool designs) {
+TakenBehind taken_behind(const Campaign& campaign, std::string_view station, Level level) {
+    TakenBehind out;
     std::set<std::string_view> visited;
-    std::vector<std::string_view> open{station};
+    std::vector<std::string_view> open;
+    const auto follow = [&](const Station& from) {
+        for (const auto& way : ways_of(from)) {
+            open.push_back(way.to);
+        }
+    };
+    if (const auto* here = campaign.station(station)) {
+        follow(*here);
+    }
     while (!open.empty()) {
         const auto id = open.back();
         open.pop_back();
-        const auto* here = campaign.station(id);
-        if (!here || !visited.insert(id).second) {
+        const auto* next = campaign.station(id);
+        if (!next || !visited.insert(id).second) {
             continue;
         }
-        const auto& bring = here->map.bring;
-        if (designs ? bring.designs : bring.ships && bring.ships->choose.at(level) > 0) {
-            return true;
-        }
-        for (const auto& way : ways_of(*here)) {
-            open.push_back(way.to);
-        }
+        const auto& bring = next->map.bring;
+        out.leaders =
+            out.leaders || (bring.leaders && (!bring.leaders->choose || bring.leaders->choose->at(level) > 0));
+        out.ships = out.ships || (bring.ships && bring.ships->choose.at(level) > 0);
+        out.designs = out.designs || bring.designs;
+        follow(*next);
     }
-    return false;
+    return out;
+}
+
+bool fleet_ahead(const Campaign& campaign, std::string_view station, Level level, bool designs) {
+    const auto* here = campaign.station(station);
+    if (!here) {
+        return false;
+    }
+    const auto& bring = here->map.bring;
+    if (designs ? bring.designs : bring.ships && bring.ships->choose.at(level) > 0) {
+        return true;
+    }
+    const auto behind = taken_behind(campaign, station, level);
+    return designs ? behind.designs : behind.ships;
 }
 
 bool fills_bag(const Campaign& campaign) noexcept {

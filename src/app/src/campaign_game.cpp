@@ -509,9 +509,12 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
         if (!marked && session.program_is_remake() &&
             ((!run.bag.leaders.empty() && leaders && (!leaders->choose || leaders->choose->at(run.level) > 0)) ||
              (!run.bag.ships.empty() && here.bring.ships))) {
+            const auto behind_it = campaign::taken_behind(package->campaign, run.station, run.level);
             auto box = choose_leaders(
                 session, game, rules_of_map(session, *package, here, run.level), run.bag, here, run.level,
-                campaign::research_on(package->campaign, here), story_place(session, run),
+                campaign::research_on(package->campaign, here),
+                (behind_it.leaders && !run.bag.leaders.empty()) || (behind_it.ships && !run.bag.ships.empty()),
+                story_place(session, run),
                 [&options, &session, package, run, seat, answered](const std::vector<int>& ids) {
                     auto started = start_map(options, session, package, run, seat, answered, &ids);
                     return started ? std::move(*started) : stop_after_map(options, session, started.error());

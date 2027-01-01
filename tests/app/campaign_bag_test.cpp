@@ -260,6 +260,10 @@ TEST_CASE("campaign bag: the choice shows every leader, including saved skills, 
         CHECK(box.shown_page() == 1);
         key(ui::Key::left);
         CHECK(box.shown_page() == 0);
+        key(ui::Key::page_down);  // #2865
+        CHECK(box.shown_page() == 1);
+        key(ui::Key::page_up);
+        CHECK(box.shown_page() == 0);
         key(ui::Key::space);
         CHECK(std::ranges::any_of(box.pages().front(), [](const ui::ChoiceLine& line) {
             return line.option == 1 && line.text.find("2 BC") != std::string::npos;
@@ -479,8 +483,19 @@ TEST_CASE("campaign fleet: a first-turn save keeps the ship, group and briefing,
         CHECK(boxes.front().details.find(de ? "Entwurf 1: Plan ist hier" : "Design 1: Plan is here") !=
               std::string::npos);
         CHECK(boxes.front().text.find(de ? "30 BC je Spielzug" : "30 BC each turn") != std::string::npos);
-        CHECK(boxes.front().text.find(de ? "Auf eine spätere Karte warten:\n\n- 1 Schiff: nicht ausgewählt"
-                                         : "Waiting for a later map:\n\n- 1 ship: not chosen") != std::string::npos);
+        // No map behind this one takes ships (#2863).
+        CHECK(boxes.front().text.find(de ? "keine spätere Karte sie mitnimmt:\n\n- 1 Schiff: nicht ausgewählt"
+                                         : "as no later map takes them:\n\n- 1 ship: not chosen") != std::string::npos);
+        CHECK(boxes.front().text.find(de ? "Auf eine spätere" : "Waiting for a later") == std::string::npos);
+        CHECK(boxes.front().details.find(de ? "bleibt zurück: nicht ausgewählt" : "stays behind: not chosen") !=
+              std::string::npos);
+        auto lost = map;
+        lost.run.bag.ships.front() = {.design = {.name = "Prize"}, .kind = -1};
+        lost.along.ship_results.front() = sim::ShipPass::unsupported;
+        const auto told = app::briefing_boxes(s, lost).front();
+        CHECK(told.text.find(de ? "1 Schiff ist verloren: Nur der Name" : "1 ship is lost: only the name") !=
+              std::string::npos);
+        CHECK(told.details.find(de ? "Prize (0 XP) ist verloren" : "Prize (0 XP) is lost") != std::string::npos);
         CHECK(boxes.front().text.find(de ? "2 aus der Reserve" : "2 of the reserve") != std::string::npos);
         map.run.bag.ships.resize(5001, map.run.bag.ships.front());
         map.run.bag.ships.back().design.name = "Last";
