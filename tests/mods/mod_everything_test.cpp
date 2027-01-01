@@ -179,6 +179,48 @@ TEST_CASE("mod everything: an ordinary script is tried to its end", "[mods][scri
     CHECK_FALSE(much.cut_short);
 }
 
+// Each moment alone is inside of its limit, and together they are more than a turn may have: the game would stop the
+// script in its first turn, so its author has to hear it.
+TEST_CASE("mod everything: the trial adds up what comes together in one turn", "[mods][script][ask]") {
+    const auto works = [](std::string_view event, int much, std::string_view more = {}) {
+        return std::format("on('{}', function() {} for i = 1, {} do end end)\n", event, more, much);
+    };
+    const auto warned = [](const std::string& script) {
+        const mods::ScriptReport report = mods::try_script(*mod_of(script));
+        INFO(first_problem(report));
+        CHECK(report.problems.size() <= 1);
+        CHECK(std::ranges::all_of(report.problems, &package::Problem::warning));
+        return report.problems.empty() ? std::string{} : report.problems.front().text.en;
+    };
+    // Whether a game stops it in its first two turns.
+    const auto stops = [](const std::string& script) {
+        Played p(script);
+        (void)p.begin();
+        for (int turn = 0; turn < 2 && !p.stopped(); ++turn) {
+            if (p.scripts[0].asked) {
+                answer(p.scripts[0], 0);
+            }
+            (void)p.turn();
+        }
+        return p.stopped();
+    };
+    const std::string asks = "act.ask(1, 'hello', { 'loan', closed = 'loan' })";
+    const std::string both = works("turn_start", 340'000) + works("turn_end", 340'000);
+    const std::string more = works("turn_start", 400'000) + works("turn_end", 400'000);
+    const std::string hears = works("colony_founded", 1);
+    const std::string three =
+        works("turn_start", 400'000, asks) + works("turn_end", 400'000) + works("answered", 400'000);
+    const std::string_view less = "The game allows 750000, because it also listens to what happens, and stops";
+    for (const std::string& good : {both, more, both + hears}) {
+        CHECK(warned(good) == "");
+        CHECK_FALSE(stops(good));
+    }
+    CHECK(warned(more + hears).find(less) != std::string::npos);
+    CHECK(stops(more + hears));
+    CHECK(warned(three).find("The game allows 1250000 and stops") != std::string::npos);
+    CHECK(stops(three));
+}
+
 // Every script of the page for authors: what an author copies from there has to be right and is tried to its end.
 TEST_CASE("mod everything: the samples of the page for authors pass the trial", "[mods][script]") {
     std::ifstream in(OPENMOO2_SOURCE_DIR "/docs/modding/package.md", std::ios::binary);

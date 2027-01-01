@@ -70,7 +70,7 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
   find that for you. Tell each person only of his own empire.
 - **When it counts:** from the next new game on, in a game with one person. The game holds the script itself and goes on without your file. At most 8 mods with a script count in one game, one after the other in the order of the list.
 - **The player is asked** before he switches on a mod with a script, and again when the script, a text or `mod.json` is another one. `--mod FOLDER` counts as a yes: try your mod with it.
-- **The first mistake ends the script** for this game; the player reads one sentence, the log names the line. `openmoo2-tool mod check` tries the script in a hundred turns with made-up answers.
+- **The first mistake ends the script** for this game; the player reads one sentence, the log names the line. `openmoo2-tool mod check` tries the script in a hundred turns with made-up answers, and warns when start, end and answer of one turn may need more together than the game allows.
 
 ```lua
 on("turn_end", function(event)
