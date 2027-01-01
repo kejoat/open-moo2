@@ -1413,12 +1413,12 @@
 						"see": "Anführer haben auf verschiedenen Computern verschiedene Ränge",
 						"when": "Ein Anführer wurde entlassen",
 						"want": "Derselbe Rang",
-						"note": "Im Original stimmt es bis zum nächsten Spielzug, aber nur auf dem Computer, der den Anführer entlassen hat. OpenMOO2 hat noch kein Netzwerkspiel; dort wird ein einziger Computer entscheiden"
+						"note": "Im Original stimmt es bis zum nächsten Spielzug, aber nur auf dem Computer, der den Anführer entlassen hat. In OpenMOO2 berechnet ein einziger Computer ein Netzwerkspiel für alle"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.6",
 					"state": "safe",
-					"note": "True in the original until the next turn, only on the computer that dismissed the leader. OpenMOO2 has no network play yet; there one computer will decide"
+					"note": "True in the original until the next turn, only on the computer that dismissed the leader. In OpenMOO2 one computer calculates a network game for everybody"
 				},
 				{
 					"n": 85,
@@ -1445,12 +1445,12 @@
 						"see": "Der Netzwerkkampf hängt, wenn du ohne Soldaten enterst",
 						"when": "Du gibst so einen Befehl",
 						"want": "Er wird abgelehnt oder schadet nicht",
-						"note": "Im Original erfährt der andere Computer nichts, wenn kein Soldat drüben ankommt, und beide warten. OpenMOO2 hat noch kein Netzwerkspiel; dort wird ein einziger Computer entscheiden"
+						"note": "Im Original erfährt der andere Computer nichts, wenn kein Soldat drüben ankommt, und beide warten. In OpenMOO2 berechnet ein einziger Computer die Kämpfe eines Netzwerkspiels"
 					},
 					"kind": "original",
 					"source": "fan patch 1.50.0",
 					"state": "safe",
-					"note": "In the original the other computer is told nothing when nobody arrives on the other ship, and both wait. OpenMOO2 has no network play yet; there one computer will decide"
+					"note": "In the original the other computer is told nothing when nobody arrives on the other ship, and both wait. In OpenMOO2 one computer calculates the battles of a network game"
 				},
 				{
 					"n": 87,
@@ -1530,12 +1530,12 @@
 						"see": "Beide Spieler warten nach einem Entern auf AUTO für immer",
 						"when": "Zwei Mitspieler, ein Schiff auf AUTO entert",
 						"want": "Der Kampf geht weiter",
-						"note": "Dieselbe Ursache wie in Zeile 86, etwa mit höchstens 5 Soldaten gegen ein Schiff, das nur ein Drittel durchlässt. OpenMOO2 hat noch kein Netzwerkspiel"
+						"note": "Dieselbe Ursache wie in Zeile 86, etwa mit höchstens 5 Soldaten gegen ein Schiff, das nur ein Drittel durchlässt. In OpenMOO2 berechnet ein einziger Computer die Kämpfe eines Netzwerkspiels"
 					},
 					"kind": "unclear",
 					"source": "orion2re",
 					"state": "safe",
-					"note": "The same cause as line 86, for example with up to 5 marines against a ship that lets only a third through. OpenMOO2 has no network play yet"
+					"note": "The same cause as line 86, for example with up to 5 marines against a ship that lets only a third through. In OpenMOO2 one computer calculates the battles of a network game"
 				},
 				{
 					"n": 92,
@@ -3460,12 +3460,12 @@
 						"see": "Verschiedene Kampfergebnisse auf Computern mit 32 und 64 Bit",
 						"when": "Gemischtes Netzwerkspiel",
 						"want": "Dasselbe Ergebnis",
-						"note": "Die Regeln rechnen mit ganzen Zahlen fester Größe; es gibt nur 64-Bit-Programme und noch kein Netzwerkspiel"
+						"note": "Die Regeln rechnen mit ganzen Zahlen fester Größe; es gibt nur 64-Bit-Programme, und ein einziger Computer berechnet ein Netzwerkspiel für alle"
 					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "safe",
-					"note": "The rules use whole numbers of fixed size; only 64 bit programs are made; there is no network play yet"
+					"note": "The rules use whole numbers of fixed size; only 64 bit programs are made, and one computer calculates a network game for everybody"
 				},
 				{
 					"n": 210,
@@ -3476,12 +3476,12 @@
 						"see": "Ein Spiel wird als verschieden abgelehnt, obwohl nur eine örtliche Einstellung anders ist",
 						"when": "Netzwerk, die Versionen unterscheiden sich nur in der Anzeige",
 						"want": "Erlaubt",
-						"note": "Es gibt noch kein Netzwerkspiel. Wenn es kommt, müssen nur Regeln, Version und Mods übereinstimmen"
+						"note": "Nur Version, Regeln und Mods müssen übereinstimmen"
 					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "safe",
-					"note": "There is no network play yet; when it comes, only rules, version and mods have to agree"
+					"note": "Only version, rules and mods have to agree"
 				},
 				{
 					"n": 211,
@@ -3492,12 +3492,12 @@
 						"see": "Die Schiffe zweier Spieler überschreiben sich gegenseitig",
 						"when": "Netzwerk, beide bauen Schiffe nahe der Höchstzahl oder nach dem Laden",
 						"want": "Jeder behält seine",
-						"note": "Es gibt noch kein Netzwerkspiel; ein einziger Computer wird die Plätze für Schiffe vergeben"
+						"note": "Ein einziger Computer vergibt die Plätze aller Schiffe"
 					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "safe",
-					"note": "There is no network play yet; one computer will give out the ships' places"
+					"note": "One computer gives out the places of all ships"
 				},
 				{
 					"n": 212,
@@ -3508,12 +3508,12 @@
 						"see": "Das Spiel wartet auf Daten eines Spielers, der gegangen ist",
 						"when": "Die Verbindung bricht ab, während die Befehle eingesammelt werden",
 						"want": "Es geht weiter",
-						"note": "Es gibt noch kein Netzwerkspiel"
+						"note": "Wer weg ist, wird übersprungen, und auf keine Entscheidung wird ohne Ende gewartet"
 					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "safe",
-					"note": "There is no network play yet"
+					"note": "Whoever is gone is passed over, and no decision is waited for without end"
 				},
 				{
 					"n": 213,
@@ -3524,12 +3524,12 @@
 						"see": "Ein anderer Spieler wird plötzlich zum Gastgeber",
 						"when": "Geladenes Spiel, der Gastgeber steht nicht an erster Stelle",
 						"want": "Der Gastgeber bleibt",
-						"note": "Es gibt noch kein Netzwerkspiel"
+						"note": "Gastgeber ist der Computer, der das Spiel geöffnet hat, gleich in welcher Reihenfolge die Plätze stehen"
 					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "safe",
-					"note": "There is no network play yet"
+					"note": "The host is the computer that opened the game, whatever the order of the seats"
 				},
 				{
 					"n": 214,

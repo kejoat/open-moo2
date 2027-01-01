@@ -32,6 +32,29 @@ Both need the same version of OpenMOO2, the same mods switched on, and a network
 
 More people: **ONE MORE SEAT** in the room. Each free seat has its own code.
 
+## The address, and people in other homes
+
+The room shows the address of this computer in the home network. **CHANGE** beside it has two things:
+
+- **Another address,** when the computer has more than one, such as by cable and by radio. Take the one of the network in
+  which the others are.
+- **People of other homes, too.** This is off in every new game. Only people in your home network can join then; anybody else
+  is turned away. With it on, every computer on the internet can knock, but nobody gets in without a code.
+
+For people in other homes the game has to be reachable from outside. There are two ways:
+
+- **Your router passes on UDP port 47624** to your computer ("port forwarding"). You set that up at the router yourself; the
+  game never does. The others type the address of your router on the internet. With some providers this does not work,
+  because several homes share one address there.
+- **A private network over the internet** (VPN), which connects your computers as if they were in one home. The address is the
+  one this network has given your computer. Addresses that begin with 100.64 to 100.127 are offered only when people of other
+  homes are let in.
+
+Before your program calls an address outside of your home network, it asks you each time.
+
+**When the computer gets another address,** the room says so. Read the new one out to the others. Whoever had a seat needs a new
+code then.
+
 ## Playing
 
 - You play one after the other, in the order of the room. Whoever waits sees who is playing. When it is your turn, your map
@@ -72,7 +95,8 @@ More people: **ONE MORE SEAT** in the room. Each free seat has its own code.
 
 | What you read | What helps |
 | --- | --- |
-| Nobody answers at this address | Is the room open at the other computer? Is the address the one that stands there now? Did Windows ask there, and was it allowed? Are both in the same network (not one in the guest network of the router)? |
+| Nobody answers at this address | Is the room open at the other computer? Is the address the one that stands there now? Did Windows ask there, and was it allowed? Are both in the same network (not one in the guest network of the router)? From another home: is that switched on in the room? |
+| This computer is in no network now | connect it by cable or radio; the room shows the address by itself after a few seconds |
 | The code is not right, or the line broke | type it again, letter by letter. The letters I and O do not occur |
 | Too many tries | wait ten minutes |
 | You have different versions, rules or mods | both are named; update the older program, or switch the mods alike |
