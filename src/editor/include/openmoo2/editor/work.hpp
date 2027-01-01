@@ -183,6 +183,9 @@ public:
     bool undo();
     bool redo();
 
+    // The names of the player's data: hints speak of a technology, a building or a leader by them (#2921).
+    void call_by(RuleNames names);
+
     // ---- saving ----
     [[nodiscard]] Lamp lamp() const noexcept { return lamp_; }
     [[nodiscard]] const Words& why() const noexcept { return why_; }
@@ -294,6 +297,7 @@ private:
     bool has_map_ = false;
     std::optional<Typed> typed_{};
     Words taken_back_{};
+    RuleNames names_{};                               // of the player's data, for the sentences of points()
     std::set<std::string, std::less<>> no_galaxy_{};  // marks of plans whose galaxy cannot be made
     std::vector<std::uint8_t> table_{};               // the file of the table as this program wrote it
     std::string asked_table_{};                       // the file that was read last and asks to be read once more
