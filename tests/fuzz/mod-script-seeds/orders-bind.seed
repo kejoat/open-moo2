@@ -1,0 +1,3 @@
+oon('press', function() act.scrap(1) act.declare_war(1) act.tax(10) end)
+on('my_turn', function() act.sell(1, 5) act.dismiss(1) act.scrap(1) end)
+on('page', function() page.button('sum', 'go', 1) end)

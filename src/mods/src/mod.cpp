@@ -216,6 +216,11 @@ private:
                     std::format("\"panels\" are filled by {}, and there is none", kWindowFile),
                     std::format("\"panels\" werden von {} gefüllt, und es gibt diese Datei nicht", kWindowFile));
         }
+        if (mod_->wants_orders() && !window) {
+            mistake(std::string{mod_format().main_file}, 0,
+                    std::format("\"orders\" are given by {}, and there is none", kWindowFile),
+                    std::format("\"orders\" gibt {}, und es gibt diese Datei nicht", kWindowFile));
+        }
         if (!archive_.has(kScriptFile)) {
             if (!mod_->variables.empty()) {
                 mistake(std::string{mod_format().main_file}, 0,
@@ -332,6 +337,23 @@ private:
             }
         }
     }
+    // "orders": ["press", "my_turn"]: when window.lua wants to order something for the player.
+    void orders(const JsonValue& v, const Fields& fields) {
+        for (const JsonValue& e : fields.list(v, "orders", 0, kOrderMoments.size())) {
+            const auto at = e.is_string() ? std::ranges::find(kOrderMoments, e.string) : kOrderMoments.end();
+            if (at == kOrderMoments.end()) {
+                fields.mistake(
+                    e.line,
+                    std::format("a moment in \"orders\" must be \"press\" or \"my_turn\", not {}", json_excerpt(e)),
+                    std::format("ein Moment in \"orders\" muss \"press\" oder \"my_turn\" sein, nicht {}",
+                                json_excerpt(e)));
+            } else if (bool& has = mod_->orders.at(static_cast<std::size_t>(at - kOrderMoments.begin()));
+                       std::exchange(has, true)) {
+                fields.mistake(e.line, std::format("\"{}\" stands twice in \"orders\"", e.string),
+                               std::format("\"{}\" steht zweimal in \"orders\"", e.string));
+            }
+        }
+    }
     void variable(const JsonValue& e, const Fields& fields) {
         constexpr std::array<std::string_view, 6> kParts{"id", "type", "min", "max", "start", "each_empire"};
         fields.only(e, "variables", kParts);
@@ -395,8 +417,9 @@ private:
     }
 
     void whole_file(const JsonValue& v, const Fields& fields) {
-        constexpr std::array<std::string_view, 9> kKnown{"$schema",  "format",    "format_version", "package", "after",
-                                                         "not_with", "variables", "shown",          "panels"};
+        constexpr std::array<std::string_view, 10> kKnown{"$schema", "format",   "format_version", "package",
+                                                          "after",   "not_with", "variables",      "shown",
+                                                          "panels",  "orders"};
         fields.only(v, {}, kKnown);
         mod_->head = package::read_head(v, fields);
         const package::Head& head = mod_->head;
@@ -432,6 +455,7 @@ private:
         variables(v, fields);
         shown(v, fields);
         panels(v, fields);
+        orders(v, fields);
     }
     // The id of another mod.
     std::string other_mod(const JsonValue& v, const Fields& fields) const {
