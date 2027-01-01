@@ -307,103 +307,50 @@ void write_parts(DesignRecordBytes& bytes, const FleetShip& ship) {
     }
 }
 
-// These ships have pictures and weapon arcs that BUILD never offers.
-std::optional<DesignRecordBytes> fixed_design(const FleetShip& ship, const DesignRules* rules) {
+// The guardian's prize and the ships of the invaders: BUILD offers neither their pictures nor all their arcs. The
+// picture tells which one it is. Nothing else does for good: each turn end gives ships at home the best drive of the
+// empire, a battle without tactics renews every part, and a refit changes what the player likes (#2860).
+static bool is_prize(const FleetShip& ship) {
+    constexpr int kPrizeHull = 3, kPrizePicture = 44;
+    return ship.kind == 0 && ship.design.picture == kPrizePicture && ship.design.hull == kPrizeHull;
+}
+
+static bool is_invader(const FleetShip& ship) {
     const auto& d = ship.design;
-    const auto matches = [&](DesignRecordBytes& bytes) {
-        RecordTable record(kShipRecord, 1);
-        for (int i = 0; i < kDesignRecord; ++i) {
-            record.w8(0, i, bytes[static_cast<std::size_t>(i)]);
-        }
-        const auto expected = read_parts(record, 0, -1);
-        if (expected.design == d && expected.drive == ship.drive && expected.armour == ship.armour && !ship.extra) {
-            return true;
-        }
-        // Strategic combat updates automatic parts, adds devices and replaces up to four weapon groups.
-        if (d.hull != expected.design.hull || d.computer >= kDesignComputers || d.shield >= kDesignShields ||
-            ship.drive < 0 || ship.drive >= kDesignDrives || ship.armour < 0 || ship.armour >= kDesignArmours ||
-            d.weapons.front().arc != kArcAllRound || d.weapons.front().ammo != 5) {
-            return false;
-        }
-        auto devices = ship.extra;
-        for (const int id : d.specials) {
-            if (id >= kDesignSpecials - 1 || (id && (devices >> id & 1))) {
-                return false;
-            }
-            if (id) {
-                devices |= std::uint64_t{1} << id;
-            }
-        }
-        for (std::size_t i = 0; i < 5; ++i) {
-            const auto part = static_cast<std::uint8_t>(devices >> (8 * i));
-            auto& original = bytes[kDSpecials + i];
-            if ((original & part) != original) {
-                return false;
-            }
-            original = part;
-        }
-        bool prefix = true;
-        for (std::size_t i = 0; i < d.weapons.size(); ++i) {
-            const auto& w = d.weapons[i];
-            if (w == expected.design.weapons[i]) {
-                prefix = false;
-                continue;
-            }
-            if (!prefix || i >= 4 || !w.weapon || w.weapon > kWeaponOncePerDesign || !w.count ||
-                w.count > kMostInStack || w.arc != kArcAllRound || w.mods || (w.ammo != 5 && w.ammo != 10)) {
-                return false;
-            }
-            const auto at = kDWeapons + 8 * i;
-            bytes[at] = w.weapon;
-            bytes[at + 2] = bytes[at + 3] = w.count;
-            bytes[at + 4] = w.arc;
-            bytes[at + 5] = 0;
-            bytes[at + 7] = w.ammo;
-        }
-        bytes[kDDrive] = byte(ship.drive);
-        bytes[kDArmour] = byte(ship.armour);
-        bytes[kDShield] = d.shield;
-        bytes[kDComputer] = d.computer;
-        if (rules) {
-            const auto& drive = rules->drive[static_cast<std::size_t>(ship.drive)];
-            bytes[kDFtl] = byte(drive[25]);
-            bytes[kDSpeed] = byte(drive[13 + d.hull]);
-        }
-        return true;
+    const auto has = [&](int device) {
+        return std::ranges::find(d.specials, device) != d.specials.end() || (ship.extra >> device & 1) != 0;
     };
-    if (d.picture == 44) {
-        auto prize = prize_ship_design(d.name, rules);
-        if (matches(prize)) {
-            return prize;
-        }
-    } else if (ship.captured && d.picture == d.hull && d.hull < kInvaderDesigns &&
-               std::ranges::find(d.specials, 7) != d.specials.end()) {
-        for (int difficulty = 0; difficulty <= 4; ++difficulty) {
-            for (const bool round : {false, true}) {
-                // The builder's code is written behind this (campaign_orders.cpp), so the layout is no matter here.
-                constexpr const EmpireLayout& kAny = kLayout8;  // not an empire
-                auto raid = invader_design(kAny, d.hull, difficulty, d.name, rules, round);
-                if (matches(raid)) {
-                    return raid;
-                }
-            }
-        }
+    // The first picture of the smallest hull is an empire's, too. The invaders have two devices on every ship.
+    return ship.kind == 0 && ship.captured && d.hull < kInvaderDesigns && d.picture == d.hull &&
+           (d.hull > 0 || (has(7) && has(0x18)));
+}
+
+std::optional<DesignRecordBytes> fixed_design(const FleetShip& ship, const DesignRules& rules) {
+    const bool prize = is_prize(ship);
+    if (!fleet_numbers(ship) || (!prize && !is_invader(ship))) {
+        return std::nullopt;
     }
-    return std::nullopt;
+    const auto& d = ship.design;
+    // The builder's code is written behind this (campaign_orders.cpp), so the layout is no matter here.
+    constexpr const EmpireLayout& kAny = kLayout8;  // not an empire
+    auto bytes = prize ? prize_ship_design(d.name, &rules) : invader_design(kAny, d.hull, 0, d.name, &rules);
+    // The speed keeps what it has above the full speed of its drive, as at a turn end (ships_refresh).
+    const auto full = [&](int drive) { return rules.drive[static_cast<std::size_t>(drive)][13U + d.hull]; };
+    bytes[kDSpeed] = byte(bytes[kDSpeed] - full(bytes[kDDrive]) + full(ship.drive));
+    write_parts(bytes, ship);
+    return bytes;
 }
 
 FleetShip fleet_record(const RecordTable& records, int row, int slot) {
     auto ship = read_parts(records, row, slot);
-    if (ship.design.name.empty()) {
-        ship.design.name = "?";
+    if (!name_ok(ship.design.name)) {
+        ship.design.name = "?";  // a name is no reason to lose the ship
     }
+    ship.level = std::min(ship.level, kMostCrewLevel);
+    ship.experience = std::min(ship.experience, kMostCrewExperience);
     if (!fleet_numbers(ship)) {
         // An unknown kind can be named on the report, never installed.
-        const std::string name = ship.design.name;
-        ship = {.design = {.name = name}, .kind = -1, .source = slot};
-        if (!fleet_numbers(ship)) {
-            ship.design.name = "?";
-        }
+        ship = {.design = {.name = ship.design.name}, .kind = -1, .source = slot};
     }
     return ship;
 }
@@ -428,16 +375,14 @@ bool fleet_numbers(const FleetShip& ship) {
         return (ship.kind == -1 || ((ship.kind == 1 || ship.kind == 2 || ship.kind == 4) && ship.officer == -1)) &&
                d == DesignSpec{.name = d.name};
     }
-    if (fixed_design(ship, nullptr)) {
-        return true;
-    }
+    const bool fixed = is_prize(ship) || is_invader(ship);
     if (d.hull > kDesignLargestHull || d.computer >= kDesignComputers || d.shield >= kDesignShields ||
-        (d.hull == kDesignLargestHull ? d.picture != kDesignLargestPicture : d.picture / 8 != d.hull)) {
+        (!fixed && (d.hull == kDesignLargestHull ? d.picture != kDesignLargestPicture : d.picture / 8 != d.hull))) {
         return false;
     }
     // As wide as an author may write a design (reader.cpp) and as the computer's designs come out of a rule table
     // (design_rules.cpp): BUILD would refuse many of them, but they fly, and what is refused here is lost.
-    constexpr int kMostAmmo = 20;
+    constexpr int kMostAmmo = 20, kFourArcs = 0x0F;  // the second one only on ships that nobody builds
     for (const auto& w : d.weapons) {
         if (w.weapon == 0) {
             if (w != DesignWeaponSpec{}) {
@@ -446,7 +391,7 @@ bool fleet_numbers(const FleetShip& ship) {
             continue;
         }
         if (w.weapon > kWeaponOncePerDesign || !w.count || w.count > kMostInStack || !w.arc || w.arc > kArcAllRound ||
-            (w.arc & (w.arc - 1)) || w.mods > 0x7FFF || w.ammo > kMostAmmo) {
+            ((w.arc & (w.arc - 1)) && !(fixed && w.arc == kFourArcs)) || w.mods > 0x7FFF || w.ammo > kMostAmmo) {
             return false;
         }
     }
@@ -524,7 +469,16 @@ ShipPass install_design(TurnState& game, const TurnRules& rules, int who, const 
     for (int k = 0; k < kDesignRecord; ++k) {
         ds.players.w8(who, slot + k, 0);
     }
-    if (check_design(rules.design, ds, who, ship.source, ship.design)) {
+    // The starting designs have a number of shots for every weapon. Only those of a missile mean something, and only
+    // those are in the weapon box: the check sees the others without (#2861).
+    auto checked = ship.design;
+    for (auto& w : checked.weapons) {
+        if (w.weapon != 0 && rules.design.weapon[w.weapon][1] != kKindMissile) {
+            w.ammo = 0;
+        }
+    }
+    if (const auto fault = check_design(rules.design, ds, who, ship.source, checked)) {
+        OPENMOO2_LOG_DEBUG("sim", "a design does not come along into slot {}: {}", ship.source, *fault);
         return ShipPass::unknown;
     }
     store_design(rules.design, ds, who, ship.source, ship.design);

@@ -314,7 +314,7 @@ private:
                        .specials = d.specials};
         }
         const auto& parts = ship ? carried : m_.designs[static_cast<std::size_t>(o.number)];
-        const auto fixed = ship ? fixed_design(*ship, &r_.design) : std::nullopt;
+        const auto fixed = ship ? fixed_design(*ship, r_.design) : std::nullopt;
         auto design = fixed ? *fixed : design_bytes(o.who, parts, error);
         if (ship && !fixed && !ship->kind) {
             write_parts(design, *ship);

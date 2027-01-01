@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -24,6 +25,7 @@
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/design_editor.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/leader_orders.hpp"
 #include "openmoo2/sim/leaders.hpp"
@@ -513,7 +515,13 @@ TEST_CASE("campaign fleet: generated ships and all weapon options cross maps (#2
     REQUIRE(bag.ships.size() == there);
     REQUIRE(there > 200);
     auto forged = bag.ships.front();
-    ++forged.design.weapons[0].count;
+    forged.design.weapons[0].count = 128;
+    CHECK_FALSE(sim::fleet_numbers(forged));
+    forged = bag.ships.front();
+    forged.design.weapons[0].arc = 3;  // two sides: neither BUILD nor the original design has that
+    CHECK_FALSE(sim::fleet_numbers(forged));
+    forged = bag.ships.front();
+    forged.design.specials[0] = 200;
     CHECK_FALSE(sim::fleet_numbers(forged));
     auto take = leaders(1);
     take.ships.emplace();
@@ -662,6 +670,224 @@ TEST_CASE("campaign fleet: whatever an author may build crosses maps with its of
     REQUIRE(unknown != strange.ships.end());
     CHECK(unknown->officer == -1);
     CHECK(numbers(strange) == std::vector<int>{kOfficer});
+}
+
+TEST_CASE("campaign fleet: a whole fleet comes along after turns at home, with the ships nobody builds (#2860)",
+          "[save][campaign]") {
+    const int turns = GENERATE(1, 3, 30);
+    CAPTURE(turns);
+    NewMap first;
+    auto& game = *first.game;
+    const auto& rules = all_rules().design;
+    const auto home_of = [](const sim::TurnState& g) {
+        constexpr int kHomePlanet = 0x29, kPlanetStar = 2;
+        return static_cast<int>(g.planets.u8(g.players.u16(0, kHomePlanet), kPlanetStar));
+    };
+    std::vector<std::string> names;
+    // A ship in orbit at home, and then the design over it.
+    const auto put = [&](const sim::DesignRecordBytes& bytes, int builder) {
+        const sim::FleetShip any{.design = {.name = "Any"}};
+        const int slot = sim::land_ship(game, all_rules(), first.mission, first.state, &any);
+        REQUIRE(slot >= 0);
+        REQUIRE(game.ships.i16(slot, 0x65) == home_of(game));
+        for (int k = 0; k < sim::kDesignRecord; ++k) {
+            game.ships.w8(slot, k, bytes[static_cast<std::size_t>(k)]);
+        }
+        game.ships.w8(slot, 0x5D, builder);
+        names.push_back(sim::fleet_record(game.ships, slot).design.name);
+        return slot;
+    };
+    game.num_ships = 0;
+    const int prize = put(sim::prize_ship_design("Prize", &rules), 0);
+    first.put(65, 1, 0);
+    game.leaders.w8(65, kKind, 0);
+    game.leaders.w16(65, kAssigned, prize);
+    game.ships.w16(prize, 0x74, 65);
+    const int invaders = sim::layout_of(game.players).code(sim::SpecialOwner::invaders);
+    for (int hull = 0; hull < sim::kInvaderDesigns; ++hull) {
+        for (const int difficulty : {0, 2, 4}) {
+            put(sim::invader_design(sim::layout_of(game.players), hull, difficulty,
+                                    std::format("R{}{}", hull, difficulty), &rules, difficulty == 2),
+                invaders);
+        }
+    }
+    // What a refit or a mod may make of them: other weapons, devices and shields, the same picture.
+    for (const int like : {prize, prize + 1, prize + 10}) {
+        const int slot = put(sim::prize_ship_design("X", &rules), 0);
+        for (int k = 0; k < sim::kDesignRecord; ++k) {
+            game.ships.w8(slot, k, game.ships.u8(like, k));
+        }
+        names.back() = std::format("Like{}", like);
+        for (std::size_t k = 0; k <= names.back().size(); ++k) {
+            game.ships.w8(slot, static_cast<int>(k), k < names.back().size() ? names.back()[k] : 0);
+        }
+        game.ships.w8(slot, 0x12, 3);
+        game.ships.w8(slot, 0x1C, 9);
+        game.ships.w8(slot, 0x1E, 7);
+        game.ships.w8(slot, 0x1F, 7);
+        game.ships.w8(slot, 0x20, 16);
+        game.ships.w8(slot, 0x19, game.ships.u8(slot, 0x19) | 4);
+    }
+    // And some that an author gives.
+    for (int i = 0; i < 12; ++i) {
+        sim::CampaignDesign d{.name = std::format("Own{}", i), .hull = i % 6, .picture = i % 8, .drive = i % 7};
+        d.weapons[0] = {.weapon = static_cast<std::uint8_t>(1 + 3 * i), .count = 5, .arc = 2, .ammo = 5};
+        d.specials[0] = static_cast<std::uint8_t>(1 + 2 * i);
+        names.push_back(d.name);
+        first.mission.designs.push_back(std::move(d));
+        REQUIRE(sim::carry_out_order(game, first.mission, first.state,
+                                     {.kind = sim::CampaignOrderKind::create_ships,
+                                      .who = 0,
+                                      .star = home_of(game),
+                                      .number = i,
+                                      .amount = 1},
+                                     first.step, &all_rules())
+                    .empty());
+    }
+    const auto all = [](const sim::TurnState& g) {
+        std::vector<std::pair<sim::FleetShip, int>> out;
+        for (int i = 0; i < g.num_ships; ++i) {
+            if (g.ships.i8(i, 0x63) == 0 && g.ships.u8(i, 0x64) == 0) {
+                out.emplace_back(sim::fleet_record(g.ships, i), i);
+            }
+        }
+        return out;
+    };
+    const auto named = [](const auto& ships, const std::string& name) {
+        const auto found = std::ranges::find_if(ships, [&](const auto& s) { return s.first.design.name == name; });
+        REQUIRE(found != ships.end());
+        return *found;
+    };
+    const auto before = all(game);
+    REQUIRE(before.size() == names.size());
+    for (int t = 0; t < turns; ++t) {
+        game.players.w32(0, kTreasury, 1'000'000);  // ships without command points are sold
+        REQUIRE(sim::run_turn(game, all_rules()).ok);
+    }
+    const auto after = all(game);
+    // Turns at home change the drive and the crew, nothing else.
+    for (const std::string& name : names) {
+        CAPTURE(name);
+        const auto was = named(before, name).first;
+        auto is = named(after, name).first;
+        CHECK(is.kind == 0);
+        CHECK(is.drive != (name == "Prize" ? 6 : -1));
+        is.drive = was.drive;
+        is.level = was.level;
+        is.experience = was.experience;
+        CHECK(is == was);
+    }
+    const Bag bag = campaign::bag_after({}, {}, game, 0, true, false);
+    CHECK(bag.ships.size() == names.size());
+    Bag read;
+    for (const std::string& line : campaign::bag_lines(campaign::kBagWord, bag)) {
+        CHECK(campaign::read_bag_line(line, read));
+    }
+    CHECK(read == bag);
+    for (const bool tactical : {true, false}) {
+        CAPTURE(tactical);
+        NewMap next(tactical);
+        next.game->num_ships = 0;
+        next.game->leaders.w8(65, kKind, 0);
+        auto take = leaders(std::nullopt);
+        take.ships.emplace();
+        const Bag along = next.bring(bag, take);
+        CHECK(std::ranges::count(along.ship_results, sim::ShipPass::ready) == std::ssize(names));
+        const auto there = all(*next.game);
+        for (const std::string& name : names) {
+            CAPTURE(name);
+            const auto [was, from] = named(after, name);
+            const auto [is, to] = named(there, name);
+            CHECK(is == was);
+            // The same record but for its price and date; an invader's speed and picture set, too.
+            for (int k = 0; k < sim::kDesignRecord; ++k) {
+                if (k != 0x11 && k < 0x5D && k != 0x14) {
+                    CAPTURE(k);
+                    CHECK(next.game->ships.u8(to, k) == game.ships.u8(from, k));
+                }
+            }
+            if (name.starts_with("R") || name.starts_with("Prize")) {
+                CHECK(next.game->ships.u8(to, 0x5D) == game.ships.u8(from, 0x5D));
+                CHECK(next.game->ships.u8(to, 0x60) == game.ships.u8(from, 0x60));
+            }
+        }
+        const auto [is, slot] = named(there, "Prize");
+        CHECK(next.game->ships.i16(slot, 0x74) == 65);
+        CHECK(next.game->leaders.i16(65, kAssigned) == slot);
+    }
+}
+
+TEST_CASE("campaign fleet: a ship of which 0.167.0 has kept only the name is lost, not waiting (#2860)",
+          "[save][campaign]") {
+    Bag bag;
+    REQUIRE(campaign::read_bag_line("bag ship -1 -1 0 0 0 0 -1 0:0:0:0///Prize", bag));
+    REQUIRE(campaign::read_bag_line("bag ship -1 0 1 1 0 0 -1 0:0:0:0///Scout", bag));
+    NewMap map;
+    map.game->num_ships = 0;
+    Bring take;
+    take.ships.emplace();
+    const Bag along = map.bring(bag, take);
+    CHECK(along.ship_results == std::vector{sim::ShipPass::unsupported, sim::ShipPass::ready});
+    // It was told on this map, so the next one does not speak of it again.
+    const Bag next = campaign::bag_after(bag, along, *map.game, 0, true, false);
+    REQUIRE(next.ships.size() == 1);
+    CHECK(next.ships.front().design.name == "Scout");
+}
+
+TEST_CASE("campaign fleet: the starting designs come along, untouched and changed (#2861)", "[save][campaign]") {
+    NewMap first;
+    auto& game = *first.game;
+    const auto& rules = all_rules().design;
+    for (int i = 0; i < 5; ++i) {  // the made-up data have no names for them
+        game.players.w8(0, 0x326 + i * sim::kDesignRecord, 'A' + i);
+        game.players.w8(0, 0x327 + i * sim::kDesignRecord, 0);
+    }
+    Bag bag = campaign::bag_after({}, {}, game, 0, false, true);
+    REQUIRE(bag.designs.size() == 5);
+    // Each has a weapon with a number of shots that the weapon box does not give.
+    CHECK(std::ranges::any_of(bag.designs, [&](const auto& d) {
+        return std::ranges::any_of(d.design.weapons, [&](const auto& w) {
+            return w.weapon != 0 && w.ammo != 0 && rules.weapon[w.weapon][1] != 1;
+        });
+    }));
+    SECTION("untouched") {}
+    SECTION("one weapon less") {
+        sim::DesignState ds;
+        ds.players = game.players;
+        ds.num_players = game.num_players;
+        ds.stardate = static_cast<int>(game.stardate);
+        for (auto& d : bag.designs) {
+            auto spec = d.design;
+            const auto w = std::ranges::find_if(spec.weapons, [](const auto& x) { return x.count > 1; });
+            if (w == spec.weapons.end()) {
+                continue;
+            }
+            --w->count;
+            // As BUILD does it: what the slot had before stays allowed there.
+            const auto fault = sim::check_design(rules, ds, 0, d.source, spec);
+            INFO((fault ? *fault : std::string{}));
+            CHECK_FALSE(fault);
+            sim::store_design(rules, ds, 0, d.source, spec);
+        }
+        game.players = ds.players;
+        const Bag changed = campaign::bag_after({}, {}, game, 0, false, true);
+        CHECK(changed.designs != bag.designs);
+        bag = changed;
+    }
+    NewMap next;
+    for (int k = 0; k < 5 * sim::kDesignRecord; ++k) {
+        next.game->players.w8(0, 0x326 + k, 0);
+    }
+    Bring take;
+    take.designs = true;
+    const Bag along = next.bring(bag, take);
+    CHECK(along.design_results == std::vector(5, sim::ShipPass::ready));
+    const Bag there = campaign::bag_after({}, {}, *next.game, 0, false, true);
+    REQUIRE(there.designs.size() == 5);
+    for (std::size_t i = 0; i < there.designs.size(); ++i) {
+        CAPTURE(i);
+        CHECK(there.designs[i].design == bag.designs[i].design);
+    }
 }
 
 TEST_CASE("campaign fleet: what a strategic battle renews stays aboard on the next map (#2525)", "[save][campaign]") {

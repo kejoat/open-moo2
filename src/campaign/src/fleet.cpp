@@ -96,8 +96,8 @@ void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who,
         }
         std::vector<FleetShip> next;
         for (std::size_t i = 0; i < came.size(); ++i) {
-            if (!came[i]) {
-                auto& s = out.ships[i];
+            // Of a ship of an unknown kind there is only the name: the map that has just ended told that it is lost.
+            if (auto& s = out.ships[i]; !came[i] && s.kind >= 0) {
                 if (s.officer >= 0 &&
                     (serves(game, who, s.officer) ||
                      std::ranges::find(out.leaders, s.officer, &BagLeader::number) == out.leaders.end())) {

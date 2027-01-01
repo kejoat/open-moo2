@@ -574,7 +574,9 @@ std::string why_it_waits(const Session& session, sim::ShipPass pass, bool design
         case ready:
             break;
         case unsupported:
-            return say("not usable on this map", "auf dieser Karte nicht brauchbar");
+            // Of a ship nothing but the name is there. Plans wait for a map with tactical battles.
+            return design ? say("not usable on this map", "auf dieser Karte nicht brauchbar")
+                          : say("its design was not kept", "sein Entwurf ist nicht erhalten");
         case locked:
             return say("a part is locked on this map", "ein Bauteil ist auf dieser Karte gesperrt");
         case size:
@@ -614,7 +616,10 @@ std::string fleet_details(const Session& session, const campaign::Bag& along, co
         say("came and was taken away by the story", "kam und wurde von der Geschichte weggenommen");
     std::string out;
     const auto state = [&](sim::ShipPass pass, bool design) {
-        return pass == sim::ShipPass::ready ? here : say("waits: ", "wartet: ") + why_it_waits(session, pass, design);
+        const bool lost = !design && pass == sim::ShipPass::unsupported;
+        return pass == sim::ShipPass::ready ? here
+                                            : (lost ? say("is lost: ", "ist verloren: ") : say("waits: ", "wartet: ")) +
+                                                  why_it_waits(session, pass, design);
     };
     for (std::size_t i = 0; i < along.ship_results.size() && i < bag.ships.size(); ++i) {
         const auto& ship = bag.ships[i];
@@ -728,7 +733,8 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
     const auto waiting = [&](const std::vector<sim::ShipPass>& results, bool plans) {
         for (int i = 1; i <= static_cast<int>(sim::ShipPass::absent); ++i) {
             const auto pass = static_cast<sim::ShipPass>(i);
-            if (const auto n = std::ranges::count(results, pass); n > 0) {
+            const bool lost = !plans && pass == sim::ShipPass::unsupported;  // has words of its own below
+            if (const auto n = std::ranges::count(results, pass); n > 0 && !lost) {
                 count(waits, static_cast<std::size_t>(n), plans ? design : ship, plans ? designs : ships);
                 waits += ": " + why_it_waits(session, pass, plans);
             }
@@ -745,6 +751,13 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
     }
     if (!waits.empty()) {
         parts.push_back(say("Waiting for a later map:", "Auf eine spätere Karte warten:") + "\n" + waits);
+    }
+    // Of these a run of 0.167.0 has only the name (#2860): no later map can bring them back.
+    if (const auto n = std::ranges::count(along.ship_results, sim::ShipPass::unsupported); n > 0) {
+        parts.push_back(say(std::format("{} lost: only the name was kept.",
+                                        n == 1 ? std::string{"1 ship is"} : std::format("{} ships are", n)),
+                            std::format("{} verloren: Nur der Name ist erhalten.",
+                                        n == 1 ? std::string{"1 Schiff ist"} : std::format("{} Schiffe sind", n))));
     }
     if (bag.given_up > 0) {
         const bool one = bag.given_up == 1;
