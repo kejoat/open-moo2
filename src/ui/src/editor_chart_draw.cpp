@@ -655,7 +655,7 @@ void ChartScreen::draw_campaign(NativePainter& painter, const Places& at) {
                            "ready-made stories for it.",
                            "In dieser Kampagne wurde einiges von Hand gemacht. Das bleibt, wie es ist, darum gibt es "
                            "für sie keine fertigen Geschichten."})
-                    : say({"Your first map stays in each of them.", "Deine erste Karte bleibt in jeder davon."});
+                    : say({"All keep your first map.", "Alle behalten deine erste Karte."});
         const std::size_t count =
             (by_hand ? warn : quiet).lines({at.campaign_note.x, at.campaign_note.y}, words, at.campaign_note.w, most);
         heard(words, count > most ? at.campaign_note.w + 1 : 0, at.campaign_note.w);
