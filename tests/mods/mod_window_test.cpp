@@ -495,9 +495,11 @@ TEST_CASE("mod panel: the trial of the tool looks at each of them", "[mods][scri
     CHECK_FALSE(colony[0].warning);
     CHECK_THAT(colony[0].sentence(Language::english), ContainsSubstring("panel \"colony\""));
     // A colony of another empire is on the screen, too: then there is no number of his.
-    const auto foreign = tried("on('panel', function(e) page.text('sum') page.colony_name(e.colony) end)", two);
+    const std::string on_colony = R"("panels": ["colony"])";  // alone: beside the map there is never one
+    const auto foreign = tried("on('panel', function(e) page.text('sum') page.colony_name(e.colony) end)", on_colony);
     REQUIRE(foreign.size() == 1);
     CHECK_FALSE(foreign[0].warning);
+    CHECK_THAT(foreign[0].sentence(Language::english), ContainsSubstring("the colony of another empire"));
     CHECK(tried("on('panel', function(e) if e.colony then page.text('sum') page.colony_name(e.colony) end end)",
                 R"("panels": ["colony"])")
               .empty());
