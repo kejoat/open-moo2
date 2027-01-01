@@ -133,6 +133,7 @@ int Economy::change_people(int c, int people) {
     const int before = s_.colonies.u8(c, cPops);
     for (int n = std::min(people, room_for_own(c)); n > 0; --n) {
         born(c, owner(c));
+        colony_pass(c);  // the next one chooses its work by what this one eats and makes
     }
     for (int n = people; n < 0 && s_.colonies.u8(c, cPops) > 1; ++n) {
         remove_pop(c, s_.colonies.u8(c, cPops) - 1);

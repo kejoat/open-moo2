@@ -622,6 +622,20 @@ TEST_CASE("mod moments: people settle while there is room, and the last one stay
     CHECK(full.journal.empty());
     CHECK_FALSE(full.game_changed);
 
+    // Each chooses its work by what those before it eat and make: never all of them the same.
+    const auto farmers = [&home](const sim::TurnState& game) {
+        int out = 0;
+        for (int k = 0; k < game.colonies.u8(home.colony, kPeople); ++k) {
+            out += (game.colonies.u32(home.colony, 0x0C + 4 * k) & 0x180U) == 0 ? 1 : 0;
+        }
+        return out;
+    };
+    REQUIRE(room >= 4);
+    const int new_farmers = farmers(many.p.game) - farmers(new_game());
+    INFO(new_farmers << " farmers of " << room);
+    CHECK(new_farmers > 0);
+    CHECK(new_farmers < room);
+
     Ordered fewer(std::format("take(act.add_people(1, {}, -2))", at(home)));
     (void)fewer.turn();
     CHECK(people(fewer.p) == before - 2);
@@ -731,13 +745,21 @@ TEST_CASE("mod moments: what a planet has can change, but nothing that belongs t
         const int p = planet_number(new_game(), home.star, k);
         second = p >= 0 && p != home.planet ? p : second;
     }
-    if (second >= 0) {
+    REQUIRE(second >= 0);
+    {
         Ordered leaves(order_of("none"));
         leaves.p.game.planets.w8(home.planet, kPlanetSpecial, 4);
         leaves.p.game.planets.w8(second, kPlanetSpecial, 5);
         leaves.p.game.stars.w8(home.star, kStarSpecial, 4);
         (void)leaves.turn();
         CHECK(star(leaves) == 5);
+        // A colony that has joined already left its mark on the planet: the star must not get it back, or it joins
+        // again.
+        Ordered used(order_of("none"));
+        used.p.game.planets.w8(second, kPlanetSpecial, 7);
+        (void)used.turn();
+        CHECK(used.taken() == 1);
+        CHECK(star(used) == 0);
     }
 }
 
@@ -813,6 +835,9 @@ TEST_CASE("mod moments: how long a full turn takes", "[.moments-perf]") {
         {"people",
          std::format("local function work() for i = 1, 60 do act.add_people(1, {}, {}, i % 2 * 2 - 1) end end\n",
                      home.star + 1, home.orbit + 1)},
+        {"fill",
+         std::format("local function work() for i = 1, 60 do act.add_people(1, {}, {}, i % 2 * 84 - 42) end end\n",
+                     home.star + 1, home.orbit + 1)},
         {"specials",
          std::format("local function work() for i = 1, 60 do act.set_special({}, {}, i % 2 == 0 and 'gold' or "
                      "'gems') end end\n",
@@ -826,9 +851,12 @@ TEST_CASE("mod moments: how long a full turn takes", "[.moments-perf]") {
         double fastest = 1e9;  // the best of three: the PC has other work
         std::int64_t moments = 0;
         bool stopped = false;
+        int most = 0;
         for (int round = 0; round < 3; ++round) {
             Played p(eight);
             p.game = *state;
+            p.game.planets.w8(home.planet, 5, 4);  // as large and as friendly as they come: most people to fill it
+            p.game.planets.w8(home.planet, 8, 9);
             (void)p.begin();
             for (int n = 0; n < 200; ++n) {
                 report_battle(p.game, n % 13, (n + 1) % 13, n % p.game.num_stars, n % 13);
@@ -842,8 +870,9 @@ TEST_CASE("mod moments: how long a full turn takes", "[.moments-perf]") {
                 fastest, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count());
             moments = static_cast<std::int64_t>(mods::happenings(p.game, nullptr, 1).size()) + 13;
             stopped = stopped || p.stopped();
+            most = std::max(most, static_cast<int>(p.game.colonies.u8(home.colony, kPeople)));
         }
         WARN(name << ": " << moments << " moments, eight scripts, the best of three " << fastest << " ms, stopped "
-                  << stopped);
+                  << stopped << ", people " << most);
     }
 }

@@ -263,7 +263,8 @@ std::vector<EventInfo> happenings(const sim::TurnState& game, const SeenGame* se
     return out;
 }
 
-// Half of a SHA-256: the way back from the numbers to the seed of the galaxy is closed.
+// A script cannot count back to the seed of the galaxy. A person can, with some throws and much calculating, for the
+// seed has only 32 bits; in a game for one he has the save anyway. A network game needs a secret beginning (#2803).
 std::uint64_t first_dice(std::string_view mark, std::uint32_t galaxy_seed) {
     constexpr std::size_t kHexOfRow = 16;
     const std::string hash = sha256_hex(std::format("OpenMOO2 dice of a script, 1\n{}\n{}", mark, galaxy_seed));

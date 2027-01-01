@@ -245,7 +245,13 @@ on("turn_end", function(e) act.give_money(1, 100000 * game.counter("count") + e.
         if (through.battles > 0) {  // and they are told at all: without the mod the turn ends with other money
             test::Case plain = c;
             plain.save = without;
-            CHECK(test::play(plain, dir, rules, folder, false).game != through.game);
+            const test::Played none = test::play(plain, dir, rules, folder, false);
+            const bool over = std::ranges::any_of(none.log, [](const std::string& line) {
+                return line.find("The game is over.") != std::string::npos ||
+                       line.find("Das Spiel ist zu Ende.") != std::string::npos;
+            });
+            const bool other = none.game != through.game;
+            CHECK(other != over);  // a turn that ends the game asks no script any more
         }
     }
     test::scripts_allowed_in_tests.clear();
