@@ -455,6 +455,8 @@ struct Session {
     // The network game this program is part of, at either end (Remake); null in every other game. The main loop gives
     // it its moment in every round.
     std::shared_ptr<NetGame> net_game{};
+    // Where the draws of a new game for it come from; unset = the operating system (new_game_draws.hpp, #2595).
+    std::shared_ptr<sim::DrawSource> net_draws{};
     // The campaign the running game belongs to (#620, Remake only); null = none, as in every ordinary game.
     std::shared_ptr<const CampaignGame> campaign{};
     bool campaign_files_changed = false;  // a drop while the list was open
@@ -851,7 +853,7 @@ struct NewGameChoices {
 };
 
 // A new game: generates the galaxy of `settings` for the human's choices with the C++ generator and returns its galaxy
-// map. The galaxy seed is options.seed or taken from the clock.
+// map. The galaxy seed is options.seed or taken from the clock; a network game has none (new_game_draws.hpp).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options& options,
                                                                                 Session& session,
                                                                                 const sim::NewGameSettings& settings,

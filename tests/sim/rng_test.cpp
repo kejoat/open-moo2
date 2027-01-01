@@ -4,8 +4,13 @@
 // (see rng_vectors.hpp for the regeneration command); the data-gated parity test is in rng_parity_test.cpp.
 #include "openmoo2/sim/rng.hpp"
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
+#include "../counted_draws.hpp"
 #include "rng_vectors.hpp"
 
 using openmoo2::sim::Rng;
@@ -89,4 +94,32 @@ TEST_CASE("rng: galaxy seed rebuilds the same stream", "[sim][rng]") {
     (void)r.rnd(3);
     r.restore_galaxy(galaxy);
     CHECK(r.rnd(829) == first);
+}
+
+TEST_CASE("rng: with a source every draw comes from its own number alone (#2595)", "[sim][rng]") {
+    constexpr std::array<std::uint32_t, 6> kRanges{10, 829, 3, 0x80000001U, 100, 7};
+    openmoo2::test::CountedDraws source(5);
+    Rng r{777};
+    r.set_draws(&source);
+    std::vector<std::uint32_t> drawn;
+    for (const std::uint32_t n : kRanges) {
+        drawn.push_back(r.rnd(n));
+    }
+    CHECK(r.rnd(0) == 1U);  // no draw, no number
+    REQUIRE(source.given().size() == kRanges.size());
+    for (std::size_t k = 0; k < kRanges.size(); ++k) {
+        INFO("draw " << k);
+        CHECK(drawn[k] == Rng{source.given()[k]}.rnd(kRanges[k]));
+    }
+    // A copy shares it, and the state that somebody sets before a draw counts for nothing.
+    Rng copy = r;
+    copy.set_seed(1);
+    const std::uint32_t after = copy.rnd(829);
+    REQUIRE(source.given().size() == kRanges.size() + 1);
+    CHECK(after == Rng{source.given().back()}.rnd(829));
+    // Without it the stream is the old one again.
+    copy.set_draws(nullptr);
+    copy.set_seed(777);
+    CHECK(copy.rnd(829) == Rng{777}.rnd(829));
+    CHECK(source.given().size() == kRanges.size() + 1);
 }

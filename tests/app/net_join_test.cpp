@@ -1268,7 +1268,7 @@ TEST_CASE("network page: the keyboard types the address, Enter joins and Escape 
     key(ui::Key::tab);
     CHECK(screen.types_code());
     for (const char c : std::string{"krtm abcd"}) {
-        key(ui::Key::other, c);
+        key(c == ' ' ? ui::Key::space : ui::Key::character, c);
     }
     CHECK(screen.typed_code() == "KRTM ABCD");
     CHECK(screen.typed() == "127.0.0.1");
