@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "../app/keep_picture.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 
@@ -222,6 +223,24 @@ TEST_CASE("campaign pages: one button reads on, two ask", "[ui][campaign][card]"
         (void)end.handle(pressed(key));
     }
     CHECK(card.did == "gogogg");
+}
+
+TEST_CASE("lost press: the card of a campaign and the page after a map (#1507, #2929)", "[ui][lost-press]") {
+    int acts = 0;
+    const auto act = [&acts] {
+        ++acts;
+        return ui::Transition::pop();
+    };
+    lost_press::check<ui::CampaignPage>(
+        [&]() -> std::unique_ptr<ui::CampaignPage> {
+            auto card = std::make_unique<ui::CampaignCardScreen>(nullptr, full_card(Language::english, 3),
+                                                                 ui::CampaignPage::Hooks{.go = act, .other = act});
+            for (int n = 0; n < ui::kMarkRestTicks; ++n) {  // somebody has seen it
+                (void)card->tick();
+            }
+            return card;
+        },
+        {.acts = [&acts] { return acts; }});
 }
 
 TEST_CASE("campaign pages: every word has its place in both languages at every size (needs MOO2_LBX_DIR)",
