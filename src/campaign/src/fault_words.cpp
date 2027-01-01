@@ -127,6 +127,10 @@ constexpr std::array kWords{
     Words{Fault::goal_too_high, "\"%1\" asks for more than what is counted for it can ever be (%k2).",
           "\"%1\" verlangt mehr, als dafür je gezählt werden kann (%k3).", "the \"max\" of its counter",
           "das \"max\" seines Zählers"},
+    Words{Fault::goal_lost_before, "The map is lost before \"%1\" can be reached (%k2).",
+          "Die Karte ist verloren, bevor \"%1\" erreicht werden kann (%k3).",
+          "a defeat or an event that ends the map comes in an earlier turn, or in the same one",
+          "eine Niederlage oder ein Ereignis, das die Karte beendet, kommt in einem früheren oder demselben Spielzug"},
     Words{
         Fault::never_again,
         "Once it has gone wrong, \"%1\" can never be reached any more, but the map goes on. Let the map be lost then.",

@@ -754,3 +754,58 @@ TEST_CASE("campaign story: a run beside the ways of the story is refused, one on
     run.station = "gone";
     CHECK(contains(check_run(**package, run), "no station gone"));
 }
+
+TEST_CASE("campaign story: a map that is lost before its goal can be reached is told (#2887)", "[campaign][authors]") {
+    const std::string goal =
+        R"("when": { "is": "owns_systems", "who": "player", "count": 3 }, "hold_turns": 2, "until_turn": { "easy": 30, "normal": 20, "hard": 10 })";
+    const std::string failure = R"("when": { "is": "owns_star", "who": "rival", "place": "gate" }, "hold_turns": 2)";
+    const std::string event =
+        R"("when": { "is": "turn_reached", "turn": 3 }, "then": [{ "do": "message", "from": "rival", "text": "hello" }])";
+    const std::string survive = with(small_campaign(), goal, R"("when": { "is": "turn_reached", "turn": 80 })");
+    const auto turn = [](const std::string& n) { return R"({ "is": "turn_reached", "turn": )" + n + " }"; };
+    // The levels on which it is told, "" = not at all.
+    const auto told = [](const std::string& json, const std::string& script = {}) {
+        PackageFiles files = openmoo2::test::small_files(
+            script.empty() ? json : with(json, "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": ["));
+        if (!script.empty()) {
+            files.files.emplace_back("script/main.lua", script);
+            std::ranges::sort(files.files);
+        }
+        const auto opened = open_package(files);
+        INFO((opened ? sentences_of((*opened)->warnings) : sentences_of(opened.error())));
+        REQUIRE(opened);
+        const auto at = std::ranges::find((*opened)->warnings, Fault::goal_lost_before, &Problem::fault);
+        return at == (*opened)->warnings.end() ? std::string{} : at->values.at(0) + ": " + at->values.at(1);
+    };
+    const auto by_event = [&](const std::string& when, const std::string& outcome = "lost") {
+        return with(survive, event,
+                    "\"when\": " + when + R"(, "then": [{ "do": "end_map", "outcome": ")" + outcome + "\" }]");
+    };
+    const std::string all = "hold: Easy, Normal, Hard";
+    // An event counts before the goals of its turn.
+    CHECK(told(by_event(turn("80"))) == all);
+    CHECK(told(by_event(turn("81"))).empty());
+    CHECK(told(by_event(turn(R"({ "easy": 90, "normal": 81, "hard": 60 })"))) == "hold: Hard");
+    // Certain by then, whatever else happens; or not certain at all.
+    const std::string money = R"({ "is": "treasury", "who": "player", "at_least": 500 })";
+    CHECK(told(by_event(R"({ "any": [)" + money + ", " + turn("70") + "] }")) == all);
+    CHECK(told(by_event(R"({ "all": [)" + money + ", " + turn("70") + "] }")).empty());
+    CHECK(told(by_event(R"({ "all": [)" + turn("20") + ", " + turn("80") + "] }")) == all);
+    // A victory of an event, or of the game itself, comes in time; and nobody knows what a script does.
+    CHECK(told(by_event(turn("80"), "won")).empty());
+    CHECK(told(by_event(turn("80")), "on('turn_end', function() end)").empty());
+    // A defeat of the list counts behind the goals, and with its "hold_turns" later still.
+    const auto by_defeat = [&](const std::string& n, const std::string& hold) {
+        return with(survive, failure, "\"when\": " + turn(n) + hold);
+    };
+    CHECK(told(by_defeat("79", "")) == all);
+    CHECK(told(by_defeat("80", "")).empty());
+    CHECK(told(by_defeat("78", ", \"hold_turns\": 2")) == all);
+    CHECK(told(by_defeat("79", ", \"hold_turns\": 2")).empty());
+    // A goal that may be missed is no reason.
+    CHECK(told(with(with(by_event(turn("80")), R"("need": "required")", R"("need": "optional")"),
+                    R"("need": "optional", "points": 40)", R"("need": "required", "points": 40)"))
+              .empty());
+    warns(openmoo2::test::small_files(by_event(turn("80"))), "The map is lost before \"hold\"",
+          "Die Karte ist verloren, bevor");
+}

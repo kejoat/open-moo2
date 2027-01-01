@@ -1508,3 +1508,33 @@ TEST_CASE("rules: the editor and the game agree on every map, however its goals 
     CHECK(said_no > 50);
     CHECK(slips > 100);
 }
+
+TEST_CASE("rules: the time of a map is over behind its goals, and a defeat before them is told (#2887)",
+          "[editor][rules]") {
+    const auto work = new_work();
+    Plan to = work->plan();
+    auto task = new_task(Card::survive, to, work->galaxy(), false);
+    REQUIRE(task.has_value());
+    task->count = 120;
+    to.tasks = {*task};
+    REQUIRE(work->change("survive", to).empty());
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::end); });
+    const auto lost = [&] {
+        return std::ranges::any_of(work->points(), [](const Point& p) {
+            return p.text.en.find("The map is lost before") != std::string::npos &&
+                   p.text.de.find("Die Karte ist verloren, bevor") != std::string::npos;
+        });
+    };
+    CHECK(rules(*work).back().turn == 130);
+    CHECK_FALSE(lost());
+    playable(work->document());
+    const Path when{std::string{"triggers"}, std::size_t{0}, std::string{"when"}};
+    step(*work,
+         [&](const RuleEdit& e) { return e.set_number(when, *condition_form("turn_reached")->slot("turn"), {}, 120); });
+    CHECK(lost());
+    // Without such a goal it is turn 80 as before; the last turn of a goal counts, too.
+    const auto plain = new_work();
+    step(*plain, [](const RuleEdit& e) { return e.add_event(EventCard::end); });
+    const auto now = rules(*plain);
+    CHECK(now.back().turn == std::max(80, now.front().until + 10));
+}
