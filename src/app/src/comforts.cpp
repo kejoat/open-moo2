@@ -355,6 +355,11 @@ void Comforts::show_kept_picture() {
     if (!kept_picture_ || stack_.empty() || stack_.fading() || ui::is_film(stack_.top()->name())) {
         return;
     }
+    // Between two films of a turn the map, or the screen that works the turn out, stands for a moment.
+    if (const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(stack_.top());
+        stack_.top()->only_works() || (map != nullptr && map->has_start_prompt())) {
+        return;
+    }
     const KeptPicture kept = *std::exchange(kept_picture_, std::nullopt);
     tell_window_picture(kept.file, kept.in_pictures);
 }

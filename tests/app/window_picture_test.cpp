@@ -33,6 +33,7 @@
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -133,13 +134,15 @@ Pictures play(const Run& how) {
 // A screen without a picture: a film or something else, by its name.
 class Named : public ui::Screen {
 public:
-    explicit Named(std::string_view name) : name_(name) {}
+    explicit Named(std::string_view name, bool works = false) : name_(name), works_(works) {}
     [[nodiscard]] std::string_view name() const noexcept override { return name_; }
     ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
     void draw(ui::Surface&) override {}
+    [[nodiscard]] bool only_works() const override { return works_; }
 
 private:
     std::string_view name_;
+    bool works_;
 };
 
 // The smallest rectangle with everything that differs.
@@ -260,6 +263,50 @@ TEST_CASE("F12 in a film: what it has to say comes when the film is over (#2856)
             comforts.tick();
         }
         CHECK(said().empty());
+    }
+}
+
+TEST_CASE("F12 in the first of two films of a turn: the message comes after the second (#2856)", "[app][pointer]") {
+    for (const bool on_map : {false, true}) {
+        INFO(on_map);
+        app::Session session;
+        ui::ScreenStack stack;
+        ui::GalaxyMapScreen* map = nullptr;
+        if (on_map) {  // the turn is over, and the map opens its windows one after the other
+            sim::GalaxyView view;
+            view.width = 506;
+            view.height = 400;
+            auto made = std::make_unique<ui::GalaxyMapScreen>(view, ui::MapViewport::whole_galaxy(10, 0),
+                                                              std::shared_ptr<const ui::GalaxyMapArt>{});
+            map = made.get();
+            map->set_start_prompt([](ui::GalaxyMapScreen&) { return ui::Transition::stay(); });
+            stack.push(std::move(made));
+        } else {  // the films of its battles
+            stack.push(std::make_unique<Named>("another"));
+            stack.push(std::make_unique<Named>("turn-battles", true));
+        }
+        const ComfortSettings settings;
+        const app::Options options;
+        app::Comforts comforts(options, session, stack, settings);
+        const auto said = [&] { return comforts.layer().shown_message(); };
+        stack.push(std::make_unique<Named>("video"));
+        comforts.tell_window_picture("folder/first.png", false);
+        stack.request(ui::Transition::pop());
+        for (int tick = 0; tick < 3; ++tick) {
+            comforts.tick();
+            CHECK(said().empty());
+        }
+        stack.push(std::make_unique<Named>("video"));
+        comforts.tick();
+        CHECK(said().empty());
+        stack.request(ui::Transition::pop());
+        if (on_map) {
+            map->set_start_prompt({});
+        } else {
+            stack.request(ui::Transition::pop());
+        }
+        comforts.tick();
+        CHECK(said().find("first.png") != std::string::npos);
     }
 }
 
