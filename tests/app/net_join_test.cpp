@@ -1303,6 +1303,34 @@ TEST_CASE("network page: the keyboard types the address, Enter joins and Escape 
     CHECK(cancelled == 1);
 }
 
+// What a player starts has no way to a network game: only --network gives one, which options.cpp takes with --headless
+// alone (options_test.cpp). What NETWORK says then: net_join_data_test.cpp.
+TEST_CASE("network start: without the hidden option the program has no way to a network game (#2595)", "[app][net]") {
+    const auto begins = [](const app::Options& options, app::Session& session) {
+        app::NetStart start(options);
+        ui::ScreenStack none;
+        return start.begin(session, none, [] {});
+    };
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        app::Session session;
+        session.program_mode = session.game_mode = mode;
+        CHECK(begins({}, session).empty());
+        CHECK_FALSE(session.new_net_game);
+        CHECK_FALSE(session.join_net_game);
+        CHECK_FALSE(session.net_game);
+    }
+    if (content::environment_variable("OPENMOO2_LINE_TESTS").empty()) {
+        return;  // the other half starts the library of the line
+    }
+    app::Options hidden;
+    hidden.headless = true;
+    hidden.network_port = 24000;
+    app::Session session;
+    CHECK(begins(hidden, session).empty());
+    CHECK(session.new_net_game);
+    CHECK(session.join_net_game);
+}
+
 // The file with the codes for the tests with two real programs: only one of this account alone is believed.
 TEST_CASE("network start: no code is taken out of a file that others can write (#2595)", "[app][net]") {
     if (content::environment_variable("OPENMOO2_LINE_TESTS").empty()) {

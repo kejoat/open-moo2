@@ -34,6 +34,7 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/net_join_screen.hpp"
 #include "openmoo2/ui/net_room_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
@@ -386,6 +387,37 @@ TEST_CASE("network join: a new game from the menu to the first turns of both (#2
 
     guest.reset();
     host.reset();
+    fs::remove_all(folder);
+}
+
+// Without the hidden start option a player gets today's notice: no page, no hint, no room, no line (#2595).
+TEST_CASE("network join: NETWORK says that it is no part of this version yet (#2595, needs MOO2_LBX_DIR)",
+          "[app][net][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-net-join-none");
+    Millis now = 0;
+    const auto line = std::make_shared<bad_line::Connector>(now, bad_line::Weather{}, 5);
+    for (const Language language : {Language::english, Language::german}) {
+        for (const auto button :
+             {ui::MultiplayerButton::start, ui::MultiplayerButton::load, ui::MultiplayerButton::join}) {
+            CAPTURE(static_cast<int>(language), static_cast<int>(button));
+            fs::remove_all(folder);
+            Computer one(data, language, folder, now, line, [] {});
+            one.session.new_net_game = nullptr;
+            one.session.join_net_game = nullptr;
+            one.chooses_network(button);
+            const auto* const box = dynamic_cast<const ui::NoticeBoxScreen*>(one.stack->top());
+            REQUIRE(box != nullptr);
+            CHECK(box->text().find(language == Language::german ? "gibt es in dieser Version noch nicht"
+                                                                : "not part of this version yet") != std::string::npos);
+            CHECK_FALSE(one.session.network_hint_read);
+            CHECK_FALSE(one.session.net_game);
+        }
+    }
+    CHECK(line->connect("the next room") == nullptr);  // nothing listens
     fs::remove_all(folder);
 }
 

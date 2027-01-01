@@ -567,7 +567,6 @@ ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSetti
     out.game.allowed_scripts = stored.game.allowed_scripts;
     out.game.new_game = stored.game.new_game;
     out.tutorial_offered = stored.tutorial_offered;
-    out.network_hint_read = stored.network_hint_read;
     out.data_language_told = stored.data_language_told;
     out.last_rules_classic = stored.last_rules_classic;
     out.build_lists = stored.build_lists;
