@@ -178,9 +178,14 @@ TEST_CASE("pointer look: what a set does not have is the original's (#2426)", "[
     const auto question = l.at(0, 17);
     REQUIRE(question);
     CHECK(question->then.film->dots == 16);
-    CHECK(question->then.side == 32);
+    CHECK(question->then.side == 48);  // a word: as large as the game's other letters (#2818)
     CHECK(question->then.film->hot == render::Point{0, 0});
     CHECK_FALSE(l.at(16, 17));
+    l.percent = 50;
+    CHECK_FALSE(l.at(20, 17));
+    l.percent = 200;
+    CHECK(l.at(24, 17)->then.side == 64);
+    l.percent = 100;
     // The original shows no pointer where something else hangs there.
     CHECK_FALSE(l.at(32, 20)->then.film);
     CHECK_FALSE(l.at(48, 20));

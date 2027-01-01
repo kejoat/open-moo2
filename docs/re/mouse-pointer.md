@@ -169,7 +169,7 @@ at every size of the window, because a screen gets positions in pixels of its pi
 `pointer_size` (percent, 50 to 200; Classic always has 100, `effective_comfort_settings`) counts for every kind; here the first two, the sets of the races:
 [`../design/mouse-pointers.md`](../design/mouse-pointers.md) "Who draws it":
 
-- **The original's pictures** are the window's own pointer in the Remake and take the room of a drawn one at every size, 16 dots of the game's picture at 100 (#2818). Only Classic draws them into its
+- **The original's pictures** are the window's own pointer in the Remake and take the room of a drawn one at every size, 16 dots of the game's picture at 100 (#2818; the questions, which are words, not below 24). Only Classic draws them into its
   picture, with their 24 dots. The dot that clicks stays: the corner on every screen, the middle in a battle (`Screen::pointer_hot`).
 - **The system's arrow** cannot be enlarged with SDL: its default cursor has one size. The window gets a cursor picture of our own, a plain white arrow with a
   black edge (`ui::plain_arrow`), through `platform::Window::set_pointer_picture`. The system moves that one, too, so there is no delay. Its base is the size the player has chosen in Windows
