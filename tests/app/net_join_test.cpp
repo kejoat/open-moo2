@@ -1125,8 +1125,9 @@ TEST_CASE("network page: a guest can leave, however often the other computer cha
     AtPage p(o, "openmoo2-net-page-flips-seats");
     p.joins(kHere);
     REQUIRE(p.program.shown() == "net-room");
-    const bool flips = GENERATE(false, true);
-    CAPTURE(flips);
+    const int every = GENERATE(0, 1, 2, 5, 15, 35, 50, 70, 100);  // rounds between two words, 0 = none
+    CAPTURE(every);
+    const bool flips = every != 0;
     bool gathers = false;
     if (!flips) {
         o.game().host()->gather(false);  // the console: nobody has called him to a map yet
@@ -1137,7 +1138,7 @@ TEST_CASE("network page: a guest can leave, however often the other computer cha
     const Millis since = o.now;
     int press = 0;
     while (p.program.shown() != "menu" && o.now - since < 60'000) {
-        if (flips && press % 5 == 0) {
+        if (flips && press % every == 0) {
             o.game().host()->gather(std::exchange(gathers, !gathers));
         }
         p.round();

@@ -242,7 +242,7 @@ public:
     [[nodiscard]] bool over() const override { return over_; }
 
     // The word of the other computer changes the screen here (a box, the room, the console): so often at once, then one
-    // in five seconds. So nobody there can keep him from pressing a button. True: once more, and it counts.
+    // in five seconds. So nobody there can pile box on box or make his screen flicker. True: once more.
     static constexpr int kMostChanges = 6;
     static constexpr net::Millis kChangeEvery = 5000;
     [[nodiscard]] bool may_change() const;
