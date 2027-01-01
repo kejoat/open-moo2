@@ -12,7 +12,7 @@ TEST_CASE("play time: it runs on the map, not in front of an empty chair", "[app
     app::PlayTime time;
     const auto start = app::PlayTime::Clock::time_point{} + 100h;
     auto now = start;
-    CHECK(time.seconds() == campaign::kNotKnown);  // a run by a machine measures nothing
+    CHECK(time.seconds() == app::PlayTime::kUnknown);  // a run by a machine measures nothing
     time.pass(now, true, true);
     for (int i = 0; i < 60; ++i) {
         time.pass(now += 1s, i % 20 == 0, true);
@@ -34,10 +34,10 @@ TEST_CASE("play time: it runs on the map, not in front of an empty chair", "[app
     time.pass(now += 1s, true, true);
     time.pass(now += 2s, true, true);
     CHECK(time.seconds() == 502);
-    time.begin(campaign::kNotKnown);  // one of an older program stays without it
+    time.begin(app::PlayTime::kUnknown);  // one of an older program stays without it
     time.pass(now += 1s, true, true);
     time.pass(now += 2s, true, true);
-    CHECK(time.seconds() == campaign::kNotKnown);
+    CHECK(time.seconds() == app::PlayTime::kUnknown);
     time.begin();
-    CHECK(time.seconds() == campaign::kNotKnown);
+    CHECK(time.seconds() == app::PlayTime::kUnknown);
 }
