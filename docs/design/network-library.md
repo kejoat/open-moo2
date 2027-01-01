@@ -200,7 +200,7 @@ The guest gives more than a hundred orders in a turn and waits for each answer; 
 
 ## 11. What step 5 gets from it, and what it has to know
 
-- The line stands in the module `net` (#2483): `net/word_door.hpp` (`WordHost`, `WordGuest`) and `net/library_line.hpp` (`LineLibrary`, `LibraryConnector`) are for everybody and show no type of the two libraries; `code_word.hpp` stays inside. `library_line.hpp` listens on 127.0.0.1 only, until the home network opens (step 5, piece 6).
+- The line stands in the module `net` (#2483): `net/word_door.hpp` (`WordHost`, `WordGuest`) and `net/library_line.hpp` (`LineLibrary`, `LibraryConnector`) are for everybody and show no type of the two libraries; `code_word.hpp` stays inside. `library_line.hpp` listens at one address and takes people from as far away as it is told (`net/address.hpp`); if nobody says more, that is this computer alone.
   In the game the proof belongs to the two ends themselves (#2595): `NetHost` has a `WordHost` and `NetGuest` a `WordGuest`, so that no line can go around it, and "seat" carries no secret.
 - Its tests open ports on 127.0.0.1, and the guest's socket is open on all addresses. So they run only where `OPENMOO2_LINE_TESTS` is set: ctest sets it on Linux and on servers (`CI`). The test program by itself and ctest on somebody's Windows computer skip them, because the firewall could ask with a window.
 - The code word goes under the hello, not behind it: `WordHost` and `WordGuest` are each a `net::Connector` over another one, so `Channel` does not change. `WordHost::accept()` gives only proven lines and says whose seat it is (`seat_of`).
