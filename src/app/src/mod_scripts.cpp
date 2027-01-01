@@ -129,11 +129,11 @@ std::string mod_load_question(const Session& session, const mods::GameScripts& s
                ? std::format(
                      "Dieses Spiel hat Skripte von Mods, die hier neu sind: {}. Sie können ein Spiel ändern {}und "
                      "sonst nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Von jetzt an erlauben? "
-                     "Bei Nein geht dieses Spiel ohne sie weiter.",
+                     "Bei NO geht dieses Spiel ohne sie weiter.",
                      titles, pages ? "und Seiten zeigen " : "")
                : std::format(
                      "This game has scripts of mods that are new here: {}. They can change a game {}and nothing "
-                     "else: no files, no network, no other program. Allow them from now on? With No this game "
+                     "else: no files, no network, no other program. Allow them from now on? With NO this game "
                      "goes on without them.",
                      titles, pages ? "and show pages " : "");
 }
