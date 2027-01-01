@@ -151,7 +151,7 @@ TEST_CASE("mods: what is wrong with the other files", "[mods]") {
     CHECK(says(mistake(changed("rules/numbers.json", "[]")), "one object"));
     CHECK(says(mistake(changed("rules/numbers.json", "{}")), "\"set\" is missing"));
     CHECK(says(mistake(changed("rules/numbers.json", R"({"set": {}, "add": {}})")), "there is no \"add\""));
-    CHECK(says(mistake(changed("scripts/main.lua", "x")), "its file is script/main.lua"));
+    CHECK(says(mistake(changed("scripts/main.lua", "x")), "are script/main.lua and script/window.lua"));
     CHECK(says(mistake(changed("save.omsave", "x")), "does not belong"));
     // A language nobody named, and what a later version can use, are only told.
     for (const char* name : {"text/fr.json", "sounds/33.wav", "names/fr.json", "pictures/buffer0/1.png"}) {

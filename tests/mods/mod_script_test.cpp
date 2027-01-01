@@ -195,7 +195,7 @@ TEST_CASE("mod script: what is wrong in the file is said with its place", "[mods
     // Variables without a script, and a script in the wrong place.
     auto files = scripted("x");
     files.back().first = "scripts/main.lua";
-    CHECK_THAT(mistake(test::read_mod(files)), ContainsSubstring("its file is script/main.lua"));
+    CHECK_THAT(mistake(test::read_mod(files)), ContainsSubstring("are script/main.lua and script/window.lua"));
     files.pop_back();
     CHECK_THAT(mistake(test::read_mod(files)), ContainsSubstring("there is no script/main.lua"));
 }
@@ -333,7 +333,7 @@ TEST_CASE("mod script: a wrong name or number never reaches the game", "[mods][s
 }
 
 TEST_CASE("mod script: what only campaigns have is not there", "[mods][script][security]") {
-    Played p("if API_VERSION ~= 1 then error('version') end\n" + on_end(R"(
+    Played p("if API_VERSION ~= 2 then error('version') end\n" + on_end(R"(
 for _, name in ipairs({'map', 'difficulty', 'goal_state', 'owns_star', 'explored', 'ships_at', 'has_leader'}) do
   if game[name] ~= nil then error(name) end
 end

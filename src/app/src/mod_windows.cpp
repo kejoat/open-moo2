@@ -159,8 +159,8 @@ Expected<mods::WindowFacts, std::string> window_facts(const Session& session) {
 // ---- the pages ----
 
 bool mod_windows_open(const Session& session) {
-    return session.program_is_remake() && session.game_is_remake() && !session.campaign && session.save &&
-           session.mod_scripts && !session.turn && !played_by_seats(session) && !mod_question_waits(session);
+    return session.program_is_remake() && !session.campaign && session.save && session.mod_scripts && !session.turn &&
+           !played_by_seats(session) && !mod_question_waits(session);
 }
 
 bool has_mod_page(const Session& session, std::size_t script) {
