@@ -23,6 +23,7 @@
 #include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/quiet_line.hpp"
+#include "openmoo2/ui/soft_effects.hpp"
 #include "openmoo2/ui/tactical_anim.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
 #include "openmoo2/ui/tactical_boarding.hpp"
@@ -1133,11 +1134,27 @@ void TacticalScreen::close_box_sound() {
     }
 }
 
+// With AUTO the view goes to a ship that shoots, and back to its target after a moment: seen as a flash, and several in
+// a second with fast animations. With "Epilepsy friendly" each place is seen for a third of a second at the least
+// (#2876, #2924); only what comes with another view, or may bring one, waits for it.
+bool TacticalScreen::view_rests() const {
+    constexpr std::uint32_t kLeast = 20;  // ticks
+    if (!soft_effects() || !frame_view_ || access_clock() - view_came_ >= kLeast) {
+        return false;
+    }
+    const TacticalFrame* next = player_->next();
+    return next == nullptr || !next->scene ||
+           render::Point{next->scene->setup.view_x, next->scene->setup.view_y} != *frame_view_;
+}
+
 // Shows the next frame of the animations when the one on the screen has had its time.
 void TacticalScreen::show_next_frame() {
     if (frame_shown_) {
         if (player_->front().modal || (frame_until_ >= 0 && timer_ < frame_until_)) {
             return;  // a box waits for its click (handle)
+        }
+        if (view_rests()) {
+            return;
         }
         close_box_sound();
         player_->pop();
@@ -1157,6 +1174,13 @@ void TacticalScreen::show_next_frame() {
     const TacticalFrame& frame = player_->front();
     frame_shown_ = true;
     frame_until_ = frame.wait > 0 ? timer_ + frame.wait : -1;
+    if (frame.scene) {
+        const render::Point view{frame.scene->setup.view_x, frame.scene->setup.view_y};
+        if (frame_view_ && *frame_view_ != view) {
+            view_came_ = access_clock();
+        }
+        frame_view_ = view;
+    }
     if (frame.modal) {
         box_rest_.begin(ticks_, true);
     }

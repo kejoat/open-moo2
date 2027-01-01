@@ -105,6 +105,8 @@ public:
     [[nodiscard]] std::size_t size() const noexcept { return frames_.size(); }
     [[nodiscard]] const TacticalFrame& front() const { return frames_.front(); }
     void pop() { frames_.pop_front(); }
+    // The one behind the front; null = there is none yet.
+    [[nodiscard]] const TacticalFrame* next() const noexcept { return frames_.size() > 1 ? &frames_[1] : nullptr; }
     // Take the closing fades after the last picture. A new sound still waits for its own picture.
     [[nodiscard]] std::vector<audio::EffectOrder> take_fades();
     // Result boxes that still wait for a click.
