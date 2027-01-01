@@ -61,7 +61,7 @@ English and German words and stands the larger letters. Words are examples.
 - **Every choice is checked at the deciding computer,** also its own ones: a race and a banner that exist, a name of at most 19 letters without control characters, and for a race of one's own picks that the sheet can give with the prices and the budget of this game (`sim::race_can_be_made`). A wrong one changes nothing and ends nothing.
 - When somebody else gets a seat (REMOVE, NEW CODE), its choice goes.
 - **A seat has a number until the game is made,** and that is no empire: the people become the first empires, in the order of their seats. So "seat" names no empire before BEGIN, and comes once more with it. Everybody keeps the secret. When the game cannot be made (no room for the empires, a missing file), nobody hears of it: the room stays with everybody in it, and the host reads why.
-- Before the first turn a guest knows the settings, and name, race and banner of each person; never anybody's picks, nothing of the galaxy and not its seed.
+- Before the first turn a guest knows the settings, and name, race and banner of each person; never anybody's picks, nothing of the galaxy and not its seed. How many computer players there are stands in the room only until the game is made, and not when the number is random (#705).
 
 **Join.** NETWORK, JOIN:
 
@@ -117,6 +117,7 @@ The order is that of the rows; whoever is gone is passed over and comes at the e
 
 **A broken line.** The guest keeps the open screen, with one line at the top: "No connection, trying again (12 s)". An order waits at most two seconds for the line, so a short break costs nobody his place; after that orders are refused at once until it is back. When the other computer goes off without a word, that takes up to 15 seconds longer: so long nobody can know it. The program tries again by itself for a minute, then the box asks TRY AGAIN or MAIN MENU; a try that nobody answers may run on for 15 seconds before it. After an order that got no answer, the map closes when the line is back: they sit down anew and read that what they did meanwhile may not count.
 The other side sees "gone" in the row.
+The console of a guest has the button LEAVE, also before his first map. However often the other computer changes its mind, his screen follows at most six times at once and then once in five seconds, so he can always press it.
 
 **Coming back.** With one click on the last address, also after a restart of the program: the same seat, the same moment of the turn, the open question. If the deciding computer has loaded an older state or begun another game, one sentence says so when they sit down, with the stardate. The map stays open without a connection. When it is not their turn there any more, because somebody was called to play for them or another state was loaded, it closes by itself and they sit down anew. What they have ordered is in the game already, unless that was the one replaced. The windows of the last turn come before the next map. An answer they gave without a connection counts when the turn still waits for it; if not, one sentence says that the game went on without it. When another game is open there, everything closes that belongs to the one before, and the console names nobody before they have sat down in it. If the computer plays their empire in that game, they have no seat in it and read so; the seat waits for a game with a person on it.
 
@@ -134,11 +135,11 @@ The table gives the reason each button is dark. A dash means it is available (`B
 |---|---|---|---|---|---|---|
 | At this computer | `mine` | – | mine | mine | mine | mine |
 | Offered, nobody on it | `free` | free | free | free | – | – |
-| First seat sent, confirmation on the way | `joining` | joining | joining | joining | joining | joining |
+| First seat sent, confirmation on the way | `joining` | joining | – | joining | joining | joining |
 | Guest on the line with a confirmed seat | `here` | – | – | here | here | here |
 | Guest gone, seat still theirs | `gone` | – | – | – | gone | – |
-| Somebody here plays for the absent guest | `stand_in` | – | stand_in | stand_in | stand_in | stand_in |
-| Guest back while somebody still plays for them | `back` | – | stand_in | stand_in | stand_in | stand_in |
+| Somebody here plays for the absent guest | `stand_in` | – | – | stand_in | stand_in | stand_in |
+| Guest back while somebody still plays for them | `back` | – | – | stand_in | stand_in | stand_in |
 | Turn being calculated | Same rows, lines kept up to date | turn_running | turn_running | turn_running | turn_running | turn_running |
 | Closed, game over or no living person | No rows | no_game | | | | |
 
@@ -253,7 +254,7 @@ A line carries the messages in their order and none twice, but it can break behi
 
 The secrets are not in it: both ends need them for the proof, so each program keeps its own in `network-seats.txt` beside its settings (`app/seat_store.hpp`), made so that only the person's own account can open it (`core/private_file.hpp`); on a disk that knows no such rights nothing is kept.
 A line that is damaged, all zeros or the same for two seats does not count, and that seat needs a new code. The 16 games used last stay, at each end; those of a game that is over go at once. A file of a newer program, or one that another program holds, is not written over. When the seats cannot be written, the room says so in one line and a guest reads it once, and it is tried again every five seconds. A save that is passed on gives nobody a seat: at another computer the seats are free.
-A guest's seat is written at once, with the person at the other computer and the date, and afterwards at most every five seconds. His program takes a secret only when it has come without one: another one, or none, ends the line, so that no host can push his other seats out of the file. Version 1 of the file, without person and date, is read.
+A guest's seat is written at once, with the person at the other computer and the date, and afterwards at most every five seconds. His program takes a secret only when it has come without one: another one, or none, ends the line, and keeps at most four seats for one address, so that no host can push his other seats out of the file. Version 1 of the file, without person and date, is read.
 While a network game or the page to join is open, the memory picture of a crash on Windows holds the stacks of the threads and nothing they point to. The guests' programs try again; the first answer says that the computer was started anew, and nobody's program answers a question by itself.
 
 **A game that is loaded while others are here** brings the people this computer knows for it: whoever is here and has another seat in it, or none, reads that another game was loaded and that they need a new code. Where it knows nobody, all seats are free. Only another state of the same game leaves everybody where they are. The seats change when the load is over: a game that cannot be loaded after all changes none.

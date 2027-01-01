@@ -718,8 +718,9 @@ ui::Transition JoinedGame::goes_on(const std::string& name) {
     if (!over_ && guest_->question() != nullptr) {
         return ui::Transition::replace(guest_windows_screen(session_, name)).fading(true, false);
     }
-    if (!over_ && guest_->here() && guest_->room() && session_.assets) {
+    if (!over_ && guest_->here() && guest_->room() && session_.assets && may_change()) {
         if (auto room = joined_room_screen(session_, name)) {
+            note_change();
             return ui::Transition::replace(std::move(*room)).fading(true, false);
         } else if (!std::exchange(no_room_told_, true)) {
             OPENMOO2_LOG_WARN("app", "the room cannot be shown, the console takes its place: {}", room.error());
@@ -764,10 +765,29 @@ ui::OthersView JoinedGame::others() const {
     return others_view(session_, turn ? &*turn : nullptr, sign(), !turn || turn->game == copy_of_);
 }
 
+bool JoinedGame::may_change() const {
+    return changes_ > 0 || clock_() - changes_since_ >= kChangeEvery;
+}
+
+void JoinedGame::note_change() {
+    const net::Millis now = clock_();
+    const net::Millis more = (now - changes_since_) / kChangeEvery;
+    changes_ = static_cast<int>(std::min<net::Millis>(kMostChanges, changes_ + more)) - 1;
+    changes_since_ += more * kChangeEvery;
+}
+
 std::optional<ui::Transition> JoinedGame::calls() {
-    if (over_ || at_door_) {
+    if (over_ || at_door_ || !may_change()) {
         return std::nullopt;
     }
+    auto next = called_for();
+    if (next) {
+        note_change();
+    }
+    return next;
+}
+
+std::optional<ui::Transition> JoinedGame::called_for() {
     if (gone_ && !asked_ && !guest_->joining() &&
         (guest_->final() || guest_->closed() || clock_() - *gone_ >= kTriesFor)) {
         asked_ = true;

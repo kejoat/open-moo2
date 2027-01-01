@@ -146,6 +146,10 @@ std::array<std::string, ui::kConsoleButtons> console_words(Language language) {
     return {"Save", "Room", "Play for", "Do not wait"};
 }
 
+std::string leave_word(Language language) {
+    return language == Language::german ? "Verlassen" : "Leave";
+}
+
 std::string refusal_text(const NetRoom::Refusal& refusal, Language language) {
     const bool german = language == Language::german;
     std::string why;
@@ -196,8 +200,7 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
             button(Action::choose, "Race", "Volk", seat.buttons.choose);
         }
         // Before the game is made a computer player can have the place of any seat but the first.
-        if (seat.who == Who::here || seat.who == Who::gone ||
-            (room.to_be && seat.buttons.remove != Block::mine && seat.who != Who::joining)) {
+        if ((seat.who != Who::free && seat.who != Who::mine) || (room.to_be && seat.buttons.remove != Block::mine)) {
             button(Action::remove, "Remove", "Entfernen", seat.buttons.remove);
         }
         if (seat.who == Who::gone) {
@@ -208,7 +211,8 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
         }
         out.seats.push_back(std::move(line));
     }
-    out.players = computers_text(room.computers, room.random, german);
+    // Of a game that is made nobody knows any more whether the number was to stay a secret (#705).
+    out.players = room.to_be ? computers_text(room.computers, room.random, german) : std::string{};
     // What the people have to know goes before what is only good to know.
     out.battles = room.may_return ? words("Seats not remembered: whoever you removed may be back after a new start.",
                                           "Plätze nicht gemerkt: Entfernte können nach einem Neustart wieder da sein.")
@@ -291,7 +295,7 @@ ui::NetRoomView guest_room_view(const GuestRoom& room, Language language) {
         out.seats.push_back(std::move(line));
     }
     const bool random = room.word.game && room.word.game->settings.random_players;
-    out.players = computers_text(room.word.computers, random, german);
+    out.players = room.word.game ? computers_text(room.word.computers, random, german) : std::string{};
     out.battles = room.word.game ? room.settings
                                  : words("Battles with players at other computers are calculated.",
                                          "Kämpfe mit Spielern an anderen Computern werden berechnet.");

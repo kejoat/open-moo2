@@ -169,7 +169,7 @@ ui::Transition remove_before_game(Session& session, const NetRoom::Seat& seat) {
                answers, [&session, number](std::size_t option) {
                    const auto now = seat_of(session, number);
                    HostedGame* const there = hosted(session);
-                   if (there == nullptr || !there->next_game() || !now || now->buttons.remove != Block::none) {
+                   if (there == nullptr || !there->next_game() || !now || now->who == NetRoom::Who::mine) {
                        return ui::Transition::pop();
                    }
                    OPENMOO2_LOG_INFO("app", "the person of seat {} is removed; what becomes of it: {}", number, option);
@@ -202,42 +202,42 @@ ui::Transition ask_remove(Session& session, std::uint16_t empire) {
         answers.push_back(words(session, "The empire leaves the game, with its colonies and ships",
                                 "Das Reich verlässt das Spiel, mit seinen Kolonien und Schiffen"));
     }
-    return ask(session, words(session, "Remove a player", "Jemanden entfernen"),
-               seat->person.name + words(session,
-                                         std::format(" loses the seat in this game. It is saved before, as {}. What "
-                                                     "becomes of the empire?",
-                                                     file),
-                                         std::format(" verliert den Platz in diesem Spiel. Es wird vorher gespeichert, "
-                                                     "als {}. Was wird aus dem Reich?",
-                                                     file)),
-               answers, [&session, empire](std::size_t option) {
-                   const auto now = seat_of(session, empire);
-                   HostedGame* const game = hosted(session);
-                   if (game == nullptr || !now || now->buttons.remove != Block::none) {
-                       return ui::Transition::pop();
-                   }
-                   if (const auto kept = keep_before_removal(session); !kept) {
-                       return cannot_open(session, kept.error());  // nobody is removed without the save
-                   }
-                   const auto becomes = static_cast<Removed>(option);
-                   OPENMOO2_LOG_INFO("app", "the person of empire {} is removed; what becomes of it: {}", empire,
-                                     option);
-                   const auto who = static_cast<sim::PlayerId>(empire);
-                   game->host()->take_back(who);  // first: it also ends a turn in which they sit there
-                   if (becomes != Removed::waits) {
-                       const auto result = issue_command(
-                           session,
-                           {.player = who,
-                            .order = becomes == Removed::computer ? character_of(session, empire) : sim::LeaveGame{}});
-                       if (result.ok()) {
-                           return ui::Transition::pop();
-                       }
-                       game->host()->give_away(who);  // the seat is free then
-                       return cannot_open(session, result.message);
-                   }
-                   game->host()->give_away(who);
-                   return ui::Transition::pop();
-               });
+    return ask(
+        session, words(session, "Remove a player", "Jemanden entfernen"),
+        seat->person.name + words(session,
+                                  std::format(" loses the seat in this game. It is saved before, as {}. What "
+                                              "becomes of the empire?",
+                                              file),
+                                  std::format(" verliert den Platz in diesem Spiel. Es wird vorher gespeichert, "
+                                              "als {}. Was wird aus dem Reich?",
+                                              file)),
+        answers, [&session, empire](std::size_t option) {
+            const auto now = seat_of(session, empire);
+            HostedGame* const game = hosted(session);
+            if (game == nullptr || !now || (now->buttons.remove != Block::none && now->who != NetRoom::Who::free)) {
+                return ui::Transition::pop();
+            }
+            if (const auto kept = keep_before_removal(session); !kept) {
+                return cannot_open(session, kept.error());  // nobody is removed without the save
+            }
+            const auto becomes = static_cast<Removed>(option);
+            OPENMOO2_LOG_INFO("app", "the person of empire {} is removed; what becomes of it: {}", empire, option);
+            const auto who = static_cast<sim::PlayerId>(empire);
+            game->host()->take_back(who);  // first: it also ends a turn in which they sit there
+            if (becomes != Removed::waits) {
+                const auto result = issue_command(
+                    session,
+                    {.player = who,
+                     .order = becomes == Removed::computer ? character_of(session, empire) : sim::LeaveGame{}});
+                if (result.ok()) {
+                    return ui::Transition::pop();
+                }
+                game->host()->give_away(who);  // the seat is free then
+                return cannot_open(session, result.message);
+            }
+            game->host()->give_away(who);
+            return ui::Transition::pop();
+        });
 }
 
 // ---- the races of a new game ----
@@ -516,7 +516,9 @@ ui::Transition joined_room_goes_on(Session& session, const std::string& name) {
     if (game == nullptr) {
         return ui::Transition::stay();
     }
-    if (game->guest().here() && !game->guest().room() && game->guest().turn() && !game->guest().turn()->gathers) {
+    if (game->guest().here() && !game->guest().room() && game->guest().turn() && !game->guest().turn()->gathers &&
+        game->may_change()) {
+        game->note_change();
         return ui::Transition::replace(others_play_screen(session, name)).fading(true, false);
     }
     const auto verdict = game->guest().take_verdict();
@@ -722,7 +724,8 @@ ui::Transition press_console(Session& session, const std::string& name, ConsoleA
 }
 
 void offer_console_buttons(Session& session, const std::string& name, ui::HandOverScreen& console) {
-    if (hosted(session) == nullptr || !session.assets) {
+    const bool guest = joined(session) != nullptr;
+    if ((!guest && hosted(session) == nullptr) || !session.assets) {
         return;
     }
     std::shared_ptr<const ui::ButtonArt> face;
@@ -732,6 +735,17 @@ void offer_console_buttons(Session& session, const std::string& name, ui::HandOv
         } else {
             OPENMOO2_LOG_WARN("app", "the console has no buttons: {}", button.error());
         }
+    }
+    if (guest) {  // before his first map there is no menu of a game that leads out of it
+        console.offer(
+            std::move(face),
+            [&session] {
+                return joined(session) != nullptr
+                           ? std::vector<ui::ConsoleButton>{{.word = leave_word(session.language), .enabled = true}}
+                           : std::vector<ui::ConsoleButton>{};
+            },
+            [&session](std::size_t /*button*/) { return ask_leave(session); });
+        return;
     }
     console.offer(
         std::move(face), [&session] { return console_buttons(session); },
