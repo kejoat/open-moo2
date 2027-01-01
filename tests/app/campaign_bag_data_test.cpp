@@ -274,6 +274,7 @@ TEST_CASE("campaign bag: choose, load the first turn and choose again on defeat 
         p.end_map_as([](sim::MissionState& state) { state.result = "lost"; });
         p.read();
         REQUIRE(p.top() == "campaign-result");  // its first button: once more from the start
+        p.stack.tick();                         // it asks something, so Enter waits a little longer than in a box
         p.press(ui::Key::enter);
         REQUIRE(p.top() == "campaign-leaders");
         p.stack.set_canvas({1280, 720}, {.now = true});
