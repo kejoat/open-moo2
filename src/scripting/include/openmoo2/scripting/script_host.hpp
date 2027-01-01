@@ -63,7 +63,7 @@ struct EngineResult {
     std::string traceback{};         // where in the script, for the log
     std::uint64_t instructions = 0;  // used
     std::uint32_t printed = 0;       // lines of print
-    std::uint32_t events = 0;        // load(): one bit per Event the script listens to
+    std::uint32_t events = 0;        // one bit per Event the script listens to
 };
 
 // Executes script texts. Every call starts from nothing: no value of the script lives on to the next event, so a

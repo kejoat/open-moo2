@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/scripting/page.hpp"
 
 namespace openmoo2::scripting {
 
@@ -21,6 +22,15 @@ constexpr std::array<std::string_view, 3> kDifficulties{"easy", "normal", "hard"
 constexpr std::array<std::string_view, 3> kGoalStates{"open", "reached", "failed"};
 constexpr std::array<std::string_view, 2> kGoalEnds{"reached", "failed"};
 constexpr std::array<std::string_view, 5> kTreaties{"none", "non_aggression", "alliance", "trade", "research"};
+// What a window may ask about the player's own empire; the record of his turns has all but the last two.
+constexpr std::array<std::string_view, 9> kOwnNumbers{
+    "income", "production", "research", "food", "population", "command_used", "command_points", "treasury", "colonies"};
+constexpr std::span<const std::string_view> kOwnNumbersAt = std::span{kOwnNumbers}.first(7);
+constexpr std::array<std::string_view, 6> kColonyNumbers{"population", "most_population", "production",
+                                                         "food",       "research",        "income"};
+constexpr std::array<std::string_view, 8> kRelations{"none", "non_aggression", "alliance", "peace", "limited_war",
+                                                     "war",  "total_war",      "gone"};
+constexpr std::array<std::string_view, 3> kDealings{"trade", "research", "spies"};
 
 // Short names for the rows of the table.
 constexpr Param id(std::string_view name) {
@@ -35,10 +45,27 @@ constexpr Param number(std::string_view name, std::int64_t min, std::int64_t max
 constexpr Param one_of(std::string_view name, std::span<const std::string_view> choices) {
     return {.name = name, .kind = Kind::choice, .choices = choices};
 }
+constexpr Param or_nil(Param param) {
+    param.or_nil = true;
+    return param;
+}
 constexpr Param kYesNo{.name = "", .kind = Kind::boolean};
 constexpr Param kCount = number("", 0, kMaxNumber);
 constexpr Param kSigned = number("", -kMaxNumber, kMaxNumber);
 
+constexpr Param kMaybe = or_nil(kSigned);
+constexpr Param kListed = number("number", 1, kMaxGameNumber);  // a place in a list of what the player knows
+constexpr std::array<Param, 1> kName{id("name")};
+constexpr std::array<Param, 1> kOwn{one_of("what", kOwnNumbers)};
+constexpr std::array<Param, 2> kOwnAt{one_of("what", kOwnNumbersAt), number("turn", 1, kMaxNumber)};
+constexpr std::array<Param, 2> kColony{kListed, one_of("what", kColonyNumbers)};
+constexpr std::array<Param, 1> kInList{kListed};
+constexpr std::array<Param, 2> kDealing{kListed, one_of("what", kDealings)};
+constexpr std::array<Param, 3> kShow{empire("who"), id("name"), number("number", -kMaxNumber, kMaxNumber)};
+constexpr std::array<Param, 1> kShownNumber{or_nil(number("number", -kMaxNumber, kMaxNumber))};
+constexpr std::array<Param, 1> kOwnOrMet{number("number", 0, kMaxGameNumber)};
+constexpr std::array<Param, 3> kBar{Param{.name = "text", .kind = Kind::text_key},
+                                    or_nil(number("value", -kMaxNumber, kMaxNumber)), number("most", 1, kMaxNumber)};
 constexpr std::array<Param, 1> kVariable{id("variable")};
 constexpr std::array<Param, 1> kGoal{id("goal")};
 constexpr std::array<Param, 1> kWho{empire("who")};
@@ -58,9 +85,9 @@ constexpr std::array<Param, 2> kTell{empire("who"), Param{.name = "text", .kind 
 constexpr std::array<Param, 3> kRelation{empire("who"), empire("whom"), number("amount", -100, 100)};
 
 using F = Function;
-constexpr For kBoth = For::both, kMods = For::mods;
+constexpr For kBoth = For::both, kMods = For::mods, kWindows = For::windows;
 constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
-    {F::turn, "turn", false, kCount, {}, "number of the turn, from 1", kBoth},
+    {F::turn, "turn", false, kCount, {}, "number of the turn, from 1", For::all},
     {F::map, "map", false, id(""), {}, "the station of the map that is played"},
     {F::difficulty, "difficulty", false, one_of("", kDifficulties), {}, "difficulty of the run"},
     {F::flag, "flag", false, kYesNo, kVariable, "a flag of the campaign or mod", kBoth},
@@ -84,6 +111,14 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::treaty, "treaty", false, one_of("", kTreaties), kWhoWhom, "treaty between the two empires", kBoth},
     {F::empires, "empires", false, kCount, {}, "how many empires the game began with", kMods},
     {F::person, "person", false, kYesNo, kWho, "a person plays the empire, not the computer", kMods},
+    {F::shown, "shown", false, kMaybe, kName, "the number that main.lua has shown last with act.show", kWindows},
+    {F::own, "own", false, kMaybe, kOwn, "of the player's own empire now", kWindows},
+    {F::own_at, "own_at", false, kMaybe, kOwnAt, "the same at the start of an earlier turn", kWindows},
+    {F::colony, "colony", false, kMaybe, kColony, "of a colony in the list of his own", kWindows},
+    {F::met_empires, "met_empires", false, kCount, {}, "how many empires are in the list of those he knows", kWindows},
+    {F::relation, "relation", false, or_nil(one_of("", kRelations)), kInList,
+     "how an empire of that list stands to him", kWindows},
+    {F::dealings, "dealings", false, kMaybe, kDealing, "BC or RP a turn of a treaty, or his spies there", kWindows},
     {F::message, "message", true, kYesNo, kText, "shows a text of the campaign"},
     {F::show_goal, "show_goal", true, kYesNo, kGoal, "reveals a hidden goal"},
     {F::end_goal, "end_goal", true, kYesNo, kEndGoal, "ends a goal"},
@@ -100,6 +135,19 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::declare_war, "declare_war", true, kYesNo, kWhoWhom, "starts a war"},
     {F::change_relation, "change_relation", true, kYesNo, kRelation, "changes what the two think of each other", kBoth},
     {F::tell, "tell", true, kYesNo, kTell, "shows a text of the mod to the person who plays the empire", kMods},
+    {F::show, "show", true, kYesNo, kShow, "notes a number that window.lua may show to that person", kMods},
+    {F::heading, "heading", true, kYesNo, kText, "begins a part: a heading", kWindows, true},
+    {F::text, "text", true, kYesNo, kText, "begins a part: some sentences", kWindows, true},
+    {F::table, "table", true, kYesNo, {}, "begins a part: a table", kWindows, true},
+    {F::column, "column", true, kYesNo, kText, "names the next column of the table", kWindows, true},
+    {F::row, "row", true, kYesNo, {}, "begins a row of the table", kWindows, true},
+    {F::bar, "bar", true, kYesNo, kBar, "begins a part: a bar with its text, full at `most`", kWindows, true},
+    {F::number, "number", true, kYesNo, kShownNumber,
+     "a number for the next place of the text or cell of the row; nil is a dash", kWindows, true},
+    {F::word, "word", true, kYesNo, kText, "a text of the mod there", kWindows, true},
+    {F::empire_name, "empire_name", true, kYesNo, kOwnOrMet, "the name of an empire there, 0 = his own", kWindows,
+     true},
+    {F::colony_name, "colony_name", true, kYesNo, kInList, "the name of one of his colonies there", kWindows, true},
 }};
 
 // The table must stand in the order of the enumeration, because info() uses the number as the place.
@@ -112,7 +160,7 @@ constexpr bool table_in_order() {
     return true;
 }
 static_assert(table_in_order(), "kFunctions must be in the order of Function");
-static_assert(static_cast<std::size_t>(Function::tell) + 1 == kFunctionCount);
+static_assert(static_cast<std::size_t>(Function::colony_name) + 1 == kFunctionCount);
 
 constexpr bool is_lower(char c) {
     return c >= 'a' && c <= 'z';
@@ -146,6 +194,11 @@ std::string choices_text(std::span<const std::string_view> choices) {
 
 // What a parameter allows, in words.
 std::string expectation(const Param& param, Owner owner) {
+    if (param.or_nil) {
+        Param known = param;
+        known.or_nil = false;
+        return expectation(known, owner) + ", or nil";
+    }
     switch (param.kind) {
         case Kind::none:
             return "nothing";
@@ -172,6 +225,9 @@ std::string expectation(const Param& param, Owner owner) {
 }
 
 bool matches(const Param& param, const Value& value, Owner owner) {
+    if (param.or_nil && std::holds_alternative<std::monostate>(value)) {
+        return true;
+    }
     const auto* number_value = std::get_if<std::int64_t>(&value);
     const auto* text = std::get_if<std::string>(&value);
     switch (param.kind) {
@@ -223,7 +279,7 @@ std::string shown(std::span<const Value> args) {
 }
 
 std::string full_name(const FunctionInfo& row) {
-    return std::format("{}.{}", row.command ? "act" : "game", row.name);
+    return std::format("{}.{}", table_of(row), row.name);
 }
 
 }  // namespace
@@ -231,6 +287,10 @@ std::string full_name(const FunctionInfo& row) {
 bool is_id(std::string_view text) noexcept {
     return !text.empty() && text.size() <= kMaxIdLength && is_lower(text.front()) &&
            std::ranges::all_of(text, is_id_char);
+}
+
+std::string_view table_of(const FunctionInfo& row) noexcept {
+    return row.part ? "page" : row.command ? "act" : "game";
 }
 
 std::string_view to_string(Event event) noexcept {
@@ -245,6 +305,8 @@ std::string_view to_string(Event event) noexcept {
             return "battle_round";
         case Event::goal_reached:
             return "goal_reached";
+        case Event::page:
+            return "page";
     }
     return "?";
 }
@@ -258,6 +320,8 @@ bool has_event(Owner owner, Event event) noexcept {
         case Event::battle_round:
         case Event::goal_reached:
             return includes(For::campaigns, owner);
+        case Event::page:
+            return includes(For::windows, owner);
     }
     return false;
 }
@@ -308,6 +372,23 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
         return answer;
     }
 
+    if (row.part) {
+        // A name that the mod does not have or a number outside of a list is a mistake, as in a question.
+        std::string why;
+        if (page_ == nullptr) {
+            why = "there is no window";
+        } else if (const std::string wrong =
+                       access_.refusal({.function = function, .args = {args.begin(), args.end()}});
+                   !wrong.empty()) {
+            note(row, wrong);
+            why = std::format("the game does not have it ({})", shown(args));
+        } else {
+            why = page_->add(function, args);
+        }
+        return why.empty() ? Expected<Value, std::string>{Value{true}}
+                           : Unexpected{std::format("{}: {}", full_name(row), why)};
+    }
+
     // Before the limits: an order after the end of the map is no error, whatever came before it.
     if (map_ends_) {
         refused_ = "the map ends with this event";
@@ -342,12 +423,16 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
 }
 
 std::string functions_markdown(Owner owner) {
+    // Questions, orders, parts of a window; a kind of script without one of them has no table for it.
+    constexpr std::array<std::string_view, 3> kHeads{"| Question | Arguments | Answer |\n|---|---|---|\n",
+                                                     "| Command | Arguments | What it does |\n|---|---|---|\n",
+                                                     "| Part | Arguments | What it does |\n|---|---|---|\n"};
+    constexpr std::array<std::string_view, 3> kTables{"game", "act", "page"};
     std::string out;
-    for (const bool command : {false, true}) {
-        out += command ? "\n| Command | Arguments | What it does |\n|---|---|---|\n"
-                       : "| Question | Arguments | Answer |\n|---|---|---|\n";
+    for (std::size_t group = 0; group < kTables.size(); ++group) {
+        std::string lines;
         for (const FunctionInfo& row : kFunctions) {
-            if (row.command != command || !row.is_for(owner)) {
+            if (table_of(row) != kTables.at(group) || !row.is_for(owner)) {
                 continue;
             }
             std::string names;
@@ -358,8 +443,11 @@ std::string functions_markdown(Owner owner) {
                     rules += (rules.empty() ? "" : "; ") + std::format("{}: {}", param.name, expectation(param, owner));
                 }
             }
-            out += std::format("| `{}({})` | {} | {}{} |\n", full_name(row), names, rules, row.help,
-                               command ? "" : std::format(": {}", expectation(row.result, owner)));
+            lines += std::format("| `{}({})` | {} | {}{} |\n", full_name(row), names, rules, row.help,
+                                 row.command ? "" : std::format(": {}", expectation(row.result, owner)));
+        }
+        if (!lines.empty()) {
+            out += (out.empty() ? "" : "\n") + std::string{kHeads.at(group)} + lines;
         }
     }
     return out;
