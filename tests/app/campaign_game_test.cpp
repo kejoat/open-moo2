@@ -1213,6 +1213,10 @@ TEST_CASE("campaign card: the card says what was reckoned on paper (#2929)", "[a
     CHECK(contains(text, "Turns with failed attempts: 19\nBattles won, lost: 3, 1\nShips lost, destroyed: 4, 9\n"));
     CHECK(contains(text, "Colonies at the end: 5\nPopulation at the end: 31\nTechnologies at the end: 17\n"));
     CHECK(contains(text, "Playing time: 2 h 05 min\n"));
+    // Of an older program alone: no line of dashes.
+    campaign::Run old = run;
+    old.numbers.clear();
+    CHECK_FALSE(contains(card_words(session, **package, old), "Battles"));
     // A second map of an older program: what it did not note is a dash, and so is every sum with it.
     run.results.push_back({.station = "first", .result = "won", .turns = 1, .points = 1});
     const std::string gap = card_words(session, **package, run);

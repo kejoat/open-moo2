@@ -194,7 +194,8 @@ TEST_CASE("campaign card: another way leads from the card to the stations (needs
     INFO(card);
     CHECK(contains(card, "Not seen yet: "));
     CHECK(contains(card, " ?"));
-    CHECK_FALSE(contains(card, "Medal"));  // the sample has none
+    CHECK_FALSE(contains(card, "Medal"));    // the sample has none
+    CHECK_FALSE(contains(card, "Battles"));  // it ended before a turn: nothing to compare, and no row of dashes
     keep(p, "card-branches");
     const auto* page = dynamic_cast<const ui::CampaignPage*>(p.stack.top());
     REQUIRE(page != nullptr);
