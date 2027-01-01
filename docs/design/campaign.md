@@ -1,6 +1,6 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-31: **steps 1, 5, most of 6, step 3 but for its chart, and step 7 are built, and of step 8 the file itself** (#620, #621, #1778, #1814, #2103, #2488, #2524, #2502, #465; sections 18 to 28 say what works and
+Status 2026-12-31: **steps 1, 5, most of 6, step 3 but for its chart, and step 7 are built, and of step 8 the file itself** (#620, #621, #1778, #1814, #2103, #2488, #2524, #2502, #465; sections 18 to 29 say what works and
 what was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
@@ -1189,3 +1189,41 @@ new file but can replace one, and `.zip` files take no place. When the old file 
 their own files. See `tests/platform/window_test.cpp` and `tests/app/campaign_file_test.cpp`.
 
 **Still open** are official campaigns, copying the full number, comparing numbers in a network game and opening a file in the editor.
+
+## 29. The page after a map and the card (#2929, step 12 of [`campaign-next.md`](campaign-next.md))
+
+For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 16. Sample: [`the-caravan`](campaign-format/the-caravan/campaign.json). Judged as section 9 says.
+
+**How the windows follow each other.** The boxes of the last turn, the question whether the player stays, **the page after the map**, the story between the maps, "What comes along" (section 26), the briefing, the goals.
+The page after the map names only the sums of what a later map takes, in one sentence; who arrives and who waits says the page before that map. So nothing is told twice. After a defeat without a way on the page has the buttons
+"Try again" and "Leave" in the place of the question box that stood behind it. At the end: the epilogue, then **the card**.
+
+| Part | Where |
+|---|---|
+| Numbers of a map, sums, rank, the way, the author's lines, the part `card` of a file | `campaign/card` |
+| What a map has to tell, noted at its end | `numbers_of_map` in `app/campaign_game` |
+| Playing time | `app/play_time`, asked by the main loop |
+| The words of both pages | `result_page`, `last_result_page`, `card_page` in `app/campaign_boxes` |
+| The two windows, one metal box each; the card stands alone before the stars, so it covers no painting | `ui/campaign_pages` |
+
+**What is counted, and by whom.** Goals, colonies, people, technologies and leaders are read from the map as it ended. Battles and ships come from the record every game of the Remake keeps of the player's empire
+([`empire-record.md`](empire-record.md)): nothing is counted twice, a turn does nothing new, and no random number is drawn. A record with a gap says nothing about them. **What nobody has noted is a dash, and so is every sum with it**, never a number
+that is too small. Playing time stands still without a key or a click for five minutes, and a pause of the PC counts a minute at most; a run by a machine measures none.
+
+**Medals and points are there or not** for the whole campaign (`awards_of()`): medals when a map has any, points when a goal, an ending or a silver mark gives some. Without them there is no line, no column, no sum and no rank, also in the window of
+the stations. Columns for attempts, battles and ships are there when one map has something to tell. A narrow window leaves out battles, then ships destroyed, ships lost and attempts.
+
+**Ranks without the author's names** are measured by the points the goals of the maps on this way and its ending have together (`points_to_have()`), at 0, 25, 50, 75 and 100 per cent: who reaches all of them on normal has the
+highest one, and speed or a higher level makes up for a goal that was missed.
+
+**The way** has a stop for each map and the ending. A `?` below a stop: from the place before it the story could have gone to another map or ending that the player has not come to, on any way of this run. What is told and chosen in between is passed through. Titles of places not
+seen are never told, only how many maps and endings there are.
+
+**In the files.** A part `card` in the save and in the file of the run (lower-case letters: a program from before keeps it and passes over it, and its minor version stays). `map <place> <station> <turns> <attempts> <points>`, then 13 numbers in the order of
+`Figure` (-1 = not known) and three words with a bit for each leader, or `-`; `tried <station> <attempt> <maps behind> <turns> <seconds>` for the failed attempts at the map he stands at; only in a save `now <station> <attempt> <maps behind> <turn> <seconds>`, the
+playing time, which counts only for a save of exactly this turn. Each line names its map, so what an older program has played on in between takes no wrong numbers. A line that is none of these, or fits no map, says nothing. Two visits of a station are the same whatever the card knows of them
+(`same_visit`).
+
+**Filled in by us:** the five names of the ranks and their borders, `on` of a line, the limits (5 ranks, 10 lines), the minute and the five minutes of the playing time, leaders but no ships under "With you on every map" (a ship has no number that stays the same over several maps).
+
+**Not built:** the list of the best, the card as a picture, medals in the list of the campaigns.

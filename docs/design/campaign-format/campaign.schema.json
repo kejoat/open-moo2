@@ -36,6 +36,20 @@
       "description": "Whether the player may stay on a map he has won and play on, as long as a goal is open that need not be reached (default: true). A map can say otherwise."
     },
     "research": { "$ref": "#/$defs/research", "description": "What research may do on every map that does not say otherwise." },
+    "ranks": {
+      "type": "array",
+      "maxItems": 5,
+      "description": "The ranks on the card at the end, from the lowest one on; each begins with more points than the one before. Left out: five names of the game (docs/campaign-start-guide.md section 16).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["points", "name"],
+        "properties": {
+          "points": { "type": "integer", "minimum": 0, "maximum": 1000000000, "description": "Of the whole campaign, after the per cent of the difficulty." },
+          "name": { "$ref": "#/$defs/textKey" }
+        }
+      }
+    },
     "player": {
       "type": "object",
       "additionalProperties": false,
@@ -684,6 +698,17 @@
               "picture": { "$ref": "#/$defs/picture" }
             }
           }
+        },
+        "card_lines": {
+          "type": "array",
+          "maxItems": 10,
+          "description": "Lines of the author on the card of this ending.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text"],
+            "properties": { "when": { "$ref": "#/$defs/condition" }, "text": { "$ref": "#/$defs/textKey" } }
+          }
         }
       }
     },
@@ -981,6 +1006,21 @@
           "properties": {
             "gold_turns": { "$ref": "#/$defs/number" },
             "silver_turns": { "$ref": "#/$defs/number" }
+          }
+        },
+        "result_lines": {
+          "type": "array",
+          "maxItems": 10,
+          "description": "Lines of the author on the page after the map.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text"],
+            "properties": {
+              "on": { "$ref": "#/$defs/id", "description": "Only for this result of the map, as for a link; left out: for every one but a defeat." },
+              "when": { "$ref": "#/$defs/condition" },
+              "text": { "$ref": "#/$defs/textKey" }
+            }
           }
         },
         "links": { "$ref": "#/$defs/links" }
