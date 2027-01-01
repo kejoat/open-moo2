@@ -258,12 +258,17 @@ std::string quoted_title(std::string_view title, std::size_t most) {
     std::ranges::replace_if(out, [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
     // The straight one, and every sign that is read as one: double quotes of all languages, angle quotes, a double
     // prime.
-    for (const std::string_view mark : {"\"", "\u201c", "\u201d", "\u201e", "\u201f", "\u00ab", "\u00bb", "\u2033",
-                                        "\u2036", "\u275d", "\u275e", "\u301d", "\u301e", "\u301f", "\uff02"}) {
+    for (const std::string_view mark :
+         {"\"", "\u201c", "\u201d", "\u201e", "\u201f", "\u00ab", "\u00bb", "\u2033", "\u2036", "\u275d", "\u275e",
+          "\u301d", "\u301e", "\u301f", "\uff02",
+          // and the single ones, of which two look like a double one
+          "`", "\u00b4", "\u2018", "\u2019", "\u201a", "\u201b", "\u2032", "\u2035", "\u2039", "\u203a", "\uff07"}) {
         for (std::size_t at = out.find(mark); at != std::string::npos; at = out.find(mark, at + 1)) {
             out.replace(at, mark.size(), "'");
         }
     }
+    const auto twice = std::ranges::unique(out, [](char a, char b) { return a == '\'' && b == '\''; });
+    out.erase(twice.begin(), twice.end());
     return '"' + out + '"';
 }
 
