@@ -168,6 +168,8 @@ bool arm_loaded_briefing(Session& session, ui::Screen& map);
 [[nodiscard]] std::string campaign_leave_text(const Session& session, bool to_menu = true);
 // The sections of the running campaign for a save of `game`, whose ship groups and locked treaties go with them.
 void write_campaign(const Session& session, const save::SaveFile* game, save::Sidecar& sidecar);
+// After a load: how long the map of the save has been played so far (Session::play_time).
+void restore_play_time(Session& session);
 // The campaign of a loaded save; null for a game without one, an error when its parts do not fit together. `game` gets
 // the ship groups and locked treaties. `session` gives the language of the ships' names.
 [[nodiscard]] Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(

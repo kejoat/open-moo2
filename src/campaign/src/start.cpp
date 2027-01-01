@@ -275,6 +275,8 @@ public:
                 map(out, s.map);
             }
             settle_all(s.ending.epilogue);
+            settle_all(s.map.result_lines);
+            settle_all(s.ending.card_lines);
             settle_all(s.sequence.steps);
             fork(s.fork);
             settle_all(s.links);
@@ -506,7 +508,8 @@ bool asks_picks(const Campaign& campaign) noexcept {
         const auto option = [](const ForkOption& o) { return any_asks_pick(o.needs); };
         return std::ranges::any_of(s.links, when) || std::ranges::any_of(s.sequence.steps, when) ||
                std::ranges::any_of(s.fork.options, option) || std::ranges::any_of(s.map.briefing, when) ||
-               std::ranges::any_of(s.ending.epilogue, when) || std::ranges::any_of(s.map.goals, rule) ||
+               std::ranges::any_of(s.ending.epilogue, when) || std::ranges::any_of(s.map.result_lines, when) ||
+               std::ranges::any_of(s.ending.card_lines, when) || std::ranges::any_of(s.map.goals, rule) ||
                std::ranges::any_of(s.map.failures, rule) || std::ranges::any_of(s.map.triggers, rule) ||
                std::ranges::any_of(s.map.guide.steps, step);
     });

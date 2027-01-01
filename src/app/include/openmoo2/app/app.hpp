@@ -20,6 +20,7 @@
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/app/own_files.hpp"
+#include "openmoo2/app/play_time.hpp"
 #include "openmoo2/app/pointer_clock.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
@@ -519,6 +520,7 @@ struct Session {
         build_waits.clear();
         scouts.clear();
         records.reset();
+        play_time.begin();
         seats.reset();
         door.reset();
         far_people.clear();
@@ -674,6 +676,7 @@ struct Session {
     std::vector<Scout> scouts{};
     // What the game notes about each person's empire at every turn end (#2416, empire_records.hpp); null = nothing yet.
     std::shared_ptr<const sim::EmpireRecords> records{};
+    PlayTime play_time{};  // of this attempt at the map of a campaign, for its card (#2929)
     struct EditionCheck;
     std::unique_ptr<EditionCheck> edition_check;
     // Starts the edition check of the data folder on its own thread (warnings arrive in the log when it is done).

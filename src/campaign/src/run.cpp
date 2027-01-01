@@ -272,14 +272,49 @@ MapResult judge_map(const Run& run, const Station& station, const sim::Mission& 
     return out;
 }
 
+namespace {
+// The numbers of an attempt go into the run: with the map that is over, or into what was tried before the next attempt.
+// Called before the run counts on: `attempts` is still the one that has ended.
+void note_numbers(Run& run, const MapResult& result, MapNumbers numbers, bool again) {
+    if (!numbers.known()) {
+        run.tried.reset();
+        if (!again && !run.numbers.empty()) {
+            run.numbers.resize(run.results.size());
+        }
+        return;
+    }
+    // Attempts nobody has noted make the sum unknown, not smaller.
+    const std::optional<Tried> before = run.attempts <= 1 ? std::optional{Tried{}} : run.tried;
+    const std::int64_t seconds = numbers.at(Figure::seconds);
+    const std::int64_t together =
+        !before || before->seconds < 0 || seconds < 0 ? kNotKnown : std::min(before->seconds + seconds, kHighestFigure);
+    if (again) {
+        run.tried.reset();
+        if (before) {
+            run.tried =
+                Tried{.turns = std::min(before->turns + std::max<std::int64_t>(result.turns, 0), kHighestFigure),
+                      .seconds = together};
+        }
+        return;
+    }
+    numbers.set(Figure::failed_turns, before ? before->turns : kNotKnown);
+    numbers.set(Figure::seconds, together);
+    run.numbers.resize(run.results.size());
+    run.numbers.back() = numbers;
+    run.tried.reset();
+}
+}  // namespace
+
 Run after_map(const Campaign& campaign, const Run& run, const Station& station, const sim::MissionState& state,
-              const MapResult& result, Bag bag) {
+              const MapResult& result, Bag bag, MapNumbers numbers) {
     Run out = run;
     const std::string next = next_station(campaign, station, result.result, state.variables, run.level);
     if (next.empty()) {
+        note_numbers(out, result, numbers, true);
         ++out.attempts;
     } else {
         out.results.push_back(result);
+        note_numbers(out, result, numbers, false);
         out.station = next;
         out.attempts = 1;
         out.variables = state.variables;

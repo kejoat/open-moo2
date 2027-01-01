@@ -102,6 +102,7 @@ struct TakenBehind {
     int hull = 5, officer_hull = 5;
     // One of them takes leaders when no map takes ships any more: an officer goes there without his ship.
     bool officer_alone = false;
+    bool money = false, technologies = false;
     // Whether one of them can take this ship. Its officer comes along with it or not at all.
     [[nodiscard]] bool takes(const sim::FleetShip& ship) const {
         return ships && ship.design.hull <= (ship.officer >= 0 ? officer_hull : hull);
@@ -123,6 +124,8 @@ void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& 
 // The end of a map: what stayed in the bag when it began, and what the empire has now. A leader who was hired anew
 // keeps the higher experience of the two. One who died in our service or was let go is gone. `rules`: to tell the
 // designs a new game begins with from those of the player, which go first; null = all count as the player's.
+// A bit for each leader who serves the empire now.
+[[nodiscard]] std::array<std::uint32_t, sim::kLeaderWords> serving_leaders(const sim::TurnState& game, int empire);
 [[nodiscard]] Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire, bool ships = true,
                             bool designs = true, const sim::DesignRules* rules = nullptr);
 

@@ -8,8 +8,9 @@
 //
 // Layout, little-endian: 16 bytes of magic, version major and minor (16 bits each), then sections: a tag of four
 // letters, a length (32 bits), the bytes. META (who plays, where he stands) first, CAMP (the stations), CDEF (the
-// files, pack_files), last SUMS: the SHA-256 of all before it. A tag with a capital first letter that the reader does
-// not know refuses the file, another one is kept.
+// files, pack_files), card (what the card tells of each map, card.hpp; only when there is any), last SUMS: the SHA-256
+// of all before it. A tag with a capital first letter that the reader does not know refuses the file, another one is
+// kept.
 #include <array>
 #include <cstddef>
 #include <cstdint>

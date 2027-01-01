@@ -3,8 +3,10 @@
 #include "campaign_boxes.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <format>
+#include <initializer_list>
 #include <iterator>
 #include <memory>
 #include <optional>
@@ -14,6 +16,7 @@
 #include "campaign_runs.hpp"
 #include "campaign_script.hpp"
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/campaign/card.hpp"
 #include "openmoo2/campaign/start.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/galaxy_inputs.hpp"
@@ -406,21 +409,132 @@ std::string result_title(const Session& session, const campaign::MapResult& resu
                                                 : campaign_words(session, "The map ends", "Die Karte endet");
 }
 
-// The numbers of a map that has ended: turns, medal, points.
-std::string result_numbers(const Session& session, const campaign::Package& package,
-                           const campaign::MapResult& result) {
-    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
-    std::string text = std::format("\n\n{}: {}", say("Turns", "Spielzüge"), result.turns);
-    if (package.campaign.saving != campaign::Saving::never && result.result != sim::kMissionLost) {
-        const std::string medal = result.medal == campaign::Medal::gold     ? say("gold", "Gold")
-                                  : result.medal == campaign::Medal::silver ? say("silver", "Silber")
-                                                                            : say("bronze", "Bronze");
-        if (result.medal != campaign::Medal::none) {
-            text += std::format("\n{}: {}", say("Medal", "Medaille"), medal);
-        }
-        text += std::format("\n{}: {}", say("Points", "Punkte"), result.points);
+// "3 h 12 min"; a dash when nobody has measured it.
+std::string time_words(std::int64_t seconds) {
+    constexpr std::int64_t kMinute = 60;
+    if (seconds < 0) {
+        return "-";
     }
-    return text;
+    const std::int64_t minutes = std::max<std::int64_t>((seconds + kMinute / 2) / kMinute, 1);
+    return minutes < kMinute ? std::format("{} min", minutes)
+                             : std::format("{} h {:02} min", minutes / kMinute, minutes % kMinute);
+}
+std::string figure_words(std::int64_t n) {
+    return n < 0 ? std::string{"-"} : std::to_string(n);
+}
+// Two or three numbers behind each other, "3, 1"; one that nobody knows makes them all a dash.
+std::string figures_words(std::initializer_list<std::int64_t> numbers) {
+    std::string out;
+    for (const std::int64_t n : numbers) {
+        if (n < 0) {
+            return "-";
+        }
+        out += (out.empty() ? "" : ", ") + std::to_string(n);
+    }
+    return out;
+}
+
+ui::MedalSign medal_sign(campaign::Medal medal) {
+    switch (medal) {
+        case campaign::Medal::gold:
+            return ui::MedalSign::gold;
+        case campaign::Medal::silver:
+            return ui::MedalSign::silver;
+        case campaign::Medal::bronze:
+            return ui::MedalSign::bronze;
+        case campaign::Medal::none:
+            break;
+    }
+    return ui::MedalSign::none;
+}
+std::string medal_words(const Session& session, campaign::Medal medal) {
+    return medal == campaign::Medal::gold     ? campaign_words(session, "gold", "Gold")
+           : medal == campaign::Medal::silver ? campaign_words(session, "silver", "Silber")
+           : medal == campaign::Medal::bronze ? campaign_words(session, "bronze", "Bronze")
+                                              : std::string{};
+}
+
+// Battles and ships of a map or of the whole way; nothing of what never happened.
+void add_war_facts(const Session& session, std::vector<ui::PageFact>& to,
+                   const std::function<std::int64_t(campaign::Figure)>& of) {
+    using enum campaign::Figure;
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    const auto any = [&](std::initializer_list<campaign::Figure> all) {
+        return std::ranges::any_of(all, [&](campaign::Figure f) { return of(f) != 0; });
+    };
+    if (of(battles_drawn) > 0) {
+        to.push_back({.label = say("Battles won, lost, undecided", "Kämpfe: Siege, Niederlagen, offen"),
+                      .value = figures_words({of(battles_won), of(battles_lost), of(battles_drawn)})});
+    } else if (any({battles_won, battles_lost})) {
+        to.push_back({.label = say("Battles won, lost", "Kämpfe gewonnen, verloren"),
+                      .value = figures_words({of(battles_won), of(battles_lost)})});
+    }
+    if (any({ships_lost, ships_destroyed})) {
+        to.push_back({.label = say("Ships lost, destroyed", "Schiffe verloren, zerstört"),
+                      .value = figures_words({of(ships_lost), of(ships_destroyed)})});
+    }
+}
+
+// What the page tells of a map in numbers.
+std::vector<ui::PageFact> result_facts(const Session& session, const campaign::Package& package,
+                                       const campaign::MapResult& result, const campaign::MapNumbers& numbers,
+                                       bool goals_named) {
+    using enum campaign::Figure;
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    const campaign::Awards awards = campaign::awards_of(package.campaign);
+    std::vector<ui::PageFact> out{{.label = say("Turns", "Spielzüge"), .value = std::to_string(result.turns)}};
+    if (result.attempts > 1) {
+        out.push_back({.label = say("Attempt", "Versuch"), .value = std::to_string(result.attempts)});
+    }
+    if (awards.medals && result.medal != campaign::Medal::none) {
+        out.push_back({.label = say("Medal", "Medaille"),
+                       .value = medal_words(session, result.medal),
+                       .medal = medal_sign(result.medal)});
+    }
+    if (awards.points && result.result != sim::kMissionLost) {
+        out.push_back({.label = say("Points", "Punkte"), .value = std::to_string(result.points)});
+    }
+    if (!goals_named && numbers.at(goals_of) > 0) {
+        out.push_back({.label = say("Goals reached", "Ziele erreicht"),
+                       .value = std::format("{} / {}", numbers.at(goals), numbers.at(goals_of))});
+    }
+    if (!numbers.known()) {
+        return out;
+    }
+    add_war_facts(session, out, [&numbers](campaign::Figure f) { return numbers.at(f); });
+    out.push_back({.label = say("Colonies", "Kolonien"), .value = figure_words(numbers.at(colonies))});
+    out.push_back({.label = say("Population", "Bevölkerung"), .value = figure_words(numbers.at(people))});
+    out.push_back({.label = say("Technologies", "Technologien"), .value = figure_words(numbers.at(technologies))});
+    if (numbers.at(seconds) > 0) {
+        out.push_back({.label = say("Playing time", "Spielzeit"), .value = time_words(numbers.at(seconds))});
+    }
+    return out;
+}
+
+// What of the bag a later map can take, in one sentence. What really arrives says the page before that map.
+std::string can_come_along(const Session& session, const campaign::Package& package, std::string_view ended,
+                           const campaign::Run& next, const std::string& money_unit) {
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    const campaign::TakenBehind takes = campaign::taken_behind(package.campaign, ended, next.level);
+    std::string out;
+    const auto add = [&](std::size_t n, std::string_view one, std::string_view many) {
+        if (n > 0) {
+            out += std::format("{}{} {}", out.empty() ? "" : ", ", n, n == 1 ? one : many);
+        }
+    };
+    if (takes.money && next.bag.money > 0) {
+        add(static_cast<std::size_t>(next.bag.money), money_unit, money_unit);
+    }
+    if (takes.technologies) {
+        add(next.bag.technologies.size(), say("technology", "Technologie"), say("technologies", "Technologien"));
+    }
+    if (takes.leaders) {
+        add(next.bag.leaders.size(), say("leader", "Anführer"), say("leaders", "Anführer"));
+    }
+    const auto ships = static_cast<std::size_t>(
+        std::ranges::count_if(next.bag.ships, [&takes](const sim::FleetShip& s) { return takes.takes(s); }));
+    add(ships, say("ship", "Schiff"), say("ships", "Schiffe"));
+    return out.empty() ? out : say("Can come along: ", "Kann mitkommen: ") + out + ".";
 }
 
 // The boxes behind `index`, each opening the next one.
@@ -913,49 +1027,88 @@ std::vector<CampaignBox> goal_boxes(const Session& session, const CampaignGame& 
     return out;
 }
 
-std::vector<CampaignBox> result_boxes(const Session& session, const CampaignGame& game,
-                                      const campaign::MapResult& result) {
+ui::CampaignResultPage result_page(const Session& session, const CampaignGame& game, const campaign::MapResult& result,
+                                   const campaign::Run& next) {
     const Words words{session, *game.package, game.run, game.state.variables};
     const campaign::Map& map = game.station().map;
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
-    std::string text = words.say(game.station().title) + "\n";
+    const bool again = next.station == game.run.station;
+    ui::CampaignResultPage out{.title = result_title(session, result), .map = words.say(game.station().title)};
     for (std::size_t i = 0; i < map.goals.size() && i < game.state.goals.size(); ++i) {
         const sim::GoalProgress& goal = game.state.goals[i];
         if (goal.shown) {
-            text += std::format("\n- {} ({})", campaign::goal_sentence(words.texts, map.goals[i], words.context),
-                                goal.state == sim::GoalState::reached  ? say("reached", "erreicht")
-                                : goal.state == sim::GoalState::failed ? say("missed", "verfehlt")
-                                                                       : say("not reached", "nicht erreicht"));
+            using State = ui::CampaignResultPage::Goal::State;
+            const bool reached = goal.state == sim::GoalState::reached, missed = goal.state == sim::GoalState::failed;
+            out.goals.push_back({.state = reached  ? State::reached
+                                          : missed ? State::missed
+                                                   : State::open,
+                                 .text = campaign::goal_sentence(words.texts, map.goals[i], words.context),
+                                 .word = reached  ? say("reached", "erreicht")
+                                         : missed ? say("missed", "verfehlt")
+                                                  : say("not reached", "nicht erreicht")});
         }
     }
-    const std::size_t before = text.size();
     // A failure that has come true holds as long as its rule asks.
     for (std::size_t i = 0; i < map.failures.size() && i < game.state.failures_held.size(); ++i) {
         if (result.result == sim::kMissionLost &&
             game.state.failures_held[i] >= std::max<std::int64_t>(game.mission.failures[i].hold_turns, 1)) {
-            text += std::format("\n- {}: {}", say("Defeat", "Niederlage"),
-                                campaign::failure_sentence(words.texts, map.failures[i], words.context));
+            out.why.push_back(campaign::failure_sentence(words.texts, map.failures[i], words.context));
         }
     }
-    if (result.result == sim::kMissionLost && text.size() == before) {
-        if (const std::string why = usual_defeat(session, game); !why.empty()) {
-            text += std::format("\n- {}: {}", say("Defeat", "Niederlage"), why);
+    if (result.result == sim::kMissionLost && out.why.empty()) {
+        if (std::string why = usual_defeat(session, game); !why.empty()) {
+            out.why.push_back(std::move(why));
         }
     }
-    text += result_numbers(session, *game.package, result);
-    return {{result_title(session, result), std::move(text)}};
+    const campaign::MapNumbers numbers = again || next.numbers.empty() ? campaign::MapNumbers{} : next.numbers.back();
+    out.facts = result_facts(session, *game.package, result, numbers, true);
+    if (!again) {
+        out.along = can_come_along(session, *game.package, game.run.station, next, words.context.money_unit);
+    }
+    for (const std::string& key : campaign::lines_now(game.package->campaign, map.result_lines, game.state.variables,
+                                                      game.run.level, result.result)) {
+        out.lines.push_back(words.say(key));
+    }
+    out.go = again ? say("Try again", "Noch einmal") : say("Continue", "Weiter");
+    out.leave = again ? say("Leave", "Aufhören") : std::string{};
+    return out;
 }
 
-std::vector<CampaignBox> last_result_boxes(const Session& session, const campaign::Package& package,
-                                           const campaign::Run& run) {
-    if (run.results.empty()) {
-        return {};
-    }
+ui::CampaignResultPage last_result_page(const Session& session, const campaign::Package& package,
+                                        const campaign::Run& run) {
     const campaign::MapResult& result = run.results.back();
     const campaign::Station* const map = package.campaign.station(result.station);
-    const std::string title =
-        map != nullptr ? title_without_game(session, package, run, *map, session.story_names.get()) : result.station;
-    return {{result_title(session, result), title + result_numbers(session, package, result)}};
+    ui::CampaignResultPage out{
+        .title = result_title(session, result),
+        .map = result.station,
+        .facts = result_facts(session, package, result, campaign::numbers_of(run, run.results.size() - 1), false),
+        .go = campaign_words(session, "Continue", "Weiter")};
+    if (map == nullptr) {
+        return out;
+    }
+    const save::SaveFile* const names = session.story_names.get();
+    out.map = title_without_game(session, package, run, *map, names);
+    campaign::Run there = run;
+    there.station = map->id;
+    const Words words{session, package, there, run.variables, names};
+    out.along = can_come_along(session, package, map->id, run, words.context.money_unit);
+    for (const std::string& key :
+         campaign::lines_now(package.campaign, map->map.result_lines, run.variables, run.level, result.result)) {
+        out.lines.push_back(words.say(key));
+    }
+    return out;
+}
+
+ui::Transition show_result_page(Session& session, ui::CampaignResultPage page, ui::CampaignPage::Hooks hooks) {
+    auto art = session.assets ? ui::load_metal_art(*session.assets)
+                              : Expected<std::shared_ptr<const ui::MetalArt>, std::string>{
+                                    Unexpected<std::string>{std::string{"no data folder is open"}}};
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "campaign: the page after the map is not shown: {}", art.error());
+        return hooks.go();
+    }
+    return ui::Transition::push(
+        std::make_unique<ui::CampaignResultScreen>(std::move(*art), std::move(page), std::move(hooks)));
 }
 
 std::string campaign_title(const Session& session, const campaign::Package& package) {
@@ -989,16 +1142,22 @@ std::string history_words(const Session& session, const campaign::Package& packa
         constexpr std::size_t kMostTold = 20;
         return std::span{all}.last(std::min(all.size(), kMostTold));
     };
+    const campaign::Awards awards = campaign::awards_of(package.campaign);
     std::string out;
     for (const campaign::MapResult& r : last_of(run.results)) {
         const campaign::Station* const map = package.campaign.station(r.station);
         const std::string end = r.result == sim::kMissionWon    ? say("won", "gewonnen")
                                 : r.result == sim::kMissionLost ? say("lost", "verloren")
                                                                 : say("ended", "beendet");
-        out += std::format("{}{}: {}, {} {}, {} {}", out.empty() ? "" : "\n",
+        out += std::format("{}{}: {}, {} {}", out.empty() ? "" : "\n",
                            map != nullptr ? title_without_game(session, package, run, *map, saved.get()) : r.station,
-                           end, r.turns, r.turns == 1 ? say("turn", "Spielzug") : say("turns", "Spielzüge"), r.points,
-                           r.points == 1 ? say("point", "Punkt") : say("points", "Punkte"));
+                           end, r.turns, r.turns == 1 ? say("turn", "Spielzug") : say("turns", "Spielzüge"));
+        if (awards.medals && r.medal != campaign::Medal::none) {
+            out += ", " + medal_words(session, r.medal);
+        }
+        if (awards.points) {
+            out += std::format(", {} {}", r.points, r.points == 1 ? say("point", "Punkt") : say("points", "Punkte"));
+        }
     }
     for (const campaign::Decision& d : last_of(run.decisions)) {
         const campaign::Station* const fork = package.campaign.station(d.station);
@@ -1029,29 +1188,194 @@ std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Pa
     for (const campaign::Page& page : campaign::pages_now(package.campaign, run, station.ending.epilogue)) {
         out.push_back({words.say(station.title), words.say(page.text)});
     }
-    if (package.campaign.saving == campaign::Saving::never) {
+    return out;
+}
+
+ui::CampaignCardPage card_page(const Session& session, const campaign::Package& package, const campaign::Run& run,
+                               const CampaignSeat& seat, const std::vector<std::string>& seen, bool again) {
+    using enum campaign::Figure;
+    const Words words{session, package, run, seat};
+    const campaign::Campaign& story = package.campaign;
+    const campaign::Ending& ending = story.station(run.station)->ending;
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    const campaign::Awards awards = campaign::awards_of(story);
+    const campaign::Score score = campaign::score_of(run, ending);
+    ui::CampaignCardPage out{
+        .title = ending.victory ? say("Campaign won", "Kampagne gewonnen") : say("Campaign over", "Kampagne beendet"),
+        .campaign = words.say(story.title),
+        .ending = words.say(story.station(run.station)->title),
+        .way_title = say("Your way", "Dein Weg"),
+        .map_head = say("Map", "Karte"),
+        .done = say("Done", "Fertig"),
+        .again = again ? say("Another way", "Anderer Weg") : std::string{}};
+    if (awards.points) {
+        const auto rank = campaign::rank_of(story, run, ending);
+        constexpr std::array<std::array<std::string_view, 2>, campaign::kMostRanks> kRanks{{{"Cadet", "Kadett"},
+                                                                                            {"Lieutenant", "Leutnant"},
+                                                                                            {"Captain", "Kapitän"},
+                                                                                            {"Commodore", "Kommodore"},
+                                                                                            {"Admiral", "Admiral"}}};
+        if (rank) {
+            out.rank =
+                rank->name.empty() ? say(kRanks.at(rank->place)[0], kRanks.at(rank->place)[1]) : words.say(rank->name);
+        }
+        const std::string level = score.percent < 100   ? say("easy", "leicht")
+                                  : score.percent > 100 ? say("hard", "schwer")
+                                                        : say("normal", "normal");
+        out.points = std::to_string(score.total);
+        out.points_about = score.percent == 100
+                               ? std::format("{}, {}", say("points", "Punkte"), level)
+                               : std::format("{}, {}: {} %", say("points", "Punkte"), level, score.percent);
+    }
+
+    const campaign::StoryWay way = campaign::way_through(story, run, seen);
+    for (std::size_t i = 0; i < way.stops.size(); ++i) {
+        const bool end = i >= run.results.size();
+        out.way.push_back(
+            {.sign = end ? say("End", "Ende") : std::to_string(i + 1), .other = way.stops[i].other > 0, .end = end});
+    }
+    const auto unseen = [&](std::size_t n, std::string_view one, std::string_view many) {
+        return n == 0 ? std::string{} : std::format("{} {}", n, n == 1 ? one : many);
+    };
+    const std::string maps = unseen(way.maps_unseen, say("map", "Karte"), say("maps", "Karten"));
+    const std::string ends = unseen(way.endings_unseen, say("ending", "Ende"), say("endings", "Enden"));
+    if (!maps.empty() || !ends.empty()) {
+        out.unseen = say("Not seen yet: ", "Noch nicht gesehen: ") + maps +
+                     (maps.empty() || ends.empty() ? "" : say(" and ", " und ")) + ends;
+    }
+
+    // The table. A column nothing fills is not there.
+    const auto column = [&](std::string head, int rank, const auto& cell, std::string sum, bool medals = false) {
+        out.columns.push_back({.head = std::move(head), .rank = rank, .medals = medals});
+        for (std::size_t i = 0; i < out.rows.size(); ++i) {
+            out.rows[i].cells.push_back(cell(i));
+        }
+        out.sums.cells.push_back(std::move(sum));
+    };
+    const auto numbers = [&run](std::size_t i) { return campaign::numbers_of(run, i); };
+    for (std::size_t i = 0; i < run.results.size(); ++i) {
+        const campaign::MapResult& r = run.results[i];
+        const campaign::Station* const map = story.station(r.station);
+        // The title of an earlier map may name its places and empires, whose game is gone.
+        const std::string title = map == nullptr ? r.station
+                                  : i + 1 == run.results.size()
+                                      ? words.say(map->title)
+                                      : title_without_game(session, package, run, *map, Words::behind(session));
+        out.rows.push_back({.map = std::format("{}  {}", i + 1, title), .medal = medal_sign(r.medal)});
+    }
+    if (out.rows.empty()) {  // a story without a map: nothing to count
+        for (const std::string& key :
+             campaign::lines_now(story, ending.card_lines, run.variables, run.level, sim::kMissionWon)) {
+            out.lines.push_back(words.say(key));
+        }
         return out;
     }
-    // The title of an earlier map may name its places and empires, whose game is gone.
-    const auto title_of = [&](const campaign::Station& map) {
-        if (map.id == run.results.back().station) {
-            return words.say(map.title);
+    out.sums.map = say("In all", "Zusammen");
+    const auto any = [&](const auto& is) {
+        bool found = false;
+        for (std::size_t i = 0; i < run.results.size(); ++i) {
+            found = found || is(i);
         }
-        return title_without_game(session, package, run, map, Words::behind(session));
+        return found;
     };
-    const campaign::Score score = campaign::score_of(run, station.ending);
-    std::string text = words.say(package.campaign.title) + "\n";
-    for (const campaign::MapResult& r : run.results) {
-        const campaign::Station* map = package.campaign.station(r.station);
-        text += std::format("\n- {}: {} {}, {} {}", map != nullptr ? title_of(*map) : r.station, r.turns,
-                            r.turns == 1 ? say("turn", "Spielzug") : say("turns", "Spielzüge"), r.points,
-                            r.points == 1 ? say("point", "Punkt") : say("points", "Punkte"));
+    const auto sum = [&run](campaign::Figure f) { return campaign::sum_of(run, f); };
+    const auto pair = [](std::int64_t a, std::int64_t b) {
+        return a < 0 || b < 0 ? std::string{"-"} : std::format("{} / {}", a, b);
+    };
+    const auto known = [&](std::initializer_list<campaign::Figure> figures) {
+        return any([&](std::size_t i) {
+            return std::ranges::any_of(figures, [&](campaign::Figure f) { return numbers(i).at(f) > 0; });
+        });
+    };
+    if (awards.medals) {
+        column(
+            say("Medal", "Medaille"), 1, [&](std::size_t i) { return medal_words(session, run.results[i].medal); }, {},
+            true);
     }
-    text += std::format("\n\n{}: {}\n{}: {}\n{}: {} ({} %)", say("Turns in all", "Spielzüge zusammen"), score.turns,
-                        say("Points of the ending", "Punkte für das Ende"), score.ending, say("Result", "Ergebnis"),
-                        score.total, score.percent);
-    out.push_back({say("The campaign is over", "Die Kampagne ist zu Ende"), std::move(text)});
+    std::int64_t tries = 0;
+    for (const campaign::MapResult& r : run.results) {
+        tries += r.attempts;
+    }
+    column(
+        say("Turns", "Züge"), 0, [&](std::size_t i) { return std::to_string(run.results[i].turns); },
+        std::to_string(score.turns));
+    if (std::cmp_greater(tries, run.results.size())) {
+        column(
+            say("Attempts", "Versuche"), 4, [&](std::size_t i) { return std::to_string(run.results[i].attempts); },
+            std::to_string(tries));
+    }
+    if (known({goals_of})) {
+        column(
+            say("Goals", "Ziele"), 3,
+            [&](std::size_t i) { return pair(numbers(i).at(goals), numbers(i).at(goals_of)); },
+            pair(sum(goals), sum(goals_of)));
+    }
+    if (known({battles_won, battles_lost})) {
+        column(
+            say("Battles won", "Siege"), 7, [&](std::size_t i) { return figure_words(numbers(i).at(battles_won)); },
+            figure_words(sum(battles_won)));
+    }
+    if (known({ships_lost, ships_destroyed})) {
+        column(
+            say("Ships lost", "Verluste"), 5, [&](std::size_t i) { return figure_words(numbers(i).at(ships_lost)); },
+            figure_words(sum(ships_lost)));
+        column(
+            say("Destroyed", "Zerstört"), 6,
+            [&](std::size_t i) { return figure_words(numbers(i).at(ships_destroyed)); },
+            figure_words(sum(ships_destroyed)));
+    }
+    if (awards.points) {
+        column(
+            say("Points", "Punkte"), 2, [&](std::size_t i) { return std::to_string(run.results[i].points); },
+            std::to_string(score.maps + score.ending));
+        if (score.ending > 0) {
+            ui::CampaignCardPage::Row row{.map = say("Ending", "Ende"),
+                                          .cells = std::vector<std::string>(out.columns.size())};
+            row.cells.back() = std::to_string(score.ending);
+            out.rows.push_back(std::move(row));
+        }
+    }
+
+    const campaign::MapNumbers last = numbers(run.results.size() - 1);
+    if (std::cmp_greater(tries, run.results.size())) {
+        out.facts.push_back({.label = say("Turns with failed attempts", "Züge mit Fehlversuchen"),
+                             .value = figure_words(campaign::turns_with_failed(run))});
+    }
+    add_war_facts(session, out.facts, sum);
+    if (last.known()) {
+        out.facts.push_back(
+            {.label = say("Colonies at the end", "Kolonien am Ende"), .value = figure_words(last.at(colonies))});
+        out.facts.push_back(
+            {.label = say("Population at the end", "Bevölkerung am Ende"), .value = figure_words(last.at(people))});
+        out.facts.push_back({.label = say("Technologies at the end", "Technologien am Ende"),
+                             .value = figure_words(last.at(technologies))});
+    }
+    if (known({seconds})) {
+        out.facts.push_back({.label = say("Playing time", "Spielzeit"), .value = time_words(sum(seconds))});
+    }
+    for (const int leader : campaign::leaders_all_the_way(run)) {
+        if (std::string name = words.names.leader(leader); !name.empty()) {
+            out.with.push_back(std::move(name));
+        }
+    }
+    out.with_title = say("With you on every map", "Auf jeder Karte dabei");
+    for (const std::string& key :
+         campaign::lines_now(story, ending.card_lines, run.variables, run.level, sim::kMissionWon)) {
+        out.lines.push_back(words.say(key));
+    }
     return out;
+}
+
+ui::Transition show_card_page(Session& session, ui::CampaignCardPage page, ui::CampaignPage::Hooks hooks) {
+    auto art = session.assets ? ui::load_campaign_card_art(*session.assets)
+                              : Expected<std::shared_ptr<const ui::CampaignCardArt>, std::string>{
+                                    Unexpected<std::string>{std::string{"no data folder is open"}}};
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "campaign: the card is not shown: {}", art.error());
+        return hooks.go();
+    }
+    return ui::Transition::push(
+        std::make_unique<ui::CampaignCardScreen>(std::move(*art), std::move(page), std::move(hooks)));
 }
 
 namespace {

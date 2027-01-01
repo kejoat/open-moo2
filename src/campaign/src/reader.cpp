@@ -240,6 +240,9 @@ constexpr What kBriefing{"\"briefing\"", "\"briefing\""};
 constexpr What kGuide{"\"guide\"", "\"guide\""};
 constexpr What kGame{"\"game\"", "\"game\""};
 constexpr What kMedals{"\"medals\"", "\"medals\""};
+constexpr What kResultLine{"a line of \"result_lines\"", "eine Zeile von \"result_lines\""};
+constexpr What kCardLine{"a line of \"card_lines\"", "eine Zeile von \"card_lines\""};
+constexpr What kRank{"a rank", "ein Rang (\"ranks\")"};
 constexpr What kResearch{"\"research\"", "\"research\""};
 constexpr What kBring{"\"bring\"", "\"bring\""};
 constexpr What kBringMoney{"\"money\" in \"bring\"", "\"money\" in \"bring\""};
@@ -1289,6 +1292,49 @@ private:
         return out;
     }
 
+    // Lines on the page after a map (`ends` = they can ask how it ended) or on the card.
+    std::vector<CardLine> card_lines(const JsonValue& v, std::string_view key, What what, bool ends) {
+        std::vector<CardLine> out;
+        for (const JsonValue& l : list(v, key, 0, kMostCardLines)) {
+            if (!object(l, what)) {
+                continue;
+            }
+            if (ends) {
+                only(l, what, {"on", "when", "text"});
+            } else {
+                only(l, what, {"when", "text"});
+            }
+            if (const JsonValue* m = need(l, "text", what)) {
+                out.push_back({.on = ends && l.find("on") != nullptr ? id_in(l, "on", what) : std::string{},
+                               .text = key_of(*m, "text"),
+                               .when = known_condition(l, "when", Knows::story),
+                               .line = l.line});
+            }
+        }
+        return out;
+    }
+
+    // The names of the ranks, from the lowest one on: each needs more points than the one before.
+    void ranks(const JsonValue& v, Campaign& out) {
+        for (const JsonValue& r : list(v, "ranks", 0, kMostRanks)) {
+            if (!object(r, kRank)) {
+                continue;
+            }
+            only(r, kRank, {"points", "name"});
+            const std::int64_t points = need_whole(r, "points", kRank, 0, kHighestRank);
+            if (!out.ranks.empty() && points <= out.ranks.back().points) {
+                both(r.line,
+                     std::format("the ranks must rise: {} points do not stand behind {}", points,
+                                 out.ranks.back().points),
+                     std::format("Die Ränge müssen steigen: {} Punkte stehen nicht hinter {}", points,
+                                 out.ranks.back().points));
+            }
+            const JsonValue* const name = need(r, "name", kRank);
+            out.ranks.push_back(
+                {.points = points, .name = name != nullptr ? key_of(*name, "name") : std::string{}, .line = r.line});
+        }
+    }
+
     void goals(const JsonValue& v, Map& map) {
         for (const JsonValue& g : list(v, "goals", 1, kMaxGoals)) {
             if (!object(g, kGoal)) {
@@ -1989,10 +2035,10 @@ private:
         if (const JsonValue* m = v.find("map_of")) {
             later(m->line, {"\"map_of\" of a map", "\"map_of\" einer Karte"});
         }
-        only(v, kMap, {"date",     "id",       "kind",   "map_of",          "title",    "at",       "galaxy",
-                       "game",     "empires",  "others", "places",          "designs",  "research", "bring",
-                       "at_start", "briefing", "goals",  "failures",        "triggers", "guide",    "usual_victory",
-                       "play_on",  "medals",   "links",  "reserved_leaders"});
+        only(v, kMap, {"date",     "id",       "kind",   "map_of",           "title",       "at",       "galaxy",
+                       "game",     "empires",  "others", "places",           "designs",     "research", "bring",
+                       "at_start", "briefing", "goals",  "failures",         "triggers",    "guide",    "usual_victory",
+                       "play_on",  "medals",   "links",  "reserved_leaders", "result_lines"});
         if (v.find("map_of") == nullptr) {
             galaxy(v, map);
             others(v, map);
@@ -2042,6 +2088,7 @@ private:
             map.gold_turns = number_in(*m, "gold_turns", 1, kMaxNumber, map.gold_turns);
             map.silver_turns = number_in(*m, "silver_turns", 1, kMaxNumber, map.silver_turns);
         }
+        map.result_lines = card_lines(v, "result_lines", kResultLine, true);
     }
 
     void ending_station(const JsonValue& v, Ending& ending) {
@@ -2049,12 +2096,13 @@ private:
         if (const JsonValue* m = v.find("steps")) {
             later(m->line, {"\"steps\" of an ending", "\"steps\" eines Endes"});
         }
-        only(v, kEnding, {"id", "kind", "title", "at", "result", "points", "steps", "epilogue"});
+        only(v, kEnding, {"id", "kind", "title", "at", "result", "points", "steps", "epilogue", "card_lines"});
         if (const JsonValue* m = need(v, "result", kEnding)) {
             ending.victory = word<bool>(*m, "result", {{"victory", true}, {"defeat", false}});
         }
         ending.points = number_in(v, "points", 0, kMaxPoints, ending.points);
         ending.epilogue = pages(list(v, "epilogue", 0, kMaxEpilogue), kEpilogueText);
+        ending.card_lines = card_lines(v, "card_lines", kCardLine, false);
     }
 
     void station(const JsonValue& v, Campaign& out) {
@@ -2437,7 +2485,7 @@ private:
         format(v);
         only(v, kFile,
              {"$schema", "format", "format_version", "package", "start", "saving", "play_on", "player", "difficulty",
-              "rules", "choices", "variables", "script", "research", "scenes", "nodes"});
+              "rules", "choices", "variables", "script", "research", "scenes", "nodes", "ranks"});
         package(v, out);
         start(v, out);
         out.saving =
@@ -2456,6 +2504,7 @@ private:
                      std::format("\"script\" muss \"{}\" sein, nicht {}", kScriptFile, json_excerpt(*m)));
             }
         }
+        ranks(v, out);
         scenes(v, out);
         for (const JsonValue& s : list(v, "nodes", 1, kMaxStations)) {
             station(s, out);
@@ -2490,6 +2539,7 @@ private:
     }
 
     static constexpr std::int64_t kMaxPoints = 1'000'000;
+    static constexpr int kHighestRank = 1'000'000'000;
     static constexpr std::size_t kLongestName = 80;
     std::string_view file_;
     std::vector<Problem>& problems_;
