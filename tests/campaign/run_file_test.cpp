@@ -275,3 +275,24 @@ TEST_CASE("run file: every station behind a map knows its names, also in an olde
     CHECK(take_entrance(file, {.run = file.entrances[2].run}) == 2);
     CHECK(file.entrances[2].behind == names);
 }
+
+TEST_CASE("run file: a full file that learns of another way keeps the station where he stands (#2968)",
+          "[campaign][runs]") {
+    RunFile full = three();
+    for (std::int64_t n = 0; full.entrances.size() < 1000; ++n) {
+        (void)take_entrance(full, {.run = run_at("tale", {won("first", 100 + n)})});
+    }
+    const Run other = run_at("tale", {won("first", 5000)});
+    for (const std::size_t stands :
+         {std::size_t{0}, std::size_t{1}, std::size_t{3}, std::size_t{500}, std::size_t{999}}) {
+        INFO("stands at " << stands);
+        RunFile file = full;
+        file.current = stands;
+        const Entrance here = file.entrances[stands];
+        const std::size_t added = take_entrance(file, {.run = other});
+        CHECK(file.entrances.size() == 1000);
+        CHECK(file.entrances[added].run == other);
+        REQUIRE(file.current < file.entrances.size());
+        CHECK(file.entrances[file.current] == here);
+    }
+}
