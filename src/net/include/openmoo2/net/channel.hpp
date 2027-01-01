@@ -42,10 +42,11 @@ enum class Ended : std::uint8_t {
     other_parts,     // other rules, mods or another campaign (S51)
     no_seat,         // no place is free, or the secret is not right
     replaced,        // the same person has come back over another connection
-    full,            // too many connections wait at the door
+    full,            // too many strangers are at the door, or too many wrong codes came from here
     other_game,      // another game is open there now, in which he has no seat
+    wrong_code,      // the code is not right, or the line broke while it was checked (word_door.hpp)
 };
-inline constexpr Ended kLastEnded = Ended::other_game;
+inline constexpr Ended kLastEnded = Ended::wrong_code;
 [[nodiscard]] std::string_view to_string(Ended why) noexcept;  // for the log and tests
 
 struct Message {

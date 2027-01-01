@@ -24,6 +24,7 @@
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/seat_store.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "seat_keys.hpp"
 
 using namespace net_computers;
 using net::Bytes;
@@ -83,13 +84,14 @@ TEST_CASE("network game: a program that was closed comes back with its secret (#
     t.end_seat(0);
     t.sit(1);
     t.play_seat(1, 6);
-    const app::SeatSecret secret = net.guests.at(1)->secret();
-    // Another program with a wrong secret, or as somebody new, gets no seat.
-    for (const app::SeatSecret& wrong : {app::SeatSecret{9, 9, 9}, app::SeatSecret{}}) {
+    const app::SeatKey secret = net.guests.at(1)->secret();
+    // Another program with a wrong secret, or with a code that is none, gets no seat.
+    for (const app::SeatKey& wrong : {test::seat_key(9), *net::known_from_word("ABCDEFGH")}) {
         const auto thief = net.make_guest(
             77, net.guests.at(1)->host() ? app::make_game_list(t.player(1), {}, false) : app::GameList{}, {}, wrong);
         CHECK_FALSE(thief->join());
-        CHECK(thief->ended() == Ended::no_seat);
+        CHECK(thief->ended() == (wrong.word() ? Ended::wrong_code : Ended::no_seat));
+        CHECK_FALSE(thief->host().has_value());  // nothing of the game was said to him, not even its version
         CHECK(thief->final());
     }
     CHECK(net.guests.at(1)->here());
@@ -113,7 +115,7 @@ TEST_CASE("network game: another version or other mods are refused at both ends,
     app::GameList other = app::make_game_list(*program(t.data, std::nullopt), {}, false);
     const app::GameList good = other;
     other.build = "ffffffffff";
-    const auto stranger = net.make_guest(5, other);
+    const auto stranger = net.make_guest(5, other, {}, net.key_for(1));
     CHECK_FALSE(stranger->join());
     CHECK(stranger->ended() == Ended::other_version);
     CHECK(stranger->final());
@@ -124,7 +126,12 @@ TEST_CASE("network game: another version or other mods are refused at both ends,
 
     other = good;
     other.mods = {{.id = "example.mod", .version = "1.0.0", .sha256 = std::string(64, 'a')}};
-    const auto modder = net.make_guest(6, other);
+    net.steps(5000);
+    // The code has done its work, and the seat is his: only the other program is missing.
+    CHECK_FALSE(net.host->code(1).has_value());
+    CHECK(net.host->secrets().at(1) == stranger->secret());
+    REQUIRE(net.host->offer_anew(1));
+    const auto modder = net.make_guest(6, other, {}, net.key_for(1));
     CHECK_FALSE(modder->join());
     CHECK(modder->ended() == Ended::other_parts);
     REQUIRE_FALSE(modder->differences().empty());
@@ -134,7 +141,7 @@ TEST_CASE("network game: another version or other mods are refused at both ends,
     CHECK(net.host->refused().front().differences == stranger->differences());
     CHECK(net.host->refused().back().differences == modder->differences());
 
-    const auto friend_ = net.make_guest(1, good);
+    const auto friend_ = net.make_guest(1, good, {}, modder->secret());
     CHECK(friend_->join());
     CHECK(t.host->save == before);
 }
@@ -145,10 +152,9 @@ namespace {
 
 // Somebody who speaks the form of the packets, but says what he likes.
 struct Rogue {
-    Rogue(Net& n, bool sits) : net(n) {
+    Rogue(Net& n, bool sits, std::uint16_t seat = 2) : net(n) {
         channel = std::make_unique<net::Channel>(
-            net.connector.connect(net.place), [](std::uint8_t) { return std::optional{net::Channel::kMostBytes}; },
-            net.now);
+            net.dial(net.key_for(seat)), [](std::uint8_t) { return std::optional{net::Channel::kMostBytes}; }, net.now);
         if (!sits) {
             return;
         }
@@ -188,24 +194,35 @@ struct Rogue {
 
 }  // namespace
 
-TEST_CASE("network room: a full door remembers the refusal even when everyone has said hello", "[app][net]") {
+TEST_CASE("network game: one line for each seat is on its way at most, and the newest counts (#2595)", "[app][net]") {
     Net net({});
-    TwoTables t(test::make_galaxy_data("openmoo2-net-full"), 2, {1}, {}, net.wiring());
-    std::vector<std::unique_ptr<Rogue>> waiting;
-    for (std::size_t n = 0; n < app::NetHost::kMostAtTheDoor; ++n) {
-        waiting.push_back(std::make_unique<Rogue>(net, false));
-        waiting.back()->say(app::NetKind::hello, app::write_hello(app::own_hello(net.list)).value());
-    }
-    REQUIRE(net.host->refused().empty());
+    TwoTables t(test::make_galaxy_data("openmoo2-net-full"), 3, {1}, {}, net.wiring());
+    net.host->give_away(2);
+    const app::SeatKey his = net.guests.at(1)->secret();
+    std::vector<std::unique_ptr<net::Connection>> waiting;
+    const auto stand = [&waiting] {
+        std::ptrdiff_t out = 0;
+        for (const auto& line : waiting) {
+            while (line->receive()) {
+            }
+            out += line->open() ? 1 : 0;
+        }
+        return out;
+    };
     for (int n = 0; n < 20; ++n) {
-        const auto guest = net.connector.connect(net.place);
-        REQUIRE(guest);
-        net.step();
+        waiting.push_back(net.dial(his));
+        for (int k = 0; k < 10; ++k) {
+            net.step();
+            (void)stand();
+        }
+        CHECK(stand() == 1);
     }
-    CHECK(net.host->refused().size() == 16);
-    const auto room = net.host->waiting_room();
-    REQUIRE_FALSE(room.refused.empty());
-    CHECK(room.refused.front().why == Ended::full);
+    CHECK(net.guests.at(1)->here());  // whoever plays there stays, as long as nobody sits down in his place
+    // Somebody else gets in meanwhile.
+    const auto other = net.make_guest(2, app::make_game_list(t.player(1), {}, false));
+    CHECK(other->join());
+    net.steps(16'000);
+    CHECK(stand() == 0);
 }
 
 TEST_CASE("network game: a broken message ends one line and nothing else (#1971)", "[app][net]") {
@@ -316,7 +333,7 @@ TEST_CASE("network game: whoever asks without end waits, and has the limits of a
     net.open(t);
     net.host->give_away(1);
     first_is_done_at(*t.host);
-    Rogue rogue(net, true);
+    Rogue rogue(net, true, 1);
     // He names the turn he means. By an older word he does not sit: windows can wait that he has not read (#2721).
     const app::TurnWord now = net.host->told();
     for (const app::Request::Sit& old : {app::Request::Sit{.game = now.game, .stardate = now.stardate - 1},
@@ -349,18 +366,23 @@ TEST_CASE("network game: whoever asks without end waits, and has the limits of a
     CHECK(rogue.answers > 0);
     // Too many who only knock.
     std::vector<std::unique_ptr<net::Connection>> knocking;
-    for (int n = 0; n < 40; ++n) {
+    for (int n = 0; n < 200; ++n) {
         knocking.push_back(net.connector.connect(net.place));
     }
-    net.step();
-    net.step();
+    for (int n = 0; n < 5; ++n) {  // 64 are looked at in each
+        net.step();
+        while (rogue.channel->poll(net.now)) {
+        }
+    }
     const auto stands = [](const auto& line) {
         while (line->receive()) {  // hello, or the goodbye
         }
         return line->open();
     };
     const auto open = std::ranges::count_if(knocking, stands);
-    CHECK(open == static_cast<std::ptrdiff_t>(app::NetHost::kMostAtTheDoor));
+    CHECK(open == static_cast<std::ptrdiff_t>(net::WordHost::kMostUnproven));
+    CHECK(rogue.channel->ended() == Ended::no);  // he sits there and notices nothing
+    CHECK(net.host->refused().empty());          // strangers never come as far as the game
     // Who says nothing is sent away, and there is room again.
     net.steps(16000);
     CHECK(std::ranges::none_of(knocking, stands));
@@ -520,17 +542,16 @@ namespace {
 
 // A host that says what the test wants, after the usual beginning.
 struct OtherHost {
-    OtherHost(Net& n, app::GameList l) : net(n), list(std::move(l)) {}
+    OtherHost(Net& n, app::GameList l) : net(n), list(std::move(l)) { code = *net::known_from_word(words.offer(1)); }
     Millis step() {
         net.now += 10;
-        while (auto line = net.connector.accept()) {
+        while (auto line = words.accept()) {
             channel = std::make_unique<net::Channel>(
                 std::move(line), [](std::uint8_t) { return std::optional{net::Channel::kMostBytes}; }, net.now);
             ++lines;
             say(app::NetKind::hello, app::write_hello(app::own_hello(list)).value());
             say(app::NetKind::list, app::write_list(list).value());
-            say(app::NetKind::seat,
-                app::write_seat({.empire = seat, .secret = secret, .turn = app::TurnWord{}}).value());
+            say(app::NetKind::seat, app::write_seat({.empire = seat, .turn = app::TurnWord{}}).value());
         }
         while (channel) {
             const auto m = channel->poll(net.now);
@@ -557,14 +578,15 @@ struct OtherHost {
     app::GameList list;
     std::unique_ptr<net::Channel> channel{};
     sim::PlayerId seat = 1;
-    app::SeatSecret secret{1};
+    net::WordHost words{net.connector, [this] { return net.now; },
+                        [](const net::Connection&) { return net::Origin{"home"}; }};
+    app::SeatKey code{};
     int replies = 0, lines = 0;
 };
 
 }  // namespace
 
-TEST_CASE("network game: a host cannot give somebody another secret, and not fill his file of seats (#2877)",
-          "[app][net]") {
+TEST_CASE("network game: a host cannot fill the file of seats of somebody (#2877)", "[app][net]") {
     Net net({});
     TwoTables t(test::make_galaxy_data("openmoo2-net-other-secret"), 2, {});
     OtherHost host(net, app::make_game_list(*t.host, {}, true));
@@ -575,7 +597,7 @@ TEST_CASE("network game: a host cannot give somebody another secret, and not fil
     const auto session = program(t.data, std::nullopt);
     app::JoinedGame joined(
         *session, std::shared_ptr<net::Connector>(std::shared_ptr<void>{}, &net.connector), net.place, [] {},
-        [&net] { return net.now; });
+        [&net] { return net.now; }, host.code);
     joined.keep_seat_in(store, false);
     const auto steps = [&](int count) {
         for (int n = 0; n < count; ++n) {
@@ -585,7 +607,9 @@ TEST_CASE("network game: a host cannot give somebody another secret, and not fil
     };
     steps(200);
     REQUIRE(joined.guest().here());
-    CHECK(store->seat_at(net.place) == app::SeatSecret{1});
+    const app::SeatKey his = host.words.secret(1).value();
+    CHECK(his.seat_secret());
+    CHECK(store->seat_at(net.place) == his);
     // Another date with each word: it is not written each time.
     std::set<std::uint32_t> dates;
     for (std::uint32_t n = 0; n < 300; ++n) {
@@ -594,17 +618,16 @@ TEST_CASE("network game: a host cannot give somebody another secret, and not fil
         dates.insert(store->guest_seats().at(0).stardate);
     }
     CHECK(dates.size() <= 2);
-    // Another secret, or none, over the next line ends that one, and the file keeps his.
-    for (const app::SeatSecret& other : {app::SeatSecret{2}, app::SeatSecret{}}) {
-        host.secret = other;
+    // Another line, again and again: it is the same seat with the same secret, which no message can change.
+    for (int n = 0; n < 5; ++n) {
         const int before = host.lines;
         host.channel->end(net::Ended::cut);
         steps(1000);
-        CHECK(host.lines > before);  // he has come back and was given that one
-        CHECK_FALSE(joined.guest().here());
-        CHECK(joined.guest().secret() == app::SeatSecret{1});
+        CHECK(host.lines > before);  // he has come back
+        CHECK(joined.guest().here());
+        CHECK(joined.guest().secret() == his);
         CHECK(store->guest_seats().size() == 1);
-        CHECK(store->seat_at(net.place) == app::SeatSecret{1});
+        CHECK(store->seat_at(net.place) == his);
     }
 }
 
@@ -615,7 +638,7 @@ TEST_CASE("network game: the word of a host changes the screen of a guest only n
     const auto session = program(t.data, std::nullopt);
     app::JoinedGame joined(
         *session, std::shared_ptr<net::Connector>(std::shared_ptr<void>{}, &net.connector), net.place, [] {},
-        [&net] { return net.now; });
+        [&net] { return net.now; }, host.code);
     for (int n = 0; n < 200; ++n) {
         host.step();
         joined.frame();
@@ -647,7 +670,7 @@ TEST_CASE("network game: a guest takes only what he has asked for and what he ca
     OtherHost host(net, app::make_game_list(*t.host, {}, true));
     const auto guest = std::make_unique<app::NetGuest>([&] { return net.connector.connect(net.place); },
                                                        app::make_game_list(*program(t.data, std::nullopt), {}, false),
-                                                       [&] { return host.step(); });
+                                                       [&] { return host.step(); }, host.code);
     const auto steps = [&] {
         for (int n = 0; n < 20; ++n) {
             guest->pump(host.step());

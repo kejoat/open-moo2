@@ -137,9 +137,11 @@ bool Known::same(const Known& other) const noexcept {
 }
 
 bool Known::seat_secret() const noexcept {
-    // The name of a word has only its first byte.
-    return size == secret.value.size() && sodium_is_zero(secret.value.data(), size) == 0 &&
-           sodium_is_zero(name.data() + 1, name.size() - 1) == 0;
+    return size == secret.value.size() && sodium_is_zero(secret.value.data(), size) == 0 && !names_word(name);
+}
+
+bool names_word(const KnownName& name) noexcept {
+    return sodium_is_zero(name.data() + 1, name.size() - 1) == 1;
 }
 
 std::string make_word(std::string_view taken) {

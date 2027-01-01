@@ -31,9 +31,9 @@ net::Millis steady_millis() {
         .count();
 }
 
-SeatSecret random_secret() {
+Luck random_luck() {
     std::random_device source;  // the operating system's on every platform we build for
-    SeatSecret out{};
+    Luck out{};
     for (std::size_t n = 0; n < out.size(); n += 4) {
         const std::uint32_t four = source();
         for (std::size_t k = 0; k < 4; ++k) {
@@ -89,11 +89,11 @@ void show_net_game(Session& session, ui::ScreenStack& screens, const std::string
 // ---- the computer that decides ----
 
 HostedGame::HostedGame(Session& session, std::shared_ptr<net::Connector> connector, NetClock clock,
-                       std::function<SeatSecret()> secret, NetPatience patience)
+                       std::function<Luck()> luck, NetPatience patience)
     : session_(session),
       connector_(std::move(connector)),
       clock_(std::move(clock)),
-      secret_(std::move(secret)),
+      luck_(std::move(luck)),
       patience_(patience),
       table_(session) {}
 
@@ -115,7 +115,7 @@ Expected<std::string, std::string> HostedGame::open(const std::vector<sim::Playe
                 std::format("empire {} is no person who plays in this game, so nobody can join for it", empire)};
         }
     }
-    auto place = connector_->listen();
+    auto place = listen();
     if (!place) {
         return place;
     }
@@ -131,7 +131,7 @@ Expected<std::string, std::string> HostedGame::open(const std::vector<sim::Playe
     }
     for (const sim::PlayerId empire : all) {
         const auto his = stored.find(empire);
-        host_->give_away(empire, his != stored.end() ? his->second : SeatSecret{});
+        host_->give_away(empire, his != stored.end() ? his->second : SeatKey{});
     }
     seats_of_ = session_.net_game_id;
     host_->gather(gathers);
@@ -140,11 +140,19 @@ Expected<std::string, std::string> HostedGame::open(const std::vector<sim::Playe
     return place;
 }
 
+// Nobody gets in without a proof, so without the means for it nothing listens.
+Expected<std::string, std::string> HostedGame::listen() {
+    if (!net::can_take_part()) {
+        return Unexpected<std::string>{"the processor lacks AES, PCLMUL or AVX, or libsodium does not start"};
+    }
+    return connector_->listen();
+}
+
 Expected<std::string, std::string> HostedGame::open_for(std::shared_ptr<GameToBe> next) {
     if (host_ || session_.in_game || !session_.program_is_remake()) {
         return Unexpected<std::string>{"people gather for a new game out of the main menu of the Remake only"};
     }
-    auto place = connector_->listen();
+    auto place = listen();
     if (!place) {
         return place;
     }
@@ -171,9 +179,9 @@ void HostedGame::listens(GameList list, std::string place, bool gathers) {
         host_->pump(now);
         return now;
     };
-    host_ = std::make_shared<NetHost>(table_, std::move(list), wait, clock_, secret_, patience_);
+    host_ = std::make_shared<NetHost>(table_, std::move(list), wait, clock_, luck_(), patience_);
     mods_listed_ = session_.mods;
-    host_->listen([connector = connector_] { return connector->accept(); });
+    host_->listen([connector = connector_] { return connector->accept(); }, ways_);
     session_.guests = host_;
     place_ = std::move(place);
     host_->gather(gathers, true);
@@ -298,7 +306,7 @@ void HostedGame::keep_seats(bool now) {
         if (session_.turn) {
             return;  // its thread may be saving the game
         }
-        session_.net_game_id = seats_of_ = game_id_from(secret_());
+        session_.net_game_id = seats_of_ = game_id_from(luck_());
     }
     if (!store_) {
         return;
@@ -372,11 +380,11 @@ void HostedGame::game_changed() {
     const SeatStore::Seats stored = next.same ? SeatStore::Seats{} : stored_seats();
     const auto secret_in = [](const SeatStore::Seats& seats, sim::PlayerId empire) {
         const auto his = seats.find(empire);
-        return his != seats.end() ? his->second : SeatSecret{};
+        return his != seats.end() ? his->second : SeatKey{};
     };
     for (const auto& [empire, guest] : known) {
         if (next.same || (of_save.empty() && table_.has_person(empire))) {
-            next.seats[empire] = next.same ? secret_in(now, empire) : SeatSecret{};
+            next.seats[empire] = next.same ? secret_in(now, empire) : SeatKey{};
         }
     }
     for (const std::uint16_t whose : of_save) {
@@ -428,7 +436,7 @@ void HostedGame::settle_seats() {
     for (const auto& [empire, secret] : next->seats) {
         if (!left.contains(empire)) {
             OPENMOO2_LOG_INFO("app", "empire {} sits at another computer in this game: {}", empire,
-                              secret != SeatSecret{} ? "they can come back" : "the seat is free");
+                              secret != SeatKey{} ? "they can come back" : "the seat is free");
             host_->give_away(empire, secret);
         }
     }
@@ -509,7 +517,8 @@ ui::OthersView HostedGame::others() const {
 // ---- the computer of a guest ----
 
 JoinedGame::JoinedGame(Session& session, std::shared_ptr<net::Connector> connector, std::string place,
-                       std::function<void()> meanwhile, NetClock clock, SeatSecret secret, NetPatience patience)
+                       std::function<void()> meanwhile, NetClock clock, const SeatKey& key, NetPatience patience,
+                       net::LineGrows grow)
     : session_(session), connector_(std::move(connector)), clock_(std::move(clock)), place_(std::move(place)) {
     const bool may = session.program_is_remake() && !session.in_game;
     if (may) {
@@ -522,7 +531,7 @@ JoinedGame::JoinedGame(Session& session, std::shared_ptr<net::Connector> connect
                                             meanwhile();
                                             return clock_();
                                         },
-                                        secret, patience);
+                                        key, patience, std::move(grow));
     if (!may) {
         fault_ = "a network game is joined from the main menu of the Remake";
         over_ = true;
@@ -574,18 +583,13 @@ JoinedGame::~JoinedGame() {
 }
 
 bool JoinedGame::other_secret() {
-    if (!secret_of_before_) {
+    if (!secret_of_before_ || more_.empty()) {
         return false;
     }
     OPENMOO2_LOG_INFO("app", "the seat of an earlier run is none of the game that is open there now; {} more are known",
                       more_.size());
-    if (more_.empty()) {
-        secret_of_before_ = false;
-        guest_->begin_anew();
-    } else {
-        guest_->begin_anew(more_.back());
-        more_.pop_back();
-    }
+    guest_->begin_anew(more_.back());
+    more_.pop_back();
     return true;
 }
 
@@ -603,7 +607,7 @@ void JoinedGame::keep_seat(net::Millis now) {
         return;
     }
     const auto& stands = guest_->turn();
-    if (kept_.secret == SeatSecret{} && stands && stands->gathers && !guest_->room()) {
+    if (guest_->here() && kept_.secret == SeatKey{} && stands && stands->gathers && !guest_->room()) {
         return;  // the room comes in the next moment and says whose computer it is
     }
     SeatStore::Guest seat{.place = place_, .secret = guest_->secret(), .host = kept_.host, .stardate = kept_.stardate};
@@ -665,6 +669,10 @@ void JoinedGame::frame() {
         return;
     }
     gone_ = gone_.value_or(now);
+    if (!secret_of_before_ && guest_->secret() != SeatKey{}) {
+        // The code has done its work, also when his program was turned away for its mods: the seat is his.
+        keep_seat(now);
+    }
     if (guest_->ended() == net::Ended::no_seat && other_secret()) {
         again_at_ = now;
         tried_ = false;

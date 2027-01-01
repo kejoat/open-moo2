@@ -291,8 +291,8 @@ private:
         if (net_.now >= *back_at_) {
             back_at_.reset();
             note(std::format("he tries again, it had ended: {}", net::to_string(g.ended())));
-            if (g.ended() == Ended::no_seat && !sure_) {
-                return seat_is_free();  // somebody new was there before the first word was confirmed: he asks again
+            if (g.ended() == Ended::wrong_code) {  // the line broke at the proof: he types the code again
+                g.begin_anew(net_.key_for(1));
             }
             (void)g.start();
         }
@@ -525,7 +525,8 @@ TEST_CASE("network turn: as many walks as somebody wants to wait for", "[.][net-
 }
 
 // The row "seat" packet by packet: the line breaks at each one of the way to the seat.
-TEST_CASE("network turn: the seat is his from the packet on that confirms his secret (#2717)", "[app][net]") {
+TEST_CASE("network turn: the seat is his from the packet on that proves his code to the end (#2717, #2595)",
+          "[app][net]") {
     Net net({.least = 1, .most = 1});
     TwoTables t(test::make_galaxy_data("openmoo2-net-seat-packets"), 2, {});
     net.open(t);
@@ -560,17 +561,19 @@ TEST_CASE("network turn: the seat is his from the packet on that confirms his se
         net.connector.weather().cut = net.connector.weather().lost = 0;
         REQUIRE_FALSE(guest->here());
         REQUIRE_FALSE(net.host->guests().at(1).here);
-        const bool knows = guest->empire().has_value();
-        const bool taken = net.host->play_here(1);
+        const bool knows = guest->secret() != app::SeatKey{};
+        const bool taken = !net.host->code(1).has_value();
         CHECK((knows || !taken));
         in_between += knows && !taken ? 1 : 0;
         his += taken ? 1 : 0;
         free += knows ? 0 : 1;
-        // Whoever has the secret comes back with it, as long as nobody new was there; else the seat is for anybody.
-        const auto again = net.make_guest(1, own, {}, knows ? guest->secret() : app::SeatSecret{});
+        // Whoever has the secret comes back with it, also when the last word of the proof was lost; else the code is as
+        // good as before.
+        const auto again = net.make_guest(1, own, {}, knows ? guest->secret() : app::SeatKey{});
         CHECK(again->join());
+        CHECK_FALSE(net.host->code(1).has_value());
     }
     CHECK(free > 3);
-    CHECK(in_between == 1);  // only when the word is lost that confirms the secret
+    CHECK(in_between == 1);  // only when the last word of the proof is lost
     CHECK(his == 3);
 }

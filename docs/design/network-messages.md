@@ -58,7 +58,7 @@ A number has the size of its type. A text or a list has its length in front (4 b
 |---|---|---|---|
 | hello (1) | both | "OpenMOO2", form (2 bytes), version, build, both with the signs of the list (section 4). This beginning never changes, so that any two versions can name each other | 1 KiB |
 | list (2) | both | section 5 | 64 KiB |
-| seat (3) | both | guest: his secret, 16 bytes, zeros when he is new; host: the empire (2 bytes; none while the people gather for a game that is not made yet, then it comes once more), the secret, the turns in which somebody played for him (at most 200), and the whole of "turn" for him: there or not (1), then its fields | 1 KiB |
+| seat (3) | both | guest: nothing, he asks for the seat that his line has proved (section 6); host: the empire (2 bytes; none while the people gather for a game that is not made yet, then it comes once more), the turns in which somebody played for him (at most 200), and the whole of "turn" for him: there or not (1), then its fields | 1 KiB |
 | request (4) | guest | number, which one, its fields; an order as text. Sitting down names the turn it is meant for: number of the game (4) and date (4), as "turn" has said them last | 17 KiB |
 | lines of his own (5) | guest | the requests "keep" and "done" with his log, notes, waiting items and exploring ships | 2 MiB |
 | answer (6) | host | number, code, result, news, talk, copy | 6 MiB |
@@ -119,9 +119,10 @@ The numbers a mod has changed come with the first copy, so a guest who joins a s
 
 `NetHost` stands between the lines and the `HostTable`, `NetGuest` between the line and the `Door`.
 
+0. Before any message both prove that they know the same: the code of a seat, or the secret that has taken its place ([`network-library.md`](network-library.md) section 4). The two ends do that themselves (`WordHost` in `NetHost`, `WordGuest` in `NetGuest`), so no line goes around it. Neither the code nor the secret is ever sent.
 1. Both say hello. Another form, version or build: goodbye with the reason, after the own hello has arrived.
 2. Both send their lists and compare.
-3. The guest asks for a seat. A newcomer gets the first free living empire and a secret. The host knows the seat arrived from the receipt, a request or a return with the secret. The last of these also works for a fallen empire and ends any older line. The answer says where the game stands.
+3. The guest asks for his seat: the one that his line has proved, never another one that is free. The host knows that he sits there from the receipt or a request. Whoever has sat there may also see a fallen empire. Sitting down ends any older line of the seat. The answer says where the game stands.
 4. Then requests, answers, questions and "turn". Before his seat a guest can send nothing but the next step, nothing above 64 KiB, and has 15 s, for his first word 3 s.
 
 **The line breaks:** the guest's program connects again with his secret and sends the same request with the same number. The deciding computer carries a number out once ([`one-door.md`](one-door.md)), so nothing is lost or done twice. A question that waits for him comes again: the open window stays, and an answer he has given is sent once more.
@@ -143,10 +144,10 @@ A record of the turn holds the same steps wherever a person sits, so a game that
 **Each wait has an end:** a request 10 s, then it is sent again, five times; a question 2 minutes, then it counts as "nothing" (step 7 brings the time the group has set), and 15 s more for each window before it, at most 2 minutes. All questions of one person in a turn have 5 minutes together. Whoever let one run out is not asked
 again in this turn, unless he comes back over a new line. The council has 15 minutes for itself, because its statements and votes are read before (#2388); without a line 2. `NetHost::do_not_wait()` ends a wait by hand.
 
-**Limits of a guest:** 50 requests in a second, the others wait. Sitting down and a choice count as ten and lines of his own as 25; of several choices that wait only the newest is looked at. At most eight lines can wait for a seat. The oldest without a proper hello goes first. If all have said hello the newcomer is refused. Both refusals count towards the last sixteen. The limits of step 2 still apply, 2000 orders and 10,000 requests per turn.
+**Limits of a guest:** 50 requests in a second, the others wait. Sitting down and a choice count as ten and lines of his own as 25; of several choices that wait only the newest is looked at. One seat may say 8 MiB at once and 256 KiB in a second after that, over all its lines. For each seat one line is on its way at most, and a newer one ends it. Strangers never come as far as this: their limits stand with the proof. The limits of step 2 still apply, 2000 orders and 10,000 requests per turn.
 **Limits of a host:** 128 questions and windows at once, then two in a second. An honest host stays below that by itself: 100, then one each 0.6 s.
 
-**Why a line can end** (`net::Ended`): goodbye, cut, silent, broken packet, broken message, too large, at the wrong time, too much, another version, other rules, mods or campaign, no seat, came back over another line, too many lines, another game was loaded. After "another version", "other rules", "no seat", "another game" and "came back" his program does not
+**Why a line can end** (`net::Ended`): goodbye, cut, silent, broken packet, broken message, too large, at the wrong time, too much, another version, other rules, mods or campaign, no seat, came back over another line, too many tries, another game was loaded, wrong code. After "another version", "other rules", "no seat", "another game", "came back" and "wrong code" his program does not
 try again.
 
 ## 7. Not there yet

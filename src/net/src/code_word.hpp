@@ -50,8 +50,8 @@ void cpace_key(Hash& out, Data session, const Point& common, const Share& caller
 // `taken` is used for it. The other seven are one of 4.6 billion.
 inline constexpr std::string_view kLetters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 [[nodiscard]] std::string make_word(std::string_view taken);
-// What a person has typed: small letters, blanks and dashes are all right. Nothing = that is no code word.
-[[nodiscard]] std::optional<Known> known_from_word(std::string_view typed);
+// Whether this is how a word is named: by its first letter alone.
+[[nodiscard]] bool names_word(const KnownName& name) noexcept;
 
 // ---- the connection ----
 

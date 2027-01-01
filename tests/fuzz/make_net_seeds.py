@@ -10,7 +10,7 @@ from pathlib import Path
 
 HELLO, LIST, SEAT, REQUEST, OWN_LINES, ANSWER, QUESTION, REPLY, TURN, ROOM, CHOICE = range(1, 12)
 HASH = "a" * 64
-FORM = 10  # kNetForm: the form of the messages below
+FORM = 11  # kNetForm: the form of the messages below
 
 
 def u8(n):
@@ -126,8 +126,8 @@ def messages():
         "hello-later": (HELLO, b"OpenMOO2" + u16(FORM + 1) + text("2.0.0") + text("ffff") + b"more"),
         "list": (LIST, text("1.0.0") + text("3f2a91c04d") + text("classic-1.31") + text(HASH) + many([part, part])
                  + maybe(part) + text(HASH) + many([text("fix.turn.order_of_people")]) + text(HASH)),
-        "seat-new": (SEAT, u8(0) + bytes(16) + many([]) + maybe(None)),
-        "seat": (SEAT, u8(1) + u16(3) + bytes(range(16)) + many([u32(35010), u32(35020)]) + maybe(turn)),
+        "seat-new": (SEAT, u8(0) + many([]) + maybe(None)),
+        "seat": (SEAT, u8(1) + u16(3) + many([u32(35010), u32(35020)]) + maybe(turn)),
         "sit": (REQUEST, u32(1) + u8(0) + u32(7) + u32(35010)), "order": (REQUEST, u32(2) + u8(1) + text("tax 1 20")),
         "preview": (REQUEST, u32(3) + u8(2) + text("propose 1 2 7 0")), "talk": (REQUEST, u32(4) + u8(3) + u8(2)),
         "mark": (REQUEST, u32(5) + u8(4) + u8(8) + u16(6) + u8(7) + text("Home")),

@@ -67,9 +67,10 @@ ui::NetJoinView view_of(const JoinPage& page) {
     ui::NetJoinView out;
     out.title = say(session, "Join a game", "Spiel beitreten");
     out.address = say(session, "Address", "Adresse");
+    out.code = say(session, "Code", "Code");
     out.last = say(session, "Joined last, one click is enough to come back", "Zuletzt beigetreten, ein Klick genügt");
-    out.none = say(session, "The person who opens the game tells you its address.",
-                   "Die Adresse nennt dir, wer das Spiel öffnet.");
+    out.none = say(session, "The person who opens the game tells you its address and your code.",
+                   "Adresse und Code nennt dir, wer das Spiel öffnet.");
     out.about = say(
         session, "The computer that opened the game calculates it and can see everything in it. It sees your address.",
         "Der Computer, der das Spiel geöffnet hat, berechnet es und kann alles darin sehen. Er sieht deine "
@@ -87,26 +88,26 @@ ui::NetJoinView view_of(const JoinPage& page) {
     return out;
 }
 
-// One try. `secret`: of a seat he has had there.
-ui::Transition call(JoinPage& page, const NetAddress& address, const std::optional<SeatSecret>& secret) {
+// One try. `of_before`: the key is the secret of a seat he has had there, and no code.
+ui::Transition call(JoinPage& page, const NetAddress& address, const SeatKey& key, bool of_before) {
     Session& session = page.session;
-    auto game = session.join_net_game ? session.join_net_game(address.text(), secret.value_or(SeatSecret{})) : nullptr;
+    auto game = session.join_net_game ? session.join_net_game(address.text(), key) : nullptr;
     if (!game || !game->fault().empty()) {
         OPENMOO2_LOG_WARN("app", "the page to join calls nobody: {}", game ? game->fault() : "there is no way");
         page.message = say(session, "This computer cannot join a game now. The log file says why.",
                            "Dieser Computer kann gerade keinem Spiel beitreten. Die Logdatei nennt den Grund.");
         return ui::Transition::stay();
     }
-    game->keep_seat_in(store_of(session), secret.has_value());
+    game->keep_seat_in(store_of(session), of_before);
     game->wait_at_door();
     session.net_game = std::move(game);
     page.busy = true;
     page.message = say(session, "Connecting ...", "Die Verbindung wird aufgebaut ...");
-    OPENMOO2_LOG_INFO("app", "the player joins a network game, with a seat of before: {}", secret.has_value());
+    OPENMOO2_LOG_INFO("app", "the player joins a network game, with a seat of before: {}", of_before);
     return ui::Transition::stay();
 }
 
-ui::Transition press_join(JoinPage& page, const std::string& typed) {
+ui::Transition press_join(JoinPage& page, const std::string& typed, const std::string& typed_code) {
     const auto address = typed_address(typed);
     if (!address) {
         page.message = say(page.session, "This is no address. It looks like 192.168.1.20 or 192.168.1.20:47624.",
@@ -118,8 +119,25 @@ ui::Transition press_join(JoinPage& page, const std::string& typed) {
                            "Spielen auf anderen Computern kann man in dieser Version noch nicht beitreten.");
         return ui::Transition::stay();
     }
+    // A code goes before a seat of an earlier game at this address: whoever types one has just got it.
+    if (typed_code.find_first_not_of(" -") != std::string::npos) {
+        const auto code = net::known_from_word(typed_code);
+        if (!code) {
+            page.message = say(page.session, "This is no code. A code has eight letters, and never an I or an O.",
+                               "Das ist kein Code. Ein Code hat acht Buchstaben, nie ein I oder ein O.");
+            page.screen->ask_code();
+            return ui::Transition::stay();
+        }
+        return call(page, *address, *code, false);
+    }
     const auto store = store_of(page.session);
-    return call(page, *address, store ? store->seat_at(address->text()) : std::nullopt);
+    if (const auto known = store ? store->seat_at(address->text()) : std::nullopt) {
+        return call(page, *address, *known, true);
+    }
+    page.message = say(page.session, "Please type your code, too. The person who opened the game reads it out to you.",
+                       "Bitte gib auch deinen Code ein. Wer das Spiel geöffnet hat, liest ihn dir vor.");
+    page.screen->ask_code();
+    return ui::Transition::stay();
 }
 
 ui::Transition press_place(JoinPage& page, std::size_t place) {
@@ -129,7 +147,7 @@ ui::Transition press_place(JoinPage& page, std::size_t place) {
     const SeatStore::Guest seat = page.seats[place];
     page.screen->type(seat.place);
     const auto address = typed_address(seat.place);
-    return address && address->is_here() ? call(page, *address, seat.secret) : press_join(page, seat.place);
+    return address && address->is_here() ? call(page, *address, seat.secret, true) : press_join(page, seat.place, {});
 }
 
 // The line goes, and nobody at the other end waits for it.
@@ -153,6 +171,11 @@ ui::Transition look_at_door(JoinPage& page) {
     }
     if (game->turned_away()) {
         page.message = why_not_connected(session, game->guest());
+        if (game->guest().ended() == net::Ended::wrong_code) {
+            page.screen->ask_code();
+        } else if (game->guest().secret() != SeatKey{}) {
+            page.screen->type_code({});  // it has done its work: from now on the seat is his without one
+        }
         hang_up(page);
         return ui::Transition::stay();
     }
@@ -191,7 +214,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_join_page(Session& sessi
                                                      : std::string{};
     auto screen = std::make_unique<ui::NetJoinScreen>(
         std::move(*art), first, [page] { return view_of(*page); },
-        ui::NetJoinScreen::Acts{.join = [page](const std::string& typed) { return press_join(*page, typed); },
+        ui::NetJoinScreen::Acts{.join = [page](const std::string& typed,
+                                               const std::string& code) { return press_join(*page, typed, code); },
                                 .again = [page](std::size_t place) { return press_place(*page, place); },
                                 .cancel =
                                     [page] {

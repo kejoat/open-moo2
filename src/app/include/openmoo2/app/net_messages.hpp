@@ -28,7 +28,7 @@ namespace openmoo2::app {
 
 // Changes with every change of a form below. Two programs of the same build have the same one; it is asked first so
 // that programs of all versions can tell each other which they are.
-inline constexpr std::uint16_t kNetForm = 10;
+inline constexpr std::uint16_t kNetForm = 11;
 
 // The numbers go over the line.
 enum class NetKind : std::uint8_t {
@@ -88,13 +88,11 @@ struct TurnWord {
     friend bool operator==(const TurnWord&, const TurnWord&) = default;
 };
 
-// The guest asks for a seat, with the secret he got when he sat down before (zeros: he is new); the host says which
-// empire he plays, and the secret with which he can come back.
-using SeatSecret = std::array<std::uint8_t, 16>;
+// The guest asks for his seat: which one it is, his code or the secret of the seat has proved before any message (net/
+// word_door.hpp); neither ever goes over the line. The host says which empire he plays.
 inline constexpr std::size_t kMostPlayedTurns = 200;  // the last ones, so that the word stays small
 struct SeatWord {
     std::optional<sim::PlayerId> empire{};  // only from the host
-    SeatSecret secret{};
     // Only from the host: the turns (stardate x 10) in which somebody there played for this person (S186).
     std::vector<std::uint32_t> played{};
     // Only from the host: where the game stands. It comes with the seat, so that nobody ever goes by what he remembers

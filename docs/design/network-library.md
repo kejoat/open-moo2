@@ -68,11 +68,28 @@ method, and nobody could get in or read along; what they found around it is repa
 | **A word never changes by itself.** One offer is one word with at most 2000 wrong tries in all; then the offer is **closed**, until the host offers the seat again | a stranger's chance is one in 2.3 million for each time the host offers a seat, however many addresses he has. A new word after a few tries would not make that smaller, but would let him spoil the word an honest guest has just heard |
 | The number of wrong tries is there for the page, which warns from 20 on | the host sees that somebody is guessing, and can take the offer back |
 | Five wrong words from one address (of IPv6 the first half, which names a home; in a home network, `fe80::/10` and `fc00::/7`, the whole address of the device, because all devices there share the first half): ten minutes no word is heard from there, and such lines do not count as tries. Only a proof with a word clears the count | else somebody who has a seat could go on guessing at the words of others in between |
+| A secret that is none of this game counts apart from the words: 60 of them from one address, then ten minutes none that the host does not know | somebody with seats in several games at one address tries one after the other, and that is no guessing; each try costs the host a calculation |
 | **Whoever comes back with the secret of his seat is let in, whatever others at his address have typed** | the secret cannot be guessed, and a home, a dormitory or a mobile network can have one address for many |
 | Without a proof: 64 lines, no fixed number for each address. Who is there is heard first, then new ones come in. When all places are taken, a line of the address with the most lines goes; for each seat the two newest lines that have shown a proof or named its secret are safe. 5 seconds to the first packet, 10 for the whole proof; packets of at most 1 KiB | one address with many lines pushes out itself, not a guest, also when it is the guest's own. A stream from **many** addresses can still push out a guest with a word: he is safe only after two ways there and back, and 44 new lines from as many addresses in that time make it an even chance (calculated: about 200 a second at 100 ms) |
 | Both sides give half of the session's name; the version stands in the first packet of each side and in the key | "another version" is said, not "line cut" |
 | Word, keys and everything between are wiped after use | a crash report should not hold them. What the compiler leaves on the stack is not covered; no real dump was looked at |
 | `can_take_part()` before the pages to open and to join | the sentence comes before the attempt, not after |
+
+**Which function does what** (`src/net/src/code_word.cpp`, `word_door.cpp`; everything is a function of libsodium, nothing of it is our own):
+
+| Step | Function | Why this one |
+|---|---|---|
+| makes the letters of a code; the name of a session; chooses who gives way at a full door | `randombytes_uniform`, `randombytes_buf` | the system's own chance; `uniform` prefers no letter |
+| turns the code into a point of the curve | `crypto_hash_sha512`, `crypto_core_ristretto255_from_hash` | as the draft of CPace says; nobody can turn it back |
+| a new secret number for each try, and the point that is sent | `crypto_core_ristretto255_scalar_random`, `crypto_scalarmult_ristretto255` | a point tells nothing about the code. The second one refuses points that are none and the neutral one |
+| the common key out of both points | `crypto_scalarmult_ristretto255`, `crypto_hash_sha512` | both sides get the same only with the same code |
+| the proof of each side, the keys for both directions, the secret of the seat | `crypto_auth_hmacsha512` | one value for each purpose, and none gives another away |
+| compares a proof or a secret | `sodium_memcmp` | takes the same time wherever they differ |
+| seals every packet behind the proof | `crypto_secretstream_xchacha20poly1305` | counts by itself: a packet that is changed, sent twice or left out ends the line |
+| wipes what is no longer needed | `sodium_memzero` | a compiler does not leave it out |
+| asks whether the processor can do it | `crypto_aead_aes256gcm_is_available` | the network library needs the same |
+
+The line below is sealed by the network library as well (X25519, Ed25519, AES-256-GCM). The check number in the file of the seats (SHA-256) only finds damage and protects nothing.
 
 **Which address the others use.** The room names the address of the deciding computer in the home network, never a global one, and as long as the game is not opened to others only lines from private addresses are taken ([`network-step-5.md`](network-step-5.md) section 5). So inside a home every device counts for itself. Global addresses come only with the switch in the room that opens the game to others. Then all devices of one home count as one, and five wrong words of one of them keep the others out for ten minutes if they come for the first time. That is intended: the half of an address that names the device costs a stranger nothing.
 
@@ -184,12 +201,14 @@ The guest gives more than a hundred orders in a turn and waits for each answer; 
 ## 11. What step 5 gets from it, and what it has to know
 
 - The line stands in the module `net` (#2483): `net/word_door.hpp` (`WordHost`, `WordGuest`) and `net/library_line.hpp` (`LineLibrary`, `LibraryConnector`) are for everybody and show no type of the two libraries; `code_word.hpp` stays inside. `library_line.hpp` listens on 127.0.0.1 only, until the home network opens (step 5, piece 6).
+  In the game the proof belongs to the two ends themselves (#2595): `NetHost` has a `WordHost` and `NetGuest` a `WordGuest`, so that no line can go around it, and "seat" carries no secret.
 - Its tests open ports on 127.0.0.1, and the guest's socket is open on all addresses. So they run only where `OPENMOO2_LINE_TESTS` is set: ctest sets it on Linux and on servers (`CI`). The test program by itself and ctest on somebody's Windows computer skip them, because the firewall could ask with a window.
 - The code word goes under the hello, not behind it: `WordHost` and `WordGuest` are each a `net::Connector` over another one, so `Channel` does not change. `WordHost::accept()` gives only proven lines and says whose seat it is (`seat_of`).
-  `NetHost` has to use that seat, not the first free one.
+  `NetHost` uses that seat, never the first free one: each offer has a number of its own (`Seat::door`).
 - The page shows a word for each free seat; it stays the same as long as it is there. `wrong_tries()` counts, and from `kWarnFrom` (20) on the page says that somebody is guessing. When there is no word, `offer_of()` says why, and the page has to tell the two apart: **used** (the person has been in and
   may come back) or **closed** (too many wrong tries; a button offers the seat again).
-- **One waiting line for each seat in `NetHost`,** the newer one takes the place of the older: else a guest with a seat opens eight proven lines, says nothing, and the others hear "too many connections" for 15 s each.
+- **One waiting line for each seat in `NetHost`,** the newer one takes the place of the older: else a guest with a seat could open many proven lines, say nothing, and keep the others out.
+- **A code is used up with its proof.** Whoever has proved it has the seat, also when his program is turned away for other mods or when he never says a word; the host's NEW CODE or REMOVE ends that.
 - **`accept()` goes on being called** after `stop_listening()` and while a turn is calculated, else new lines pile up inside the library. A guest's program calls `LineLibrary::look_after()` in every frame, as long as it has a line or had one: closed lines still send
   their last words there, for three seconds at most.
 - A guest who comes back with a secret and is refused has typed nothing: the page offers "try again" (`try_again()`), keeps the secret, and says that the host can give a new word.
