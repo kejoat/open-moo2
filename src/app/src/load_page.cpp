@@ -10,6 +10,7 @@
 #include <chrono>
 #include <format>
 #include <map>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -17,6 +18,7 @@
 #include "load_saved.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/deleted_saves.hpp"
+#include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/content/computer_places.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -89,6 +91,7 @@ public:
         ui::LoadGames out;
         for (const Playthrough& game : games_) {
             out.games.push_back(game_entry(game));
+            out.games.back().can_go = may_change();
         }
         if (done_ && !others_.empty()) {  // last, and not before the last game has its place
             ui::LoadGame& rest = out.games.emplace_back();
@@ -98,6 +101,10 @@ public:
                           codes(count_words(others_.size()))};
             rest.saves = others_.size();
         }
+        if (going_) {
+            out.note = words("Looking for its backups ...", "Die Sicherungen dazu werden gesucht ...");
+            return out;
+        }
         out.note = !done_ || trouble_ != Shelf::Trouble::none || too_long_ != 0 || out.games.empty() ? saves_note()
                    : games_.empty() ? words("No playthrough found", "Keine Partie gefunden")
                    : games_.size() == 1
@@ -106,7 +113,57 @@ public:
         return out;
     }
 
+    [[nodiscard]] ui::Transition delete_game(std::size_t game) override {
+        if (game >= games_.size() || !may_change()) {
+            return ui::Transition::stay();
+        }
+        if (trouble_ != Shelf::Trouble::none) {  // some of its saves may be missing here
+            return save_notice(session_, codes(words("The folder of the saved games cannot be read to its end, so "
+                                                     "nothing is deleted.",
+                                                     "Der Ordner der Spielstände lässt sich nicht ganz lesen. Deshalb "
+                                                     "wird nichts gelöscht.")));
+        }
+        going_ = games_[game].game;
+        backups_ = shelf_of(SavePlace::backups);
+        settle(backups_);
+        renewed_ = true;  // the line below the list
+        return due();
+    }
+
+    // The question about a playthrough, as soon as its backups are known.
+    [[nodiscard]] ui::Transition due() override {
+        if (!going_) {
+            return ui::Transition::stay();
+        }
+        std::vector<ReadSave> kept;
+        bool done = false, whole = true;
+        backups_.look([&](const Shelf& s, bool all) {
+            done = all;
+            if (all) {
+                kept = s.saves;
+                whole = s.trouble == Shelf::Trouble::none;
+            }
+        });
+        const auto game = std::ranges::find(games_, *going_, &Playthrough::game);
+        if (!done && game != games_.end()) {
+            return ui::Transition::stay();
+        }
+        going_.reset();
+        renewed_ = true;
+        if (game == games_.end() || !may_change()) {
+            return ui::Transition::stay();
+        }
+        if (!whole) {
+            return save_notice(session_, codes(words("The folder of the backups cannot be read to its end, so nothing "
+                                                     "is deleted.",
+                                                     "Der Ordner der Sicherungen lässt sich nicht ganz lesen. Deshalb "
+                                                     "wird nichts gelöscht.")));
+        }
+        return ask_about_game(*game, kept);
+    }
+
     void take_game(std::size_t game) override {
+        going_.reset();
         filter_ = game < games_.size() ? Filter::game : Filter::others;
         chosen_game_ = game < games_.size() ? games_[game].game : GameIdentity{};
         pick_lines();
@@ -208,6 +265,7 @@ public:
     }
 
     [[nodiscard]] ui::LoadPage take_place(std::size_t place) override {
+        going_.reset();
         if (place < places_.size() && !places_[place]) {
             const fs::path last = content::from_utf8(session_.options.load_folder);
             std::error_code ec;
@@ -346,6 +404,53 @@ private:
                               kDeletedFolder);
     }
 
+    // The question about a playthrough: all its saves of this folder, and of its backups those that hold this very
+    // game. A file another program holds belongs to it when it was read before; then nothing can go, and the player is
+    // told.
+    [[nodiscard]] ui::Transition ask_about_game(const Playthrough& game, const std::vector<ReadSave>& kept) {
+        std::vector<SaveToDelete> goes;
+        std::size_t backups = 0, unknown = 0;
+        const auto take = [&](const ReadSave& save, bool backup) {
+            const bool held = save.slot.state == SlotState::damaged && save.slot.trouble == SaveTrouble::held;
+            const auto before = known_games_.find(save.slot.file);
+            if (save.head.game == game.game || (held && before != known_games_.end() && before->second == game.game)) {
+                goes.push_back({save.slot.file, save.stamp});
+                backups += backup ? 1U : 0U;
+            } else if (held && before == known_games_.end()) {
+                ++unknown;
+            }
+        };
+        for (const ReadSave& save : found_) {
+            take(save, false);
+        }
+        for (const ReadSave& save : kept) {
+            take(save, true);
+        }
+        if (goes.empty()) {
+            return ui::Transition::stay();
+        }
+        const std::size_t saves = goes.size() - backups;
+        std::string text = codes(words("Delete this playthrough?", "Diese Partie löschen?")) + " ";
+        text += game_entry(game).title + codes(": " + count_words(saves));
+        if (backups == 1) {
+            text += codes(words(" and 1 backup", " und 1 Sicherung"));
+        } else if (backups > 1) {
+            text += codes(std::format(" {} {} {}", words("and", "und"), backups, words("backups", "Sicherungen")));
+        }
+        text += ". " + codes(where_they_go());
+        if (session_.in_game && session_.save && game_of(session_, *session_.save) == game.game) {
+            text += " " + codes(words("You are playing it just now: it goes on, and leaving it saves it again.",
+                                      "Du spielst sie gerade: Sie geht weiter, und beim Verlassen wird sie wieder "
+                                      "gespeichert."));
+        }
+        if (unknown > 0) {
+            text += " " + codes(words("Files that another program has open now stay.",
+                                      "Dateien, die ein anderes Programm gerade offen hat, bleiben."));
+        }
+        return ask_before_deleting(session_, std::move(text),
+                                   [this, goes = std::move(goes)] { return delete_now(goes); });
+    }
+
     // After the YES: the list is read anew in any case, for something has changed or stands in the way.
     [[nodiscard]] ui::Transition delete_now(const std::vector<SaveToDelete>& saves) {
         const Deletion deletion = delete_saves(saves);
@@ -412,16 +517,20 @@ private:
         games_.clear();
         others_.clear();
         shown_.clear();
-        shelf_ = read_shelf(place_,
-                            {.own = session_.save_dir,
-                             .automatic = session_.auto_save_dir,
-                             .original = session_.original_save_dirs,
-                             .chosen = chosen_},
-                            session_.save_heads);
+        shelf_ = shelf_of(place_);
         settle(shelf_);
         shelf_seen_ = shelf_.steps();
         take_saves();
         pick_lines();
+    }
+
+    [[nodiscard]] Errand<Shelf> shelf_of(SavePlace place) const {
+        return read_shelf(place,
+                          {.own = session_.save_dir,
+                           .automatic = session_.auto_save_dir,
+                           .original = session_.original_save_dirs,
+                           .chosen = chosen_},
+                          session_.save_heads);
     }
 
     // A run by a machine has no hurry and must come out the same every time.
@@ -737,7 +846,9 @@ private:
     std::vector<std::size_t> others_{};  // no game: damaged, held, of another version
     Filter filter_ = Filter::none;       // which of them the list shows
     GameIdentity chosen_game_{};
-    std::vector<std::size_t> shown_{};                // the lines of the list, places in found_
+    std::vector<std::size_t> shown_{};     // the lines of the list, places in found_
+    std::optional<GameIdentity> going_{};  // the playthrough whose question waits for its backups
+    Errand<Shelf> backups_{};
     std::map<fs::path, GameIdentity> known_games_{};  // of every file that was a game once while the page is open
     std::size_t files_ = 0, left_out_ = 0, too_long_ = 0;
     Shelf::Trouble trouble_ = Shelf::Trouble::none;

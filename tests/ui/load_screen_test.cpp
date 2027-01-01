@@ -32,6 +32,7 @@ struct Told {
     bool more = false;
     std::optional<std::size_t> taken{};  // where the taken playthrough stands now
     bool can_go = true;                  // saves and playthroughs may be changed
+    bool due = false;                    // a box has waited for a drive
     [[nodiscard]] std::string last() const { return calls.empty() ? std::string{} : calls.back(); }
 };
 
@@ -40,7 +41,12 @@ public:
     explicit Host(Told& told) : told_(told) {}
     bool changed() override { return std::exchange(told_.more, false); }
     LoadPage first_page() override { return told_.games > 1 || told_.reading ? LoadPage::games : LoadPage::saves; }
-    LoadGames games() override { return {.games = std::vector<LoadGame>(told_.games)}; }
+    LoadGames games() override { return {.games = std::vector<LoadGame>(told_.games, {.can_go = told_.can_go})}; }
+    Transition delete_game(std::size_t game) override {
+        told_.calls.push_back("delete game " + std::to_string(game));
+        return Transition::stay();
+    }
+    Transition due() override { return told_.due ? Transition::quit() : Transition::stay(); }
     void take_game(std::size_t game) override { told_.calls.push_back("game " + std::to_string(game)); }
     std::optional<std::size_t> taken_game() const override { return told_.taken; }
     LoadLines saves() override {
@@ -499,4 +505,34 @@ TEST_CASE("load page: the buttons of every page stand apart and inside the windo
         }
         CHECK(last + 10 <= kLoadPanel.rect().x + kLoadPanel.rect().w);
     }
+}
+
+TEST_CASE("playthroughs: DELETE asks for the chosen one (#2973)", "[ui][load-page]") {
+    Told told{.games = 4};
+    const auto page = make(told);
+    click(*page, load_row_rect(LoadPage::games, 2));
+    const render::Rect remove = load_button_rect(LoadPage::games, LoadButton::remove);
+    click(*page, remove);
+    CHECK(told.last() == "delete game 2");
+    page->handle(key(Key::del));
+    CHECK(told.calls.size() == 2);
+    CHECK_FALSE(page->deleting());
+    // The last one in the list is gone: the one before it is chosen.
+    told.games = 2;
+    told.more = true;
+    page->tick();
+    CHECK(page->chosen_game() == 1);
+    told.can_go = false;
+    told.more = true;
+    page->tick();
+    click(*page, remove);
+    CHECK(told.calls.size() == 2);
+}
+
+TEST_CASE("playthroughs: a question that had to wait for a drive comes by itself (#2973)", "[ui][load-page]") {
+    Told told{.games = 2};
+    const auto page = make(told);
+    CHECK(page->tick().kind == Transition::Kind::stay);
+    told.due = true;
+    CHECK(page->tick().kind == Transition::Kind::quit);
 }

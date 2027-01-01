@@ -1292,3 +1292,93 @@ TEST_CASE("load page: a deletion the program did not end is put back before the 
     const auto host = app::make_load_host(g.options, g.session, false, true);
     CHECK(host->saves().lines.size() == 2);
 }
+
+TEST_CASE("playthroughs: one is deleted with all its saves and backups, and no file of another game (#2973)",
+          "[app][load-page][delete-saves]") {
+    Game g = asking_game("openmoo2-delete-game");
+    put(g.root / "SAVE1.GAM", 21, 35001, 4, "mine");
+    put(g.root / "SAVE10.GAM", 21, 35009, 1, "mine, newest");
+    put(g.root / "QUICKSAVE.GAM", 21, 35005, 3);
+    put(g.root / "KEPT1.GAM", 21, 35004, 5);
+    put(g.root / "SAVE2.GAM.backup", 21, 35002, 6);
+    put(g.root / "SAVE2.GAM", 22, 35020, 2, "theirs");
+    put(g.root / "KEPT2.GAM", 22, 35010, 7);
+    put(g.root / "SAVE1.GAM.backup", 22, 35003, 8);
+    std::ofstream(g.root / "SAVE5.GAM") << "damaged";
+    const std::vector<std::string> others{"KEPT2.GAM", "SAVE1.GAM.backup", "SAVE2.GAM", "SAVE5.GAM"};
+    auto before = state_of_folder(g.root);
+    OpenPage open(g);
+    REQUIRE(open.page->page() == ui::LoadPage::games);
+    REQUIRE(open.page->games().games.size() == 3);
+    open.button(ui::LoadButton::remove);
+    INFO(open.question());
+    CHECK(open.question().find("3 saved games and 2 backups") != std::string::npos);
+    SECTION("NO") {
+        open.key('n');
+        CHECK(state_of_folder(g.root) == before);
+        CHECK(open.page->games().games.size() == 3);
+    }
+    SECTION("YES") {
+        open.key('y');
+        CHECK(names_in(g.root) == others);
+        for (const std::string& name : others) {
+            CHECK(state_of_folder(g.root)[name] == before[name]);
+        }
+        CHECK(names_in(fs::directory_iterator(g.root / app::kDeletedFolder)->path()) ==
+              std::vector<std::string>{"KEPT1.GAM", "QUICKSAVE.GAM", "SAVE1.GAM", "SAVE10.GAM", "SAVE2.GAM.backup"});
+        REQUIRE(open.page->games().games.size() == 2);
+        CHECK(open.page->games().games[0].saves == 1);
+    }
+    SECTION("one of its saves is written while the question stands there: all stay") {
+        put(g.root / "SAVE1.GAM", 21, 35011, 0, "played on");
+        before = state_of_folder(g.root);
+        open.key('y');
+        CHECK(names_in(g.root).size() == 9);
+        CHECK(open.stack.top() != open.page);
+        CHECK(state_of_folder(g.root) == before);
+    }
+    SECTION("one of them is open in another program: all stay") {
+        {
+            const test::HeldFile held(g.root / "KEPT1.GAM");
+            if (!held.holds()) {
+                SKIP("this login reads every file");
+            }
+            const InsteadOfWaiting never([] { return false; });
+            open.key('y');
+        }
+        CHECK(names_in(g.root).size() == 9);
+        CHECK(open.stack.top() != open.page);
+    }
+}
+
+TEST_CASE("playthroughs: other files are no playthrough and cannot be deleted as one (#2973)",
+          "[app][load-page][delete-saves]") {
+    Game g = quiet_game("openmoo2-delete-others");
+    put(g.root / "SAVE1.GAM", 21, 35001, 4);
+    put(g.root / "SAVE2.GAM", 22, 35001, 5);
+    std::ofstream(g.root / "SAVE5.GAM") << "damaged";
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    const auto games = host->games().games;
+    REQUIRE(games.size() == 3);
+    CHECK(games[0].can_go);
+    CHECK_FALSE(games[2].can_go);
+    CHECK(host->delete_game(2).kind == ui::Transition::Kind::stay);
+    (void)host->take_place(place_named(*host, "Backups"));
+    CHECK(host->delete_game(0).kind == ui::Transition::Kind::stay);
+}
+
+TEST_CASE("playthroughs: the running game goes on when its saves are deleted, and the question says so (#2973)",
+          "[app][load-page][delete-saves]") {
+    Game g = asking_game("openmoo2-delete-running");
+    g.session.in_game = true;
+    REQUIRE(app::save_to_slot(g.session, 1, "running").empty());
+    put(g.root / "SAVE2.GAM", 22, 35001, 5);
+    OpenPage open(g);
+    open.button(ui::LoadButton::remove);
+    CHECK(open.question().find("leaving it saves it again") != std::string::npos);
+    open.key('y');
+    CHECK(names_in(g.root) == std::vector<std::string>{"SAVE2.GAM"});
+    CHECK_FALSE(app::nothing_played(g.session));
+    REQUIRE(app::write_auto_save(g.session).empty());
+    CHECK(fs::exists(g.root / "SAVE10.omsave"));
+}
