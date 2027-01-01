@@ -3,6 +3,7 @@
 // The page after a map and the card of a campaign in the running program (#2929; needs MOO2_LBX_DIR): the sample "the
 // caravan" from its first map to its card in both languages, what follows what, and the same from the file of the run
 // after the program has ended at the page. OPENMOO2_PICTURES_DIR: a folder for pictures of every window at three sizes.
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -15,6 +16,7 @@
 #include "keep_picture.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/campaign_pages.hpp"
+#include "openmoo2/ui/campaign_stations_screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "story_program.hpp"
 
@@ -75,6 +77,7 @@ std::string told(StoryProgram& p, const std::string& picture) {
         }
         const std::string words = p.box();
         out += p.top() + " " + words.substr(0, words.find(':')) + "\n";
+        CHECK(p.stack.size() == 2);  // the map and this window: none of those before is left behind it
         keep(p, std::format("{}-{}", picture, n + 1));
         p.press(ui::Key::enter);
     }
@@ -215,6 +218,10 @@ TEST_CASE("campaign card: another way leads from the card to the stations (needs
         p.stack.handle(e);
     }
     CHECK(p.top() == "campaign-stations");
+    const auto* stations = dynamic_cast<const ui::CampaignStationsScreen*>(p.stack.top());
+    REQUIRE(stations != nullptr);
+    // The run is at its end: every line begins anew, none goes on with it.
+    CHECK(std::ranges::none_of(stations->rows(), &ui::StationRow::go_on));
     p.press(ui::Key::escape);
     CHECK(p.top() == "campaign-card");  // it stays below
     fs::remove_all(saves.parent_path());

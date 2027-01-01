@@ -1176,6 +1176,113 @@ TEST_CASE("campaign card: a column nothing fills is not there (#2929)", "[app][c
     CHECK(heads(all) == "Medal;Turns;Attempts;Goals;Battles won;Ships lost;Destroyed;Points;");
 }
 
+TEST_CASE("campaign card: the points of a defeat count when the story goes on with it (#2929)",
+          "[app][campaign][card]") {
+    Game g = running_game("campaign-card-defeat", save::SidecarMode::modern);
+    put_campaign(g.session, patient());
+    const campaign::MapResult lost{.station = "first", .result = "lost", .turns = 4, .points = 40};
+    campaign::Run next = g.session.campaign->run;
+    const auto points = [&] {
+        const auto page = app::result_page(g.session, *g.session.campaign, lost, next);
+        return std::ranges::any_of(page.facts, [](const ui::PageFact& f) { return f.value == "40"; });
+    };
+    ++next.attempts;
+    CHECK_FALSE(points());  // once more: nothing of it is kept
+    next = g.session.campaign->run;
+    next.results = {lost};
+    next.station = "bad";
+    CHECK(points());  // the card has them, too
+    CHECK(contains(card_words(g.session, *g.session.campaign->package, next), " | 40\n"));
+    const auto again = app::last_result_page(g.session, *g.session.campaign->package, next);
+    CHECK(std::ranges::any_of(again.facts, [](const ui::PageFact& f) { return f.value == "40"; }));
+}
+
+TEST_CASE("campaign card: battles come from a whole record of the empire only (#2929)", "[app][campaign][card]") {
+    Game g = running_game("campaign-card-record", save::SidecarMode::modern);
+    put_campaign(g.session, patient());
+    for (int n = 0; n < 3; ++n) {
+        REQUIRE(app::end_turn(g.session).empty());
+    }
+    auto won = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    won->state.result = "won";
+    g.session.campaign = won;
+    REQUIRE(g.session.records);
+    const auto whole = g.session.records;
+    const auto battles = [&](const auto& change) {
+        auto records = std::make_shared<sim::EmpireRecords>(*whole);
+        change(records->at(0));
+        g.session.records = records;
+        const campaign::Run next = app::after_running_map(g.session).next;
+        REQUIRE(next.numbers.size() == 1);
+        return next.numbers[0].at(campaign::Figure::battles_won);
+    };
+    CHECK(battles([](sim::EmpireRecord&) {}) == 0);
+    CHECK(battles([](sim::EmpireRecord& r) { r.wars = {{.foe = 1, .won = 2}, {.foe = 2, .won = 3}}; }) == 5);
+    // An older program has played one turn in between: nobody knows its battles.
+    CHECK(battles([](sim::EmpireRecord& r) { r.turns.erase(r.turns.begin() + 1); }) == campaign::kNotKnown);
+    CHECK(battles([](sim::EmpireRecord& r) { r.since = 1; }) == campaign::kNotKnown);
+    // The largest numbers a save can hold.
+    CHECK(battles([](sim::EmpireRecord& r) {
+              constexpr std::int32_t kMost = sim::kHighestRecordNumber;
+              r.wars = {{.foe = 1, .won = kMost}, {.foe = 2, .won = kMost}, {.foe = 3, .won = kMost}};
+          }) == campaign::kHighestFigure);
+}
+
+TEST_CASE("campaign card: what was seen in another run of the campaign is no question mark (#2929)",
+          "[app][campaign][card][runs]") {
+    Game g = running_game("campaign-card-seen", save::SidecarMode::modern);
+    const auto package = campaign::open_package(test::small_files(test::two_ways()));
+    REQUIRE(package.has_value());
+    const auto run_at = [&](std::uint32_t again, std::string map, std::string end, const std::string& sha256) {
+        campaign::Run run = campaign::start_run(**package, campaign::Level::normal, 7);
+        run.again = again;
+        run.sha256 = sha256;
+        run.results = {{.station = "first", .result = "won"}, {.station = std::move(map), .result = "won"}};
+        run.station = std::move(end);
+        return run;
+    };
+    const auto keep = [&](const campaign::Run& run, const std::string& name) {
+        campaign::Run before = run;
+        before.station = before.results.back().station;
+        before.results.pop_back();
+        const campaign::RunFile file{.ruler = "R",
+                                     .finished = true,
+                                     .current = 1,
+                                     .entrances = {{.run = before}, {.run = run}},
+                                     .files = campaign::pack_files((*package)->files)};
+        const auto bytes = campaign::write_run_file(file);
+        fs::create_directories(g.session.save_dir);
+        std::ofstream(g.session.save_dir / name, std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(*-reinterpret-cast)
+                   static_cast<std::streamsize>(bytes.size()));
+    };
+    const campaign::Run now = run_at(1, "right", "bad", (*package)->sha256);
+    const auto unseen = [&] {
+        return app::card_page(g.session, **package, now, {}, app::stations_seen(g.session, now), true).unseen;
+    };
+    CHECK(contains(unseen(), "1 map and 1 ending"));
+    keep(run_at(0, "left", "good", std::string(64, 'f')), "RUN-0000000000000001.omrun");  // of another version
+    CHECK(contains(unseen(), "1 map and 1 ending"));
+    keep(run_at(0, "left", "good", (*package)->sha256), "RUN-0000000000000002.omrun");
+    CHECK(unseen().empty());
+}
+
+TEST_CASE("campaign card: an earlier attempt that is played again has the turns from before it (#2929)",
+          "[app][campaign][card][runs]") {
+    Game g = running_game("campaign-card-tried", save::SidecarMode::modern);
+    put_campaign(g.session, patient());
+    campaign::Run run = g.session.campaign->run;
+    const auto note = [&](std::int64_t attempt, std::int64_t turns) {
+        run.attempts = attempt;
+        run.tried = campaign::Tried{.turns = turns, .seconds = 0};
+        app::note_station(g.session, *g.session.campaign->package, run, {}, {.turn = true});
+        REQUIRE(g.session.campaign_way);
+        return g.session.campaign_way->file.last().tried;
+    };
+    CHECK(note(3, 30) == campaign::Tried{.turns = 30, .seconds = 0});
+    CHECK(note(2, 12) == campaign::Tried{.turns = 12, .seconds = 0});
+}
+
 TEST_CASE("campaign card: the button names another way only when there is one (#2929)", "[app][campaign][card]") {
     const auto package = campaign::open_package(test::small_files());
     REQUIRE(package);

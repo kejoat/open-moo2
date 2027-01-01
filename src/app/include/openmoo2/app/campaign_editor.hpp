@@ -3,7 +3,8 @@
 #pragma once
 // The campaign editor in the program (#288, #1638, docs/design/campaign-editor-steps.md; Remake only): opens the guide
 // for a new campaign or one the player has made, makes its galaxies as the game will, starts a test game and leads back
-// from it. A test writes no save, no points and no medals (campaign::Saving::never), and a bar over the map says so.
+// from it. A test keeps nothing (campaign::Saving::never), which a bar over the map says; medals, points and the card
+// are shown as a player will see them (Campaign::tried_out).
 #include <cstddef>
 #include <filesystem>
 #include <functional>

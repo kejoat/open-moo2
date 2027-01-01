@@ -111,6 +111,7 @@ public:
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
     [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
+    [[nodiscard]] MarkFields mark_fields() const override;  // the button Enter and Space press, where there are two
 
     // For the tests: where things stand, known once it was drawn.
     [[nodiscard]] const MetalPanel& panel() const noexcept { return panel_; }
@@ -174,6 +175,7 @@ private:
     std::array<std::string, 2> words_;
     Hooks hooks_;
     std::size_t escape_;
+    std::size_t chosen_ = 0;  // the button the keys stand on
     std::vector<Line> lines_{};
     std::int32_t head_ = 0;
     ListScroller scroller_;

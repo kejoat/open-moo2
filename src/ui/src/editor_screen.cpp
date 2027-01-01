@@ -1473,14 +1473,13 @@ std::optional<std::pair<std::string, std::string>> EditorScreen::help_of(int id)
               "kinds of goals are there, too.",
               "Alles, was auf dieser Karte zu tun ist und geschieht: Nachrichten, Schiffe, Angriffe, neue Ziele. Dort "
               "gibt es auch mehr Arten von Zielen."}},
-        Help{
-            kPlay,
-            kPlay,
-            {"Play it", "Spielen"},
-            {"Starts your campaign as it is now. A bar over the map leads back here. Nothing of it is saved, and there "
-             "are no points.",
-             "Startet deine Kampagne, wie sie jetzt ist. Eine Leiste über der Karte führt hierher zurück. Davon wird "
-             "nichts gespeichert, und es gibt keine Punkte."}},
+        Help{kPlay,
+             kPlay,
+             {"Play it", "Spielen"},
+             {"Starts your campaign as it is now. A bar over the map leads back here. Nothing of it is saved. "
+              "Medals, points and the card at the end come as for a player.",
+              "Startet deine Kampagne, wie sie jetzt ist. Eine Leiste über der Karte führt hierher zurück. Davon wird "
+              "nichts gespeichert. Medaillen, Punkte und die Urkunde am Ende kommen wie beim Spieler."}},
         Help{kArea,
              kArea,
              {"The words", "Der Text"},

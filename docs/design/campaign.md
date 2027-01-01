@@ -1257,7 +1257,7 @@ For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 
 
 **How the windows follow each other.** The boxes of the last turn, the question whether the player stays, **the page after the map**, the story between the maps, "What comes along" (section 26), the briefing, the goals (not where they stand beside the map, section 29).
 The page after the map names only the sums of what a later map takes, in one sentence; who arrives and who waits says the page before that map. So nothing is told twice. After a defeat without a way on the page has the buttons
-"Try again" and "Leave" in the place of the question box that stood behind it. At the end: the epilogue, then **the card**.
+"Try again" and "Leave" in the place of the question box that stood behind it. What comes next takes the place of the page, as with the boxes; only the window of the stations lies over the card. The points of a defeat count, and stand on its page, when the story goes on with it. At the end: the epilogue, then **the card**.
 
 | Part | Where |
 |---|---|
@@ -1269,7 +1269,7 @@ The page after the map names only the sums of what a later map takes, in one sen
 
 **What is counted, and by whom.** Goals, colonies, people, technologies and leaders are read from the map as it ended. Battles and ships come from the record every game of the Remake keeps of the player's empire
 ([`empire-record.md`](empire-record.md)): nothing is counted twice, a turn does nothing new, and no random number is drawn. A record with a gap says nothing about them. **What nobody has noted is a dash, and so is every sum with it**, never a number
-that is too small. Playing time stands still without a key or a click for five minutes, and a pause of the PC counts a minute at most; a run by a machine measures none.
+that is too small. Playing time stands still without a key or a click for five minutes, and a pause of the PC counts a minute at most; a run by a machine measures none. The author's test in the editor keeps nothing and shows all of it (`Campaign::tried_out`), but for a campaign that leaves no trace.
 
 **Medals and points are there or not** for the whole campaign (`awards_of()`): medals when a map has any, points when a goal, an ending or a silver mark gives some. Without them there is no line, no column, no sum and no rank, also in the window of
 the stations. Columns for attempts, battles and ships are there when one map has something to tell. A narrow window leaves out battles, then ships destroyed, ships lost and attempts.
@@ -1277,7 +1277,7 @@ the stations. Columns for attempts, battles and ships are there when one map has
 **Ranks without the author's names** are measured by the points the goals of the maps on this way and its ending have together (`points_to_have()`), at 0, 25, 50, 75 and 100 per cent: who reaches all of them on normal has the
 highest one, and speed or a higher level makes up for a goal that was missed.
 
-**The way** has a stop for each map and the ending. A `?` below a stop: from the place before it the story could have gone to another map or ending that the player has not come to, on any way of this run. What is told and chosen in between is passed through. Titles of places not
+**The way** has a stop for each map and the ending. A `?` below a stop: from the place before it the story could have gone to another map or ending that the player has not come to, in any run of this campaign ("Another way" begins a run of its own). What is told and chosen in between is passed through. Titles of places not
 seen are never told, only how many maps and endings there are.
 
 **In the files.** A part `card` in the save and in the file of the run (lower-case letters: a program from before keeps it and passes over it, and its minor version stays). `map <place> <station> <turns> <attempts> <points>`, then 13 numbers in the order of
@@ -1286,5 +1286,9 @@ playing time, which counts only for a save of exactly this turn. Each line names
 (`same_visit`).
 
 **Filled in by us:** the five names of the ranks and their borders, `on` of a line, the limits (5 ranks, 10 lines), the minute and the five minutes of the playing time, leaders but no ships under "With you on every map" (a ship has no number that stays the same over several maps).
+
+**Ranks the editor writes** begin at the same shares of the best way that can be walked: of ways that part only one counts, and who loses a map has not reached what he had to.
+
+**Keys:** Enter and Space press the lit button, Tab, Left and Right move the light where there are two, Escape leaves, Up, Down and the pages turn the lines.
 
 **Not built:** the list of the best, the card as a picture, medals in the list of the campaigns.

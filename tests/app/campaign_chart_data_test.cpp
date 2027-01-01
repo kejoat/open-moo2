@@ -75,6 +75,9 @@ std::vector<std::string> play_to_the_end(Program& p, char answer) {
         if (const auto* box = dynamic_cast<const ui::TitledBoxScreen*>(p.stack.top())) {
             titles.push_back(box->title());
             p.press(ui::Key::enter);
+        } else if (name.starts_with("campaign-") && name != "campaign-editor") {  // the page after a map, the card
+            titles.emplace_back(name);
+            p.press(ui::Key::enter);
         } else if (dynamic_cast<const ui::ChoiceBoxScreen*>(p.stack.top()) != nullptr) {
             titles.emplace_back("?");
             for (int n = 0; n <= ui::kMarkRestTicks; ++n) {  // somebody has seen the box
@@ -141,6 +144,8 @@ TEST_CASE("campaign chart: a choice is built with the keys and played to both en
         CHECK(first != second);
         const std::vector<std::string> one = play_to_the_end(p, '1');
         CHECK(has(one, "?"));
+        CHECK(has(one, "campaign-result"));
+        CHECK(has(one, "campaign-card"));  // the author sees what a player will see (#2929)
         CHECK(has(one, "bbb"));
         CHECK_FALSE(has(one, "aaa"));
         const std::vector<std::string> two = play_to_the_end(p, '2');
