@@ -995,6 +995,17 @@ Expected<Choices, std::string> parse_choices(const Campaign& campaign, std::stri
         }
         out.set(StartOption::players, best);
     }
+    // A colour that only more than eight empires have: on a smaller first map the player would get another one.
+    if (const int banner = given.at(StartOption::banner); banner >= sim::kBannerCount) {
+        const Campaign now = settled(campaign, out, level_of(out, level));
+        for (const Station* const first : first_maps(now, now.start)) {
+            const auto empires = static_cast<std::uint8_t>(first->map.empires.size());
+            if (out.at(StartOption::players) != kByLot && banner >= sim::banner_count(empires)) {
+                return Unexpected{
+                    std::format("banner {} needs a first map of more than eight empires, it has {}", banner, empires)};
+            }
+        }
+    }
     return out;
 }
 

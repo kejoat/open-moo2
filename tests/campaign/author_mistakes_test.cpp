@@ -304,3 +304,31 @@ TEST_CASE("campaign checks: a message names the field and the line that are wron
     INFO(script);
     CHECK(contains(script, "script/main.lua, line 4"));
 }
+
+TEST_CASE("campaign checks: every banner a player can take can be asked for", "[campaign]") {
+    const std::string asks = "\"player\": { \"race\": 3, \"banner\": \"ask\" },";
+    const auto page = [&](std::string_view number) {
+        return changed({{kPlayer, asks},
+                        {"\"goals\":",
+                         "\"briefing\": { \"pages\": [{ \"text\": \"hello\", \"when\": { \"is\": "
+                         "\"chosen\", \"option\": \"banner\", \"one_of\": [" +
+                             std::string{number} + "] } }] },\n\"goals\":"}});
+    };
+    opens(page("7"));
+    opens(page("8"));
+    opens(page("12"));
+    CHECK_FALSE(read_campaign(page("13")).campaign.has_value());
+    // On the command line only a colour that the first map has.
+    const ReadResult small = read_campaign(changed({{kPlayer, asks}}));
+    REQUIRE(small.campaign);
+    CHECK(parse_choices(*small.campaign, "banner=7", Level::normal).has_value());
+    CHECK_FALSE(parse_choices(*small.campaign, "banner=10", Level::normal).has_value());
+    const ReadResult large =
+        read_campaign(changed({{kPlayer, asks},
+                               {"\"seed\": 7, \"size\": 0", "\"seed\": 7, \"size\": 3"},
+                               {"\"id\": \"third\", \"control\": \"computer\" }],",
+                                "\"id\": \"third\", \"control\": \"computer\" }],\n\"others\": 10,"}}));
+    INFO(sentences_of(large.problems));
+    REQUIRE(large.campaign);
+    CHECK(parse_choices(*large.campaign, "banner=10", Level::normal).has_value());
+}

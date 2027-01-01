@@ -47,7 +47,7 @@ public:
     }
 
 private:
-    [[nodiscard]] std::optional<int> value(const JsonValue& v, StartOption option) const;
+    [[nodiscard]] std::optional<int> value(const JsonValue& v, StartOption option, bool taken = false) const;
     void range(const JsonValue& v, StartOption option, Open& out) const;
     void pick_options(const JsonValue& v, Condition& out) const;
     [[nodiscard]] int whole(const JsonValue& v, std::string_view name, int low, int high) const;
