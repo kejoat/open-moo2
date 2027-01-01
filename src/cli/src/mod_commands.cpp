@@ -228,6 +228,10 @@ CommandResult run_check(const CommandContext& ctx) {
             r.text += std::format("  {}: at most {} of {} instructions to fill its page\n", mods::kWindowFile,
                                   script.window_instructions, scripting::kWindowLimits.instructions);
         }
+        if (script.panel_instructions > 0) {
+            r.text += std::format("  {}: at most {} of {} instructions to fill a panel\n", mods::kWindowFile,
+                                  script.panel_instructions, scripting::kPanelLimits.instructions);
+        }
         if (script.cut_short) {
             r.text += "note: the script does so much work that not everything was tried\n";
         }
@@ -253,9 +257,10 @@ CommandResult run_check(const CommandContext& ctx) {
             : std::format("{{\"bytes\": {}, \"moments\": [{}], \"instructions\": {}, \"all_tried\": {}, "
                           "\"window\": {}}}",
                           mod.script.size(), moments, script.instructions, script.cut_short ? "false" : "true",
-                          mod.window.empty() ? std::string{"null"}
-                                             : std::format("{{\"bytes\": {}, \"instructions\": {}}}", mod.window.size(),
-                                                           script.window_instructions)),
+                          mod.window.empty()
+                              ? std::string{"null"}
+                              : std::format("{{\"bytes\": {}, \"instructions\": {}, \"panel_instructions\": {}}}",
+                                            mod.window.size(), script.window_instructions, script.panel_instructions)),
         problems_json(checked->read.problems), others);
     return r;
 }

@@ -191,7 +191,11 @@ bool try_window(const Mod& mod, std::string_view panel, bool his, ScriptReport& 
         WindowFacts facts = made_up_facts(mod, large, shown);
         facts.colony_on_screen = panel == "colony" && his ? 1 : 0;
         const FilledWindow filled = fill_window(mod, shown, facts, mod.head.default_language, panel);
-        out.window_instructions = std::max(out.window_instructions, filled.instructions);
+        if (panel.empty()) {
+            out.window_instructions = std::max(out.window_instructions, filled.instructions);
+        } else if (std::ranges::find(mod.panels, true) != mod.panels.end()) {  // else only a try whether it has one
+            out.panel_instructions = std::max(out.panel_instructions, filled.instructions);
+        }
         if (filled.fault == scripting::Fault::machine) {
             throw scripting::MachineFault(filled.detail);
         }
