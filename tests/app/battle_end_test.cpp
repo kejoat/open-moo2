@@ -957,3 +957,40 @@ TEST_CASE("bombing: left before the first bomb falls it leaves no line in the me
         CHECK(bombed_lines(after(*g)) == 0);
     }
 }
+
+TEST_CASE("waiting turn: an answer that no window gives is no error, the game goes on before the turn",
+          "[app][turn][battle-save]") {
+    const fs::path data = battle_data("openmoo2-odd-answer");
+    const fs::path folder = save_folder("openmoo2-odd-answer");
+    const fs::path battle = battle_game(folder, 9);
+    const auto stays = [&](const fs::path& file) {
+        auto g = open(file, data.string(), save::SidecarMode::modern, shared_rules(), folder);
+        const auto own = g->session.save;
+        for (int n = 0; n < 2000 && g->shown() == "turn-battles"; ++n) {
+            g->run(1);
+        }
+        INFO("shown " << g->shown() << ", notice " << g->session.data_notice);
+        CHECK(g->shown() == "notice-box");
+        CHECK(g->session.data_notice.empty());  // no error of the turn
+        CHECK(g->session.save == own);
+        CHECK_FALSE(g->session.turn);
+    };
+    for (const std::string answer : {"answer 0 999 -1", "answer 0 -1 9999"}) {
+        INFO(answer);
+        stays(with_lines(battle, folder / "ODD.omsave", {answer}));
+    }
+    // The planet of a beaten colony is not destroyed by a fleet that cannot do it, with the checksum or without.
+    auto g = to_bombing(siege_game(folder), data);
+    const fs::path file = folder / "BOMBING.omsave";
+    REQUIRE(app::write_quick_save(g->session, file) == "");
+    std::vector<std::string> lines = lines_of(file);
+    REQUIRE(lines.back().starts_with("check "));
+    const auto choice = std::ranges::find_if(lines, [](const std::string& l) { return l.starts_with("answer 1 "); });
+    REQUIRE(choice != lines.end());
+    for (const std::string answer : {"answer 1 1 -1", "answer 1 4 -1", "answer 1 77 -1"}) {
+        INFO(answer);
+        *choice = answer;
+        stays(with_lines(file, folder / "ODD.omsave", lines));
+        stays(with_lines(file, folder / "ODD.omsave", without_check(lines)));
+    }
+}

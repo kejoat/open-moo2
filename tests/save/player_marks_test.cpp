@@ -122,3 +122,17 @@ TEST_CASE("player marks: a new game notes the first colonies of the player only"
     CHECK(noted(s, 1) == 0xFF);
     CHECK(s.stars[0].raw[save::kStarLastColonyOffset] == 0xFF);
 }
+
+TEST_CASE("player marks: a star without a noted colony opens the one a new game would have noted", "[save][marks]") {
+    save::SaveFile s = game();
+    found(s, 6, 0, 3);
+    found(s, 7, 1, 4);
+    save::note_first_colonies(s, 1);  // of several people only the last one keeps a mark
+    CHECK(noted(s, 0) == 0xFF);
+    save::SaveFile alone = s;
+    save::note_first_colonies(alone, 0);
+    CHECK(noted(alone, 0) == 3);
+    CHECK(save::colony_to_open(s, kStar, 0) == save::colony_to_open(alone, kStar, 0));
+    CHECK(save::colony_to_open(s, kStar, 1) == 7);
+    CHECK(noted(s, 0) == 3);
+}
