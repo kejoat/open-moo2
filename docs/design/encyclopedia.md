@@ -136,7 +136,7 @@ Backspace with nothing typed) goes back (Left and Right go to the next link, cha
 
 ## Technology tree
 
-The "Tech tree" button. The eight branches of the research box side by side, each with its fields in order, their cost
+The "Tech tree" button (German "Tech-Baum", #2935). The eight branches of the research box side by side, each with its fields in order, their cost
 and what they offer. A sign says the state beside the colour: `+` known, `>` in research, `x` passed over (the field
 is finished without it), `-` open, `/` never offered to this empire (#1237), `*` locked by a campaign. Three branches fit at 640 columns, more on the wide canvas;
 Up / Down and the wheel scroll. A click on a technology opens its page, whose Back
