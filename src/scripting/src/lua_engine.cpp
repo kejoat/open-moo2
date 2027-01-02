@@ -168,6 +168,7 @@ int call_function(lua_State* lua) {
         const auto place = static_cast<std::size_t>(i - 1);
         args.push_back(read_value(lua, i, place < params.size() && params[place].kind == Kind::answers));
     }
+    script.session->at_line(Room::of(lua).line_of_call(lua));
     const Expected<Value, std::string> answer = ask_game(lua, *script.session, function, args);
     if (!answer) {
         return luaL_error(lua, "%s", answer.error().c_str());
