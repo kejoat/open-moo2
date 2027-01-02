@@ -573,7 +573,8 @@ TEST_CASE(
                 for (const std::uint8_t i : surface.pixels().pixels()) {
                     rgb.insert(rgb.end(), {pal.colors[i].r, pal.colors[i].g, pal.colors[i].b});
                 }
-                const auto png = formats::encode_png_rgb(canvas.w, canvas.h, rgb);
+                const auto png = formats::encode_png_rgb(static_cast<std::uint32_t>(canvas.w),
+                                                         static_cast<std::uint32_t>(canvas.h), rgb);
                 std::ofstream(fs::path{shots} / std::format("mod-switches-{}-{}-{}.png", what, canvas.w,
                                                             language == Language::german ? "de" : "en"),
                               std::ios::binary)
