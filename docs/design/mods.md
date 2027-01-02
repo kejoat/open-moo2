@@ -34,7 +34,7 @@ In short:
 | `save` | section `RULE`, lines `mod` and `rule` of the sidecar |
 | `app/mod_choice`, `ui/mods_screen` | the folder, the choice, the window |
 | `formats/own_name`, `app/own_names`, `ui::Assets::shown_tech_names` | the things a mod may name with their places in the player's data; the names of the switched-on mods over those of the data (section 5, "Names") |
-| `openmoo2-tool mod` | `check`, `pack`, `rules`, `switches`, `sounds` |
+| `openmoo2-tool mod` | `check`, `pack`, `rules`, `switches`, `sounds`, `picture` |
 
 The campaigns still have their own reader of the head and read folders only; they move to `src/package` with their file `.omcampaign` (#287).
 
@@ -226,7 +226,7 @@ cannot ask for memory. For authors: [`../modding/pictures.md`](../modding/pictur
   Translucent dots have the blend colour and its percentage as alpha and come back as the same class. A picture that no screen shows is left out with a note.
   Not offered either: the numbers that hold the colours of the empires 9 to 13 (`ui::EmpireScreen::spare`), for globes all but the 32 of their climate (the encyclopedia and the charts have other base palettes than the battle), and for ships all but 1 to 31 and 192 to 223, for only these become greys in the lists of the colony.
   `tests/ui/own_picture_numbers_test.cpp` holds these lists together: who gives a screen new colours changes `picture_place.cpp`, too.
-- **Against the player's own copy** (`content::PictureBook`): size, colours and numbers are those of his data. A mod that does not fit them is refused as a whole. For the list in the window only the heads are read;
+- **Against the player's own copy** (`content::PictureBook`): size, colours and numbers are those of his data. A picture that his copy has in another size, or not at all, is left out by itself and named in the window: a picture changes no rule, and the mod counts, also in the list a network game compares (#3035). A wrong colour or a damaged file refuses the whole mod; the tool refuses each of them. For the list in the window only the heads are read;
   a mod that is switched on is read whole, and what was made of it stays in memory (at most 16 million dots for each mod).
   An author's folder is read anew when a name, size or time in it has changed. The pictures of mods that were read take at most 256 MiB, the ones asked for longest ago go first; an import of other data forgets all.
 - **When:** in the same look as the names (`app/own_names`). Then `Screen::pictures_changed()` tells the open windows: the map, the main menu and the menus load theirs again, every other one when it opens.
@@ -425,7 +425,7 @@ How it is searched, all with made-up names (`tests/mods/each_number_test.cpp`, `
 
 | Test | What it plays |
 |---|---|
-| `[.each-number]`, 549 parts | **each of the nearly 10,000 numbers alone** at its lowest and highest value, at 0, 1 and -1, and small ones at 2 to 5 (they may be the number of a kind): in five late games in which nearly everything is in use (all technologies and buildings, leaders with every skill, ships with every part and weapon in battle with AUTO and calculated, the invaders' star, an event in each turn), in a new game with none or all switches, and in a battle at the invaders' star. It counts per table how often a game went another way, so a table that no game feels is seen |
+| `[.each-number]`, 549 parts | **each of the more than 10,000 numbers alone** at its lowest and highest value, at 0, 1 and -1, and small ones at 2 to 5 (they may be the number of a kind): in five late games in which nearly everything is in use (all technologies and buildings, leaders with every skill, ships with every part and weapon in battle with AUTO and calculated, the invaders' star, an event in each turn), in a new game with none or all switches, and in a battle at the invaders' star. It counts per table how often a game went another way, so a table that no game feels is seen |
 | `[.each-number-saves]` | the same in the player's own saves of the original (`MOO2_SAVE_DIR`): spies, landings, long wars |
 | `[.random-late]`, `[.random-mods]`, `[.limit-mods]` | **numbers that harm only together:** one to fifty at random in the late games and in a new one; the same for 60 turns from the start; each table as a whole at its limits |
 | the short ones | run always: a third of the tables, one number each, and 30 games of 6 turns; those that were found, by name |
@@ -465,7 +465,7 @@ Everything else follows from what is decided or can be changed later without bre
 
 ## 16. On a par with the community patch and other projects (#2938, 2027-01-01)
 
-Wish of the owner: authors shall be able to do at least what the community patch 1.50/1.51 lets them do, and what other projects can beyond that. This section compares and cuts the work. Built is piece 1, the switches of the rules (#2942, section 5); the other pieces are not.
+Wish of the owner: authors shall be able to do at least what the community patch 1.50/1.51 lets them do, and what other projects can beyond that. This section compares and cuts the work. Built are the switches of the rules (#2942, section 5), what a colony gets (#2943), still pictures (#2945), numbers of the battle (#2948) and what a script sees (#2951), pieces 1, 2, 4, 7 and 10 of 16.4; the other pieces are not.
 
 **How it was made.** 1.50/1.51: from [`community-patches.md`](../re/community-patches.md) section 7, [`community-tools.md`](../re/community-tools.md) section 2 and [`patch-150.md`](../re/patch-150.md); these are statements of its authors, only few were seen in the running
 patch. Other projects: a list of abilities, not checked. Ours: read in the code of batch 171 and in the list of `openmoo2-tool mod rules`; no game was played for it. No code, text or file of another project was used, and none is needed for a piece below.
@@ -476,7 +476,7 @@ patch. Other projects: a list of abilities, not checked. Ours: read in the code 
 |---|---|---|---|---|
 | **A mod as one file** with id, version, needed version of the game | configuration files in a folder, id, class, order | folder or zip | `.ommod` or folder, `mod.json`, checked with file and line (`src/package`, `src/mods/src/mod.cpp`) | nothing |
 | **Order, needs, conflicts** | number and class | order of a list, needs, conflicts | list in a window with what wins and why, `needs_mods`, `after`, `not_with` (`src/mods/src/order.cpp`) | older ids that a mod replaces: piece 16 |
-| **Values of the rules** | 285 settings in our list | single values and tables | 395 tables with more than 10,000 numbers, each with limits; before pieces 2 and 7 it was 74 of the 285 whole, 7 in part | 16.2; pieces 3, 6, 8, 9, 13, 19, 20 |
+| **Values of the rules** | 285 settings in our list | single values and tables | 395 tables with more than 10,000 numbers, each with limits; 104 of the 285 whole, 6 in part | 16.2; pieces 3, 6, 8, 9, 13, 19, 20 |
 | **Switches of the rules** (no Orion, no wormholes, points for an own race ...) | yes | yes | every switch that the Rules window offers for a new game; the player can set each otherwise (section 5, "Switches"; `sim/src/mod_switches.cpp`) | nothing (piece 1, built) |
 | **Races and leaders** | traits of every race, prices of skills, experience of leaders | variants of the computer players' races | the changes of the computer players' races by difficulty, prices of traits, levels and offers of leaders are numbers. The traits of the 13 races and the records of the leaders are not (they stand in the player's data) | pieces 5 and 6 |
 | **Names** | own text files | texts one by one | names of technologies, buildings, parts, races (`names/`) | nothing |
@@ -498,18 +498,18 @@ patch. Other projects: a list of abilities, not checked. Ours: read in the code 
 | **Network game: everybody the same** | the host sends its values | same list for all | compared before the start, each difference named (#2878); scripts wait for #2803 | #2803 |
 | **Safety** | a script without an end stops the game; memory has a limit, work has none | not known | closed room, work and memory counted, the player's yes, each number with limits | #2806 |
 
-**In one sentence:** we are ahead in safety, saves, windows of scripts, and the look of a mod for the player; level in packages, order, switches, names and sounds; behind in values of colonies and battles, pictures, texts, and in what a script sees and may do with a galaxy.
+**In one sentence:** we are ahead in safety, saves, windows of scripts, and the look of a mod for the player; level in packages, order, switches, names and sounds; behind in some values (population, devices, boarding, monsters), animations, texts, and in what a script may do with a galaxy.
 
 ### 16.2 The values, counted
 
-Our document names 326 settings of 1.50. 41 are no rules (display, prompts, paths, a cheat). Of the other **285** a mod of ours changes **74 whole and 7 in part**. 7 exist as a switch, which a mod can set since #2942, 1 stands in the player's own data, and **196 cannot be changed**
-in any way: their number stands in our code, or they are another way of playing that we do not have. Roughly a third of the 196, by their names, are no number but a choice between two ways. A name with `*` counts as one. Counted by reading the comments of our tables against the names, not by playing each.
+Our document names 326 settings of 1.50. 41 are no rules (display, prompts, paths, a cheat). Of the other **285** a mod of ours changes **104 whole and 6 in part** (74 and 7 before pieces 2 and 7). 7 exist as a switch, which a mod can set since #2942, 1 stands in the player's own data, and **167 cannot be changed**
+in any way: their number stands in our code, or they are another way of playing that we do not have. About 65 of them, by their names, are no number but a choice between two ways. A name with `*` counts as one. Counted by reading the comments of our tables against the names, not by playing each.
 
 | Group | Settings | Whole | Part | Cannot | Examples of what is missing | Piece |
 |---|---|---|---|---|---|---|
-| Planets, food, production, research, money, government | 34 | 10 | 1 | 23 | what a building or technology adds for each worker and each colony, morale, trade goods | 2 |
+| Planets, food, production, research, money, government | 34 | 26 | 0 | 8 | which climates count as others, morale of androids, technologies that work under other governments: ways, no numbers | 2 **built** |
 | People, freight, prices outside of the tables | 29 | 4 | 0 | 25 | growth, housing, people on the way (25 at once, 5 freighters each), colony ship, spy, refit, scrap | 3 |
-| Weapons, drives, hulls | 51 | 10 | 2 | 37 | speed of missiles and fighters, reach, arcs, shots of a rack, tractors (2 more are switches) | 7 |
+| Weapons, drives, hulls | 51 | 24 | 2 | 23 | recharge of shields, threshold of a hit, engines that explode, the chance to shoot down a missile (2 more are switches) | 7 **built** |
 | Devices, shields, bases, defence of planets | 32 | 3 | 0 | 29 | room of batteries, garrisons, cloaks, repair in battle | 8 |
 | Boarding, ground troops, flow of a battle | 29 | 2 | 0 | 25 | rounds of a battle, raids, tanks and militia, commandos (2 more are switches) | 9 |
 | Command points, scanners, spies | 18 | 3 | 0 | 15 | points of a base and of a ship, reach of scanners, effect of many spies, thresholds of theft | 13 |

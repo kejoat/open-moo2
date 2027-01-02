@@ -36,9 +36,9 @@ nothing is written. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`
   `ruleset` other than the base, is an error (ADR 0006, [`rule-options.md`](rule-options.md)). A save without sidecar is Classic (the original's saves, ADR 0007).
 - **Rule-set hash:** SHA-256 over the merged rule file in a fixed form: for every table in name order the text
   `name rows cols v0 v1 ...\n`. It does not depend on file order, comments or spacing, so the same values always give
-  the same hash. Battle behaviour rows introduced in #2948 are included when their values differ from the
-  previously implicit defaults, so older saves and recordings keep their identity. The vanilla guarantee test
-  (ADR 0006) compares it with the Classic hash.
+  the same hash. The tables of the colonies (#2943) and of battle behaviour (#2948) are included only when their
+  values differ from the previously implicit defaults, so older saves and recordings keep their identity. The vanilla
+  guarantee test (ADR 0006) compares it with the Classic hash.
 - **A sidecar that cannot be read now** (another program holds it: a virus scanner, a backup, a synchronised folder) is neither missing nor damaged: the
   save is not loaded, because the next save would make the loss of its rules last. The load the player asked for tries again for one second first
   (`load_save_patiently`), then he reads that another program may have the file open (#1111). The same goes for the save itself and for a waiting `.old`.
