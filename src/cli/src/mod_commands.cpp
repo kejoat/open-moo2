@@ -471,7 +471,13 @@ CommandResult run_rules(const CommandContext& ctx) {
         ++shown;
         const RuleTable& table = *rules->numbers->find(name);
         std::string values;
-        r.text += std::format("{} ({} to {})\n", name, limit.lowest, limit.highest);
+        std::string but;  // places that may have one value only
+        for (std::uint32_t col = 0; col < limit.cols; ++col) {
+            if (const auto only = mods::only_value(name, col)) {
+                but += std::format("; {} must be {}", mods::place_name(name, limit, 0, col), *only);
+            }
+        }
+        r.text += std::format("{} ({} to {}{})\n", name, limit.lowest, limit.highest, but);
         for (std::uint32_t row = 0; row < limit.rows; ++row) {
             r.text += std::format("  {}:", mods::place_name(name, limit, row, 0));
             for (std::uint32_t col = 0; col < limit.cols; ++col) {

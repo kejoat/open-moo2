@@ -9,6 +9,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -66,6 +67,10 @@ struct Switch {
     std::string file{};  // where the author wrote it
     std::uint32_t line = 0;
 };
+// The one value that a place may have although its table allows more: a boarding shuttle has one attempt
+// (combat.fighter_shots.0).
+[[nodiscard]] std::optional<std::int32_t> only_value(std::string_view table, std::uint32_t col) noexcept;
+
 // A mod that cannot run beside this one.
 struct NotWith {
     std::string id{};

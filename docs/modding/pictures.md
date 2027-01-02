@@ -36,8 +36,8 @@ You need your own copy of the game, already imported by OpenMOO2, and the tools 
 | Clear dots | fully clear or fully solid. Some pictures have dots that let the one below shine through (shadows, glass). `mod picture` writes them half clear; you may move and copy such dots, but not invent other ones |
 | Limits | 4 MiB for a file; all pictures of one mod together 16 million dots, about 50 whole screens. More is a second mod |
 
-With a damaged file or a wrong colour nothing of the mod counts until it is repaired; the window Mods and `mod check` say which one and why. The sizes and numbers are those
-of the player's own copy. So a picture with painted words may fit an English copy and not a German one: a picture of another size, or one that a copy does not have, is left out there by itself, the window names it, and the rest of the mod counts, in a network game, too. For `mod check` it is a mistake.
+With a damaged file nothing of the mod counts until it is repaired; the window Mods and `mod check` say which one and why. The sizes, numbers and colours are those
+of the player's own copy. So a picture with painted words may fit an English copy and not a German one: a picture that a copy has in another size or without one of your colours, or does not have at all, is left out there by itself, the window names it, and the rest of the mod counts, in a network game, too. For `mod check` it is a mistake.
 Pictures need OpenMOO2 0.174.0: an older one leaves them out. If your mod is nothing without them, write `"needs_game": "0.174.0"` into `mod.json`; then it says why it cannot use the mod.
 
 ## What happens with your picture

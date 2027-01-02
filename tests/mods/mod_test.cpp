@@ -81,8 +81,8 @@ TEST_CASE("weapon mods: shipped battle defaults preserve older rule hashes", "[m
 
 TEST_CASE("review 3028: a boarding shuttle may make exactly one attempt", "[mods][rules]") {
     const auto read = test::read_mod(mod_files("test.boarding", R"("combat.fighter_shots.0": 2)"));
-    CHECK(says(mistake(read), "combat.fighter_shots.0"));
-    CHECK(says(mistake(read, Language::german), "combat.fighter_shots.0"));
+    CHECK(says(mistake(read), "\"combat.fighter_shots.0\" must be 1, not 2"));
+    CHECK(says(mistake(read, Language::german), "\"combat.fighter_shots.0\" muss 1 sein, nicht 2"));
     CHECK(of_numbers(R"("combat.fighter_shots.0": 1, "combat.fighter_shots.1": 3)").empty());
 
     const auto changed =
