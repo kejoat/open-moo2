@@ -173,9 +173,13 @@ TEST_CASE("mod pictures: a broken one refuses the whole mod (#2945)", "[app][mod
 TEST_CASE("mod pictures: one in a colour this copy does not have is left out by itself (#3035)",
           "[app][mods][pictures]") {
     Player p;
-    const auto white = test::png_file({.width = 5, .height = 5, .pixels = std::vector<std::uint8_t>(100, 255)});
+    test::MadePng odd{.width = 5, .height = 5};
+    for (int dot = 0; dot < 25; ++dot) {
+        odd.pixels.insert(odd.pixels.end(), {1, 2, 3, 255});  // no palette of the game can hold it
+    }
+    const auto other = test::png_file(odd);
     p.add("one", {{"pictures/buffer0/148.png", png(7, 33)},
-                  {"pictures/buffer0/149.png", std::string{white.begin(), white.end()}}});
+                  {"pictures/buffer0/149.png", std::string{other.begin(), other.end()}}});
     p.look();
     CHECK(p.shown("BUFFER0.LBX", kStar) == 33);
     CHECK(p.shown("BUFFER0.LBX", kStar + 1) == 101);
@@ -184,7 +188,7 @@ TEST_CASE("mod pictures: one in a colour this copy does not have is left out by 
     INFO(rows[0].text << "\n" << rows[0].details);
     CHECK(rows[0].usable);
     CHECK(rows[0].text.find("is left out: pictures/buffer0/149.png.") != std::string::npos);
-    CHECK(rows[0].details.find("has the colour #ffffff") != std::string::npos);
+    CHECK(rows[0].details.find("has the colour #010203") != std::string::npos);
 }
 
 // Two players with copies in which one picture has another size, as in two languages (#3035): the mod counts at both,
@@ -367,7 +371,9 @@ TEST_CASE("mod pictures: what is kept of them has a limit and goes with the data
     test::write_galaxy_file(p.data / "BUFFER0.LBX", test::make_lbx(small));
     app::begin_start();
     p.session.files = std::make_unique<content::DataFiles>(p.data);
-    CHECK_FALSE(app::look_at_mods(p.options, p.session).files[0].read.mod);
+    const auto now = app::look_at_mods(p.options, p.session).files[0].read.mod;
+    REQUIRE(now);
+    CHECK(now->pictures.empty());  // none fits there any more (#3035)
 }
 
 // The time of an empty folder is no time (#3029); only the builds with checks say so.
