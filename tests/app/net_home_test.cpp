@@ -486,6 +486,35 @@ TEST_CASE("network home: another game that is loaded while the line is open (#25
     CHECK_FALSE(h.o.game().waiting_room().shut);
 }
 
+// The pages of the end at the host: the game is over, and the line still stands.
+TEST_CASE("network home: whoever tries again after the end of a game is not told of the same end at once (#3016)",
+          "[app][net]") {
+    AtHome h("openmoo2-net-home-again", kCards);
+    h.o.open();
+    Program& guest = h.o.joins();
+    REQUIRE(h.o.who(1) == Who::here);
+    h.o.press(Action::begin);
+    h.o.rounds(5);
+    h.o.session->game_end = app::GameEnd{.over = true};
+    h.o.until("the box", [&] { return guest.shown() == "choice-box"; });
+    const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(guest.screens->top());
+    REQUIRE(box != nullptr);
+    // A game that was played to its end has no seats any more, so none is promised.
+    CHECK(box->words().text.find("waits for you") == std::string::npos);
+    CHECK(box->words().text.find("new code") != std::string::npos);
+    h.o.rounds(60);
+    const auto place = box->option_rect(0);
+    REQUIRE(place.has_value());
+    click_at(*guest.screens, {place->x + place->w / 2, place->y + place->h / 2});
+    bool anew = false;
+    for (int n = 0; n < 200 && !anew; ++n) {
+        h.o.round();
+        anew = !Opened::line_of(guest).here();
+        CHECK(guest.shown() != "choice-box");
+    }
+    CHECK(anew);  // his program has called again
+}
+
 // CONTINUE or LOAD in the main menu, faster than the last words of the game before.
 TEST_CASE("network home: a game that is loaded right after the end of another one has nothing of it (#2595)",
           "[app][net][save]") {
