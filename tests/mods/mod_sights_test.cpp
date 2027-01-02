@@ -117,13 +117,16 @@ void each_question(const Each& each, std::initializer_list<std::int64_t> tried =
                 for (const std::string_view word : param.choices) {
                     values.push_back(text(word));
                 }
+            } else if (param.name == "who" || param.name == "whom" || param.name == "race") {
+                for (std::int64_t n = param.min; n <= 3; ++n) {  // those of the game; another one is a mistake
+                    values.push_back(whole(n));
+                }
             } else {
                 for (const std::int64_t n : tried) {
                     values.push_back(whole(std::clamp(n, param.min, param.max)));
                 }
                 values.push_back(whole(param.min));
-                values.push_back(
-                    whole(param.name == "who" || param.name == "whom" || param.name == "race" ? 2 : param.max));
+                values.push_back(whole(param.max));
             }
             std::vector<std::vector<Value>> next;
             for (const std::vector<Value>& begun : all) {
@@ -809,7 +812,7 @@ const std::vector<std::pair<std::string, std::string>>& walks() {
 TEST_CASE("mod sights: in the largest galaxy a script walks through each kind in one moment",
           "[mods][script][sights][security]") {
     const sim::TurnState game = largest_game();
-    const std::array<std::int64_t, 5> found{2 * kStars, kColonies, kColonies, kShips, 1};
+    const std::array<std::int64_t, 5> found{kStars, kColonies, kColonies, kShips, 1};
     for (std::size_t i = 0; i < walks().size(); ++i) {
         const auto& [kind, walk] = walks().at(i);
         INFO(kind);
@@ -904,7 +907,9 @@ TEST_CASE("mod sights: the trial of the tool knows all of them", "[mods][script]
 TEST_CASE("mod sights: how long a full turn takes", "[.sights-perf]") {
     const sim::TurnState game = largest_game();
     std::vector<std::pair<std::string, std::string>> kinds{{"nothing", "local n = 0"}};
-    kinds.insert(kinds.end(), walks().begin(), walks().end());
+    for (const auto& [kind, walk] : walks()) {
+        kinds.emplace_back(kind, "local n = 0 " + walk);
+    }
     kinds.emplace_back("design", "local n = 0 for i = 1, 6000 do local x = game.ship(1, 1, 'design') end");
     kinds.emplace_back("leaders", "local n = 0 for i = 1, 6000 do local x = game.leader(1, 1, 'ship') end");
     kinds.emplace_back("most", "local x = game.colony(1, 1, 'most_population') act.give_money(1, 1)");

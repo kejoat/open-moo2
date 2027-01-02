@@ -471,6 +471,28 @@ The functions (from the program, `functions_markdown(Owner::mod)`; a test compar
 | `game.empires()` |  | how many empires the game began with: a whole number from 0 to 1000000000 |
 | `game.person(who)` |  | a person plays the empire, not the computer: true or false |
 | `game.random(from, to)` | from: a whole number from -1000000000 to 1000000000; to: a whole number from -1000000000 to 1000000000 | throws the dice of this mod: from `from` to `to`, both included: a whole number from -1000000000 to 1000000000 |
+| `game.stars()` |  | how many stars the game has: a whole number from 0 to 1000000000 |
+| `game.star(star, what)` | star: a whole number from 0 to 999; what: one of colonies, armed, owner, colour, size, x, y, wormhole, nebula, guarded | of a star; owner: who has more colonies and outposts there than others, 0 = nobody; wormhole: the star at its other end, 0 = none; nebula, guarded: 1 = yes: a whole number from -1000000000 to 1000000000, or nil |
+| `game.explored(who, star)` | star: a whole number from 0 to 999 | the empire has seen the star: true or false |
+| `game.ships_at(who, star)` | who: a whole number from 0 to 99; star: a whole number from 0 to 999 | ships in orbit of the star; who 0 = those of no empire: a whole number from 0 to 1000000000 |
+| `game.planet(star, planet, what)` | star: a whole number from 0 to 999; planet: a whole number from 1 to 5; what: one of kind, climate, minerals, size, gravity, owner, outpost | of a planet; kind: 1 = asteroids, 2 = gas giant, 3 = a planet to live on; owner: 0 = nobody; outpost: 1 = yes: a whole number from -1000000000 to 1000000000, or nil |
+| `game.special(star, planet)` | star: a whole number from 0 to 999; planet: a whole number from 1 to 5 | what a planet has: one of none, gold, gems, artifacts, natives, lost_colony, guardian, other, or nil |
+| `game.colony(star, planet, what)` | star: a whole number from 0 to 999; planet: a whole number from 1 to 5; what: one of population, most_population, production, food, research, income, morale | of a colony; an outpost is none: a whole number from -1000000000 to 1000000000, or nil |
+| `game.people(star, planet, job)` | star: a whole number from 0 to 999; planet: a whole number from 1 to 5; job: one of farmers, workers, scientists | how many colonists do this work: a whole number from -1000000000 to 1000000000, or nil |
+| `game.people_of(star, planet, race, job)` | star: a whole number from 0 to 999; planet: a whole number from 1 to 5; race: a whole number from 0 to 99; job: one of farmers, workers, scientists | the same, only of the people of an empire's race; race 0 = natives and androids: a whole number from -1000000000 to 1000000000, or nil |
+| `game.has_building(star, planet, building)` | star: a whole number from 0 to 999; planet: a whole number from 1 to 5; building: a whole number from 1 to 999 | the building stands there: true or false |
+| `game.item(star, planet, place)` | star: a whole number from 0 to 999; planet: a whole number from 1 to 5; place: a whole number from 1 to 7 | what stands in the building list of a colony: a whole number from -1000000000 to 1000000000, or nil |
+| `game.fleets(who)` | who: a whole number from 0 to 99 | how many fleets an empire has; 0 = those of no empire: a whole number from 0 to 1000000000 |
+| `game.fleet(who, number, what)` | who: a whole number from 0 to 99; number: a whole number from 1 to 1000000000; what: one of star, ships, armed, settlers, transports, to, turns | of one of them; star: 0 = between two stars; to: where it flies, 0 = it stays; turns: until it is there: a whole number from -1000000000 to 1000000000, or nil |
+| `game.ships(who)` | who: a whole number from 0 to 99 | how many ships an empire has; 0 = those of no empire: a whole number from 0 to 1000000000 |
+| `game.ship(who, number, what)` | who: a whole number from 0 to 99; number: a whole number from 1 to 1000000000; what: one of star, to, turns, fleet, kind, design, size, armed, armour, shield, computer, cost | of one of them; fleet: its place in game.fleet; kind: 0 = warship, 1 = colony ship, 2 = transport, 4 = outpost ship; design: which of the empire's designs it is, 0 = none: a whole number from -1000000000 to 1000000000, or nil |
+| `game.design(who, number, what)` | number: a whole number from 1 to 5; what: one of size, armed, armour, shield, computer, cost | of a design of the empire: a whole number from -1000000000 to 1000000000, or nil |
+| `game.leaders(who)` |  | how many leaders serve the empire: a whole number from 0 to 1000000000 |
+| `game.leader(who, number, what)` | number: a whole number from 1 to 1000000000; what: one of level, governs, star, ship, turns | of one of them; governs: 1 = colonies, 0 = ships; star: where he is, 0 = nowhere; ship: his place in game.ship, 0 = none; turns: until he is there: a whole number from -1000000000 to 1000000000, or nil |
+| `game.has_leader(who, number)` | number: a whole number from 0 to 999 | the leader serves the empire: true or false |
+| `game.dealings(who, whom, what)` | what: one of trade, research, spies | BC or RP a turn of a treaty, or the spies of who at whom; the spies of an empire at itself are at home: a whole number from -1000000000 to 1000000000 |
+| `game.travellers(who)` |  | how many groups of colonists are on their way: a whole number from 0 to 1000000000 |
+| `game.traveller(who, number, what)` | number: a whole number from 1 to 1000000000; what: one of star, planet, people, turns | of one of them: where to, how many, and the turns until then: a whole number from -1000000000 to 1000000000, or nil |
 
 | Command | Arguments | What it does |
 |---|---|---|
