@@ -541,6 +541,22 @@ TEST_CASE("network room window: the metal box with the player's data (#2766, nee
             auto screen = std::make_unique<ui::NetRoomScreen>(
                 std::move(*art), [view] { return view; },
                 [](Action, std::optional<std::uint16_t>) { return ui::Transition::stay(); });
+            // The longest address ends before CHANGE, with room between them (#3016).
+            for (const char* const place : {"192.168.178.120:47624", "172.28.208.200:47624", "192.168.200.200:47624"}) {
+                for (const bool others : {false, true}) {
+                    told.others = others;
+                    told.alone = told.lost = told.failed = false;
+                    const auto long_view = app::net_room_view(told, place, kNow, language);
+                    const std::int32_t wide =
+                        render::text_width(*fonts, {.font = 3}, render::utf8_to_font_text(long_view.place));
+                    const auto button = screen->place_of(Action::who);
+                    REQUIRE(button.has_value());
+                    CAPTURE(long_view.place, wide);
+                    CHECK(wide <= ui::NetRoomScreen::kPlaceRoom);
+                    CHECK(ui::NetRoomScreen::place_middle(true) + wide / 2 + 6 <= button->x);
+                    CHECK(ui::NetRoomScreen::place_middle(true) - wide / 2 >= 60);
+                }
+            }
             for (const auto& seat : view.seats) {  // a code in the large letters ends before the first button
                 if (const auto first = screen->place_of(Action::remove, seat.empire);
                     first && seat.buttons.size() > 2) {
