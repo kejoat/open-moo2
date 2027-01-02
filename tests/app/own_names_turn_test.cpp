@@ -361,7 +361,8 @@ TEST_CASE("own names: the page LOAD calls the people as the mod does and never t
         const auto host = app::make_load_host(g.options, g.session, false, true);
         std::vector<std::string> out;
         for (const ui::LoadGame& played : host->games().games) {
-            out.push_back(played.title);
+            const std::string& people = played.lines.at(1);  // "Reds, no empire met yet"
+            out.push_back(played.title + ": " + people.substr(0, people.find(',')));
         }
         const auto places = host->places();
         const auto kept = std::ranges::find(places, "Backups", &ui::LoadPlace::title);
@@ -372,9 +373,9 @@ TEST_CASE("own names: the page LOAD calls the people as the mod does and never t
         }
         return out;
     };
-    CHECK(names() == std::vector<std::string>{"Mill, Reds", "Mill, Reds"});
+    CHECK(names() == std::vector<std::string>{"Mill: Reds", "Mill, Reds"});
     g.session.assets->set_own_names(kOwn);
-    CHECK(names() == std::vector<std::string>{"Mill, Blues", "Mill, Blues"});
+    CHECK(names() == std::vector<std::string>{"Mill: Blues", "Mill, Blues"});
     g.session.assets.reset();
     g.session.files.reset();
 }

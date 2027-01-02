@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <utility>
 
 #include "metal_list.hpp"
@@ -17,12 +18,15 @@ namespace {
 
 using metal_list::kLabel;
 
-constexpr std::array<Bilingual, 3> kWords{{{"Save", "Speichern"}, {"Delete", "Löschen"}, {"Cancel", "Abbrechen"}}};
+// In the order of SaveButton.
+constexpr std::array<Bilingual, 3> kWords{{{"Save", "Speichern"}, {"Cancel", "Abbrechen"}, {"Delete", "Löschen"}}};
+constexpr std::int32_t kLeft = 21, kRight = 185, kHalf = 151;  // places and width of the buttons
 
 }  // namespace
 
 render::Rect save_button_rect(SaveButton button) noexcept {
-    return save_rows::button_rect(static_cast<std::size_t>(button), kWords.size());
+    const std::int32_t left = button == SaveButton::save ? kLeft : kRight;
+    return kLoadPanel.button(left + kHalf / 2, kHalf, button == SaveButton::remove ? 0 : 1);
 }
 
 SaveScreen::SaveScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<SaveHost> host, Language language)
@@ -30,8 +34,8 @@ SaveScreen::SaveScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<SaveH
       host_(std::move(host)),
       language_(language),
       scroller_(save_rows::scroll_rect(), load_rows(LoadPage::saves).visible),
-      buttons_({save_button_rect(SaveButton::save), save_button_rect(SaveButton::remove),
-                save_button_rect(SaveButton::cancel)}) {
+      buttons_({save_button_rect(SaveButton::save), save_button_rect(SaveButton::cancel),
+                save_button_rect(SaveButton::remove)}) {
     refresh();
     // It begins on the slot used last.
     if (const auto last = std::ranges::find(slots_, true, &LoadLine::bright); last != slots_.end()) {
@@ -59,6 +63,14 @@ Transition SaveScreen::tick() {
     }
     if (host_->changed()) {
         refresh();
+    }
+    // The slot the keys have gone to is the chosen one.
+    if (marked_name() != mark_before_) {
+        mark_before_ = marked_name();
+        if (!naming_ && mark_before_ && *mark_before_ >= 0 && static_cast<std::size_t>(*mark_before_) < slots_.size()) {
+            chosen_ = static_cast<std::size_t>(*mark_before_);
+            refresh();
+        }
     }
     return Transition::stay();
 }
@@ -129,8 +141,7 @@ TextWidth SaveScreen::letters() const {
 
 render::Rect SaveScreen::name_field() const {
     const render::Point at = save_rows::name_at(*chosen_ - std::min(*chosen_, scroller_.first()));
-    return {at.x - 4, load_row_rect(LoadPage::saves, *chosen_ - std::min(*chosen_, scroller_.first())).y,
-            kSaveNameWidth + 8, load_row_rect(LoadPage::saves, 0).h};
+    return {at.x - 3, at.y + 1, kSaveNameWidth + 8, 17};
 }
 
 // True when the event was the field's.
@@ -146,7 +157,7 @@ bool SaveScreen::edit_name(const InputEvent& e) {
         naming_->touched = naming_->touched || mine;
         return mine;
     }
-    const std::int32_t left = name_field().x + 4;
+    const std::int32_t left = name_field().x + 3;
     return naming_->edit.mouse(e, name_field(), naming_->text,
                                [&](render::Point at) { return sign_at(naming_->text, at.x - left, width); });
 }
@@ -162,6 +173,9 @@ Transition SaveScreen::key(const InputEvent& e) {
         }
         (void)edit_name(e);
         return Transition::stay();
+    }
+    if (e.repeat) {
+        return Transition::stay();  // a key that is held asks nothing twice
     }
     if (e.key == Key::del) {
         return press(SaveButton::remove);
@@ -236,6 +250,10 @@ MarkFields SaveScreen::mark_fields() const {
             out.first = out.places.size();
         }
         const render::Rect row = load_row_rect(LoadPage::saves, v);
+        if (slot == chosen_) {  // it is lit already (light_line)
+            LitPart& none = out.parts.emplace_back();
+            none.place = out.places.size();
+        }
         out.add(row, static_cast<std::int64_t>(slot));
         out.lit_rows.push_back(metal_line(kLoadPanel, row, &scroller_));
     }
@@ -270,9 +288,10 @@ bool SaveScreen::show_entry(std::int64_t name) {
 // ---- drawing ------------------------------------------------------------------------------------------------------
 
 // The name that is typed: what is marked on dark blue, the cursor as the line under its place.
-void SaveScreen::draw_name(NativePainter& painter, std::size_t visible_row) const {
+void SaveScreen::draw_name(NativePainter& painter) const {
     const TextLook& look = save_rows::lit_name();
-    const render::Point at = save_rows::name_at(visible_row);
+    save_rows::draw_field(painter, name_field());
+    const render::Point at{name_field().x + 3, name_field().y + 4};
     const std::string_view text = naming_->text;
     const auto left_of = [&](std::size_t place) { return painter.line_width(look, text.substr(0, place)); };
     if (const auto [from, to] = naming_->edit.marked(text); from != to) {
@@ -281,6 +300,18 @@ void SaveScreen::draw_name(NativePainter& painter, std::size_t visible_row) cons
     }
     painter.line(look, {at.x + left_of(naming_->edit.cursor(text)), at.y + 1}, "_");
     painter.line(look, at, text);
+}
+
+// Below the list: which slots are seen, and what is to do.
+std::string SaveScreen::note() const {
+    const bool german = language_ == Language::german;
+    std::string out;
+    if (scroller_.scrolls()) {
+        out = std::format("{} {}-{} {} {}. ", german ? "Plätze" : "Slots", scroller_.first() + 1,
+                          scroller_.first() + scroller_.visible(), german ? "von" : "of", slots_.size());
+    }
+    return out + (naming_ ? (german ? "Enter speichert." : "Enter saves.")
+                          : (german ? "Wähle einen Platz." : "Choose a slot."));
 }
 
 void SaveScreen::draw(Surface& surface) {
@@ -298,16 +329,17 @@ void SaveScreen::draw(Surface& surface) {
         LoadLine line = slots_[slot];
         line.bright = slot == chosen_;
         const bool typed = naming_ && slot == chosen_;
+        if (slot == chosen_) {
+            save_rows::light_line(painter, metal_line(kLoadPanel, load_row_rect(LoadPage::saves, v), &scroller_));
+        }
         save_rows::draw_save(painter, *art_, v, line, false, !typed);
         if (typed) {
-            draw_name(painter, v);
+            draw_name(painter);
         }
     }
-    constexpr Bilingual kTyping{"Type a name, then press Enter or SAVE.",
-                                "Gib einen Namen ein, dann Enter oder SPEICHERN."};
-    constexpr Bilingual kChoose{"Choose the slot for this game.", "Wähle den Platz für dieses Spiel."};
-    save_rows::draw_note(painter, {}, (naming_ ? kTyping : kChoose).in(language_));
+    save_rows::draw_note(painter, {}, note());
     draw_scroll_bar(surface, art.scroll, scroller_);
+    draw_socket_field(painter, art, load_slot_field(), chosen_ ? slots_[*chosen_].tag : std::string{});
     for (std::size_t b = 0; b < kWords.size(); ++b) {
         draw_socket(painter, art, buttons_.rect(b));
         draw_button(painter, art.button, buttons_.rect(b), kWords.at(b).in(language_), buttons_.held() == b,

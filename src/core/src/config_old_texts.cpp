@@ -293,6 +293,8 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# The mouse pointer: that of the original game or of the system; auto = original in Classic, system in the\n"
     "# Remake. --pointer wins.",
     "# Values: auto, original or system. Default: auto. Example: pointer = original",
+    // Until #2975: ten slots in the Remake, too.
+    "# Values: a whole number 0 to 10. Default: 0. Example: game_last_slot = 3",
 });
 
 }  // namespace

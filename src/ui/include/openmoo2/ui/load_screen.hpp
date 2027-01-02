@@ -139,7 +139,9 @@ struct LoadNote {
 [[nodiscard]] LoadNote load_note(const NativePainter& painter, bool path_shown, bool list_empty, std::string_view note);
 
 // ---- places (screen pixels) ----
-inline constexpr MetalPanel kLoadPanel{{101, 22}, {2 * kMetalPieceWidth, kMetalPieceHeight}};
+// The lists have two rows of buttons; the pages behind FOLDER have one, with their list at the same place.
+inline constexpr MetalPanel kLoadPanel{{141, 5}, {kMetalPieceWidth, kMetalPieceHeight}, 2};
+[[nodiscard]] MetalPanel load_panel(LoadPage page) noexcept;
 struct LoadRows {
     std::int32_t pitch = 1;
     std::size_t visible = 1;
@@ -153,6 +155,8 @@ inline constexpr std::size_t kLoadNameLetters = 40;
 enum class LoadButton : std::uint8_t { load, rename, remove, folder, cancel, open, up };
 [[nodiscard]] std::span<const LoadButton> load_buttons(LoadPage page) noexcept;
 [[nodiscard]] render::Rect load_button_rect(LoadPage page, LoadButton button) noexcept;
+// The dark field beside DELETE that says which save is meant.
+[[nodiscard]] render::Rect load_slot_field() noexcept;
 
 class LoadScreen final : public Screen {
 public:
@@ -171,6 +175,7 @@ public:
     [[nodiscard]] bool takes_text() const noexcept override { return naming_.has_value(); }
     [[nodiscard]] bool takes_umlauts() const noexcept override { return naming_.has_value(); }
     void other_opens() override;
+    void pointer_left() override { pointed_.reset(); }
     [[nodiscard]] bool left_by_right_click(render::Point /*at*/) const override { return true; }
     [[nodiscard]] MarkFields mark_fields() const override;
     std::int32_t scroll_list(std::int32_t lines) override;
@@ -184,6 +189,8 @@ public:
     [[nodiscard]] const std::vector<LoadPlace>& places() const noexcept { return places_; }
     [[nodiscard]] const FolderLines& folder() const noexcept { return folder_; }
     [[nodiscard]] std::size_t first_line() const noexcept { return scroller_.first(); }
+    // The save the field beside DELETE names: under the pointer, else under the mark, else the bright one.
+    [[nodiscard]] std::optional<std::size_t> meant_line() const noexcept;
     // DELETE was pressed: the next click on a save asks whether it shall go, instead of loading it.
     [[nodiscard]] bool deleting() const noexcept { return deleting_; }
     // The name that is typed for the chosen playthrough; none = nothing is typed.
@@ -241,6 +248,8 @@ private:
         TextEdit edit{};
     };
     std::optional<Naming> naming_{};
+    std::optional<std::size_t> pointed_{};       // the line under the pointer, until the keys move the mark
+    std::optional<std::int64_t> mark_before_{};  // where that stood when the pointer moved
     // False: the second click of a double click that opened this page belongs to the page before.
     bool clicked_here_ = false;
 };

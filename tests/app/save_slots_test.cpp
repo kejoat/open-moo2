@@ -157,7 +157,7 @@ TEST_CASE("saves: the name defaults to ruler, race and colonies and is cut to th
     REQUIRE(app::save_to_slot(g.session, 2, std::string(60, 'x')).empty());
     CHECK(app::list_saves(g.session).front().slots[1].name == std::string(36, 'x'));
     CHECK_FALSE(app::save_to_slot(g.session, 0, "a").empty());
-    CHECK_FALSE(app::save_to_slot(g.session, 11, "a").empty());
+    CHECK_FALSE(app::save_to_slot(g.session, app::kMostSaveSlots + 1, "a").empty());
 }
 
 TEST_CASE("saves: the folder of the original game is never written to, its saves load", "[app][saves]") {

@@ -27,6 +27,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/delete_box.hpp"
 #include "shown_names.hpp"
 
 namespace openmoo2::app {
@@ -59,12 +60,14 @@ std::string known_name(const fs::path& file, bool german) {
 
 class ShelfHost final : public ui::LoadHost {
 public:
-    ShelfHost(const Options& options, Session& session, bool several, bool over_menu)
+    ShelfHost(const Options& options, Session& session, bool several, bool over_menu,
+              std::shared_ptr<const ui::LoadArt> art)
         : options_(options),
           session_(session),
           several_(several),
           over_menu_(over_menu),
-          at_once_(run_by_machine(options)) {
+          at_once_(run_by_machine(options)),
+          art_(std::move(art)) {
         read_saves();
     }
 
@@ -143,6 +146,7 @@ public:
         const GameIdentity& of = games_[game].game;
         const auto problem = name_playthrough(session_.save_dir, of, name);
         names_ = read_playthrough_names(session_.save_dir);  // another program may have named others
+        renamed_ = true;
         if (!problem) {
             return ui::Transition::stay();
         }
@@ -254,7 +258,7 @@ public:
                    other.slot.number == save.slot.number;
         });
         return ask_about_save(
-            session_, lines_[i], older,
+            session_, art_, lines_[i], save.slot.number, older,
             [this, goes = std::vector<SaveToDelete>{{save.slot.file, save.stamp}}] { return delete_now(goes); });
     }
 
@@ -439,25 +443,44 @@ private:
             return ui::Transition::stay();
         }
         const std::size_t saves = goes.size() - backups;
-        std::string text = codes(words("Delete this playthrough?", "Diese Partie löschen?")) + " ";
-        text += game_entry(game).title + codes(": " + count_words(saves));
-        if (backups == 1) {
-            text += codes(words(" and 1 backup", " und 1 Sicherung"));
-        } else if (backups > 1) {
-            text += codes(std::format(" {} {} {}", words("and", "und"), backups, words("backups", "Sicherungen")));
+        const ui::LoadGame entry = game_entry(game);
+        ui::DeleteQuestion asked;
+        asked.game = true;
+        asked.name = entry.title;
+        asked.stars = entry.stars;
+        for (std::size_t n = 0; n < entry.lines.size() && n < 2; ++n) {  // what tells it from others
+            asked.lines.push_back(entry.lines[n]);
         }
-        text += ". " + codes(where_deleted_text(session_));
-        if (session_.in_game && session_.save && game_of(session_, *session_.save) == game.game) {
-            text += " " + codes(words("You are playing it just now: it goes on, and leaving it saves it again.",
-                                      "Du spielst sie gerade: Sie geht weiter, und beim Verlassen wird sie wieder "
-                                      "gespeichert."));
+        if (german()) {
+            asked.question = backups > 0  ? std::format("{} und {} löschen?", count_words(saves), backup_words(backups))
+                             : saves == 1 ? std::string{"Ihren Spielstand löschen?"}
+                                          : std::format("Alle {} Spielstände löschen?", saves);
+        } else {
+            asked.question = backups > 0  ? std::format("Delete {} and {}?", count_words(saves), backup_words(backups))
+                             : saves == 1 ? std::string{"Delete its save?"}
+                                          : std::format("Delete all {} saves?", saves);
+        }
+        asked.note = where_deleted_text(session_, goes.size());
+        // Leaving writes nothing when nothing was played and its file stays.
+        const fs::path& loaded = session_.own_files->loaded_from;
+        const bool saved_again = !nothing_played(session_) || std::ranges::any_of(goes, [&loaded](const auto& s) {
+            return same_file(s.file, loaded);
+        });
+        if (session_.in_game && session_.save && saved_again && game_of(session_, *session_.save) == game.game) {
+            asked.note += " " + words("You are playing it: leaving it saves it again.",
+                                      "Du spielst sie gerade: Beim Verlassen wird sie wieder gespeichert.");
         }
         if (unknown > 0) {
-            text += " " + codes(words("Files that another program has open now stay.",
-                                      "Dateien, die ein anderes Programm gerade offen hat, bleiben."));
+            asked.note += " " + words("Files that another program has open now stay.",
+                                      "Dateien, die ein anderes Programm gerade offen hat, bleiben.");
         }
-        return ask_before_deleting(session_, std::move(text),
-                                   [this, goes = std::move(goes)] { return delete_now(goes); });
+        return ui::Transition::push(std::make_unique<ui::DeleteBoxScreen>(
+            art_, std::move(asked), [this, goes = std::move(goes)] { return delete_now(goes); }, session_.language));
+    }
+
+    [[nodiscard]] std::string backup_words(std::size_t backups) const {
+        return backups == 1 ? words("1 backup", "1 Sicherung")
+                            : std::format("{} {}", backups, words("backups", "Sicherungen"));
     }
 
     // After the YES: the list is read anew in any case, for something has changed or stands in the way.
@@ -483,6 +506,7 @@ private:
         games_.clear();
         others_.clear();
         shown_.clear();
+        renamed_ = false;
         shelf_ = shelf_of(place_);
         settle(shelf_);
         shelf_seen_ = shelf_.steps();
@@ -515,7 +539,9 @@ private:
             for (std::size_t i = found_.size(); i < s.saves.size(); ++i) {
                 found_.push_back(s.saves[i]);
             }
-            names_ = s.names;
+            if (!renamed_) {  // else what was read before is older than the player's word
+                names_ = s.names;
+            }
             files_ = s.files;
             left_out_ = s.left_out;
             too_long_ = s.too_long;
@@ -813,6 +839,7 @@ private:
     bool several_;
     bool over_menu_;
     bool at_once_;
+    std::shared_ptr<const ui::LoadArt> art_;
     SavePlace place_ = SavePlace::current;
     fs::path chosen_{};
     std::vector<std::optional<SavePlace>> places_{};  // of the page with the places; none = choose a folder
@@ -822,6 +849,7 @@ private:
     std::vector<ui::LoadLine> lines_{};  // the same, as they are shown
     std::vector<Playthrough> games_{};
     PlaythroughNames names_{};           // given by the player
+    bool renamed_ = false;               // since the saves were read
     std::vector<std::size_t> others_{};  // no game: damaged, held, of another version
     Filter filter_ = Filter::none;       // which of them the list shows
     GameIdentity chosen_game_{};
@@ -841,11 +869,12 @@ private:
 
 }  // namespace
 
-std::unique_ptr<ui::LoadHost> make_load_host(const Options& options, Session& session, bool several, bool over_menu) {
+std::unique_ptr<ui::LoadHost> make_load_host(const Options& options, Session& session, bool several, bool over_menu,
+                                             std::shared_ptr<const ui::LoadArt> art) {
     if (!session.save_heads) {
         session.save_heads = std::make_shared<SaveHeads>(names_shown(session));
     }
-    return std::make_unique<ShelfHost>(options, session, several, over_menu);
+    return std::make_unique<ShelfHost>(options, session, several, over_menu, std::move(art));
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_load_page(const Options& options, Session& session,
@@ -858,7 +887,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_load_page(const Options&
         return Unexpected<std::string>{art.error()};
     }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::LoadScreen>(
-        std::move(*art), make_load_host(options, session, several, over_menu), session.language)};
+        *art, make_load_host(options, session, several, over_menu, *art), session.language)};
 }
 
 }  // namespace openmoo2::app

@@ -152,6 +152,19 @@ std::vector<Group> by_folder(std::span<const SaveToDelete> saves) {
     return out;
 }
 
+// The save among the names of a note that a companion file belongs to; any other name is its own.
+fs::path owner_of(const fs::path& name, const std::vector<std::string>& lines) {
+    for (const std::string& line : lines) {
+        const fs::path companion = save::own_sidecar_path(content::from_utf8(line)).filename();
+        fs::path before = companion;
+        before += ".old";
+        if (!line.empty() && (name == companion || name == before)) {
+            return content::from_utf8(line);
+        }
+    }
+    return name;
+}
+
 struct Undone {
     bool free = true;  // nothing of an earlier deletion is left to do
     int back = 0;
@@ -187,7 +200,7 @@ Undone undo_in(const fs::path& dir) {
                 continue;
             }
             // When another game has the save's place meanwhile, the old one and its companion stay where they are.
-            const fs::path save = content::from_utf8(lines[i].substr(0, lines[i].find(save::kSidecarSuffix)));
+            const fs::path save = owner_of(name, lines);
             const bool taken = fs::exists(from / save, ec) && fs::exists(dir / save, ec);
             if (taken || fs::exists(dir / name, ec)) {
                 ++left;

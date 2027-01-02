@@ -280,13 +280,15 @@ struct ConsoleArt {
 
 // Where the metal dialog has its parts, for a dialog at `at` larger than the original's by `extra`; less high: whole
 // pieces of kMetalPieceHeight.
+// `rows` of buttons stand in the strip below the list, each kMetalButtonPitch under the one before.
 struct MetalPanel {
     render::Point at{};
     render::Size extra{};
+    std::int32_t rows = 1;
     [[nodiscard]] render::Rect rect() const noexcept;
     [[nodiscard]] render::Rect list() const noexcept;  // the dark field inside, the switch column included
     // The place of a button of `width` pixels in the strip below the list; `centre_x` counts from the panel's left.
-    [[nodiscard]] render::Rect button(std::int32_t centre_x, std::int32_t width) const noexcept;
+    [[nodiscard]] render::Rect button(std::int32_t centre_x, std::int32_t width, std::int32_t row = 0) const noexcept;
 };
 // The first column of the bar's picture beside a line: the arrows stand a pixel further right than the track.
 [[nodiscard]] std::int32_t bar_edge(const ListScroller& bar, const render::Rect& line) noexcept;
@@ -301,6 +303,7 @@ inline constexpr std::int32_t kMetalRowPitch = 17;
 inline constexpr std::int32_t kMetalFirstRow = 38;  // top of the first row, from the panel's top
 inline constexpr std::int32_t kMetalLabelX = 52;    // the labels' left edge, from the panel's left
 inline constexpr std::int32_t kMetalButtonHeight = 20;
+inline constexpr std::int32_t kMetalButtonPitch = 33;  // the height of a recess: those of two rows meet
 inline constexpr render::Size kVolumeBarSize{155, 12};
 
 // The panel with its frame, its empty list field and the title. The switch column runs from the top of the field over
@@ -318,6 +321,8 @@ void draw_volume_bar(NativePainter& painter, const MetalArt& art, render::Point 
 void draw_metal_rule(NativePainter& painter, const MetalArt& art, const MetalPanel& panel, std::int32_t y);
 // The recess around a button of the metal look; draw it before the button.
 void draw_socket(NativePainter& painter, const MetalArt& art, render::Rect button);
+// A dark field with a word in the recess of a button, as large as the button that would stand there.
+void draw_socket_field(NativePainter& painter, const MetalArt& art, render::Rect button, std::string_view utf8);
 
 // A button of the given size with its label in capitals, in our lettering; a long word gets narrower letters.
 void draw_button(NativePainter& painter, const ButtonArt& art, render::Rect r, std::string_view label, bool pressed,

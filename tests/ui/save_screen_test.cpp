@@ -221,6 +221,7 @@ TEST_CASE("save window: no more than 30 signs", "[ui][save-page][text-edit]") {
     for (int n = 0; n < 50; ++n) {
         page->handle(key(Key::character, 'x'));
     }
+    REQUIRE(page->naming());
     CHECK(page->naming()->size() == kSaveNameKeys);
 }
 

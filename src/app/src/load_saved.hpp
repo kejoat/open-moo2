@@ -3,6 +3,7 @@
 #pragma once
 // What every list of saves does with the save the player has chosen, and how it draws one (game_menu.cpp).
 #include <functional>
+#include <memory>
 #include <string>
 
 #include "openmoo2/app/app.hpp"
@@ -27,16 +28,13 @@ void cut_to_row(const Session& session, std::string& name);
 
 // A box with one sentence over a list of saves; the text in the codes of the game's fonts.
 [[nodiscard]] ui::Transition save_notice(Session& session, std::string text);
-// The question before something of the player goes: NO is marked, and Enter alone is none. Nothing happens when the box
-// cannot be shown.
-[[nodiscard]] ui::Transition ask_before_deleting(Session& session, std::string text,
-                                                 std::function<ui::Transition()> yes);
-
-// The question whether the save on a line shall go. `older`: its slot has a second file, which stays.
-[[nodiscard]] ui::Transition ask_about_save(Session& session, const ui::LoadLine& line, bool older,
+// The question whether the save on a line shall go. `slot`: the one it stands in, 0 = none; `older`: that has a second
+// file, which stays. `art` null = a test.
+[[nodiscard]] ui::Transition ask_about_save(Session& session, const std::shared_ptr<const ui::LoadArt>& art,
+                                            const ui::LoadLine& line, int slot, bool older,
                                             std::function<ui::Transition()> yes);
 // Where deleted saves go, and why nothing was deleted: sentences for the player, UTF-8.
-[[nodiscard]] std::string where_deleted_text(const Session& session);
+[[nodiscard]] std::string where_deleted_text(const Session& session, std::size_t files);
 [[nodiscard]] std::string not_deleted_text(const Session& session, const Deletion& deletion);
 
 // The box after a save that failed (`err`, for the log): what is wrong, or the question whether to write over a game

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <condition_variable>
 #include <filesystem>
@@ -44,8 +45,8 @@
 #include "openmoo2/core/long_path.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/ui/delete_box.hpp"
 #include "openmoo2/ui/load_screen.hpp"
-#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/save_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "running_game.hpp"
@@ -1134,16 +1135,23 @@ TEST_CASE("load page: the program's word is for its own spelling, another one sh
 
 namespace {
 
-// A game whose data have the boxes of a question and of a notice, without a picture of the game.
+// A game whose data have the box of a notice, without a picture of the game.
 Game asking_game(const std::string& name) {
     Game g = quiet_game(name);
     const auto part = test::square_picture(1, 3);
     const auto spot = test::RleFrame(0).run(0, {3}).done();
     const auto button = test::make_picture(1, 1, {spot, spot});
-    test::write_galaxy_file(g.data / "CONFIRM.LBX", test::make_lbx({part, button, button}));
     test::write_galaxy_file(g.data / "TEXTBOX.LBX", test::make_lbx({part, part, part, button}));
     REQUIRE(app::open_galaxy_map(g.options, g.session).has_value());
     return g;
+}
+
+std::string words_of(const ui::DeleteBoxScreen& box) {
+    std::string out = box.asked().question + " " + box.asked().name;
+    for (const std::string& line : box.asked().lines) {
+        out += " " + line;
+    }
+    return out + " " + box.asked().note;
 }
 
 // The page in a stack, so that its boxes can be answered.
@@ -1175,10 +1183,13 @@ struct OpenPage {
         stack.handle(e);
         stack.tick();
     }
-    // The text of the question that is open; empty = none is.
-    [[nodiscard]] std::string question() {
-        const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(stack.top());
-        return box == nullptr ? std::string{} : box->text();
+    [[nodiscard]] const ui::DeleteBoxScreen* box() { return dynamic_cast<const ui::DeleteBoxScreen*>(stack.top()); }
+    // All words of the question that is open; empty = none is.
+    [[nodiscard]] std::string question() { return box() == nullptr ? std::string{} : words_of(*box()); }
+    void answer(bool yes) {
+        REQUIRE(box() != nullptr);
+        click(box()->button(yes));
+        stack.tick();
     }
 };
 
@@ -1209,11 +1220,11 @@ TEST_CASE("load page: a save is deleted after a question that names it, NO chang
     open.row(1);
     const std::string asked = open.question();
     CHECK(asked.find("forget me") != std::string::npos);
-    CHECK(asked.find("Slot 2") != std::string::npos);
+    CHECK(asked.find("slot 2") != std::string::npos);
     CHECK(asked.find("3500.2") != std::string::npos);
     CHECK(asked.find("keep me") == std::string::npos);
     SECTION("NO") {
-        open.key('n');
+        open.answer(false);
         CHECK(open.question().empty());
         CHECK(state_of_folder(g.root) == before);
         CHECK(open.page->saves().lines.size() == 2);
@@ -1226,7 +1237,7 @@ TEST_CASE("load page: a save is deleted after a question that names it, NO chang
         CHECK(state_of_folder(g.root) == before);
     }
     SECTION("YES") {
-        open.key('y');
+        open.answer(true);
         CHECK(names_in(g.root) == std::vector<std::string>{"SAVE1.GAM", "SAVE2.GAM.backup"});
         REQUIRE(open.page->saves().lines.size() == 1);
         CHECK(open.page->saves().lines[0].row.name == "keep me");
@@ -1241,7 +1252,7 @@ TEST_CASE("load page: a save is deleted after a question that names it, NO chang
     }
     SECTION("another program has written there meanwhile") {
         put(g.root / "SAVE2.GAM", 7, 35009, 0, "a later one");
-        open.key('y');
+        open.answer(true);
         CHECK(names_in(g.root) == std::vector<std::string>{"SAVE1.GAM", "SAVE2.GAM", "SAVE2.GAM.backup"});
         CHECK(open.stack.top() != open.page);  // a box says so
     }
@@ -1256,7 +1267,7 @@ TEST_CASE("load page: a slot with both formats loses the file of its line alone,
     open.button(ui::LoadButton::remove);
     open.row(0);
     CHECK(open.question().find("older file of this slot stays") != std::string::npos);
-    open.key('y');
+    open.answer(true);
     REQUIRE(open.page->saves().lines.size() == 1);
     CHECK(open.page->saves().lines[0].row.name == "older");
     CHECK(open.page->saves().lines[0].tag == "Slot 3");
@@ -1318,12 +1329,12 @@ TEST_CASE("playthroughs: one is deleted with all its saves and backups, and no f
     INFO(open.question());
     CHECK(open.question().find("3 saved games and 2 backups") != std::string::npos);
     SECTION("NO") {
-        open.key('n');
+        open.answer(false);
         CHECK(state_of_folder(g.root) == before);
         CHECK(open.page->games().games.size() == 3);
     }
     SECTION("YES") {
-        open.key('y');
+        open.answer(true);
         CHECK(names_in(g.root) == others);
         for (const std::string& name : others) {
             CHECK(state_of_folder(g.root)[name] == before[name]);
@@ -1336,7 +1347,7 @@ TEST_CASE("playthroughs: one is deleted with all its saves and backups, and no f
     SECTION("one of its saves is written while the question stands there: all stay") {
         put(g.root / "SAVE1.GAM", 21, 35011, 0, "played on");
         before = state_of_folder(g.root);
-        open.key('y');
+        open.answer(true);
         CHECK(names_in(g.root).size() == 9);
         CHECK(open.stack.top() != open.page);
         CHECK(state_of_folder(g.root) == before);
@@ -1348,7 +1359,7 @@ TEST_CASE("playthroughs: one is deleted with all its saves and backups, and no f
                 SKIP("this login reads every file");
             }
             const InsteadOfWaiting never([] { return false; });
-            open.key('y');
+            open.answer(true);
         }
         CHECK(names_in(g.root).size() == 9);
         CHECK(open.stack.top() != open.page);
@@ -1377,10 +1388,17 @@ TEST_CASE("playthroughs: the running game goes on when its saves are deleted, an
     g.session.in_game = true;
     REQUIRE(app::save_to_slot(g.session, 1, "running").empty());
     put(g.root / "SAVE2.GAM", 22, 35001, 5);
+    if (!GENERATE(true, false)) {  // only looked at since it was loaded from elsewhere: leaving writes nothing
+        OpenPage looked(g);
+        looked.button(ui::LoadButton::remove);
+        CHECK(looked.question().find("leaving it") == std::string::npos);
+        return;
+    }
+    g.session.own_files->loaded_game.reset();  // as after an order
     OpenPage open(g);
     open.button(ui::LoadButton::remove);
     CHECK(open.question().find("leaving it saves it again") != std::string::npos);
-    open.key('y');
+    open.answer(true);
     CHECK(names_in(g.root) == std::vector<std::string>{"SAVE2.GAM"});
     CHECK_FALSE(app::nothing_played(g.session));
     REQUIRE(app::write_auto_save(g.session).empty());
@@ -1454,6 +1472,7 @@ TEST_CASE("playthroughs: the ruler is the first line, the race stands before the
 
 TEST_CASE("playthrough names: two programs, a held file and a strange one lose nothing (#2974)", "[app][names]") {
     const fs::path dir = test::unique_root("openmoo2-names");
+    fs::remove_all(dir);  // of the section before
     fs::create_directories(dir);
     const auto game = [](std::uint16_t n) { return app::GameIdentity{.stars = {{n, n}}}; };
     const auto name_of = [&](std::uint16_t n) {
@@ -1582,24 +1601,34 @@ TEST_CASE("save window: saving, a slot that is emptied, and the slot the other f
     CHECK(window->chosen() == 1);
     CHECK(window->slots()[1].row.name == "newer");
     key(ui::Key::del);
-    const auto question = [&stack] { return dynamic_cast<const ui::ConfirmBoxScreen*>(stack.top()); };
+    const auto question = [&stack] { return dynamic_cast<const ui::DeleteBoxScreen*>(stack.top()); };
+    const auto answer = [&](bool yes) {
+        const render::Rect at = question()->button(yes);
+        ui::InputEvent e;
+        e.button = ui::MouseButton::left;
+        e.clicks = 1;
+        e.pos = {at.x + 5, at.y + 5};
+        e.type = ui::InputEvent::Type::mouse_down;
+        stack.handle(e);
+        e.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(e);
+        stack.tick();
+    };
     REQUIRE(question() != nullptr);
-    CHECK(question()->text().find("newer") != std::string::npos);
-    CHECK(question()->text().find("older file of this slot stays") != std::string::npos);
+    CHECK(words_of(*question()).find("newer") != std::string::npos);
+    CHECK(words_of(*question()).find("older file of this slot stays") != std::string::npos);
     SECTION("NO") {
-        key(ui::Key::character, 'n');
+        answer(false);
         CHECK(fs::exists(g.root / "SAVE2.omsave"));
     }
     SECTION("YES, and once more for the older file") {
-        key(ui::Key::character, 'y');
-        stack.tick();
+        answer(true);
         CHECK_FALSE(fs::exists(g.root / "SAVE2.omsave"));
         CHECK(window->slots()[1].row.name == "older");
         key(ui::Key::del);
         REQUIRE(question() != nullptr);
-        CHECK(question()->text().find("stays") == std::string::npos);
-        key(ui::Key::character, 'y');
-        stack.tick();
+        CHECK(words_of(*question()).find("stays") == std::string::npos);
+        answer(true);
         CHECK(window->slots()[1].row.state == ui::SaveRow::State::empty);
         CHECK(names_in(g.root).empty());
     }

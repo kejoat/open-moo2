@@ -283,8 +283,8 @@ TEST_CASE("load page: everything can be done with keys alone, and Classic knows 
     for (int n = 0; n < 12; ++n) {
         walk.press({Key::down});
     }
-    CHECK(page.first_line() == 3);  // the list has moved along
-    walk.press({Key::end, Key::down, Key::enter});
+    CHECK(page.first_line() == 3);                             // the list has moved along
+    walk.press({Key::end, Key::down, Key::down, Key::left, Key::enter});  // DELETE, CANCEL, FOLDER
     REQUIRE(page.page() == LoadPage::places);
     CHECK(test::arrows_reach_all(page.mark_fields()));
     walk.press({Key::down, Key::down, Key::enter});
@@ -503,14 +503,62 @@ TEST_CASE("load page: every button of a page has a key of its own in both langua
 
 TEST_CASE("load page: the buttons of every page stand apart and inside the window", "[ui][load-page]") {
     for (const LoadPage page : {LoadPage::games, LoadPage::saves, LoadPage::places, LoadPage::folders}) {
-        std::int32_t last = kLoadPanel.rect().x;
+        const render::Rect window = load_panel(page).rect();
+        std::vector<render::Rect> all;
         for (const LoadButton b : load_buttons(page)) {
-            const render::Rect r = load_button_rect(page, b);
-            CHECK(r.x >= last + 10);
-            last = r.x + r.w;
+            all.push_back(load_button_rect(page, b));
         }
-        CHECK(last + 10 <= kLoadPanel.rect().x + kLoadPanel.rect().w);
+        if (page == LoadPage::saves) {
+            all.push_back(load_slot_field());
+        }
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            CHECK(all[i].x >= window.x + 20);
+            CHECK(all[i].x + all[i].w <= window.x + window.w - 20);
+            CHECK(all[i].y >= kLoadPanel.list().y + kLoadPanel.list().h);
+            CHECK(all[i].y + all[i].h + 10 <= window.y + window.h);
+            for (std::size_t k = 0; k < i; ++k) {  // two recesses may meet, and never lie over each other
+                const render::Rect wide{all[i].x - 6, all[i].y - 6, all[i].w + 12, all[i].h + 12};
+                CHECK(render::intersect(wide, all[k]).w * render::intersect(wide, all[k]).h == 0);
+            }
+        }
+        CHECK(window.y + window.h <= 480);
     }
+}
+
+TEST_CASE("load page: the field beside DELETE names the save under the pointer, else the bright one (#2976)",
+          "[ui][load-page]") {
+    Told told{.count = 5, .bright = 1};
+    const auto page = make(told);
+    CHECK(page->meant_line() == 1);
+    InputEvent move;
+    move.type = InputEvent::Type::mouse_move;
+    const render::Rect row = load_row_rect(LoadPage::saves, 3);
+    move.pos = {row.x + 20, row.y + 5};
+    page->handle(move);
+    CHECK(page->meant_line() == 3);
+    page->set_marked(0, 4);  // the arrows went on to another line
+    CHECK(page->meant_line() == 4);
+    page->handle(move);  // and the pointer moved again
+    CHECK(page->meant_line() == 3);
+    page->pointer_left();
+    CHECK(page->meant_line() == 1);
+}
+
+TEST_CASE("load page: F2 renames, Delete asks, and a key that is held asks nothing twice", "[ui][load-page]") {
+    Told told{.games = 2};
+    const auto page = make(told);
+    InputEvent held = key(Key::del);
+    held.repeat = true;
+    page->handle(held);
+    CHECK(told.calls.empty());
+    page->handle(key(Key::del));
+    CHECK(told.last() == "delete game 0");
+    InputEvent f2 = key(Key::function);
+    f2.number = 2;
+    page->handle(f2);
+    CHECK(page->naming());
+    page->handle(key(Key::del));  // the field's key now
+    CHECK(told.calls.size() == 1);
 }
 
 TEST_CASE("playthroughs: DELETE asks for the chosen one (#2973)", "[ui][load-page]") {

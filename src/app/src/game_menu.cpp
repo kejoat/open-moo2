@@ -357,11 +357,6 @@ ui::Transition save_notice(Session& session, std::string text) {
     return session.assets ? notice(session, std::move(text)) : ui::Transition::stay();
 }
 
-ui::Transition ask_before_deleting(Session& session, std::string text, std::function<ui::Transition()> yes) {
-    auto box = session.assets ? question_box(session, std::move(text), std::move(yes), {}, false, true) : nullptr;
-    return box ? ui::Transition::push(std::move(box)) : ui::Transition::stay();
-}
-
 ui::Transition save_failed(Session& session, int number, const std::string& name, const std::string& err,
                            const std::function<ui::Transition()>& after) {
     return not_saved(session, number, name, err, after);

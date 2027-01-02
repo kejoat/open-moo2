@@ -712,7 +712,7 @@ Expected<std::shared_ptr<const ConsoleArt>, std::string> load_console_art(Assets
 // ---- the metal dialog -------------------------------------------------------------------------------------------
 
 render::Rect MetalPanel::rect() const noexcept {
-    return {at.x, at.y, kMetalPanelSize.w + extra.w, kMetalPanelSize.h + extra.h};
+    return {at.x, at.y, kMetalPanelSize.w + extra.w, kMetalPanelSize.h + extra.h + (rows - 1) * kMetalButtonPitch};
 }
 
 render::Rect MetalPanel::list() const noexcept {
@@ -734,8 +734,9 @@ render::Rect metal_line(const MetalPanel& panel, const render::Rect& line, const
     return {left, line.y, right - left, line.h};
 }
 
-render::Rect MetalPanel::button(std::int32_t centre_x, std::int32_t width) const noexcept {
-    return {at.x + centre_x - width / 2, at.y + extra.h + kSocketButton.y, width, kMetalButtonHeight};
+render::Rect MetalPanel::button(std::int32_t centre_x, std::int32_t width, std::int32_t row) const noexcept {
+    return {at.x + centre_x - width / 2, at.y + extra.h + kSocketButton.y + row * kMetalButtonPitch, width,
+            kMetalButtonHeight};
 }
 
 void drop_last_character(std::string& text) {
@@ -772,7 +773,23 @@ void draw_metal_panel(NativePainter& painter, const MetalArt& art, const MetalPa
     const render::Point before{pieces ? kPieceFrom + kMetalPieceWidth : kCutBefore.x,
                                kCutBefore.y + std::min(panel.extra.h, 0)};
     const render::Point from{pieces ? kPieceFrom : kCutFrom.x, std::min(kCutFrom.y, before.y)};
-    painter.image(stretched(art.frame, panel.extra, before, from), panel.at);
+    PixelImage frame = stretched(art.frame, panel.extra, before, from);
+    if (const std::int32_t more = (panel.rows - 1) * kMetalButtonPitch; more > 0) {
+        // Further rows of buttons: the plain strip below the list is shown again. The side pipes beside it go on with
+        // their own pieces, so they come from a frame that is higher by as much.
+        constexpr std::int32_t kPipe = 14;
+        const std::int32_t end = panel.extra.h + kSocketPart.y + kMetalButtonPitch;
+        const PixelImage pipes = stretched(art.frame, {panel.extra.w, panel.extra.h + more}, before, from);
+        PixelImage higher = stretched(frame, {0, more}, {0, end}, {0, end - kMetalButtonPitch});
+        for (std::int32_t y = 0; y < higher.size.h; ++y) {
+            for (std::int32_t x = 0; x < kPipe; ++x) {
+                higher.set(x, y, pipes.at(x, y));
+                higher.set(higher.size.w - 1 - x, y, pipes.at(higher.size.w - 1 - x, y));
+            }
+        }
+        frame = std::move(higher);
+    }
+    painter.image(frame, panel.at);
     const render::Rect list = panel.list();
     if (column_height > 0) {
         painter.image(art.column[0], {list.x, list.y});
@@ -838,6 +855,15 @@ void draw_socket(NativePainter& painter, const MetalArt& art, render::Rect butto
     const std::int32_t border = kSocketPart.w - 75;  // 75 = the width of the button that belongs in it
     painter.image(with_width(art.socket, button.w + border),
                   {button.x - (kSocketButton.x - kSocketPart.x), button.y - (kSocketButton.y - kSocketPart.y)});
+}
+
+void draw_socket_field(NativePainter& painter, const MetalArt& art, render::Rect button, std::string_view utf8) {
+    draw_socket(painter, art, button);
+    render::Framebuffer8& s = painter.surface().pixels();
+    s.fill_rect(button, painter.colour({0, 3, 4}));
+    s.fill_rect({button.x, button.y, button.w, 1}, painter.colour({0, 0, 0}));  // the shadow of the upper edge
+    constexpr TextLook kWord{.font = 2, .shade = {12, 12, 13}, .body = {44, 44, 46}, .hspace = 1};
+    painter.text(kWord, {button.x + button.w / 2, button.y + 5}, utf8, TextPlace::centre);
 }
 
 render::Rect console_middle_button(std::size_t index) noexcept {

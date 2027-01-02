@@ -8,6 +8,7 @@
 
 #include "metal_list.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/field_mark.hpp"
 #include "save_rows.hpp"
 #include "text_edit_draw.hpp"
 
@@ -36,13 +37,49 @@ constexpr std::int32_t kScrollRight = 17;
 constexpr std::int32_t kNameDown = 3, kLineDown = 17;  // the two lines of a save
 constexpr std::int32_t kDateRight = 104;
 constexpr std::int32_t kFolderTextLeft = 26;
-// The row of buttons: the widest a button gets, the gap between two, and the room at both ends, from the panel's edge.
-constexpr std::int32_t kButtonWidth = 96, kButtonGap = 14, kButtonEdge = 21;
-constexpr std::array kGamesButtons{LoadButton::load, LoadButton::rename, LoadButton::remove, LoadButton::folder,
-                                   LoadButton::cancel};
-constexpr std::array kSavesButtons{LoadButton::load, LoadButton::remove, LoadButton::folder, LoadButton::cancel};
-constexpr std::array kPlacesButtons{LoadButton::cancel};
-constexpr std::array kFoldersButtons{LoadButton::open, LoadButton::up, LoadButton::cancel};
+// The buttons of each page: in which row, and from the panel's left edge.
+struct ButtonPlace {
+    LoadButton button{};
+    std::int32_t row = 0, left = 0, width = 0;
+};
+constexpr std::int32_t kThird = 96, kHalf = 151;
+constexpr std::array kGamesPlaces{
+    ButtonPlace{LoadButton::rename, 0, 21, kHalf}, ButtonPlace{LoadButton::remove, 0, 185, kHalf},
+    ButtonPlace{LoadButton::load, 1, 21, kThird}, ButtonPlace{LoadButton::folder, 1, 130, kThird + 1},
+    ButtonPlace{LoadButton::cancel, 1, 240, kThird}};
+constexpr std::array kSavesPlaces{
+    ButtonPlace{LoadButton::remove, 0, 185, kHalf}, ButtonPlace{LoadButton::load, 1, 21, kThird},
+    ButtonPlace{LoadButton::folder, 1, 130, kThird + 1}, ButtonPlace{LoadButton::cancel, 1, 240, kThird}};
+constexpr std::array kPlacesPlaces{ButtonPlace{LoadButton::cancel, 0, 240, kThird}};
+constexpr std::array kFoldersPlaces{ButtonPlace{LoadButton::open, 0, 21, kThird},
+                                    ButtonPlace{LoadButton::up, 0, 130, kThird + 1},
+                                    ButtonPlace{LoadButton::cancel, 0, 240, kThird}};
+template <std::size_t N>
+constexpr std::array<LoadButton, N> buttons_of(const std::array<ButtonPlace, N>& places) {
+    std::array<LoadButton, N> out{};
+    for (std::size_t i = 0; i < N; ++i) {
+        out[i] = places[i].button;
+    }
+    return out;
+}
+constexpr auto kGamesButtons = buttons_of(kGamesPlaces);
+constexpr auto kSavesButtons = buttons_of(kSavesPlaces);
+constexpr auto kPlacesButtons = buttons_of(kPlacesPlaces);
+constexpr auto kFoldersButtons = buttons_of(kFoldersPlaces);
+
+std::span<const ButtonPlace> places_of(LoadPage page) noexcept {
+    switch (page) {
+        case LoadPage::games:
+            return kGamesPlaces;
+        case LoadPage::saves:
+            return kSavesPlaces;
+        case LoadPage::places:
+            return kPlacesPlaces;
+        case LoadPage::folders:
+            return kFoldersPlaces;
+    }
+    return {};
+}
 
 // A playthrough: the small map, at its right the name and the lines.
 constexpr render::Size kMap{100, 80};
@@ -96,15 +133,6 @@ void draw_note(NativePainter& painter, std::string_view path, std::string_view n
     }
 }
 
-render::Rect button_rect(std::size_t at, std::size_t count) noexcept {
-    const auto all = static_cast<std::int32_t>(count), n = static_cast<std::int32_t>(at);
-    const std::int32_t room = kLoadPanel.rect().w - 2 * kButtonEdge;
-    const std::int32_t width = std::min((room - (all - 1) * kButtonGap) / all, kButtonWidth);
-    const std::int32_t first = kButtonEdge + width / 2, last = kLoadPanel.rect().w - kButtonEdge - width / 2;
-    // A button alone stands at the right like the last one of several.
-    return kLoadPanel.button(count == 1 ? last : first + (last - first) * n / (all - 1), width);
-}
-
 char key_of(std::span<const Bilingual> words, std::size_t which, Language language) noexcept {
     std::uint32_t taken = 0;  // a bit for each letter
     for (std::size_t w = 0; w < words.size(); ++w) {
@@ -146,10 +174,62 @@ void draw_save(NativePainter& painter, const LoadArt& art, std::size_t visible_r
     if (empty) {
         return;
     }
-    painter.line(small, {left, y + kLineDown}, line.row.stardate);
-    painter.line(small, {left + kDateRight, y + kLineDown}, line.row.date);
+    if (named) {
+        painter.line(small, {left, y + kLineDown}, line.row.stardate);
+        painter.line(small, {left + kDateRight, y + kLineDown}, line.row.date);
+    }
     const PixelImage& icon = art.icons.at(std::min<std::size_t>(line.row.icon, art.icons.size() - 1));
     painter.image(icon, {right - icon.size.w, y + kLineDown - 2});
+}
+
+// The small map of a playthrough: its stars in their colours, a frame round those with an own colony.
+// The chosen one has a bright border.
+void draw_small_map(NativePainter& painter, render::Rect box, const std::vector<LoadGame::Star>& stars, bool chosen) {
+    // Blue, white, yellow, orange, red, brown, black hole.
+    constexpr std::array<formats::Vga6, 7> kStars{
+        {{24, 36, 63}, {58, 58, 60}, {63, 58, 20}, {63, 38, 8}, {60, 14, 10}, {36, 24, 14}, {22, 18, 30}}};
+    render::Framebuffer8& s = painter.surface().pixels();
+    s.fill_rect(box, painter.colour(chosen ? kLabel.body : formats::Vga6{22, 22, 25}));
+    s.fill_rect({box.x + 1, box.y + 1, box.w - 2, box.h - 2}, painter.colour({0, 0, 0}));
+    const auto [left, right] = std::ranges::minmax(stars, {}, &LoadGame::Star::x);
+    const auto [top, bottom] = std::ranges::minmax(stars, {}, &LoadGame::Star::y);
+    // One scale for both directions, the galaxy in the middle.
+    constexpr std::int32_t kEdge = 6;
+    const std::int32_t wide = std::max(right.x - left.x, 1), high = std::max(bottom.y - top.y, 1);
+    const std::int32_t room_w = box.w - 2 * kEdge, room_h = box.h - 2 * kEdge;
+    const bool by_width = wide * room_h > high * room_w;
+    const std::int32_t of = by_width ? room_w : room_h, per = by_width ? wide : high;
+    const render::Point corner{box.x + (box.w - wide * of / per) / 2, box.y + (box.h - high * of / per) / 2};
+    const auto at = [&](const LoadGame::Star& star) {
+        return render::Point{corner.x + (star.x - left.x) * of / per, corner.y + (star.y - top.y) * of / per};
+    };
+    for (const LoadGame::Star& star : stars) {
+        if (star.own) {
+            const render::Point p = at(star);
+            s.fill_rect({p.x - 2, p.y - 2, 6, 6}, painter.colour({12, 50, 16}));
+            s.fill_rect({p.x - 1, p.y - 1, 4, 4}, painter.colour({0, 0, 0}));
+        }
+    }
+    for (const LoadGame::Star& star : stars) {
+        const render::Point p = at(star);
+        s.fill_rect({p.x, p.y, 2, 2}, painter.colour(kStars.at(std::min<std::size_t>(star.colour, kStars.size() - 1))));
+    }
+}
+
+void draw_field(NativePainter& painter, render::Rect box) {
+    render::Framebuffer8& s = painter.surface().pixels();
+    s.fill_rect(box, painter.colour({20, 20, 23}));
+    s.fill_rect({box.x + 1, box.y + 1, box.w - 2, box.h - 2}, painter.colour({0, 3, 4}));
+}
+
+void light_line(NativePainter& painter, const render::Rect& line) {
+    MarkFields fields;
+    fields.light = MarkLight::orange;
+    fields.places = {line};
+    fields.lit_rows = {line};
+    draw_field_mark(painter.surface(), fields, line);
+    constexpr std::int32_t kEdge = 3;
+    painter.surface().pixels().fill_rect({line.x, line.y, kEdge, line.h}, painter.colour(kLit.body));
 }
 
 const TextLook& lit_name() noexcept {
@@ -244,13 +324,23 @@ std::span<const LoadButton> load_buttons(LoadPage page) noexcept {
     return {};
 }
 
+MetalPanel load_panel(LoadPage page) noexcept {
+    MetalPanel out = kLoadPanel;
+    out.rows = page == LoadPage::games || page == LoadPage::saves ? kLoadPanel.rows : 1;
+    return out;
+}
+
 render::Rect load_button_rect(LoadPage page, LoadButton button) noexcept {
-    const auto row = load_buttons(page);
-    const auto found = std::ranges::find(row, button);
-    if (found == row.end()) {
-        return {};
+    for (const ButtonPlace& place : places_of(page)) {
+        if (place.button == button) {
+            return kLoadPanel.button(place.left + place.width / 2, place.width, place.row);
+        }
     }
-    return save_rows::button_rect(static_cast<std::size_t>(found - row.begin()), row.size());
+    return {};
+}
+
+render::Rect load_slot_field() noexcept {
+    return load_button_rect(LoadPage::games, LoadButton::rename);
 }
 
 LoadScreen::LoadScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<LoadHost> host, Language language)
@@ -258,7 +348,7 @@ LoadScreen::LoadScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<LoadH
       host_(std::move(host)),
       language_(language),
       scroller_(scroll_rect(), load_rows(LoadPage::saves).visible),
-      buttons_({}) {
+      buttons_(std::vector<render::Rect>{}) {
     open(host_->first_page());
 }
 
@@ -274,6 +364,8 @@ void LoadScreen::open(LoadPage page) {
     forget_mark();
     scroller_.let_go();
     clicked_here_ = false;
+    pointed_.reset();
+    mark_before_.reset();
     clicked_.reset();
     scroller_.set_place(scroll_rect(), load_rows(page).visible);
     scroller_.scroll_to(0);
@@ -314,9 +406,9 @@ void LoadScreen::refresh() {
         return;
     }
     scroller_.set_total(line_count());
-    enable(LoadButton::load,
-           !deleting_ && (page_ == LoadPage::games ? !games_.games.empty() : bright_line().has_value()));
-    enable(LoadButton::folder, !deleting_ && !naming_);
+    const bool free = !deleting_ && !naming_;
+    enable(LoadButton::load, free && (page_ == LoadPage::games ? !games_.games.empty() : bright_line().has_value()));
+    enable(LoadButton::folder, free);
     enable(LoadButton::open, folder_.can_take);
     enable(LoadButton::up, folder_.has_parent);
     const bool any = page_ == LoadPage::games ? chosen_ < games_.games.size() && games_.games[chosen_].can_go
@@ -376,7 +468,7 @@ Transition LoadScreen::end_naming(bool keep) {
 
 render::Rect LoadScreen::name_field() const {
     const render::Rect line = load_name_rect(chosen_ - std::min(chosen_, scroller_.first()));
-    return FieldPlace{{line.x, line.y}, line.w}.field();
+    return FieldPlace{{line.x, line.y}, line.w - 4}.field();
 }
 
 // True when the event was the field's.
@@ -392,7 +484,7 @@ bool LoadScreen::edit_name(const InputEvent& e) {
         };
         return naming_->edit.key(naming_->text, e, rule, text_tools()) != TextEdit::Did::nothing;
     }
-    const FieldPlace place{{line.x, line.y}, line.w};
+    const FieldPlace place{{line.x, line.y}, line.w - 4};
     return naming_->edit.mouse(e, place.field(), naming_->text, [&](render::Point at) {
         return typed_line_at(place, naming_->text, naming_->edit, width, at);
     });
@@ -429,6 +521,15 @@ std::size_t LoadScreen::line_count() const noexcept {
             return folder_.lines.size();
     }
     return 0;
+}
+
+std::optional<std::size_t> LoadScreen::meant_line() const noexcept {
+    const std::size_t lines = saves_.lines.size();
+    const auto mark = marked_name();
+    if (mark && mark != mark_before_ && *mark >= 0 && static_cast<std::size_t>(*mark) < lines) {
+        return static_cast<std::size_t>(*mark);
+    }
+    return pointed_ && *pointed_ < lines ? pointed_ : bright_line();
 }
 
 std::optional<std::size_t> LoadScreen::bright_line() const noexcept {
@@ -602,12 +703,19 @@ Bilingual LoadScreen::word_of(LoadButton button) const noexcept {
 }
 
 char LoadScreen::key_of(LoadButton button) const noexcept {
+    // The old ones keep their first letter: LADEN is L, so LÖSCHEN is S.
+    static constexpr std::array kOrder{LoadButton::load,   LoadButton::open,   LoadButton::up,    LoadButton::folder,
+                                       LoadButton::cancel, LoadButton::rename, LoadButton::remove};
     const auto row = load_buttons(page_);
     std::vector<Bilingual> words;
-    for (const LoadButton b : row) {
-        words.push_back(word_of(b));
+    std::size_t which = 0;
+    for (const LoadButton b : kOrder) {
+        if (std::ranges::find(row, b) != row.end()) {
+            which = b == button ? words.size() : which;
+            words.push_back(word_of(b));
+        }
     }
-    return save_rows::key_of(words, static_cast<std::size_t>(std::ranges::find(row, button) - row.begin()), language_);
+    return save_rows::key_of(words, which, language_);
 }
 
 // The mark has the arrows, Enter and the page keys; here are the letters of the buttons, Escape and Backspace.
@@ -625,8 +733,14 @@ Transition LoadScreen::key(const InputEvent& e) {
     if (e.key == Key::backspace && page_ == LoadPage::folders) {
         return press(LoadButton::up);
     }
+    if (e.repeat) {
+        return Transition::stay();  // a key that is held asks nothing twice
+    }
     if (e.key == Key::del) {
         return press(LoadButton::remove);
+    }
+    if (e.key == Key::function && e.number == 2) {
+        return press(LoadButton::rename);
     }
     if (e.key == Key::character && !e.ctrl && !e.alt && e.character != 0) {
         for (const LoadButton b : load_buttons(page_)) {
@@ -641,6 +755,10 @@ Transition LoadScreen::key(const InputEvent& e) {
 Transition LoadScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
+    }
+    if (e.type == InputEvent::Type::mouse_move || e.type == InputEvent::Type::mouse_wheel) {
+        pointed_ = row_at(e.pos);
+        mark_before_ = marked_name();
     }
     const bool down = e.type == InputEvent::Type::mouse_down;
     const bool second = down && e.button == MouseButton::left && e.clicks > 1 && !clicked_here_;
@@ -746,41 +864,6 @@ bool LoadScreen::show_entry(std::int64_t name) {
 
 // ---- drawing ------------------------------------------------------------------------------------------------------
 
-// The small map of a playthrough: its stars in their colours, a frame round those with an own colony.
-// The chosen one has a bright border.
-static void draw_small_map(NativePainter& painter, render::Rect box, const std::vector<LoadGame::Star>& stars,
-                           bool chosen) {
-    // Blue, white, yellow, orange, red, brown, black hole.
-    constexpr std::array<formats::Vga6, 7> kStars{
-        {{24, 36, 63}, {58, 58, 60}, {63, 58, 20}, {63, 38, 8}, {60, 14, 10}, {36, 24, 14}, {22, 18, 30}}};
-    render::Framebuffer8& s = painter.surface().pixels();
-    s.fill_rect(box, painter.colour(chosen ? kLabel.body : formats::Vga6{22, 22, 25}));
-    s.fill_rect({box.x + 1, box.y + 1, box.w - 2, box.h - 2}, painter.colour({0, 0, 0}));
-    const auto [left, right] = std::ranges::minmax(stars, {}, &LoadGame::Star::x);
-    const auto [top, bottom] = std::ranges::minmax(stars, {}, &LoadGame::Star::y);
-    // One scale for both directions, the galaxy in the middle.
-    constexpr std::int32_t kEdge = 6;
-    const std::int32_t wide = std::max(right.x - left.x, 1), high = std::max(bottom.y - top.y, 1);
-    const std::int32_t room_w = box.w - 2 * kEdge, room_h = box.h - 2 * kEdge;
-    const bool by_width = wide * room_h > high * room_w;
-    const std::int32_t of = by_width ? room_w : room_h, per = by_width ? wide : high;
-    const render::Point corner{box.x + (box.w - wide * of / per) / 2, box.y + (box.h - high * of / per) / 2};
-    const auto at = [&](const LoadGame::Star& star) {
-        return render::Point{corner.x + (star.x - left.x) * of / per, corner.y + (star.y - top.y) * of / per};
-    };
-    for (const LoadGame::Star& star : stars) {
-        if (star.own) {
-            const render::Point p = at(star);
-            s.fill_rect({p.x - 2, p.y - 2, 6, 6}, painter.colour({12, 50, 16}));
-            s.fill_rect({p.x - 1, p.y - 1, 4, 4}, painter.colour({0, 0, 0}));
-        }
-    }
-    for (const LoadGame::Star& star : stars) {
-        const render::Point p = at(star);
-        s.fill_rect({p.x, p.y, 2, 2}, painter.colour(kStars.at(std::min<std::size_t>(star.colour, kStars.size() - 1))));
-    }
-}
-
 void LoadScreen::draw_games(NativePainter& painter) const {
     const render::Rect list = kLoadPanel.list();
     const std::int32_t left = list.x + kTextLeft + kMap.w + 10, right = list.x + list.w - kTextRight;
@@ -806,11 +889,13 @@ void LoadScreen::draw_games(NativePainter& painter) const {
         const TextLook& look = i == chosen_ ? kLit : kLabel;
         const TextLook& small = i == chosen_ ? kSmallLit : kSmall;
         if (!game.stars.empty()) {
-            draw_small_map(painter, {list.x + kTextLeft, y + kMapDown, kMap.w, kMap.h}, game.stars, i == chosen_);
+            save_rows::draw_small_map(painter, {list.x + kTextLeft, y + kMapDown, kMap.w, kMap.h}, game.stars,
+                                      i == chosen_);
         }
         if (naming_ && i == chosen_) {
             const render::Rect line = load_name_rect(v);
-            draw_typed_line(painter, look, {{line.x, line.y}, line.w}, naming_->text, naming_->edit);
+            save_rows::draw_field(painter, {line.x - 4, line.y - 4, line.w + 3, 17});
+            draw_typed_line(painter, look, {{line.x, line.y}, line.w - 4}, naming_->text, naming_->edit);
         } else {
             painter.line(look, {left, y + kTitleDown}, cut(look, game.title, right - left));
         }
@@ -819,8 +904,7 @@ void LoadScreen::draw_games(NativePainter& painter) const {
                          cut(small, game.lines[n], right - left));
         }
     }
-    constexpr Bilingual kNaming{"Type a name. Without one it has the name of the ruler.",
-                                "Gib einen Namen ein. Ohne Namen gilt der des Herrschers."};
+    constexpr Bilingual kNaming{"Enter accepts the name. Esc cancels.", "Enter übernimmt den Namen. Esc bricht ab."};
     draw_note(painter, {}, naming_ ? kNaming.in(language_) : std::string_view{games_.note}, empty);
 }
 
@@ -835,19 +919,22 @@ void LoadScreen::draw_saves(NativePainter& painter) const {
             }
             continue;
         }
+        if (pointed_ == i && meant_line() == i) {
+            save_rows::light_line(painter, metal_line(kLoadPanel, load_row_rect(page_, v), &scroller_));
+        }
         LoadLine line = saves_.lines[i];
         line.bright = line.bright && !deleting_;
         save_rows::draw_save(painter, *art_, v, line, deleting_ && !line.can_go);
     }
-    constexpr Bilingual kWhich{"Which saved game shall be deleted? Click it.",
-                               "Welcher Spielstand soll gelöscht werden? Klick ihn an."};
+    constexpr Bilingual kWhich{"Choose a save to delete. Esc cancels.",
+                               "Wähle den Spielstand zum Löschen. Esc bricht ab."};
     draw_note(painter, deleting_ ? std::string_view{} : saves_.path, deleting_ ? kWhich.in(language_) : saves_.note,
               empty);
 }
 
 void LoadScreen::draw_places(NativePainter& painter) const {
     const render::Rect list = kLoadPanel.list();
-    constexpr std::int32_t kTitleDown = 7, kAboutDown = 25, kAboutPitch = 13;
+    constexpr std::int32_t kAboutDown = 25, kAboutPitch = 13;
     const std::int32_t left = list.x + kTextLeft, room = list.w - kTextLeft - kTextRight;
     for (std::size_t v = 0; v < scroller_.visible() && scroller_.first() + v < places_.size(); ++v) {
         const LoadPlace& place = places_[scroller_.first() + v];
@@ -891,7 +978,7 @@ void LoadScreen::draw(Surface& surface) {
     NativePainter painter(surface, art.palette, art.fonts.get());
     constexpr Bilingual kGames{"Select Playthrough", "Partie wählen"}, kPlaces{"Folder", "Ordner"},
         kFolders{"Choose folder", "Ordner wählen"};
-    draw_metal_panel(painter, art, kLoadPanel,
+    draw_metal_panel(painter, art, load_panel(page_),
                      page_ == LoadPage::games    ? kGames.in(language_)
                      : page_ == LoadPage::saves  ? std::string_view{saves_.title}
                      : page_ == LoadPage::places ? kPlaces.in(language_)
@@ -917,6 +1004,10 @@ void LoadScreen::draw(Surface& surface) {
             break;
     }
     draw_scroll_bar(surface, art.scroll, scroller_);
+    if (page_ == LoadPage::saves) {
+        const auto meant = meant_line();
+        draw_socket_field(painter, art, load_slot_field(), meant ? saves_.lines[*meant].tag : std::string{});
+    }
     const auto row = load_buttons(page_);
     for (std::size_t b = 0; b < row.size(); ++b) {
         draw_socket(painter, art, buttons_.rect(b));
