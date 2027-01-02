@@ -34,9 +34,9 @@ public:
 
     // The picture in another size: every dot is the mean of what it covers.
     [[nodiscard]] PixelImage resized(const PixelImage& image, render::Size to);
-    // The first `disturbed` frames without their stripes and noise (`hologram.hpp`), as sharp as the others (#3051);
-    // light and colours go evenly from the last clear frame to the first one. The outline stays.
-    void calm(std::vector<PixelImage>& frames, std::size_t disturbed);
+    // Frame `frame`; one of the first `disturbed` ones without its stripes and noise (`hologram.hpp`), as sharp as the
+    // others (#3051). Light and colours go evenly from the last clear frame to the first one. The outline stays.
+    [[nodiscard]] PixelImage calmed(const std::vector<PixelImage>& frames, std::size_t disturbed, std::size_t frame);
 
 private:
     using Colour = DotColour;

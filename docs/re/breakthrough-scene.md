@@ -29,6 +29,7 @@ outline is intact; 9 to 29 are clear. 39 of 211, all buildings, hardly change fr
 **What the disturbance is** (*read* in the files of 1.31 English, 2027-01-02, #3051): the picture was drawn in full and then mixed with one dark colour (light about 7 to 10 of 63), by another share for each row or dot. So a light of 48
 becomes 22, one of 12 stays about 12. In 3, 6 and 7 whole rows are mixed, in a rhythm of three: one keeps its light, one loses up to two thirds (in some pictures nearly all), one a part. In the others single dots are mixed at
 random, up to about half; 2 has both. Every frame is stored complete (flag 0x04) and in full size, so the detail is there: along the rows the disturbed frames are as fine as the clear ones or finer (1.0 to 1.5 times, by the noise).
+The clear frames have a faint rhythm of dark rows, too, mostly every third one: of the rows that are clearly darker in frame 29, 6 to 7 of 10 are so in frames 10, 15, 20, 27 and 28 as well, 3 in frame 9. Some are seams of the thing.
 
 The applications come in the order of the field's table (4 per field, 0x17590E + 0x17 x field), only those with state 3.
 

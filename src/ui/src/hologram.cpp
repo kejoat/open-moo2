@@ -42,7 +42,7 @@ double step_to_row(const Dots& dots, std::int32_t y, std::vector<std::pair<doubl
             all += a + b;
         }
     }
-    constexpr std::size_t kFewest = 8;
+    constexpr std::size_t kFewest = 3;  // a mast is thin
     if (room.size() < kFewest) {
         return 0;
     }
@@ -58,25 +58,11 @@ double step_to_row(const Dots& dots, std::int32_t y, std::vector<std::pair<doubl
 }
 
 // The share of its light each row still has, 1 = all.
-std::vector<double> shares_of_rows(const Dots& dots) {
-    const auto rows = static_cast<std::size_t>(dots.size.h);
-    std::vector<double> level(rows);
-    std::vector<std::pair<double, double>> room;
-    for (std::size_t y = 1; y < rows; ++y) {
-        level[y] = level[y - 1] + step_to_row(dots, static_cast<std::int32_t>(y), room);
-    }
-    // One or two dark rows between brighter ones are a dip under the line that joins those.
-    const auto around = [rows](const std::vector<double>& of, std::size_t y, const auto& pick) {
-        const double before = y > 0 ? of[y - 1] : of[y];
-        return pick(pick(before, of[y]), y + 1 < rows ? of[y + 1] : of[y]);
-    };
-    std::vector<double> high(rows);
-    for (std::size_t y = 0; y < rows; ++y) {
-        high[y] = around(level, y, [](double a, double b) { return std::max(a, b); });
-    }
-    std::vector<double> dip(rows);
-    for (std::size_t y = 0; y < rows; ++y) {
-        dip[y] = level[y] - around(high, y, [](double a, double b) { return std::min(a, b); });
+std::vector<double> shares_of_rows(const Dots& dots, const std::vector<double>& own) {
+    std::vector<double> dip = dips_of_rows(dots);
+    const std::size_t rows = dip.size();
+    for (std::size_t y = 0; y < rows && y < own.size(); ++y) {
+        dip[y] -= own[y];
     }
     constexpr double kSeen = -.05;
     std::vector<double> out(rows, 1);
@@ -243,11 +229,34 @@ void take(const Field& field, std::vector<Gathered>& out, std::size_t to, std::s
 
 }  // namespace
 
-void lift_rows(Dots& dots) {
+std::vector<double> dips_of_rows(const Dots& dots) {
+    const auto rows = static_cast<std::size_t>(std::max(dots.size.h, 0));
+    std::vector<double> level(rows);
+    std::vector<std::pair<double, double>> room;
+    for (std::size_t y = 1; y < rows; ++y) {
+        level[y] = level[y - 1] + step_to_row(dots, static_cast<std::int32_t>(y), room);
+    }
+    // One or two dark rows between brighter ones are a dip under the line that joins those.
+    const auto around = [rows](const std::vector<double>& of, std::size_t y, const auto& pick) {
+        const double before = y > 0 ? of[y - 1] : of[y];
+        return pick(pick(before, of[y]), y + 1 < rows ? of[y + 1] : of[y]);
+    };
+    std::vector<double> high(rows);
+    for (std::size_t y = 0; y < rows; ++y) {
+        high[y] = around(level, y, [](double a, double b) { return std::max(a, b); });
+    }
+    std::vector<double> dip(rows);
+    for (std::size_t y = 0; y < rows; ++y) {
+        dip[y] = level[y] - around(high, y, [](double a, double b) { return std::min(a, b); });
+    }
+    return dip;
+}
+
+void lift_rows(Dots& dots, const std::vector<double>& own) {
     if (dots.size.w <= 0 || dots.size.h <= 0) {
         return;
     }
-    const std::vector<double> shares = shares_of_rows(dots);
+    const std::vector<double> shares = shares_of_rows(dots, own);
     const Dots before = dots;
     for (std::int32_t y = 0; y < dots.size.h; ++y) {
         const double share = shares[static_cast<std::size_t>(y)];
@@ -257,7 +266,8 @@ void lift_rows(Dots& dots) {
         const auto up = bright_row(shares, y, -1);
         const auto down = bright_row(shares, y, 1);
         // The less a row has left, the coarser its steps of light: then the rows beside it know more.
-        const double own = std::min(1.0, share / .6 * (share / .6));
+        const double known = std::min(1.0, share / .6 * (share / .6));
+        const double seam = static_cast<std::size_t>(y) < own.size() ? std::exp(own[static_cast<std::size_t>(y)]) : 1;
         for (std::int32_t x = 0; x < dots.size.w; ++x) {
             const std::size_t at = place(dots, x, y);
             if (before.solid[at] == 0) {
@@ -267,9 +277,14 @@ void lift_rows(Dots& dots) {
             const double light = now.light();
             const double lifted = light > kDark ? kDark + (light - kDark) / std::max(share, .3) : light;
             const auto beside = up && down ? between_rows(before, x, y, *up, *down) : std::nullopt;
+            if (!beside) {
+                dots.colour[at] = with_light(now, lifted);
+                continue;
+            }
             // The colour of a dark row is mostly that of the effect, so it comes from the rows beside it.
-            dots.colour[at] =
-                beside ? with_light(*beside, lifted * own + beside->light() * (1 - own)) : with_light(now, lifted);
+            const double near = beside->light();
+            const double here = near > kDark ? kDark + (near - kDark) * seam : near;
+            dots.colour[at] = with_light(*beside, lifted * known + here * (1 - known));
         }
     }
 }

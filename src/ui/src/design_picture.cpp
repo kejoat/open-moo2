@@ -130,7 +130,7 @@ std::size_t DesignPictureWindow::frame() const noexcept {
 const PixelImage& DesignPictureWindow::shown() {
     PixelImage& out = fitted_.at(frame());
     if (out.empty()) {
-        out = fit_->resized(picture_.turning ? picture_.turning->frames.at(frame()) : picture_.still, size_);
+        out = fit_->resized(picture_.turning ? picture_.turning->shown(frame()) : picture_.still, size_);
     }
     return out;
 }

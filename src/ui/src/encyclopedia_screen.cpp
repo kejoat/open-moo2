@@ -555,7 +555,7 @@ void EncyclopediaScreen::look_at_motion() {
 
 void EncyclopediaScreen::set_pictures(PictureSource source) {
     picture_source_ = std::move(source);
-    find_turning();
+    find_shown();
 }
 
 // Another picture or another room: its frames are made anew, each when it is shown.
@@ -577,7 +577,7 @@ void EncyclopediaScreen::fit_turning() {
 const PixelImage& EncyclopediaScreen::fitted_frame(std::size_t frame) {
     PixelImage& out = fitted_.at(frame);
     if (out.empty()) {
-        out = fit_->resized(turning_->frames.at(frame), fitted_size_);
+        out = fit_->resized(turning_->shown(frame), fitted_size_);
     }
     return out;
 }
@@ -587,11 +587,17 @@ const PixelImage& EncyclopediaScreen::fitted_frame(std::size_t frame) {
 void EncyclopediaScreen::find_turning() {
     const BookPage* const page = page_ ? &book_->pages[*page_] : nullptr;
     moving_ = pictures_move();
-    shows_ = page != nullptr && page->shows != BookShows::nothing && picture_source_ ? picture_source_(*page) : nullptr;
     turning_ = page != nullptr && page->turns > 0 && turning_source_ ? turning_source_(page->turns) : nullptr;
     step_ = turning_ && page->picture && page->palette
                 ? nearest_frame(*turning_, to_pixels(*page->picture), *page->palette)
                 : 0;
+    find_shown();
+}
+
+// The other pictures of the open page. The turning one is not read again for them.
+void EncyclopediaScreen::find_shown() {
+    const BookPage* const page = page_ ? &book_->pages[*page_] : nullptr;
+    shows_ = page != nullptr && page->shows != BookShows::nothing && picture_source_ ? picture_source_(*page) : nullptr;
     look_at_room();
     stale_ = true;
 }
@@ -1118,7 +1124,7 @@ void EncyclopediaScreen::layout_picture(const NativePainter& painter, const Book
     picture_ = {};
     if (turning_) {
         fit_turning();
-        picture_.image = fitted_.empty() ? PixelImage{} : fitted_frame(0);  // the frame is chosen when it is drawn
+        picture_.image = fitted_.empty() ? PixelImage{} : fitted_frame(turning_->frame_at(step_));
     } else if (shows_ && shows_->parts.size() > 1) {
         layout_several(painter);
     } else if (shows_ && !shows_->parts.empty()) {

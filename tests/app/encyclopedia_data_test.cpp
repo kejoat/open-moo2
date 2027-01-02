@@ -1631,6 +1631,7 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     std::array<std::vector<double>, 2> fine{};  // of the disturbed frames, along the rows and down (#3051)
     std::size_t glints = 0;                     // larger changes between two clear ones: light on a surface that turns
     std::chrono::steady_clock::duration loading{};
+    std::chrono::steady_clock::duration calming{};
     std::chrono::steady_clock::duration drawing{};
     ui::EncyclopediaScreen screen(*art, *book, Language::english);
     screen.set_canvas(ui::kBookLargest);
@@ -1648,7 +1649,13 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
             // Every dot has a colour of the picture or of its scene, never one of the window.
             const formats::PalettePart& own = (*picture)->palette;
             const int end = own.start + static_cast<int>(own.colours.size());
-            CHECK(std::ranges::all_of((*picture)->frames, [&](const ui::PixelImage& image) {
+            std::vector<ui::PixelImage> frames;
+            const auto calm = std::chrono::steady_clock::now();
+            for (std::size_t f = 0; f < (*picture)->frames.size(); ++f) {
+                frames.push_back((*picture)->shown(f));
+            }
+            calming += std::chrono::steady_clock::now() - calm;
+            CHECK(std::ranges::all_of(frames, [&](const ui::PixelImage& image) {
                 for (std::int32_t y = 0; y < image.size.h; ++y) {
                     for (std::int32_t x = 0; x < image.size.w; ++x) {
                         const int colour = image.at(x, y);
@@ -1675,17 +1682,16 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
             for (std::size_t way = 0; way < fine.size(); ++way) {
                 std::vector<double> clear;
                 for (std::size_t f = ui::kDisturbedFrames; f < 30; ++f) {
-                    clear.push_back(fineness((*picture)->frames.at(f), own, way == 1));
+                    clear.push_back(fineness(frames.at(f), own, way == 1));
                 }
                 std::ranges::sort(clear);
                 for (std::size_t f = 0; f < ui::kDisturbedFrames; ++f) {
-                    fine.at(way).push_back(fineness((*picture)->frames.at(f), own, way == 1) /
-                                           clear.at(clear.size() / 2));
+                    fine.at(way).push_back(fineness(frames.at(f), own, way == 1) / clear.at(clear.size() / 2));
                 }
             }
             // How bright each frame is, 0 to 63 with the weights of the eye; what jumps would flicker.
             std::vector<double> light;
-            for (const ui::PixelImage& frame : (*picture)->frames) {
+            for (const ui::PixelImage& frame : frames) {
                 double sum = 0;
                 double pixels = 0;
                 for (const std::int16_t pixel : frame.pixels) {
@@ -1738,8 +1744,11 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     WARN("fineness of the disturbed frames, lowest, 5 %, 25 %, middle: along the rows "
          << part(0, 0) << " " << part(0, 5) << " " << part(0, 25) << " " << part(0, 50) << ", down " << part(1, 0)
          << " " << part(1, 5) << " " << part(1, 25) << " " << part(1, 50));
+    // The frames as the data has them: 1.4 and 1.3, by the noise and the stripes.
     CHECK(part(0, 50) > .85);
+    CHECK(part(0, 50) < 1.2);
     CHECK(part(1, 50) > .8);
+    CHECK(part(1, 50) < 1.15);
     CHECK(glints <= 4);  // two technologies, each perhaps seen on two pages
     // The window as the game opens it: one that turns, one that does not, and the switch, also while it is open.
     REQUIRE(still.size() < apps.size());
@@ -1797,9 +1806,10 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     const auto micros = [](std::chrono::steady_clock::duration d, std::size_t n) {
         return std::chrono::duration_cast<std::chrono::microseconds>(d).count() / static_cast<std::int64_t>(n);
     };
-    WARN("microseconds: reading a picture " << micros(loading, apps.size()) << " (some twice), drawing the window "
-                                            << micros(drawing, (*book)->pages.size()) << ", again while it turns "
-                                            << micros(turning, kAgain));
+    WARN("microseconds: reading a picture " << micros(loading, apps.size()) << " (some twice), calming one frame "
+                                            << micros(calming, apps.size() * ui::kDisturbedFrames)
+                                            << ", drawing the window " << micros(drawing, (*book)->pages.size())
+                                            << ", again while it turns " << micros(turning, kAgain));
 }
 
 // In the smallest window the turning picture leaves long German words little room (#2601). The divided lines go into

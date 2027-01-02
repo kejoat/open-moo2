@@ -24,9 +24,14 @@ struct Dots {
     std::vector<std::uint8_t> solid{};
 };
 
-// Gives the darkened rows their light back, row by row; what is almost lost comes from the rows beside them. A dark row
-// counts only where another one follows three or four rows away: a seam that is really there stays.
-void lift_rows(Dots& dots);
+// How much darker each row is than the rows round it, as a logarithm: 0 = not at all. Only one or two dark rows
+// together count. The things have such rows themselves: seams, and a faint rhythm of three in all their frames.
+[[nodiscard]] std::vector<double> dips_of_rows(const Dots& dots);
+
+// Gives the darkened rows their light back, row by row; what is almost lost comes from the rows beside them. `own`: the
+// dips the thing has by itself, which stay. What goes beyond them counts only where the same follows three or four rows
+// away, because a seam may have moved to another row.
+void lift_rows(Dots& dots, const std::vector<double>& own);
 
 // How much the light changes from dot to dot along the rows; the noise of the effect makes it larger.
 [[nodiscard]] double roughness(const Dots& dots);

@@ -939,8 +939,10 @@ TEST_CASE("turning picture: cut to what is seen in any frame, its colours at the
 // one, and the outline stays as it was (#2811, S190).
 TEST_CASE("turning picture: the disturbed frames are calm and as sharp as the others (#2811, #3051)", "[ui][book]") {
     constexpr std::int32_t kSide = 96;
+    constexpr std::int32_t kHigh = 120;  // below the disc stands a mast of 5 dots
     constexpr std::int32_t kLightRow = 30;
     constexpr std::int32_t kSeam = 62;
+    constexpr std::int32_t kOtherSeam = 66;  // as far from the first one as dark rows of the effect may be
     formats::PalettePart greys{.start = 192, .colours = {}};
     for (std::uint8_t v = 0; v < 64; ++v) {
         greys.colours.push_back({v, v, v});
@@ -948,7 +950,7 @@ TEST_CASE("turning picture: the disturbed frames are calm and as sharp as the ot
     // A disc, dark and bright, with upright bars, slanting lines, a fine texture, a light row and a dark seam.
     const auto light_at = [](std::int32_t x, std::int32_t y) {
         int light = (x < kSide / 2 ? 18 : 40) + (x % 12 < 2 ? 14 : 0) - ((x + y) % 16 == 0 ? 8 : 0);
-        light = y == kLightRow ? 58 : y == kSeam ? 10 : light;
+        light = y == kLightRow ? 58 : y == kSeam || y == kOtherSeam ? 10 : y >= kSide ? 40 : light;
         return std::min(light + (x * 5 + y * 3) % 3, 63);
     };
     // The share of its light that the effect leaves a dot, in percent. 1: rows in a rhythm of three, 2: single dots.
@@ -961,11 +963,11 @@ TEST_CASE("turning picture: the disturbed frames are calm and as sharp as the ot
     const auto frame = [&](int effect) {
         auto sprite = std::make_shared<render::Sprite>();
         sprite->size = {640, 480};
-        for (std::int32_t y = 0; y < kSide; ++y) {
+        for (std::int32_t y = 0; y < kHigh; ++y) {
             for (std::int32_t x = 0; x < kSide; ++x) {
                 const std::int32_t dx = 2 * x + 1 - kSide;
                 const std::int32_t dy = 2 * y + 1 - kSide;
-                if (dx * dx + dy * dy > kSide * kSide) {
+                if (y < kSide ? dx * dx + dy * dy > kSide * kSide : x < 46 || x > 50) {
                     continue;
                 }
                 constexpr int kDark = 7;
@@ -1002,8 +1004,12 @@ TEST_CASE("turning picture: the disturbed frames are calm and as sharp as the ot
     const auto turning = ui::make_turning_picture(frames, greys);
     REQUIRE(turning);
     REQUIRE((*turning)->turns);
-    const auto& out = (*turning)->frames;
-    REQUIRE(out.size() == 30);
+    REQUIRE((*turning)->frames.size() == 30);
+    std::vector<ui::PixelImage> out;
+    for (std::size_t f = 0; f < 10; ++f) {
+        out.push_back((*turning)->shown(f));
+    }
+    CHECK(out[9].pixels == (*turning)->frames[9].pixels);  // a clear frame is shown as it is
     const ui::PixelImage& clear = out[9];
     struct Seen {
         double off = 0;     // mean distance from the clear picture
@@ -1029,12 +1035,13 @@ TEST_CASE("turning picture: the disturbed frames are calm and as sharp as the ot
         }
         return Seen{seen.off / count, seen.light / count, seen.across / steps};
     };
-    const auto row_light = [](const ui::PixelImage& image, std::int32_t y) {
+    const auto row_light = [](const ui::PixelImage& image, std::int32_t y, std::int32_t from = 20,
+                              std::int32_t to = kSide - 20) {
         double sum = 0;
-        for (std::int32_t x = 20; x < kSide - 20; ++x) {
+        for (std::int32_t x = from; x < to; ++x) {
             sum += image.at(x, y) - 192;
         }
-        return sum / (kSide - 40);
+        return sum / (to - from);
     };
     const Seen wanted = look(clear);
     for (std::size_t f = 0; f < 9; ++f) {
@@ -1044,8 +1051,11 @@ TEST_CASE("turning picture: the disturbed frames are calm and as sharp as the ot
         CHECK(seen.across > .67 * wanted.across);  // before .57 and .63
         CHECK(std::abs(seen.light - wanted.light) < 1);
         CHECK(row_light(out[f], kLightRow) > 50);  // a light row of the thing stays, before 41
-        if (f % 2 == 1) {
-            CHECK(row_light(out[f], kSeam) < 16);  // and a dark one that has no rhythm, before 25
+        CHECK(row_light(out[f], kSeam) < 16);      // and so do two dark ones, before 22 to 27
+        CHECK(row_light(out[f], kOtherSeam) < 16);
+        for (std::int32_t y = kSide + 2; y < kHigh - 4; ++y) {
+            CAPTURE(y);
+            CHECK(row_light(out[f], y, 46, 51) > 33);  // the mast has no stripes: the effect leaves it 17
         }
         std::size_t outline = 0;
         for (std::size_t i = 0; i < out[f].pixels.size(); ++i) {
@@ -1087,6 +1097,8 @@ TEST_CASE("encyclopedia: the open page's picture turns, held when animations are
         },
         [&moves] { return moves; });
     CHECK(asked == std::vector<int>{12});
+    s.set_pictures([](const ui::BookPage&) { return std::shared_ptr<const ui::BookPicture>{}; });
+    CHECK(asked == std::vector<int>{12});  // the source of the other pictures does not read this one again (#3051)
     CHECK(s.turning_frame() == 0);
     const auto first = shown_pixels(s, {640, 480});
     CHECK(first > 0);

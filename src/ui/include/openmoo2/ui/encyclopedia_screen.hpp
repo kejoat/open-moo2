@@ -228,6 +228,7 @@ private:
     [[nodiscard]] bool has_motion_switch() const;
     void press_motion();
     void find_turning();
+    void find_shown();
     void find_links();            // those of the shown page that lead to a page one may see
     void show(std::size_t page);  // without history
     void open_found(std::size_t page);

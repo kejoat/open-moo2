@@ -186,12 +186,13 @@ Expected<std::shared_ptr<const TurningPicture>, std::string> make_turning_pictur
         out->frames.push_back(std::move(part));
     }
     out->whole = frames.size() > kDisturbedFrames;
-    const std::size_t disturbed = out->whole ? kDisturbedFrames : 0;
-    out->turns = !stands_still(out->frames, disturbed);
-    if (out->turns) {  // one that stands still is not shown
-        PictureFit(out->palette).calm(out->frames, disturbed);
-    }
+    out->disturbed = out->whole ? kDisturbedFrames : 0;
+    out->turns = !stands_still(out->frames, out->disturbed);
     return std::shared_ptr<const TurningPicture>{std::move(out)};
+}
+
+PixelImage TurningPicture::shown(std::size_t frame) const {
+    return PictureFit(palette).calmed(frames, disturbed, frame);
 }
 
 std::size_t nearest_frame(const TurningPicture& turning, const PixelImage& still, const formats::PalettePart& colours) {

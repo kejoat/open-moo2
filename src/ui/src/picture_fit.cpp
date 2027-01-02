@@ -173,41 +173,44 @@ PictureFit::Light PictureFit::light_of(const Dots& dots) {
     return out;
 }
 
-void PictureFit::calm(std::vector<PixelImage>& frames, std::size_t disturbed) {
-    if (disturbed == 0 || frames.size() <= disturbed) {
-        return;
+PixelImage PictureFit::calmed(const std::vector<PixelImage>& frames, std::size_t disturbed, std::size_t frame) {
+    PixelImage out = frames.at(frame);
+    if (frame >= disturbed || frames.size() <= disturbed) {
+        return out;
     }
-    // The two clear frames beside them say how bright and how rough the disturbed ones would be.
+    // The two clear frames beside them say how bright and how rough the disturbed ones would be, and which dark rows
+    // belong to the thing: those that both have.
     const Dots before = dots_of(frames.back());
     const Dots after = dots_of(frames[disturbed]);
     const Light last = light_of(before);
     const Light first = light_of(after);
-    const double rough_before = roughness(before);
-    const double rough_after = roughness(after);
-    for (std::size_t f = 0; f < disturbed; ++f) {
-        const double way = static_cast<double>(f + 1) / static_cast<double>(disturbed + 1);
-        const auto between = [way](double a, double b) { return a + (b - a) * way; };
-        Dots dots = dots_of(frames[f]);
-        lift_rows(dots);
-        const double usual = between(rough_before, rough_after);
-        const double rough = roughness(dots);
-        constexpr double kLeast = .035;  // single dots of another colour are in all of them
-        smooth_noise(dots, std::max(std::sqrt(std::max(rough * rough - usual * usual, 0.0)), kLeast));
-        const Light now = light_of(dots);
-        const double spread = between(last.spread, first.spread);
-        const double wider = now.spread > 0 ? std::clamp(spread / now.spread, 0.7, 1.6) : 1;
-        const auto level = [&](double part, double from, double a, double b) {
-            return between(a, b) + (part - from) * wider;
-        };
-        for (std::size_t i = 0; i < dots.colour.size(); ++i) {
-            if (dots.solid[i] != 0) {
-                const Colour& c = dots.colour[i];
-                frames[f].pixels[i] = nearest({.r = level(c.r, now.mean.r, last.mean.r, first.mean.r),
-                                               .g = level(c.g, now.mean.g, last.mean.g, first.mean.g),
-                                               .b = level(c.b, now.mean.b, last.mean.b, first.mean.b)});
-            }
+    std::vector<double> own = dips_of_rows(before);
+    const std::vector<double> other = dips_of_rows(after);
+    for (std::size_t y = 0; y < own.size() && y < other.size(); ++y) {
+        own[y] = std::max(own[y], other[y]);
+    }
+    const double way = static_cast<double>(frame + 1) / static_cast<double>(disturbed + 1);
+    const auto between = [way](double a, double b) { return a + (b - a) * way; };
+    Dots dots = dots_of(out);
+    lift_rows(dots, own);
+    const double usual = between(roughness(before), roughness(after));
+    const double rough = roughness(dots);
+    constexpr double kLeast = .035;  // single dots of another colour are in all of them
+    smooth_noise(dots, std::max(std::sqrt(std::max(rough * rough - usual * usual, 0.0)), kLeast));
+    const Light now = light_of(dots);
+    const double wider = now.spread > 0 ? std::clamp(between(last.spread, first.spread) / now.spread, 0.7, 1.6) : 1;
+    const auto level = [&](double part, double from, double a, double b) {
+        return between(a, b) + (part - from) * wider;
+    };
+    for (std::size_t i = 0; i < dots.colour.size(); ++i) {
+        if (dots.solid[i] != 0) {
+            const Colour& c = dots.colour[i];
+            out.pixels[i] = nearest({.r = level(c.r, now.mean.r, last.mean.r, first.mean.r),
+                                     .g = level(c.g, now.mean.g, last.mean.g, first.mean.g),
+                                     .b = level(c.b, now.mean.b, last.mean.b, first.mean.b)});
         }
     }
+    return out;
 }
 
 }  // namespace openmoo2::ui
