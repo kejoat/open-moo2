@@ -44,7 +44,7 @@ tutorial), and its eight letters fill the button like the words around it.
   volumes: they become as light as the plain rows near them. No new drawing.
 - A new button is the face of an old one without its word ([`native-look.md`](native-look.md) "Shared parts") with a word in our lettering (below).
   Only the letters go, with their soft edge and the light beside them; the hole is filled evenly from the metal on all four sides, so the bright ends of the face run on
-  into it without an edge (#3033). Face (`without_letters`) and word (`lettered`, `with_painted_word`) are separate steps.
+  into it without an edge (#3033). Face (`without_letters`) and word (`lettered`, `with_painted_word`, `differently_lettered`) are separate steps.
   Held: orange, two rows lower. Dimmed (SAVE of a game that cannot be saved): the original's own dimmed buttons of this menu.
 - Save opens the original's own page, unchanged; Load a window of ours ([`load-page.md`](load-page.md)). A page of the settings stands in the place of the menu.
 - **Classic, or pictures of another size (a mod):** the original's first page.
@@ -124,6 +124,19 @@ thick middle 2.5 to 2.7 rows high. Whole numbers only: 800 units a pixel, looked
 - In the game menu every word has the full size: the wider buttons have room for Accessibility (77 columns) and Barrierefrei (72).
 - A word of another language that is still too long gets narrower letters by itself.
 
+### The second lettering of the game menu (#2978, `different_text`)
+
+Chosen by the owner from drawn samples (S225): today's lettering stays the default, the switch "Different text" (page Graphics, off at first, off in Classic)
+changes the words on the twelve buttons of the game menu and nothing else. It is seen at once when the menu comes back from the page.
+
+- **Every word in the same letters,** also SAVE GAME, LOAD GAME, NEW GAME, QUIT GAME and RETURN, which are the painted ones otherwise. 24 letters and the Ü, each
+  drawn once, dot by dot in tenths of ink, in `ui/menu_different_text.cpp`. Words of this menu exist in English and German only.
+- **Size as in the original:** capitals ten rows high from row 9 of the button (held: two rows lower, one column to the right), Q two more for its tail, the dots of the Ü two above.
+- **Distance:** one column between letters, none after F before A and after A before V and Y; three columns between two words, four behind W, T and S.
+- **Edges** (`differently_lettered`): tenths of ink become 0, 12, 24, 36, 46, 56, 66, 76, 84, 92, 100 percent; 29 percent of a stroke lie on the pixel left of it. The metal right of a stroke and
+  below it is up to 29 of 255 lighter, 6 on a dimmed button. Held: six steps of orange.
+- Whoever adds a word with another letter draws that letter; a test names the words without one.
+
 ## Pages (#540, #902, built)
 
 - Six pages: Graphics, Sound, Gameplay, Controls, Interface, Accessibility. A page looks and works like the settings dialog before it (mouse, keys,
@@ -189,7 +202,7 @@ The letters are the same in both languages.
 
 ## Every setting
 
-144 rows on six pages: 133 settings of `openmoo2.ini`, nine lines that open a window and two that act at once (next piece of music, tips again). The player's own keys stand behind "change the keys",
+145 rows on six pages: 134 settings of `openmoo2.ini`, nine lines that open a window and two that act at once (next piece of music, tips again). The player's own keys stand behind "change the keys",
 42 keys have no row of their own (`new_game_*` counted as one). No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
@@ -221,8 +234,9 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 19 | colour tone (#3008) | `monitor_tone` | new |
 | Pictures | 20 | scenes from the player's own pictures (#904, #1021) | `own_pictures` | - |
 |  | 21 | opens the list of own pictures and mouse pointers ([`own-files.md`](own-files.md)) | `open:own_pictures_list` | new (#2980) |
+|  | 22 | the second lettering of the game menu's buttons (#2978) | `different_text` | new |
 
-21 rows, 5 headings.
+22 rows, 5 headings.
 
 ### Sound
 

@@ -57,6 +57,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
 
     {"graphics", "Pictures", "own_pictures"},
     {"graphics", "Pictures", "open:own_pictures_list"},
+    {"graphics", "Pictures", "different_text"},
 
     {"sound", "Volume", "master_volume"},
     {"sound", "Volume", "music_volume"},

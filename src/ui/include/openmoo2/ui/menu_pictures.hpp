@@ -63,9 +63,11 @@ struct GameMenuPictures {
     PixelImage panel{};  // with the twelve buttons as they stand, Mods dimmed
     std::array<MenuFaces<PixelImage>, kGameMenuWords.size()> buttons{};
 };
+// `different_text`: every word in the second lettering (#2978), else the painted ones and ours like them.
 [[nodiscard]] GameMenuPictures make_game_menu_pictures(const GameMenuSource& source,
                                                        const formats::Vga6Palette& palette, Language language,
-                                                       std::int32_t softness = kLetterSoftness);
+                                                       std::int32_t softness = kLetterSoftness,
+                                                       bool different_text = false);
 
 // ---- options screen ---------------------------------------------------------------------------------------------
 

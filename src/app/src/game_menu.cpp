@@ -529,7 +529,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         return Unexpected<std::string>{"game menu: no game is running"};
     }
     const auto language = menu_language(session);
-    auto art = ui::load_game_menu_art(*session.assets, false, language);
+    auto art = ui::load_game_menu_art(*session.assets, false, language, session.comforts.different_text);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -625,10 +625,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     }
     auto menu = std::make_unique<ui::GameMenuScreen>(std::move(*art), std::move(start), std::move(actions));
     if (language) {
-        menu->set_art_source([&session]() -> std::shared_ptr<const ui::GameMenuArt> {
-            auto again = ui::load_game_menu_art(*session.assets, false, session.language);
-            return again ? std::move(*again) : nullptr;
-        });
+        menu->set_art_source(
+            [&session]() -> std::shared_ptr<const ui::GameMenuArt> {
+                auto again =
+                    ui::load_game_menu_art(*session.assets, false, session.language, session.comforts.different_text);
+                return again ? std::move(*again) : nullptr;
+            },
+            [&session] { return session.comforts.different_text; });
     }
     return std::unique_ptr<ui::Screen>{std::move(menu)};
 }

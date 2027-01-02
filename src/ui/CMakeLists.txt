@@ -20,6 +20,7 @@ openmoo2_add_module(ui
         src/colony_marks.cpp
         src/lettering.cpp
         src/broad_letters.cpp
+        src/menu_different_text.cpp
         src/menu_letters.cpp
         src/menu_pictures.cpp
         src/options_screen.cpp

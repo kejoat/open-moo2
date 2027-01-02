@@ -62,7 +62,8 @@ inline constexpr render::Point kGameMenuAt{144, 25};  // the panels' corner over
 struct RemakeGameMenu {
     std::shared_ptr<const render::Sprite> panel{};  // with the buttons as they stand
     std::array<MenuFaces<std::shared_ptr<const render::Sprite>>, kGameMenuWords.size()> buttons{};
-    Language language{};  // of its words
+    Language language{};          // of its words
+    bool different_text = false;  // their second lettering (#2978)
 };
 inline constexpr std::int32_t kGameMenuSliderWidth = 156;
 inline constexpr std::int32_t kGameMenuSliderMax = 155;
@@ -100,9 +101,10 @@ struct GameMenuArt {
     std::shared_ptr<const RemakeGameMenu> remake{};  // null = Classic: the original's first page
 };
 // `main_menu` = the original's load list of the main menu, else the menu of a running game. `remake`: the language of
-// the Remake's first page; unset = the original's. Errors name the missing data.
+// the Remake's first page; unset = the original's. `different_text`: the setting, for that page only. Errors name the
+// missing data.
 [[nodiscard]] Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(
-    Assets& assets, bool main_menu, std::optional<Language> remake = std::nullopt);
+    Assets& assets, bool main_menu, std::optional<Language> remake = std::nullopt, bool different_text = false);
 
 // Every button of the four pages.
 enum class GameMenuButton : std::uint8_t {
@@ -229,8 +231,13 @@ public:
     [[nodiscard]] bool has_pages() const noexcept { return art_->remake != nullptr; }
     // Remake: opened by F10 away from the map (GameMenuState::only_pages).
     void set_only_pages(bool on) noexcept { state_.only_pages = on; }
-    // Remake: the pictures again, for another language of the windows (it can change on one of the pages).
-    void set_art_source(std::function<std::shared_ptr<const GameMenuArt>()> source) { source_ = std::move(source); }
+    // Remake: the pictures again, for another language of the windows or another lettering (`different_text` = the
+    // setting); both can change on one of the pages.
+    void set_art_source(std::function<std::shared_ptr<const GameMenuArt>()> source,
+                        std::function<bool()> different_text = {}) {
+        source_ = std::move(source);
+        different_text_ = std::move(different_text);
+    }
     void pictures_changed() override;
     // The button of the Remake's first page under a point; its word is what the tooltip explains.
     [[nodiscard]] std::optional<MenuWord> word_at(render::Point at) const;
@@ -276,6 +283,7 @@ private:
 
     std::shared_ptr<const GameMenuArt> art_;
     std::function<std::shared_ptr<const GameMenuArt>()> source_{};
+    std::function<bool()> different_text_{};
     GameMenuActions actions_;
     GameMenuState state_;
     // What the left button went down on.

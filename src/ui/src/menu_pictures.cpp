@@ -73,6 +73,30 @@ public:
         return best;
     }
 
+    // The grey of the metal whose red is nearest to `light` thousandths of a full one (0 .. 255), the darker of two.
+    [[nodiscard]] std::int16_t grey(std::int64_t light) const {
+        constexpr int kBluer = 3;  // the metal is a little blue
+        std::int16_t best = 0;
+        std::int32_t best_red = 0;
+        std::int64_t least = std::int64_t{1} << 40;
+        for (std::size_t i = 0; i < used_.size(); ++i) {
+            const formats::Vga6& c = (*palette_)[i];
+            if (!used_[i] || c.r != c.g || c.b < c.r || c.b > c.r + kBluer) {
+                continue;
+            }
+            const std::int32_t red = shown(c.r);
+            const std::int64_t d = std::abs(std::int64_t{red} * 1000 - light);
+            if (d < least || (d == least && red < best_red)) {
+                least = d;
+                best = static_cast<std::int16_t>(i);
+                best_red = red;
+            }
+        }
+        return best;
+    }
+    // A 6-bit part of a colour as the screen shows it, 0 .. 255.
+    [[nodiscard]] static constexpr std::int32_t shown(std::int32_t part) noexcept { return (part * 255 + 31) / 63; }
+
 private:
     const formats::Vga6Palette* palette_;
     std::array<bool, 256> used_{};
@@ -827,6 +851,58 @@ PixelImage lettered(const MetalButton& button, std::string_view word, const Pain
     return out;
 }
 
+// The wider button with our word in the second lettering (#2978). The light falls from the upper left here, too: what
+// is right of a stroke or below it gets lighter, and a part of each stroke lies on the pixel left of it.
+PixelImage differently_lettered(const MetalButton& button, std::string_view word, const Paints& paints) {
+    constexpr std::int64_t kWhole = 10000;                                                         // all ink
+    constexpr std::array<std::int64_t, 11> kStrength{0, 12, 24, 36, 46, 56, 66, 76, 84, 92, 100};  // percent by tenths
+    constexpr std::int64_t kOwnPart = 71, kLeftPart = 29;  // percent of a stroke on its own pixel and left of it
+    constexpr std::int64_t kSolid = 9550;                  // from here on plain dark
+    constexpr Tone kDark{0, 12, 0};
+    // Held: from the edge of a letter to its middle.
+    constexpr std::array<Tone, 6> kOrange{
+        {{136, 112, 84}, {160, 136, 104}, {168, 116, 80}, {192, 136, 92}, {224, 124, 32}, kHeldLetters}};
+    constexpr std::int32_t kFew = 2, kSome = 4, kMost = 6;  // tenths of ink beside a pixel of a held button
+    const bool held = button.look == MenuLook::active;
+    const std::int64_t glow = held ? 9 : button.look == MenuLook::dimmed ? 6 : 29;
+    PixelImage out = button.wide;
+    PlacedWord letters = place_different_word(word, out.size);
+    letters.at = {letters.at.x + (held ? 1 : 0), letters.at.y + (held ? kHeldDown : 0)};
+    for (std::int32_t y = 0; y <= letters.size.h; ++y) {
+        for (std::int32_t x = -1; x <= letters.size.w; ++x) {
+            const render::Point p{letters.at.x + x, letters.at.y + y};
+            const std::int32_t own = letters.cover_at(x, y);
+            const std::int32_t left = letters.cover_at(x - 1, y);
+            const std::int32_t right = letters.cover_at(x + 1, y);
+            const std::int32_t lit = std::max(left, letters.cover_at(x, y - 1));
+            const std::int16_t under = button.wide.at(p.x, p.y);
+            if (std::max({own, right, lit}) == 0 || under < 0) {
+                continue;
+            }
+            const std::int64_t ink = kStrength.at(static_cast<std::size_t>(own)) * kOwnPart + right * 10 * kLeftPart;
+            // Ten times the metal's light with the glow on it.
+            const std::int64_t metal = std::int64_t{Paints::shown(paints.tone(under).r / 4)} * 10 + glow * lit;
+            if (held) {
+                if (own > 0) {
+                    out.set(p.x, p.y, paints.nearest(kOrange.at(static_cast<std::size_t>((ink + 1000) / 2000))));
+                } else if (right >= kMost && left <= kFew) {
+                    out.set(p.x, p.y, paints.nearest(kOrange[1]));
+                } else if (lit >= kSome) {
+                    out.set(p.x, p.y, paints.grey(metal * 100));
+                }
+            } else if (ink >= kSolid) {
+                out.set(p.x, p.y, paints.nearest(kDark));
+            } else {
+                // The pixel before a stroke gets a little darker still, by 12 percent at most.
+                const std::int64_t free = kWhole - ink;
+                const std::int64_t shade = kWhole * kWhole - 12 * right * (10 - left) * free;
+                out.set(p.x, p.y, paints.grey(metal * free / 100 * shade / (kWhole * kWhole)));
+            }
+        }
+    }
+    return out;
+}
+
 // The wider button with the painted word: what the word changes on its plain face moves to the middle of the wider one.
 PixelImage with_painted_word(const MetalButton& button, const Paints& paints) {
     constexpr std::int32_t kDarkLetter = 62, kPlainMetal = 80, kLetterInk = 70;
@@ -879,7 +955,7 @@ PixelImage with_painted_word(const MetalButton& button, const Paints& paints) {
 }  // namespace
 
 GameMenuPictures make_game_menu_pictures(const GameMenuSource& source, const formats::Vga6Palette& palette,
-                                         Language language, std::int32_t softness) {
+                                         Language language, std::int32_t softness, bool different_text) {
     Paints paints(palette);
     paints.add(source.panel);
     for (const auto& button : source.buttons) {
@@ -898,7 +974,11 @@ GameMenuPictures make_game_menu_pictures(const GameMenuSource& source, const for
         for (std::size_t l = 0; l < kMenuLooks; ++l) {
             const auto look = static_cast<MenuLook>(l);
             const bool has_picture = look != MenuLook::dimmed || word == MenuWord::load || word == MenuWord::new_game;
-            if (painted && has_picture) {
+            if (different_text) {
+                const std::size_t model = painted || kModel.at(i) != kQuitModel ? kModel.at(i) : kNewModel;
+                out.buttons.at(i).at(l) = differently_lettered(metal_button(source, model, look, paints),
+                                                               menu_word(word).in(language), paints);
+            } else if (painted && has_picture) {
                 out.buttons.at(i).at(l) = with_painted_word(metal_button(source, kModel.at(i), look, paints), paints);
             } else {
                 const std::size_t model = kModel.at(i) == kQuitModel ? kNewModel : kModel.at(i);

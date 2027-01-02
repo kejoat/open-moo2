@@ -257,6 +257,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #own_pictures = true
 
+## The words on the buttons of the game menu (GAME on the galaxy map) in another lettering with clearer edges. Off
+## = the usual one, like that of the original.
+## Values: true or false. Default: false. Example: different_text = true
+## Only in the Remake.
+#different_text = false
+
 [sound]
 ## Volumes in percent, 0 = silent; auto = 100 in the Remake, 50 in Classic as in the original.
 

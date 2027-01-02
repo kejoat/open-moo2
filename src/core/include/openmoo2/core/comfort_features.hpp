@@ -73,6 +73,7 @@ struct ComfortFeatures {
     bool own_pictures = true;     // scenes from pictures of the player's own, if there are any (#904)
     bool own_sounds = true;       // music and sounds of mods and of the player's own, if there are any (#1883)
     bool natural_names = true;    // with German data three peoples have more natural German names (#1051)
+    bool different_text = false;  // the second lettering on the buttons of the game menu (#2978)
     int autosave_slots = 1;       // how many files "auto-save every turn" keeps (1 = the last turn only)
     // The message log (#293), on by default, and "run turns" (#294), off at first (S132).
     bool message_log = true;  // M opens the log of the last turns; the turns are recorded
@@ -135,6 +136,7 @@ struct ComfortFeatures {
                 .own_pictures = false,
                 .own_sounds = false,
                 .natural_names = false,
+                .different_text = false,
                 .autosave_slots = kAutosaveSlotsMin,
                 .message_log = false,
                 .run_turns = false,
@@ -334,6 +336,12 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "beside the saves.",
      "WAV-, FLAC- und OGG-Dateien ersetzen Musik und Töne: aus Mods und aus dem Ordner 'own-sounds' neben den "
      "Spielständen."},
+    {"different_text", &ComfortFeatures::different_text, "Different text", "Andere Schrift",
+     "The words on the buttons of the game menu (GAME on the galaxy map) in another lettering with clearer edges. Off "
+     "= "
+     "the usual one, like that of the original.",
+     "Die Wörter auf den Knöpfen des Spielmenüs (GAME auf der Sternenkarte) in einer anderen Schrift mit klareren "
+     "Kanten. Aus = die gewohnte Schrift wie im Original."},
     {"natural_names", &ComfortFeatures::natural_names, "Natural German names", "Natürlichere Namen",
      "With German game data: three races have more natural German names on every screen. Saved games do not change.",
      "Mit deutschen Spieldaten: Drei Völker heißen überall so, wie es auf Deutsch natürlicher klingt. Spielstände "

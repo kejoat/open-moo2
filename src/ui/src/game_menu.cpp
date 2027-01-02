@@ -233,7 +233,8 @@ namespace {
 
 // The Remake's first page from the player's pictures; null when one has another size than those the cuts were measured
 // on (a mod): then the original's page stays.
-std::shared_ptr<const RemakeGameMenu> make_remake_page(const GameMenuArt& art, Assets& assets, Language language) {
+std::shared_ptr<const RemakeGameMenu> make_remake_page(const GameMenuArt& art, Assets& assets, Language language,
+                                                       bool different_text) {
     constexpr render::Size kPanelSize{279, 378};
     constexpr std::array<std::size_t, 2> kDimmedEntry{27, 28};
     constexpr std::int32_t kButtonWidth = 91, kLeastHeight = 27;
@@ -259,9 +260,11 @@ std::shared_ptr<const RemakeGameMenu> make_remake_page(const GameMenuArt& art, A
         OPENMOO2_LOG_INFO("ui", "game menu: pictures of another size, the original's first page is kept");
         return nullptr;
     }
-    const GameMenuPictures pictures = make_game_menu_pictures(source, art.made_for.value_or(art.palette), language);
+    const GameMenuPictures pictures =
+        make_game_menu_pictures(source, art.made_for.value_or(art.palette), language, kLetterSoftness, different_text);
     auto out = std::make_shared<RemakeGameMenu>();
     out->language = language;
+    out->different_text = different_text;
     out->panel = to_sprite(pictures.panel);
     for (std::size_t b = 0; b < pictures.buttons.size(); ++b) {
         for (std::size_t look = 0; look < kMenuLooks; ++look) {
@@ -275,7 +278,8 @@ std::shared_ptr<const RemakeGameMenu> make_remake_page(const GameMenuArt& art, A
 
 // Loads the pictures and texts of the menu; the first failure is the error.
 Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Assets& assets, bool main_menu,
-                                                                             std::optional<Language> remake) {
+                                                                             std::optional<Language> remake,
+                                                                             bool different_text) {
     auto art = std::make_shared<GameMenuArt>();
     art->main_menu = main_menu;
     std::string error;
@@ -363,7 +367,7 @@ Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Ass
         return Unexpected<std::string>{std::format("game menu: {}", error)};
     }
     if (remake && !main_menu) {
-        art->remake = make_remake_page(*art, assets, *remake);
+        art->remake = make_remake_page(*art, assets, *remake, different_text);
     }
     return std::shared_ptr<const GameMenuArt>{std::move(art)};
 }

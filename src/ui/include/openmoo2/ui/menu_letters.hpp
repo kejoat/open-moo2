@@ -2,9 +2,10 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The words on the buttons of the Remake's menus (#538, #539, docs/design/menus.md): what they say, how their letters
-// are drawn and where they stand. Everything about them is in this file and menu_letters.cpp and nowhere else, so a
-// stroke, a width, a word or a place is changed in one spot. The letters are our own drawing from measures taken of the
-// original's painted words; nothing of its pictures is in here.
+// are drawn and where they stand. Everything about them is in this file and menu_letters.cpp (the second lettering of
+// the game menu: menu_different_text.cpp) and nowhere else, so a stroke, a width, a word or a place is changed in one
+// spot. The letters are our own drawing from measures taken of the original's painted words; nothing of its pictures is
+// in here.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -116,6 +117,9 @@ struct PlacedWord {
 // pixels; unset = in the middle of the height too.
 [[nodiscard]] PlacedWord place_menu_word(std::string_view utf8, MenuLetters letters, render::Size button,
                                          std::optional<std::int32_t> half_top = std::nullopt);
+// A word of the game menu in the second lettering (#2978, setting `different_text`, menu_different_text.cpp) on a
+// button of this size that is not held. Its cover counts in tenths.
+[[nodiscard]] PlacedWord place_different_word(std::string_view utf8, render::Size button);
 // Columns a word of this kind may take on its button.
 [[nodiscard]] std::int32_t menu_word_room(MenuLetters letters) noexcept;
 

@@ -19,6 +19,8 @@
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/core/setting_places.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/key_map.hpp"
@@ -491,6 +493,160 @@ TEST_CASE("game menu of the Remake: the light of a button runs on behind the wor
             CHECK(changed == 0);
         }
     }
+}
+
+TEST_CASE("game menu of the Remake: the second lettering has every letter, its height and its gaps (#2978)",
+          "[ui][menus]") {
+    constexpr render::Size kButton{105, 28};
+    constexpr std::int32_t kAllInk = 10, kRows = 10;
+    constexpr std::int32_t kAbove = 2;  // rows over the capitals
+    // The widths of the chosen sample, in the order of the menu.
+    constexpr std::array<std::array<std::int32_t, 12>, 2> kWidths{
+        {{59, 59, 57, 58, 53, 34, 56, 54, 56, 76, 30, 42}, {57, 32, 63, 45, 38, 31, 27, 61, 43, 76, 30, 42}}};
+    for (const Language language : {Language::english, Language::german}) {
+        for (std::size_t b = 0; b < ui::kGameMenuWords.size(); ++b) {
+            const std::string_view word = ui::menu_word(ui::kGameMenuWords.at(b)).in(language);
+            INFO(word);
+            const ui::PlacedWord placed = ui::place_different_word(word, kButton);
+            CHECK(placed.width == kWidths.at(static_cast<std::size_t>(language)).at(b));
+            CHECK(placed.at.x >= 10);
+            CHECK(placed.at.x + placed.width <= 96);
+            CHECK(placed.at.y + kAbove == 9);
+            CHECK(placed.cover.size() == static_cast<std::size_t>(placed.size.w * placed.size.h));
+            CHECK(std::ranges::max(placed.cover) == kAllInk);
+            // Every sign has a drawing: one between two letters would leave a wide gap.
+            std::int32_t empty = 0, widest = 0, rows = 0;
+            for (std::int32_t x = 0; x < placed.size.w; ++x) {
+                bool ink = false;
+                for (std::int32_t y = 0; y < placed.size.h; ++y) {
+                    ink = ink || placed.cover_at(x, y) > 0;
+                }
+                empty = ink ? 0 : empty + 1;
+                widest = std::max(widest, empty);
+            }
+            const std::size_t space = word.find(' ');
+            const bool open = space != std::string_view::npos &&
+                              std::string_view{"WTS"}.find(word[space - 1]) != std::string_view::npos;
+            CHECK(widest == (space == std::string_view::npos ? 1 : open ? 4 : 3));
+            for (std::int32_t y = kAbove; y < kAbove + kRows; ++y) {
+                bool ink = false;
+                for (std::int32_t x = 0; x < placed.size.w; ++x) {
+                    ink = ink || placed.cover_at(x, y) > 0;
+                }
+                rows += ink ? 1 : 0;
+            }
+            CHECK(rows == kRows);
+        }
+    }
+}
+
+TEST_CASE("game menu of the Remake: the second lettering on plain, held and dimmed metal (#2978)", "[ui][menus]") {
+    const formats::Vga6Palette palette = greys_and_orange();
+    constexpr std::int16_t kMetal = 28, kDimmedMetal = 15;
+    ui::GameMenuSource source;
+    source.panel = ui::PixelImage({279, 378}, kMetal);
+    for (std::int16_t i = 0; i < 64; ++i) {
+        source.panel.set(i, 0, i);
+    }
+    source.panel.set(64, 0, kOrangePaint);
+    for (auto& faces : source.buttons) {
+        faces.fill(ui::PixelImage({91, 28}, kMetal));
+    }
+    source.dimmed.fill(ui::PixelImage({91, 28}, kDimmedMetal));
+    for (const Language language : {Language::english, Language::german}) {
+        const ui::GameMenuPictures usual = ui::make_game_menu_pictures(source, palette, language);
+        const ui::GameMenuPictures off =
+            ui::make_game_menu_pictures(source, palette, language, ui::kLetterSoftness, false);
+        const ui::GameMenuPictures on =
+            ui::make_game_menu_pictures(source, palette, language, ui::kLetterSoftness, true);
+        CHECK(off.panel.pixels == usual.panel.pixels);
+        for (std::size_t b = 0; b < on.buttons.size(); ++b) {
+            const std::string_view word = ui::menu_word(ui::kGameMenuWords.at(b)).in(language);
+            INFO(word);
+            const ui::PlacedWord placed = ui::place_different_word(word, {105, 28});
+            for (std::size_t look = 0; look < ui::kMenuLooks; ++look) {
+                CAPTURE(look);
+                CHECK(off.buttons.at(b).at(look).pixels == usual.buttons.at(b).at(look).pixels);
+                const ui::PixelImage& button = on.buttons.at(b).at(look);
+                CHECK(button.pixels != usual.buttons.at(b).at(look).pixels);
+                const bool held = look == static_cast<std::size_t>(ui::MenuLook::active);
+                const std::int16_t metal =
+                    look == static_cast<std::size_t>(ui::MenuLook::dimmed) ? kDimmedMetal : kMetal;
+                std::int32_t body = 0, wrong = 0, light = 0, beside = 0;
+                for (std::int32_t y = 0; y < button.size.h; ++y) {
+                    for (std::int32_t x = 0; x < button.size.w; ++x) {
+                        const render::Point p{x - placed.at.x - (held ? 1 : 0), y - placed.at.y - (held ? 2 : 0)};
+                        const std::int16_t v = button.at(x, y);
+                        const auto ink = [&](std::int32_t dx, std::int32_t dy) {
+                            return placed.cover_at(p.x + dx, p.y + dy);
+                        };
+                        if (ink(0, 0) == 10 && ink(1, 0) == 10) {  // the middle of a stroke
+                            ++body;
+                            wrong += v == (held ? kOrangePaint : std::int16_t{0}) || (!held && v <= 1) ? 0 : 1;
+                        } else if (ink(0, 0) == 0 && ink(1, 0) == 0 && ink(-1, 0) == 10) {
+                            light += v > metal ? 1 : 0;  // the light falls on the metal at the right of a stroke
+                            ++beside;
+                        } else if (ink(0, 0) == 0 && ink(1, 0) == 0 && ink(-1, 0) == 0 && ink(0, -1) == 0) {
+                            wrong += v == metal ? 0 : 1;  // plain metal
+                        }
+                    }
+                }
+                CHECK(body > 40);
+                CHECK(wrong == 0);
+                CHECK(light == beside);
+            }
+        }
+    }
+}
+
+TEST_CASE("game menu of the Remake: the second lettering is seen as soon as the setting changes (#2978)",
+          "[ui][menus]") {
+    const auto art_with = [](bool different, std::uint8_t colour) {
+        auto art = std::make_shared<ui::GameMenuArt>(*game_art());
+        auto page = std::make_shared<ui::RemakeGameMenu>(*art->remake);
+        page->different_text = different;
+        page->panel = block(307, 378, colour);
+        art->remake = page;
+        return std::shared_ptr<const ui::GameMenuArt>{art};
+    };
+    constexpr std::uint8_t kUsual = 21, kDifferent = 22;
+    bool setting = false;
+    int made = 0;
+    ui::GameMenuState still;
+    still.options.animations = false;
+    ui::GameMenuScreen menu(art_with(false, kUsual), still, {});
+    menu.set_art_source(
+        [&] {
+            ++made;
+            return art_with(setting, setting ? kDifferent : kUsual);
+        },
+        [&] { return setting; });
+    const auto shown = [&] {
+        ui::Surface surface;
+        menu.draw(surface);
+        return surface.pixels().at({ui::kGameMenuAt.x, ui::kGameMenuAt.y});
+    };
+    CHECK(shown() == kUsual);
+    CHECK(made == 0);
+    setting = true;
+    CHECK(shown() == kDifferent);
+    CHECK(shown() == kDifferent);
+    CHECK(made == 1);  // once, not for every picture
+    setting = false;
+    CHECK(shown() == kUsual);
+}
+
+TEST_CASE("settings: Different text is a switch of the page Graphics, off at first and in Classic (#2978)",
+          "[ui][menus][settings]") {
+    CHECK_FALSE(default_comfort_settings().comforts.different_text);
+    ComfortSettings on;
+    on.comforts.different_text = true;
+    CHECK(effective_comfort_settings(on, false).comforts.different_text);
+    CHECK_FALSE(effective_comfort_settings(on, true).comforts.different_text);
+    CHECK(parse_comfort_settings(format_comfort_settings(on)).settings.comforts.different_text);
+    const auto place = std::ranges::find(kSettingPlaces, std::string_view{"different_text"}, &SettingPlace::key);
+    REQUIRE(place != kSettingPlaces.end());
+    CHECK(place->section == "graphics");
 }
 
 TEST_CASE("game menu of the Remake: no row between the groups of buttons comes twice or upside down (#3032)",

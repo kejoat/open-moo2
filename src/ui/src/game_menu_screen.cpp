@@ -952,8 +952,11 @@ void GameMenuScreen::pictures_changed() {
 
 // Draws the menu.
 void GameMenuScreen::draw(Surface& surface) {
-    if (source_ && art_->remake && art_->remake->language != access_language()) {
-        if (auto again = source_(); again && again->remake && again->remake->language == access_language()) {
+    const auto fits = [this](const RemakeGameMenu& page) {
+        return page.language == access_language() && (!different_text_ || page.different_text == different_text_());
+    };
+    if (source_ && art_->remake && !fits(*art_->remake)) {
+        if (auto again = source_(); again && again->remake && fits(*again->remake)) {
             art_ = std::move(again);
             if (state_.page == GameMenuPage::save && actions_.lists) {
                 state_.lists = actions_.lists();  // their words, too (#2240)

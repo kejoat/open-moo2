@@ -140,6 +140,9 @@ TEST_CASE("Classic menus: the original's pictures and nothing else (needs MOO2_L
     const auto game = ui::load_game_menu_art(assets, false);
     REQUIRE(game);
     CHECK((*game)->remake == nullptr);
+    const auto asked = ui::load_game_menu_art(assets, false, std::nullopt, true);  // whatever the setting says (#2978)
+    REQUIRE(asked);
+    CHECK((*asked)->remake == nullptr);
     ui::Surface map;
     map.set_palette(*(*game)->made_for);
     ui::GameMenuState state;
@@ -217,6 +220,21 @@ TEST_CASE("Remake menus: buttons and panels from the player's pictures (needs MO
         panel.set_palette(*(*game)->made_for);
         panel.draw(*(*game)->remake->panel, {0, 0});
         picture(panel, {307, 378}, 2, "panel-" + name);
+        // The second lettering (#2978), plain, held and dimmed; each dot as one pixel.
+        const auto second = ui::load_game_menu_art(assets, false, language, true);
+        REQUIRE(second);
+        REQUIRE((*second)->remake);
+        Sheet different_words(*(*second)->made_for);
+        for (std::size_t b = 0; b < kModel.size(); ++b) {
+            different_words.row((*second)->remake->buttons[b], 5);
+            CHECK(ui::to_pixels(*(*second)->remake->buttons[b][0]).pixels !=
+                  ui::to_pixels(*(*game)->remake->buttons[b][0]).pixels);
+        }
+        different_words.write("game-different-" + name, 1);
+        ui::Surface different_panel;
+        different_panel.set_palette(*(*second)->made_for);
+        different_panel.draw(*(*second)->remake->panel, {0, 0});
+        picture(different_panel, {307, 378}, 1, "panel-different-" + name);
 
         const auto options = ui::load_options_screen_art(assets, language);
         REQUIRE(options);
