@@ -80,8 +80,19 @@ TEST_CASE("weapon mods: shipped battle defaults preserve older rule hashes", "[m
 }
 
 TEST_CASE("review 3028: a boarding shuttle may make exactly one attempt", "[mods][rules]") {
-    CHECK(says(of_numbers(R"("combat.fighter_shots.0": 2)"), "combat.fighter_shots.0"));
+    const auto read = test::read_mod(mod_files("test.boarding", R"("combat.fighter_shots.0": 2)"));
+    CHECK(says(mistake(read), "combat.fighter_shots.0"));
+    CHECK(says(mistake(read, Language::german), "combat.fighter_shots.0"));
     CHECK(of_numbers(R"("combat.fighter_shots.0": 1, "combat.fighter_shots.1": 3)").empty());
+
+    const auto changed =
+        with_rule_changes(*test::shipped_rules().numbers, std::array{std::string{"combat.fighter_shots 0 0 2"}});
+    REQUIRE(changed);
+    CHECK_FALSE(content::game_rules_of(*changed));
+    const sim::KeptNumbers saved;
+    const auto resumed = content::game_rules_of(*changed);
+    REQUIRE(resumed);
+    CHECK(resumed->combat.fighter_shots[0] == 1);
 }
 
 TEST_CASE("weapon mods: check names bad values and a mismatched drive pair", "[mods][rules][weapon-mods]") {
