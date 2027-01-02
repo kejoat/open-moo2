@@ -41,22 +41,17 @@
 			"id": "Q177",
 			"when": "now",
 			"issue": 2987,
-			"title": "Remake: which scroll bar shall the colonies list get?",
+			"title": "Remake: which version of today's scroll bar shall the colonies list get?",
 			"asked": "2027-01-02",
-			"about": "The same wish as for the planets list: a bar that is part of the screen, without gaps at its buttons. Three more designers (Astra 6.3 High) drew three each. The place is narrow here, only nine dots between the edges, so all nine bars are slim. Each one joins the metal around it. Classic stays as it is.",
+			"about": "You like today's blue bar best, so the nine earlier samples are gone. These four keep its look and only tidy it up: buttons, rail and handle now stand on one exact centre line, the upper button is level with the heading row, and the lower one fits the bottom frame better. Silver stays visible above and below the blue. Classic stays as it is.",
 			"options": [
-				{ "key": "A", "name": "Indigo", "means": "Blue buttons with silver arrows and a blue handle with three fine ridges. Closest to today, without the gaps." },
-				{ "key": "B", "name": "Blue enamel", "means": "Nearly the same, the grip in the middle is a little larger and grey." },
-				{ "key": "C", "name": "Blue channel", "means": "The rail is dark blue as well, so the whole bar is one blue strip." },
-				{ "key": "D", "name": "Satin steel", "means": "All in grey steel with dark arrows, no blue." },
-				{ "key": "E", "name": "Brushed steel", "means": "Steel with blue arrows and a small blue band in the handle." },
-				{ "key": "F", "name": "Steel roller", "means": "Like E, rounder, with a larger band." },
-				{ "key": "G", "name": "Brass", "means": "Brass arrows and a brass grip on a pale blue handle. The boldest one." },
-				{ "key": "H", "name": "Dark rails", "means": "Dark buttons with pale double arrows, a pale blue handle." },
-				{ "key": "I", "name": "Twin guides", "means": "Turquoise double arrows and a turquoise handle with a silver clasp." }
+				{ "key": "5", "name": "Closest to today", "means": "The lower button sits a little higher than in the others, with a bright edge below it." },
+				{ "key": "6", "name": "Even ends", "means": "Thin steel edges around both buttons and a bright edge under each. The lower button runs cleanly into the bottom frame." },
+				{ "key": "7", "name": "Plain steel", "means": "Wider plain silver areas between the buttons and the rail, no bright edge." },
+				{ "key": "8", "name": "Plain steel with a bright edge", "means": "Like 7, with a bright edge under each button." }
 			],
-			"recommend": "A",
-			"why": "The blue belongs to the selected sorting field of the same screen, the silver arrows stay as you know them, and the handle is now as wide as its buttons and easier to catch. It has the same three ridges as my recommendations for the other two bars (Q175, Q176), so all three belong together. All three designers chose their blue version."
+			"recommend": "6",
+			"why": "Its two ends match each other best, and the lower button fits cleanly into the bottom frame."
 		},
 		{
 			"id": "Q176",
@@ -77,7 +72,7 @@
 				{ "key": "I", "name": "Blue steel", "means": "Double arrows on blue and a bluish handle on a rail with fine lines." }
 			],
 			"recommend": "A",
-			"why": "It keeps the blue buttons that match the blue fields on the right, the gaps are gone, and the round handle is easy to see and to catch in a short and a long list. Its three grooves are the same as in my recommendation for the other windows (Q175), so both bars belong together. Two of the three designers chose such a handle as their favourite."
+			"why": "It keeps the blue buttons that match the blue fields on the right, the gaps are gone, and the round handle is easy to see and to catch in a short and a long list. Two of the three designers chose such a handle as their favourite."
 		},
 		{
 			"id": "Q175",
@@ -85,20 +80,13 @@
 			"issue": 2984,
 			"title": "Remake: which scroll bar shall the menus, the encyclopedia and the technology tree get?",
 			"asked": "2027-01-02",
-			"about": "You asked for a bar that looks native but better: no loose pixels around it, and buttons as wide as the bar. Three separate designers (Astra 6.3 High) drew three each. All nine close up with the frame and have buttons exactly as wide as the bar. All of them also show when a button is held down. The one you choose goes into every window that has this bar today; the lists of races, planets and colonies get bars that match it, with samples of their own. Classic stays as it is.",
+			"about": "You liked the original bar best and asked to keep it, tidied: no gaps between the buttons, the bar and the frames, the extra silver line on the left gone, and no bright raised edge under the upper button. Here are the two results, plain and with a thin frame. They replace the nine earlier drafts A to I. The one you choose goes into every window that has this bar today; the lists of races, planets and colonies get bars that match it. Classic stays as it is.",
 			"options": [
-				{ "key": "A", "name": "Green glass", "means": "Closest to today: green handle with three fine cuts, silver arrowheads, as wide as now." },
-				{ "key": "B", "name": "Green glass, set in", "means": "Like A, but the buttons lie in a narrow frame of their own. Arrows light up green when held." },
-				{ "key": "C", "name": "Green with steel rings", "means": "Green handle with a steel ring at both ends and one in the middle, like the pipes of the window frame." },
-				{ "key": "D", "name": "Steel slide", "means": "A broad steel handle with three green cuts, dark arrows. Two dots wider than now." },
-				{ "key": "E", "name": "Steel piston", "means": "A ribbed steel handle on two rails, dark double arrows. Two dots wider than now." },
-				{ "key": "F", "name": "Steel grip on green", "means": "A steel grip on a green strip, green arrows. The most lively one, two dots wider than now." },
-				{ "key": "G", "name": "Green tube with caps", "means": "A thinner green handle with steel caps, double arrows. Two dots narrower, more room for text." },
-				{ "key": "H", "name": "Thin signal tube", "means": "The thinnest handle, with a small steel collar. The calmest one, but the hardest to catch with the mouse." },
-				{ "key": "I", "name": "Green segments", "means": "A handle of small green pieces like a level display, double arrows. Two dots narrower." }
+				{ "key": "J", "name": "Original, plain", "means": "Buttons and bar are one piece that fills its place from frame to frame. Green handle and silver arrows as you know them." },
+				{ "key": "K", "name": "Original, framed", "means": "The same with one thin dark line around the whole bar, as in the earlier draft B. The bar is two dots wider." }
 			],
-			"recommend": "A",
-			"why": "It keeps what everybody knows from the original, the green handle and the silver arrows, and repairs exactly what you named. The handle is easy to see and to catch, also when it is short. Two of the three designers chose their version of it, and it needs no more room than today. If you like more metal, C is the next best."
+			"recommend": "K",
+			"why": "The thin line separates the bar a little from the window, as you asked for with the framed variant. At normal size the difference to J is small."
 		}
 	],
 	"solved": [
