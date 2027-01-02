@@ -452,9 +452,11 @@ BarDots dots_of(render::Sprite& picture, render::Point corner) {
                      static_cast<std::size_t>(x);
             }
         } else {
-            for (const render::SpriteRun& run : picture.runs) {
-                if (run.row == y && x >= run.column && x - run.column < static_cast<std::int32_t>(run.count)) {
-                    at = run.offset + static_cast<std::size_t>(x - run.column);
+            // The runs lie in the order of their rows. A picture of a mod may have very many of them.
+            for (auto run = std::ranges::lower_bound(picture.runs, y, {}, &render::SpriteRun::row);
+                 run != picture.runs.end() && run->row == y; ++run) {
+                if (x >= run->column && x - run->column < static_cast<std::int32_t>(run->count)) {
+                    at = run->offset + static_cast<std::size_t>(x - run->column);
                 }
             }
         }

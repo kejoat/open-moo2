@@ -224,8 +224,11 @@ cannot ask for memory. For authors: [`../modding/pictures.md`](../modding/pictur
 - **Which colours** (`formats/picture_place`, our own table): for each picture the base palettes and the pictures under it whose palette parts count. A number of the palette is allowed when it has the same colour in all of
   them and the screen does not fill it with changing ones (planets, shots, sides of a battle), or when the picture itself has it. A colour that stands at several numbers keeps the number the dot had, else it takes one of the picture's own, never 0 when there is another: 0 is clear at the edge of the map.
   Translucent dots have the blend colour and its percentage as alpha and come back as the same class. A picture that no screen shows is left out with a note.
+  Not offered either: the numbers that hold the colours of the empires 9 to 13 (`ui::EmpireScreen::spare`), and for ships all but 1 to 31 and 192 to 223, for only these become greys in the lists of the colony.
+  `tests/ui/own_picture_numbers_test.cpp` holds these lists together: who gives a screen new colours changes `picture_place.cpp`, too.
 - **Against the player's own copy** (`content::PictureBook`): size, colours and numbers are those of his data. A mod that does not fit them is refused as a whole. For the list in the window only the heads are read;
   a mod that is switched on is read whole, and what was made of it stays in memory (at most 16 million dots for each mod).
+  An author's folder is read anew when a name, size or time in it has changed.
 - **When:** in the same look as the names (`app/own_names`). Then `Screen::pictures_changed()` tells the open windows: the map, the main menu and the menus load theirs again, every other one when it opens.
 - **What is made out of pictures** follows them: the wide frame of the map, the light on its buttons (#2937: the mask is the difference between frame and pressed picture) and our words on the bar. The painting of the
   main menu lies under an animation that covers it whole, so it changes only with #2958.
