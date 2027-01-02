@@ -4,6 +4,7 @@
 #include "../../src/app/src/battle_questions.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <utility>
 
 using namespace openmoo2;
 
@@ -79,4 +80,70 @@ TEST_CASE("battle questions: the bombing results box lists what the record says"
     CHECK(lines.size() == 16);
     CHECK(lines[14] == "gone b12");
     CHECK(lines.back() == "gone P");
+}
+
+TEST_CASE("battle questions: an answer counts only when the window offers it (#2983)", "[app][battle-save]") {
+    using Kind = app::BattleQuestion::Kind;
+    constexpr int kStar = 2, kOther = 3, kMe = 0, kFoe = 1, kShipOwner = 0x63, kShipMode = 0x64, kShipStar = 0x65;
+    sim::TurnState turn;
+    sim::EconomyState tables;
+    turn.num_stars = 5;
+    const auto colony = [&tables](int c, int owner, int star, int people) {
+        tables.colonies.w8(c, 0, owner);
+        tables.colonies.w16(c, 2, c);
+        tables.colonies.w8(c, 0x0A, people);
+        tables.planets.w8(c, 2, star);
+    };
+    colony(0, kMe, kStar, 5);
+    colony(1, kFoe, kStar, 5);
+    colony(2, kFoe, kOther, 5);
+    colony(3, kFoe, kStar, 0);  // an outpost
+    tables.num_colonies = 4;
+    for (int s = 0; s < 3; ++s) {
+        tables.ships.w8(s, kShipOwner, s == 0 ? kMe : 2 + s);  // empires 3 and 4 have no colony
+        tables.ships.w8(s, kShipMode, 0);
+        tables.ships.w16(s, kShipStar, s == 2 ? kOther : kStar);
+    }
+    tables.num_ships = 3;
+    const auto taken = [&](app::BattleQuestion q, int first, int second = -1) {
+        q.turn = &turn;
+        q.tables = &tables;
+        return app::allowed_answer(q, {first, second}) == app::BattleAnswer{first, second};
+    };
+    const app::BattleQuestion target{.kind = Kind::target, .star = kStar, .human = kMe};
+    CHECK(taken(target, -1, -1));
+    CHECK(taken(target, -1, 1));
+    CHECK(taken(target, 3));
+    for (const auto& [side, c] : {std::pair{-1, 0}, {-1, 2}, {-1, 9999}, {kMe, -1}, {kFoe, -1}, {4, -1}, {999, -1}}) {
+        CAPTURE(side, c);
+        CHECK_FALSE(taken(target, side, c));
+    }
+    for (const Kind kind : {Kind::choice, Kind::bombing}) {
+        CAPTURE(static_cast<int>(kind));
+        app::BattleQuestion q{.kind = kind};
+        q.choice = {.colony = 1, .attacker = kMe, .bombs = 7};
+        CHECK(taken(q, -1));
+        CHECK(taken(q, 2) == (kind == Kind::choice));  // no second bombing
+        for (const int button : {1, 3, 4, 0, 5, 99}) {
+            CAPTURE(button);
+            CHECK_FALSE(taken(q, button));
+        }
+        q.choice.converter = true;
+        q.choice.troops = 3;
+        q.choice.attackers = {0, 3, 0, 0};
+        q.choice.mind_control = sim::MindControlRefusal::none;
+        tables.players.w8(kMe, 0x8B8, 1);
+        CHECK(taken(q, 1));
+        CHECK(taken(q, 3));
+        q.choice.colony = 3;  // nobody lives there
+        CHECK(taken(q, -1));
+        for (int button = 1; button < 5; ++button) {
+            CAPTURE(button);
+            CHECK_FALSE(taken(q, button));
+        }
+    }
+    const app::BattleQuestion monster{.kind = Kind::monster, .star = kStar, .human = kMe};
+    CHECK(taken(monster, kOther));
+    CHECK_FALSE(taken(monster, kStar));
+    CHECK_FALSE(taken(monster, 5));
 }

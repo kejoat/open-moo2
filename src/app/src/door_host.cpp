@@ -141,76 +141,6 @@ save::ToldNow told_by(const BattleQuestion& q, int empires) {
     return told;
 }
 
-// The number that a button of the colony's window answers with; -1 = it leaves the colony, or refuses.
-int answer_of(sim::ColonyPopupButton button, const sim::ColonyChoice& choice) {
-    using Button = sim::ColonyPopupButton;
-    switch (button) {
-        case Button::destroy:
-            return 1;
-        case Button::bomb:
-            return 2;
-        case Button::invade:
-            return 3;
-        case Button::mind_control:
-            return choice.mind_control == sim::MindControlRefusal::none ? 4 : -1;
-        default:
-            return -1;
-    }
-}
-
-// Whether the answer is one that his window offers: the turn itself takes every number.
-BattleAnswer allowed(const BattleQuestion& q, BattleAnswer answer) {
-    using Kind = BattleQuestion::Kind;
-    if (q.kind == Kind::council) {
-        const auto [vote, reaction] = answer;
-        return vote >= 0 && vote <= 2 && (reaction == 0 || reaction == 1) ? answer : kNoBattleAnswer;
-    }
-    const sim::EconomyState& st = *q.tables;
-    const auto star_of = [&st](int colony) {
-        const int planet = colony >= 0 && colony < st.colonies.count() ? st.colonies.i16(colony, 2) : -1;
-        return planet >= 0 && planet < st.planets.count() ? int{st.planets.u8(planet, 2)} : -1;
-    };
-    if (q.kind == Kind::target) {
-        const auto [side, colony] = answer;
-        if (colony >= 0) {
-            return star_of(colony) == q.star && st.colonies.i8(colony, 0) != q.human ? BattleAnswer{-1, colony}
-                                                                                     : kNoBattleAnswer;
-        }
-        // A fleet at a colony of its owner: the window sends him to the colony, and the turn has no such
-        // target (#2379).
-        for (int c = 0; side >= 0 && c < st.num_colonies; ++c) {
-            if (st.colonies.i8(c, 0) == side && star_of(c) == q.star) {
-                return kNoBattleAnswer;
-            }
-        }
-        constexpr int kOwner = 0x63, kMode = 0x64, kStar = 0x65;
-        for (int s = 0; side >= 0 && side != q.human && s < st.num_ships; ++s) {
-            if (st.ships.u8(s, kOwner) == side && st.ships.u8(s, kMode) == 0 && st.ships.u16(s, kStar) == q.star) {
-                return {side, -1};
-            }
-        }
-        return kNoBattleAnswer;
-    }
-    if (q.kind == Kind::choice) {
-        if (star_of(q.choice.colony) < 0) {
-            return kNoBattleAnswer;
-        }
-        // The buttons come from the function that his window has them from.
-        const auto shown = sim::colony_popup_buttons(sim::colony_popup_view(st, q.choice), nullptr);
-        for (int k = 0; k < shown.count; ++k) {
-            if (answer_of(shown.list.at(static_cast<std::size_t>(k)), q.choice) == answer.first) {
-                return {answer.first, -1};
-            }
-        }
-        return kNoBattleAnswer;
-    }
-    if (q.kind == Kind::monster) {
-        return {answer.first >= 0 && answer.first < q.turn->num_stars && answer.first != q.star ? answer.first : -1,
-                -1};
-    }
-    return kNoBattleAnswer;
-}
-
 }  // namespace
 
 Expected<std::vector<std::uint8_t>, std::string> copy_to_bytes(const save::SaveFile& copy,
@@ -1237,7 +1167,7 @@ std::pair<int, int> HostTable::answer_in_game(sim::PlayerId empire, const Battle
                 : std::nullopt;
         answer.second = answer.second > save::kNoRecord ? -1 : int{colony.value_or(save::kNoRecord)};
     }
-    return allowed(as_shown(q), answer);
+    return allowed_answer(as_shown(q), answer);
 }
 
 sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
