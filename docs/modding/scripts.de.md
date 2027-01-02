@@ -167,7 +167,35 @@ Sie liegen weit über dem, was eine Geschichte braucht. Ein Skript von 19 KB mit
 Das gilt für das Skript eines **Mods** ([`package.md`](package.md) "Script", englisch), ab OpenMOO2 0.176. Das Skript einer Kampagne ist eine einzige Datei.
 
 Ein langes Skript liest sich leichter in mehreren Dateien. Lege sie in den Ordner `script/lib`. `use("debts")` führt `script/lib/debts.lua` aus und gibt dir, was diese Datei zurückgibt. `script/main.lua` und
-`script/window.lua` können sich eine Datei teilen:
+`script/window.lua` können sich eine Datei teilen. Dieser ganze Mod aus fünf Dateien läuft so, wie er hier steht: Wer Schulden hat, bekommt einmal einen Kredit, und die Seite des Mods sagt, wann.
+
+`mod.json`:
+
+```json
+{
+  "format": "openmoo2-mod",
+  "format_version": "1.0",
+  "package": {
+    "id": "your-name.bank", "version": "1.0.0", "title": "title",
+    "authors": [{ "name": "Your Name" }], "licence": "CC0-1.0",
+    "languages": ["de"], "default_language": "de",
+    "needs_game": "0.176.0"
+  },
+  "variables": [{ "id": "debt", "type": "counter", "min": 0, "max": 50, "each_empire": true }]
+}
+```
+
+`text/de.json`:
+
+```json
+{
+  "title": "Die Bank",
+  "loan": "Die Bank leiht dir 200 {money}.",
+  "debt.text": "Nach {1} Spielzügen Schulden leiht dir die Bank Geld."
+}
+```
+
+Und das Skript:
 
 ```lua
 -- script/lib/debts.lua
@@ -199,7 +227,7 @@ end)
 -- script/window.lua
 local debts = use("debts")
 on("page", function(event)
-  page.text("debt.text")             -- "Nach {1} Spielzügen Schulden leiht dir die Bank Geld."
+  page.text("debt.text")
   page.number(debts.most)
 end)
 ```
@@ -212,7 +240,9 @@ end)
 - **Grenzen:** 16 Dateien. `main.lua` hat mit allen Dateien von `lib` zusammen höchstens 64 KiB, `window.lua` mit ihnen ebenso. Eine Datei zu lesen kostet vier Schritte für jedes Byte, wie bei `main.lua`: Eine Datei, nach der niemand fragt, kostet nichts.
 - **Fehler:** Eine Datei, die es nicht gibt, und zwei Dateien, die einander beim Lesen brauchen, sind ein Fehler, der das Skript beendet. `openmoo2-tool mod check` nennt Datei und Zeile (`script/lib/debts.lua, line 3`) und sagt dir, zu
   welchen Dateien seine Probe nie gekommen ist.
-- **Das Ja des Spielers** gilt für alle Dateien zusammen: Hat sich eine geändert, wird er wieder gefragt. Der Spielstand enthält sie alle. Eine ältere Version des Spiels kann so ein Skript nicht benutzen.
+- **Das Ja des Spielers** gilt für alle Dateien zusammen: Hat sich eine geändert, wird er wieder gefragt. Der Spielstand enthält sie alle.
+- **Sie brauchen OpenMOO2 0.176.0.** Schreibe `"needs_game": "0.176.0"` in `mod.json`. Eine ältere Version lehnt eine `.ommod` mit solchen Dateien ab, bevor sie diese Zeile liest, und sagt nur, dass `script/lib/debts.lua` nicht in das Paket gehört.
+  Nenne die Version deshalb auch dort, wo du deinen Mod anbietest. Einen Spielstand mit so einem Skript spielt eine ältere Version ohne das Skript weiter.
 
 ## Wenn etwas nicht klappt
 

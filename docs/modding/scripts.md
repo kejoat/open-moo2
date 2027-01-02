@@ -163,7 +163,35 @@ They are far away from what a story needs. A script of 19 KB with 65 steps uses 
 This is for the script of a **mod** ([`package.md`](package.md) "Script"), from OpenMOO2 0.176 on. The script of a campaign is one file.
 
 A long script is easier to read in several files. Put them into the folder `script/lib`. `use("debts")` runs `script/lib/debts.lua` and gives you what that file returns. `script/main.lua` and
-`script/window.lua` can share a file:
+`script/window.lua` can share a file. This whole mod, five files, works as it stands here: whoever is in debt gets a loan once, and its page says when.
+
+`mod.json`:
+
+```json
+{
+  "format": "openmoo2-mod",
+  "format_version": "1.0",
+  "package": {
+    "id": "your-name.bank", "version": "1.0.0", "title": "title",
+    "authors": [{ "name": "Your Name" }], "licence": "CC0-1.0",
+    "languages": ["en"], "default_language": "en",
+    "needs_game": "0.176.0"
+  },
+  "variables": [{ "id": "debt", "type": "counter", "min": 0, "max": 50, "each_empire": true }]
+}
+```
+
+`text/en.json`:
+
+```json
+{
+  "title": "The bank",
+  "loan": "The bank lends you 200 {money}.",
+  "debt.text": "After {1} turns in debt the bank lends you money."
+}
+```
+
+And the script:
 
 ```lua
 -- script/lib/debts.lua
@@ -195,7 +223,7 @@ end)
 -- script/window.lua
 local debts = use("debts")
 on("page", function(event)
-  page.text("debt.text")             -- "After {1} turns in debt the bank lends you money."
+  page.text("debt.text")
   page.number(debts.most)
 end)
 ```
@@ -208,7 +236,9 @@ end)
 - **Limits:** 16 files. `main.lua` with all files of `lib` has at most 64 KiB, and so has `window.lua` with them. Reading a file costs four steps for each byte, as with `main.lua`: a file that nobody asks for costs nothing.
 - **Mistakes:** a file that is not there, and two files that need each other while they are read, are a mistake that ends the script. `openmoo2-tool mod check` names file and line (`script/lib/debts.lua, line 3`) and tells you which files its
   trial never came to.
-- **The player's yes** is for all files together: when one of them has changed, he is asked again. The save holds them all. An older version of the game cannot use such a script.
+- **The player's yes** is for all files together: when one of them has changed, he is asked again. The save holds them all.
+- **They need OpenMOO2 0.176.0.** Write `"needs_game": "0.176.0"` into `mod.json`. An older version refuses an `.ommod` with such files before it reads that line, and only says that `script/lib/debts.lua` does not belong into the package.
+  So name the version where you offer your mod, too. With a save that holds such a script an older version goes on without the script.
 
 ## When something goes wrong
 

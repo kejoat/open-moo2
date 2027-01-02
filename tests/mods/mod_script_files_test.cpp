@@ -280,35 +280,61 @@ TEST_CASE("mod script files: the trial names the file of a mistake, and one that
           "script/lib/b.lua, line 3: use(): script/lib/a.lua and script/lib/b.lua need each other");
 }
 
-// The sample of the pages for authors, as they write it: each block begins with the name of its file.
-TEST_CASE("mod script files: the sample of the pages for authors runs", "[mods][script][files][authors]") {
-    for (const char* name : {"scripts.md", "scripts.de.md"}) {
+// main.lua and window.lua come to the same mistake of a file that both use.
+TEST_CASE("mod script files: a mistake in a file that both scripts use is told once", "[mods][script][files]") {
+    const std::string use = "local a = use('a')";
+    CHECK(tried(use, {{"a", "\nuse('none')"}}, use) ==
+          "script/lib/a.lua, line 2: use(): there is no file script/lib/none.lua");
+    const std::string broken = tried(use, {{"a", "local x = 1\nthis is no Lua"}}, use);
+    CHECK_THAT(broken, ContainsSubstring("script/lib/a.lua, line 2: "));
+    CHECK(std::ranges::count(broken, '\n') == 0);
+    // Two different ones stay two.
+    const std::string two = tried("use('a')", {{"a", "error('x')"}, {"b", "error('y')"}}, "use('b')");
+    CHECK(std::ranges::count(two, '\n') == 1);
+}
+
+// The sample of the pages for authors, copied as it stands there: each block of Lua begins with the name of its file,
+// the others have it in the line above.
+TEST_CASE("mod script files: the sample of the pages for authors runs when it is copied",
+          "[mods][script][files][authors]") {
+    for (const auto& [name, words] : {std::pair{"scripts.md", "text/en.json"}, {"scripts.de.md", "text/de.json"}}) {
         INFO(name);
         std::ifstream in(std::string{OPENMOO2_SOURCE_DIR "/docs/modding/"} + name, std::ios::binary);
         REQUIRE(in);
         std::string page{std::istreambuf_iterator<char>(in), {}};
         std::erase(page, '\r');
-        test::ModFiles files = test::mod_files("test.sample", "", std::string{kVariables});
-        std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
-        for (auto& [file, text] : files) {
-            if (file.starts_with("text/")) {
-                text = R"({"title": "Sample", "loan": "L", "debt.text": "{1}"})";
-            }
+        test::ModFiles files;
+        for (const std::string file : {"mod.json", words}) {
+            const std::string begins = "`" + file + "`:\n\n```json\n";
+            const std::size_t at = page.find(begins);
+            INFO(file);
+            REQUIRE(at != std::string::npos);
+            const std::size_t from = at + begins.size(), end = page.find("```", from);
+            REQUIRE(end != std::string::npos);
+            files.emplace_back(file, page.substr(from, end - from));
         }
+        // The version that knows such files, which this program may not have reached yet.
+        constexpr std::string_view kNeeds = R"("needs_game": "0.176.0")";
+        const std::size_t needs = files[0].second.find(kNeeds);
+        REQUIRE(needs != std::string::npos);
+        files[0].second.replace(needs, kNeeds.size(), R"("needs_game": "0.174.0")");
         constexpr std::string_view kBegins = "```lua\n-- ";
         for (std::size_t at = page.find(kBegins); at != std::string::npos; at = page.find(kBegins, at + 1)) {
             const std::size_t from = at + kBegins.size(), line = page.find('\n', from), end = page.find("```", from);
             REQUIRE(end != std::string::npos);
-            files.emplace_back(page.substr(from, line - from), page.substr(from, end - from).insert(0, "-- "));
+            files.emplace_back(page.substr(from, line - from), "-- " + page.substr(from, end - from));
         }
-        REQUIRE(files.size() == 3 + 3);
-        const auto mod = made(files);
-        REQUIRE(mod->lib.size() == 1);
-        REQUIRE_FALSE(mod->window.empty());
-        const mods::ScriptReport report = mods::try_script(*mod);
+        REQUIRE(files.size() == 2 + 3);
+        const mods::ReadMod read = test::read_mod(files, true);
+        INFO((read.problems.empty() ? std::string{} : read.problems.front().sentence(Language::english)));
+        REQUIRE(read.mod);
+        CHECK(read.problems.empty());
+        REQUIRE(read.mod->lib.size() == 1);
+        REQUIRE_FALSE(read.mod->window.empty());
+        const mods::ScriptReport report = mods::try_script(*read.mod);
         INFO((report.problems.empty() ? std::string{} : report.problems.front().sentence(Language::english)));
         CHECK(report.problems.empty());
-        Played p(std::vector{mod});
+        Played p(std::vector{read.mod});
         p.set_money(0, -50);
         for (int n = 0; n < 5; ++n) {
             (void)p.turn();

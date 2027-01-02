@@ -61,7 +61,7 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 - **Dice:** `game.random(1, 6)` is a whole number from 1 to 6. They are the dice of your mod alone. Who loads the game and ends the turn again gets the same throw.
 - **Empires are numbers,** from 1 to `game.empires()`. `game.person(who)` says whether a person plays it.
 - **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12. `API_VERSION` is 5 since `use`; 4 was the questions about single stars, colonies and ships ("Stars, colonies, ships" below), 3 `act.ask`, `game.random` and what happens in a turn, 2 `act.show`. A game goes on with the version it was begun with; your script is in its save, so there it finds what it was written for.
-- **Several files:** `use("debts")` gives what `script/lib/debts.lua` returns, in `main.lua` and in `window.lua`: [`scripts.md`](scripts.md#in-a-mod-several-files).
+- **Several files:** `use("debts")` gives what `script/lib/debts.lua` returns, in `main.lua` and in `window.lua`: [`scripts.md`](scripts.md#in-a-mod-several-files). They need OpenMOO2 0.176.0; an older version refuses the `.ommod` and only says that the file does not belong into the package.
 - **What has to last** stands in `variables` of `mod.json`: `{ "id": "debt", "type": "counter", "min": 0, "max": 50, "start": 0 }` or `{ "id": "seen", "type": "flag" }`. With `"each_empire": true` there is one for each empire: `"debt_" .. who`.
 - **Limits:** 500,000 instructions for one moment, 1,250,000 for a turn; 64 orders at one moment, 128 in a turn; one message to a person at one moment, two in a turn; one question in a turn. `mod.json`, the texts and the script together at most 512 KiB, the files in `script/lib` included, because every save holds them.
 - **A message is one line** of at most 600 letters, behind the title of your mod; line breaks become blanks. A longer one is cut in its middle, which ` ... ` shows. Write `{money}` and `{research}` for the units: the game puts in what the player's data call them (BC and RP, in the German data MC and FP).
@@ -282,7 +282,7 @@ Each names the file and the line. The most common:
 |---|---|
 | `mod.json: the file is missing; it must lie at the top and not in a folder` | pack the content of the folder, not the folder |
 | `mod.json: the file is missing; here lies "mod.json.txt"` | Windows hides the real ending: let it be shown and take `.txt` away |
-| `this file does not belong into the package` | wrong folder or ending, a capital letter or a space in the name |
+| `this file does not belong into the package` | wrong folder or ending, a capital letter or a space in the name; or a file that only a newer version of OpenMOO2 knows, such as `script/lib/` before 0.176.0 |
 | `./mod.json: this file does not belong into the package`, `./: this folder does not belong` | the zip program wrote `./` in front of the names: use `mod pack` |
 | `note: ... is left out` | the same in a folder, where it is no mistake; also a link, which is not followed |
 | `the file is saved as "Unicode" (UTF-16)`, `is not saved as UTF-8` | save the file as UTF-8, with or without BOM |

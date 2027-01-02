@@ -256,9 +256,19 @@ WindowFacts made_up_facts(const Mod& mod, bool large, std::vector<ShownNumber>& 
     return out;
 }
 
+// Whether this stands in the report already: both scripts come to the same mistake of a file in script/lib.
+bool is_told(const ScriptReport& out, const package::Problem& problem) {
+    return std::ranges::any_of(out.problems, [&problem](const package::Problem& p) {
+        return p.file == problem.file && p.line == problem.line && p.text == problem.text;
+    });
+}
+
 // A mistake in window.lua, with what was tried.
 void tell_window_fault(ScriptReport& out, std::string_view detail, std::string_view en, std::string_view de) {
     package::Problem problem = problem_at(scripting::place_of(detail), false, kWindowFile);
+    if (is_told(out, problem)) {
+        return;
+    }
     problem.text.en += en;
     problem.text.de += de;
     package::tell(out.problems, std::move(problem));
@@ -266,8 +276,9 @@ void tell_window_fault(ScriptReport& out, std::string_view detail, std::string_v
 // What use() did in a run of window.lua. False = it was wrong, whether the script has caught that or not.
 bool heard_use(ScriptReport& out, std::uint32_t used, const std::string& wrong_use) {
     out.used |= used;
-    if (!wrong_use.empty()) {
-        package::tell(out.problems, problem_at(scripting::place_of(wrong_use), false, kWindowFile));
+    if (package::Problem problem = problem_at(scripting::place_of(wrong_use), false, kWindowFile);
+        !wrong_use.empty() && !is_told(out, problem)) {
+        package::tell(out.problems, std::move(problem));
     }
     return wrong_use.empty();
 }
@@ -581,10 +592,7 @@ private:
 
     // Each problem once.
     void tell(package::Problem problem) {
-        const auto same = [&](const package::Problem& p) {
-            return p.file == problem.file && p.line == problem.line && p.text == problem.text;
-        };
-        if (std::ranges::none_of(out_.problems, same)) {
+        if (!is_told(out_, problem)) {
             package::tell(out_.problems, std::move(problem));
         }
     }

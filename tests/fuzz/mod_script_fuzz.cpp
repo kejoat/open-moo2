@@ -14,9 +14,8 @@
 //   'o': window.lua of a mod that orders something for the player (#2847), behind a button and at the start of a turn.
 //       Every order names a thing that is in the facts, there are never more than 64, and what binds stands alone and
 //       only behind a button.
-//   'u': as 's', with files for use() (#2953): a line "--- NAME" begins script/lib/NAME.lua, what stands before the
-//   first
-//       one is main.lua. window.lua uses the same files.
+//   'u': as 's', with files for use() (#2953). A line "--- NAME" begins script/lib/NAME.lua; main.lua is what stands
+//       before the first of them. window.lua uses the same files.
 // Seeds: small texts of our own (tests/fuzz/mod-script-seeds).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
