@@ -447,6 +447,8 @@ Flags and counters are named in `mod.json` with their limits, as in a campaign.
 - **What is not there** is nil (a place without a planet, no colony, behind the end of a list), `false` or 0, never a fault; only an empire that the game does not have is one.
 - **The price** stands in the list of functions (`FunctionInfo::price`): 200 for a question that counts, 40 for a look at one thing, as a part of a window has. Everything older keeps its 200. The lists are made at the first question about them, once for all scripts, and thrown away when an order has changed the
   game. In the largest game there can be (254 stars, 1,270 colonies, 2,000 ships, 13 empires) one walk through all stars, all planets, all colonies or all ships with two or three questions each fits into one moment; a test holds that.
+  How many people find room (`most_population`) is worked out by the rules on a copy of the game, for all colonies at once. The worst case is eight mods that change the game and ask again at each of the 144 moments a turn can have: 0.26 to 0.42 s a turn in the largest game
+  (measured on 2027-01-02, checked build, the PC had other work; `openmoo2_tests "[.sights-perf]"`).
 - **Older games** keep the list they began with (version 3 and below).
 - **Windows** got nothing: a test changes each of these fields for an empire the player has never met. The rule script is told the new value, and a window that calls everything says the same as before.
 
