@@ -113,7 +113,7 @@ int Ai::base_defence(int foe) {
     if (!layout_of(s_.players).special(foe)) {
         v += s8c(s_.players.u8(foe, 0x8A5));
         if (s_.players.u8(foe, 0x8BC) != 0) {
-            v += 0x14;
+            v += 5 * env_->design->speed_bonus[3];
         }
     }
     return v;
@@ -263,7 +263,9 @@ int Ai::strength_by_shield(int i, int foe, int shield) {
                 att = att < 10 ? 10 : att > 100 ? 100 : att;
                 ecx = static_cast<std::int64_t>(u32c(static_cast<std::int64_t>(att) * s32c(ecx)) / 100U);
             } else if (kind == 1) {
-                if (ships.u8(0, o + 7) == 2) {
+                const int rack = ships.u8(0, o + 7);
+                // Only the five rack identifiers are mapped. Other saved values keep their original rating.
+                if (std::ranges::find(kDesignRacks, rack) != kDesignRacks.end() && dr.shots_for_rack(rack) <= 2) {
                     ecx = third;
                 }
             } else if (kind == 2) {

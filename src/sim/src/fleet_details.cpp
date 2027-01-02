@@ -122,7 +122,7 @@ ShipHits ship_hits(const TurnState& ts, const TurnRules& rules, int ship) {
 }
 
 // Everything the detail box of one ship shows.
-ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
+ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship, std::optional<int> combat_speed) {
     const RecordTable& sh = ts.ships;
     const auto special = [&](int bit) { return mov::bit_test(sh, ship, mov::kShSpecials, bit) != 0; };
     const int owner = sh.i8(ship, mov::kShOwner);
@@ -149,8 +149,11 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
     d.attack = cell(rules.design.computer, sh.u8(ship, kShComputer), kComputerAttack) +
                (special(kTargetingSpecial) ? 50 : 0) + cell(rules.crew, d.crew, kCrewAttack);
     const int crew_defence = cell(rules.crew, d.crew, kCrewDefence);
-    d.defence = 5 * (sh.u8(ship, kShSpeedByte) + (special(kSpeedSpecial) ? 5 : 0)) +
-                (special(kJammerStrong) ? 100 : 0) + (special(kJammerWeak) ? 50 : 0) + crew_defence;
+    const bool fast = empire && ts.players.u8(owner, kPlayerEvasive) != 0;
+    const int speed = sh.u8(ship, kShSpeedByte) + (special(kSpeedSpecial) ? rules.combat.speed_bonus[2] : 0) +
+                      (fast ? rules.combat.speed_bonus[3] : 0);
+    const int defence_speed = combat_speed.value_or(speed > 0 ? std::max(speed, rules.combat.minimum_speed[0]) : speed);
+    d.defence = 5 * defence_speed + (special(kJammerStrong) ? 100 : 0) + (special(kJammerWeak) ? 50 : 0) + crew_defence;
     d.evasion = crew_defence / 2;
     for (const auto& [bit, percent] : kEvasionSpecials) {
         d.evasion += special(bit) ? percent : 0;
@@ -165,7 +168,7 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
         d.attack += ts.players.i8(owner, kPlayerAttack);
         // The battle takes the race's trait in full (Combat::defence_bonus), this window of the original half of it.
         d.evasion += ts.players.i8(owner, kPlayerDefence) / (rules.combat.fix_ship_numbers ? 1 : 2);
-        d.defence += ts.players.i8(owner, kPlayerDefence) + (ts.players.u8(owner, kPlayerEvasive) != 0 ? 20 : 0);
+        d.defence += ts.players.i8(owner, kPlayerDefence);
     }
 
     // The weapon and special lists.

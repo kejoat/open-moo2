@@ -45,6 +45,26 @@ TurnState one_warship() {
 
 }  // namespace
 
+TEST_CASE("review 3028: fleet and campaign defence follow the speed bonuses and floor", "[sim][ship-window]") {
+    TurnState s = one_warship();
+    TurnRules rules = classic_rules();
+    s.ships.w8(0, 0x60, 2);
+    s.ships.w8(0, kSpecials, 1 << 2);
+    s.players.w8(0, 0x8BC, 1);
+    const int base = ship_details(s, rules, 0).defence - 5 * (2 + 5 + 4);
+    rules.combat.speed_bonus[2] = 3;
+    rules.combat.speed_bonus[3] = 1;
+    CHECK(ship_details(s, rules, 0).defence == base + 5 * 6);
+    rules.combat.minimum_speed[0] = 7;
+    CHECK(ship_details(s, rules, 0).defence == base + 5 * 7);
+    CHECK(campaign_ship_window(s, rules, 0).record.i16(0, sf::beam_defence) == base + 5 * 7);
+    rules.combat.minimum_speed[0] = 1;
+    s.ships.w8(0, 0x76, 1 << 2);  // the speed device is installed but damaged
+    const auto window = campaign_ship_window(s, rules, 0);
+    CHECK(window.record.i16(0, sf::speed) == 3);
+    CHECK(window.record.i16(0, sf::beam_defence) == base + 5 * window.record.i16(0, sf::speed));
+}
+
 TEST_CASE("ship window: a campaign ship gets the record a battle starts with, the state stays", "[sim][ship-window]") {
     TurnState s = one_warship();
     const RecordTable before = s.ships;

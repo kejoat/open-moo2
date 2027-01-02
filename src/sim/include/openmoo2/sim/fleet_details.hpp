@@ -3,13 +3,16 @@
 #pragma once
 // The computed values of the fleets screen (docs/re/fleets-screen.md "Ship data", "Damage bars"): beam attack and
 // defence with the crew's, the officer's and the race's bonus, and the hit points the damage bars compare.
+#include <optional>
+
 #include "openmoo2/sim/fleets_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
 
 // The data panel's values of one ship (slot of the ship table; an empire's ship).
-[[nodiscard]] ShipDetails ship_details(TurnState& state, const TurnRules& rules, int ship);
+[[nodiscard]] ShipDetails ship_details(TurnState& state, const TurnRules& rules, int ship,
+                                       std::optional<int> combat_speed = std::nullopt);
 
 // What the ship adds to its fleet's speed, range and command points.
 [[nodiscard]] ShipTravel ship_travel(TurnState& state, const TurnRules& rules, int ship);
