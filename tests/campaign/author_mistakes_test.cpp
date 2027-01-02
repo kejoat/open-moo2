@@ -104,6 +104,48 @@ TEST_CASE("campaign checks: a goal that waits for a goal of another race can nev
     CHECK(lost_map(settled(*r.campaign, choices, Level::normal), Level::normal).empty());
 }
 
+TEST_CASE("campaign checks: a map that waits for an event or a talk of another race cannot be won (#3047)",
+          "[campaign]") {
+    const std::string only = "\"only_if\": { \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [5] }, ";
+    const std::string talk =
+        "\"scenes\": [{ \"id\": \"talk\", \"talk\": [{ \"text\": \"hello\" }], \"answers\": [{ \"id\": \"b\", "
+        "\"text\": "
+        "\"hello\" }] }],\n\"nodes\": [";
+    const std::string shows = "{ \"do\": \"scene\", \"scene\": \"talk\" }";
+    const std::string later =
+        "\"when\": { \"is\": \"after\", %, \"turns\": 1 }, \"then\": [{ \"do\": \"end_map\", \"outcome\": \"won\" }] "
+        "}, ";
+    // The event "hello" belongs to `who` and shows the talk; what wins waits for the event or for the talk.
+    const auto map = [&](const std::string& who, const std::string& waits_for, bool by_goal) {
+        const std::string after = "{ \"is\": \"after\", " + waits_for + ", \"turns\": 1 }";
+        std::string second = later;
+        second.replace(second.find('%'), 1, waits_for);
+        std::vector<std::pair<std::string, std::string>> changes{
+            {"\"nodes\": [", talk},
+            {"{ \"id\": \"hello\",", (by_goal ? "" : "{ \"id\": \"wins\", " + second) + "{ \"id\": \"hello\", " + who},
+            {std::string{kMessage}, shows}};
+        if (by_goal) {
+            changes.emplace_back(std::string{kOwns}, after);
+        } else {
+            changes.emplace_back("\"id\": \"hold\", \"need\": \"required\"",
+                                 "\"id\": \"hold\", \"need\": \"optional\"");
+        }
+        std::string json = for_two({});
+        for (const auto& [from, to] : changes) {
+            json = with(std::move(json), from, to);
+        }
+        return json;
+    };
+    for (const std::string waits_for : {"\"event\": \"hello\"", "\"scene\": \"talk\""}) {
+        CAPTURE(waits_for);
+        says(map(only, waits_for, false), "the race 3 has no required goal here", "das Volk 3 hat hier kein Ziel");
+        says(map(only, waits_for, true), "the race 3 can never reach the goal hold",
+             "das Volk 3 kann das Ziel hold nie erreichen");
+        opens(map("", waits_for, false));
+        opens(map("", waits_for, true));
+    }
+}
+
 TEST_CASE("campaign checks: an answer that only one race can give wins the map for nobody else", "[campaign]") {
     const std::string only = "{ \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [5] }";
     // A talk whose first answer does `then` and asks for `needs`; the second one leads to another talk.

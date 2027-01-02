@@ -295,7 +295,7 @@ All of them before the first start, by the reader, with file, line and value, in
 | an option that no map uses | warning: *line 12: "age" can be chosen, but no map uses it* |
 | **every race has a way to an ending** | *race 9 can be chosen (line 6), but from the station first_a (line 40) no link leads on for it* |
 | every race can win every map it can reach: a required goal that is there, an order that ends the map, or the usual victory | *the race 4 has no required goal here* |
-| a required goal that is there but can never come true for a race, also by way of another goal | *the race 3 can never reach the goal hold*; a warning when something else wins the map |
+| a required goal that is there but can never come true for a race, also by way of another goal, an event or a talk (#3047) | *the race 3 can never reach the goal hold*; a warning when something else wins the map |
 | what wins a map hangs on picks, the difficulty or another answer | warning: *whether the race 3 can win here hangs on its picks or on another choice*. When everything is answered `lost_map` looks at every map the run can still come to; a box leads back to the race |
 | the campaign's own rules exclude each other, and `open` is there | *the player may change the rules ("open"), so they must fit together: ...* |
 | an empire has the race the player may take, without `instead`; or `instead` is the race of another empire of the map | *line 28: the player may be race 9 himself; write what the rival is then: "instead"* |

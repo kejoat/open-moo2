@@ -8,6 +8,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -22,11 +23,18 @@ namespace {
 
 thread_local std::size_t worked_out = 0;  // links_worked_out()
 
+// The goals and events of a map that never come for these answers, by their ids.
+struct NeverComes {
+    std::set<std::string> goals{}, events{};
+};
+
 // What the answers in the talks of a map can order, with what is known: an answer that nobody of this race can give
 // orders nothing, and a talk that only such an answer, or a goal or an event for somebody else, shows is never heard.
-std::vector<const Effect*> answer_orders(const Campaign& c, const Map& map, const KnownAnswers& known) {
+// `heard`, if asked for, gets the ids of all the others.
+std::vector<const Effect*> answer_orders(const Campaign& c, const Map& map, const KnownAnswers& known,
+                                         const NeverComes& never = {}, std::set<std::string>* heard = nullptr) {
     std::vector<const Effect*> out;
-    if (map.answer_effects.empty()) {
+    if (map.answer_effects.empty() && heard == nullptr) {
         return out;
     }
     std::vector<bool> seen(c.scenes.size(), false);
@@ -36,6 +44,9 @@ std::vector<const Effect*> answer_orders(const Campaign& c, const Map& map, cons
         if (found != c.scenes.end() && !seen[static_cast<std::size_t>(found - c.scenes.begin())]) {
             seen[static_cast<std::size_t>(found - c.scenes.begin())] = true;
             open.push_back(&*found);
+            if (heard != nullptr) {
+                heard->insert(found->id);
+            }
         }
     };
     const auto shown_by = [&](const std::vector<Effect>& list) {
@@ -48,13 +59,13 @@ std::vector<const Effect*> answer_orders(const Campaign& c, const Map& map, cons
     show(map.first_scene);
     shown_by(map.at_start);
     for (const Goal& g : map.goals) {
-        if (truth_of(c, g.only_if, known) != Truth::no) {
+        if (truth_of(c, g.only_if, known) != Truth::no && !never.goals.contains(g.id)) {
             shown_by(g.then);
         }
     }
     for (const Trigger& t : map.triggers) {
         if (t.when.asks != Asks::never && truth_of(c, t.only_if, known) != Truth::no &&
-            truth_of(c, t.when, known) != Truth::no) {
+            truth_of(c, t.when, known) != Truth::no && !never.events.contains(t.id)) {
             shown_by(t.then);
         }
     }
@@ -80,21 +91,29 @@ std::vector<const Effect*> answer_orders(const Campaign& c, const Map& map, cons
 class WaysToWin {
 public:
     WaysToWin(const Campaign& c, const Map& map, const KnownAnswers& known)
-        : c_(c), map_(map), known_(known), answers_(answer_orders(c, map, known)) {
+        : c_(c), map_(map), known_(known), answers_(answer_orders(c, map, known, {}, &heard_)) {
         for (const Goal& g : map.goals) {
             if (there(g) == Truth::no) {
                 gone_.insert(g.id);
             }
         }
-        never_ = gone_;
-        for (bool more = true; more;) {  // a goal may ask for another one
-            const std::size_t before = never_.size();
+        never_.goals = gone_;
+        for (bool more = true; more;) {  // a goal, an event or a talk may ask for another one
+            const auto known_now = [&] { return std::tuple{never_.goals.size(), never_.events.size(), heard_.size()}; };
+            const auto before = known_now();
             for (const Goal& g : map.goals) {
                 if (reached(g) == Truth::no) {
-                    never_.insert(g.id);
+                    never_.goals.insert(g.id);
                 }
             }
-            more = never_.size() != before;
+            for (const Trigger& t : map.triggers) {
+                if (there(t) == Truth::no || can(t.when) == Truth::no) {
+                    never_.events.insert(t.id);
+                }
+            }
+            heard_.clear();
+            answers_ = answer_orders(c, map, known, never_, &heard_);
+            more = known_now() != before;
         }
         if (map.usual_victory_wins || ends_well(map.at_start)) {
             order = Truth::yes;
@@ -156,10 +175,12 @@ private:
             return c.parts.empty() ? Truth::no : can(c.parts.front(), !negated);
         }
         if (c.kind == sim::ConditionKind::goal &&
-            (c.state == sim::GoalState::reached ? never_ : gone_).contains(c.ref)) {
+            (c.state == sim::GoalState::reached ? never_.goals : gone_).contains(c.ref)) {
             return turned(false);
         }
-        if (c.kind == sim::ConditionKind::since_goal && never_.contains(c.ref)) {
+        if ((c.kind == sim::ConditionKind::since_goal && never_.goals.contains(c.ref)) ||
+            (c.kind == sim::ConditionKind::since_event && never_.events.contains(c.ref)) ||
+            (c.kind == sim::ConditionKind::since_scene && !heard_.contains(c.ref))) {
             return turned(false);
         }
         if (c.kind == sim::ConditionKind::some) {
@@ -202,7 +223,7 @@ private:
         };
         const auto gives = [&](const std::vector<Effect>& list) { return std::ranges::any_of(list, reaches); };
         const auto of_goal = [&](const Goal& g) {
-            return gives(g.then) && there(g) != Truth::no && !never_.contains(g.id);
+            return gives(g.then) && there(g) != Truth::no && !never_.goals.contains(g.id);
         };
         const auto of_trigger = [&](const Trigger& t) {
             return gives(t.then) && there(t) != Truth::no && can(t.when) != Truth::no;
@@ -215,14 +236,16 @@ private:
     }
     static bool ends_well(const std::vector<Effect>& list) { return std::ranges::any_of(list, wins); }
     [[nodiscard]] Truth reached(const Goal& g) const {
-        return never_.contains(g.id) ? Truth::no : given(g.id) ? Truth::yes : can(g.when);
+        return never_.goals.contains(g.id) ? Truth::no : given(g.id) ? Truth::yes : can(g.when);
     }
 
     const Campaign& c_;
     const Map& map_;
     KnownAnswers known_;
-    std::vector<const Effect*> answers_;      // what the answers of its talks can order
-    std::set<std::string> gone_{}, never_{};  // goals that are not there; those and the ones that cannot be reached
+    std::set<std::string> heard_{};       // the talks that can come
+    std::vector<const Effect*> answers_;  // what the answers of them can order
+    std::set<std::string> gone_{};        // goals that are not there
+    NeverComes never_{};                  // those and the ones that cannot be reached, and the events
 };
 
 class StartChecker {
