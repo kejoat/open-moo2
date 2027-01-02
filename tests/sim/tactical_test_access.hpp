@@ -72,6 +72,9 @@ public:
     // The attacker's turn; with ship initiative that of all ships.
     static bool side_begins(TacticalBattle& tb) { return tb.side_begin(tb.state().combat.attacker_player, 0); }
     static void turn_begins(TacticalBattle& tb, int i) { tb.turn_start(i); }
+    static int stack_step(TacticalBattle& tb, int stack, int x, int y, int step) {
+        return tb.move_missile(stack, x, y, step);
+    }
     // Steps until stack m, dx pixels beside the middle of ship t, has arrived there (at most 100).
     static int steps_to_hit(TacticalBattle& tb, int m, int t, int dx, int step) {
         const auto [ox, oy] = tb.center_offsets(t);

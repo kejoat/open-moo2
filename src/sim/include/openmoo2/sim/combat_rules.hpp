@@ -109,9 +109,12 @@ struct CombatRules : CombatBattleValues {
     }
 
     // The old estimates used a fixed loss. Keep that estimate unless this weapon's loss was changed.
-    [[nodiscard]] bool has_own_dissipation(int weapon) const noexcept {
-        return (weapon == 0x14 && torpedo_loss[0] != battle_rule_defaults::torpedo_loss.values[0]) ||
-               (weapon == 0x28 && torpedo_loss[1] != battle_rule_defaults::torpedo_loss.values[1]);
+    [[nodiscard]] bool has_own_dissipation(int weapon) const noexcept { return dissipation_change(weapon) != 0; }
+
+    [[nodiscard]] int dissipation_change(int weapon) const noexcept {
+        return weapon == 0x14   ? torpedo_loss[0] - battle_rule_defaults::torpedo_loss.values[0]
+               : weapon == 0x28 ? torpedo_loss[1] - battle_rule_defaults::torpedo_loss.values[1]
+                                : 0;
     }
 
     // A weapon's row; an unknown id gives zeros.

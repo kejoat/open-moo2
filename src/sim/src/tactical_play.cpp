@@ -565,6 +565,12 @@ int TacticalBattle::move_missile(int m, int x, int y, int step) {
         if (K.i16(m, mf::flight) < step) {
             step = K.i16(m, mf::flight);
         }
+        if (step > 255) {
+            const int mods = K.u16(m, mf::mods), owner = K.i16(m, mf::owner);
+            if (c_.missile_speed(weapon, mods, owner) != c_.missile_speed(weapon, mods, owner, true)) {
+                step = 255;
+            }
+        }
         const int mx = K.i16(m, mf::x);
         const int my = K.i16(m, mf::y);
         const int sy = s16(y - my);
@@ -2243,8 +2249,7 @@ void TacticalBattle::move_stacks(int side) {
     for (int k = 0; k < kTacticalStacks; ++k) {
         const int w = K.i16(k, mf::weapon);
         const int tgt = K.i16(k, mf::target);
-        if (w > 0 && w_kind(w) != 4 && !r_.has_own_dissipation(w) && K.u8(k, mf::shots) != 0xFF &&
-            K.u8(k, mf::target_is_stack) == 0) {
+        if (w > 0 && w_kind(w) != 4 && K.u8(k, mf::shots) != 0xFF && K.u8(k, mf::target_is_stack) == 0) {
             if (s_.initiative != 0 || S.u8(tgt, sf::owner) == side16) {
                 K.w8(k, mf::shots, K.u8(k, mf::shots) + 1);
             } else if (side == defender && K.i16(k, mf::ship) == tgt && S.u8(K.i16(k, mf::ship), sf::owner) != side16) {
