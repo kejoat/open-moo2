@@ -153,6 +153,13 @@ struct WindowPart {
 inline constexpr std::size_t kMostWindowLetters = 20'000;
 inline constexpr std::size_t kLongestWindowText = 1'000;  // letters of one text
 inline constexpr std::size_t kLongestWindowCell = 60;     // of a cell, a name and the head of a column
+// Of a message, a question and an answer of a script, so that each fits its box.
+inline constexpr std::size_t kLongestMessage = 600, kLongestQuestion = 300, kLongestAnswer = 60;
+
+// Names of texts of the author that are shown, each with the fewest letters that one of its places has room for:
+// what is longer is cut in its middle, and the tool says so (#3023).
+using TextRooms = std::map<std::string, std::size_t, std::less<>>;
+void note_room(TextRooms& rooms, const std::string& name, std::size_t most);
 
 struct FilledWindow {
     std::vector<WindowPart> parts{};
@@ -160,6 +167,7 @@ struct FilledWindow {
     std::string detail{};  // for the log and the author, never for the player: words of the script
     std::uint64_t instructions = 0;
     bool listens = false;  // the text has a function for the moment
+    TextRooms texts{};     // the author's texts that its parts name
 };
 // Runs window.lua of the script once, for its page or, with the name of a screen (kPanelScreens), for its panel there.
 // `shown` are the numbers of all persons: the script gets those of facts.person. `language`: of the mod's words, "en"

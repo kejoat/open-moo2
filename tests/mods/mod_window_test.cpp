@@ -374,6 +374,37 @@ TEST_CASE("mod window: the trial of the tool fills it with little and with much"
     CHECK_THAT(misspelt.problems[0].sentence(Language::english), ContainsSubstring("dept"));
 }
 
+TEST_CASE("mod window: the trial of the tool notes a text that is too long for its place (#3023)",
+          "[mods][script][window]") {
+    const auto a = [](std::size_t n) { return std::string(n, 'a'); };
+    test::ModFiles files = with_window(
+        "on('turn_start', function() act.tell(1, 'msg') end) "
+        "on('turn_end', function() act.ask(1, 'ask', { 'yes', closed = 'yes' }) end) "
+        "on('answered', function() end)",
+        "on('page', function() page.text('page') page.text('fits') page.table() page.column('cell') page.row() "
+        "page.word('ok') end)");
+    for (auto& [name, text] : files) {
+        if (name == "text/en.json") {
+            text = std::format(R"({{"title": "T", "page": "{}", "fits": "{}", "cell": "{}", "msg": "{}", "ask": "{}",
+"yes": "{}", "ok": "ok"}})",
+                               a(1001), a(1000), a(61), a(601), a(301), a(61));
+        } else if (name == "text/de.json") {
+            text = std::format(R"({{"title": "T", "ok": "{}"}})", a(61));
+        }
+    }
+    const mods::ScriptReport report = mods::try_script(*mod_of(files));
+    std::vector<std::string> told;
+    for (const package::Problem& p : report.problems) {
+        CHECK(p.warning);
+        CHECK_THAT(p.text.en, ContainsSubstring("cuts it in its middle"));
+        told.push_back(p.file + " " + p.text.en.substr(0, p.text.en.find(" has ")));
+    }
+    std::ranges::sort(told);
+    CHECK(told == std::vector<std::string>{"text/de.json the text \"ok\"", "text/en.json the text \"ask\"",
+                                           "text/en.json the text \"cell\"", "text/en.json the text \"msg\"",
+                                           "text/en.json the text \"page\"", "text/en.json the text \"yes\""});
+}
+
 // What the limit of instructions does not see: the program's own work on the texts. Measured against the same page with
 // a text without places, so a slow machine and a build with memory checks change both.
 TEST_CASE("mod window: a text full of places costs no more than its letters", "[mods][script][window][security]") {

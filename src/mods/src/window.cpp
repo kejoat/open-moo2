@@ -540,7 +540,38 @@ private:
     std::size_t left_ = kMostWindowLetters;
 };
 
+// The author's texts that the parts of a window name: a whole text, the head of a column, a word in a cell or in a
+// place of a text.
+TextRooms rooms_of(const scripting::Page& page) {
+    TextRooms out;
+    const auto words = [&out](const std::vector<PageValue>& values) {
+        for (const PageValue& value : values) {
+            if (value.kind == PageValue::Kind::word) {
+                note_room(out, value.word, kLongestWindowCell);
+            }
+        }
+    };
+    for (const scripting::PagePart& part : page) {
+        if (part.kind != WindowPart::Kind::table) {
+            note_room(out, part.word, kLongestWindowText);
+        }
+        words(part.places);
+        for (const std::string& column : part.columns) {
+            note_room(out, column, kLongestWindowCell);
+        }
+        for (const std::vector<PageValue>& row : part.rows) {
+            words(row);
+        }
+    }
+    return out;
+}
+
 }  // namespace
+
+void note_room(TextRooms& rooms, const std::string& name, std::size_t most) {
+    const auto at = rooms.try_emplace(name, most).first;
+    at->second = std::min(at->second, most);
+}
 
 void OrderFacts::need(OrderPart part, std::size_t colony) {
     if (!fetch) {
@@ -654,6 +685,7 @@ FilledWindow fill_window(const Mod& mod, std::span<const ShownNumber> shown, con
     out.listens = page.listens;
     out.detail = scripting::clean_text(page.result.message, kLongestDetail);
     out.parts = Writer(mod, facts, language).parts(page.page);
+    out.texts = rooms_of(page.page);
     OPENMOO2_LOG_DEBUG("mods", "window of {}: {} parts, {} instructions, {}", log::untrusted(mod.head.id),
                        out.parts.size(), out.instructions, scripting::to_string(out.fault));
     return out;
