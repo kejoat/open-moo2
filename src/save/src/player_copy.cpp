@@ -795,8 +795,10 @@ void copy_ship(const Knows& k, const SaveFile& g, std::size_t s, ConstBytes in, 
 // drawn a turn before, and a kind that is over keeps how long it rests.
 void copy_events(const Knows& k, const SaveFile& g, SaveFile& out) {
     constexpr std::size_t kEvents = 36, kBytes = 9, kFlux = 9, kState = 1, kTarget = 3;
-    constexpr std::array<std::size_t, 3> kAtColony{2, 16, 17}, kAtStar{14, 24, 25};
-    constexpr std::array<std::size_t, 7> kAtHis{1, 7, 8, 10, 11, 12, 27};  // the subject's planet, colony or ship
+    // What the target of a kind is: docs/re/events.md, as in person_numbers.cpp.
+    constexpr std::array<std::size_t, 4> kAtColony{2, 7, 16, 17}, kAtPlanet{1, 10, 11, 12};
+    constexpr std::array<std::size_t, 3> kAtStar{14, 24, 25};
+    constexpr std::array<std::size_t, 2> kAtShip{8, 27};
     constexpr std::array<std::uint8_t, kBytes> kEmpty{0xFF, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     const auto mine = [&](std::size_t c) { return c < g.colonies.size() && g.colonies[c].owner == k.me; };
     for (std::size_t e = 0; e < kEvents; ++e) {
@@ -820,8 +822,12 @@ void copy_events(const Knows& k, const SaveFile& g, SaveFile& out) {
                              std::ranges::any_of(
                                  g.stars[target].orbit,
                                  [&](std::uint16_t p) { return p < g.planets.size() && mine(g.planets[p].colony); });
-        const bool at_his = std::ranges::find(kAtHis, e) != kAtHis.end() && in[0] == k.me;
-        if (at_colony || at_star || at_his) {
+        // Whose it is now counts, not whom the event began with: that one may have lost it, and a copy does not say.
+        const bool at_planet = std::ranges::find(kAtPlanet, e) != kAtPlanet.end() && target < g.planets.size() &&
+                               mine(g.planets[target].colony);
+        const bool at_ship = std::ranges::find(kAtShip, e) != kAtShip.end() && target < g.ships.size() &&
+                             g.ships[target].used() && g.ships[target].owner == k.me;
+        if (at_colony || at_star || at_planet || at_ship) {
             to[kState] = in[kState];
             std::ranges::copy(in.subspan(kTarget, 2), to.begin() + kTarget);
         }
