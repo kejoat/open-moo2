@@ -116,13 +116,13 @@ rack, and set the radius of a particular blast against ships to 120 tactical pix
 | Tables | What they change |
 |---|---|
 | `combat.missile_speed`, `combat.missile_defence`, `combat.missile_hp`, `combat.torpedo_hp` | Flight speed, defence bonuses and points needed to destroy a unit. The last missile speed entry is the bonus from the fast modification. |
-| `combat.fighter_speed`, `combat.fighter_hp`, `combat.fighter_shots` | Flight speed, armour-scaled hit points and attacks before returning, for flyer types 28–31. |
+| `combat.fighter_speed`, `combat.fighter_hp`, `combat.fighter_shots` | Flight speed, armour-scaled hit points and number of attacks for flyer types 28–31. Type 28 is spent after one boarding attempt and its number of attacks is fixed at 1. Types 29–31 return after their attacks. |
 | `combat.flyer_defence`, `combat.torpedo_loss` | The speed multiplier used for stack defence, the bonus to fighter beam attack, and the damage lost per cell for each of the two dissipating torpedoes. |
 | `design.rack_shots`, `design.rack_space`, `design.rack_cost` | Launches and the additions to space and price for each of the five rack choices. Saved designs keep their rack choice. |
 | `design.arc_space`, `design.arc_cost` | Beam surcharges in percent for a side arc and an all-round arc, respectively. |
-| `combat.weapon_reach`, `combat.tractor_reach`, `combat.tractors_to_hold` | Distance bands for beams and the two limited torpedo types, range of a tractor and the number of tractors that stop each hull class. |
+| `combat.weapon_reach`, `combat.tractor_reach`, `combat.tractors_to_hold` | Distance bands for beams and torpedo 19 in column 0, and torpedo 40 in column 1. The tractor rows set how far a tractor can keep holding and how many tractors stop each hull class. |
 | `combat.blast_ships`, `combat.blast_stacks` | Separate radii for area weapons and ship explosions. Each radius uses tactical pixels, with 20 pixels per cell. Zero takes the radius from the effect picture. |
-| `combat.speed_bonus`, `combat.minimum_speed` | Contributions from drives, the fast-ships trait and the engine device, and a speed floor for a mobile ship. |
+| `combat.speed_bonus`, `combat.minimum_speed` | Contributions from drives, the fast-ships trait and the engine device, and a speed floor for mobile ships, including those partially held by slowing beams. Stopped ships stay stopped. |
 
 `mod check` reports a value outside its bounds or a mismatch between paired drive rows. With Tactical Combat
 off, calculated fights use their own hull-based volleys and the drive contribution to defence. They have no
