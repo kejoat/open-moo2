@@ -108,6 +108,24 @@ TEST_CASE("chart: one map and its ending, and a sample with everything", "[edito
     no_card_twice(chart);
 }
 
+TEST_CASE("chart: a map without a goal is one line, in the words of the editor (#3018)", "[editor][chart]") {
+    for (const std::string_view language : {"en", "de"}) {
+        INFO(language);
+        const auto work = new_work({}, language);
+        Plan to = work->plan();
+        to.tasks.clear();
+        REQUIRE(work->change("a goal removed", to).empty());
+        for (const Point& p : work->points()) {
+            UNSCOPED_INFO(p.text.en);  // told when the number of lines is wrong
+        }
+        REQUIRE(work->points().size() == 1);
+        const Point& only = work->points().front();
+        CHECK(only.kind == Advice::Kind::stop);
+        CHECK(only.text.en.starts_with("Nobody can win this map yet"));
+        CHECK(only.text.de.starts_with("Diese Karte kann noch niemand gewinnen"));
+    }
+}
+
 TEST_CASE("chart: a story with a choice and two endings, and back to one map", "[editor][chart]") {
     for (const std::string_view language : {"en", "de"}) {
         const auto work = new_work({}, language);
