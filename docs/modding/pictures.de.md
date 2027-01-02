@@ -30,7 +30,7 @@ Du brauchst deine eigene Kopie des Spiels, die OpenMOO2 schon importiert hat, un
 | | |
 |---|---|
 | Name | `pictures/ARCHIV/NUMMER.png`, das Archiv in kleinen Buchstaben ohne `.lbx`: `pictures/starbg/9.png`. Keine Nullen vor der Nummer |
-| Art | PNG mit 8 Bit je Farbe, ohne Interlacing; mit oder ohne Farbliste |
+| Art | PNG ohne Interlacing, mit 8 Bit je Farbe; oder mit einer Farbliste, gleich wie groß sie ist |
 | Größe | auf den Punkt genau die des ersetzten Bildes |
 | Farben | nur die der Palette, mit der das Spiel dieses Bild zeigt. Steht ein Bild auf mehreren Bildschirmen mit verschiedenen Farben, dann nur die, die auf allen gleich sind, und die, die es selbst hat. Farben, die das Spiel bei offenem Bildschirm ändert (die Planeten im Sternfenster, Schüsse im Kampf), stehen nicht in der Liste |
 | Klare Punkte | ganz durchsichtig oder ganz voll. Manche Bilder haben Punkte, durch die das Bild darunter scheint (Schatten, Glas). `mod picture` schreibt sie halb durchsichtig; du darfst solche Punkte verschieben und kopieren, aber keine anderen erfinden |
@@ -45,8 +45,9 @@ Kopie des Spielers. Ein Bild mit gemalten Wörtern passt also vielleicht zu eine
 - **Es steht in keinem Spielstand und keiner Aufzeichnung.** Ist der Mod aus oder gelöscht, ist das Bild des Spiels wieder da.
 - **Von zwei Mods mit demselben Bild** gewinnt der untere im Fenster Mods, wie bei Tönen.
 - **Offene Fenster:** Karte, Hauptmenü und Menüs zeigen das neue Bild sofort, jedes andere Fenster beim nächsten Öffnen.
-- **Der Rahmen der Karte** (`buffer0`, Nummer 0): OpenMOO2 malt seine eigenen Wörter auf die sechs Knöpfe unter der Karte und verbreitert den Rahmen für breite Fenster mit Stücken deines
-  Bildes. Lass die Fugen zwischen den Knöpfen, wo sie sind. Das Licht auf einem Knopf unter der Maus folgt deinen Bildern der gedrückten Knöpfe.
+- **Der Rahmen der Karte** (`buffer0`, Nummer 0): Für breite Fenster wird er mit Stücken deines Bildes verbreitert, lass also die Fugen zwischen den Knöpfen, wo sie sind. Solange die Leiste mit den sechs
+  Knöpfen graues Metall bleibt (die Nummern 0 bis 31 aus `0.gpl`), schreibt OpenMOO2 seine eigenen Wörter darauf und fügt in breiten Fenstern seine zwei Knöpfe hinzu. Eine Leiste in einer anderen Farbe
+  erscheint genau so, wie du sie gemalt hast: Male dann auch die Wörter; die zwei Knöpfe fehlen dort. Gedrückte Knöpfe behalten die grauen Bilder des Spiels, denn sie haben je zwei Bilder.
 - **Das Hauptmenü** (`mainmenu`): Was du dort siehst, ist das Ende seiner Animation, die den ganzen Bildschirm und das stehende Gemälde darunter (Nummer 1) bedeckt. Ein neues Gemälde dafür muss warten, bis sich Animationen ersetzen lassen.
 
 Was `mod picture` schreibt, ist ein Bild des Spiels. Gib es nicht so weiter, wie es ist: Ein Mod braucht nur die Dateien, die du gemalt hast.
