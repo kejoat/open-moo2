@@ -65,7 +65,8 @@ app::PlayRules rules_of(int other) {
     more(r.economy.ai_production_bonus, 4);
     // What buildings, technologies, governments and people give (#2943).
     r.economy.building_food[21] += other;
-    r.economy.building_food[9] = other * 3;  // the shipped one gives nothing
+    r.economy.building_food[9] = other * 3;   // the shipped one gives nothing
+    r.economy.building_food[44] = other * 5;  // and no colony keeps this one
     r.economy.building_morale[20] += other;
     r.economy.building_money_percent[39] += other * 10;
     r.economy.building_clean_percent[32] += other * 10;
@@ -490,6 +491,7 @@ TEST_CASE("rule pages: what a colony gets stands on the pages as the rules have 
         has(en, "food", std::format("T87T\": {} food a turn without a single farmer", gains(kFood, building(21))));
         has(de, "food", std::format("T178T\": {} Nahrung je Spielzug", gains(kFood, building(43))));
         CHECK(says(en, "food", "\"T32T\": ") == !shipped);  // a building that gives food only with other numbers
+        has_not(en, "food", "\"T183T\": ");
         has(en, "food", std::format("farmers harvest {} food", shipped ? "1" : other == 1 ? "1.5" : "2"));
         has(de, "food", std::format("Farmer ernten {} Nahrung", shipped ? "1" : other == 1 ? "1,5" : "2"));
         has(en, "food", std::format("1 food for {} points and {} MC", e.replicator_industry, e.replicator_money));

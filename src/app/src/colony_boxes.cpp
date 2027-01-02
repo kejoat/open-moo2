@@ -187,7 +187,7 @@ std::string money_text(Lines out, const sim::MoneyBreakdown& m, const std::vecto
     out.number(m.government, out.word(kRGovernmentGood));
     out.number(m.trade, out.word(kRTradeGoods));
     out.number(m.industry_tax, out.word(kRIndustryTax));
-    out.total(std::format("{:+d}", m.total()), kRMoneyTotal);
+    out.total(std::format("{:+d}", m.counted()), kRMoneyTotal);
     return out.take();
 }
 

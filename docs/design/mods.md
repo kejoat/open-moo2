@@ -578,11 +578,11 @@ The tool writes pictures only from the author's own copy to his own disk; our sa
 
 33 tables with 574 numbers in `economy.rules`; what they mean stands for authors in [`rules.md`](../modding/rules.md) "What a colony gets".
 
-- **Rows of the buildings have 49 places,** like price and upkeep: any building may give any of it. `Economy::buildings_give` and `building_parts` are the only readers, so a later piece (#2962) can ask them for an empire
+- **Rows of the buildings have 49 places,** like price and upkeep: any building that stays in a colony may give any of it (`sim::stays_in_colony`; for the others `mod check` warns and the encyclopedia promises nothing). `Economy::buildings_give` and `building_parts` are the only readers, so a later piece (#2962) can ask them for an empire
   or a colony: both know the colony, and its owner. Governments go through `EconomyRules::government_work` and `government_money`, prices of ships through `ship_price_under`, which the ship design uses as well.
 - **Same results:** each formula with a share was written as percent or twelfths that round exactly as before; `tests/sim/colony_values_test.cpp` compares every price from -40,000 to 70,000 and each number of a building, and the
   recorded cases of the original go over the whole.
-- **With numbers of its own** (`stop_sums`) a game ends values at the end of their fields: one inhabitant's work at 100 (127 with his race), a colony's food, industry, research and money and an empire's sums at 32767, and the
+- **With numbers of its own** (`stop_sums`) a game ends values at the end of their fields: one inhabitant's work at 100 (127 with his race; the forecasts for a planet and the boxes end at the same places), growth at 30 people a turn, a colony's food, industry, research and money and an empire's sums at 32767, and the
   computer players' rating of a planet at its highest. Without a mod nothing of that is asked.
 - **Building 16** takes off what a step costs as soon as its price is another one than 2. The original's own bookkeeping takes off less, which its repair mends; with a higher price it would spend industry that is not there.
 - **Left out, for they are another way of playing and no number:** which technology gives a thing, which climates count as others, a planet's climate under a shield, no morale for some governments, whether androids feel

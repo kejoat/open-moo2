@@ -297,7 +297,6 @@ private:
     [[nodiscard]] bool colony_event(int rec, int c) const { return event_active(rec) && event_target(rec) == c; }
     [[nodiscard]] int fresh_race_base(int c, int job, int race) const;
     [[nodiscard]] int pop_base(int c, int job, int race) const;
-    [[nodiscard]] int each(int v) const noexcept;
     [[nodiscard]] std::int64_t empire_sum(std::int64_t sum) const;
     [[nodiscard]] int job_output(int c, int job) const;
     [[nodiscard]] int job_officer_share(int c, int job) const;
