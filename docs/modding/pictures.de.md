@@ -18,7 +18,7 @@ Du brauchst deine eigene Kopie des Spiels, die OpenMOO2 schon importiert hat, un
 
    Jetzt gibt es `mein-mod/pictures/starbg/9.png` und seine Farben, `9.gpl`. Ohne `--out` nennt der Befehl nur die Größe und die Zahl der Farben.
 3. **Male.** Behalte die Größe und nimm nur Farben aus `9.gpl`. GIMP: *Fenster > Andockbare Dialoge > Paletten*, Rechtsklick, *Palette importieren*; am Ende macht
-   *Bild > Modus > Indiziert* mit dieser Palette als eigener aus jeder anderen Farbe die nächstgelegene. Auch Krita und Aseprite lesen die Datei.
+   *Bild > Modus > Indiziert* mit dieser Palette als eigener aus jeder anderen Farbe die nächstgelegene. Nicht bei einem Bild mit halb durchsichtigen Punkten (Schatten, Glas): Dieser Schritt würde sie voll machen. Auch Krita und Aseprite lesen die Datei.
 4. **Prüfe:** `openmoo2-tool mod check mein-mod` nennt den ersten Punkt, der nicht passt, mit Ort und Farbe.
 5. **Schalte ihn ein** im Fenster Mods. Das Bild wechselt, sobald du das Fenster schließt, auch in einem laufenden Spiel.
 
