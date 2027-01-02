@@ -1104,6 +1104,17 @@ TEST_CASE("editor storage: a state that cannot be read is said, and half of a sa
     CHECK(read_work(other));
 }
 
+TEST_CASE("editor storage: why a folder cannot be read ends with a full stop (#3019)", "[editor]") {
+    const OfEditor place{"empty"};
+    fs::remove_all(place.folder);
+    fs::create_directories(place.folder);
+    const auto read = read_work(place.folder);
+    REQUIRE_FALSE(read);
+    // The list of campaigns puts its own sentence behind this one.
+    CHECK(read.error().en == "campaign.json: there is no such file.");
+    CHECK(read.error().de == "campaign.json: es gibt diese Datei nicht.");
+}
+
 // ---- what a third reading found ----
 
 TEST_CASE("editor storage: a copy that is gone when the other version is written over is made anew", "[editor]") {
