@@ -151,6 +151,12 @@ NetRoomScreen::NetRoomScreen(std::shared_ptr<const NetRoomArt> art, Look look, A
       view_(look_ ? look_() : NetRoomView{}),
       sides_(pipe_frame_sides(art_->base.console)) {}
 
+std::int32_t NetRoomScreen::place_middle(bool button) noexcept {
+    constexpr std::int32_t kFromButton = 8;
+    static_assert(kRight - kNarrowButton - kFromButton - kBannerLeft == kPlaceRoom);
+    return button ? kBannerLeft + kPlaceRoom / 2 : kMiddle;
+}
+
 std::int32_t NetRoomScreen::pitch() const noexcept {
     const auto count = static_cast<std::int32_t>(std::max<std::size_t>(view_.seats.size(), 1));
     return std::clamp((kSeatsEnd - kSeatsTop) / count, kLeastPitch, kMostPitch);
@@ -360,7 +366,8 @@ void NetRoomScreen::draw(Surface& surface) {
         write(surface, fonts, {.font = font}, {kMiddle, y}, font_text, room, TextPlace::centre);
     };
     draw_box(painter, art, view_.title);
-    middle(3, kPlaceTop, render::utf8_to_font_text(view_.place));
+    write(surface, fonts, {.font = 3}, {place_middle(view_.place_button.has_value()), kPlaceTop},
+          render::utf8_to_font_text(view_.place), view_.place_button ? kPlaceRoom : kWide, TextPlace::centre);
     for (std::size_t n = 0; n < seats_in_sight(); ++n) {
         draw_seat(painter, view_.seats[first_ + n], kSeatsTop + static_cast<std::int32_t>(n) * pitch());
     }
