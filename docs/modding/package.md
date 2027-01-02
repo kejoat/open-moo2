@@ -132,6 +132,7 @@ end)
 - **No names:** a name is in the language of the player's data, so `main.lua` does not get it. In `window.lua` the same words mean the same; only `colonies` and `armed` of a star differ: a window counts the player's own, outposts included, `main.lua` those of everybody, without outposts. And a window knows only what the player knows, and numbers stars, fleets and leaders in lists of his own.
 - **Work:** a question about one thing costs 40 instructions; those that count (`game.ships(who)`) and those about a whole empire cost 200. Your script runs in the largest galaxy, too: 254 stars, over a thousand colonies, 2,000 ships. One walk through all stars, all planets or all ships fits into one moment, several do not. `mod check` tries
   your script with a galaxy of that size.
+- **They need OpenMOO2 0.174.0.** An older one does not know these questions, and the script would end there with a mistake. Write `"needs_game": "0.174.0"` into `mod.json`; then it says why it cannot use the mod.
 
 ## A question to the player
 
@@ -248,7 +249,7 @@ end)
    left out because of one that does not count itself: with A not with B and B not with C, only B is left out. In a circle of such mods the upper one stays.
 3. What others need comes first, then the hints in `after` (in a circle of hints the player's order decides who begins), then the player's order in the window. So a mod that needs another one counts after it, also
    when the player has put it above.
-4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number. The same goes for switches of the rules, setting by setting, for sounds, file by file, and for names, thing by thing.
+4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number. The same goes for switches of the rules, setting by setting, for sounds and pictures, file by file, and for names, thing by thing.
 5. Mods that need each other in a circle are left out. Of two versions of one mod the upper one in the list counts.
 
 ## Limits

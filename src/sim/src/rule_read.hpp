@@ -99,7 +99,9 @@ inline Expected<bool, std::string> scalar(const RuleFile& f, std::string_view na
     return read_table(f, name, 1, 1, lo, hi, [&out](std::uint32_t, std::uint32_t, std::int32_t v) { out = v; });
 }
 
-// Older base folders can omit these rows. Once present, each row has the same checks as any other rule table.
+// Without the row its values are those the program held before; with it, each has the same checks as in any other
+// table. A whole rule folder of 0.173.0 or before does not load all the same: the tables of the colonies (#2943) are
+// required.
 template <std::size_t N>
 Expected<bool, std::string> battle_row(const RuleFile& f, const battle_rule_defaults::Row<N>& defaults,
                                        std::array<std::int32_t, N>& out) {
