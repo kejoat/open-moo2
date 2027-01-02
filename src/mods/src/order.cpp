@@ -13,6 +13,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/own_name.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::mods {
 namespace {
@@ -376,6 +377,48 @@ ChangedRules apply_mods(const RuleFile& base, const std::vector<std::shared_ptr<
             }
         }
     }
+    return out;
+}
+
+SetSwitches switches_of(const std::vector<std::shared_ptr<const Mod>>& wish, const std::vector<std::size_t>& order,
+                        std::string_view language) {
+    // Who wants what on a line, in the order they count in; "" = the original's way.
+    struct Wanted {
+        std::string_view first{};  // an option of the line
+        std::vector<std::pair<std::size_t, std::string_view>> by{};
+    };
+    std::vector<Wanted> lines;
+    for (const std::size_t m : order) {
+        for (const Switch& s : wish[m]->switches) {
+            auto line = std::ranges::find_if(
+                lines, [&s](const Wanted& w) { return w.first == s.id || sim::exclude_each_other(w.first, s.id); });
+            if (line == lines.end()) {
+                line = lines.insert(lines.end(), Wanted{.first = s.id});
+            }
+            // Of several steps in one mod the one that is on says it all.
+            if (line->by.empty() || line->by.back().first != m) {
+                line->by.emplace_back(m, std::string_view{});
+            }
+            if (s.on) {
+                line->by.back().second = s.id;
+            }
+        }
+    }
+    SetSwitches out;
+    for (const Wanted& w : lines) {
+        const auto& [winner, chosen] = w.by.back();
+        const Mod& mod = *wish[winner];
+        out.lines.push_back({.id = std::string{chosen.empty() ? w.first : chosen},
+                             .on = !chosen.empty(),
+                             .mod = mod.head.id,
+                             .name = mod.title(language)});
+        for (const auto& [m, his] : w.by) {
+            if (his != chosen) {
+                out.contests.push_back({.place = out.lines.back().id, .loser = m, .winner = winner});
+            }
+        }
+    }
+    std::ranges::sort(out.lines, {}, &sim::ModLine::id);
     return out;
 }
 

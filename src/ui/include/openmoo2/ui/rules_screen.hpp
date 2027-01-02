@@ -26,6 +26,7 @@
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
+#include "openmoo2/sim/mod_switches.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -84,6 +85,9 @@ enum RulesButton : std::uint8_t { kRulesLeave, kRulesAccept, kRulesGalaxy, kRule
 // What the left and the right button say, in the Rules window and in the Galaxy window.
 [[nodiscard]] Bilingual rules_leave_word(RulesUse use) noexcept;
 
+// Who has set a line that is as a mod wants it (#2942), for the notes and the help of both windows.
+[[nodiscard]] std::string set_by_mod(const sim::ModLine& line, Language language);
+
 // Why nothing leads to the Galaxy window from a running game.
 inline constexpr Bilingual kGalaxyMade{
     "This game has its galaxy already. It can be chosen only before a game.",
@@ -109,6 +113,7 @@ struct RulesWindowParts {
     std::size_t first_line_ = 0;  // of the list, while the Galaxy window is shown
     std::vector<std::string> newer_{};
     std::string mods_{};
+    std::shared_ptr<sim::ModSwitches> by_mods_{};  // null = no mod sets a switch; the Galaxy window has the same one
     bool galaxy_offered_ = false;
     std::function<bool(std::string_view)> open_{};  // unset = every rule
     bool few_open_ = false;                         // most are set by a campaign: the open ones have a remark
@@ -129,6 +134,12 @@ struct RulesWindowParts {
     bool keeps_custom_ = false;
     std::function<void(const OwnRuleSets&)> keep_own_{};
 
+    // What is on without the switches of mods: what presets, the own sets and the settings are about.
+    [[nodiscard]] std::vector<std::string> own_rules() const {
+        return by_mods_ ? by_mods_->own(state_.enabled) : state_.enabled;
+    }
+    // The player has switched something; `before` = own_rules() of then. Against a mod it is no choice of his own set.
+    void own_choice_changed(const std::vector<std::string>& before);
     // The player has switched something: from now on "Custom" is this.
     void own_choice_changed();
     // Something was changed in the Galaxy window: everything that is on now.
@@ -200,6 +211,7 @@ public:
     // What is lit at the left: exactly what is set now.
     [[nodiscard]] bool preset_lit(sim::RulePreset preset) const;
     [[nodiscard]] bool place_lit(std::size_t place) const;
+    [[nodiscard]] bool is_set(const std::vector<std::string>& wanted) const;
     void toggle(const sim::RuleOptionDef& def);
     void show_page(RulesPage page);
     // Remake, before a game only: the button Galaxy (key G) leads to the window of the generator's settings (#169).
@@ -230,6 +242,10 @@ public:
     [[nodiscard]] std::string newer_note() const;
     // The mods whose numbers the new game begins with (#158): a note at the left names them; empty = none.
     void set_mods(std::string names) { mods_ = std::move(names); }
+    // The switches these mods set (#2942), laid over what the window was opened with, which stays the player's own
+    // choice; `against` = where he has decided otherwise before. A line says who has set it, a click changes it for
+    // him, and a preset lays the mods over itself. Nothing in Classic.
+    void set_mod_switches(std::shared_ptr<sim::ModSwitches> by_mods, const std::vector<std::string>& against);
     [[nodiscard]] Language language() const noexcept { return language_; }
     // The language of our windows as it is now: F10 leads to the page that changes it while this window is open.
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
@@ -300,6 +316,11 @@ private:
         return state_.at_preset || state_.at_place || state_.at_page || state_.at_button;
     }
     [[nodiscard]] Bilingual galaxy_note() const noexcept;
+    // The line of a mod that the option stands on, null when no mod sets it.
+    [[nodiscard]] const sim::ModLine* mod_line(const sim::RuleOptionDef& def) const noexcept {
+        return by_mods_ ? by_mods_->line_of(def.id) : nullptr;
+    }
+    [[nodiscard]] std::string mods_note() const;
     // A line with the text that explains it.
     struct Explained {
         std::string_view title{};

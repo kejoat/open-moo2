@@ -245,6 +245,9 @@ void draw_option(NativePainter& painter, const ConsoleArt& art, render::Point bo
     painter.text(text, {value_x, box.y}, value);
 }
 
+// The remark of a line that is as a mod wants it, the same word in both languages.
+constexpr std::string_view kMod = "Mod";
+
 // The text, or as many of its words as fit with dots behind them.
 std::string whole_words(const NativePainter& painter, const TextLook& look, std::string text, std::int32_t width) {
     if (painter.width(look, text) <= width) {
@@ -330,6 +333,13 @@ Bilingual running_mark_text(sim::RunningMark mark) noexcept {
                     "Jetzt nicht änderbar: In einem laufenden Spiel noch nicht geprüft."};
     }
     return {};
+}
+
+std::string set_by_mod(const sim::ModLine& line, Language language) {
+    constexpr std::size_t kMostLetters = 40;  // of a title, for the notes at the left
+    const std::string name = openmoo2::shortened(line.name, kMostLetters);
+    return language == Language::german ? std::format("Vom Mod \"{}\" eingestellt.", name)
+                                        : std::format("Set by the mod \"{}\".", name);
 }
 
 Bilingual rules_preset_title(sim::RulePreset preset) noexcept {
@@ -622,12 +632,23 @@ void RulesScreen::set_running(std::function<bool()> done, sim::MarkOf mark) {
 // The own choice the window opened with does not know them either.
 void RulesScreen::set_newer(std::vector<std::string> ids) {
     newer_ = std::move(ids);
-    if (custom_ && custom_->rules.enabled == state_.enabled) {
+    if (custom_ && custom_->rules.enabled == own_rules()) {
         custom_->rules.newer = newer_;
         std::erase_if(custom_->words, [this](const std::string& word) {
             return word.starts_with('-') && has(newer_, std::string_view{word}.substr(1));
         });
     }
+}
+
+void RulesScreen::set_mod_switches(std::shared_ptr<sim::ModSwitches> by_mods, const std::vector<std::string>& against) {
+    if (!whole_height() || !by_mods || by_mods->lines().empty()) {
+        return;
+    }
+    by_mods_ = std::move(by_mods);
+    state_.enabled = by_mods_->with_against(by_mods_->begin(state_.enabled), against);
+    fit_empires();
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: mods decide {} lines, {} options on", by_mods_->lines().size(),
+                       state_.enabled.size());
 }
 
 Transition RulesScreen::tick() {
@@ -662,20 +683,29 @@ bool RulesWindowParts::is_own_choice(const std::vector<std::string>& enabled) co
     return sim::detect_preset(registry_, state_.mode, enabled) == sim::RulePreset::custom;
 }
 
+void RulesWindowParts::own_choice_changed(const std::vector<std::string>& before) {
+    std::ranges::sort(state_.enabled);
+    if (!by_mods_ || own_rules() != before) {
+        own_choice_changed();
+    }
+}
+
 void RulesWindowParts::own_choice_changed() {
     std::ranges::sort(state_.enabled);
-    if (state_.mode != sim::RuleMode::remake || !is_own_choice(state_.enabled)) {
+    const std::vector<std::string> mine = own_rules();
+    if (state_.mode != sim::RuleMode::remake || !is_own_choice(mine)) {
         return;  // a preset again: the choice from before stays
     }
-    custom_ = OwnSet{.rules = {.enabled = state_.enabled, .newer = newer_},
-                     .words = sim::remembered_form(registry_, state_.mode, state_.enabled)};
+    custom_ = OwnSet{.rules = {.enabled = mine, .newer = newer_},
+                     .words = sim::remembered_form(registry_, state_.mode, mine)};
     custom_made_ = true;
 }
 
 void RulesWindowParts::galaxy_chosen(const std::vector<std::string>& enabled) {
     if (enabled != state_.enabled) {
+        const std::vector<std::string> before = own_rules();
         state_.enabled = enabled;
-        own_choice_changed();
+        own_choice_changed(before);
     }
     OPENMOO2_LOG_DEBUG("ui", "rules screen: galaxy settings taken over, {} options on", state_.enabled.size());
 }
@@ -728,7 +758,7 @@ void RulesWindowParts::keep_own_sets() {
     if (keeps_custom_ && (custom_made_ || !now.custom)) {
         if (custom_) {
             now.custom = custom_->words;
-        } else if (is_own_choice(state_.enabled)) {
+        } else if (is_own_choice(own_rules())) {
             // From a place, and no choice was ever made: said once, else the next window would take it for one.
             now.custom = std::vector<std::string>{std::string{sim::to_string(sim::RulePreset::none)}};
         }
@@ -760,7 +790,7 @@ void RulesScreen::offer_own_sets(std::function<const OwnRuleSets*()> now, bool k
     const OwnRuleSets* const settings = own_now_ ? own_now_() : nullptr;
     const bool from_place = settings != nullptr && std::ranges::any_of(settings->places, [this](const auto& words) {
                                 const auto own = read_own(words);
-                                return own && own->rules.enabled == state_.enabled;
+                                return own && own->rules.enabled == own_rules();
                             });
     if (from_place && !custom_made_) {
         custom_.reset();
@@ -769,7 +799,8 @@ void RulesScreen::offer_own_sets(std::function<const OwnRuleSets*()> now, bool k
     look_at_own_sets();
 }
 
-// What a click on a set really switches: a campaign has set some rules, a running game keeps the locked ones.
+// What a click on a set really switches: a campaign has set some rules, a running game keeps the locked ones, and the
+// mods of a new game lay theirs over it.
 std::vector<std::string> RulesScreen::with_fixed_ones(std::vector<std::string> wanted) const {
     if (open_) {
         std::erase_if(wanted, [this](const std::string& id) { return !is_open(id); });
@@ -777,26 +808,35 @@ std::vector<std::string> RulesScreen::with_fixed_ones(std::vector<std::string> w
                              [this](const std::string& id) { return !is_open(id); });
         std::ranges::sort(wanted);
     }
+    if (by_mods_) {
+        return by_mods_->over(std::move(wanted));
+    }
     return use_ == RulesUse::running ? sim::with_open_ones(registry_, state_.enabled, wanted, mark_) : wanted;
 }
 
 bool RulesScreen::place_lit(std::size_t place) const {
     const auto& own = places_.at(place);
-    return own && with_fixed_ones(own->rules.enabled) == state_.enabled;
+    return own && is_set(own->rules.enabled);
+}
+
+// Whether the rules are these. With mods it is the choice below them that counts: a line changed against a mod leaves
+// its preset lit.
+bool RulesScreen::is_set(const std::vector<std::string>& wanted) const {
+    return by_mods_ ? wanted == own_rules() : with_fixed_ones(wanted) == state_.enabled;
 }
 
 // A preset is lit when its rules are set. "Custom" of the Remake is the last own choice, so it is not lit for others.
 bool RulesScreen::preset_lit(sim::RulePreset preset) const {
     if (preset == sim::RulePreset::custom && whole_height()) {
-        return custom_ && is_own_choice(state_.enabled) && with_fixed_ones(custom_->rules.enabled) == state_.enabled;
+        return custom_ && is_own_choice(own_rules()) && is_set(custom_->rules.enabled);
     }
-    return sim::detect_preset(registry_, state_.mode, state_.enabled) == preset;
+    return sim::detect_preset(registry_, state_.mode, own_rules()) == preset;
 }
 
 // Takes a preset or a set of the player's own; the window says how many locked ones are not as in it.
 void RulesScreen::take(std::vector<std::string> wanted) {
     state_.note.clear();
-    state_.enabled = with_fixed_ones(wanted);
+    state_.enabled = by_mods_ ? by_mods_->begin(wanted) : with_fixed_ones(wanted);
     if (use_ == RulesUse::running) {
         if (const std::size_t stay = sim::rule_changes(state_.enabled, wanted).size(); stay > 0) {
             state_.note =
@@ -829,8 +869,8 @@ void RulesScreen::use_place(std::size_t place) {
         OPENMOO2_LOG_DEBUG("ui", "rules screen: place {} taken, {} options on", place + 1, state_.enabled.size());
         return;
     }
-    own = OwnSet{.rules = {.enabled = state_.enabled},
-                 .words = sim::remembered_form(registry_, state_.mode, state_.enabled)};
+    const std::vector<std::string> mine = own_rules();
+    own = OwnSet{.rules = {.enabled = mine}, .words = sim::remembered_form(registry_, state_.mode, mine)};
     place_changed_.at(place) = true;
     const std::string_view name = kPlaceNames.at(place).in(language_);
     state_.note = language_ == Language::german
@@ -929,10 +969,11 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
         OPENMOO2_LOG_DEBUG("ui", "rules screen: option {} is idle", def.id);
         return;
     }
+    const std::vector<std::string> before = own_rules();
     if (const sim::RuleChoice* choice = sim::rule_choice_of(def.id)) {
         const std::size_t next = (sim::rule_choice_way(*choice, state_.enabled) + 1) % choice->ways.size();
         sim::set_rule_choice(state_.enabled, *choice, next);
-        own_choice_changed();
+        own_choice_changed(before);
         OPENMOO2_LOG_DEBUG("ui", "rules screen: way {} of {} chosen", next, def.id);
         return;
     }
@@ -946,7 +987,7 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
         state_.enabled.emplace_back(def.id);
         std::sort(state_.enabled.begin(), state_.enabled.end());
     }
-    own_choice_changed();
+    own_choice_changed(before);
     fit_empires();
     OPENMOO2_LOG_DEBUG("ui", "rules screen: option {} clicked, {} options on", def.id, state_.enabled.size());
 }
@@ -1006,6 +1047,7 @@ std::unique_ptr<Screen> RulesScreen::as_galaxy() const {
         window->no_council();
     }
     window->set_open(open_);
+    window->set_mod_switches(by_mods_);
     return window;
 }
 
@@ -1388,6 +1430,10 @@ std::string RulesScreen::explained_text() const {
         if (idle(d)) {
             return std::format("{} {}", kGalaxyIdle.in(language_), text);
         }
+        if (const sim::ModLine* const line = mod_line(d);
+            line != nullptr && by_mods_->as_wanted(*line, state_.enabled)) {
+            return std::format("{} {}", set_by_mod(*line, language_), text);
+        }
     }
     return text;
 }
@@ -1437,21 +1483,48 @@ std::vector<std::string> RulesScreen::side_notes() const {
     if (std::string newer = newer_note(); !newer.empty()) {  // before the mods, right below the numbers of the pages
         out.push_back(std::move(newer));
     }
-    if (!mods_.empty()) {
-        constexpr std::size_t kMostLetters = 60;  // so that the other notes have room below it
-        out.push_back(openmoo2::shortened("Mods: " + mods_, kMostLetters));
+    if (!mods_.empty() && !by_mods_) {
+        out.push_back(mods_note());
     }
     if (room_ && room_->lowered()) {
         out.push_back(empire_note(*room_, language_));
     }
+    if (by_mods_) {  // it changes with the line that is pointed at, so nothing stands below it
+        out.push_back(mods_note());
+    }
     // Before a new game, as long as nothing was changed: a first player may simply go on (#1526).
-    if (whole_height() && room_ && use_ == RulesUse::new_game && newer_note().empty() &&
+    if (whole_height() && room_ && use_ == RulesUse::new_game && newer_note().empty() && !by_mods_ &&
         sim::detect_preset(registry_, state_.mode, state_.enabled) == sim::RulePreset::recommended) {
         out.emplace_back(language_ == Language::german
                              ? "\"Empfohlen\" passt für die erste Partie. Du musst hier nichts ändern."
                              : "\"Recommended\" suits a first game. You need not change anything here.");
     }
     return out;
+}
+
+// Which mods count; while a line is pointed at that one of them has set, only that one. Else how many they have set.
+std::string RulesScreen::mods_note() const {
+    constexpr std::size_t kMostLetters = 60;  // so that the other notes have room beside it
+    if (!by_mods_) {
+        return openmoo2::shortened("Mods: " + mods_, kMostLetters);
+    }
+    const bool de = language_ == Language::german;
+    if (!at_choice() && state_.cursor && *state_.cursor < rows_.size()) {
+        if (const sim::ModLine* const line = mod_line(*rows_[*state_.cursor])) {
+            return by_mods_->as_wanted(*line, state_.enabled)
+                       ? set_by_mod(*line, language_)
+                       : std::format("{} {}", de ? "Deine Wahl gilt." : "Your choice counts.",
+                                     de ? std::format("Der Mod \"{}\" will es anders.", line->name)
+                                        : std::format("The mod \"{}\" wants it otherwise.", line->name));
+        }
+    }
+    const auto set = std::ranges::count_if(by_mods_->lines(), [this](const sim::ModLine& line) {
+        return sim::ModSwitches::as_wanted(line, state_.enabled);
+    });
+    return std::format(
+        "{}. {}", openmoo2::shortened("Mods: " + mods_, kMostLetters),
+        de ? std::format("Sie stellen {} {} (\"Mod\" in der Liste).", set, set == 1 ? "Eintrag" : "Einträge")
+           : std::format("They set {} {} (\"Mod\" in the list).", set, set == 1 ? "entry" : "entries"));
 }
 
 // Keys, buttons, scroll bar, then hover, left and right click.
@@ -1609,6 +1682,10 @@ std::string RulesScreen::remark(const sim::RuleOptionDef& d) const {
     const std::string_view tag = tag_of(d);
     const std::string_view mine = kYourChoice.in(language_);
     const bool value = setting_of(d) != nullptr || sim::rule_choice_of(d.id) != nullptr;
+    if (const sim::ModLine* const line = mod_line(d); line != nullptr && !idle(d)) {  // who has set it
+        const std::string_view who = by_mods_->as_wanted(*line, state_.enabled) ? kMod : mine;
+        return value ? std::format("{}: {}", who, tag) : std::string{who};
+    }
     return value && open_ && few_open_ && row_is_open(d) && !tag.empty() ? std::format("{}: {}", mine, tag)
                                                                          : std::string{tag};
 }
@@ -1618,7 +1695,8 @@ std::string RulesScreen::newer_note() const {
     const bool running = use_ == RulesUse::running;
     const auto missing = std::ranges::count_if(newer_, [&](const std::string& id) {
         // Only what the player can get: a campaign or the running game may have it locked.
-        return !has(state_.enabled, id) && is_open(id) && (!running || mark_(id) == sim::RunningMark::open);
+        return !has(state_.enabled, id) && !(by_mods_ && by_mods_->line_of(id) != nullptr) && is_open(id) &&
+               (!running || mark_(id) == sim::RunningMark::open);
     });
     if (missing == 0) {
         return {};

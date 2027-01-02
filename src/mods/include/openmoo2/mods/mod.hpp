@@ -54,6 +54,13 @@ struct Number {
     std::string file{};  // where the author wrote it
     std::uint32_t line = 0;
 };
+// "opt.galaxy.no_wormholes": true. One switch of the Rules window for a new game (#2942).
+struct Switch {
+    std::string id{};
+    bool on = false;
+    std::string file{};  // where the author wrote it
+    std::uint32_t line = 0;
+};
 // A mod that cannot run beside this one.
 struct NotWith {
     std::string id{};
@@ -87,6 +94,7 @@ struct Mod {
     std::vector<NotWith> not_with{};
     std::vector<Number> numbers{};                         // by table, row and column, each place once
     std::size_t tables = 0;                                // of the rules it changes
+    std::vector<Switch> switches{};                        // by id, each once; at most one of a line is on
     std::vector<ModSound> sounds{};                        // each place once
     std::map<std::string, NameList, std::less<>> names{};  // by language
     std::size_t pictures = 0;                              // files with them; this version does not use them yet

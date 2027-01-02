@@ -2184,6 +2184,7 @@ void apply_settings(Session& session, const ComfortSettings& effective) {
     session.own_rules = effective.own_rules;
     session.moved_settings = effective.moved_settings;
     session.mods = effective.mods;
+    session.rules_against_mods = effective.rules_against_mods;
     session.build_lists = effective.build_lists;
     session.keys = effective.keys;
 }
@@ -6206,6 +6207,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     if (!classic_mode) {
         session.remember_mods = [&](const std::vector<std::string>& mods) {
             stored.mods = comfort.mods = mods;
+            store_settings();
+        };
+        session.remember_against_mods = [&](const std::vector<std::string>& against) {
+            stored.rules_against_mods = comfort.rules_against_mods = against;
             store_settings();
         };
         session.open_mods = [&options, &session]() -> ui::Transition {
