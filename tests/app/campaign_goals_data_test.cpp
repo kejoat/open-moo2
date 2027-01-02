@@ -544,7 +544,7 @@ TEST_CASE("campaign goals: three lines after loading, none at the start of a map
         const auto recaps = [&title](const std::vector<std::string>& texts) {
             return std::ranges::count_if(texts, [&](const std::string& t) { return t.starts_with(title); });
         };
-        const fs::path saves = test::unique_root("campaign-goals-recap") / "saves";
+        const fs::path saves = test::unique_root("campaign-goals-recap-data") / "saves";
         fs::create_directories(saves);
         Program p{dir, saves, language};
         p.start(package);
