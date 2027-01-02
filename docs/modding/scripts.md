@@ -160,7 +160,7 @@ They are far away from what a story needs. A script of 19 KB with 65 steps uses 
 
 ## In a mod: several files
 
-This is for the script of a **mod** ([`package.md`](package.md) "Script"), from OpenMOO2 0.175 on. The script of a campaign is one file.
+This is for the script of a **mod** ([`package.md`](package.md) "Script"), from OpenMOO2 0.176 on. The script of a campaign is one file.
 
 A long script is easier to read in several files. Put them into the folder `script/lib`. `use("debts")` runs `script/lib/debts.lua` and gives you what that file returns. `script/main.lua` and
 `script/window.lua` can share a file:

@@ -164,7 +164,7 @@ Sie liegen weit über dem, was eine Geschichte braucht. Ein Skript von 19 KB mit
 
 ## In einem Mod: mehrere Dateien
 
-Das gilt für das Skript eines **Mods** ([`package.md`](package.md) "Script", englisch), ab OpenMOO2 0.175. Das Skript einer Kampagne ist eine einzige Datei.
+Das gilt für das Skript eines **Mods** ([`package.md`](package.md) "Script", englisch), ab OpenMOO2 0.176. Das Skript einer Kampagne ist eine einzige Datei.
 
 Ein langes Skript liest sich leichter in mehreren Dateien. Lege sie in den Ordner `script/lib`. `use("debts")` führt `script/lib/debts.lua` aus und gibt dir, was diese Datei zurückgibt. `script/main.lua` und
 `script/window.lua` können sich eine Datei teilen:
