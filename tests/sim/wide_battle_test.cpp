@@ -355,3 +355,39 @@ TEST_CASE("event fixes: a monster that no empire destroys is told as gone (#2115
         CHECK(battle_of({.owner = raiders, .tough = true}, {.owner = 10, .tough = true}, repaired).told.empty());
     }
 }
+
+TEST_CASE("13 empires: an engineer repairs the ships of every side after a computed battle (#3013)",
+          "[sim][battles][empires]") {
+    constexpr int kOfficer = 5, kEngineer = 2, kDamage = 0x7D, kPost = 0x74;
+    for (const bool wide : {false, true}) {
+        const EmpireLayout& lay = wide ? kLayout13 : kLayout8;
+        for (const SpecialOwner side : {SpecialOwner::invaders, SpecialOwner::guardian, SpecialOwner::monster_1,
+                                        SpecialOwner::monster_3, SpecialOwner::monster_5}) {
+            for (const bool attacks : {false, true}) {
+                CAPTURE(wide, static_cast<int>(side), attacks);
+                EconomyState s = world(wide);
+                for (int k = 0; k < s.ships.record_size(); ++k) {
+                    s.ships.w8(1, k, s.ships.u8(0, k));
+                }
+                s.num_ships = 2;
+                s.ships.w8(1, 0x63, lay.code(side));
+                for (int i = 0; i < 2; ++i) {
+                    s.ships.w16(i, 0x65, 2);
+                    s.ships.w16(i, kDamage, -20000);  // more than 50 rounds can do
+                }
+                s.ships.w16(1, kPost, kOfficer);
+                s.leaders.w8(kOfficer, lf::skills_a, kEngineer);
+                s.leaders.w8(kOfficer, lf::unavailable, 0);
+                BattleFight f;
+                f.star = 2;
+                f.attacker = attacks ? lay.code(side) : 0;
+                f.defender = attacks ? 0 : lay.code(side);
+                f.fa = {attacks ? 1 : 0};
+                f.fd = {attacks ? 0 : 1};
+                (void)campaign_strategic_combat(s, f, kStars, 1, rules().combat, rules().design, CampaignCombatEnv{});
+                CHECK(s.ships.i16(1, kDamage) == 0);
+                CHECK(s.ships.i16(0, kDamage) != 0);  // nobody repairs the other one
+            }
+        }
+    }
+}
