@@ -522,6 +522,11 @@ void settle(ModShelf& shelf, const Session& session) {
             }
         }
     }
+    // A switch of the rules that two of them want otherwise (#2942).
+    mods::SetSwitches switches = mods::switches_of(wish, order.order, language_of(session));
+    for (const mods::Contest& c : switches.contests) {
+        shelf.contests.push_back({.place = c.place, .loser = file_of[c.loser], .winner = file_of[c.winner]});
+    }
     RuleChangeLines lines{rule_change_lines(rules.base(), changed.numbers)};
     if (const std::string fault = rules.new_game_fault(lines); !fault.empty()) {
         // Each number is allowed, but not all of them together (a sum of weights that is 0). The reader's words are
@@ -546,6 +551,7 @@ void settle(ModShelf& shelf, const Session& session) {
         }
     }
     shelf.game.changes = std::move(lines);
+    shelf.game.switches = std::move(switches.lines);
 }
 
 std::vector<ModWish> read_wishes(const std::vector<std::string>& texts) {
@@ -601,6 +607,26 @@ std::string numbers_text(const mods::Mod& mod, bool german) {
                                 mod.tables == 1 ? "table" : "tables");
 }
 
+// "2 switches of the rules"
+std::string switches_text(const mods::Mod& mod, bool german) {
+    const std::size_t count = mod.switches.size();
+    return german ? std::format("{} Schalter der Regeln", count)
+                  : std::format("{} {} of the rules", count, count == 1 ? "switch" : "switches");
+}
+
+// What it changes of the rules, both or one of them; for a mod that has one.
+std::string rules_text(const mods::Mod& mod, bool german) {
+    if (mod.switches.empty()) {
+        return (german ? "Ändert " : "Changes ") + numbers_text(mod, german);
+    }
+    const std::string sets = switches_text(mod, german);
+    if (mod.numbers.empty()) {
+        return (german ? "Stellt " : "Sets ") + sets;
+    }
+    return (german ? "Ändert " : "Changes ") + numbers_text(mod, german) + (german ? " und stellt " : " and sets ") +
+           sets;
+}
+
 // "Replaces 1 piece of music and 3 sounds."; empty = none.
 std::string sounds_text(const mods::Mod& mod, bool german) {
     const auto music = static_cast<std::size_t>(
@@ -641,7 +667,7 @@ std::string signs_of(const mods::Mod& mod, bool german) {
             out += german ? de : en;
         }
     };
-    sign(!mod.numbers.empty(), "Rules", "Regeln");
+    sign(!mod.numbers.empty() || !mod.switches.empty(), "Rules", "Regeln");
     sign(!mod.named_things().empty(), "Names", "Namen");
     sign(!mod.sounds.empty(), "Sounds", "Töne");
     sign(mod.pictures > 0, "Pictures", "Bilder");
@@ -736,9 +762,10 @@ ModShelf look_at_mods(const Options& options, const Session& session, ModLook lo
         put_in_order(out, wishes);
     }
     settle(out, session);
-    OPENMOO2_LOG_INFO("app", "mods: {} in {}, {} count for a new game, {} changed numbers", out.files.size(),
+    OPENMOO2_LOG_INFO("app", "mods: {} in {}, {} count for a new game, {} changed numbers, {} switches",
+                      out.files.size(),
                       out.folder.empty() ? std::string{"the command line"} : log::path_str(out.folder),
-                      out.order.size(), out.game.changes.lines().size());
+                      out.order.size(), out.game.changes.lines().size(), out.game.switches.size());
     return out;
 }
 
@@ -958,14 +985,15 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                  shelf.left_out[i].in(session.language) + ".");
         } else if (row.on && !shelf.fault.en.empty()) {
             line(shelf.fault.in(session.language));
-        } else if (mod.numbers.empty() && mod.sounds.empty() && names.empty() && mod.script.empty()) {
+        } else if (mod.numbers.empty() && mod.switches.empty() && mod.sounds.empty() && names.empty() &&
+                   mod.script.empty()) {
             line(mod.named_things().empty()
                      ? own("Changes nothing in this version of OpenMOO2.",
                            "Ändert in dieser Version von OpenMOO2 nichts.")
                      : own("Changes nothing here: its names are for a copy of the game in another language.",
                            "Ändert hier nichts: Seine Namen sind für ein Spiel in einer anderen Sprache."));
-        } else if (!mod.numbers.empty()) {
-            line(own("Changes ", "Ändert ") + numbers_text(mod, german) + ". " +
+        } else if (!mod.numbers.empty() || !mod.switches.empty()) {
+            line(rules_text(mod, german) + ". " +
                  (session.in_game ? own("Applies from the next new game on; this game goes on with its own rules.",
                                         "Gilt ab dem nächsten neuen Spiel; dieses Spiel geht mit seinen eigenen "
                                         "Regeln weiter.")
@@ -1036,8 +1064,8 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         }
         and_more(head.authors.size());
         detail(own("Licence: ", "Lizenz: ") + head.licence);
-        if (!mod.numbers.empty()) {
-            detail(own("Changes ", "Ändert ") + numbers_text(mod, german) + ".");
+        if (!mod.numbers.empty() || !mod.switches.empty()) {
+            detail(rules_text(mod, german) + ".");
         }
         if (!mod.script.empty()) {
             detail(german ? std::format("Bringt ein Skript mit ({} Bytes).", mod.script.size())

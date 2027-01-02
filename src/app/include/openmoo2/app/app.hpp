@@ -618,6 +618,9 @@ struct Session {
     // The player's choice in the window Mods (ComfortSettings::mods) and who keeps it. Unset in tests.
     std::vector<std::string> mods{};
     std::function<void(const std::vector<std::string>&)> remember_mods{};
+    // Where he has set a switch otherwise than a mod (#2942, ComfortSettings::rules_against_mods), and who keeps it.
+    std::vector<std::string> rules_against_mods{};
+    std::function<void(const std::vector<std::string>&)> remember_against_mods{};
     // Looks which mods are switched on and count, for the comparison before a network game (S51, #2878); set by
     // NetStart.
     std::function<std::vector<ListedPart>()> mods_on{};

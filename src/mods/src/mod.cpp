@@ -25,6 +25,8 @@
 #include "openmoo2/package/fields.hpp"
 #include "openmoo2/scripting/script_host.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/mod_switches.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::mods {
 
@@ -159,9 +161,9 @@ public:
         if (!package::has_mistake(out_.problems)) {
             out_.mod = mod_;
         }
-        OPENMOO2_LOG_DEBUG("mods", "mod {} {}: {} numbers in {} tables, {} problems, usable={}",
+        OPENMOO2_LOG_DEBUG("mods", "mod {} {}: {} numbers in {} tables, {} switches, {} problems, usable={}",
                            log::untrusted(mod_->head.id), mod_->head.version.text(), mod_->numbers.size(), mod_->tables,
-                           out_.problems.size(), out_.mod != nullptr);
+                           mod_->switches.size(), out_.problems.size(), out_.mod != nullptr);
         return std::move(out_);
     }
 
@@ -494,6 +496,7 @@ private:
         words_there();
         settle_names();
         settle_numbers();
+        settle_switches();
         if (mod_->pictures > 0) {
             package::tell(out_.problems,
                           {.warning = true,
@@ -842,7 +845,8 @@ private:
         }
     }
 
-    // rules/*.json: { "set": { "economy.building_cost.7": 45 } }
+    // rules/*.json: { "set": { "economy.building_cost.7": 45 }, "switches": { "opt.galaxy.no_wormholes": true } }; one
+    // of the two may be missing.
     void rules_file(const std::string& name) {
         const auto json = file(name);
         if (!json) {
@@ -854,8 +858,17 @@ private:
         if (v == nullptr) {
             return;
         }
-        constexpr std::array<std::string_view, 2> kKnown{"$schema", "set"};
+        constexpr std::array<std::string_view, 3> kKnown{"$schema", "set", "switches"};
         fields.only(*v, {}, kKnown);
+        const JsonValue* const switches = v->find("switches");
+        if (switches != nullptr && fields.object(*switches, "switches")) {
+            for (const auto& [id, value] : switches->members) {
+                one_switch(name, id, value, fields);
+            }
+        }
+        if (switches != nullptr && v->find("set") == nullptr) {
+            return;
+        }
         const JsonValue* list = fields.need(*v, "set");
         if (list == nullptr || !fields.object(*list, "set")) {
             return;
@@ -867,6 +880,57 @@ private:
                 return;
             }
             number(name, place, value, fields);
+        }
+    }
+
+    // One switch of the Rules window: the Remake must offer it for a new game, and it is on or off.
+    void one_switch(const std::string& name, const std::string& id, const JsonValue& value, const Fields& fields) {
+        const std::string shown = log::untrusted(id, kShown);
+        const sim::RuleOptionDef* const def = sim::find_rule_option(sim::rule_option_registry(), id);
+        if (def == nullptr) {
+            fields.mistake(
+                value.line, std::format("there is no switch \"{}\" (openmoo2-tool mod switches lists them all)", shown),
+                std::format("einen Schalter \"{}\" gibt es nicht (openmoo2-tool mod switches zeigt alle)", shown));
+            return;
+        }
+        if (!sim::mod_may_set(*def)) {
+            fields.mistake(value.line, std::format("the switch \"{}\" is not offered for a new game", shown),
+                           std::format("der Schalter \"{}\" steht für ein neues Spiel nicht zur Wahl", shown));
+            return;
+        }
+        if (!value.is_bool()) {
+            fields.mistake(value.line, std::format("\"{}\" must be true or false, not {}", shown, json_excerpt(value)),
+                           std::format("\"{}\" muss true oder false sein, nicht {}", shown, json_excerpt(value)));
+            return;
+        }
+        mod_->switches.push_back({.id = id, .on = value.boolean, .file = name, .line = value.line});
+    }
+
+    // In a fixed order; one that is written twice, and two that exclude each other, are mistakes. There are no more of
+    // them than switches, for each name stands once in a file.
+    void settle_switches() {
+        std::vector<Switch>& all = mod_->switches;
+        std::ranges::stable_sort(all, {}, &Switch::id);
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            const Switch& s = all[i];
+            if (i > 0 && s.id == all[i - 1].id) {
+                const Switch& first = all[i - 1];
+                mistake(s.file, s.line,
+                        std::format("\"{}\" stands in {} too, in line {}", s.id, first.file, first.line),
+                        std::format("\"{}\" steht auch in {}, Zeile {}", s.id, first.file, first.line));
+                continue;
+            }
+            const auto other =
+                std::find_if(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(i),
+                             [&s](const Switch& o) { return o.on && s.on && sim::exclude_each_other(o.id, s.id); });
+            if (other != all.begin() + static_cast<std::ptrdiff_t>(i)) {
+                mistake(s.file, s.line,
+                        std::format("\"{}\" and \"{}\" ({}, line {}) exclude each other: only one of them can be true",
+                                    s.id, other->id, other->file, other->line),
+                        std::format("\"{}\" und \"{}\" ({}, Zeile {}) schließen einander aus: Nur einer davon kann "
+                                    "true sein",
+                                    s.id, other->id, other->file, other->line));
+            }
         }
     }
 

@@ -15,6 +15,7 @@
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
+#include "openmoo2/sim/mod_switches.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/live_language.hpp"
@@ -63,6 +64,11 @@ public:
     void follow_dimensions(sim::DimensionsOf of) { dimensions_ = std::move(of); }
     // Before a campaign: which steps may be chosen, by their ids (RulesScreen::set_open). The others are stepped over.
     void set_open(std::function<bool(std::string_view id)> open) { open_ = std::move(open); }
+    // The switches mods set (RulesScreen::set_mod_switches): the text of a setting says who has set it, and Original
+    // lays them over the original's values.
+    void set_mod_switches(std::shared_ptr<const sim::ModSwitches> by_mods) { by_mods_ = std::move(by_mods); }
+    // Before the text about a setting that is as a mod wants it: who has set it. Empty = nobody.
+    [[nodiscard]] std::string mod_note() const;
     // The number of stars: "110 stars", or of all four sizes where none is chosen yet (the settings).
     [[nodiscard]] std::string stars_words() const;
     // Behind the text about the shape: what a 32:9 galaxy is like. Empty = nothing.
@@ -114,8 +120,9 @@ private:
     LiveLanguage language_{};  // unless language_now_ says it
     std::function<Language()> language_now_{};
     sim::DimensionsOf dimensions_{};
-    std::function<bool(std::string_view)> open_{};  // unset = every step
-    std::size_t cursor_ = 0;                        // the setting that is explained
+    std::function<bool(std::string_view)> open_{};       // unset = every step
+    std::shared_ptr<const sim::ModSwitches> by_mods_{};  // null = no mod sets a switch
+    std::size_t cursor_ = 0;                             // the setting that is explained
     ButtonRow buttons_;  // left, original, accept, rules; with the number of empires its two arrows
     FrameSides sides_;
     std::optional<sim::EmpireRoom> room_{};

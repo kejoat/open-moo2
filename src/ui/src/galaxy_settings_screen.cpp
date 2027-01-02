@@ -271,11 +271,28 @@ std::string GalaxySettingsScreen::council_note() const {
               : std::format("The council meets when {} stars are settled.", needed);
 }
 
-// Back to the original's values.
+std::string GalaxySettingsScreen::mod_note() const {
+    const auto settings = sim::galaxy_settings();
+    if (!by_mods_ || cursor_ >= settings.size()) {
+        return {};
+    }
+    const sim::GalaxySetting& s = settings[cursor_];
+    const sim::ModLine* const line = by_mods_->line_of(s.steps[s.original() == 0 ? 1 : 0].id);
+    return line != nullptr && sim::ModSwitches::as_wanted(*line, enabled_) ? set_by_mod(*line, language_)
+                                                                           : std::string{};
+}
+
+// Back to the original's values, with what mods have set over them.
 void GalaxySettingsScreen::reset() {
     OPENMOO2_LOG_TRACE("ui", "galaxy settings: all back to the original");
     for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
         sim::set_galaxy_setting(enabled_, s, s.original());
+    }
+    for (const sim::ModLine& line : by_mods_ ? by_mods_->lines() : std::vector<sim::ModLine>{}) {
+        if (const sim::GalaxySetting* const s = sim::galaxy_setting_of(line.id); s != nullptr && line.on) {
+            const auto step = std::ranges::find(s->steps, std::string_view{line.id}, &sim::GalaxySettingStep::id);
+            sim::set_galaxy_setting(enabled_, *s, static_cast<std::size_t>(step - s->steps.begin()));
+        }
     }
     fit_empires();
 }
@@ -579,7 +596,9 @@ void GalaxySettingsScreen::draw(Surface& surface) {
     painter.text(head, {below.x, below.y}, empires ? kEmpireTitle.in(language_) : (de ? shown.name_de : shown.name_en));
     painter.text(head, {below.x + below.w, below.y}, stars_words(), TextPlace::right);
     const TextLook text = rules_option_look(art.palette, false, false);
-    std::string words{empires ? kEmpireHelp.in(language_) : (de ? shown.help_de : shown.help_en)};
+    std::string words = mod_note();
+    words += words.empty() ? "" : " ";
+    words += std::string_view{empires ? kEmpireHelp.in(language_) : (de ? shown.help_de : shown.help_en)};
     const bool shape = !empires && &shown == sim::galaxy_setting_of(sim::shape_option(sim::GalaxyShape::wide_16_9));
     const bool stars = !empires && &shown == sim::galaxy_setting_of("opt.galaxy.double_stars");
     const bool idle = !empires && sim::galaxy_setting_idle(shown, enabled_);

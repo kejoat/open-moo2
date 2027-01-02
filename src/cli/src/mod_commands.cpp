@@ -22,6 +22,8 @@
 #include "openmoo2/mods/script.hpp"
 #include "openmoo2/package/archive.hpp"
 #include "openmoo2/scripting/page.hpp"
+#include "openmoo2/sim/mod_switches.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::cli {
 namespace {
@@ -127,8 +129,18 @@ Expected<Checked, CommandResult> check(const Args& args) {
     return out;
 }
 
+std::string_view on_off(bool on) {
+    return on ? "on" : "off";
+}
+
+// The switches the Remake recommends: what a new game begins with until the player chooses.
+std::vector<std::string> recommended_switches() {
+    return sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
+}
+
 bool changes_nothing(const mods::Mod& mod) {
-    return mod.numbers.empty() && mod.sounds.empty() && mod.named_things().empty() && mod.script.empty();
+    return mod.numbers.empty() && mod.switches.empty() && mod.sounds.empty() && mod.named_things().empty() &&
+           mod.script.empty();
 }
 
 // The files of the folder that are none of the mod: a wrong ending or a capital letter is easily overlooked.
@@ -183,6 +195,7 @@ CommandResult run_check(const CommandContext& ctx) {
               {"title", mod.title("en")},
               {"numbers", std::to_string(mod.numbers.size())},
               {"tables", std::to_string(mod.tables)},
+              {"switches", std::to_string(mod.switches.size())},
               {"sounds", std::to_string(mod.sounds.size())},
               {"names", std::to_string(mod.named_things().size())},
               {"script", mod.script.empty() ? "none" : std::format("{} bytes", mod.script.size())},
@@ -195,6 +208,15 @@ CommandResult run_check(const CommandContext& ctx) {
         r.text += std::format("  {}: {} instead of {}\n", place, n.value, before);
         numbers += std::format("{}{{\"name\": {}, \"value\": {}, \"before\": {}}}", numbers.empty() ? "" : ", ",
                                json_quote(place), n.value, before);
+    }
+    std::string switches;
+    const std::vector<std::string> recommended = recommended_switches();
+    for (const mods::Switch& s : mod.switches) {
+        const bool before = std::ranges::binary_search(recommended, s.id);
+        r.text += std::format("  {}: {} instead of {} ({})\n", s.id, on_off(s.on), on_off(before),
+                              sim::find_rule_option(sim::rule_option_registry(), s.id)->name_en);
+        switches += std::format("{}{{\"name\": {}, \"value\": {}, \"before\": {}}}", switches.empty() ? "" : ", ",
+                                json_quote(s.id), s.on, before);
     }
     std::string sounds;
     for (const mods::ModSound& s : mod.sounds) {
@@ -249,9 +271,9 @@ CommandResult run_check(const CommandContext& ctx) {
     }
     r.json_data = std::format(
         "{{\"id\": {}, \"version\": {}, \"title\": {}, \"sha256\": {}, \"content_sha256\": {}, \"numbers\": [{}], "
-        "\"sounds\": [{}], \"names\": [{}], \"script\": {}, \"warnings\": {}, \"left_out\": [{}]}}",
+        "\"switches\": [{}], \"sounds\": [{}], \"names\": [{}], \"script\": {}, \"warnings\": {}, \"left_out\": [{}]}}",
         json_quote(mod.head.id), json_quote(mod.head.version.text()), json_quote(mod.title("en")),
-        json_quote(mod.sha256), json_quote(mod.content), numbers, sounds, names,
+        json_quote(mod.sha256), json_quote(mod.content), numbers, switches, sounds, names,
         mod.script.empty()
             ? std::string{"null"}
             : std::format("{{\"bytes\": {}, \"moments\": [{}], \"instructions\": {}, \"all_tried\": {}, "
@@ -369,6 +391,47 @@ CommandResult run_rules(const CommandContext& ctx) {
     return r;
 }
 
+// The `mod switches` command: every switch of the Rules window a mod can set.
+CommandResult run_switches(const CommandContext& ctx) {
+    Args args;
+    if (std::string error = parse_args(ctx.args, {}, args); !error.empty()) {
+        return usage_error(std::move(error));
+    }
+    if (args.positional.size() > 1) {
+        return usage_error("expected at most one beginning of a name: mod switches [opt.galaxy.]");
+    }
+    const std::string_view begins = args.positional.empty() ? std::string_view{} : args.positional[0];
+    const std::vector<std::string> recommended = recommended_switches();
+    CommandResult r;
+    std::string json;
+    std::size_t shown = 0;
+    for (const sim::RuleOptionDef& def : sim::rule_option_registry()) {
+        if (!sim::mod_may_set(def) || !def.id.starts_with(begins)) {
+            continue;
+        }
+        ++shown;
+        const bool on = std::ranges::binary_search(recommended, def.id);
+        std::string others;
+        for (const std::string_view other : sim::ids_of_line(def.id)) {
+            if (other != def.id && sim::mod_may_set(*sim::find_rule_option(sim::rule_option_registry(), other))) {
+                others += (others.empty() ? "" : ", ") + json_quote(other);
+            }
+        }
+        r.text += std::format("{}: {} ({})\n", def.id, on_off(on), def.name_en);
+        if (!others.empty()) {
+            r.text += std::format("  not together with {}\n", others);
+        }
+        json += std::format("{}{{\"name\": {}, \"recommended\": {}, \"what\": {}, \"not_with\": [{}]}}",
+                            json.empty() ? "" : ", ", json_quote(def.id), on, json_quote(def.name_en), others);
+    }
+    if (shown == 0) {
+        return failure("no-such-switch", std::format("no switch begins with '{}'", begins));
+    }
+    r.data = {{"switches", std::to_string(shown)}};
+    r.json_data = std::format("{{\"switches\": [{}]}}", json);
+    return r;
+}
+
 // The `mod sounds` command: every piece of music and every sound a file can take the place of.
 CommandResult run_sounds(const CommandContext& ctx) {
     Args args;
@@ -417,6 +480,14 @@ void register_mod_commands(Tool& tool) {
                           "A line shows a row of the table, named by its first number; what rows and columns mean is\n"
                           "written above each table in data/rules/classic-1.31.\n",
               .run = run_rules});
+    tool.add({.area = "mod",
+              .action = "switches",
+              .summary = "every switch of the rules a mod can set for a new game, and whether it is recommended",
+              .usage = "[BEGINNING]",
+              .examples = "  openmoo2-tool mod switches\n  openmoo2-tool mod switches opt.galaxy\n"
+                          "on and off are what a new game begins with until the player chooses. Of switches that do\n"
+                          "not go together one can be on; with all of them off the original's way counts.\n",
+              .run = run_switches});
     tool.add({.area = "mod",
               .action = "sounds",
               .summary = "every piece of music and every sound a file of a mod or of the player can take the place of",
