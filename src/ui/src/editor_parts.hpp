@@ -163,5 +163,9 @@ inline constexpr Bilingual kBoxTitle{"Campaign", "Kampagne"};
 
 // The word of the lamp "saved".
 [[nodiscard]] Bilingual lamp_words(const editor::Work& work) noexcept;
+// Draws that word, its right end at `at`, the upper edge of the row of buttons. One that is wider than its room beside
+// the tabs, as "changed outside", stands in two lines (#3020). `heard`, where set, hears every line with its room.
+void draw_lamp_words(const NativePainter& painter, const TextLook& look, render::Point at, const std::string& words,
+                     std::int32_t room, const std::function<void(std::string_view, std::int32_t, std::int32_t)>& heard);
 
 }  // namespace openmoo2::ui::editor_parts
