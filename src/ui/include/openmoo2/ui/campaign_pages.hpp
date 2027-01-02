@@ -147,19 +147,24 @@ protected:
     CampaignPage(std::shared_ptr<const MetalArt> art, std::array<std::string, 2> buttons, Hooks hooks,
                  std::size_t escape);
     void canvas_changed() override { arranged_ = false; }
+    void picture_changed() override { arranged_ = false; }  // whether it has room at twice its size
     // The box for lines `width` columns wide behind a head of `head` rows: as high as they need and the room allows.
     void arrange(NativePainter& painter, std::int32_t pieces_wide, std::int32_t head);
     [[nodiscard]] virtual std::vector<Line> lines_of(const NativePainter& painter, std::int32_t width) = 0;
     void draw_box(NativePainter& painter, Surface& surface, std::string_view title);
     std::int32_t write(const NativePainter& painter, Piece::Look look, render::Point at, std::string_view text,
                        TextPlace place, std::int32_t room);
-    [[nodiscard]] static const TextLook& look_of(Piece::Look look) noexcept;
+    [[nodiscard]] TextLook look_of(Piece::Look look) const noexcept;
+    [[nodiscard]] std::int32_t pitch() const noexcept;
+    // "Larger boxes" gives this page larger letters where the picture has no room for twice its size.
+    [[nodiscard]] virtual bool grows() const noexcept { return false; }
+    [[nodiscard]] bool large() const noexcept { return large_; }
     // A paragraph in as many lines as it needs, each `x` further right.
-    static void add_text(const NativePainter& painter, std::vector<Line>& to, Piece::Look look, std::string_view text,
-                         std::int32_t x, std::int32_t width);
+    void add_text(const NativePainter& painter, std::vector<Line>& to, Piece::Look look, std::string_view text,
+                  std::int32_t x, std::int32_t width) const;
     // Words and values in two columns.
-    static void add_facts(const NativePainter& painter, std::vector<Line>& to, const std::vector<PageFact>& facts,
-                          std::int32_t width, std::size_t columns);
+    void add_facts(const NativePainter& painter, std::vector<Line>& to, const std::vector<PageFact>& facts,
+                   std::int32_t width, std::size_t columns) const;
     static void add_gap(std::vector<Line>& to);  // an empty line between two parts
     [[nodiscard]] std::int32_t text_left() const noexcept;
     [[nodiscard]] std::int32_t text_width() const noexcept;
@@ -171,6 +176,7 @@ protected:
     bool any_click_ = false;  // a click anywhere presses the only button, as in the boxes before and behind it
 
 private:
+    void lay_out(const NativePainter& painter, std::int32_t pieces_wide, render::Size room);
     [[nodiscard]] Transition press(std::size_t button) const;
     void place_buttons();
     std::array<std::string, 2> words_;
@@ -179,6 +185,8 @@ private:
     std::size_t chosen_ = 0;  // the button the keys stand on
     std::vector<Line> lines_{};
     std::int32_t head_ = 0;
+    bool large_ = false;         // the lines have the larger letters
+    bool larger_boxes_ = false;  // the setting, as the page was arranged for it
     ListScroller scroller_;
     ButtonRow buttons_;
     std::vector<Drawn> drawn_{};
@@ -197,6 +205,7 @@ public:
 
 private:
     [[nodiscard]] std::vector<Line> lines_of(const NativePainter& painter, std::int32_t width) override;
+    [[nodiscard]] bool grows() const noexcept override { return true; }
     CampaignResultPage page_;
 };
 
