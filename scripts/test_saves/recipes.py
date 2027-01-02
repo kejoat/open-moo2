@@ -21,6 +21,7 @@ REJECT = (252, 346)  # the button of the box in which a leader offers himself
 
 # Places in the records of the save (src/save), for the numbers the saves raise.
 STAR_SPECIAL, STAR_ARRIVED, STAR_CONTROLLER, STAR_COLONIES = 0x28, 0x34, 0x37, 0x38
+COLONY_OWNER = 0
 LEADER_LEVEL, LEADER_STATUS, LEADER_EMPLOYER = 0x38, 0x39, 0x3A
 ON_DUTY, OFFERED = 0, 4
 PLAYER_BREAKTHROUGH, PLAYER_OFFER, PLAYER_FIELDS, PLAYER_APPS = 0x30, 0x5A1, 0xC4, 0x117
@@ -76,7 +77,7 @@ def steps_script(steps, gap=60, start=30):
 
 
 # Saves that do not come from the game of eight empires: the method of the same name returns the whole save.
-OWN_GAME = ('quiet', 'hotseat', 'handover', 'scripts', 'opening', 'guest', 'council', 'caravan')
+OWN_GAME = ('quiet', 'hotseat', 'handover', 'scripts', 'opening', 'guest', 'council', 'caravan', 'card')
 
 
 def build(games, key):
@@ -217,6 +218,16 @@ class Games:
             save.set('leader', leader, LEADER_STATUS, 'B', ON_DUTY)
             save.set('leader', leader, LEADER_EMPLOYER, 'B', 0)
         save.set('player', 0, PLAYER_MONEY, 'i', 2000)
+        return save
+
+    def card(self):
+        """The only map of "one map", its rival's colonies the player's own: the next turn wins the campaign."""
+        save = self.campaign('card', 'one-map', ['key enter'] * 8)
+        star = self.home_star(save, 1)
+        for colony in save.colonies_of(1):
+            save.set('colony', colony, COLONY_OWNER, 'B', 0)
+        save.set('star', star, STAR_CONTROLLER, 'B', 0)
+        save.set('star', star, STAR_COLONIES, 'B', 1)
         return save
 
     # ---- windows that wait when a save is loaded -------------------------------------------------------------------
