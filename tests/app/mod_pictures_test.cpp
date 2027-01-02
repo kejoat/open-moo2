@@ -311,7 +311,7 @@ TEST_CASE("mod pictures: an empty folder is no mod and no fault (#3029)", "[app]
         const auto shelf = app::look_at_mods(p.options, p.session);
         REQUIRE(shelf.files.size() == 1);
         CHECK_FALSE(shelf.files[0].read.mod);
-        CHECK(shelf.files[0].read.problems.front().text.en.find("mod.json") != std::string::npos);
+        CHECK(shelf.files[0].read.problems.front().sentence(Language::english).starts_with("mod.json: "));
     }
 }
 
