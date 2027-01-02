@@ -582,19 +582,33 @@ TEST_CASE("turn links: refusing one's own election delays war until the treaty u
         t.players.w16(1, kPopulation, 61);
         t.players.w8(0, kTreaty + 1, 2);
         t.players.w8(1, kTreaty, 2);
+        constexpr int kTrade = dip::kTrade, kResearch = dip::kResearch, kTribute = dip::kTribute;
+        const auto pacts = [&t] {
+            return std::array{t.players.u8(0, kTrade + 1), t.players.u8(1, kTrade), t.players.u8(0, kResearch + 1),
+                              t.players.u8(1, kResearch), t.players.u8(1, kTribute)};
+        };
+        for (const int pact : {kTrade, kResearch}) {
+            t.players.w8(0, pact + 1, 1);
+            t.players.w8(1, pact, 1);
+        }
+        t.players.w8(1, kTribute, 1);  // the candidate pays the person
+        const auto agreed = pacts();
         lock_treaty(t.players, 0, 1, 35032);
         REQUIRE(run_only(t, rules, kStepCouncilTrigger, human_votes({.vote = 0, .answer = answer})).ok);
         REQUIRE(t.council.session == council_human_elected);
         CHECK(t.players.mark(kCouncilWars + 1) == (answer == 1 ? 1U : 0U));
         CHECK(t.players.u8(0, kTreaty + 1) == 2);
+        CHECK(pacts() == agreed);
         REQUIRE(t.stardate == 35031);  // run_only advances the date, too
         REQUIRE(run_only(t, rules, kStepDiplomacyAttitudeDrift).ok);
         CHECK(t.players.u8(0, kTreaty + 1) == 2);
+        CHECK(pacts() == agreed);
         REQUIRE(t.stardate == 35032);
         REQUIRE(run_only(t, rules, kStepDiplomacyAttitudeDrift).ok);
         CHECK((t.players.u8(0, kTreaty + 1) >= 4) == (answer == 1));
         CHECK(t.players.u8(1, kTreaty) == t.players.u8(0, kTreaty + 1));
         CHECK(t.players.mark(kCouncilWars + 1) == 0);
+        CHECK(pacts() == (answer == 1 ? decltype(agreed){} : agreed));  // all of it ends with the war
         // The person is told why, once, and nobody else.
         const auto told = [&t] {
             std::vector<std::pair<int, int>> out;
