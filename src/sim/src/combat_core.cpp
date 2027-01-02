@@ -159,7 +159,7 @@ bool Combat::drifts(int i) const {
 }
 
 // Combat speed: drive damage, bonuses and slowing beams (0 without a drive or in a black hole).
-int combat_speed(const CombatState& state, int i, std::uint32_t* faults) {
+int combat_speed(const CombatState& state, const CombatRules& rules, int i, std::uint32_t* faults) {
     const auto div = [faults](std::int64_t a, std::int64_t b) -> std::int64_t {
         if (b == 0) {
             if (faults != nullptr) {
@@ -177,7 +177,7 @@ int combat_speed(const CombatState& state, int i, std::uint32_t* faults) {
     if ((S.u8(i, sf::drive) != 0 || ship_drifts(state, i)) && S.u8(i, sf::black_hole_by) == 0xFF) {
         int base = S.u8(i, sf::base_speed);
         if (has(sf::specials, sp::speed_plus5) && !has(sf::damaged_specials, sp::speed_plus5)) {
-            base += 5;
+            base += rules.speed_bonus[2];
         }
         std::int64_t v = 0;
         const int owner = S.u8(i, sf::owner);
@@ -196,10 +196,10 @@ int combat_speed(const CombatState& state, int i, std::uint32_t* faults) {
             v = 0;
         }
         if (!lay.special(owner) && state.players.u8(owner, pf::fast_ships) != 0) {
-            v += 4;
+            v += rules.speed_bonus[3];
         }
         v = s16(v);
-        // Each slowing beam on the ship takes a share; hull class + 1 of them hold it.
+        // Each slowing beam on the ship takes a share, up to the number that stops its hull.
         if (v >= 1) {
             int beams = 0;
             for (int j = 0; j < state.count; ++j) {
@@ -212,11 +212,12 @@ int combat_speed(const CombatState& state, int i, std::uint32_t* faults) {
                     }
                 }
             }
-            const int need = S.u8(i, sf::hull_class) + 1;
+            const auto hull = static_cast<std::size_t>(S.u8(i, sf::hull_class));
+            const int need = hull < rules.tractors.size() ? rules.tractors[hull] : static_cast<int>(hull) + 1;
             if (s16(beams) < need) {
                 v = s16(v - div(static_cast<std::int64_t>(s16(beams)) * v, need));
-                if (v < 1) {
-                    v = 1;
+                if (v < rules.minimum_speed[0]) {
+                    v = rules.minimum_speed[0];
                 }
             } else {
                 v = 0;
@@ -228,7 +229,7 @@ int combat_speed(const CombatState& state, int i, std::uint32_t* faults) {
 }
 
 int Combat::speed_now(int i) const {
-    return combat_speed(s_, i, &faults_);
+    return combat_speed(s_, r_, i, &faults_);
 }
 
 // Speed now; a ship that cannot move stops retreating.

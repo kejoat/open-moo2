@@ -160,10 +160,18 @@ void missiles(RuleWriter& w) {
         .part()
         .say(
             "Fighters fly to the target, attack, come home for new ammunition and start again. If their ship is lost "
-            "by then, so are they. Every better drive makes missiles and fighters faster{?t, but not torpedoes}.",
+            "by then, so are they.",
             "Jäger fliegen zum Ziel, greifen an, kehren für neue Munition zurück und starten wieder. Ist ihr Schiff "
-            "bis dahin verloren, sind sie es auch. Jeder bessere Antrieb macht Raketen und Jäger "
-            "schneller{?t, Torpedos nicht}.");
+            "bis dahin verloren, sind sie es auch.");
+    const sim::CombatRules& combat = w.rules().combat;
+    if (combat.speed_bonus[0] == battle_rule_defaults::speed_bonus.values[0]) {
+        w.say("Every better drive makes missiles and fighters faster{?t, but not torpedoes}.",
+              "Jeder bessere Antrieb macht Raketen und Jäger schneller{?t, Torpedos nicht}.");
+    } else if (combat.speed_bonus[0] > 0) {
+        w.say("Each drive level adds %1 to missile and fighter speed{?t, with torpedoes keeping their own speed}.",
+              "Jede Antriebsstufe erhöht das Tempo von Raketen und Jägern um %1{?t, Torpedos behalten ihr Tempo}.",
+              {num(combat.speed_bonus[0])});
+    }
 }
 
 // How many weapons of a kind (1 missiles, 2 torpedoes) take a modification, and how many there are: what the design

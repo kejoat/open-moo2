@@ -25,7 +25,6 @@ inline constexpr int kDesignScratchSlot = 5;  // the sixth record: the working s
 inline constexpr int kDesignWeaponCountMax = 99;
 inline constexpr int kDesignLargestHull = 5;  // has one picture (43) instead of eight
 inline constexpr int kDesignLargestPicture = 43;
-inline constexpr std::array<int, 5> kDesignRacks{2, 5, 10, 15, 20};  // the ammunition the rack list offers
 
 // One row of the shield or computer box: type 0 = none, then the known types.
 struct DesignPartOption {

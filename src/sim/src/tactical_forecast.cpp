@@ -114,6 +114,10 @@ ShotForecast TacticalBattle::shot_forecast(int ship, int weapon, int mods, int t
         case 1:
         case 2: {
             int damage = c_.missile_start_damage(weapon, mods, owner);
+            if (r_.has_own_dissipation(weapon) && target >= 0 && (mods & 0x20) == 0) {
+                const int cells = (is_stack ? range_to_stack(ship, target) : range_to_ship(ship, target)) * 3;
+                damage = std::max(0, damage - r_.dissipation(weapon) * cells);
+            }
             if (planet && w.kind == 2) {
                 damage /= 2;
             }
@@ -125,7 +129,12 @@ ShotForecast TacticalBattle::shot_forecast(int ship, int weapon, int mods, int t
             f.low = w.dmin * ordnance(owner) / 100;
             f.high = w.dmax * ordnance(owner) / 100;
             break;
-        default:  // fighters and devices have no damage of their own
+        case 4:
+            if (weapon >= 0x1C && weapon <= 0x1F) {
+                f.shots = r_.fighter_shots[static_cast<std::size_t>(weapon - 0x1C)];
+            }
+            break;
+        default:  // devices have no damage of their own
             break;
     }
     OPENMOO2_LOG_TRACE("sim", "forecast: ship {} weapon {} at {} {}: {} %, damage {}..{}, {} shots", ship, weapon,

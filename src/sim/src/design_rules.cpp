@@ -23,10 +23,36 @@ Expected<bool, std::string> known_technologies(const RuleFile& f, std::string_vi
 }  // namespace
 
 using namespace rule_read;
+namespace defaults = battle_rule_defaults;
+
+// Look up a rack by its persistent identifier, keeping older custom counts.
+int DesignRules::shots_for_rack(int id) const noexcept {
+    const auto at = std::ranges::find(kDesignRacks, id);
+    return at == kDesignRacks.end() ? id : rack_shots[static_cast<std::size_t>(at - kDesignRacks.begin())];
+}
+
+int DesignRules::cost_for_rack(int id) const noexcept {
+    const auto at = std::ranges::find(kDesignRacks, id);
+    return at == kDesignRacks.end() ? 0 : rack_cost[static_cast<std::size_t>(at - kDesignRacks.begin())];
+}
+
+int DesignRules::space_for_rack(int id) const noexcept {
+    const auto at = std::ranges::find(kDesignRacks, id);
+    return at == kDesignRacks.end() ? 0 : rack_space[static_cast<std::size_t>(at - kDesignRacks.begin())];
+}
 
 // All design.* tables; the research columns are taken from the research tables.
 Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f) {
     DesignRules r;
+    OPENMOO2_TRY(battle_row(f, defaults::rack_shots, r.rack_shots));
+    OPENMOO2_TRY(battle_row(f, defaults::rack_cost, r.rack_cost));
+    OPENMOO2_TRY(battle_row(f, defaults::rack_space, r.rack_space));
+    OPENMOO2_TRY(battle_row(f, defaults::arc_cost, r.arc_cost));
+    OPENMOO2_TRY(battle_row(f, defaults::arc_space, r.arc_space));
+    OPENMOO2_TRY(battle_row(f, defaults::speed_bonus, r.speed_bonus));
+    if (f.find("movement.fast_ships_bonus") != nullptr) {
+        OPENMOO2_TRY(scalar(f, "movement.fast_ships_bonus", r.fast_ships_parsecs, 0, 100));
+    }
     constexpr std::int32_t lo = -100000;
     constexpr std::int32_t hi = 1'000'000;
     OPENMOO2_TRY(matrix(f, "design.hull", r.hull, 0, hi));

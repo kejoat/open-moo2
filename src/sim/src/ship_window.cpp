@@ -96,7 +96,7 @@ RecordTable refitted_ships(const TurnState& ts, const TurnRules& rules, int ship
 }
 
 // The shield points and the combat speed fall with the system's damage (0x4CB1E).
-void fill_damaged_values(RecordTable& r, bool fast_owner) {
+void fill_damaged_values(RecordTable& r, const CombatRules& rules, bool fast_owner) {
     const int shield_max = r.i16(0, sf::shield_hp_max);
     if (r.u8(0, sf::shield_type) != 0 && shield_max > 0) {
         const int shield = (r.i16(0, sf::shield_hp) * r.i16(0, sf::shield_max) + shield_max - 1) / shield_max;
@@ -104,11 +104,12 @@ void fill_damaged_values(RecordTable& r, bool fast_owner) {
     }
     const int drive = r.i16(0, sf::drive_max);
     const int stop = drive * 2 / 3;  // at a third of damage the drive gives out
-    int speed = r.u8(0, sf::base_speed) + (works(r, kFasterSpecial) ? 5 : 0);
+    int speed = r.u8(0, sf::base_speed) + (works(r, kFasterSpecial) ? rules.speed_bonus[2] : 0);
     if (drive > stop) {
         speed = std::max(speed * (r.i16(0, sf::drive_hp) - stop) / (drive - stop), 0);
     }
-    r.w16(0, sf::speed, speed + (fast_owner ? 4 : 0));
+    speed += fast_owner ? rules.speed_bonus[3] : 0;
+    r.w16(0, sf::speed, speed > 0 ? std::max(speed, rules.minimum_speed[0]) : speed);
 }
 
 }  // namespace
@@ -148,7 +149,7 @@ ShipWindowView campaign_ship_window(TurnState& ts, const TurnRules& rules, int s
     constexpr int kLargestHull = 5, kLargestPicture = 0x2B;
     r.w16(0, kPicture, r.u8(0, sf::hull_class) == kLargestHull ? kLargestPicture : ts.ships.i8(ship, kShPicture));
     const int owner = r.u8(0, sf::owner);
-    fill_damaged_values(r, !layout_of(ts.players).special(owner) && ts.players.u8(owner, kPlFast) != 0);
+    fill_damaged_values(r, rules.combat, !layout_of(ts.players).special(owner) && ts.players.u8(owner, kPlFast) != 0);
     const ShipDetails d = ship_details(ts, rules, ship);
     r.w16(0, sf::beam_attack, d.attack);
     r.w16(0, sf::beam_defence, d.defence);

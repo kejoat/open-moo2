@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+# Battle behaviour and rack sizing. The defaults were implicit in older rule sets.
+openmoo2-rules 1
+ruleset classic-1.31
+
+# Columns: missile types 14..17, torpedoes 18..19, torpedoes 20 and 40, fast modification (added).
+table combat.missile_speed 1 4
+12 20 24 4
+
+# Columns of both rows: missile types 14..17. Defence is added after the speed multiplier.
+table combat.missile_defence 1 4
+-10 15 40 70
+table combat.missile_hp 1 4
+4 8 12 16
+
+# Columns of all three rows: flyer types 28..31. HP is scaled by the owner's armour.
+table combat.fighter_speed 1 4
+6 8 8 10
+table combat.fighter_hp 1 4
+6 10 8 4
+table combat.fighter_shots 1 4
+1 2 1 4
+
+# Speed multiplier for stack defence, then the fighter beam attack bonus.
+table combat.flyer_defence 1 2
+5 50
+
+# HP per torpedo; damage lost per 20 pixels flown for torpedo types 20 and 40.
+table combat.torpedo_hp 1 1
+5
+table combat.torpedo_loss 1 2
+5 15
+
+# Slowing beams needed to stop hull classes 0..8.
+table combat.tractors_to_hold 1 9
+1 2 3 4 5 6 7 8 9
+
+# Range bands for beams and torpedo 40, then the distance a tractor can keep holding.
+table combat.weapon_reach 1 2
+8 5
+table combat.tractor_reach 1 1
+4
+
+# Radius in tactical pixels against ships or stacks, by effect kind: weapons 44, 36, 13, small and large explosion.
+# 0 uses half the effect picture's width, as in older rule sets.
+table combat.blast_ships 1 5
+0 0 0 0 0
+table combat.blast_stacks 1 5
+0 0 0 0 0
+
+# Stack speed per drive level, fast race's flyer bonus, engine device bonus, fast race's ship bonus.
+table combat.speed_bonus 1 4
+2 4 5 4
+# Speed floor for a mobile ship partially held by slowing beams.
+table combat.minimum_speed 1 1
+1
+
+# Columns of all three rows are the five rack choices (stored identifiers 2, 5, 10, 15, 20).
+table design.rack_shots 1 5
+2 5 10 15 20
+table design.rack_cost 1 5
+10 20 30 35 40
+table design.rack_space 1 5
+10 20 30 35 40
+
+# Percent surcharges for a side arc and an all-round arc, respectively.
+table design.arc_cost 1 2
+25 50
+table design.arc_space 1 2
+25 50

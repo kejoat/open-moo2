@@ -9,36 +9,34 @@
 
 namespace openmoo2::sim {
 
-// Speed of a stack by weapon; better drives and the fast ships trait add, one modification +4.
+// Speed of a stack by weapon. Better drives, a racial trait and the fast modification add to it.
 int Combat::missile_speed(int weapon, int mods, int owner) const {
     const int w = weapon & 0xFFFF;
     owner = s16(owner);
     const bool players = !layout_of(s_.players).special(owner);
     const bool fast = players && s_.players.u8(owner, pf::fast_ships) != 0;
-    bool drive = true;
+    bool drive = true, flyer = true;
     int v = 0;
     if (w >= 0xE && w <= 0x11) {
-        v = 12;
+        v = r_.missile_speed[0];
     } else if (w == 0x12 || w == 0x13) {
-        v = 20;
+        v = r_.missile_speed[1];
         drive = false;
     } else if (w == 0x14 || w == 0x28) {
-        v = 24;
+        v = r_.missile_speed[2];
         drive = false;
-    } else if (w == 0x1C) {
-        v = fast ? 10 : 6;
-    } else if (w == 0x1D || w == 0x1E) {
-        v = fast ? 12 : 8;
-    } else if (w == 0x1F) {
-        v = fast ? 14 : 10;
+    } else if (w >= 0x1C && w <= 0x1F) {
+        v = r_.fighter_speed[static_cast<std::size_t>(w - 0x1C)] + (fast ? r_.speed_bonus[1] : 0);
+    } else {
+        flyer = false;
     }
     if (drive) {
-        v += (hooks.best_drive(owner) - 1) * 2;
+        v += (hooks.best_drive(owner) - 1) * r_.speed_bonus[0];
     }
     if ((mods & 0x1000) != 0) {
-        v += 4;
+        v += r_.missile_speed[3];
     }
-    return v;
+    return flyer ? std::max(v, 1) : v;
 }
 
 // Best skill for fighters among the side's officers.
@@ -59,10 +57,10 @@ int Combat::fleet_pilot_bonus(int owner) const {
     return best;
 }
 
-// Missile defence value of a stack: speed times 5 plus the type's bonus.
+// Defence value of a stack: speed times the defence multiplier plus the type's bonus.
 int Combat::missile_dcv(int weapon, int owner, int mods) const {
     // the original asks for the speed without the stack's modifiers: a faster stack is no harder to hit
-    int v = missile_speed(weapon, r_.fix_damage_quirks ? mods : 0, owner) * 5;
+    int v = missile_speed(weapon, r_.fix_damage_quirks ? mods : 0, owner) * r_.flyer_defence[0];
     int bonus = 0;
     if (r_.weapon(weapon).kind == 4) {
         bonus = fleet_pilot_bonus(owner);
@@ -71,8 +69,8 @@ int Combat::missile_dcv(int weapon, int owner, int mods) const {
         }
     }
     const int w = weapon & 0xFFFF;
-    if (w < 0x12) {
-        v += w == 0xE ? -10 : w == 0xF ? 15 : w == 0x10 ? 40 : w == 0x11 ? 70 : 0;
+    if (w >= 0xE && w < 0x12) {
+        v += r_.missile_defence[static_cast<std::size_t>(w - 0xE)];
     } else if (w >= 0x1C && w <= 0x1F) {
         v += bonus;
     }
@@ -87,7 +85,7 @@ int Combat::fighter_attack(int owner) const {
     if (!layout_of(s_.players).special(s16(owner))) {
         v += s_.players.i8(owner, pf::race_attack);
     }
-    return s16(v + fleet_pilot_bonus(owner) + 50);
+    return s16(v + fleet_pilot_bonus(owner) + r_.flyer_defence[1]);
 }
 
 // Hit points of one unit of a stack (one modification doubles them); nullopt = the weapon has no units.
@@ -95,11 +93,11 @@ std::optional<int> Combat::missile_hits(int weapon, int owner, int mods) const {
     const int w = weapon & 0xFFFF;
     int v = 0;
     if (w >= 0xE && w <= 0x11) {
-        v = (w - 0xD) * 4;
+        v = r_.missile_hp[static_cast<std::size_t>(w - 0xE)];
     } else if ((w >= 0x12 && w <= 0x14) || w == 0x28) {
-        v = 5;
+        v = r_.torpedo_hp[0];
     } else if (w >= 0x1C && w <= 0x1F) {
-        const int k = w == 0x1C ? 6 : w == 0x1D ? 10 : w == 0x1E ? 8 : 4;
+        const int k = r_.fighter_hp[static_cast<std::size_t>(w - 0x1C)];
         const int armour = hooks.best_armour(owner);
         const int bonus = armour >= 0 && armour < 7 ? r_.armour_bonus[static_cast<std::size_t>(armour)] : 0;
         v = static_cast<int>((bonus + 100) * k / 200);
@@ -205,10 +203,10 @@ int Combat::missile_damage_per_hit(int m) {
         std::int64_t cut = 0;
         if (w == 0x14) {
             const int left = s16(missile_speed(0x14, s16(mods), owner) * 20 - K.i16(m, mf::flight) - 20);
-            cut = tdiv(std::max(left, 0), 20) * 5;
+            cut = tdiv(std::max(left, 0), 20) * r_.dissipation(w);
         } else {
             const int left = s16(10000 - K.i16(m, mf::flight) - 20);
-            cut = tdiv(std::max(left, 0), 20) * 15;
+            cut = tdiv(std::max(left, 0), 20) * r_.dissipation(w);
         }
         dmg = s16(dmg) - cut;
         if (s16(dmg) <= 0) {

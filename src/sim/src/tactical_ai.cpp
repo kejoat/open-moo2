@@ -78,16 +78,16 @@ int TacticalBattle::weapon_in_range(int k, int i, int t, int flag, int rng, bool
     r = s16(r);
     const int kind = w_kind(w);
     if (kind == 0) {
-        return r > 8 ? 0 : 1;
+        return r > r_.reach[0] ? 0 : 1;
     }
     if (kind == 1 || kind == 2 || kind == 4) {
-        if (w == 0x13 && r > 8) {
+        if (w == 0x13 && r > r_.reach[0]) {
             return 0;
         }
         if (w != 0x28) {
             return 1;
         }
-        return r > 5 ? 0 : 1;
+        return r > r_.reach[1] ? 0 : 1;
     }
     if (kind == 3) {
         const int ok = (c_.has_special(i, 0x23) != 0 ? r > 4 : r > 1) ? 0 : 1;
@@ -100,7 +100,7 @@ int TacticalBattle::weapon_in_range(int k, int i, int t, int flag, int rng, bool
         int reach = -1;
         switch (w) {
             case 0x27:
-                reach = 4;
+                reach = r_.tractor_reach[0];
                 break;
             case 0x20:
             case 0x24:
@@ -242,7 +242,8 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
             band = std::min(band * 2, 8);
         }
         const int b = c_.has_special(a, sp::range_third) == 1 ? s16(band) / 3 : s16(band);
-        hit = s16(range_word(b));
+        const bool own_reach = r_.reach[0] != battle_rule_defaults::reach.values[0];
+        hit = s16(range_word(own_reach ? std::min(b, 8) : b));
         const int wflags = w_flags(w);
         if ((wflags & 2) != 0) {
             hit = s16(hit << 1);
@@ -252,7 +253,7 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
             pct += 50;
         }
         if ((mods & 0x20) == 0 && (wflags & 4) == 0) {
-            pct += range_word(9 + band);
+            pct += range_word(9 + (own_reach ? std::min(band, 8) : band));
         }
         if ((mods & 4) != 0) {
             hit = s16(hit + 25);
@@ -298,7 +299,7 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
 
 // Expected damage of `units` missiles, torpedoes or fighters of weapon w on ship t.
 // Sums of damage run in 16 bits with a sign in 1.31: from 32,768 to 65,535 they are below zero (volley()).
-int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int owner) {
+int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int owner, int cells) {
     const RecordTable& S = ships();
     t = s16(t);
     w = s16(w);
@@ -330,7 +331,10 @@ int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int
         const bool strikes = r_.officers_help_fighters && w != 0x1C;  // shuttles carry troops
         const int percent = strikes ? c_.fighter_percent(owner) : ordnance(owner);
         const std::int64_t v = (tdiv64(static_cast<std::int64_t>(s16(d)) * percent, 100) - s) * s16(units);
-        return std::max(volley(v + v), 0);
+        const auto fighter = static_cast<std::size_t>(w - 0x1C);
+        const auto attacks = r_.fighter_shots[fighter];
+        const auto original = battle_rule_defaults::fighter_shots.values[fighter];
+        return std::max(volley((v + v) * attacks / original), 0);
     }
     // Missiles and torpedoes: modifications, the target's missile defence and cloak.
     std::int64_t d = w_dmax(w);
@@ -363,7 +367,11 @@ int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int
     } else if ((mods & 0x400) != 0) {
         md = md / 2;
     }
-    if (w == 0x14 || (w == 0x28 && (mods & 0x20) == 0)) {
+    if (r_.has_own_dissipation(w)) {
+        if ((mods & 0x20) == 0) {
+            d = std::max<std::int64_t>(0, d - r_.dissipation(w) * cells);
+        }
+    } else if (w == 0x14 || (w == 0x28 && (mods & 0x20) == 0)) {
         d = tdiv64(s16(d), 2);
     }
     d = volley((d - s) * s16(units));
@@ -444,8 +452,10 @@ int TacticalBattle::expected_slot_damage(int a, int k, int t, int is_stack, int 
         }
         if (s16(units) > 0) {
             if (kind == 1 || kind == 4 || kind == 2) {
-                total =
-                    static_cast<std::uint32_t>(volley(expected_stack_damage(t, w, units, mods, S.u8(a, sf::owner))));
+                const int cells =
+                    r_.has_own_dissipation(w) ? (is_stack != 0 ? range_to_stack(a, t) : range_to_ship(a, t)) * 3 : 0;
+                total = static_cast<std::uint32_t>(
+                    volley(expected_stack_damage(t, w, units, mods, S.u8(a, sf::owner), cells)));
             } else if (kind == 0 || kind == 3) {
                 total = static_cast<std::uint32_t>(expected_beam_damage(a, k, t, units, r, is_stack));
             } else if (kind == 5) {
@@ -479,7 +489,9 @@ int TacticalBattle::overkill(int t) {
         const RecordTable& K = stacks();
         if (stack_aims_at(k, t) && K.i16(k, mf::ship) != t) {
             const int owner = c_.stack_side(k);
-            total += expected_stack_damage(t, K.i16(k, mf::weapon), K.i16(k, mf::count), K.i16(k, mf::mods), owner);
+            const int weapon = K.i16(k, mf::weapon);
+            const int cells = r_.has_own_dissipation(weapon) ? range_to_stack(t, k) * 3 : 0;
+            total += expected_stack_damage(t, weapon, K.i16(k, mf::count), K.i16(k, mf::mods), owner, cells);
         }
     }
     const int tot = volley(total);
@@ -1108,24 +1120,31 @@ bool TacticalBattle::stacks_incoming(int i) const {
 
 // 0x27f9f: whether a sphere round ship a hurts the enemy at least as much as the own side: ships within range 2 (twice
 // at range 1) and the units of the stacks within range 2 (not torpedoes) are weighed against each other.
-bool TacticalBattle::sphere_safe(int a) const {
+bool TacticalBattle::sphere_safe(int a, int weapon) const {
     const RecordTable& S = ships();
     const RecordTable& K = stacks();
     a = s16(a);
     int own = 0;
     int foes = 0;
+    const auto blast = static_cast<std::size_t>(weapon == 0x24 ? 1 : 2);
     for (int i = 1; i < count(); ++i) {
         if (S.u8(i, sf::removed) != 0 || i == a || c_.in_stasis(i) || out_of_reach(i)) {
             continue;
         }
         const int r = s16(range_to_ship(a, i));
-        const int near = r <= 1 ? 2 : r == 2 ? 1 : 0;
+        const bool reached = r_.blast_ships[blast] != 0 ? blast_reaches(weapon, a, i, false).value_or(false) : r <= 2;
+        const int near = reached ? (r <= 1 ? 2 : 1) : 0;
         (S.u8(i, sf::owner) == S.u8(a, sf::owner) ? own : foes) += near;
     }
     std::int64_t v = 15LL * foes - 10LL * own;
     for (int k = 0; k < kTacticalStacks; ++k) {
         const int w = K.i16(k, mf::weapon);
-        if (w <= 0 || w_kind(w) == 2 || s16(range_to_stack(a, k)) >= 3) {
+        if (w <= 0 || w_kind(w) == 2) {
+            continue;
+        }
+        const bool reached = r_.blast_stacks[blast] != 0 ? blast_reaches(weapon, a, k, true).value_or(false)
+                                                         : s16(range_to_stack(a, k)) <= 2;
+        if (!reached) {
             continue;
         }
         const bool fighters = w_kind(w) == 4;
@@ -1481,7 +1500,7 @@ void TacticalBattle::ai_ship_turn() {
                 }
                 const int w = S.i16(cur, slot_off(k, sf::w_id));
                 int tgt = -1;
-                if ((w == 0xD && stacks_incoming(cur)) || ((w == 0x24 || w == 0xD) && !sphere_safe(cur)) ||
+                if ((w == 0xD && stacks_incoming(cur)) || ((w == 0x24 || w == 0xD) && !sphere_safe(cur, w)) ||
                     (w == 0x20 && s16(stasis_count(owner)) < 2)) {
                     tgt = -1;
                 } else {

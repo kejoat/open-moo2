@@ -400,11 +400,31 @@ TEST_CASE("ship design: arithmetic helpers keep the original's rounding", "[ship
     CHECK(ShipDesign::space_given_m(100, 1, 0) == 80);
     CHECK(ShipDesign::space_given_m(100, 7, 1) == 40);
     CHECK(ShipDesign::space_given_m(100, 3, 2) == 100);
-    CHECK(ShipDesign::ammo_add(10) == 30);
-    CHECK(ShipDesign::ammo_add(3) == 0);
-    CHECK(ShipDesign::arc_bonus(0, 4) == 25);
-    CHECK(ShipDesign::arc_bonus(0, 0x10) == 50);
-    CHECK(ShipDesign::arc_bonus(1, 0x10) == 0);
+    const DesignRules rules = classic_rules().design;
+    CHECK(rules.cost_for_rack(10) == 30);
+    CHECK(rules.space_for_rack(3) == 0);
+    CHECK(rules.shots_for_rack(3) == 3);
+}
+
+TEST_CASE("weapon mods: the design prices arcs and racks from their own rows", "[ship_design][weapon-mods]") {
+    DesignRules rules = classic_rules().design;
+    DesignState state;
+    state.players = RecordTable(kDesignPlayerRecord, 2);
+    const ShipDesign design(rules, state);
+    const auto beam_cost = design.weapon_cost(1, 1, 4, 0, 0);
+    const auto beam_space = design.weapon_space(0, 1, 1, 4, 0, 0);
+    const auto missile_cost = design.weapon_cost(14, 1, 0x10, 5, 0);
+    const auto missile_space = design.weapon_space_no_mini(14, 0x10, 5, 0);
+    rules.arc_cost[0] = 100;
+    rules.rack_space[1] = 60;
+    CHECK(design.weapon_cost(1, 1, 4, 0, 0) > beam_cost);
+    CHECK(design.weapon_space(0, 1, 1, 4, 0, 0) == beam_space);
+    CHECK(design.weapon_space_no_mini(14, 0x10, 5, 0) == missile_space + 40);
+    CHECK(design.weapon_cost(14, 1, 0x10, 5, 0) == missile_cost);
+    rules.arc_space[0] = 100;
+    rules.rack_cost[1] = 60;
+    CHECK(design.weapon_space(0, 1, 1, 4, 0, 0) > beam_space);
+    CHECK(design.weapon_cost(14, 1, 0x10, 5, 0) > missile_cost);
 }
 
 TEST_CASE("ship design: the port reproduces the model on the generated cases", "[ship_design]") {

@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "openmoo2/core/battle_rule_defaults.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/rule_file.hpp"
@@ -96,6 +97,17 @@ Expected<bool, std::string> row(const RuleFile& f, std::string_view name, std::a
 inline Expected<bool, std::string> scalar(const RuleFile& f, std::string_view name, std::int32_t& out, std::int32_t lo,
                                           std::int32_t hi) {
     return read_table(f, name, 1, 1, lo, hi, [&out](std::uint32_t, std::uint32_t, std::int32_t v) { out = v; });
+}
+
+// Older base folders can omit these rows. Once present, each row has the same checks as any other rule table.
+template <std::size_t N>
+Expected<bool, std::string> battle_row(const RuleFile& f, const battle_rule_defaults::Row<N>& defaults,
+                                       std::array<std::int32_t, N>& out) {
+    if (f.find(defaults.name) == nullptr) {
+        out = defaults.values;
+        return true;
+    }
+    return row(f, defaults.name, out, defaults.minimum, defaults.maximum);
 }
 
 // A limit that is narrower than the one the table was read with (#1983): a number outside it is refused, but a game

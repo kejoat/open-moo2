@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <string>
 
+#include "openmoo2/core/battle_rule_defaults.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/damage_fixes.hpp"
@@ -37,8 +38,29 @@ enum class BlackHoleTie : std::uint8_t { as_original, all_lost, defender_lost };
 // original's, or more, so that a strong attack can miss from far away, too (Combat::beam_threshold, least_throw).
 enum class DistanceWeight : std::uint8_t { very_weak, weak, as_original, strong, very_strong };
 
+// The weapon behaviour rows that mods can change in the Remake.
+struct CombatBattleValues {
+    friend bool operator==(const CombatBattleValues&, const CombatBattleValues&) = default;
+    std::array<std::int32_t, 4> missile_speed = battle_rule_defaults::missile_speed.values;
+    std::array<std::int32_t, 4> missile_defence = battle_rule_defaults::missile_defence.values;
+    std::array<std::int32_t, 4> missile_hp = battle_rule_defaults::missile_hp.values;
+    std::array<std::int32_t, 4> fighter_speed = battle_rule_defaults::fighter_speed.values;
+    std::array<std::int32_t, 4> fighter_hp = battle_rule_defaults::fighter_hp.values;
+    std::array<std::int32_t, 4> fighter_shots = battle_rule_defaults::fighter_shots.values;
+    std::array<std::int32_t, 2> flyer_defence = battle_rule_defaults::flyer_defence.values;
+    std::array<std::int32_t, 1> torpedo_hp = battle_rule_defaults::torpedo_hp.values;
+    std::array<std::int32_t, 2> torpedo_loss = battle_rule_defaults::torpedo_loss.values;
+    std::array<std::int32_t, 9> tractors = battle_rule_defaults::tractors.values;
+    std::array<std::int32_t, 2> reach = battle_rule_defaults::reach.values;
+    std::array<std::int32_t, 1> tractor_reach = battle_rule_defaults::tractor_reach.values;
+    std::array<std::int32_t, 5> blast_ships = battle_rule_defaults::blast_ships.values;
+    std::array<std::int32_t, 5> blast_stacks = battle_rule_defaults::blast_stacks.values;
+    std::array<std::int32_t, 4> speed_bonus = battle_rule_defaults::speed_bonus.values;
+    std::array<std::int32_t, 1> minimum_speed = battle_rule_defaults::minimum_speed.values;
+};
+
 // The combat values of one rule set.
-struct CombatRules {
+struct CombatRules : CombatBattleValues {
     friend bool operator==(const CombatRules&, const CombatRules&) = default;
     std::array<std::int32_t, 9> range_to_hit{};   // by range band
     std::array<std::int32_t, 9> range_damage{};   // by range band
@@ -80,6 +102,17 @@ struct CombatRules {
     bool computer_destroys_planets = false;                 // opt.combat.computer_destroys_planets (#1499)
     bool officers_help_fighters = false;                    // opt.combat.officers_help_fighters (#760)
     std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player
+
+    // Damage lost per 20 pixels, for the two weapons that dissipate in flight.
+    [[nodiscard]] int dissipation(int weapon) const noexcept {
+        return weapon == 0x14 ? torpedo_loss[0] : weapon == 0x28 ? torpedo_loss[1] : 0;
+    }
+
+    // The old estimates used a fixed loss. Keep that estimate unless this weapon's loss was changed.
+    [[nodiscard]] bool has_own_dissipation(int weapon) const noexcept {
+        return (weapon == 0x14 && torpedo_loss[0] != battle_rule_defaults::torpedo_loss.values[0]) ||
+               (weapon == 0x28 && torpedo_loss[1] != battle_rule_defaults::torpedo_loss.values[1]);
+    }
 
     // A weapon's row; an unknown id gives zeros.
     [[nodiscard]] CombatWeapon weapon(std::int32_t id) const noexcept {

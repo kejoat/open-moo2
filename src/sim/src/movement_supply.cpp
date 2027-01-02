@@ -212,7 +212,7 @@ int Movement::empire_speed(int player) const {
     const int drive = best_drive(player);
     int v = drive == 0 ? 0 : r_.drive_parsecs[static_cast<std::size_t>(drive - 1)];
     if (s_.players.u8(player, kPlFastShips) != 0) {
-        v += r_.fast_ships_bonus;
+        v = std::min(v + r_.fast_ships_bonus, 254);  // the all-ones speed byte denotes a jump
     }
     return v;
 }

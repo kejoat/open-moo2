@@ -49,7 +49,8 @@ inline constexpr std::uint32_t kAnyPlace = 0xFFFF'FFFF;
 
 // SHA-256 (hex) of the resolved values of a rule set: for every table in name order the text
 // "name rows cols v0 v1 ...\n". A table whose values the program held itself until now is left out while it still has
-// them (colony_rule_defaults.hpp). Independent of file order, comments and spacing (docs/design/save-sidecar.md).
+// them (colony_rule_defaults.hpp, battle_rule_defaults.hpp). Independent of file order, comments and spacing
+// (docs/design/save-sidecar.md).
 [[nodiscard]] std::string rule_set_hash(const RuleFile& rules);
 
 }  // namespace openmoo2

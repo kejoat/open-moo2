@@ -338,7 +338,8 @@ struct BeamAim {
 };
 
 // The speed of ship i now, from the state alone (0: it cannot move); `faults` counts divisions by zero.
-[[nodiscard]] int combat_speed(const CombatState& state, int i, std::uint32_t* faults = nullptr);
+[[nodiscard]] int combat_speed(const CombatState& state, const CombatRules& rules, int i,
+                               std::uint32_t* faults = nullptr);
 
 // The combat rules working on one battle's state.
 class Combat {

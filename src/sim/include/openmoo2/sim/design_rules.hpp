@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <string>
 
+#include "openmoo2/core/battle_rule_defaults.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
@@ -29,9 +30,22 @@ inline constexpr int kDesignFuels = 6;
 inline constexpr int kDesignAiWeightRows = 48;
 inline constexpr int kDesignAiDevices = 12;
 inline constexpr int kDesignAiWishes = 83;
+// Stable identifiers stored in the ship record for each rack choice.
+inline constexpr auto kDesignRacks = battle_rule_defaults::rack_shots.values;
+
+// Weapon behaviour rows used by the Remake design screen and ship calculations.
+struct DesignBattleValues {
+    std::array<std::int32_t, 5> rack_shots = battle_rule_defaults::rack_shots.values;
+    std::array<std::int32_t, 5> rack_cost = battle_rule_defaults::rack_cost.values;
+    std::array<std::int32_t, 5> rack_space = battle_rule_defaults::rack_space.values;
+    std::array<std::int32_t, 2> arc_cost = battle_rule_defaults::arc_cost.values;
+    std::array<std::int32_t, 2> arc_space = battle_rule_defaults::arc_space.values;
+    std::array<std::int32_t, 4> speed_bonus = battle_rule_defaults::speed_bonus.values;
+};
 
 // The design.* tables and the research columns the design routines read.
-struct DesignRules {
+struct DesignRules : DesignBattleValues {
+    std::int32_t fast_ships_parsecs = 2;
     bool fix_fighter_space = false;         // fix.ai.fighter_space (#1032; set per game, likewise)
     bool fix_heavy_mount = false;           // fix.ai.heavy_mount (#1740; likewise)
     bool fix_design_rival = false;          // fix.ai.design_rival (#1742; likewise)
@@ -81,6 +95,11 @@ struct DesignRules {
     std::array<std::int32_t, kResearchApps> app_field{};
     std::array<std::int32_t, kResearchApps> app_kind{};
     std::array<std::array<std::int32_t, 4>, kResearchFields> field_apps{};  // only `one_by_one` asks for them
+
+    // Ships built before installing a mod can have rack counts other than the five editor choices.
+    [[nodiscard]] int shots_for_rack(int id) const noexcept;
+    [[nodiscard]] int cost_for_rack(int id) const noexcept;
+    [[nodiscard]] int space_for_rack(int id) const noexcept;
 
     // Reads and validates every design.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<DesignRules, std::string> from_rule_file(const RuleFile& file);
