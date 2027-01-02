@@ -20,6 +20,7 @@ openmoo2_add_module(content
         src/prepared.cpp
         src/rule_set.cpp
         src/paths.cpp
+        src/picture_book.cpp
         src/source.cpp
         src/warnings.cpp
     DEPS openmoo2::sim openmoo2::formats openmoo2::core)
