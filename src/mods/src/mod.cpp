@@ -14,6 +14,7 @@
 #include <tuple>
 #include <utility>
 
+#include "openmoo2/core/battle_rule_defaults.hpp"
 #include "openmoo2/core/font_letters.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
@@ -1129,12 +1130,16 @@ private:
                                        places_of(found.known->first, limit, true)));
             return;
         }
-        if (!value.is_integer() || value.integer < limit.lowest || value.integer > limit.highest) {
+        const bool shuttle = found.known->first == battle_rule_defaults::fighter_shots.name && found.col == 0;
+        const int boarding_attempts = battle_rule_defaults::fighter_shots.values[0];
+        const int lowest = shuttle ? boarding_attempts : limit.lowest;
+        const int highest = shuttle ? boarding_attempts : limit.highest;
+        if (!value.is_integer() || value.integer < lowest || value.integer > highest) {
             fields.mistake(value.line,
-                           std::format("\"{}\" must be a whole number from {} to {}, not {}", shown, limit.lowest,
-                                       limit.highest, json_excerpt(value)),
-                           std::format("\"{}\" muss eine ganze Zahl von {} bis {} sein, nicht {}", shown, limit.lowest,
-                                       limit.highest, json_excerpt(value)));
+                           std::format("\"{}\" must be a whole number from {} to {}, not {}", shown, lowest, highest,
+                                       json_excerpt(value)),
+                           std::format("\"{}\" muss eine ganze Zahl von {} bis {} sein, nicht {}", shown, lowest,
+                                       highest, json_excerpt(value)));
             return;
         }
         mod_->numbers.push_back({.table = found.known->first,
