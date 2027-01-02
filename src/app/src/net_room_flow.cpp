@@ -138,7 +138,11 @@ ui::Transition open_there(Session& session, std::uint32_t address, bool others) 
     HostedGame* const game = hosted(session);
     if (game != nullptr) {
         if (const auto place = game->open_at(address, others); !place) {
-            return cannot_open(session, place.error());
+            OPENMOO2_LOG_WARN("app", "CHANGE in the room of a network game: {}", place.error());
+            if (!game->where().failed) {  // else the room itself says that nobody can join now
+                session.data_notice = words(session, "This address cannot be used now. The game stays where it was.",
+                                            "Diese Adresse geht gerade nicht. Das Spiel bleibt, wo es war.");
+            }
         }
     }
     return ui::Transition::pop();

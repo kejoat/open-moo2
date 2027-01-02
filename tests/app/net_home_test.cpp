@@ -375,7 +375,15 @@ TEST_CASE("network home: CHANGE to an address that cannot be opened leaves the g
     AtHome h("openmoo2-net-home-change-fails", kCards);
     h.o.open();
     h.broken = kOtherCard;
-    CHECK_FALSE(h.o.game().open_at(kOtherCard, false).has_value());
+    h.o.press(Action::who);
+    h.o.answers(0);
+    h.o.rounds(3);
+    // The box closes, and a sentence over the room says why nothing has changed (#3016).
+    CHECK(box_says(h.o.host).find("cannot be used now") != std::string::npos);
+    h.o.rounds(60);
+    click_at(*h.o.host.screens, kSomewhere);
+    h.o.rounds(3);
+    REQUIRE(h.o.host.shown() == "net-room");
     CHECK(h.open == kHome);
     CHECK_FALSE(h.o.game().waiting_room().failed);
     CHECK(h.view().place.ends_with("192.168.1.20:47624"));
