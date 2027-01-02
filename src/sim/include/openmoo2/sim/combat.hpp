@@ -436,6 +436,8 @@ public:
     int missile_hit(int m, int dmg);
     [[nodiscard]] int missile_evasion(int t, int owner, int mods, int weapon) const;
     int missile_damage_per_hit(int m);
+    [[nodiscard]] int torpedo_cells_flown(int m) const;
+    [[nodiscard]] int torpedo_damage_left(int m) const;  // before the reduction against a planet
     [[nodiscard]] int missile_start_damage(int weapon, int mods, int owner) const;  // before any loss on the way
     [[nodiscard]] int weakest_shield(int t) const;
     void resolve_missile(int m, int x, int y);

@@ -405,6 +405,11 @@ void TacticalBattle::round_begin() {
         RecordTable& K = stacks();
         if (K.i16(k, mf::weapon) > 0) {
             if (K.u16(k, mf::flight) == 0) {
+                if (r_.has_own_dissipation(K.i16(k, mf::weapon))) {
+                    // Count the refill here so a spent budget is counted just once, including between rounds.
+                    const int used = K.u8(k, mf::shots);
+                    K.w8(k, mf::shots, used == 0xFF ? 1 : used + 1);
+                }
                 K.w16(k, mf::flight, K.u8(k, mf::speed) * 20);
             }
             K.w8(k, mf::state, 1);

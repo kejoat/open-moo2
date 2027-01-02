@@ -618,7 +618,7 @@ int TacticalBattle::move_missile(int m, int x, int y, int step) {
     const int w = K.i16(m, mf::weapon);
     if ((w == 0x14 || w == 0x28) && hit == 0 && (K.u16(m, mf::mods) & 0x20) == 0) {
         if (r_.has_own_dissipation(w)) {
-            if (c_.missile_damage_per_hit(m) <= 0) {
+            if (c_.torpedo_damage_left(m) == 0) {
                 kill_missile(m);
             }
             return hit;
@@ -1414,7 +1414,7 @@ int TacticalBattle::max_defence_range(int i) {
         const int w = S.i16(i, slot_off(k, sf::w_id));
         const int mods = S.u16(i, slot_off(k, sf::w_mods));
         if (w > 0 && w_kind(w) == 0 && (mods & 2) == 0 && (mods & 4) == 0 && S.u8(i, slot_off(k, sf::w_shots)) > 0) {
-            best = 24;
+            best = 3 * r_.reach[0];
         }
     }
     if (best > 0) {
@@ -1440,24 +1440,28 @@ void TacticalBattle::overwatch(int mover, int x1, int y1, int x2, int y2) {
     if (S.u8(mover, sf::cloak_state) == 4) {
         return;
     }
+    const int limit = r_.reach[0] + 1;
+    const bool own_reach = r_.reach[0] != battle_rule_defaults::reach.values[0];
     for (int si = 0; si < count(); ++si) {
         if (c_.is_dead(mover) != 0 || stopped()) {
             return;
         }
+        const int reach = S.u8(si, sf::defence_range);
         if (S.u8(si, sf::owner) != S.u8(mover, sf::owner) && c_.functional(si) != 0 && S.u8(si, sf::cloak_state) != 1 &&
-            S.u8(si, sf::cloak_state) != 4 && S.u8(si, sf::defence_range) > 0) {
+            S.u8(si, sf::cloak_state) != 4 && reach > 0 && !(own_reach && reach == 0xFF)) {
             const auto [ox, oy] = center_offsets(mover);
             int d1 = s16(range_to_xy(si, s16(x1 + ox), s16(y1 + oy)));
             const int d2 = s16(range_to_xy(si, s16(x2 + ox), s16(y2 + oy)));
             d1 = std::max(d1, 1);
-            // Within 9 and not moving away: the chance falls with the distance.
-            if (d1 < 9 && d1 <= d2) {
-                const int k = (S.u8(si, sf::defence_range) + 2) / 3;
-                if (9 - k == 0) {
+            // In beam range and leaving or holding this distance: the chance falls with the distance.
+            if (d1 < limit && d1 <= d2) {
+                const int band = (reach + 2) / 3;
+                const int k = own_reach ? std::min(band, r_.reach[0]) : band;
+                if (limit - k == 0) {
                     ++faults_;  // the original divides by zero
                     continue;
                 }
-                const int chance = s16((9 - d1) * 100 / (9 - k));
+                const int chance = s16((limit - d1) * 100 / (limit - k));
                 if (rnd(100) <= chance) {
                     OPENMOO2_LOG_DEBUG("sim", "overwatch: ship {} fires at moving ship {}, distance {}", si, mover, d1);
                     std::array<int, 8> saved{};  // not an empire's: per weapon slot
@@ -2067,6 +2071,12 @@ int TacticalBattle::self_destruct(int i) {
     std::int64_t near_own = 0;
     std::int64_t near_enemy = 0;
     std::int64_t marines = 0;
+    const int kind = c_.has_special(i, sp::death_blast) != 0 ? 4 : 3;
+    const auto blast = static_cast<std::size_t>(kind);
+    const bool ship_radius_set = r_.blast_ships[blast] != 0;
+    const bool stack_radius_set = r_.blast_stacks[blast] != 0;
+    const bool explodes = (ship_radius_set || stack_radius_set) && rules_effects() &&
+                          !layout_of(s_.combat.players).from_monsters(S.u8(i, sf::original_owner));
     // What stands near: own and enemy ships, and enemy marines that could board.
     for (int j = 1; j < count(); ++j) {
         if (S.u8(j, sf::removed) != 0 || j == i || c_.in_stasis(j)) {
@@ -2074,13 +2084,16 @@ int TacticalBattle::self_destruct(int i) {
         }
         const int r = s16(range_to_ship(i, j));
         theirs += c_.crew_boarding_bonus(j);
+        const bool reached =
+            ship_radius_set ? explodes && !out_of_reach(j) && in_blast_radius(kind, i, j, false) : r <= 2;
+        const int weight = reached ? (r <= 1 ? 2 : 1) : 0;
         if (S.u8(j, sf::owner) == own) {
-            near_own += r <= 1 ? 2 : r == 2 ? 1 : 0;
+            near_own += weight;
             continue;
         }
+        near_enemy += weight;
         const int tp = c_.has_special(j, 0x23) & 0xFF;
         if (r <= 2) {
-            near_enemy += r <= 1 ? 2 : 1;
             if (tp == 0 && S.i16(i, sf::speed) != 0) {
                 continue;
             }
@@ -2089,7 +2102,7 @@ int TacticalBattle::self_destruct(int i) {
         }
         marines += S.u8(j, sf::marines) / 2;
     }
-    // Missiles and fighters within 2.
+    // Missiles and fighters close enough to be hit by the blast.
     std::int64_t mis_own = 0;
     std::int64_t fig_own = 0;
     std::int64_t mis_enemy = 0;
@@ -2100,7 +2113,9 @@ int TacticalBattle::self_destruct(int i) {
         if (w <= 0 || w_kind(w) == 2) {
             continue;
         }
-        if (s16(range_to_xy(i, K.i16(k, mf::x), K.i16(k, mf::y))) >= 3) {
+        const bool reached = stack_radius_set ? explodes && in_blast_radius(kind, i, k, true)
+                                              : s16(range_to_xy(i, K.i16(k, mf::x), K.i16(k, mf::y))) < 3;
+        if (!reached) {
             continue;
         }
         const int n = K.u16(k, mf::count);
@@ -2228,7 +2243,8 @@ void TacticalBattle::move_stacks(int side) {
     for (int k = 0; k < kTacticalStacks; ++k) {
         const int w = K.i16(k, mf::weapon);
         const int tgt = K.i16(k, mf::target);
-        if (w > 0 && w_kind(w) != 4 && K.u8(k, mf::shots) != 0xFF && K.u8(k, mf::target_is_stack) == 0) {
+        if (w > 0 && w_kind(w) != 4 && !r_.has_own_dissipation(w) && K.u8(k, mf::shots) != 0xFF &&
+            K.u8(k, mf::target_is_stack) == 0) {
             if (s_.initiative != 0 || S.u8(tgt, sf::owner) == side16) {
                 K.w8(k, mf::shots, K.u8(k, mf::shots) + 1);
             } else if (side == defender && K.i16(k, mf::ship) == tgt && S.u8(K.i16(k, mf::ship), sf::owner) != side16) {
