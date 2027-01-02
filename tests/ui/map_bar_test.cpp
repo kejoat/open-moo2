@@ -346,11 +346,15 @@ TEST_CASE("map bar: the outer limit follows each slanted button up to its joints
 
 // A pair of pictures with a sloping face, reflected dots on the frame and a blank row across the middle.
 TEST_CASE("map bar: the mask closes holes, drops gleams and leaves a dark rim (#2937)", "[ui][galaxy][map_bar][mark]") {
-    const MapLayout::BarShape bounds{{21, 12, 24, 16}};
+    const auto limit = filled({24, 16}, [](int x, int y) { return x >= 5 - y / 4 && x < 21 ? 1 : 0; });
+    const MapLayout::BarShape bounds{{21, 12, 24, 16}, limit};
     const render::Framebuffer8 up({80, 60}, 7);
     const auto down = filled({24, 16}, [](int x, int y) {
         const bool face = y >= 2 && y < 14 && x >= 6 - y / 4 && x < 20 && x != 12 && y != 7;
-        return face || (x == 0 && y == 5) || (x == 23 && y == 8) ? 10 : 7;
+        if (y == 4 && x < 11) {
+            return 7;  // a gap at the left of the strip
+        }
+        return face || (x == 0 && y == 5) || (x == 20 && y == 8) ? 10 : 7;
     });
     const auto shape = bounds.moving_face(up, *down, {21, 12});
     REQUIRE(shape.plate);
@@ -363,7 +367,7 @@ TEST_CASE("map bar: the mask closes holes, drops gleams and leaves a dark rim (#
         }
     }
     CHECK(shape.plate->bytes.at(24 * 7 + 12) == 3);
-    CHECK(shape.plate->bytes.at(24 * 7 + 18) == 1);
+    CHECK(shape.plate->bytes.at(24 * 7 + 18) == 3);
     const auto still = filled({24, 16}, [](int, int) { return 7; });
     CHECK_FALSE(bounds.moving_face(up, *still, {21, 12}).plate);
 }
@@ -374,6 +378,7 @@ TEST_CASE("map bar: only the Remake keyboard lights the button (#2937)", "[ui][g
     auto art = std::make_shared<ui::GalaxyMapArt>();
     art->base_palette.at(7) = {10, 10, 10};
     art->base_palette.at(8) = {30, 30, 30};
+    art->base_palette.at(64) = {23, 24, 26};  // closer, but off the metal ramp
     art->frame = filled({640, 480}, [](int, int) { return 7; });
     art->turn_button = filled({65, 26}, [](int, int) { return 7; });
     art->pressed.at(1) = filled({65, 26}, [](int, int) { return 8; });

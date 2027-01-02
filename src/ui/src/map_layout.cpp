@@ -226,12 +226,20 @@ MapLayout::BarShape MapLayout::BarShape::moving_face(const render::Framebuffer8&
     // Ignore isolated changes. Close each row between its first and last moving pairs: equal colours in a word
     // or in the repeated ribs would otherwise punch holes in the face.
     std::vector<BarSpan> rows(static_cast<std::size_t>(area.h));
+    std::vector<BarSpan> outline(rows.size(), {area.w, 0});
     std::int32_t widest = 0;
     for (std::int32_t y = 0; y < area.h; ++y) {
         BarSpan& row = rows.at(static_cast<std::size_t>(y));
+        BarSpan& edge = outline.at(static_cast<std::size_t>(y));
         bool previous = false;
         for (std::int32_t x = 0; x < area.w; ++x) {
-            const bool moves = limit.at({x, y}) && up.at({x, y}) != down.at({x, y});
+            if (!limit.at({x, y})) {
+                previous = false;
+                continue;
+            }
+            edge.from = std::min(edge.from, x);
+            edge.to = x + 1;
+            const bool moves = up.at({x, y}) != down.at({x, y});
             if (moves && previous) {
                 if (row.to == 0) {
                     row.from = x - 1;
@@ -246,57 +254,48 @@ MapLayout::BarShape MapLayout::BarShape::moving_face(const render::Framebuffer8&
         return {area, {}};
     }
 
-    // Bridge unchanged rows between moving ones. Ignore short glints above and below the plate.
-    BarSpan word{area.w, 0};
+    // Measure both sides relative to the joints. One common inset on each side follows even a sloping joint
+    // through unchanged rows. The median ignores short reflections and gaps where a whole rib stayed the same.
+    std::vector<std::int32_t> left, right;
     std::int32_t first = area.h, last = -1;
     for (std::int32_t y = 0; y < area.h; ++y) {
         const BarSpan row = rows.at(static_cast<std::size_t>(y));
         if ((row.to - row.from) * 2 < widest) {
             continue;
         }
-        for (std::int32_t gap = last + 1; last >= 0 && gap < y; ++gap) {
-            const BarSpan before = rows.at(static_cast<std::size_t>(last));
-            rows.at(static_cast<std::size_t>(gap)) = {std::max(before.from, row.from), std::min(before.to, row.to)};
-        }
-        word = {std::min(word.from, row.from), std::max(word.to, row.to)};
+        const BarSpan edge = outline.at(static_cast<std::size_t>(y));
+        left.push_back(row.from - edge.from);
+        right.push_back(edge.to - row.to);
         first = std::min(first, y);
         last = y;
     }
-    // GAME sinks its lettering alone. Include the dark ground immediately around the word, inside the metal posts.
+    const auto median = [](auto& values) {
+        std::ranges::sort(values);
+        return values.at(values.size() / 2);
+    };
+    auto from = median(left);
+    auto end = median(right);
+    // GAME sinks its lettering alone. Include the dark ground immediately around the centred word.
     if (letters) {
         first = std::max(0, first - 1);
         last = std::min(area.h - 1, last + 1);
-        std::fill(rows.begin() + first, rows.begin() + last + 1,
-                  BarSpan{std::max(0, word.from - 2), std::min(area.w, word.to + 2)});
+        from = end = std::max(0, std::min(from, end) - 2);
     }
 
-    // Leave one full pixel dark, including diagonals at every bend. The next three layers give the strength
-    // of the light, measured from the actual contour even on a slanted side.
-    render::Framebuffer8 face(size);
-    for (std::int32_t y = first; y <= last; ++y) {
-        const BarSpan row = rows.at(static_cast<std::size_t>(y));
-        for (std::int32_t x = row.from; x < row.to; ++x) {
-            face.put({x, y}, limit.at({x, y}));
-        }
-    }
+    // Leave one pixel dark on all four sides, including diagonals. As before, light the slanted plates
+    // evenly and give the rectangular buttons a soft edge.
     auto mask = std::make_shared<render::Sprite>();
     mask->size = size;
     mask->coding = render::Sprite::Coding::raw;
-    mask->bytes.resize(face.pixels().size());
-    for (int layer = 0; layer < 3; ++layer) {
-        render::Framebuffer8 inside(size);
-        for (std::int32_t y = 1; y + 1 < area.h; ++y) {
-            for (std::int32_t x = 1; x + 1 < area.w; ++x) {
-                const auto full = [&](std::int32_t r) {
-                    return face.at({x - 1, r}) && face.at({x, r}) && face.at({x + 1, r});
-                };
-                if (full(y) && full(y - 1) && full(y + 1)) {
-                    inside.put({x, y}, 1);
-                    ++mask->bytes.at(static_cast<std::size_t>(y * area.w + x));
-                }
-            }
+    mask->bytes.resize(up.pixels().size());
+    for (auto y = first + 1; y < last; ++y) {
+        const auto i = static_cast<std::size_t>(y);
+        const auto low = std::max({outline[i - 1].from, outline[i].from, outline[i + 1].from}) + from;
+        const auto high = std::min({outline[i - 1].to, outline[i].to, outline[i + 1].to}) - end - 1;
+        for (auto x = low + 1; x < high; ++x) {
+            const auto strength = plate ? 3 : std::min({3, x - low, high - x, y - first, last - y});
+            mask->bytes.at(static_cast<std::size_t>(y * area.w + x)) = static_cast<std::uint8_t>(strength);
         }
-        face = std::move(inside);
     }
     return {area, std::move(mask)};
 }

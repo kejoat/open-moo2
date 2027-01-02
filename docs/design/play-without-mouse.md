@@ -107,8 +107,9 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
   higher (`MarkFields::add_line`, the build screen by the height of its font). A line goes from rail to rail, in the queue of the build screen between its two rails.
 - **The keyboard lights only the moving face** on the map bar, GAME and TURN (#2937). The Remake compares the raised and pressed pictures
   once for each layout, after widening the buttons. The painted outlines (#2513, #2594) exclude reflections on a neighbouring button. Equal colours
-  between moving edges stay inside the mask. GAME moves only its word, so the mask includes the dark ground around the letters. One pixel along the rim
-  stays dark and the light grows stronger over the next three pixels. The pointer shows a pressed picture only while held.
+  between moving edges stay inside the mask. Each side follows its joint at the median distance measured across the moving rows, leaving a pixel
+  dark at the rim. The slanted buttons light evenly. GAME and TURN keep a soft edge. GAME moves only its word, so the mask includes the dark ground
+  around the letters. The metal stays on its own grey ramp under the light. The pointer shows a pressed picture only while held.
   The two zoom arrows have no stop of their own. Zooming keeps the mark on the selected button.
 - **Other painted buttons** use the plates of the report, the fleet panel and the offer of a leader (`MarkFields::parts`).
 - **In a talk** the light is as wide as the longest line of the menu, so that it covers little of the ambassador (`audience_mark_width`).
