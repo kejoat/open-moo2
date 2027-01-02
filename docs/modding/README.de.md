@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Ein Mod ändert das Spiel ohne eigenes Programm: Er ist eine Datei mit **Zahlen**, **Namen**, **Musik** und **Tönen**, die an die Stelle derer des Spiels treten. Mods gehören zum
+Ein Mod ändert das Spiel ohne eigenes Programm: Er ist eine Datei mit **Zahlen**, **Namen**, **Musik**, **Tönen** und **Bildern**, die an die Stelle derer des Spiels treten. Mods gehören zum
 Remake; Classic ist das Original und öffnet ihren Ordner nie.
 
 | Du willst | Seite |
@@ -12,6 +12,7 @@ Remake; Classic ist das Original und öffnet ihren Ordner nie.
 | die Zahl finden, die du ändern willst | [`rules.md`](rules.md) (englisch) |
 | Musik und Töne ersetzen | [`sounds.de.md`](sounds.de.md) |
 | Gebäuden, Technologien, Bauteilen und Völkern andere Namen geben | [`names.de.md`](names.de.md) |
+| ein Bild ersetzen | [`pictures.de.md`](pictures.de.md) |
 | einen fertigen ansehen | [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) (Zahlen und ein Name), [`examples/mods/own-tones`](../../examples/mods/own-tones/README.md) (Töne) |
 | andere Preise für die Picks eines Volks ansehen | [`examples/mods/fair-picks`](../../examples/mods/fair-picks/README.md) |
 
