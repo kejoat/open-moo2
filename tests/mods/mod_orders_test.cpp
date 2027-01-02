@@ -253,6 +253,11 @@ TEST_CASE("mod orders: the trial of the tool presses every button and begins a t
                              both);
     REQUIRE(large.size() == 1);
     CHECK_THAT(large[0].sentence(Language::english), ContainsSubstring("large empire, my_turn"));
+    // A text that is not there is told with its name, its file and the line of the script (#3044).
+    const auto missing = tried("on('page', function()\npage.text('zzz') end)", "");
+    REQUIRE(missing.size() == 1);
+    CHECK(missing[0].line == 2);
+    CHECK_THAT(missing[0].sentence(Language::english), ContainsSubstring("there is no text zzz in text/en.json"));
     // What can never happen is only a warning.
     for (const auto& [window, more, words] : std::vector<std::array<std::string, 3>>{
              {page, "", "does not name \"press\""},

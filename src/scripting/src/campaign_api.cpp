@@ -622,7 +622,7 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
                        access_.refusal({.function = function, .args = {args.begin(), args.end()}});
                    !wrong.empty()) {
             note(row, wrong);
-            why = std::format("the game does not have it ({})", shown(args));
+            why = std::format("{} ({})", wrong, shown(args));  // only a window has parts, and it knows all this itself
         } else {
             why = page_->add(function, args);
         }

@@ -121,7 +121,7 @@ TEST_CASE("window script: a value needs a place, a row a table, a column its tur
     CHECK_THAT(fault("page.table() page.column('a') page.number(1)"), ContainsSubstring("no row yet"));
     CHECK_THAT(fault("page.table() page.column('a') page.row() page.number(1) page.number(2)"),
                ContainsSubstring("the table has 1 columns"));
-    CHECK_THAT(fault("page.heading('missing')"), ContainsSubstring("the game does not have it ('missing')"));
+    CHECK_THAT(fault("page.heading('missing')"), ContainsSubstring("page.heading: no such text ('missing')"));
     for (const char* wrong : {"page.heading('Not a key')", "page.heading(1)", "page.heading()", "page.number('1')",
                               "page.number(1.5)", "page.number(2000000000)", "page.bar('a', 1, 0)",
                               "page.colony_name(0)", "page.empire_name(-1)", "page.table(1)", "page.text('a', 'b')"}) {
