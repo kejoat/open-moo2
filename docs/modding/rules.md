@@ -17,7 +17,7 @@ only those that begin so. What rows and columns mean stands above each table in 
 [`data/rules/classic-1.31`](../../data/rules/classic-1.31); they also lie beside the installed program, in the folder `data`. Buildings, technologies, weapons and hulls are numbers there.
 
 The numbers are those of the original (version 1.31). Rules that are no number (in which order something happens, which building gives which bonus) are
-part of the program and cannot be changed.
+part of the program and cannot be changed. For some of them the Rules window has a switch, and a mod can set that: "Switches" below.
 
 ## Pairs
 
@@ -48,6 +48,32 @@ What a pick of an own race gives stands in `newgame.pick_remap` (play) and `race
 and science ten and tax five times the number there. Change both. The score takes them from `newgame.pick_remap`, so `endgame.pick_codes` changes
 nothing, and `endgame.pick_budget` changes only the score, not the points of the screen for an own race. `mod check` says all of this.
 
+## Switches
+
+A file in `rules/` can also set switches of the Rules window, the one before a new game:
+
+```json
+{ "switches": { "opt.galaxy.no_wormholes": true, "opt.galaxy.rare_space_monsters": true } }
+```
+
+`true` = on, `false` = off. `"switches"` and `"set"` may stand in one file, or only one of the two. A finished mod with two switches:
+[`examples/mods/quiet-borders`](../../examples/mods/quiet-borders/README.md).
+
+**Which there are:** `openmoo2-tool mod switches` lists them all with what a new game begins with; `mod switches opt.galaxy` only those that begin so.
+An unknown name, a switch that is not offered for a new game, a value other than `true` or `false`, and the same switch in two files are mistakes.
+
+**A setting with several steps** (size and shape of the galaxy, picks for an own race and others) is one line of the window. Its switches exclude each other, so only one
+of them can be `true`, and that one decides the whole setting. When you write only `false` for it, the original's way counts.
+
+**Two mods, one setting:** the one that counts later decides it as a whole. The window Mods says so, as with numbers.
+
+**The player has the last word.** The window shows "Mod" behind a line that a mod has set, and its name when he points at it. When he changes the line, his choice counts, also in
+later new games as long as your mod decides that line. When he picks a preset, the switches of the mods lie over it again.
+
+- Switches count **from the next new game on**. The game keeps them like those of a player and goes on without the mod.
+- In a **campaign** they do not count: its author sets the rules.
+- They need OpenMOO2 0.174.0. An older one refuses the file, so write `"needs_game": "0.174.0"` into `mod.json`; then it says why.
+
 ## What to think of
 
 - **The computer players** use your numbers, too, but judge weapons and buildings partly by fixed values of their own. They may never build a weapon you
@@ -55,6 +81,6 @@ nothing, and `endgame.pick_budget` changes only the score, not the points of the
 - **Numbers of the galaxy** (`galaxy`, `newgame`) only count when the galaxy is made. If no galaxy can be made of them, the new game says so, and the log
   names the table. `galaxy.size`: 1 to 72 stars, a map of at most 1518 x 1200, a scale of 10 to 30. With few stars on a large map, "Stars (factor)"
   and the widest shapes together can still ask for a map that is too wide.
-- **Rule options** (the Rules window before a new game) work on top of your numbers.
+- **Rule options** (the Rules window before a new game) work on top of your numbers. Your mod can set them, too, but the player can change each of them ("Switches" above).
 - Try a new mod for some turns. The limits keep the game from breaking, not from becoming dull.
 - A name that is once in this list stays valid in later versions of the game.

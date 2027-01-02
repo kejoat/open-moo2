@@ -1,0 +1,6 @@
+{
+  "switches": {
+    "opt.galaxy.no_wormholes": true,
+    "opt.galaxy.rare_space_monsters": true
+  }
+}

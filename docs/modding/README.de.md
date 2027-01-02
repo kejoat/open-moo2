@@ -9,11 +9,12 @@ Remake; Classic ist das Original und öffnet ihren Ordner nie.
 |---|---|
 | in zehn Minuten deinen ersten Mod machen | [`getting-started.de.md`](getting-started.de.md) |
 | `mod.json`, Ordner, Grenzen, Reihenfolge und Meldungen nachschlagen | [`package.md`](package.md) (englisch) |
-| die Zahl finden, die du ändern willst | [`rules.md`](rules.md) (englisch) |
+| die Zahl oder den Schalter finden, den du ändern willst | [`rules.md`](rules.md) (englisch) |
 | Musik und Töne ersetzen | [`sounds.de.md`](sounds.de.md) |
 | Gebäuden, Technologien, Bauteilen und Völkern andere Namen geben | [`names.de.md`](names.de.md) |
 | einen fertigen ansehen | [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) (Zahlen und ein Name), [`examples/mods/own-tones`](../../examples/mods/own-tones/README.md) (Töne) |
 | andere Preise für die Picks eines Volks ansehen | [`examples/mods/fair-picks`](../../examples/mods/fair-picks/README.md) |
+| einen Mod ansehen, der Schalter der Regeln stellt | [`examples/mods/quiet-borders`](../../examples/mods/quiet-borders/README.md) |
 
 **Eine Kampagne mit Skript** ist kein Mod, sondern etwas Eigenes: [`scripts.de.md`](scripts.de.md).
 
@@ -21,15 +22,28 @@ Remake; Classic ist das Original und öffnet ihren Ordner nie.
 
 - **Zahlen der Regeln:** 341 Tabellen mit fast 10.000 Zahlen: Kosten und Platz von Bauteilen, Schaden, Gebäude, Forschung, Wachstum,
   Wahrscheinlichkeiten von Ereignissen, die Galaxie, der Rat, die Computergegner.
+- **Schalter der Regeln:** die aus dem Fenster mit den Regeln vor einem neuen Spiel, siehe unten.
 - **Musik und Töne:** WAV-, FLAC- und OGG-Dateien an Stelle von 28 Musikstücken und 51 Tönen.
 - **Namen** von Technologien, Gebäuden, Waffen und anderen Bauteilen, Schiffsgrößen und Völkern, in einer oder mehreren Sprachen.
 - **Ein Skript** für kleine Ereignisse zwischen zwei Spielzügen, in einem Spiel mit einer Person: [`package.md`](package.md) "Script" (englisch).
 - Noch nicht: Bilder (solche Dateien dürfen schon im Mod liegen, in einem eigenen Ordner unter `pictures/`; sie bleiben mit einem Hinweis weg).
 - Für 1.0 nicht geplant: neue Völker, Technologien, Gebäude oder Schiffsgrößen neben denen des Originals.
 
+## Schalter der Regeln
+
+Eine Datei in `rules/` kann auch Schalter aus dem Fenster mit den Regeln stellen, neben den Zahlen oder allein: `true` ist an, `false` ist aus.
+
+```json
+{ "switches": { "opt.galaxy.no_wormholes": true, "opt.galaxy.rare_space_monsters": true } }
+```
+
+Alle Namen zeigt `openmoo2-tool mod switches`. Der Spieler hat das letzte Wort: Im Fenster steht "Mod" hinter der Zeile, und was er dort ändert, gilt. In einer Kampagne
+zählen die Schalter nicht, denn dort bestimmt der Autor die Regeln. Schreibe `"needs_game": "0.174.0"` in `mod.json`, denn ältere Versionen lehnen so eine Datei ab. Alles Weitere:
+[`rules.md`](rules.md#switches) (englisch).
+
 ## Worauf sich ein Spieler verlassen kann
 
-- Die Zahlen eines Mods zählen **ab dem nächsten neuen Spiel**, seine Namen und Töne sofort. Das Spiel behält die geänderten Zahlen in seinem Spielstand. Es geht weiter, wenn der Mod gelöscht,
+- Die Zahlen und Schalter eines Mods zählen **ab dem nächsten neuen Spiel**, seine Namen und Töne sofort. Das Spiel behält beides in seinem Spielstand. Es geht weiter, wenn der Mod gelöscht,
   geändert oder durch eine neuere Version ersetzt wird, auch auf einem anderen Computer.
 - Eine Datei mit einem Fehler ändert gar nichts, und das Fenster sagt mit Datei und Zeile, was falsch ist.
 - Ein Mod enthält kein Programm. Ein Skript ist ein Text, der in einem geschlossenen Raum im Spiel läuft: Es kommt an keine Dateien, kein Netzwerk und kein anderes Programm, und der Spieler wird vorher gefragt. Das Spiel liest einen Mod, ohne ihn auf die Festplatte zu entpacken.

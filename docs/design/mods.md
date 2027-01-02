@@ -1,7 +1,7 @@
 # Mods: what they change, how they are made, found and switched on (issues #158, #160)
 
 Status 2026-12-30: **built are the steps 0, 1 (for mods), 2, 4 and a part of 3 and 5** (section 13): a mod that changes numbers of the rules, from the file to the save, with its window. Music and sounds (#1883, [`own-sounds.md`](own-sounds.md)) are built, too,
-and names (#2490, #2503). The first piece of scripts is built, too (#2801, section 9). Pictures, values of races and leaders are a plan. What is missing beside the community patch 1.50/1.51 and other projects, and the pieces for it, stand in section 16 (#2938). The owner released the work on 2026-12-24 and 2026-12-26; the three questions of this plan are answered (Q65 to Q67, section 15). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
+names (#2490, #2503) and switches of the rules (#2942). The first piece of scripts is built, too (#2801, section 9). Pictures, values of races and leaders are a plan. What is missing beside the community patch 1.50/1.51 and other projects, and the pieces for it, stand in section 16 (#2938). The owner released the work on 2026-12-24 and 2026-12-26; the three questions of this plan are answered (Q65 to Q67, section 15). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
 [`open-decisions.md`](open-decisions.md), and the mod system of OpenA4, which works and may be copied. This page does not repeat those documents. The file itself, its number, its folder and the link are planned once for campaigns **and** mods in
 [`campaign-next.md`](campaign-next.md) section 6 (issues #287, #464, #465). For authors: [`../modding`](../modding/README.md).
 
@@ -11,7 +11,7 @@ checked by the project), S75 and S79 (the button Mods), A5 (rules before a game;
 
 In short:
 
-- A mod is **one file with numbers, names, sounds or pictures**, and it may bring a script that runs in a closed room (section 9). Never a program.
+- A mod is **one file with numbers, switches of the rules, names, sounds or pictures**, and it may bring a script that runs in a closed room (section 9). Never a program.
 - What changes the **rules** is fixed when a game begins and **stands in its save**. The game goes on even when the mod is gone.
 - What changes only **looks and sounds** can be switched at any time and is never in a save.
 - **Classic never opens the folder.** Without a mod no draw, no byte of a save and no pixel changes.
@@ -28,12 +28,13 @@ In short:
 | `src/package` (new layer, knows no rules) | `Archive`: one file or folder, read and never unpacked; the allowed names (`Format`, `Place`); `Head`, `Words`, `Fields`, `Problem` with sentences in both languages |
 | `core/rule_changes` | changed numbers as lines, the form of the save |
 | `sim/rule_limits` | the lowest and highest value of each table, noted while the readers read them, so the list of the tool is never another one; `KeptNumbers`: a game that runs or is saved already keeps opening when a limit is narrowed, the number is limited where it is used (#1983). The player's own rule tables (`--rules`) are read the same way: the program opens, a box names file, line, value and what is allowed, and sums stop in 16 bits as with mods (#2078). Only limits narrowed since #1983 are limited; a number outside the table's first range still stops the start |
-| `src/mods` | `read_mod` (mod.json, words, numbers, pairs), `load_order`, `apply_mods` |
+| `src/mods` | `read_mod` (mod.json, words, numbers, pairs, switches), `load_order`, `apply_mods`, `switches_of` |
+| `sim/mod_switches` | which switches of the rules a mod may set, and their layer over the player's own choice (#2942, section 5) |
 | `app/rules_of_game` | the tables per game instead of per program |
 | `save` | section `RULE`, lines `mod` and `rule` of the sidecar |
 | `app/mod_choice`, `ui/mods_screen` | the folder, the choice, the window |
 | `formats/own_name`, `app/own_names`, `ui::Assets::shown_tech_names` | the things a mod may name with their places in the player's data; the names of the switched-on mods over those of the data (section 5, "Names") |
-| `openmoo2-tool mod` | `check`, `pack`, `rules`, `sounds` |
+| `openmoo2-tool mod` | `check`, `pack`, `rules`, `switches`, `sounds` |
 
 The campaigns still have their own reader of the head and read folders only; they move to `src/package` with their file `.omcampaign` (#287).
 
@@ -78,6 +79,7 @@ Points 1 to 3 are solved (#936, #158); 4 in part (step 3); 5 to 8 still hold.
 | Kind | Examples | Takes effect | Step |
 |---|---|---|---|
 | **Numbers of the rules** | cost and space of parts, damage, buildings, research, growth, chances of events, galaxy, council, computer players | next new game; fixed for that game | 2 |
+| **Switches of the rules** | what the Rules window offers before a new game: no wormholes, shape of the galaxy, picks for an own race | next new game, unless the player sets them otherwise | 16.4, piece 1 |
 | **Names** of technologies, buildings, parts, races | own names in one or more languages | at once | 5 |
 | **Sounds and music** | WAV, FLAC or OGG in place of a sound or a track of the game | at once | 5 |
 | **Pictures** | own PNG in the size and colours of the picture it replaces | at once | 6 |
@@ -105,7 +107,7 @@ stands what the chosen mod does; for a mixed one also what counts at once and wh
 | switches on a mod that does both | its numbers wait for the next new game, its names, sounds and pictures count at once; the text below the list says so |
 | moves a mod up or down | the lower one wins, unless what another needs or an `after` puts them the other way; a line says which mods want the same number or picture and which decides |
 | looks at the details | what it really changes, counted by the program ("12 numbers in 3 tables"), version, licence, at most three authors and three notes of the reader (the rest is counted), the whole check number. A COPY button is not built: it waits for a clipboard in the program |
-| starts a new game | the window with the rules shows "Mods: Busy Yards 1.0.0"; a box names those that are switched on and do not count, with the reason |
+| starts a new game | the window with the rules shows "Mods: Busy Yards 1.0.0"; a box names those that are switched on and do not count, with the reason. A line that a mod has set has the remark "Mod", and a click on it makes it the player's choice (section 5, "Switches") |
 | loads a game | the list of saves marks a game with numbers of mods with "Mods" behind its date |
 | deletes the file of a mod | nothing breaks (section 7). If it was switched on, the next new game says once that it is gone, and it is forgotten |
 | has a file that cannot be read now (virus scanner, backup, cloud folder), or a damaged one | the mod keeps its place and its switch; every new game and the window say that it was not found and which file may be it (#1728) |
@@ -126,7 +128,7 @@ the same content works for authors.
 busy-yards.ommod
 ├── mod.json
 ├── text/en.json, text/de.json        words of the mod itself (title, description)
-├── rules/yards.json                  numbers
+├── rules/yards.json                  numbers, switches of the rules
 ├── names/en.json, names/de.json      names of things of the game
 ├── sounds/click.wav, music/map-1.wav by our own names, ../modding/sounds.md lists them
 └── pictures/buffer0/161.png          by archive and number, 161-2.png for the third picture of an animation
@@ -164,6 +166,22 @@ only the column, single values nothing):
 - All numbers together go through the readers of the tables once more: weights may each be 0, but not all of them. Their sentences name every number as a mod
   writes it (`'combat.weapons.2.3'`), so that `mods::clash_of` finds the mod, the file and the line (#1658).
 - `openmoo2-tool mod rules` lists every name with its shape, its limits and today's values, taken from the readers themselves, so the list is never out of date.
+
+**Switches** (built, #2942): `"switches"` beside `"set"` in a file of `rules/`, or alone. `true` = on, `false` = off.
+
+```json
+{ "switches": { "opt.galaxy.no_wormholes": true } }
+```
+
+- **Names** are those of the Rules window of the Remake for a new game (`openmoo2-tool mod switches`). An unknown one, one that is not offered there, a value other than true or false, one that stands twice, and two that exclude each other
+  and are both true: the mod is refused with file and line.
+- **They count by lines of the window:** a switch, or all steps of one setting (shape of the galaxy, picks for an own race). The step that is true decides the setting; only false ones mean the original's way.
+- **A layer, not a change of the player's choice** (`sim::ModSwitches`). The window begins with his own choice and lays the mods' switches over it. The remark "Mod" stands behind such a line ("Mod: 21:9" with a value), the name of the mod at the left
+  when the line is pointed at, also in the help box and in the Galaxy window.
+- **The player has the last word.** A click changes the line, then the remark is "your choice". A preset or a place of his own is the ground below: picking one lays the mods' switches over it again, also over what he had changed against a mod.
+- **What is remembered:** `last_rules_remake` and his own sets hold his choice without the mods' switches, so a mod that is switched off leaves nothing behind. Where he decided against a mod stands in `rules_against_mods`, at most 200 entries; it counts
+  for later new games as long as the same mod decides that line. "Rules of the next game" in the settings shows only his own choice.
+- **Campaigns:** the author sets the rules, the switches of mods do not count there. **Classic** reads nothing of it.
 
 **Names** use the words that campaigns use as placeholders: `{ "technology:40": "...", "building:7": "..." }`. Order of search: the player's language, the mod's default language, the
 player's data. A name is at most as long as the longest of its table; letters the game's fonts do not have are a mistake that names the letter. **The program's own words cannot be
@@ -223,7 +241,8 @@ The rest of B1 stays: order by dependencies, then hints, then the player's order
 3. `not_with`: the mod that says so is left out, the other one stays. When both say so, the upper one in the player's list stays. A mod is never left out because of
    one that does not count itself: with A not with B and B not with C, only B is left out. In a circle of such mods the upper one stays.
 4. Order: first what others need, then `after`, then the player's order, then the id. The same files and the same order always give the same result.
-5. Two files with one id: the list shows both, and only the one that the player has switched on is used, known by its number. A newer version never takes its place by itself.
+5. Switches of the rules: the mod that counts later decides, and a setting of several steps as a whole. The window Mods names who wants it otherwise, as with numbers. The player's own change stands above all of them.
+6. Two files with one id: the list shows both, and only the one that the player has switched on is used, known by its number. A newer version never takes its place by itself.
 
 The choice stands in `openmoo2.ini` under `[remembered]`, line `mods`: ids in order, each with the first eight digits of its number (`folder` for an author's folder), a minus in front of those that are
 switched off. **One rule for all:** what the player has switched on stays switched on until the player switches it off or takes the mod out of the folder; when it does not count,
@@ -246,6 +265,7 @@ was switched on. A folder that does not say its id is taken for a missed one whe
 | a save from a stranger | its numbers go through the same limits as a file; it never loads, looks for or fetches a mod |
 | export for the original game | as today for changed rules: the original plays by its own rules; our settings file beside it takes the lines along |
 | a recording | needs nothing of its own: it stands in the save beside `RULE`, and its player takes the numbers from there |
+| a mod with switches of the rules | they are in the save as if the player had set them, and the game goes on without the mod. For switches alone the save names no mod: the lines `mod` are for changed numbers and scripts. A network game compares them as those of a player |
 | a mod of looks | is not in the save |
 | Classic | writes none of it and refuses a game that has it, as it refuses a game of a campaign: an exported save with the settings file beside it can only be loaded in the Remake |
 
@@ -326,8 +346,8 @@ window that holds exactly one `.ommod`, the program takes that one, one level de
 
 ## 11. The sample mods (B6)
 
-Three are built, under [`examples/mods`](../../examples/README.md): `busy-yards` (numbers), `fair-picks` (prices of the race picks) and `own-tones` (sounds and music of its
-own). The descriptions below are the plan of the first two; the sound planned for `busy-yards` is in `own-tones`, and `quarter-report` is not built.
+Four are built, under [`examples/mods`](../../examples/README.md): `busy-yards` (numbers), `fair-picks` (prices of the race picks), `quiet-borders` (switches of the rules) and `own-tones` (sounds and music of its
+own). The descriptions below are the plan of B6; the sound planned for `busy-yards` is in `own-tones`, and `quarter-report` is not built.
 
 **`example.busy-yards`, a mod of data** ([`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md), built for step 2). Three buildings cost less, one hull is dearer and sturdier, small planets stand more pollution: nine
 numbers in four tables, one pair among them; one building and its technology have an own name in English and German. Every number is explained in its page. As a test: the build list shows the new cost; save, delete the mod, load, the cost is still there; without the mod
@@ -428,7 +448,7 @@ Everything else follows from what is decided or can be changed later without bre
 
 ## 16. On a par with the community patch and other projects (#2938, 2027-01-01)
 
-Wish of the owner: authors shall be able to do at least what the community patch 1.50/1.51 lets them do, and what other projects can beyond that. This section compares and cuts the work. Nothing of it is built.
+Wish of the owner: authors shall be able to do at least what the community patch 1.50/1.51 lets them do, and what other projects can beyond that. This section compares and cuts the work. Built is piece 1, the switches of the rules (#2942, section 5); the other pieces are not.
 
 **How it was made.** 1.50/1.51: from [`community-patches.md`](../re/community-patches.md) section 7, [`community-tools.md`](../re/community-tools.md) section 2 and [`patch-150.md`](../re/patch-150.md); these are statements of its authors, only few were seen in the running
 patch. Other projects: a list of abilities, not checked. Ours: read in the code of batch 171 and in the list of `openmoo2-tool mod rules`; no game was played for it. No code, text or file of another project was used, and none is needed for a piece below.
@@ -440,7 +460,7 @@ patch. Other projects: a list of abilities, not checked. Ours: read in the code 
 | **A mod as one file** with id, version, needed version of the game | configuration files in a folder, id, class, order | folder or zip | `.ommod` or folder, `mod.json`, checked with file and line (`src/package`, `src/mods/src/mod.cpp`) | nothing |
 | **Order, needs, conflicts** | number and class | order of a list, needs, conflicts | list in a window with what wins and why, `needs_mods`, `after`, `not_with` (`src/mods/src/order.cpp`) | older ids that a mod replaces: piece 16 |
 | **Values of the rules** | 285 settings in our list | single values and tables | 341 tables with nearly 10,000 numbers, each with limits; 74 of the 285 whole, 7 in part | 16.2; pieces 2, 3, 6 to 9, 13, 19, 20 |
-| **Switches of the rules** (no Orion, no wormholes, points for an own race ...) | yes | yes | 276 switches, but only the player sets them; a mod cannot (`sim/src/rule_options.cpp`) | piece 1 |
+| **Switches of the rules** (no Orion, no wormholes, points for an own race ...) | yes | yes | every switch that the Rules window offers for a new game; the player can set each otherwise (section 5, "Switches"; `sim/src/mod_switches.cpp`) | nothing (piece 1, built) |
 | **Races and leaders** | traits of every race, prices of skills, experience of leaders | variants of the computer players' races | the changes of the computer players' races by difficulty, prices of traits, levels and offers of leaders are numbers. The traits of the 13 races and the records of the leaders are not (they stand in the player's data) | pieces 5 and 6 |
 | **Names** | own text files | texts one by one | names of technologies, buildings, parts, races (`names/`) | nothing |
 | **Other texts of the game** | whole text files | one by one, with places and styles | no | piece 14 |
@@ -461,11 +481,11 @@ patch. Other projects: a list of abilities, not checked. Ours: read in the code 
 | **Network game: everybody the same** | the host sends its values | same list for all | compared before the start, each difference named (#2878); scripts wait for #2803 | #2803 |
 | **Safety** | a script without an end stops the game; memory has a limit, work has none | not known | closed room, work and memory counted, the player's yes, each number with limits | #2806 |
 
-**In one sentence:** we are ahead in safety, saves, windows of scripts, and the look of a mod for the player; level in packages, order, names and sounds; behind in values of colonies and battles, switches, pictures, texts, and in what a script sees and may do with a galaxy.
+**In one sentence:** we are ahead in safety, saves, windows of scripts, and the look of a mod for the player; level in packages, order, switches, names and sounds; behind in values of colonies and battles, pictures, texts, and in what a script sees and may do with a galaxy.
 
 ### 16.2 The values, counted
 
-Our document names 326 settings of 1.50. 41 are no rules (display, prompts, paths, a cheat). Of the other **285** a mod of ours changes **74 whole and 7 in part**. 7 exist as a switch of the player, 1 stands in the player's own data, and **196 cannot be changed**
+Our document names 326 settings of 1.50. 41 are no rules (display, prompts, paths, a cheat). Of the other **285** a mod of ours changes **74 whole and 7 in part**. 7 exist as a switch, which a mod can set since #2942, 1 stands in the player's own data, and **196 cannot be changed**
 in any way: their number stands in our code, or they are another way of playing that we do not have. Roughly a third of the 196, by their names, are no number but a choice between two ways. A name with `*` counts as one. Counted by reading the comments of our tables against the names, not by playing each.
 
 | Group | Settings | Whole | Part | Cannot | Examples of what is missing | Piece |
@@ -477,9 +497,9 @@ in any way: their number stands in our code, or they are another way of playing 
 | Boarding, ground troops, flow of a battle | 29 | 2 | 0 | 25 | rounds of a battle, raids, tanks and militia, commandos (2 more are switches) | 9 |
 | Command points, scanners, spies | 18 | 3 | 0 | 15 | points of a base and of a ship, reach of scanners, effect of many spies, thresholds of theft | 13 |
 | Leaders | 7 | 2 | 1 | 4 | price of a skill | 6 |
-| Races | 6 | 4 | 0 | 0 | traits of the 13 races stand in the player's data; points for an own race are a switch | 1, 5 |
+| Races | 6 | 4 | 0 | 0 | traits of the 13 races stand in the player's data; points for an own race are a switch (built) | 5 |
 | Events, monsters, guardian, invaders | 35 | 13 | 1 | 21 | hit points and weapons of monsters, how long they stay, bribes | 19 |
-| Galaxy | 14 | 13 | 1 | 0 | single switches | 1 |
+| Galaxy | 14 | 13 | 1 | 0 | nothing: the single switches are built | 1 **built** |
 | Start, research, technology, computer players | 30 | 10 | 1 | 17 | money and ships at the start, smaller and cheaper parts, what the computer players like (2 more are switches) | 20 |
 
 Two numbers of the list of other projects do not stand in the names of 1.50: how many people a ship lands (4) is a number in the code, too, and goes with piece 3; a building list has 7 places because a colony's record has no more, so a longer one is a change of the save and not planned.
@@ -513,7 +533,7 @@ In the order of their use for players and authors. Each is one hand-in of one ag
 
 | # | Piece | What is there then | Size | Needs | Side by side |
 |---|---|---|---|---|---|
-| 1, #2942 | **Switches in a mod** | `"switches"` in a file of `rules/`: a mod sets the switches of the Rules window for a new game. The window shows who set what, and the player has the last word | M | | A |
+| 1, #2942 **built** | **Switches in a mod** | `"switches"` in a file of `rules/`: a mod sets the switches of the Rules window for a new game. The window shows who set what, and the player has the last word | M | | A |
 | 2, #2943 | **Values: what a colony gives** | buildings, technologies, morale, governments, trade goods as tables | M | | B |
 | 3, #2944 | **Values: people, freight, prices** | growth, housing, people on the way, what a ship lands, prices of colony ships and spies, refit and scrap | M | 2 | B |
 | 4, #2945 | **Pictures, part 1** | a PNG takes the place of one still picture (step 6) | M | | C |

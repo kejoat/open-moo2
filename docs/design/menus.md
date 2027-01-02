@@ -376,7 +376,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `data_dir`, `save_dir` | folders, wrong ones lock the player out |
 | `window_size`, `fullscreen` | in a window the row "resolution" sets the first; the second is the older form of `start_as` |
 | `custom_rules`, `own_rules_1`, `own_rules_2`, `own_rules_3` | picked and stored in the rules window |
-| `mods`, `data_language_told` | the program's memory of the window Mods and of a notice shown once |
+| `mods`, `rules_against_mods`, `data_language_told` | the program's memory of the window Mods, of rules set otherwise than a mod wants them, and of a notice shown once |
 | `voice_volume` | does nothing: the game has no voices outside its films. The row comes back when it does something |
 | `log_detailed`, `log_level`, `log_modules`, `log_size`, `log_files`, `log_small_size`, `log_small_files` | for bug reports, explained in [`../logging.md`](../logging.md) |
 | `game_enemy_moves` | without effect, in the original too |

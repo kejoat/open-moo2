@@ -1527,6 +1527,13 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #mods =
 
+## Switches of the rules that a mod sets and that you have set otherwise before a new game: the id of the mod
+## and the switch, with a minus when you have it off. Only in the Remake.
+## Values: written by the program, or empty. Default: empty. Example: rules_against_mods =
+## example.no-holes:-opt.galaxy.no_wormholes
+## Only in the Remake.
+#rules_against_mods =
+
 ## Whether you were told once that the language of the game's texts can be chosen, when an update has changed
 ## it.
 ## Values: true or false. Default: true. Example: data_language_told = false
