@@ -235,6 +235,25 @@ TEST_CASE("encyclopedia: Back after a search leads to the page before it (#2918)
     CHECK(open() == "abc");
     CHECK(back() == Kind::stay);
     CHECK(open() == "zzz");
+    // Two searches, each one deleted again: no page that only flashed up in between is on the way back (#3025).
+    const auto erase = [&s] {
+        while (!s.query().empty()) {
+            s.handle(key(ui::Key::backspace));
+        }
+    };
+    erase();
+    type("ax");
+    REQUIRE(open() == "axx");
+    s.handle(key(ui::Key::enter));
+    erase();
+    REQUIRE(open() == "abc");  // the page for the last letter that went
+    type("abd");
+    REQUIRE(open() == "abd");
+    erase();
+    CHECK(back() == Kind::stay);
+    CHECK(open() == "axx");
+    CHECK(back() == Kind::stay);
+    CHECK(open() == "zzz");
 }
 
 // A chosen link: the four arrows go round the links of the page, and nothing leaves it (#2916).

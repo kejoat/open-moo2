@@ -309,7 +309,7 @@ private:
     render::Point mouse_{-1, -1};  // where the mouse was last: a real movement leads back to the list
     std::optional<std::size_t> page_{};
     std::vector<std::size_t> history_{};
-    bool by_typing_ = false;  // the open page is one the typing of a search has brought: the next one takes its place
+    bool by_typing_ = false;  // brought by the typing of a search and not chosen since: the next one takes its place
     std::vector<BookLink> links_{};
     std::function<BookHide()> hides_{};
     BookHide hide_ = BookHide::nothing;  // at the last look
