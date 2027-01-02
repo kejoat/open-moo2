@@ -87,8 +87,16 @@ constexpr std::string_view kGerman = R"({ "title": "Die Lampenanzünder", "first
 "goal.met": "Triff den Hüter der Lampen", "goal.friends": "Gewinne das volle Vertrauen der Lampenanzünder",
 "first.briefing": "Die alte Handelsstraße liegt im Dunkeln. Seit hundert Jahren hat niemand ihre Lampen angezündet, und kein Kapitän traut sich dorthin.\n\nBring das Licht zurück und halte deine neuen Systeme, bis die anderen dir glauben." })";
 
-std::shared_ptr<const campaign::Package> lamps() {
-    const auto package = campaign::open_package({{{"campaign.json", std::string{kCampaign}},
+// `also`: the game's own victories win the map, too.
+std::shared_ptr<const campaign::Package> lamps(bool also = false) {
+    std::string text{kCampaign};
+    if (also) {
+        constexpr std::string_view kBefore = "\"failures\": [";
+        const std::size_t at = text.find(kBefore);
+        REQUIRE(at != std::string::npos);
+        text.insert(at, "\"usual_victory\": \"wins_map\", ");
+    }
+    const auto package = campaign::open_package({{{"campaign.json", std::move(text)},
                                                   {"text/en.json", std::string{kEnglish}},
                                                   {"text/de.json", std::string{kGerman}}}});
     INFO((package ? std::string{} : package.error().front().sentence()));
@@ -399,12 +407,12 @@ TEST_CASE("campaign goals: no box with the goals at the start when they stand be
             p.session.comforts.campaign_goals = c != Case::off;
             p.lay_out();  // the main menu, as the main loop does before the first map
             if (c == Case::folded) {
-                p.start(lamps());
+                p.start(lamps(true));
                 (void)p.frame();
                 REQUIRE(p.beside.next());
                 p.lay_out();
             }
-            auto started = app::start_campaign(p.options, p.session, lamps(), campaign::Level::normal);
+            auto started = app::start_campaign(p.options, p.session, lamps(true), campaign::Level::normal);
             REQUIRE(started.has_value());
             p.stack.request(std::move(*started));
             for (int n = 0; n < 20 && p.stack.top()->name() != "titled-box"; ++n) {
