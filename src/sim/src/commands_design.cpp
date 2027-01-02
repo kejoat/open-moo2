@@ -114,8 +114,13 @@ std::optional<std::string> check_kept_design(const RecordTable& players, const T
         !part(d.u8(0, kDArmour), sd.look_armour(player), rules.armour)) {
         return "the kept design has a shield, computer, drive or armour that is not known";
     }
-    if (d.u8(0, kDFtl) >
-        std::max<std::int64_t>(sd.ftl_speed(player, drive), rules.drive[static_cast<std::size_t>(drive)][25])) {
+    const auto drive_parsecs = rules.drive[static_cast<std::size_t>(drive)][25];
+    // A fast empire's kept design may still carry the two parsecs written by older versions.
+    const auto old_bonus = players.u8(player, kPlOfficerFtl) != 0
+                               ? std::min(drive_parsecs + kClassicFastShipsParsecs, 254)
+                               : drive_parsecs;
+    const auto kept_parsecs = std::max<std::int64_t>({sd.ftl_speed(player, drive), drive_parsecs, old_bonus});
+    if (d.u8(0, kDFtl) > kept_parsecs) {
         return std::format("the kept design flies {} parsecs, more than drive {} allows", d.u8(0, kDFtl), drive);
     }
     for (int j = 0; j < kSlots; ++j) {

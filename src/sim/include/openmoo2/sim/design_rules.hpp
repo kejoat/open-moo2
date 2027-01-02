@@ -44,8 +44,10 @@ struct DesignBattleValues {
 };
 
 // The design.* tables and the research columns the design routines read.
+inline constexpr int kClassicFastShipsParsecs = 2;
+
 struct DesignRules : DesignBattleValues {
-    std::int32_t fast_ships_parsecs = 2;
+    std::int32_t fast_ships_parsecs = kClassicFastShipsParsecs;
     bool fix_fighter_space = false;         // fix.ai.fighter_space (#1032; set per game, likewise)
     bool fix_heavy_mount = false;           // fix.ai.heavy_mount (#1740; likewise)
     bool fix_design_rival = false;          // fix.ai.design_rival (#1742; likewise)
