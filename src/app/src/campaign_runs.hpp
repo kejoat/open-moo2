@@ -12,12 +12,11 @@
 
 #include "campaign_start.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/campaign/run_file.hpp"
 
 namespace openmoo2::app {
-
-struct ContinueStep;
 
 // One that is over goes first, then one in which nothing is behind the player, then the one not played for longest.
 inline constexpr std::size_t kMostRuns = 20;
@@ -40,15 +39,13 @@ struct UnreadRun {
     enum class Why : std::uint8_t { damaged, newer, held } why = Why::damaged;
 };
 // All runs of the player, the one written last first; `unread` gets those that cannot be read. They stay as they are.
-// `patient`: waits a moment for those that another program holds, one second for all of them.
-[[nodiscard]] std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun>* unread = nullptr,
-                                                 bool patient = false);
-// The same, patiently, with those that cannot be read: read once for everything one Continue decides.
+[[nodiscard]] std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun>* unread = nullptr);
+// The same with those that cannot be read, for a click: it waits a moment for one that another program holds.
 struct RunsFound {
     std::vector<StoredRun> runs{};
     std::vector<UnreadRun> unread{};
 };
-[[nodiscard]] RunsFound runs_found(const Session& session);
+[[nodiscard]] RunsFound runs_found(const Session& session, ClickWait& until);
 
 // ---- noting ----
 
@@ -87,7 +84,7 @@ void forget_way(Session& session);
 // ---- going on ----
 
 // The saves with which the run may go on, when it stands at a map that has any, the furthest first: the newest one, and
-// after a wrong clock every one that may be it. `patient`: waits a moment for one that another program holds.
+// after a wrong clock every one that may be it.
 struct SaveOfRun {
     std::filesystem::path file{};
     WrittenAt written{};
@@ -95,13 +92,12 @@ struct SaveOfRun {
     std::int64_t stardate = 0;  // x 10
     int date_shift = 0;         // what its map adds to it when it is shown
 };
-[[nodiscard]] std::vector<SaveOfRun> saves_of_run(const Session& session, const campaign::RunFile& run,
-                                                  bool patient = false);
+[[nodiscard]] std::vector<SaveOfRun> saves_of_run(const Session& session, const campaign::RunFile& run);
 // The first of them, empty = there is none.
-[[nodiscard]] std::filesystem::path save_of_run(const Session& session, const campaign::RunFile& run,
-                                                bool patient = false);
-// The story goes on where the run stands: its map is loaded, or its station is entered.
-[[nodiscard]] ui::Transition go_on_with(const Options& options, Session& session, const StoredRun& run);
+[[nodiscard]] std::filesystem::path save_of_run(const Session& session, const campaign::RunFile& run);
+// The story goes on where the run stands: its map is loaded, or its station is entered. `until`: of the click.
+[[nodiscard]] ui::Transition go_on_with(const Options& options, Session& session, const StoredRun& run,
+                                        ClickWait until = {});
 // The same from the station `at` of the run, as a new run beside it.
 [[nodiscard]] ui::Transition start_again_from(const Options& options, Session& session, const StoredRun& run,
                                               std::size_t at);

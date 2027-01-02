@@ -53,9 +53,12 @@ the slots, the ways that stay and the page LOAD all ask it.
 **1. The time of the file says it, as long as both clocks were right.** A time that has not come yet (more than a minute ahead) comes from a clock that was ahead. A time before 2026 of a save this
 program has written (an `.omsave`, or a `.GAM` with its companion file) comes from one that was far behind; an original `.GAM` may simply be that old. Between a right time and a wrong one **nobody knows**. Two times
 that are both ahead are compared as usual. Two that are far behind are not: an empty battery begins at the same day every time. A clock that was wrong by less than that leaves no trace; its times count as right.
-Windows puts many clocks right by one to three seconds every day, and a save written just before that then seems to be newer than one written just after it. *Continue* knows one such case (#2904): a state the
-program wrote by itself (a kept game, an automatic save; not `RESCUED`) whose map the story of the save it opens has behind it, with a time at most a minute later. That one is older, and nothing is asked about it.
-Whoever really goes back to that map has a later state of it in slot 10. Saves of the player's own are named as ever.
+Windows puts many clocks right by one to three seconds every day, and a save written just before that then seems to be newer than one written just after it.
+
+**One thing is certain without any time** (#2904): a state that is kept because a new save of its game takes its place is older than that save. When the times of the two say otherwise, the clock was put back in between, by
+seconds or by hours. The program remembers this pair at once, with the answers (`note_replaced`, `declined_states`), and *Continue* asks nothing about that kept state as long as just this save is the one it opens. Beside any
+other save, or when the file of either has another time, it is asked about as ever. In every other case of doubt Continue asks: a save of every turn (`AUTOSAVE`) of the map before, written just before the clock was put
+back, is named although it is older, for it looks just like a turn of a player who went back to that map. The same after a crash or a full disk, when the pair could not be written into the settings.
 
 **2. At equal times** (a folder that was copied) the further state of a game is the later one, else nobody knows. For an answer two states of one game with the same time and the same date are one.
 

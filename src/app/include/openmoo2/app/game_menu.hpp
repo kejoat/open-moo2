@@ -3,6 +3,7 @@
 #pragma once
 // The game menu behind the GAME button, and Continue / Load of the main menu (#236, docs/re/game-menu.md): connects
 // the screens of ui/game_menu.hpp with the save games of save_slots.hpp.
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -71,6 +72,8 @@ struct MainMenuSaves {
 // Loads this save from the main menu, as a click on its row in the load list does.
 [[nodiscard]] ui::Transition open_saved_game(const Options& options, Session& session,
                                              const std::filesystem::path& file);
+// When the second is over in which one click waits for files that another program holds; empty = it has not waited yet.
+using ClickWait = std::optional<std::chrono::steady_clock::time_point>;
 // One step of Continue (docs/design/save-games.md "What Continue opens"): what it asks, and what it opens when nothing
 // is left to ask. After a YES the save he took is the one the next step compares with, so nothing that may be newer
 // than what is opened goes unnamed.
@@ -91,9 +94,9 @@ struct ContinueStep {
     std::filesystem::path left{};  // what `opens` takes the place of when he agrees to a question about a damaged save
     bool picked = false;           // `opens` is a save he said YES to
     std::string answers{};         // what he has said so far (no_to, settled_by)
-    bool waited = false;           // the second this click waits for held files is over
+    ClickWait until{};             // of the click that led here
 };
-// Both wait up to a second while another program holds any save they read (#2904); in Classic for none.
+// Both are a click and wait up to a second while another program holds any save they read (#2904); in Classic for none.
 [[nodiscard]] ContinueStep first_step(const Session& session);
 // After the answer to `before`. Not for a NO about a damaged save: that ends Continue.
 [[nodiscard]] ContinueStep next_step(const Session& session, const ContinueStep& before, bool yes);

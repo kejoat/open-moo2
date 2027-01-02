@@ -323,38 +323,75 @@ TEST_CASE("campaign runs: a clock that is put back while a map begins brings no 
         p.press(ui::Key::character, 'y');
         REQUIRE(p.top() == "main-menu");
     }
-    {  // the second map begins: its save takes slot 10, and that of the first map is kept
-        StoryProgram p{dir, folder.saves()};
-        p.go_on();
-        REQUIRE(p.top() == "choice-box");
-        p.choose(1);
-        p.read();
-        REQUIRE(p.top() == "galaxy-map");
-    }
     const fs::path ten = folder.saves() / "SAVE10.omsave", before = folder.saves() / "KEPT1.omsave";
-    const std::vector<fs::path> runs = run_files(folder.saves());
-    REQUIRE(fs::exists(before));
-    REQUIRE(runs.size() == 1);
-    const auto kept_at = fs::last_write_time(before);
-    using std::chrono::milliseconds;
-    struct Case {
-        milliseconds run, ten;  // how much later than the kept state the two seem to be written
-        bool asks;
-    };
-    for (const Case& c : {Case{.run = milliseconds{-1200}, .ten = milliseconds{-1190}, .asks = false},
-                          Case{.run = milliseconds{560}, .ten = milliseconds{-1210}, .asks = false},
-                          Case{.run = std::chrono::minutes{-30}, .ten = std::chrono::minutes{-30}, .asks = true}}) {
-        CAPTURE(c.run.count(), c.ten.count());
-        fs::last_write_time(runs.front(), kept_at + c.run);
-        fs::last_write_time(ten, kept_at + c.ten);
-        StoryProgram next{dir, folder.saves()};
-        next.go_on();
-        next.read();
-        const auto* asked = dynamic_cast<const ui::ConfirmBoxScreen*>(next.stack.top());
-        INFO("on top: " << next.top() << ", the question: " << (asked != nullptr ? asked->text() : std::string{}));
-        CHECK(next.top() == (c.asks ? "confirm-box" : "galaxy-map"));
-        CHECK((next.session.campaign && next.session.campaign->run.station == "storm") == !c.asks);
+    const fs::path as_it_was = folder.root / "as-it-was";
+    fs::copy(folder.saves(), as_it_was, fs::copy_options::recursive);
+    for (const std::chrono::milliseconds back :
+         {std::chrono::milliseconds{1791}, std::chrono::milliseconds{std::chrono::hours{1}}}) {
+        CAPTURE(back.count());
+        fs::remove_all(folder.saves());
+        fs::copy(as_it_was, folder.saves(), fs::copy_options::recursive);
+        {  // the second map begins behind a clock that was put back: its save takes slot 10, that of the first is kept
+            StoryProgram p{dir, folder.saves()};
+            p.go_on();
+            REQUIRE(p.top() == "choice-box");
+            fs::last_write_time(ten, fs::file_time_type::clock::now() + back);
+            p.choose(1);
+            p.read();
+            REQUIRE(p.top() == "galaxy-map");
+        }
+        REQUIRE(fs::exists(before));
+        REQUIRE(fs::last_write_time(before) > fs::last_write_time(ten));
+        {
+            StoryProgram next{dir, folder.saves()};
+            next.go_on();
+            next.read();
+            const auto* asked = dynamic_cast<const ui::ConfirmBoxScreen*>(next.stack.top());
+            INFO("on top: " << next.top() << ", the question: " << (asked != nullptr ? asked->text() : std::string{}));
+            CHECK(next.top() == "galaxy-map");
+            CHECK((next.session.campaign && next.session.campaign->run.station == "storm"));
+        }
+        // Slot 10 is another save now, and nobody knows any more which is the newer one: he is asked.
+        fs::last_write_time(ten, fs::last_write_time(ten) - std::chrono::seconds{1});
+        StoryProgram other{dir, folder.saves()};
+        other.go_on();
+        CHECK(other.top() == "confirm-box");
     }
+}
+
+// An older run whose file stays held costs one click one second, whatever looks at it (#2904).
+TEST_CASE("campaign runs: a file of a run that stays held is waited for once in a click (#2904, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-one-second");
+    {
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());
+        p.read();
+        const std::string error = app::end_turn(p.session);
+        INFO(error);
+        REQUIRE(error.empty());
+        REQUIRE(app::write_auto_save(p.session).empty());
+    }
+    const std::vector<fs::path> runs = run_files(folder.saves());
+    REQUIRE(runs.size() == 1);
+    test::make_older(runs.front(), std::chrono::minutes{10});
+    StoryProgram p{dir, folder.saves()};
+    std::size_t waits = 0;
+    {
+        const HeldAtReading reading([&](const fs::path& file) { return file == runs.front(); });
+        const InsteadOfWaiting wait([&waits] {
+            ++waits;
+            return false;
+        });
+        p.stack.request(app::continue_game(p.options, p.session));
+    }
+    p.read();
+    CHECK(p.top() == "galaxy-map");
+    CHECK(waits == 1);
 }
 
 // Another program holds one file of the folder at any one reading of a Continue (#2904): he comes to the same place.

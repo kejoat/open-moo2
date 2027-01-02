@@ -723,6 +723,8 @@ Keeping::Keeping(const Session& session, SaveWriter who, const save::SaveFile& g
 bool Keeping::make_way(const fs::path& file) {
     OwnFiles& own = *session_.own_files;
     own.in_the_way = {};
+    target_ = file;
+    kept_.clear();
     std::error_code ec;
     const fs::file_type kind = fs::status(file, ec).type();
     if (!session_.save || kind == fs::file_type::not_found || kind == fs::file_type::directory) {
@@ -853,6 +855,7 @@ bool Keeping::keep(const SavedState& coming, const save::SaveContent& content, c
         return true;
     };
     if (there != nullptr) {
+        kept_ = running != nullptr && stays(there) ? there->file : fs::path{};
         // One that could not be removed the last time goes now, and with it the only copy of this file.
         return (stays(there) || running != nullptr || keep_as_backup(file, session_.own_files->spared)) && kept();
     }
@@ -869,6 +872,7 @@ bool Keeping::keep(const SavedState& coming, const save::SaveContent& content, c
     OPENMOO2_LOG_INFO("app", "{} holds {} of stardate {}: kept as {}", log::path_str(file),
                       running != nullptr ? "another state of this game" : "another game",
                       date_text(coming.progress.stardate), log::path_str(place));
+    kept_ = running != nullptr ? place : fs::path{};
     make_room(all, coming, goes);
     return kept();
 }
@@ -934,6 +938,7 @@ fs::path Keeping::keep_running(const fs::path& dir, const save::SaveFile& game, 
 }
 
 void Keeping::written() {
+    note_replaced();
     for (const Superseded& s : std::exchange(superseded_, {})) {
         std::error_code ec;
         if (fs::last_write_time(s.file, ec) != s.stamp || ec) {
@@ -1180,18 +1185,31 @@ std::string seen_by_loading(const Session& session, const fs::path& file) {
                                                              : settled_by(session, file);
 }
 
-// A clock is put right by seconds now and then, on many computers every day (#2904). Whether `state`, which the program
-// wrote by itself, has only therefore a later time than `mine`: by a minute at most, and the story of `mine` goes on
-// behind just the map of `state`. Who really went back to that map has a later save of it in slot 10.
-static bool clock_was_put_back(const SavedState& state, const SavedState& mine) {
-    constexpr auto kPutRight = std::chrono::minutes{1};  // as in written_at: more than that leaves a trace
-    if (!state.run || !mine.run || !surely_older(mine.written, state.written) ||
-        state.written.time - mine.written.time > kPutRight) {
-        return false;
+// The name of an answer that a kept state is the older one, for it had to make room for just this save.
+static std::string replaced_mark(const SavedState& by) {
+    constexpr std::size_t kLetters = 16;
+    Sha256 sha;
+    sha.update("replaced by " + mark_of(by.game) + stamp_text(by));
+    return to_hex(sha.finish()).substr(0, kLetters);
+}
+
+void Keeping::note_replaced() {
+    const SavedState by{.file = target_, .written = written_at(target_), .game = running_, .progress = now_};
+    const fs::path kept = std::exchange(kept_, {});
+    if (kept.empty() || session_.program_is_classic() || surely_older(written_at(kept), by.written)) {
+        return;  // the times say it
     }
-    const std::size_t maps = state.run->results.size();
-    return campaign::same_run(*state.run, *mine.run) && campaign::on_the_way(*state.run, *mine.run) &&
-           mine.run->results.size() > maps && mine.run->results[maps].station == state.run->station;
+    OPENMOO2_LOG_INFO("app",
+                      "{} is older than {}, which took its place, though its time is not: the clock was put back",
+                      log::path_str(kept), log::path_str(target_));
+    const std::string known = answer_about(replaced_mark(by), kept);
+    OwnFiles& own = *session_.own_files;
+    own.declined = add_answers(own.declined, known);  // the next turn remembers it with his answers
+    if (session_.remember_options) {                  // and if there is none, this does
+        GameOptions now = session_.options;
+        now.declined_states = with_declined(now.declined_states, known);
+        session_.remember_options(now);
+    }
 }
 
 NewerStates newer_states(const Session& session, const fs::path& chosen, std::string_view answers) {
@@ -1253,9 +1271,10 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
             (on_the_way(state, mine) ||
              // Written at the same TURN; without all orders on_the_way() cannot tell.
              (same_playing(state, mine) && state.progress == mine.progress && state.orders == mine.orders));
-        const bool by_itself = !rescued && (automatic || is_kept_game(file));
-        if (!state.known || (!same && !automatic) || nothing_new || (same && surely_older(state, mine)) ||
-            (same && by_itself && clock_was_put_back(state, mine)) || answered(session, answers, state)) {
+        // The save to be opened took its place, so it is older whatever the clock said (note_replaced).
+        const bool replaced = same && is_kept_game(file) && answered_about(session, answers, replaced_mark(mine), file);
+        if (!state.known || (!same && !automatic) || nothing_new || (same && surely_older(state, mine)) || replaced ||
+            answered(session, answers, state)) {
             continue;
         }
         using Kind = NewerState::Kind;

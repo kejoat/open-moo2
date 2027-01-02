@@ -105,8 +105,9 @@ folder of the saves.
 
 **One Continue reads some files several times** (#2904): slot 10 as a slot, as a state to compare with the others, and for the run of its campaign. Another program can take it between two of them, and then the comparison
 knows nothing of it: a save of the same turn looked like another game and was asked about, or a question that belongs there did not come. So whenever any file a step reads is held (`look_patiently`, `save_look.hpp`),
-the whole step is taken again, for up to a second for each click on a button or an answer, and nothing is decided from half of the files. When the second is over and only a later reading of the save to be opened found it
-held, the click says that it cannot be read now. Any other save that is still held then is passed over as before. Which run through a campaign goes on is decided from one reading of their files. The main menu, which only asks what
+the whole step is taken again, and nothing is decided from half of the files. Each click, on the button or on an answer, has one second for all its looks together (`ClickWait`); loading the save itself has its own, as
+every load. One that was held for a whole second and is passed over costs the next clicks nothing until it was free once; one the player was told of is waited for again. When the second is over and only a later reading of the save to be opened found it
+held, the click says that it cannot be read now. Any other save that is still held then is passed over as before. The main menu, which only asks what
 its buttons can do, waits for nothing. `tests/app/continue_reads_test.cpp` holds the file at each single reading (`HeldAtReading`, `core/read_file.hpp`).
 
 In Classic the button knows slot 10 alone and is dark while that cannot be loaded, as in the original. It waits for nothing.

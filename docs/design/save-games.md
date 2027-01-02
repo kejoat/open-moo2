@@ -197,6 +197,7 @@ is newer (`continue_slot`). Which of two saves is newer, also after a wrong cloc
 | any save of the same game, also `AUTOSAVE`, `QUICKSAVE` and the slots 1 to 9 | asks with the dates of both; also when the later one is not as far, because the player had gone back |
 | `AUTOSAVE` or a `CLOSED` of Classic, of another game | asks, and names the rulers of both |
 | a save that lies on the way to that slot ([`kept-games.md`](kept-games.md)), or holds the same as the one of the same TURN | nothing: nothing is lost |
+| a kept state (`KEPT1` ...) that had to make room for just that slot, and has the later time only because the clock was put back in between ([`kept-games.md`](kept-games.md) "Which one is newer", #2904) | nothing: it is older |
 | slots and quick saves of another game | nothing: the player put them there himself |
 | an automatic save that is held or damaged | says so, as for slot 10 ([`held-files.md`](held-files.md)) and offers the newest one that can be loaded |
 | no slot 10 and no `CLOSED`, or a damaged one alone | the newest of `RESCUED` and `AUTOSAVE` is offered |

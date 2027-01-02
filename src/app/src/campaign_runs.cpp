@@ -231,11 +231,8 @@ struct SavedRun {
     std::int64_t stardate = 0;  // x 10
     int date_shift = 0;         // what its map adds to it when it is shown
 };
-std::optional<SavedRun> run_in_save(const fs::path& file, bool patient = false) {
-    const auto save = [&file, patient] {
-        const log::Quiet quiet;  // a look at it is no loading
-        return patient ? save::load_save_patiently(file) : look_into_save(file);
-    }();
+std::optional<SavedRun> run_in_save(const fs::path& file) {
+    const auto save = look_into_save(file);
     if (!save || !save->sidecar || save->sidecar->campaign_run.empty()) {
         return std::nullopt;
     }
@@ -253,14 +250,14 @@ struct SavedFile {
     fs::path file{};
     SavedRun saved{};
 };
-std::vector<SavedFile> saved_files(const Session& session, bool patient = false) {
+std::vector<SavedFile> saved_files(const Session& session) {
     std::vector<SavedFile> out;
     std::error_code ec;
     for (fs::directory_iterator it(run_folder(session), ec), end; !ec && it != end; it.increment(ec)) {
         if (!is_remake_save(it->path())) {
             continue;
         }
-        if (auto saved = run_in_save(it->path(), patient)) {
+        if (auto saved = run_in_save(it->path())) {
             out.push_back({it->path(), std::move(*saved)});
         }
     }
@@ -397,15 +394,15 @@ std::string date_words(const Session& session, const fs::path& file) {
 
 }  // namespace
 
-std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun>* unread, bool patient) {
+std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun>* unread) {
     std::vector<StoredRun> out;
-    Patience all{patient ? kPatience : std::chrono::milliseconds{0}};
     if (session.program_is_classic()) {
         return out;
     }
     for (const fs::path& file : run_files(run_folder(session))) {
-        const auto bytes =
-            patient ? read_file_bytes(file, campaign::kMaxRunFile, all) : read_file_bytes(file, campaign::kMaxRunFile);
+        const auto bytes = read_file_bytes(file, campaign::kMaxRunFile);
+        const bool held = !bytes && bytes.error().why == ReadError::Why::unreadable;
+        HeldLooks::note(file, held);
         auto run = bytes ? campaign::read_run_file(*bytes)
                          : Expected<campaign::RunFile, campaign::RunFileError>{
                                Unexpected<campaign::RunFileError>{{.text = bytes.error().text()}}};
@@ -416,10 +413,6 @@ std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun
         }
         OPENMOO2_LOG_WARN("app", "campaign: {} is not read and stays as it is: {}", log::path_str(file),
                           run.error().text);
-        const bool held = !bytes && bytes.error().why == ReadError::Why::unreadable;
-        if (held && !patient) {
-            HeldLooks::note(file);
-        }
         if (unread != nullptr) {
             using Why = UnreadRun::Why;
             unread->push_back({.path = file, .why = held ? Why::held : run.error().newer ? Why::newer : Why::damaged});
@@ -431,10 +424,12 @@ std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun
     return out;
 }
 
-RunsFound runs_found(const Session& session) {
-    RunsFound out;
-    out.runs = stored_runs(session, &out.unread, true);
-    return out;
+RunsFound runs_found(const Session& session, ClickWait& until) {
+    return look_patiently(until, [&session](const HeldLooks&) {
+        RunsFound out;
+        out.runs = stored_runs(session, &out.unread);
+        return out;
+    });
 }
 
 // ---- noting ----
@@ -653,9 +648,9 @@ const StoredRun* run_to_go_on(const std::vector<StoredRun>& runs) {
     return first;
 }
 
-std::vector<SaveOfRun> saves_of_run(const Session& session, const campaign::RunFile& run, bool patient) {
+std::vector<SaveOfRun> saves_of_run(const Session& session, const campaign::RunFile& run) {
     std::vector<SaveOfRun> found;
-    for (const auto& [file, saved] : saved_files(session, patient)) {
+    for (const auto& [file, saved] : saved_files(session)) {
         if (is_save_of(saved, run.last())) {
             found.push_back({.file = file,
                              .written = written_at(file),
@@ -689,8 +684,8 @@ std::vector<SaveOfRun> saves_of_run(const Session& session, const campaign::RunF
     return out;
 }
 
-fs::path save_of_run(const Session& session, const campaign::RunFile& run, bool patient) {
-    const std::vector<SaveOfRun> saves = saves_of_run(session, run, patient);
+fs::path save_of_run(const Session& session, const campaign::RunFile& run) {
+    const std::vector<SaveOfRun> saves = saves_of_run(session, run);
     return saves.empty() ? fs::path{} : saves.front().file;
 }
 
@@ -736,12 +731,11 @@ ui::Transition ask_which_save(const Options& options, Session& session, const st
 
 }  // namespace
 
-ui::Transition go_on_with(const Options& options, Session& session, const StoredRun& run) {
+ui::Transition go_on_with(const Options& options, Session& session, const StoredRun& run, ClickWait until) {
     // A save of the map holds everything the run knows, and more. Two are compared once more, and one that is held then
     // would bring a question which of them it is (#2904).
-    bool waited = false;
     const std::vector<SaveOfRun> saves =
-        look_patiently(waited, [&](const HeldLooks&) { return saves_of_run(session, run.file, true); });
+        look_patiently(until, [&](const HeldLooks&) { return saves_of_run(session, run.file); });
     if (!saves.empty()) {
         OPENMOO2_LOG_INFO("app", "campaign: the run goes on with {}, one of {} that may be the newest",
                           log::path_str(saves.front().file), saves.size());
@@ -846,7 +840,8 @@ std::optional<RunToContinue> run_to_continue(const Session& session, const Conti
 }
 
 std::optional<UnreadRun> unread_run_after(const Session& session, const ContinueStep& step) {
-    return unread_run_after(step, runs_found(session));
+    ClickWait until;
+    return unread_run_after(step, runs_found(session, until));
 }
 
 std::optional<UnreadRun> unread_run_after(const ContinueStep& step, const RunsFound& found) {

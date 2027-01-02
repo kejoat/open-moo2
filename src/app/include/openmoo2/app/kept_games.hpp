@@ -78,6 +78,9 @@ private:
     };
     [[nodiscard]] bool keep(const SavedState& coming, const save::SaveContent& content, const SavedState* running);
     void make_room(const std::vector<SavedState>& all, const SavedState& coming, std::vector<Superseded>& goes) const;
+    // The new save is later than the state of its own game that made room for it. When their times say otherwise, the
+    // clock was put back in between, and that is remembered for Continue (#2904).
+    void note_replaced();
 
     const Session& session_;
     SaveWriter who_;
@@ -85,6 +88,8 @@ private:
     GameIdentity running_;
     GameProgress now_;
     std::vector<Superseded> superseded_{};
+    std::filesystem::path target_{};  // what make_way was asked about
+    std::filesystem::path kept_{};    // where the state of the running game that stood there is kept
 };
 
 // The word of the journal's line at a change of the rules: "35120 rules 4f2a91c0 +2 -1", the new rules as the start of

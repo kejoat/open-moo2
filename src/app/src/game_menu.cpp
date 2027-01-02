@@ -849,12 +849,24 @@ static ContinueStep look_for_step(const Session& session, std::string answers, c
     return out;
 }
 
-ContinueStep first_step(const Session& session) {
-    bool waited = session.program_is_classic();  // the original waits for nothing
-    ContinueStep out =
-        look_patiently(waited, [&](const HeldLooks& held) { return look_for_step(session, {}, {}, held); });
-    out.waited = waited;
+// The step a click leads to.
+template <class Look>
+static ContinueStep step_of_click(const Session& session, const Look& look) {
+    if (session.program_is_classic()) {  // the original waits for nothing
+        const HeldLooks held;
+        return look(held);
+    }
+    ClickWait until;
+    ContinueStep out = look_patiently(until, look);
+    out.until = until;
+    if (out.ask == ContinueStep::Ask::held) {
+        HeldLooks::told(out.other.file);
+    }
     return out;
+}
+
+ContinueStep first_step(const Session& session) {
+    return step_of_click(session, [&](const HeldLooks& held) { return look_for_step(session, {}, {}, held); });
 }
 
 // next_step() of one look at the files.
@@ -886,11 +898,7 @@ static ContinueStep step_after(const Session& session, const ContinueStep& befor
 }
 
 ContinueStep next_step(const Session& session, const ContinueStep& before, bool yes) {
-    bool waited = before.waited || session.program_is_classic();
-    ContinueStep out =
-        look_patiently(waited, [&](const HeldLooks& held) { return step_after(session, before, yes, held); });
-    out.waited = waited;
-    return out;
+    return step_of_click(session, [&](const HeldLooks& held) { return step_after(session, before, yes, held); });
 }
 
 // Which of "continue" and "load" the main menu offers.
@@ -915,14 +923,14 @@ static ui::Transition show_step(const Options& options, Session& session, const 
         if (step.opens.state != SlotState::ready) {
             return ui::Transition::stay();
         }
-        bool waited = step.waited;
+        ClickWait until = step.until;
         // The map in it has ended and the story went on behind it: nothing of that is told or asked twice (#2103).
         if (const auto run = look_patiently(
-                waited, [&](const HeldLooks&) { return run_behind(session, step.opens.file, step.answers); })) {
+                until, [&](const HeldLooks&) { return run_behind(session, step.opens.file, step.answers); })) {
             if (!step.answers.empty()) {
                 yes_to_run(session, *run, step);  // he goes on there: what he has said so far counts
             }
-            return go_on_with(options, session, *run);
+            return go_on_with(options, session, *run, until);
         }
         const auto load = [&options, &session, step] {
             ui::Transition game = into_game(load_slot(options, session, step.opens, step.opens.file == step.own));
@@ -931,7 +939,7 @@ static ui::Transition show_step(const Options& options, Session& session, const 
             return game;
         };
         const std::string over =
-            look_patiently(waited, [&](const HeldLooks&) { return finished_run_question(session, step.opens.file); });
+            look_patiently(until, [&](const HeldLooks&) { return finished_run_question(session, step.opens.file); });
         return over.empty() ? load() : question(session, render::utf8_to_font_text(over), load);
     };
     switch (step.ask) {
@@ -975,17 +983,19 @@ static ui::Transition show_step(const Options& options, Session& session, const 
 // asked; after a NO the next one that may be it comes, then the saves. `tell`: a file of a run that was written last
 // and cannot be read is named first.
 static ui::Transition go_on_from(const Options& options, Session& session, ContinueStep first, bool tell) {
-    const RunsFound runs = runs_found(session);
+    const RunsFound runs = runs_found(session, first.until);
     if (const auto run = tell ? unread_run_after(first, runs) : std::nullopt) {
         OPENMOO2_LOG_WARN("app", "continue: {} was written last and cannot be read", log::path_str(run->path));
         std::string text = render::utf8_to_font_text(unread_run_message(session, *run));
+        HeldLooks::told(run->path);
+        first.until.reset();  // his answer is a new click
         return run->why == UnreadRun::Why::held ? notice(session, std::move(text))
                                                 : question(session, std::move(text), [&options, &session, first] {
                                                       return go_on_from(options, session, first, false);
                                                   });
     }
     const auto found =
-        look_patiently(first.waited, [&](const HeldLooks&) { return run_to_continue(session, first, runs.runs); });
+        look_patiently(first.until, [&](const HeldLooks&) { return run_to_continue(session, first, runs.runs); });
     if (!found) {
         return show_step(options, session, first);
     }
@@ -993,7 +1003,7 @@ static ui::Transition go_on_from(const Options& options, Session& session, Conti
         if (!first.answers.empty()) {
             yes_to_run(session, found->run, first);
         }
-        return go_on_with(options, session, found->run);
+        return go_on_with(options, session, found->run, first.until);
     }
     const auto yes = [&options, &session, run = found->run, first] {
         yes_to_run(session, run, first);
@@ -1002,6 +1012,7 @@ static ui::Transition go_on_from(const Options& options, Session& session, Conti
     const auto no = [&options, &session, run = found->run, first] {
         ContinueStep next = first;
         next.answers = add_answers(next.answers, no_to_run(run));
+        next.until.reset();  // a new click
         return go_on_from(options, session, std::move(next), false);
     };
     auto box = question_box(session, render::utf8_to_font_text(run_question(session, found->run)), yes, no);
