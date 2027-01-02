@@ -169,13 +169,14 @@ TEST_CASE("mod picture: what a later version can use is only told (#2945)", "[mo
 TEST_CASE("mod picture: a size that does not fit is refused before the picture is unpacked (#2945)",
           "[mods][pictures]") {
     Book book;
-    // Heads that promise 8192 x 8192 dots with nothing behind them, and with something that is no picture.
-    for (const std::string& bytes : {text(test::png_file({.width = 8192, .height = 8192})), png(4, 3).substr(0, 24)}) {
-        CHECK_FALSE(read({{"pictures/pics/7.png", bytes}}, book.find, true).mod);
-        const auto player = read({{"pictures/pics/7.png", bytes}}, book.find);
-        REQUIRE(player.mod);
-        CHECK(player.mod->pictures.empty());
-    }
+    // A head that promises 8192 x 8192 dots with nothing behind it: nobody tries to unpack it.
+    const std::string huge = text(test::png_file({.width = 8192, .height = 8192}));
+    CHECK_FALSE(read({{"pictures/pics/7.png", huge}}, book.find, true).mod);
+    const auto player = read({{"pictures/pics/7.png", huge}}, book.find);
+    REQUIRE(player.mod);
+    CHECK(player.mod->pictures.empty());
+    // The right size with nothing behind it is broken, for a player, too.
+    CHECK_FALSE(read({{"pictures/pics/7.png", png(4, 3).substr(0, 24)}}, book.find).mod);
     CHECK(says(mistake(read({{"pictures/pics/7.png", text(test::png_file({.width = 8192, .height = 8192}))}}, book.find,
                             true)),
                "has 8192 x 8192 dots"));

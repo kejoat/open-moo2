@@ -357,7 +357,7 @@ TEST_CASE("mod details: the box with everything a mod can say is no higher than 
     files.emplace_back("names/en.json", R"({"building:7": "Yard", "building:8": "Store"})");
     files.emplace_back("names/de.json", R"({"building:7": "Werft", "building:8": "Lager"})");
     for (const char* sound : {"sounds/click.wav", "music/map-1.wav"}) {
-        const auto bytes = test::wav({.rate = 44100, .channels = 2});
+        const auto bytes = test::wav({.rate = 44100, .channels = 2, .seconds = 1.0});
         files.emplace_back(sound, std::string{bytes.begin(), bytes.end()});
     }
     {
@@ -395,6 +395,7 @@ TEST_CASE("mod details: the box with everything a mod can say is no higher than 
         game.session.language = language;
         const auto rows = app::mod_rows(app::look_at_mods(game.options, game.session), game.session);
         REQUIRE(rows.size() == 3);
+        INFO(rows[0].text << "\n" << rows[1].text);
         CHECK(std::ranges::count(rows, false, &ui::ModRow::usable) == 1);
         for (const ui::ModRow& row : rows) {
             ui::Surface surface;
