@@ -62,6 +62,19 @@ TEST_CASE("weapon mods: new battle values take effect in the Remake only", "[app
     CHECK(classic->design.shots_for_rack(5) == 5);
 }
 
+TEST_CASE("review 2948 again: Classic keeps the fast ships parsecs", "[app][rules]") {
+    const app::Session session = playing(tables(), {});
+    const RuleChangeLines changes({"movement.fast_ships_bonus 0 0 0"});
+    const auto remake = app::rules_of_file(session, {}, changes, true);
+    const auto classic = app::rules_of_file(session, {}, changes, false);
+    REQUIRE(remake);
+    REQUIRE(classic);
+    CHECK(remake->design.fast_ships_parsecs == 0);
+    CHECK(remake->movement.fast_ships_bonus == 0);
+    CHECK(classic->design.fast_ships_parsecs == 2);
+    CHECK(classic->movement.fast_ships_bonus == 2);
+}
+
 TEST_CASE("rules of the game: without a switch every table is the one that was read", "[app][rules]") {
     // A value of its own in every table: none is forgotten and none taken for another.
     const auto raw = tables();
