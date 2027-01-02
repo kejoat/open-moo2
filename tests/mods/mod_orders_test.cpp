@@ -287,11 +287,17 @@ TEST_CASE("mod orders: the settled turn stands in the save, for a mod that acts 
     };
     const std::string window = "on('press', function() end)";
     mods::GameScripts scripts = mods::scripts_of(std::vector{mod_of(with(window))});
-    CHECK(mods::script_lines(scripts).size() == 1);  // nothing is settled: no line
+    // Nothing is settled: no line of it among those that every script has.
+    const std::vector<std::string> plain = mods::script_lines(scripts);
+    const auto settled = [](const std::string& line) { return line.starts_with("settled"); };
+    CHECK(std::ranges::none_of(plain, settled));
+    const auto and_line = [](std::vector<std::string> out, const std::string& line) {
+        out.push_back(line);
+        return out;
+    };
     scripts[0].settled = 12;
     const std::vector<std::string> lines = mods::script_lines(scripts);
-    REQUIRE(lines.size() == 2);
-    CHECK(lines[1] == "settled 12");
+    CHECK(lines == and_line(plain, "settled 12"));
     const mods::ReadScripts read = again(scripts, lines);
     REQUIRE(read.scripts.size() == 1);
     CHECK(read.scripts[0].runs());
@@ -300,12 +306,12 @@ TEST_CASE("mod orders: the settled turn stands in the save, for a mod that acts 
     for (const std::string wrong :
          {"settled 0", "settled -1", "settled x", "settled", "settled 1 2", "settled 9999999999999"}) {
         INFO(wrong);
-        CHECK_FALSE(again(scripts, {lines[0], wrong}).scripts.at(0).runs());
+        CHECK_FALSE(again(scripts, and_line(plain, wrong)).scripts.at(0).runs());
     }
-    CHECK_FALSE(again(scripts, {lines[0], lines[1], lines[1]}).scripts.at(0).runs());
+    CHECK_FALSE(again(scripts, and_line(lines, lines.back())).scripts.at(0).runs());
     // A mod that does not ask for the moment has no such line, whatever a save says.
     mods::GameScripts other = mods::scripts_of(std::vector{mod_of(with(window, R"("orders": ["press"])"))});
     other[0].settled = 12;
-    CHECK(mods::script_lines(other).size() == 1);
-    CHECK_FALSE(again(other, {mods::script_lines(other)[0], "settled 12"}).scripts.at(0).runs());
+    CHECK(std::ranges::none_of(mods::script_lines(other), settled));
+    CHECK_FALSE(again(other, and_line(mods::script_lines(other), "settled 12")).scripts.at(0).runs());
 }
