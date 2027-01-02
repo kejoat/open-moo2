@@ -41,7 +41,7 @@ constexpr Bilingual kRules{"Rules", "Regeln"};
 constexpr std::size_t kRulesAt = 3;   // the button Rules
 constexpr std::size_t kArrowsAt = 4;  // behind it the arrows of the number of empires
 constexpr Bilingual kLongGalaxy{"32:9 is a long galaxy: with few empires many have only one neighbour.",
-                                "32:9 ist eine lange Galaxie: Bei wenigen Reichen haben viele nur einen Nachbarn."};
+                                "32:9 ist lang: Bei wenigen Reichen haben viele nur einen Nachbarn."};
 
 // How far the names move to the left edge of a wider canvas, as in the Rules window, and the rows down in a higher one.
 std::int32_t closer(render::Size canvas) noexcept {
@@ -223,7 +223,8 @@ std::string GalaxySettingsScreen::shape_note() const {
                : std::string{};
 }
 
-// Nothing is left out in silence: the number that was asked for stands beside the one there is.
+// Nothing is left out in silence: the number that was asked for stands beside the one there is. That the distances stay
+// says the help above it: with a mod's title in front there is no room to say it twice (#2942).
 std::string GalaxySettingsScreen::full_note() const {
     const std::vector<sim::GalaxyDimensions> all = galaxies();
     const auto full = std::ranges::find_if(all, [](const auto& d) { return d.stars < d.stars_wanted; });
@@ -232,19 +233,13 @@ std::string GalaxySettingsScreen::full_note() const {
     }
     const bool de = language_ == Language::german;
     if (all.size() > 1) {
-        return de ? std::format("Mehr als {} Sterne fasst keine Galaxie; sie wird dann kleiner, die Abstände bleiben.",
-                                sim::kMostStars)
-                  : std::format("No galaxy holds more than {} stars; it is smaller then, the distances stay.",
-                                sim::kMostStars);
+        return de ? std::format("Mehr als {} Sterne fasst keine Galaxie; sie wird dann kleiner.", sim::kMostStars)
+                  : std::format("No galaxy holds more than {} stars; it is smaller then.", sim::kMostStars);
     }
-    return de ? std::format(
-                    "Eine Galaxie fasst höchstens {} Sterne. Diese hat darum {} statt {} und ist kleiner; die "
-                    "Abstände bleiben.",
-                    sim::kMostStars, full->stars, full->stars_wanted)
-              : std::format(
-                    "A galaxy holds at most {} stars. So this one has {} instead of {} and is smaller; the "
-                    "distances stay.",
-                    sim::kMostStars, full->stars, full->stars_wanted);
+    return de ? std::format("Eine Galaxie fasst höchstens {} Sterne. Diese hat darum {} statt {} und ist kleiner.",
+                            sim::kMostStars, full->stars, full->stars_wanted)
+              : std::format("A galaxy holds at most {} stars. So this one has {} instead of {} and is smaller.",
+                            sim::kMostStars, full->stars, full->stars_wanted);
 }
 
 // With more stars than the original's it depends on opt.council.as_early_as_usual, which stands in the same list of

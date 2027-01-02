@@ -464,7 +464,7 @@ TEST_CASE("galaxy settings screen: the number of stars is the one of the galaxy 
     f.screen.set_step(row_of(kStars), 6);
     CHECK(f.screen.stars_words() == "254 of 278 stars");
     CHECK(f.screen.full_note() ==
-          "A galaxy holds at most 254 stars. So this one has 254 instead of 278 and is smaller; the distances stay.");
+          "A galaxy holds at most 254 stars. So this one has 254 instead of 278 and is smaller.");
 }
 
 TEST_CASE("galaxy settings screen: says how many settled stars the council waits for (#1430)", "[ui][rules]") {
