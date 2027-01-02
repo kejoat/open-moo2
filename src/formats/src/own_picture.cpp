@@ -60,20 +60,24 @@ std::vector<std::uint8_t> numbers_for(const PictureSlot& slot, const Frame& fram
         }
     }
     std::vector<std::uint8_t> out;
+    const auto add = [&](std::size_t n) {
+        const Vga6& colour = slot.ways.front().at(n);
+        const auto same = [&](const Vga6Palette& p) { return p.at(n) == colour; };
+        if (!is_blend(slot, n) &&
+            (used.at(n) || (!slot.without_colour.at(n) && std::ranges::all_of(slot.ways, same)))) {
+            out.push_back(static_cast<std::uint8_t>(n));
+        }
+    };
     for (const bool own : {true, false}) {
-        // 0 comes last: where the edge of the map cuts a picture it is not drawn, and in a raw picture nowhere.
-        for (std::size_t k = 1; k <= used.size(); ++k) {
-            const std::size_t n = k % used.size();
-            const bool never_drawn = n == 0 && slot.picture.coding() == FrameCoding::raw;
-            if (used.at(n) != own || is_blend(slot, n) || never_drawn) {
-                continue;
-            }
-            const Vga6& colour = slot.ways.front().at(n);
-            if (own || (!slot.without_colour.at(n) &&
-                        std::ranges::all_of(slot.ways, [&](const Vga6Palette& p) { return p.at(n) == colour; }))) {
-                out.push_back(static_cast<std::uint8_t>(n));
+        for (std::size_t n = 1; n < used.size(); ++n) {
+            if (used.at(n) == own) {
+                add(n);
             }
         }
+    }
+    // 0 comes last: where the edge of the map cuts a picture it is not drawn, and in a raw picture nowhere.
+    if (slot.picture.coding() != FrameCoding::raw) {
+        add(0);
     }
     return out;
 }
