@@ -24,12 +24,22 @@ struct PaletteUnder {
     friend bool operator==(const PaletteUnder&, const PaletteUnder&) = default;
 };
 
+// Numbers of the palette, both ends included.
+struct NumberRange {
+    std::uint8_t first = 0;
+    std::uint8_t last = 0;
+    friend bool operator==(const NumberRange&, const NumberRange&) = default;
+};
+
 // One way in which a picture is shown. `under` are groups in drawing order, one picture of each at a time. The
 // picture's own part comes last, unless a group of the same archive holds the picture itself: then it lies at that
 // place, and the later groups over it.
 struct ShownWith {
     std::uint8_t base = 0;  // number of the font palette (entry + 1 of the font archive), or kNoBasePalette
     std::span<const PaletteUnder> under{};
+    // Numbers that get other colours while the screen is shown (planets, shots, sides of a battle, a pulse), or that it
+    // replaces by others: none of them for a picture that does not use it already.
+    std::span<const NumberRange> taken{};
 };
 
 // All the ways the program shows picture `entry` of `archive` ("BUFFER0.LBX", any letter case), the usual one first.
