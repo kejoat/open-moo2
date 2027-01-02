@@ -10,13 +10,14 @@ import Screenshot from '../../../components/Screenshot.astro';
 
 ## Save and load
 
-Open the menu with **G** on the map (in the Remake also with Escape), or with the button at the top. It has ten slots.
+Open the menu with **G** on the map (in the Remake also with Escape), or with the button at the top. It has ten slots. In the
+Remake ten more stand below them as soon as all ten are in use; scroll down to reach them.
 
 <Screenshot shot="quick-save" alt="Galaxy map with the message Game saved at the top" caption="F5 saves at once; a short message says so." />
 
 | Save | When | Slot or file |
 | --- | --- | --- |
-| Yours | when you save in the menu | slots 1 to 9 |
+| Yours | when you save in the menu | slots 1 to 9, in the Remake also 11 and on |
 | Automatic save of the original | before the end of every 4th turn (can be switched off), when you quit from the menu, in the Remake also before NEW GAME and LOAD in the menu, and in Classic also as soon as a new game begins and with F10 on the map; in a campaign also when a map begins (the second one on, and every new try after a defeat) | slot 10 |
 | Slot used last (Classic) | Alt + F10 on the map, after a question; Alt + F9 loads it | that slot |
 | Quick save (Remake) | F5 in [nearly every window](#in-a-battle); F9 loads it after a question | `QUICKSAVE` |
@@ -38,12 +39,25 @@ to 10. With five files you can go back five turns.
 ## Choose a playthrough
 
 When there are saves of several games, LOAD in the Remake first shows your **playthroughs**, the one you played last at the top: a
-small map with your colonies, ruler and race, stardate, and when you saved last. Double-click one, or choose it and press LOAD; then
+small map with your colonies, its name, your race, the stardate, and when you saved last. Double-click one, or choose it and press LOAD; then
 you see its saves alone. CANCEL leads back to the playthroughs. A campaign is one playthrough, with all its maps; when you
 [begin again](/open-moo2/play/campaigns/#leave-go-on-begin-again) at an earlier place, that is a playthrough of its own.
 
 With one game its saves come at once. "Other files" at the end holds damaged saves and those of another version. In a game of several
 people the page tells nothing about the empire of one of them.
+
+**RENAME** gives the chosen playthrough a name of your own. All its saves have it, later ones too. Empty the field, and it has the name of
+the ruler again.
+
+## Delete saves
+
+In the Remake, for the saves of your own folder:
+
+- **One save:** press DELETE in LOAD, then click the save. In SAVE choose the slot, then press DELETE.
+- **A whole playthrough:** choose it and press DELETE. All its saves and its [backups](#kept-games) go together.
+
+The program asks first and names what goes. Saves of other games stay. Deleted saves lie in the folder `Deleted` beside your saves: LOAD,
+FOLDER, Choose Folder opens them again. The program never empties this folder; delete it yourself when you need the room.
 
 ## Load from another folder
 

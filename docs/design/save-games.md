@@ -26,12 +26,14 @@ the data was imported from.
 
 | File | Written by |
 |---|---|
-| `SAVE1` .. `SAVE9` | the player, in the GAME menu |
+| `SAVE1` .. `SAVE9`; in the Remake also `SAVE11` .. `SAVE99` (#2975) | the player, in the GAME menu |
 | `SAVE10` | the original's automatic save (every 4th turn, switch "auto save" in the GAME menu, on by default), and leaving the program from inside a game; in the Remake also NEW GAME and LOAD in the GAME menu (#1522, #1605); in Classic also at once when a new game is made, without a name, as the original does (#990) |
 | `QUICKSAVE` | F5 ([`comfort-features.md`](comfort-features.md)) |
 | `AUTOSAVE`, `AUTOSAVE2` .. | the comfort setting `auto_save_every_turn`; the new one is written to `AUTOSAVE0`, then the older ones move on, then it takes its place (#1110) |
 | `KEPT1`, `KEPT2` .. | the program itself, before it writes over another game or a further state of the running one ([`kept-games.md`](kept-games.md)) |
 | `CLOSED` | closing the window, and in the Remake every automatic save for slot 10, only when `SAVE10` cannot be written, or when slot 10 is itself being loaded ("Closing the window" below) |
+| `Deleted` (a folder) | the saves the player has deleted ([`load-page.md`](load-page.md) "Deleting") |
+| `playthroughs.txt` | the names he has given to playthroughs (there, "Names") |
 | `RESCUED` | the program itself when an error ends it during a game ("An error ends the program" below) |
 
 Classic writes `.GAM` (an original save plus its sidecar), the Remake `.omsave`; both load in both modes, except the games that
@@ -209,7 +211,7 @@ In ordinary play nobody sees a question: leaving writes slot 10 last. The load l
 ## What the player sees
 
 - **Classic** shows the original's menu, pixel for pixel.
-- **Remake:** LOAD opens a window of its own with a button for other places and folders ([`load-page.md`](load-page.md)).
+- **Remake:** LOAD and SAVE open windows of their own, with other places and folders, deleting, names of playthroughs and more than ten slots ([`load-page.md`](load-page.md)).
 - **Classic:** when there are saves beyond the ten slots, the load pages get a switch between their two buttons (also Page Up / Page Down): the ten slots, the
   older file of a slot that holds both formats, quick and automatic saves (newest first), the original's saves. With only the ten slots nothing
   is added.

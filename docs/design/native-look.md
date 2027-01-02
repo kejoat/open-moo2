@@ -39,7 +39,7 @@ The original's settings dialog ([`../re/game-menu.md`](../re/game-menu.md)), pal
 | Choice | its value right-aligned in the label's colours; a click takes the next one |
 | Volume | the ten segments of the original's volume bars, 155 x 12 |
 | Explanation | below a line of the field's own border; font 2, green (18,36,14), at most three lines of 13 |
-| Buttons | in a recess (`draw_socket`), 20 high, as wide as the longer of both languages needs |
+| Buttons | in a recess (`draw_socket`), 20 high, as wide as the longer of both languages needs; further rows 33 apart, so that the recesses meet (`MetalPanel::rows`); a word that is no button stands in the same recess (`draw_socket_field`) |
 
 **Other palettes**: the dialog opens over any screen and keeps that screen's palette. `NativePainter` turns every colour
 into the closest one there, with the original's own colour search (as its message boxes do). Lit parts
