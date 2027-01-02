@@ -117,9 +117,10 @@ public:
         bool failed = false;  // it could not be opened at the address it should be; tried again and again
     };
     [[nodiscard]] const Where& where() const noexcept { return where_; }
-    // Another address, or other people, as the person here wants it. An address that is none of this computer now, or
-    // that goes with the switch, gives way to the last one at home, or to the first one. The error is a sentence for
-    // the log; the game goes on where it was then. People of other homes are kept out from that moment on all the same.
+    // Another address, or other people, as the person here wants it. One that goes with the switch gives way to the
+    // last one at home; is that gone, too, then nothing is open until the person has chosen: never into another network
+    // by itself. The error is a sentence for the log; the game goes on where it was then. People of other homes are
+    // kept out from that moment on all the same.
     [[nodiscard]] Expected<std::string, std::string> open_at(std::uint32_t address, bool others);
 
     // Where the secrets of the seats wait for the next start; before open(). Without it nothing is kept.
@@ -202,7 +203,7 @@ private:
     // The card the person wants: that of the start, or the one chosen since. The game goes back to it when it is there
     // again, and by itself only to another address of its network.
     std::optional<net::Card> wanted_{};
-    std::uint32_t at_home_ = 0;  // the last address of the home network it was open at
+    std::optional<net::Card> at_home_{};  // the last one of a home network it was open at
     [[nodiscard]] Expected<std::string, std::string> move_to(std::uint32_t address, bool others);
     void look_for_address();
     // No game runs here any more, and none waits to be made: the network game ends with it.

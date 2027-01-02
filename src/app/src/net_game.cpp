@@ -155,14 +155,14 @@ Expected<std::string, std::string> HostedGame::listen() {
     look_for_address_ = clock_() + kLookForAddress;
     where_ = {.chosen = kThisComputer};
     wanted_.reset();
-    at_home_ = 0;
+    at_home_.reset();
     Expected<std::string, std::string> place = Unexpected<std::string>{"this computer has no address"};
     for (const net::Card& card : home_.cards(net::Reach::home)) {
         where_.addresses.push_back(card.address);
         if (!place) {
             if (place = home_.open_at(card.address, net::Reach::home); place) {
-                where_.chosen = at_home_ = card.address;
-                wanted_ = card;
+                where_.chosen = card.address;
+                wanted_ = at_home_ = card;
             }
         }
     }
@@ -174,31 +174,35 @@ Expected<std::string, std::string> HostedGame::open_at(std::uint32_t address, bo
     if (!host_ || !home_.open_at) {
         return Unexpected<std::string>{"this game is open on this computer alone"};
     }
-    if (where_.lost && address == where_.chosen &&
-        net::may_listen_on(address, others ? net::Reach::others : net::Reach::home)) {
-        return move_to(address, others);  // the switch alone: the address is still for the person here to choose
-    }
-    const std::vector<net::Card> cards = home_.cards(others ? net::Reach::others : net::Reach::home);
+    const net::Reach most = others ? net::Reach::others : net::Reach::home;
+    const std::vector<net::Card> cards = home_.cards(most);
     const auto card_of = [&cards](std::uint32_t a) { return std::ranges::find(cards, a, &net::Card::address); };
     auto card = card_of(address);
-    if (card == cards.end()) {
-        card = card_of(at_home_);
+    if (card == cards.end() && address != where_.chosen) {
+        (void)open_at(where_.chosen, others);  // who may come counts all the same
+        return Unexpected<std::string>{net::text_of_ipv4(address) + " is no address of this computer now"};
     }
-    if (card == cards.end()) {
-        card = cards.begin();
+    if (card == cards.end() && net::may_listen_on(address, most)) {
+        return move_to(address, others);  // the switch alone: it is gone, and the person here still has to choose
     }
-    auto place = move_to(card != cards.end() ? card->address : kThisComputer, others);
+    if (card == cards.end()) {  // it goes with the switch: back to the one at home that the person had last, if there
+        card = at_home_ ? card_of(at_home_->address) : cards.end();
+    }
+    if (card == cards.end()) {  // and never into another network: nothing is open until the person here chooses
+        wanted_ = at_home_;
+        where_.lost = !cards.empty();
+        return move_to(kThisComputer, others);
+    }
+    auto place = move_to(card->address, others);
     if (!place && card_of(where_.chosen) != cards.end()) {
         where_.failed = false;  // the game goes on where it was
         return place;
     }
+    wanted_ = *card;  // if it could not be opened it is tried again until it works
     if (place) {
-        wanted_ = card != cards.end() ? std::optional{*card} : std::nullopt;
         where_.lost = false;
         moved_at_.reset();
         shut_at_.reset();
-    } else if (card != cards.end()) {
-        wanted_ = *card;  // tried again until it works
     }
     return place;
 }
@@ -207,8 +211,12 @@ Expected<std::string, std::string> HostedGame::move_to(std::uint32_t address, bo
     const net::Reach most = others ? net::Reach::others : net::Reach::home;
     const bool moves = address != where_.chosen, switched = others != where_.others;
     where_.addresses.clear();
+    std::optional<net::Card> at_home{};
     for (const net::Card& card : home_.cards(most)) {
         where_.addresses.push_back(card.address);
+        if (card.address == address && net::reach_of(address) == net::Reach::home) {
+            at_home = card;
+        }
     }
     where_.others = others;
     auto place = home_.open_at(address, most);
@@ -221,9 +229,7 @@ Expected<std::string, std::string> HostedGame::move_to(std::uint32_t address, bo
     if (place) {
         where_.chosen = address;
         place_ = *place;
-        if (net::reach_of(address) == net::Reach::home) {
-            at_home_ = address;
-        }
+        at_home_ = at_home ? at_home : at_home_;
     }
     return place;
 }
