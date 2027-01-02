@@ -318,7 +318,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> HostedGame::make() {
     const Making over = *std::exchange(making_, std::nullopt);
     if (first && over.made) {
         seats_of_.clear();  // the game gets its number now
-        compare_anew();
+        // Whoever loses the line and comes back has the mods the room asked for.
+        host_->compare_with(make_game_list(session_, mods_of_new_game(session_), true));
+        mods_listed_ = session_.mods;
         host_->tell_empires();
         keep_seats();
         OPENMOO2_LOG_INFO("app", "the network game is made and begins");

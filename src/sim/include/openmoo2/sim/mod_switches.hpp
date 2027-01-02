@@ -63,8 +63,14 @@ public:
     [[nodiscard]] std::vector<std::string> with_against(std::vector<std::string> enabled,
                                                         const std::vector<std::string>& against) const;
 
+    // Such a list beside the lines, for whoever accepts: what he had decided before, also against mods that were
+    // switched off meanwhile.
+    void remember(std::vector<std::string> against) { remembered_ = std::move(against); }
+    [[nodiscard]] const std::vector<std::string>& remembered() const noexcept { return remembered_; }
+
 private:
     std::vector<ModLine> lines_{};
+    std::vector<std::string> remembered_{};
     std::vector<std::string> ground_{};  // the player's own choice
 };
 

@@ -369,6 +369,18 @@ TEST_CASE("mod tool: the switches a mod sets, and those there are (#2942)", "[cl
     CHECK_FALSE(has(plain.out, "changes nothing"));
     const Run json = run({"--json", "mod", "check", folder.string()});
     CHECK(has(json.out, R"({"name": "opt.galaxy.no_wormholes", "value": true, "before": false})"));
+    // What an author would not expect is told, and is no mistake: a repair every network game needs, two settings of
+    // which one makes the other idle, and a whole setting back to the original.
+    std::ofstream(folder / "rules" / "switches.json")
+        << R"({"switches": {"fix.turn.order_of_people": false, "opt.galaxy.no_space_monsters": true,
+"opt.galaxy.more_space_monsters": true, "opt.galaxy.shape_16_9": false}})";
+    const Run notes = run({"mod", "check", folder.string()});
+    CHECK(notes.code == 0);
+    CHECK(has(notes.out, "every network game needs \"fix.turn.order_of_people\""));
+    CHECK(has(notes.out, "\"opt.galaxy.more_space_monsters\" does nothing beside"));
+    CHECK(has(notes.out, "opt.galaxy.shape_16_9: off instead of off (Galaxy for 16:9): the whole setting"));
+    CHECK_FALSE(has(plain.out, "the whole setting"));
+    CHECK_FALSE(has(plain.out, "network game"));
     std::ofstream(folder / "rules" / "switches.json") << "{\"switches\": {\n\"opt.galaxy.no_hole\": true}}";
     const Run bad = run({"mod", "check", folder.string()});
     CHECK(bad.code == 1);

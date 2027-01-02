@@ -63,7 +63,8 @@ A file in `rules/` can also set switches of the Rules window, the one before a n
 An unknown name, a switch that is not offered for a new game, a value other than `true` or `false`, and the same switch in two files are mistakes.
 
 **A setting with several steps** (size and shape of the galaxy, picks for an own race and others) is one line of the window. Its switches exclude each other, so only one
-of them can be `true`, and that one decides the whole setting. When you write only `false` for it, the original's way counts.
+of them can be `true`, and that one decides the whole setting. When you write only `false` for it, the original's way counts, also for a player who has chosen another step; `mod check` says so.
+With "No space monsters" (`opt.galaxy.no_space_monsters`) on, by a mod or by the player, the setting for how many there are does nothing.
 
 **Two mods, one setting:** the one that counts later decides it as a whole. The window Mods says so, as with numbers.
 
@@ -71,6 +72,7 @@ of them can be `true`, and that one decides the whole setting. When you write on
 later new games as long as your mod decides that line. When he picks a preset, the switches of the mods lie over it again.
 
 - Switches count **from the next new game on**. The game keeps them like those of a player and goes on without the mod.
+- **Every network game needs** some repairs of the original. When your mod switches one of them off, its players can play no game in a network; `mod check` warns you.
 - In a **campaign** they do not count: its author sets the rules.
 - They need OpenMOO2 0.174.0. An older one refuses the file, so write `"needs_game": "0.174.0"` into `mod.json`; then it says why.
 

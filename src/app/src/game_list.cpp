@@ -25,13 +25,6 @@
 namespace openmoo2::app {
 namespace {
 
-constexpr std::array<std::string_view, 7> kNeeded{
-    "fix.combat.explosion_draws", "fix.combat.screen_independent_rules",
-    "fix.design.own_prices",      "fix.design.refit_value",
-    "fix.economy.job_memory",     "fix.invaders.tables_in_save",
-    "fix.turn.order_of_people",
-};
-
 // A number as text with a sign behind it, so that two rows of numbers never look the same.
 void add(Sha256& sha, int value) {
     sha.update(std::format("{},", value));
@@ -49,7 +42,7 @@ const ListedPart* find_part(const std::vector<ListedPart>& parts, std::string_vi
 }  // namespace
 
 std::span<const std::string_view> needed_switches() noexcept {
-    return kNeeded;
+    return sim::network_needs();
 }
 
 std::string program_words(std::string_view version, std::string_view build) {
@@ -171,7 +164,7 @@ std::vector<ListDifference> compare_lists(const GameList& host, const GameList& 
             out.push_back({.what = What::switches, .id = id});
         }
     }
-    for (const std::string_view id : kNeeded) {
+    for (const std::string_view id : needed_switches()) {
         if (std::ranges::find(host.options, id) == host.options.end()) {
             out.push_back({.what = What::needed_switch, .id = std::string{id}});
         }

@@ -704,6 +704,25 @@ TEST_CASE(
         CHECK(std::ranges::count(game.session.new_game_rule_options, "opt.galaxy.triple_stars") == 0);
         press(game.stack, ui::Key::escape);
         CHECK(players(game) < plain);
+        // Its author changes the folder while the Rules window is open, and switches it off and on: the list of the
+        // mods is the same as before, and the new text counts all the same (#2942).
+        click(game.stack, kAcceptOptions);
+        REQUIRE(game.stack.top()->name() == "rules");
+        std::ofstream(root / "few" / "rules" / "numbers.json", std::ios::binary)
+            << R"({"switches": {"opt.galaxy.no_nebulae": true}})";
+        const std::vector<std::string> list = game.session.mods;
+        const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(game.options, game.session));
+        const auto few = std::ranges::find(shelf->files, "test.few", [](const app::ModFile& f) { return f.id(); });
+        REQUIRE(few != shelf->files.end());
+        const auto actions = app::mod_actions(game.session, shelf);
+        (void)actions.toggle(static_cast<std::size_t>(few - shelf->files.begin()));
+        (void)actions.toggle(static_cast<std::size_t>(few - shelf->files.begin()));
+        REQUIRE(game.session.mods == list);
+        settle(game.stack);
+        press(game.stack, ui::Key::enter);
+        REQUIRE(game.stack.top()->name() == "race-select");
+        CHECK(std::ranges::count(game.session.new_game_rule_options, "opt.galaxy.no_nebulae") == 1);
+        CHECK(std::ranges::count(game.session.new_game_rule_options, "opt.galaxy.half_stars") == 0);
     }
     fs::remove_all(root);
 }
