@@ -250,6 +250,13 @@ TEST_CASE("orders of a mod: page, note, switches, questions, sign, in both langu
                 }
             }
             window.picture_of_all(name("panel"));
+            // An explorer has been stopped since the panel was filled: "fleet 1" can be another one, so nothing is
+            // done.
+            window.type(ui::Key::tab, true);
+            on.s.scouts.push_back({.empire = static_cast<std::uint8_t>(on.s.viewer), .ship = 0});
+            window.type(ui::Key::enter);
+            CHECK(on.top() == "galaxy-map");
+            on.s.scouts.clear();
             window.type(ui::Key::tab, true);
             window.type(ui::Key::enter);
             REQUIRE(on.top() == "mod-orders");
