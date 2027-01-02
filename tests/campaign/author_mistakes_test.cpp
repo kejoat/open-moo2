@@ -270,6 +270,18 @@ TEST_CASE("campaign checks: a flag in the place of a counter in a text is told",
     CHECK(contains(told, "text/en.json"));
 }
 
+TEST_CASE("campaign checks: technology 0 and building 0 are none in a text, too", "[campaign]") {
+    PackageFiles files = small_files(changed({{kBoth, kEnglishOnly}}));
+    const std::string plain = files.files[1].second;
+    const auto told = [&](const std::string& words) {
+        files.files[1].second = with(plain, "{ruler}", "{ruler} " + words);
+        return warnings_of(files);
+    };
+    CHECK(told("{technology:1} {technology:211} {building:1} {building:48} {leader:0} {race:0} {star:0}").empty());
+    CHECK(contains(told("{technology:0}"), "{technology:0}"));
+    CHECK(contains(told("{building:0}"), "{building:0}"));
+}
+
 TEST_CASE("campaign checks: the three dots of an ellipsis count in the name of a ruler or a ship", "[campaign]") {
     PackageFiles files = small_files(changed(
         {{kBoth, kEnglishOnly},

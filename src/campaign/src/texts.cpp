@@ -50,13 +50,19 @@ std::string named(const std::function<std::string(int)>& name, int number) {
     return out.empty() ? std::to_string(number) : out;
 }
 
-// What is named by a number, and the highest number that is one: behind it stand other words of the game.
+// What is named by a number, and the numbers that are one: behind the highest stand other words of the game, and a
+// technology and a building with the number 0 are none (#3001).
 struct Numbered {
     std::string_view kind;
+    int lowest;
     int highest;
 };
-constexpr std::array<Numbered, 6> kNumbered{
-    {{"race", 12}, {"race_dat", 12}, {"leader", 66}, {"technology", 211}, {"building", 48}, {"star", 828}}};
+constexpr std::array<Numbered, 6> kNumbered{{{"race", 0, 12},
+                                             {"race_dat", 0, 12},
+                                             {"leader", 0, 66},
+                                             {"technology", 1, 211},
+                                             {"building", 1, 48},
+                                             {"star", 0, 828}}};
 constexpr std::array<std::string_view, 3> kWithId{"place", "empire", "counter"};
 constexpr std::array<std::string_view, 3> kAlone{"ruler", "player_race", "date"};
 
@@ -64,8 +70,8 @@ bool is_known(const Placeholder& p) {
     const auto in = [&](const auto& list) { return std::ranges::find(list, p.kind) != list.end(); };
     const auto numbered = std::ranges::find(kNumbered, p.kind, &Numbered::kind);
     const std::optional<int> number = numbered == kNumbered.end() ? std::nullopt : number_of(p.value);
-    return (number && *number <= numbered->highest) || (in(kWithId) && !p.value.empty()) ||
-           (in(kAlone) && p.value.empty());
+    return (number && *number >= numbered->lowest && *number <= numbered->highest) ||
+           (in(kWithId) && !p.value.empty()) || (in(kAlone) && p.value.empty());
 }
 
 // Calls `f(inside)` for every "{...}"; the text between them goes to `plain`.
