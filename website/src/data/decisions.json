@@ -2,6 +2,27 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q178",
+			"when": "now",
+			"issue": 2978,
+			"title": "Remake: which lettering shall the buttons of the game menu get?",
+			"asked": "2027-01-02",
+			"about": "You asked for cleaner words on the buttons of the menu behind GAME, close to the original. Three designers (Astra 6.3 High) each got a picture of the original's menu and drew three letterings, with all twelve words in English and German. All letters are our own. In Classic the original's letters stay.",
+			"options": [
+				{ "key": "A", "name": "Soft steel", "means": "The original's heavy uprights and thin bars, every letter drawn evenly. Slightly wider than today." },
+				{ "key": "B", "name": "Engraved narrow", "means": "Like A, a little narrower, with a brighter edge below the letters." },
+				{ "key": "C", "name": "Stamped", "means": "Between A and B, very close to the width of today." },
+				{ "key": "D", "name": "Square", "means": "Lower, wider letters with cut corners and a flat A." },
+				{ "key": "E", "name": "Stamped square", "means": "Like D, finer and a little narrower." },
+				{ "key": "F", "name": "Engraved tall", "means": "Tall, slim, rounded letters with more space between them." },
+				{ "key": "G", "name": "Nameplate", "means": "Tall letters with fine bars and small feet, like a metal nameplate." },
+				{ "key": "H", "name": "Slanted strong", "means": "Leaning and heavy, like the words on the map's lower bar." },
+				{ "key": "I", "name": "Slanted light", "means": "Leaning and slimmer." }
+			],
+			"recommend": "A",
+			"why": "It looks most like SAVE GAME in the original, and the blurred and uneven places of today are gone: compare the S, the G and the two dots of ZURÜCK. It also reads best from a distance. All three designers chose their version of this kind. If you want it to match the lower bar of the map, take H."
+		},
+		{
 			"id": "Q177",
 			"when": "now",
 			"issue": 2987,
