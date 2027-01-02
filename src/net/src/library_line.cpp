@@ -150,6 +150,10 @@ std::array<SteamNetworkingConfigValue_t, 8> settings(int first_packets) {
     number(k_ESteamNetworkingConfig_TimeoutInitial, kSilence);
     number(k_ESteamNetworkingConfig_TimeoutConnected, kSilence);
     number(k_ESteamNetworkingConfig_SendBufferSize, kBuffer);
+    // What somebody can make this computer keep for one line that is not read (the library's own limits, read in its
+    // source, v1.6.1; what goes beyond them it drops): 1000 messages (RecvBufferMessages) and 1 MiB of them
+    // (RecvBufferSize), and as much again that is being put together. So about 2 MiB, and at most 64 such lines have no
+    // proof (WordHost::kMostUnproven).
     number(k_ESteamNetworkingConfig_RecvMaxMessageSize, first_packets > 0 ? first_packets : static_cast<int>(kPacket));
     number(k_ESteamNetworkingConfig_SendRateMin, kRate);
     number(k_ESteamNetworkingConfig_SendRateMax, kRate);
