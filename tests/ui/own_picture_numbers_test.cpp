@@ -67,7 +67,7 @@ TEST_CASE("own picture numbers: none that holds the colour of an empire from the
 
 TEST_CASE("own picture numbers: a ship has only those that the lists of the colony turn into greys (#2945)",
           "[ui][own-picture]") {
-    for (const std::size_t ship : {0, 48, 50, 149 - 1, 350, 398}) {
+    for (const std::size_t ship : std::to_array<std::size_t>({0, 48, 50, 148, 350, 398})) {
         int offered = 0;
         for (int n = 1; n < 256; ++n) {
             if (taken("SHIPS.LBX", ship, n)) {
