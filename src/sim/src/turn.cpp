@@ -955,26 +955,37 @@ void council_session_effect(Ctx& c, const CouncilEffect& x) {
     const auto& v = x.v;
     // The original names the elected empire first, but it is the person who refuses the ruling and so ends it all.
     constexpr auto kBy = Diplomacy::EndedBy::second;
+    // The refusal of one's own election ends trade, research and tribute with the war. Where a campaign holds the war
+    // back, they wait with it: declare_war() ends them all (#2326).
+    const auto waits = [&c, &v] {
+        return c.ts.council.session == council_human_elected && v.size() >= 2 &&
+               treaty_locked(c.ts.players, v[0], v[1], c.ts.stardate);
+    };
     switch (x.kind) {
         case CouncilEffectKind::relation_event:
             with_diplomacy(c, [&v](Diplomacy& d) { d.relation_event(v[0], v[1], v[2], v[3]); });
             break;
         case CouncilEffectKind::end_trade:
-            with_diplomacy(c, [&v](Diplomacy& d) { d.end_trade(v[0], v[1], kBy); });
+            if (!waits()) {
+                with_diplomacy(c, [&v](Diplomacy& d) { d.end_trade(v[0], v[1], kBy); });
+            }
             break;
         case CouncilEffectKind::end_research:
-            with_diplomacy(c, [&v](Diplomacy& d) { d.end_research(v[0], v[1], kBy); });
+            if (!waits()) {
+                with_diplomacy(c, [&v](Diplomacy& d) { d.end_research(v[0], v[1], kBy); });
+            }
             break;
         case CouncilEffectKind::end_tribute:
-            with_diplomacy(c, [&v](Diplomacy& d) { d.end_tribute(v[0], v[1], kBy); });
+            if (!waits()) {
+                with_diplomacy(c, [&v](Diplomacy& d) { d.end_tribute(v[0], v[1], kBy); });
+            }
             break;
         case CouncilEffectKind::break_treaty:
             with_diplomacy(c, [&v](Diplomacy& d) { d.break_treaty(v[0], v[1], kBy); });
             break;
         case CouncilEffectKind::declare_war:
             // Only a refusal sends this effect. A meeting without an answer leaves no debt (#2326).
-            if (c.ts.council.session == council_human_elected &&
-                treaty_locked(c.ts.players, v[0], v[1], c.ts.stardate)) {
+            if (waits()) {
                 owe_council_war(c.ts.players, v[0], v[1]);
                 break;
             }
