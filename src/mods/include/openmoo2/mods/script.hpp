@@ -28,9 +28,9 @@ namespace openmoo2::mods {
 // same script could do something else: a saved game goes on without it when the number is another one, and says so.
 // The older numbers go on as they began, with the list of functions of their time (FunctionInfo::since): a game keeps
 // its number. 2: act.show (#2804). 3: act.ask and its answer (#2845); what happens in a turn, the dice, three orders
-// (#2802). 4: questions about single stars, colonies, ships and leaders (#2951). When a price, a limit or a moment
-// changes, kOldestRules becomes the new number.
-inline constexpr int kScriptRules = 4;
+// (#2802). 4: questions about single stars, colonies, ships and leaders (#2951). 5: use() (#2953). When a price, a
+// limit or a moment changes, kOldestRules becomes the new number.
+inline constexpr int kScriptRules = 5;
 inline constexpr int kOldestRules = 1;
 static_assert(kScriptRules == scripting::newest_version(scripting::Owner::mod),
               "the rules are the version of the list");
@@ -175,6 +175,7 @@ struct ScriptReport {
     std::uint64_t panel_instructions = 0;   // the same of its panels, which have a smaller limit; 0 = it has none
     std::size_t runs = 0;                   // how often main.lua was run
     bool cut_short = false;                 // the trial had calculated enough: not everything was tried
+    std::uint32_t used = 0;                 // one bit for each of Mod::lib that the trial has reached
 };
 [[nodiscard]] ScriptReport try_script(const Mod& mod);
 

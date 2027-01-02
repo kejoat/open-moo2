@@ -166,8 +166,10 @@ struct FilledWindow {
     scripting::Fault fault = scripting::Fault::none;
     std::string detail{};  // for the log and the author, never for the player: words of the script
     std::uint64_t instructions = 0;
-    bool listens = false;  // the text has a function for the moment
-    TextRooms texts{};     // the author's texts that its parts name
+    bool listens = false;     // the text has a function for the moment
+    std::uint32_t used = 0;   // one bit for each of Mod::lib that it has run
+    std::string wrong_use{};  // for the author (scripting::EngineResult)
+    TextRooms texts{};        // the author's texts that its parts name
 };
 // Runs window.lua of the script once, for its page or, with the name of a screen (kPanelScreens), for its panel there.
 // `shown` are the numbers of all persons: the script gets those of facts.person. `language`: of the mod's words, "en"
@@ -214,6 +216,8 @@ struct WindowOrders {
     std::string detail{};
     std::uint64_t instructions = 0;
     bool listens = false;
+    std::uint32_t used = 0;   // one bit for each of Mod::lib that it has run
+    std::string wrong_use{};  // for the author (scripting::EngineResult)
 };
 // Asks window.lua what it wants ordered. Nothing is ordered here, and nothing that is not in the facts can be named.
 // Without `facts.orders` or for a mod that does not ask for the moment in mod.json nothing runs.

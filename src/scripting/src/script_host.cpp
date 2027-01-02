@@ -113,9 +113,17 @@ std::optional<ScriptState> read_state(std::span<const std::string_view> words) {
 }
 
 ScriptPlace place_of(std::string_view message) noexcept {
+    // "lib/words.lua:", the name of a file that use() has read; empty = there is none at the start.
+    constexpr std::string_view kLib = "lib/", kEnding = ".lua:";
+    std::string_view lib;
+    if (const std::size_t end = message.find(kEnding); message.starts_with(kLib) && end != std::string_view::npos &&
+                                                       end > kLib.size() &&
+                                                       is_id(message.substr(kLib.size(), end - kLib.size()))) {
+        lib = message.substr(0, end + kEnding.size());
+    }
     for (const std::string_view head :
-         {std::string_view{"main.lua:"}, std::string_view{"window.lua:"}, std::string_view{"line "}}) {
-        if (!message.starts_with(head)) {
+         {std::string_view{"main.lua:"}, std::string_view{"window.lua:"}, std::string_view{"line "}, lib}) {
+        if (head.empty() || !message.starts_with(head)) {
             continue;
         }
         const std::string_view rest = message.substr(head.size());
@@ -123,7 +131,9 @@ ScriptPlace place_of(std::string_view message) noexcept {
         const auto [end, error] = std::from_chars(rest.data(), rest.data() + rest.size(), line);
         const auto used = static_cast<std::size_t>(end - rest.data());
         if (error == std::errc{} && rest.substr(used).starts_with(": ")) {
-            return {.line = line, .words = rest.substr(used + 2)};
+            return {.file = head.ends_with(':') ? message.substr(0, head.size() - 1) : std::string_view{},
+                    .line = line,
+                    .words = rest.substr(used + 2)};
         }
     }
     return {.words = message};
@@ -139,7 +149,34 @@ ScriptHost::~ScriptHost() {
     }
 }
 
-std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& engine, const Limits& limits) {
+std::string check_script(const ScriptText& script) {
+    if (std::string why = check_script_text(script.main); !why.empty()) {
+        return why;
+    }
+    if (script.lib.size() > kMostLibFiles) {
+        return std::format("the script has {} files in lib, at most {} are allowed", script.lib.size(), kMostLibFiles);
+    }
+    for (std::size_t i = 0; i < script.lib.size(); ++i) {
+        const LibFile& file = script.lib[i];
+        const std::span<const LibFile> before = script.lib.first(i);
+        if (!is_id(file.name) || std::ranges::find(before, file.name, &LibFile::name) != before.end()) {
+            return std::format("file {} in lib has a name that is not allowed, or that another one has", i + 1);
+        }
+        if (const std::string why = check_script_text(file.text); !why.empty()) {
+            const ScriptPlace place = place_of(why);
+            return place.line == 0 ? std::format("lib/{}.lua: {}", file.name, why)
+                                   : std::format("lib/{}.lua:{}: {}", file.name, place.line, place.words);
+        }
+    }
+    if (script.bytes() > kMaxScriptBytes) {
+        return std::format("the script has {} bytes with its files, at most {} are allowed", script.bytes(),
+                           kMaxScriptBytes);
+    }
+    return {};
+}
+
+std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& engine, const Limits& limits,
+                              std::vector<LibFile> lib) {
     if (gone_ != nullptr) {
         OPENMOO2_LOG_ERROR("scripting", "script not started: the last one is still busy; start it after notify()");
         return "another script is still busy";
@@ -148,6 +185,7 @@ std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& eng
     own_events_ = 0;
     engine_ = nullptr;
     text_.clear();
+    lib_.clear();
     limits_ = {};
     state_ = {};
     detail_.clear();
@@ -157,14 +195,14 @@ std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& eng
     if (mode == GameMode::classic) {
         return "Classic runs no scripts";
     }
-    if (std::string why = check_script_text(text); !why.empty()) {
+    if (std::string why = check_script({text, lib}); !why.empty()) {
         OPENMOO2_LOG_ERROR("scripting", "script not started: {}", why);
         start_fault_ = Fault::error;
         return why;
     }
     EngineResult result;
     try {
-        result = engine.load(text, limits);
+        result = engine.load({text, lib}, limits);
     } catch (const std::exception&) {
         result = of_exception();
     }
@@ -177,6 +215,7 @@ std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& eng
     }
     engine_ = &engine;
     text_ = std::move(text);
+    lib_ = std::move(lib);
     limits_ = limits;
     own_events_ = result.events & kAllEvents;
     events_ = own_events_;
@@ -185,8 +224,8 @@ std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& eng
         limits_.instructions_per_turn -= std::min(limits_.instructions_per_turn, kHappeningsInstructions);
         limits_.commands_per_turn -= std::min(limits_.commands_per_turn, kHappeningsCommands);
     }
-    OPENMOO2_LOG_INFO("scripting", "script started: {} bytes, events {:#x}, {} instructions", text_.size(), events_,
-                      result.instructions);
+    OPENMOO2_LOG_INFO("scripting", "script started: {} bytes, events {:#x}, {} instructions",
+                      ScriptText(text_, lib_).bytes(), events_, result.instructions);
     return {};
 }
 
@@ -268,7 +307,7 @@ bool ScriptHost::dispatch(const EventInfo& event, GameAccess& game) {
                        limits_.version);
     EngineResult result;
     try {
-        result = engine_->run(text_, event, session, limits);
+        result = engine_->run({text_, lib_}, event, session, limits);
     } catch (const std::exception&) {
         result = of_exception();
     }

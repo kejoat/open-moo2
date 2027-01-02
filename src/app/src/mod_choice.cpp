@@ -1239,8 +1239,9 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             detail(rules_text(mod, german) + ".");
         }
         if (!mod.script.empty()) {
-            detail(german ? std::format("Bringt ein Skript mit ({} Bytes).", mod.script.size())
-                          : std::format("Brings a script ({} bytes).", mod.script.size()));
+            const std::size_t bytes = mod.rule_script().bytes();
+            detail(german ? std::format("Bringt ein Skript mit ({} Bytes).", bytes)
+                          : std::format("Brings a script ({} bytes).", bytes));
         }
         if (!mod.sounds.empty()) {
             detail(sounds_text(mod, german));

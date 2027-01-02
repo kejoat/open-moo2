@@ -4,7 +4,8 @@
 
 A campaign says what happens with goals and events in `campaign.json`. That is enough for most stories. A **script** is for the rest: when something has to be
 calculated, or hangs on more things than a condition can say. It is one text file in the language [Lua](https://www.lua.org/manual/5.5/) (version 5.5).
-Scripts are only for campaigns, and campaigns are only in the Remake.
+This page is about the scripts of campaigns, which are only in the Remake.
+A mod can have a script, too: [`package.md`](package.md) "Script" says what is different there, and how to cut it into several files stands [below](#in-a-mod-several-files).
 
 You need a campaign that runs ([start here](../campaign-first.md)), a text editor and `openmoo2-tool`.
 
@@ -156,6 +157,58 @@ They are far away from what a story needs. A script of 19 KB with 65 steps uses 
 | memory of one call | 16 MiB |
 | orders of one call; of a turn | 64; 256 |
 | messages of one call; of a turn | 4; 8. More in one call is a mistake, more in a turn gives `false` |
+
+## In a mod: several files
+
+This is for the script of a **mod** ([`package.md`](package.md) "Script"), from OpenMOO2 0.175 on. The script of a campaign is one file.
+
+A long script is easier to read in several files. Put them into the folder `script/lib`. `use("debts")` runs `script/lib/debts.lua` and gives you what that file returns. `script/main.lua` and
+`script/window.lua` can share a file:
+
+```lua
+-- script/lib/debts.lua
+local debts = { most = 3 }           -- turns in debt before the bank helps
+function debts.name(who)
+  return "debt_" .. who
+end
+return debts                         -- without this line use() gives nil
+```
+
+```lua
+-- script/main.lua
+local debts = use("debts")
+on("turn_end", function(event)
+  for who = 1, game.empires() do
+    local name = debts.name(who)
+    if game.treasury(who) < 0 then
+      act.add(name, 1)
+      if game.counter(name) + 1 == debts.most then
+        act.give_money(who, 200)
+        act.tell(who, "loan")
+      end
+    end
+  end
+end)
+```
+
+```lua
+-- script/window.lua
+local debts = use("debts")
+on("page", function(event)
+  page.text("debt.text")             -- "After {1} turns in debt the bank lends you money."
+  page.number(debts.most)
+end)
+```
+
+- **Each file runs once** at one moment, at the first `use` of it. Everybody who asks for it then gets the same table: what one of them changes in it, the others see. At the next moment all files begin anew, like the script itself.
+- **`use` works everywhere,** at the top of a file, inside a function, and in a file of `lib`. A file that is read only inside a function cannot call `on` any more.
+- **Only names, no path:** small letters, digits and `_`, a letter first, at most 40 characters, without `script/lib/` and `.lua`. A file outside your mod cannot be read.
+- **Write `local`:** a name without it belongs to all files together.
+- **A shared file has what the script has that asks for it.** In `window.lua` it knows what the player knows and can write on the page, in `main.lua` it sees the whole game and can give orders.
+- **Limits:** 16 files. `main.lua` with all files of `lib` has at most 64 KiB, and so has `window.lua` with them. Reading a file costs four steps for each byte, as with `main.lua`: a file that nobody asks for costs nothing.
+- **Mistakes:** a file that is not there, and two files that need each other while they are read, are a mistake that ends the script. `openmoo2-tool mod check` names file and line (`script/lib/debts.lua, line 3`) and tells you which files its
+  trial never came to.
+- **The player's yes** is for all files together: when one of them has changed, he is asked again. The save holds them all. An older version of the game cannot use such a script.
 
 ## When something goes wrong
 

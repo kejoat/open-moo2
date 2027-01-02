@@ -131,6 +131,7 @@ busy-yards.ommod
 ├── rules/yards.json                  numbers, switches of the rules
 ├── names/en.json, names/de.json      names of things of the game
 ├── sounds/click.wav, music/map-1.wav by our own names, ../modding/sounds.md lists them
+├── script/main.lua, script/window.lua, script/lib/debts.lua   a script and the files it uses (section 9)
 └── pictures/buffer0/161.png          by archive and number, 161-2.png for the third picture of an animation
 ```
 
@@ -338,8 +339,9 @@ objects of `campaign-next.md` 3.5; a missing one is named with id, version and n
 - **The file:** the text `script/main.lua`, and in `mod.json` the flags and counters it remembers something in, written as in `campaign.json`: `"variables": [{ "id": "debt", "type": "counter", "min": 0, "max": 1000 }]`.
   With `"each_empire": true` there is one for every empire, `debt_1`, `debt_2` and so on. Texts it shows are keys of `text/<language>.json`. A script without `variables` is allowed, `variables` without a script are a mistake.
   Beside it there may be `script/window.lua`, which fills the page of the mod (#2804, [`scripting.md`](scripting.md) section 13), and in `mod.json` the names of the numbers that the script shows in it: `"shown": ["debt"]`. `"panels": ["map"]` names the screens it has a panel beside (#2846), `"orders": ["press", "my_turn"]` when it wants to order something for the player (#2847). Without `main.lua` it is a mistake.
-- **The window:** a fifth sign, *script*, on the line; the details say which moments it listens to. The question comes when the mod is switched on; after a no it stays off. The yes counts for `mod.json`, the words and both texts together, and the question says when the mod can show pages. In a running game MODS in the game menu opens the scripts of this game first, where one can be ended, its panels are switched on and it gets leave to give orders.
-- **The save:** two critical sections. `MDEF` holds for each script a small mod file with nothing but `mod.json`, the words and the script with its `window.lua`; nothing else may be in it and no more than 512 KiB, which is looked at before anything is read; then the reader of mods reads it with all its checks, as any file of a stranger. `MSCR`
+  Both may use further files, `script/lib/NAME.lua` (#2953, [`scripting.md`](scripting.md) section 12): at most 16, and each of the two with all of them at most 64 KiB.
+- **The window:** a fifth sign, *script*, on the line; the details say which moments it listens to. The question comes when the mod is switched on; after a no it stays off. The yes counts for `mod.json`, the words and all texts of the script together, and the question says when the mod can show pages. In a running game MODS in the game menu opens the scripts of this game first, where one can be ended, its panels are switched on and it gets leave to give orders.
+- **The save:** two critical sections. `MDEF` holds for each script a small mod file with nothing but `mod.json`, the words and the script with its `window.lua` and its files in `script/lib`; nothing else may be in it and no more than 512 KiB, which is looked at before anything is read; then the reader of mods reads it with all its checks, as any file of a stranger. `MSCR`
   holds the state as lines: check number of the text, number of the script rules, how it stands, what it has used, its dice, its flags and counters, the numbers it shows, the question that waits for an answer, the last turn of the player that is settled (#2847); before the first script what all of them saw of the game last, when one listens to colonies or technologies (#2802). No script = neither section, and the save is what it was, byte for byte.
 - **A save whose script cannot be read or would run in another way here** (other text, other prices) is loaded all the same; the script has ended, and the player is told. An older program refuses the save, for it would play on
   without the script and nobody would know. A game given back to the original goes without its scripts; the program says so before.
@@ -490,7 +492,7 @@ patch. Other projects: a list of abilities, not checked. Ours: read in the code 
 | **What a script changes** | stars, planets, ships, leaders, technologies, when a galaxy is made or with a cheat | rules worked out by a script | money, research, people, technologies, relations, finds on planets | ships, buildings, leaders: piece 18. Rules: the question in 16.3, piece 21 |
 | **The galaxy made or changed by a script** | changed right after it is made | made and changed | no | piece 11 |
 | **Reports, advice, questions** | box of text at a key, ten keys | not named | pages with tables and bars, panels beside four screens, questions with answers, orders for the player behind a button or at the start of a turn (#2847) | a panel beside a battle: piece 22 |
-| **Several files for one script** | list of files | yes | one file for the rule, one for the windows | piece 12 |
+| **Several files for one script** | list of files | yes | one file for the rule, one for the windows, and up to 16 that both can use (`use("NAME")`, #2953) | nothing |
 | **Messages for the author** | a log | yes | log with line, `mod check` tries the script a hundred turns and measures its work | nothing |
 | **A mod the player can set** | by editing files | settings, kept in the save | no | piece 15 |
 | **Own data in the save, steps to a newer version** | no | yes | 64 flags and counters, also one for each empire. Steps are not needed: a game goes on with the script it began with | lists, and a newer version in a running game: piece 23 |
@@ -561,7 +563,7 @@ In the order of their use for players and authors. Each is one hand-in of one ag
 | 9, #2950 | **Values: boarding, ground, flow** | raids, tanks and militia, commandos, bombs, rounds of a battle | M | 8 | D |
 | 10, #2951, **built** | **A script sees single things** | stars, planets, colonies, ships, designs, leaders, spies, people on the way; the same words as the lists of #2847 | M | #2847 | E |
 | 11, #2952 | **A script and the galaxy** | the moment `galaxy_made` before the first turn: planets, finds, colour and size of stars, later stars themselves | M | 10 | E |
-| 12, #2953 | **Several files for a script** | `script/lib/NAME.lua`, `use("NAME")` | S | #2805 | E |
+| 12, #2953, **built** | **Several files for a script** | `script/lib/NAME.lua`, `use("NAME")` | S | | E |
 | 13, #2954 | **Values: command, scanners, spies** | with the number of foreign spies shown, as about, or not at all | M | 3 | B |
 | 14, #2955 | **Texts of the game** | `texts/LANGUAGE.json`: single texts by place, with their gaps for names and numbers checked | M | | F |
 | 15, #2956 | **Choices of a mod** | the author names up to 16 choices; the player sets them in the window Mods; numbers and scripts hang on them; the save keeps them | M | 1 | A |
@@ -604,7 +606,7 @@ The tool writes pictures only from the author's own copy to his own disk; our sa
 - *Seeing (10):* the rule script sees the whole game (S17, B3), the windows still only the player's copy. Lists are numbered from 1 and sorted by place, each answer is a plain value, no record gets out. A test takes each field once, with a secret of an empire the player has never met: the rule script is told it, no window is. Built: [`scripting.md`](scripting.md) section 12.
 - *Galaxy (11):* changes go through the same checks as the orders of campaigns (`change_planet`), then the galaxy is read again as a whole: every home can be reached, has its planets, and no count leaves its table; else the galaxy stays as it was made and the script has ended with a sentence. The dice are the script's own.
   In a network game the host makes the galaxy, as always.
-- *Files (12):* only names inside the mod, at most 16, all together inside the 64 KiB of a script, each loaded once; they belong to the text that the player says yes to. No `require`, no path.
+- *Files (12):* only names inside the mod, at most 16, all together inside the 64 KiB of a script, each loaded once; they belong to the text that the player says yes to. No `require`, no path. Built: [`scripting.md`](scripting.md) section 12.
 - *Orders (18):* only between two turns; a full table of ships, a leader in service, a place without room give `false`. Each says in its page what it does to the score.
 - *Numbers between two turns (21):* only tables named in `mod.json`, inside their limits, checked as a whole as at the start; at most 64 in a turn. They stand in `RULE`, so the save and a network game have them without the script; a recording notes the turn in which they change.
 - *A newer version (23):* never by itself. The old game is kept as a save of its own, the step runs once, and a fault leaves the game with its old version.

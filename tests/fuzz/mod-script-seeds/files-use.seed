@@ -1,0 +1,7 @@
+ulocal step = use('a')
+on('turn_end', function(e) step(e) act.add('trust', use('b').n) end)
+--- a
+local b = use('b')
+return function(e) act.give_money(1, b.twice(e.turn)) end
+--- b
+return { n = 1, twice = function(n) return 2 * n end }

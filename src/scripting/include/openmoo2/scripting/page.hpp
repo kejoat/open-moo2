@@ -104,7 +104,7 @@ struct FilledPage {
 // Runs the text and its function for the moment, `page` or `panel`. Nothing of it stays: every filling starts from
 // nothing. What the game throws comes out of here as out of ScriptEngine::run; Fault::machine = this PC cannot run it
 // now.
-[[nodiscard]] FilledPage fill_page(ScriptEngine& engine, std::string_view text, const GameAccess& facts,
+[[nodiscard]] FilledPage fill_page(ScriptEngine& engine, const ScriptText& text, const GameAccess& facts,
                                    const EventInfo& moment);
 
 // The orders of one press or one start of a turn. Nothing is given here: they are only what the script has named.
@@ -114,7 +114,7 @@ struct CollectedOrders {
     bool listens = false;
 };
 // Runs the text and its function for the moment, `press` or `my_turn`, as fill_page() does for the others.
-[[nodiscard]] CollectedOrders collect_orders(ScriptEngine& engine, std::string_view text, const GameAccess& facts,
+[[nodiscard]] CollectedOrders collect_orders(ScriptEngine& engine, const ScriptText& text, const GameAccess& facts,
                                              const EventInfo& moment);
 
 }  // namespace openmoo2::scripting

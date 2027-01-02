@@ -282,16 +282,18 @@ struct Room::Tracing {
     bool& flag;
 };
 
-std::uint32_t Room::line_of_call(lua_State* lua) noexcept {
+Room::CallPlace Room::place_of_call(lua_State* lua) noexcept {
     const Tracing looking(*this);
     lua_Debug where{};
     // Level 0 is the running function of the program; the first above it that has a line is the script's.
     for (int level = 1; lua_getstack(lua, level, &where) != 0; ++level) {
-        if (lua_getinfo(lua, "l", &where) != 0 && where.currentline > 0) {
-            return static_cast<std::uint32_t>(where.currentline);
+        if (lua_getinfo(lua, "Sl", &where) != 0 && where.currentline > 0) {
+            std::string_view file(where.source, where.srclen);
+            file.remove_prefix(file.starts_with('=') ? 1 : 0);  // the mark of a name, see compile()
+            return {.line = static_cast<std::uint32_t>(where.currentline), .file = file};
         }
     }
-    return 0;
+    return {};
 }
 
 // Notes where the script was; the error itself stays as it is.
@@ -368,14 +370,18 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
     spare_bytes_ = 0;
 }
 
+void Room::compile(lua_State* lua, const std::string& chunk_name, std::string_view text) {
+    const std::string name = "=" + chunk_name;
+    charge(lua, text.size() * kCompileCost);  // work that the count does not see
+    if (luaL_loadbufferx(lua, text.data(), text.size(), name.c_str(), "t") != LUA_OK) {
+        lua_error(lua);
+    }
+}
+
 EngineResult Room::run(std::string_view chunk_name, std::string_view text) {
-    const std::string name = "=" + std::string(chunk_name);
+    const std::string name(chunk_name);
     return protect([&](lua_State* lua) {
-        // Compiling is work that the count does not see.
-        charge(lua, text.size() * kCompileCost);
-        if (luaL_loadbufferx(lua, text.data(), text.size(), name.c_str(), "t") != LUA_OK) {
-            lua_error(lua);
-        }
+        compile(lua, name, text);
         lua_call(lua, 0, 0);
     });
 }

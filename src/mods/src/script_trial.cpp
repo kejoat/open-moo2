@@ -41,6 +41,7 @@ public:
     struct Wrong {
         std::string why{};
         std::uint32_t line = 0;  // of the order in the script
+        std::string file{};      // as scripting::ScriptPlace has it
     };
     mutable std::vector<Wrong> wrong{};  // orders with a wrong name: the script goes on, the game only says no
     const scripting::ApiSession* calls = nullptr;  // knows where the script stands
@@ -133,7 +134,9 @@ private:
     [[nodiscard]] ScriptWords words() const { return {.mod = mod_, .empires = kEmpires}; }
     // Notes a wrong name with the line of the order (#3022).
     std::string told_wrong(const std::string& why) const {
-        wrong.push_back({.why = why, .line = calls == nullptr ? 0U : calls->line()});
+        wrong.push_back({.why = why,
+                         .line = calls == nullptr ? 0U : calls->line(),
+                         .file = calls == nullptr ? std::string{} : calls->file()});
         return why;
     }
     const Mod& mod_;
@@ -173,6 +176,15 @@ package::Problem problem_of(std::string_view words, std::uint32_t line = 0, bool
                             std::string_view file = kScriptFile) {
     return {
         .warning = warning, .file = std::string{file}, .line = line, .text = {std::string{words}, std::string{words}}};
+}
+
+// Where a mistake is: the script that ran, or the file in script/lib that it has used.
+std::string file_of(std::string_view place, std::string_view ran) {
+    return place.starts_with("lib/") ? std::format("script/{}", place) : std::string{ran};
+}
+package::Problem problem_at(const scripting::ScriptPlace& place, bool warning = false,
+                            std::string_view ran = kScriptFile) {
+    return problem_of(place.words, place.line, warning, file_of(place.file, ran));
 }
 
 // What the orders of a mod can name, for the same two: as many colonies as the facts have.
@@ -246,11 +258,18 @@ WindowFacts made_up_facts(const Mod& mod, bool large, std::vector<ShownNumber>& 
 
 // A mistake in window.lua, with what was tried.
 void tell_window_fault(ScriptReport& out, std::string_view detail, std::string_view en, std::string_view de) {
-    const scripting::ScriptPlace place = scripting::place_of(detail);
-    package::Problem problem = problem_of(place.words, place.line, false, kWindowFile);
+    package::Problem problem = problem_at(scripting::place_of(detail), false, kWindowFile);
     problem.text.en += en;
     problem.text.de += de;
     package::tell(out.problems, std::move(problem));
+}
+// What use() did in a run of window.lua. False = it was wrong, whether the script has caught that or not.
+bool heard_use(ScriptReport& out, std::uint32_t used, const std::string& wrong_use) {
+    out.used |= used;
+    if (!wrong_use.empty()) {
+        package::tell(out.problems, problem_at(scripting::place_of(wrong_use), false, kWindowFile));
+    }
+    return wrong_use.empty();
 }
 
 // What the windows were found to have.
@@ -271,6 +290,9 @@ bool try_orders(const Mod& mod, const WindowPress& press, ScriptReport& out, boo
         out.window_instructions = std::max(out.window_instructions, asked.instructions);
         if (asked.fault == scripting::Fault::machine) {
             throw scripting::MachineFault(asked.detail);
+        }
+        if (!heard_use(out, asked.used, asked.wrong_use)) {
+            return false;
         }
         if (asked.fault != scripting::Fault::none) {
             tell_window_fault(out, asked.detail,
@@ -300,6 +322,9 @@ bool try_window(const Mod& mod, std::string_view panel, bool his, ScriptReport& 
         }
         if (filled.fault == scripting::Fault::machine) {
             throw scripting::MachineFault(filled.detail);
+        }
+        if (!heard_use(out, filled.used, filled.wrong_use)) {
+            return false;
         }
         if (filled.fault != scripting::Fault::none) {
             tell_window_fault(
@@ -387,10 +412,10 @@ public:
     Trials(const Mod& mod, ScriptReport& out, TextRooms& texts) : mod_(mod), out_(out), texts_(texts) {}
 
     void run() {
-        const scripting::EngineResult first = engine_->load(mod_.script, scripting::kModLimits);
+        const scripting::EngineResult first = engine_->load(mod_.rule_script(), scripting::kModLimits);
+        heard_use(first);
         if (first.fault != scripting::Fault::none) {
-            const scripting::ScriptPlace place = scripting::place_of(first.message);
-            tell(problem_of(place.words, place.line));
+            tell(problem_at(scripting::place_of(first.message)));
             return;
         }
         count(first);
@@ -412,6 +437,12 @@ private:
     };
     using Faults = std::map<std::string, Seen>;
 
+    void heard_use(const scripting::EngineResult& result) {
+        out_.used |= result.used;
+        if (!result.wrong_use.empty()) {
+            tell(problem_at(scripting::place_of(result.wrong_use)));
+        }
+    }
     void count(const scripting::EngineResult& result) {
         const std::uint64_t used = std::min(result.instructions, scripting::kModLimits.instructions);
         work_ += used + scripting::kEventCost;  // the room that is made for it, as in a game
@@ -504,8 +535,7 @@ private:
     }
     void tell(const Faults& faults, Event event, std::size_t tried) {
         for (const auto& [message, seen] : faults) {
-            const scripting::ScriptPlace place = scripting::place_of(message);
-            package::Problem problem = problem_of(place.words, place.line, seen.times < tried);
+            package::Problem problem = problem_at(scripting::place_of(message), seen.times < tried);
             if (problem.warning) {
                 const std::string_view when = to_string(event);
                 problem.text.en += std::format(" (at {} in turn {}, tried without a game)", when, seen.turn);
@@ -524,8 +554,9 @@ private:
         Trial trial(mod_, event.turn, large, texts_);
         scripting::ApiSession session(trial, limits.messages_per_turn, limits.commands_per_turn, limits.owner);
         trial.calls = &session;
-        const scripting::EngineResult result = engine_->run(mod_.script, event, session, limits);
+        const scripting::EngineResult result = engine_->run(mod_.rule_script(), event, session, limits);
         count(result);
+        heard_use(result);
         constexpr std::array<Event, 3> kTogether{Event::turn_start, Event::turn_end, Event::answered};
         if (const auto at = std::ranges::find(kTogether, event.event); at != kTogether.end()) {
             std::uint64_t& most = most_together_.at(static_cast<std::size_t>(at - kTogether.begin()));
@@ -537,18 +568,22 @@ private:
             }
         }
         for (const Trial::Wrong& w : trial.wrong) {
-            tell(problem_of(w.why, w.line));
+            tell(problem_of(w.why, w.line, false, file_of(w.file, kScriptFile)));
         }
         if (result.fault != scripting::Fault::none && !trial.no_answer.empty()) {
-            tell(problem_of(trial.no_answer, scripting::place_of(result.message).line));
+            const scripting::ScriptPlace place = scripting::place_of(result.message);
+            tell(problem_of(trial.no_answer, place.line, false, file_of(place.file, kScriptFile)));
             return {};
         }
-        return result.fault == scripting::Fault::none ? std::string{} : result.message;
+        return result.fault == scripting::Fault::none || result.message == result.wrong_use ? std::string{}
+                                                                                            : result.message;
     }
 
     // Each problem once.
     void tell(package::Problem problem) {
-        const auto same = [&](const package::Problem& p) { return p.line == problem.line && p.text == problem.text; };
+        const auto same = [&](const package::Problem& p) {
+            return p.file == problem.file && p.line == problem.line && p.text == problem.text;
+        };
         if (std::ranges::none_of(out_.problems, same)) {
             package::tell(out_.problems, std::move(problem));
         }
@@ -589,6 +624,21 @@ void tell_long_texts(const Mod& mod, const TextRooms& rooms, ScriptReport& out) 
     }
 }
 
+// The files in script/lib that nothing has asked for: one too many, or one that the trial did not get to.
+void tell_unused_files(const Mod& mod, ScriptReport& out) {
+    for (std::size_t i = 0; i < mod.lib.size(); ++i) {
+        if (((out.used >> i) & 1U) == 0) {
+            const std::string& name = mod.lib[i].name;
+            package::Problem problem = problem_of({}, 0, true, std::format("{}{}.lua", kLibFolder, name));
+            problem.text = {std::format("the trial came to no use(\"{}\"), so nothing in this file was tried", name),
+                            std::format("die Probe kam zu keinem use(\"{}\"), also wurde nichts in dieser Datei "
+                                        "ausprobiert",
+                                        name)};
+            package::tell(out.problems, std::move(problem));
+        }
+    }
+}
+
 }  // namespace
 
 ScriptReport try_script(const Mod& mod) {
@@ -603,6 +653,9 @@ ScriptReport try_script(const Mod& mod) {
             try_windows(mod, out, texts);
         }
         tell_long_texts(mod, texts, out);
+        if (!package::has_mistake(out.problems)) {  // one ends the trial early
+            tell_unused_files(mod, out);
+        }
     } catch (const scripting::MachineFault& fault) {
         package::Problem problem = problem_of({});
         problem.text = {std::format("this PC cannot run it: {}", fault.what()),

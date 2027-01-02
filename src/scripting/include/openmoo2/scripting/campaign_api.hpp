@@ -34,9 +34,14 @@ enum class For : std::uint8_t { nobody = 0, campaigns = 1, mods = 2, both = 3, w
 // Version of the list of functions, API_VERSION in a script: each kind has its own. Counts up when functions are
 // added; what exists keeps its meaning. A saved game goes on with the version its scripts began with: each row says
 // since which one it is there, so an older script finds exactly the list it was written for.
-inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 4, 3};
+inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 5, 4};
 [[nodiscard]] constexpr int newest_version(Owner owner) noexcept {
     return kApiVersions[static_cast<std::size_t>(owner)];
+}
+// Whether such a script has use("NAME") for files of its own (#2953): those of mods since the version of then, those of
+// campaigns are one file.
+[[nodiscard]] constexpr bool has_use(Owner owner, int version) noexcept {
+    return (owner == Owner::mod && version >= 5) || (owner == Owner::window && version >= 4);
 }
 
 // The answers of a question to a person (act.ask): keys of texts, and the one that counts when he gives none.
@@ -368,10 +373,14 @@ public:
     // sentence. All of these words are fixed ones: those of the game may be in the player's language, and a script that
     // reads them would do something else on another PC.
     [[nodiscard]] Expected<Value, std::string> call(Function function, std::span<const Value> args);
-    // The line of the script at which the call stands, told by who reads the script; 0 = not known. The trial of the
-    // tool names it (#3022).
-    void at_line(std::uint32_t line) noexcept { line_ = line; }
+    // The line of the script at which the call stands and its file ("lib/words.lua"), told by who reads the script;
+    // 0 = not known. The trial of the tool names them (#3022).
+    void at_line(std::uint32_t line, std::string_view file = {}) {
+        line_ = line;
+        file_ = file;
+    }
     [[nodiscard]] std::uint32_t line() const noexcept { return line_; }
+    [[nodiscard]] const std::string& file() const noexcept { return file_; }
     // Why the last command returned false.
     [[nodiscard]] const std::string& refused() const noexcept { return refused_; }
     [[nodiscard]] const std::vector<Command>& commands() const noexcept { return commands_; }
@@ -397,6 +406,7 @@ private:
     void note(const FunctionInfo& row, std::string_view words);
     bool noted_ = false;
     std::uint32_t line_ = 0;
+    std::string file_;
 };
 
 // The table of functions of such a script as Markdown, for docs/design/scripting.md (a test compares them).

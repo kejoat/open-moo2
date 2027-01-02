@@ -7,13 +7,17 @@
 #include <lauxlib.h>
 #include <lua.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
+#include <format>
 #include <functional>
 #include <new>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -28,6 +32,7 @@ namespace {
 constexpr std::string_view chunk_name(Owner owner) noexcept {
     return owner == Owner::window ? "window.lua" : "main.lua";
 }
+constexpr std::uint64_t kUseCost = 40;   // looking for a file; reading it costs what compiling it does
 constexpr std::uint64_t kPartCost = 40;  // a part only keeps a value, and a table has thousands of them
 constexpr int kMaxArguments = 8;
 constexpr std::size_t kMaxArgumentBytes = 256;  // longer texts are refused before they are copied
@@ -38,6 +43,13 @@ constexpr std::array<int, kEventCount> no_handlers() {
     return out;
 }
 
+// How far use() is with a file of the script.
+struct UsedFile {
+    enum class State : std::uint8_t { unread, running, done, failed };
+    State state = State::unread;
+    int result = LUA_NOREF;  // what the file has returned
+};
+
 // What the functions of one room share. It outlives the room.
 struct Script {
     ApiSession* session = nullptr;  // only while an event runs
@@ -45,6 +57,11 @@ struct Script {
     Owner owner = Owner::campaign;
     int version = 1;  // of the list of functions
     std::array<int, kEventCount> handlers = no_handlers();
+    std::span<const LibFile> lib{};
+    std::array<UsedFile, kMostLibFiles> files{};  // of `lib`, in its order
+    std::size_t innermost = kMostLibFiles;        // the file whose text runs now, kMostLibFiles = none
+    std::uint32_t used = 0;
+    std::string wrong_use{};  // see EngineResult
 };
 
 Script& script_of(lua_State* lua) {
@@ -167,7 +184,8 @@ int call_function(lua_State* lua) {
         const auto place = static_cast<std::size_t>(i - 1);
         args.push_back(read_value(lua, i, place < params.size() && params[place].kind == Kind::answers));
     }
-    script.session->at_line(Room::of(lua).line_of_call(lua));
+    const Room::CallPlace place = Room::of(lua).place_of_call(lua);
+    script.session->at_line(place.line, place.file);
     const Expected<Value, std::string> answer = ask_game(lua, *script.session, function, args);
     if (!answer) {
         return luaL_error(lua, "%s", answer.error().c_str());
@@ -200,6 +218,87 @@ int call_on(lua_State* lua) {
         }
     }
     return luaL_error(lua, "on(): there is no event with this name");
+}
+
+// A use() that can never work: an error of the script, kept for the author with its place.
+int refuse_use(lua_State* lua, Script& script, const std::string& why) {
+    if (script.wrong_use.empty()) {
+        const Room::CallPlace place = Room::of(lua).place_of_call(lua);
+        script.wrong_use = place.line == 0 ? why : std::format("{}:{}: {}", place.file, place.line, why);
+    }
+    return luaL_error(lua, "%s", why.c_str());
+}
+
+// Marks a file as running; without done() it has failed, whatever way its text was left.
+class RunningFile {
+public:
+    RunningFile(Script& script, std::size_t place)
+        : script_(script), file_(script.files.at(place)), around_(std::exchange(script.innermost, place)) {
+        file_.state = UsedFile::State::running;
+        script.used |= 1U << place;
+    }
+    RunningFile(const RunningFile&) = delete;
+    RunningFile& operator=(const RunningFile&) = delete;
+    ~RunningFile() {
+        script_.innermost = around_;
+        if (file_.state == UsedFile::State::running) {
+            file_.state = UsedFile::State::failed;
+        }
+    }
+    void done(int result) noexcept {
+        file_.result = result;
+        file_.state = UsedFile::State::done;
+    }
+
+private:
+    Script& script_;
+    UsedFile& file_;
+    std::size_t around_;  // the file that has asked for it
+};
+
+// use("NAME"): what the file script/lib/NAME.lua returns. Its text runs once in a room, at the first call; everybody
+// gets the same value.
+int call_use(lua_State* lua) {
+    Script& script = script_of(lua);
+    Room& room = Room::of(lua);
+    room.charge(lua, kUseCost);
+    std::size_t length = 0;
+    const char* text = lua_type(lua, 1) == LUA_TSTRING ? lua_tolstring(lua, 1, &length) : nullptr;
+    const std::string_view name = text == nullptr ? std::string_view{} : std::string_view(text, length);
+    if (!is_id(name)) {
+        return refuse_use(
+            lua, script,
+            "use(): the name of a file must be a text of small letters, digits and _, without script/lib/ "
+            "and .lua");
+    }
+    const auto at = std::ranges::find(script.lib, name, &LibFile::name);
+    if (at == script.lib.end()) {
+        return refuse_use(lua, script, std::format("use(): there is no file script/lib/{}.lua", name));
+    }
+    const auto place = static_cast<std::size_t>(at - script.lib.begin());
+    const UsedFile& file = script.files.at(place);
+    switch (file.state) {
+        case UsedFile::State::done:
+            lua_rawgeti(lua, LUA_REGISTRYINDEX, file.result);
+            return 1;
+        case UsedFile::State::failed:
+            return luaL_error(lua, "use(): script/lib/%s.lua has ended with a mistake before", at->name.c_str());
+        case UsedFile::State::running:
+            return refuse_use(lua, script,
+                              script.innermost == place
+                                  ? std::format("use(): script/lib/{}.lua needs itself", name)
+                                  : std::format("use(): script/lib/{}.lua and script/lib/{}.lua need each other", name,
+                                                script.lib[script.innermost].name));
+        case UsedFile::State::unread:
+            break;
+    }
+    lua_settop(lua, 1);
+    RunningFile running(script, place);
+    room.compile(lua, std::format("lib/{}.lua", name), at->text);
+    lua_call(lua, 0, 1);
+    lua_pushvalue(lua, -1);
+    running.done(luaL_ref(lua, LUA_REGISTRYINDEX));
+    return 1;
 }
 
 int read_only(lua_State* lua) {
@@ -242,6 +341,11 @@ void install(lua_State* lua, Script& script) {
     lua_pushlightuserdata(lua, &script);
     lua_pushcclosure(lua, guarded<call_on>, 1);
     lua_setglobal(lua, "on");
+    if (has_use(script.owner, script.version)) {
+        lua_pushlightuserdata(lua, &script);
+        lua_pushcclosure(lua, guarded<call_use>, 1);
+        lua_setglobal(lua, "use");
+    }
     lua_pushinteger(lua, script.version);
     lua_setglobal(lua, "API_VERSION");
 }
@@ -325,31 +429,31 @@ EngineResult on_own_stack(const std::function<EngineResult()>& work) {
 
 class LuaEngine final : public ScriptEngine {
 public:
-    EngineResult load(std::string_view text, const Limits& limits) override {
+    EngineResult load(const ScriptText& text, const Limits& limits) override {
         return on_own_stack([&] { return load_here(text, limits); });
     }
-    EngineResult run(std::string_view text, const EventInfo& event, ApiSession& session,
+    EngineResult run(const ScriptText& text, const EventInfo& event, ApiSession& session,
                      const Limits& limits) override {
         return on_own_stack([&] { return run_here(text, event, session, limits); });
     }
 
 private:
-    static EngineResult load_here(std::string_view text, const Limits& limits) {
-        Script script{.owner = limits.owner, .version = limits.api_version()};
+    static EngineResult load_here(const ScriptText& text, const Limits& limits) {
+        Script script = script_for(text, limits);
         Room room(limits);
-        EngineResult result = prepare(room, script, text);
+        EngineResult result = prepare(room, script, text.main);
         result.events = events_of(script);
-        return result;
+        return with_notes(std::move(result), script);
     }
 
-    static EngineResult run_here(std::string_view text, const EventInfo& event, ApiSession& session,
+    static EngineResult run_here(const ScriptText& text, const EventInfo& event, ApiSession& session,
                                  const Limits& limits) {
-        Script script{.owner = limits.owner, .version = limits.api_version()};
+        Script script = script_for(text, limits);
         Room room(limits);
-        EngineResult result = prepare(room, script, text);
+        EngineResult result = prepare(room, script, text.main);
         const int handler = script.handlers.at(static_cast<std::size_t>(event.event));
         if (result.fault != Fault::none || handler == LUA_NOREF) {
-            return result;
+            return with_notes(std::move(result), script);
         }
         script.loading = false;
         script.session = &session;
@@ -359,6 +463,19 @@ private:
             lua_call(lua, 1, 0);
         });
         result.events = events_of(script);
+        return with_notes(std::move(result), script);
+    }
+
+    static Script script_for(const ScriptText& text, const Limits& limits) {
+        // check_script() allows no more; whoever calls without it gets the first ones.
+        return {.owner = limits.owner,
+                .version = limits.api_version(),
+                .lib = text.lib.first(std::min(text.lib.size(), kMostLibFiles))};
+    }
+    // The result with what use() has noted.
+    static EngineResult with_notes(EngineResult result, Script& script) {
+        result.used = script.used;
+        result.wrong_use = std::move(script.wrong_use);
         return result;
     }
 

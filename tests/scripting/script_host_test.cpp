@@ -40,11 +40,11 @@ public:
         return EngineResult{};
     };
 
-    EngineResult load(std::string_view /*text*/, const Limits& /*limits*/) override {
+    EngineResult load(const ScriptText& /*text*/, const Limits& /*limits*/) override {
         ++loads;
         return loaded;
     }
-    EngineResult run(std::string_view /*text*/, const EventInfo& /*event*/, ApiSession& session,
+    EngineResult run(const ScriptText& /*text*/, const EventInfo& /*event*/, ApiSession& session,
                      const Limits& limits) override {
         ++runs;
         return work(session, limits);

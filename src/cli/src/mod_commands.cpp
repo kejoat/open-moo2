@@ -286,7 +286,10 @@ CommandResult run_check(const CommandContext& ctx) {
               {"sounds", std::to_string(mod.sounds.size())},
               {"pictures", std::to_string(mod.pictures.size())},
               {"names", std::to_string(mod.named_things().size())},
-              {"script", mod.script.empty() ? "none" : std::format("{} bytes", mod.script.size())},
+              {"script", mod.script.empty() ? "none"
+                         : mod.lib.empty()  ? std::format("{} bytes", mod.script.size())
+                                            : std::format("{} bytes, and {} files in {}", mod.script.size(),
+                                                          mod.lib.size(), mods::kLibFolder)},
               {"sha256", mod.sha256.empty() ? "- (a folder has none)" : mod.sha256},
               {"content_sha256", mod.content}};
     std::string numbers;
@@ -339,6 +342,13 @@ CommandResult run_check(const CommandContext& ctx) {
     for (const std::string& event : script.events) {
         moments += (moments.empty() ? "" : ", ") + json_quote(event);
     }
+    std::string lib;
+    for (const scripting::LibFile& file : mod.lib) {
+        const std::string name = std::format("{}{}.lua", mods::kLibFolder, file.name);
+        r.text += std::format("  {}: {} bytes\n", name, file.text.size());
+        lib += std::format("{}{{\"file\": {}, \"bytes\": {}}}", lib.empty() ? "" : ", ", json_quote(name),
+                           file.text.size());
+    }
     if (!mod.script.empty()) {
         r.text += std::format("  {}: {}; at most {} of {} instructions in an event of the trial\n", mods::kScriptFile,
                               moments.empty() ? "listens to nothing" : "listens to " + moments, script.instructions,
@@ -375,12 +385,13 @@ CommandResult run_check(const CommandContext& ctx) {
         mod.script.empty()
             ? std::string{"null"}
             : std::format("{{\"bytes\": {}, \"moments\": [{}], \"instructions\": {}, \"all_tried\": {}, "
-                          "\"window\": {}}}",
+                          "\"window\": {}, \"files\": [{}]}}",
                           mod.script.size(), moments, script.instructions, script.cut_short ? "false" : "true",
                           mod.window.empty()
                               ? std::string{"null"}
                               : std::format("{{\"bytes\": {}, \"instructions\": {}, \"panel_instructions\": {}}}",
-                                            mod.window.size(), script.window_instructions, script.panel_instructions)),
+                                            mod.window.size(), script.window_instructions, script.panel_instructions),
+                          lib),
         problems_json(checked->read.problems), others);
     return r;
 }

@@ -1,0 +1,8 @@
+upcall(use, 'a')
+on('turn_end', function() act.add('trust', 1) use('c')() end)
+--- a
+return use('b')
+--- b
+return use('a')
+--- c
+return function() error('here') end

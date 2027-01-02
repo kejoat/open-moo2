@@ -628,10 +628,13 @@ WindowOrders ask_orders(const Mod& mod, std::span<const ShownNumber> shown, cons
                                       .turn = facts.turn,
                                       .button = press.button,
                                       .number = press.number};
-    const scripting::CollectedOrders collected = scripting::collect_orders(*engine, mod.window, access, moment);
+    const scripting::CollectedOrders collected =
+        scripting::collect_orders(*engine, mod.window_script(), access, moment);
     out.fault = collected.result.fault;
     out.instructions = collected.result.instructions;
     out.listens = collected.listens;
+    out.used = collected.result.used;
+    out.wrong_use = collected.result.wrong_use;
     out.detail = scripting::clean_text(collected.result.message, kLongestDetail);
     for (const scripting::Command& c : collected.orders) {
         out.orders.push_back(window_order(c));
@@ -679,10 +682,12 @@ FilledWindow fill_window(const Mod& mod, std::span<const ShownNumber> shown, con
         moment.screen = panel;
         moment.colony = static_cast<std::int64_t>(facts.colony_on_screen);
     }
-    const scripting::FilledPage page = scripting::fill_page(*engine, mod.window, access, moment);
+    const scripting::FilledPage page = scripting::fill_page(*engine, mod.window_script(), access, moment);
     out.fault = page.result.fault;
     out.instructions = page.result.instructions;
     out.listens = page.listens;
+    out.used = page.result.used;
+    out.wrong_use = page.result.wrong_use;
     out.detail = scripting::clean_text(page.result.message, kLongestDetail);
     out.parts = Writer(mod, facts, language).parts(page.page);
     out.texts = rooms_of(page.page);

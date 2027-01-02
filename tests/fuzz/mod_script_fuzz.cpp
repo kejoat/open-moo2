@@ -14,6 +14,9 @@
 //   'o': window.lua of a mod that orders something for the player (#2847), behind a button and at the start of a turn.
 //       Every order names a thing that is in the facts, there are never more than 64, and what binds stands alone and
 //       only behind a button.
+//   'u': as 's', with files for use() (#2953): a line "--- NAME" begins script/lib/NAME.lua, what stands before the
+//   first
+//       one is main.lua. window.lua uses the same files.
 // Seeds: small texts of our own (tests/fuzz/mod-script-seeds).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -95,12 +98,16 @@ std::span<const std::uint8_t> bytes_of(std::string_view text) {
 }
 
 // A mod with this script; null = no text a script may have.
-std::shared_ptr<const mods::Mod> mod_of(std::string_view script, std::string_view window = "local a = 1") {
-    const std::vector<formats::ZipFile> files{
+std::shared_ptr<const mods::Mod> mod_of(std::string_view script, std::string_view window = "local a = 1",
+                                        std::span<const std::pair<std::string, std::string_view>> lib = {}) {
+    std::vector<formats::ZipFile> files{
         {.name = "mod.json", .bytes = bytes_of(kMod)},
         {.name = "script/main.lua", .bytes = bytes_of(script)},
         {.name = "script/window.lua", .bytes = bytes_of(window)},
         {.name = "text/en.json", .bytes = bytes_of(R"({ "title": "T", "hello": "H", "sum": "{1} and {2}" })")}};
+    for (const auto& [name, text] : lib) {
+        files.push_back({.name = "script/lib/" + name + ".lua", .bytes = bytes_of(text)});
+    }
     const auto archive = package::Archive::read_bytes(mods::mod_format(), formats::write_stored_zip(files), "fuzz");
     if (!archive) {
         return nullptr;
@@ -188,8 +195,7 @@ Played play(const mods::GameScripts& scripts, bool pieces) {
     return p;
 }
 
-void play_script(std::string_view text) {
-    const auto mod = mod_of(text);
+void play_script(const std::shared_ptr<const mods::Mod>& mod) {
     static const std::shared_ptr<const mods::Mod> other = mod_of(kOther);
     if (!mod) {
         return;
@@ -214,6 +220,21 @@ void play_script(std::string_view text) {
         wrong();
     }
     (void)mods::try_script(*mod);
+}
+
+// The text cut at its lines "--- NAME".
+void play_files(std::string_view text) {
+    constexpr std::string_view kCut = "\n--- ";
+    const std::size_t first = std::min(text.find(kCut), text.size());
+    const std::string_view main = text.substr(0, first);
+    std::vector<std::pair<std::string, std::string_view>> lib;
+    for (std::size_t at = first; at < text.size() && lib.size() <= scripting::kMostLibFiles;) {
+        const std::size_t name = at + kCut.size(), line = std::min(text.find('\n', name), text.size());
+        const std::size_t next = std::min(text.find(kCut, line), text.size());
+        lib.emplace_back(text.substr(name, line - name), text.substr(line, next - line));
+        at = next;
+    }
+    play_script(mod_of(main, "on('page', function() page.heading(use('a')) end)", lib));
 }
 
 // What was read out of a save can be played and written, and is then read as the same.
@@ -409,8 +430,10 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         fill(rest);
     } else if (data[0] == 'o') {
         order(rest);
+    } else if (data[0] == 'u') {
+        play_files(rest);
     } else {
-        play_script(rest);
+        play_script(mod_of(rest));
     }
     return 0;
 }

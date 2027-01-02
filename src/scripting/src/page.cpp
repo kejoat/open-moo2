@@ -118,7 +118,7 @@ std::string PageBuilder::add(Function part, std::span<const Value> args) {
 
 // Runs the text for a window. What this PC cannot do is a fault of its own, not one of the script.
 namespace {
-EngineResult run_window(ScriptEngine& engine, std::string_view text, const EventInfo& moment, ApiSession& session,
+EngineResult run_window(ScriptEngine& engine, const ScriptText& text, const EventInfo& moment, ApiSession& session,
                         const Limits& limits) {
     try {
         return engine.run(text, moment, session, limits);
@@ -133,7 +133,7 @@ bool listens_to(const EngineResult& result, Event event) {
 }
 }  // namespace
 
-CollectedOrders collect_orders(ScriptEngine& engine, std::string_view text, const GameAccess& facts,
+CollectedOrders collect_orders(ScriptEngine& engine, const ScriptText& text, const GameAccess& facts,
                                const EventInfo& moment) {
     CollectedOrders out;
     ApiSession session(facts, moment.event == Event::press ? OrderMoment::press : OrderMoment::my_turn);
@@ -145,7 +145,7 @@ CollectedOrders collect_orders(ScriptEngine& engine, std::string_view text, cons
     return out;
 }
 
-FilledPage fill_page(ScriptEngine& engine, std::string_view text, const GameAccess& facts, const EventInfo& moment) {
+FilledPage fill_page(ScriptEngine& engine, const ScriptText& text, const GameAccess& facts, const EventInfo& moment) {
     FilledPage out;
     PageBuilder builder;
     ApiSession session(facts, builder);

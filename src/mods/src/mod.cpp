@@ -41,7 +41,7 @@ using package::Place;
 using package::Problem;
 
 const package::Format& mod_format() noexcept {
-    static constexpr std::array<Place, 17> kPlaces{{
+    static constexpr std::array<Place, 18> kPlaces{{
         {.ending = ".json", .only = "mod"},
         {.ending = ".txt", .only = "readme"},
         {.ending = ".txt", .only = "licence"},
@@ -58,6 +58,7 @@ const package::Format& mod_format() noexcept {
         {.folder = "pictures/", .ending = ".png", .most = kMostPictureBytes, .inside = true},
         {.folder = "script/", .ending = ".lua", .only = "main"},
         {.folder = "script/", .ending = ".lua", .only = "window"},
+        {.folder = kLibFolder, .ending = ".lua"},
         // Known only so that a script in the wrong place gets a sentence of its own.
         {.folder = "scripts/", .ending = ".lua"},
     }};
@@ -191,7 +192,7 @@ private:
         return std::move(*text);
     }
 
-    // The text of one of the two scripts; only its signs are looked at. Nothing of it runs before the player has said
+    // The text of one file of the script; only its signs are looked at. Nothing of it runs before the player has said
     // yes.
     std::string script_text(std::string_view name) {
         auto text = file(std::string{name});
@@ -233,8 +234,10 @@ private:
                         std::format("\"variables\" are for a script, and there is no {}", kScriptFile),
                         std::format("\"variables\" sind für ein Skript, und es gibt keine Datei {}", kScriptFile));
             }
-            if (window) {
-                mistake(std::string{kWindowFile}, 0, std::format("a mod with this file needs {}, too", kScriptFile),
+            const std::vector<std::string> lib = lib_names();
+            if (window || !lib.empty()) {
+                mistake(window ? std::string{kWindowFile} : lib.front(), 0,
+                        std::format("a mod with this file needs {}, too", kScriptFile),
                         std::format("ein Mod mit dieser Datei braucht auch {}", kScriptFile));
             }
             return;
@@ -242,6 +245,57 @@ private:
         mod_->script = script_text(kScriptFile);
         if (window) {
             mod_->window = script_text(kWindowFile);
+        }
+        lib_files();
+    }
+    [[nodiscard]] std::vector<std::string> lib_names() const {
+        std::vector<std::string> out;
+        for (const package::PackedFile& f : archive_.files()) {
+            if (f.name.starts_with(kLibFolder)) {
+                out.push_back(f.name);
+            }
+        }
+        return out;
+    }
+    // script/lib/NAME.lua: what both scripts may take with use() (#2953). Each of them is one script with all of these.
+    void lib_files() {
+        constexpr std::string_view kEnding = ".lua";
+        const std::vector<std::string> names = lib_names();
+        if (names.size() > scripting::kMostLibFiles) {
+            mistake(std::string{kLibFolder}, 0,
+                    std::format("{} files in it, at most {} are allowed", names.size(), scripting::kMostLibFiles),
+                    std::format("{} Dateien darin, erlaubt sind höchstens {}", names.size(), scripting::kMostLibFiles));
+            return;
+        }
+        for (const std::string& file_name : names) {
+            const std::string name =
+                file_name.substr(kLibFolder.size(), file_name.size() - kLibFolder.size() - kEnding.size());
+            if (!scripting::is_id(name)) {
+                mistake(file_name, 0,
+                        std::format("the name of a file for use() must be small letters, digits and _, a letter first, "
+                                    "at most {} characters",
+                                    scripting::kMaxIdLength),
+                        std::format("der Name einer Datei für use() darf nur Kleinbuchstaben, Ziffern und _ haben, "
+                                    "zuerst einen Buchstaben, höchstens {} Zeichen",
+                                    scripting::kMaxIdLength));
+                continue;
+            }
+            if (std::string text = script_text(file_name); !text.empty()) {
+                mod_->lib.push_back({.name = name, .text = std::move(text)});
+            }
+        }
+        const auto too_long = [this](std::string_view name, const scripting::ScriptText& text) {
+            if (!text.lib.empty() && text.bytes() > scripting::kMaxScriptBytes) {
+                mistake(std::string{name}, 0,
+                        std::format("it has {} bytes together with the files in {}, at most {} are allowed",
+                                    text.bytes(), kLibFolder, scripting::kMaxScriptBytes),
+                        std::format("sie hat zusammen mit den Dateien in {} {} Bytes, erlaubt sind höchstens {}",
+                                    kLibFolder, text.bytes(), scripting::kMaxScriptBytes));
+            }
+        };
+        too_long(kScriptFile, mod_->rule_script());
+        if (!mod_->window.empty()) {
+            too_long(kWindowFile, mod_->window_script());
         }
     }
     // What a save takes along of a mod with a script.
@@ -480,8 +534,12 @@ private:
             scripts = scripts || name.starts_with("scripts/");
         }
         if (scripts) {
-            mistake("scripts", 0, std::format("the scripts of a mod are {} and {}", kScriptFile, kWindowFile),
-                    std::format("die Skripte eines Mods heißen {} und {}", kScriptFile, kWindowFile));
+            mistake(
+                "scripts", 0,
+                std::format("the scripts of a mod are {} and {}, and the files they use lie in {}", kScriptFile,
+                            kWindowFile, kLibFolder),
+                std::format("die Skripte eines Mods heißen {} und {}, und die Dateien, die sie benutzen, liegen in {}",
+                            kScriptFile, kWindowFile, kLibFolder));
             return;
         }
         for (const package::PackedFile& f : archive_.files()) {

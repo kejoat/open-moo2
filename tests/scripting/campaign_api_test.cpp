@@ -287,7 +287,7 @@ TEST_CASE("script functions: an older version of the list is the list of then", 
             const std::string text = "assert(" + called(row) + " == nil and API_VERSION == " + std::to_string(version);
             CHECK(engine->load(text + ")", {.owner = Owner::mod, .version = version}).fault == Fault::none);
         }
-        CHECK(engine->load("assert(" + called(row) + " ~= nil and API_VERSION == 4)", {.owner = Owner::mod}).fault ==
+        CHECK(engine->load("assert(" + called(row) + " ~= nil and API_VERSION == 5)", {.owner = Owner::mod}).fault ==
               Fault::none);
     }
     std::vector<std::string> expected{"game.random",    "act.show",        "act.give_research",

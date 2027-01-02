@@ -472,7 +472,8 @@ TEST_CASE("mod tool: one mod with numbers, a switch, a picture and a script (#29
     test::ModFiles files = test::mod_files("test.all", R"("economy.building_food.21": 5, "design.rack_shots.1": 11)");
     files.emplace_back("rules/switches.json", R"({"switches": {"opt.galaxy.no_wormholes": true}})");
     files.emplace_back("script/main.lua",
-                       "on('turn_end', function() for s = 1, game.stars() do game.star(s, 'colonies') end end)");
+                       "on('turn_end', function() for s = 1, game.stars() do game.star(s, use('words')) end end)");
+    files.emplace_back("script/lib/words.lua", "return 'colonies'");
     for (const auto& [name, text] : files) {
         fs::create_directories((root / "mod" / name).parent_path());
         std::ofstream(root / "mod" / name, std::ios::binary) << text;
@@ -490,7 +491,7 @@ TEST_CASE("mod tool: one mod with numbers, a switch, a picture and a script (#29
           R"({"name": "economy.building_food.21", "value": 5, "before": 2})",
           R"("switches": [{"name": "opt.galaxy.no_wormholes", "value": true, "before": false}])",
           R"("pictures": [{"file": "pictures/buffer0/148.png")", R"("fits": true)", R"("all_tried": true)",
-          R"("warnings": [])"}) {
+          R"("files": [{"file": "script/lib/words.lua", "bytes": 17}])", R"("warnings": [])"}) {
         INFO(part);
         CHECK(has(all.out, part));
     }

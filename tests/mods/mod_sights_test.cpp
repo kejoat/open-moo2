@@ -828,7 +828,7 @@ TEST_CASE("mod sights: a game begun with an older program goes on without them",
     const auto mod = mod_of(on_end("if API_VERSION ~= 3 then error('version') end " + none + "act.add('count', 1)"));
     Played p(std::vector{mod});
     std::vector<std::string> lines = mods::script_lines(p.scripts);
-    REQUIRE(lines.at(0) == std::format("script {} 4 runs 0 0 0 0", mods::script_mark(*mod)));
+    REQUIRE(lines.at(0) == std::format("script {} 5 runs 0 0 0 0", mods::script_mark(*mod)));
     lines[0] = std::format("script {} 3 runs 0 0 0 0", mods::script_mark(*mod));
     auto read = mods::read_scripts(mods::script_files(p.scripts), lines, *test::shipped_rules().numbers,
                                    test::shipped_limits());
@@ -841,7 +841,7 @@ TEST_CASE("mod sights: a game begun with an older program goes on without them",
     (void)p.turn();
     CHECK_FALSE(p.stopped());
     CHECK(p.value("count") == 5);
-    Played now(on_end("if API_VERSION ~= 4 or not game.ship then error('new') end act.add('count', 1)"));
+    Played now(on_end("if API_VERSION ~= 5 or not game.ship then error('new') end act.add('count', 1)"));
     (void)now.turn();
     CHECK(now.value("count") == 4);
 }

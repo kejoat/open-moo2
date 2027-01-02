@@ -9,12 +9,15 @@
 //   std::string why = host.start(mode, text, engine);  // "" = running
 //   host.notify({.event = Event::turn_end, .turn = 12}, campaign);
 //   if (host.state().stop) { ... tell the player once ... }
+#include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/core/config_file.hpp"
 #include "openmoo2/scripting/campaign_api.hpp"
@@ -47,11 +50,12 @@ inline constexpr Limits kModLimits{.instructions = 500'000,
 // it: how much happens never decides how much turn_start, turn_end and answered can still calculate and order. Only the
 // messages of a turn are shared, whoever comes first. Such a moment that finds no room in its part any more is left
 // out, and that is no fault of the script.
-inline constexpr std::uint64_t kHappeningInstructions = 400'000;   // one of them, compiling included
-inline constexpr std::uint64_t kHappeningsInstructions = 500'000;  // all of a turn, with kEventCost for each
-inline constexpr std::uint32_t kMostHappenings = 16;               // in a turn
-inline constexpr std::uint32_t kHappeningsCommands = 64;           // all of a turn
-inline constexpr std::size_t kMaxScriptBytes = std::size_t{64} * 1024;
+inline constexpr std::uint64_t kHappeningInstructions = 400'000;        // one of them, compiling included
+inline constexpr std::uint64_t kHappeningsInstructions = 500'000;       // all of a turn, with kEventCost for each
+inline constexpr std::uint32_t kMostHappenings = 16;                    // in a turn
+inline constexpr std::uint32_t kHappeningsCommands = 64;                // all of a turn
+inline constexpr std::size_t kMaxScriptBytes = std::size_t{64} * 1024;  // with all the files it may use
+inline constexpr std::size_t kMostLibFiles = 16;
 // What an event costs of the turn's instructions on top of the script's own: making the room anew each time.
 inline constexpr std::uint64_t kEventCost = 20'000;
 // With fewer instructions left the turn counts as used up: no script could do anything with them.
@@ -67,6 +71,28 @@ struct MachineFault : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+// A file of a mod's script besides the one that runs: script/lib/NAME.lua, which use("NAME") reads (#2953).
+struct LibFile {
+    std::string name{};  // is_id()
+    std::string text{};
+};
+// What an engine runs: the text of main.lua or window.lua, and the files that it may use. It owns nothing.
+struct ScriptText {
+    template <class Text>
+        requires std::convertible_to<const Text&, std::string_view>
+    ScriptText(const Text& text, std::span<const LibFile> files = {})  // NOLINT(*-explicit-*): most are one text
+        : main(text), lib(files) {}
+    std::string_view main{};
+    std::span<const LibFile> lib{};
+    [[nodiscard]] std::size_t bytes() const noexcept {
+        std::size_t out = main.size();
+        for (const LibFile& file : lib) {
+            out += file.text.size();
+        }
+        return out;
+    }
+};
+
 struct EngineResult {
     Fault fault = Fault::none;
     std::string message{};           // "main.lua:3: ...", empty if there is no fault; the script chooses the words
@@ -74,6 +100,10 @@ struct EngineResult {
     std::uint64_t instructions = 0;  // used
     std::uint32_t printed = 0;       // lines of print
     std::uint32_t events = 0;        // one bit per Event the script listens to
+    std::uint32_t used = 0;          // one bit per file of ScriptText::lib that use() has run
+    // The first use() that can never work, with its place as in `message`: no such file, or two that need each other.
+    // Also when the script has caught it. For authors.
+    std::string wrong_use{};
 };
 
 // Executes script texts. Every call starts from nothing: no value of the script lives on to the next event, so a
@@ -86,10 +116,10 @@ public:
     virtual ~ScriptEngine() = default;
 
     // Runs the text once without questions and commands and says which events it listens to.
-    [[nodiscard]] virtual EngineResult load(std::string_view text, const Limits& limits) = 0;
+    [[nodiscard]] virtual EngineResult load(const ScriptText& text, const Limits& limits) = 0;
     // Runs the text and then its function for this event; the calls go to `session`. Throws what the game threw while
     // it answered one of them.
-    [[nodiscard]] virtual EngineResult run(std::string_view text, const EventInfo& event, ApiSession& session,
+    [[nodiscard]] virtual EngineResult run(const ScriptText& text, const EventInfo& event, ApiSession& session,
                                            const Limits& limits) = 0;
 };
 
@@ -119,8 +149,10 @@ struct ScriptState {
 // "<turn> <instructions> <messages> <commands>", without the stop, for a line of a save, and back.
 [[nodiscard]] std::string state_words(const ScriptState& state);
 [[nodiscard]] std::optional<ScriptState> read_state(std::span<const std::string_view> words);
-// "main.lua:3: words" of Lua or "line 3: words" of check_script_text() as the line and the words; 0 = no line in it.
+// "main.lua:3: words" or "lib/words.lua:3: words" of Lua, or "line 3: words" of check_script_text(), as the file, the
+// line and the words; no file = the one that was looked at, 0 = no line in it.
 struct ScriptPlace {
+    std::string_view file{};  // "main.lua", "lib/words.lua"
     std::uint32_t line = 0;
     std::string_view words{};
 };
@@ -133,6 +165,9 @@ struct ScriptPlace {
 // piles of accents, and something behind wide gaps in a line. Letters of every language pass in comments. Empty if it
 // can.
 [[nodiscard]] std::string check_script_text(std::string_view text);
+// The same for a script with its files, and that these are not too many, have names that use() can say, each once, and
+// are not too long together.
+[[nodiscard]] std::string check_script(const ScriptText& script);
 
 // Words of a script for the log or an author's tool: always valid UTF-8, one line, nothing invisible and nothing that
 // turns the direction of writing; everything else is shown as its number. Cut after `max_bytes`.
@@ -150,7 +185,9 @@ public:
     // Loads the script. Returns "" when it runs, else a sentence why not, in fixed words; then there is no script.
     // `engine` must live as long as the host. In Classic nothing is looked at, the engine is never called. Refused
     // while notify() runs: a campaign that changes the map because of a command starts the next script after notify().
-    [[nodiscard]] std::string start(GameMode mode, std::string text, ScriptEngine& engine, const Limits& limits = {});
+    // `lib`: the files that the text may use.
+    [[nodiscard]] std::string start(GameMode mode, std::string text, ScriptEngine& engine, const Limits& limits = {},
+                                    std::vector<LibFile> lib = {});
     // Goes on from a save, or from an earlier moment of the same game when a turn is taken back; call it after
     // start(). A script that is stopped in `state` stays stopped, any other one listens to its events again. Values
     // that a game cannot have written are brought into their limits. Does nothing while notify() runs, as start().
@@ -193,6 +230,7 @@ private:
     bool* gone_ = nullptr;          // set while notify() runs, which reads there whether this host still exists
     ScriptEngine* engine_ = nullptr;
     std::string text_;
+    std::vector<LibFile> lib_;
     Limits limits_;
     ScriptState state_;
     std::string detail_;

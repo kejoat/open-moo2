@@ -118,7 +118,7 @@ std::shared_ptr<const Mod> carried_mod(std::vector<std::uint8_t> bytes, const Ru
     for (const package::PackedFile& f : (*archive)->files()) {
         bytes_in += f.size;
         const bool own = f.name == mod_format().main_file || f.name == kScriptFile || f.name == kWindowFile ||
-                         f.name.starts_with("text/");
+                         f.name.starts_with(kLibFolder) || f.name.starts_with("text/");
         if (!own || bytes_in > kMostCarried) {
             OPENMOO2_LOG_WARN("mods", "a script of the save cannot be read: {} does not belong there, or is too large",
                               log::untrusted(f.name));
@@ -440,7 +440,7 @@ public:
         dice_ = script.dice;
         scripting::Limits limits = scripting::kModLimits;
         limits.version = script.rules;
-        const std::string why = host_.start(mode, script.mod->script, engine, limits);
+        const std::string why = host_.start(mode, script.mod->script, engine, limits, script.mod->lib);
         if (why.empty()) {
             host_.restore(script.state);
         } else if (host_.start_fault() == scripting::Fault::machine) {

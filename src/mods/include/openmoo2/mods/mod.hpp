@@ -21,6 +21,7 @@
 #include "openmoo2/package/head.hpp"
 #include "openmoo2/package/problem.hpp"
 #include "openmoo2/package/words.hpp"
+#include "openmoo2/scripting/script_host.hpp"
 #include "openmoo2/sim/mission.hpp"
 #include "openmoo2/sim/rule_limits.hpp"
 
@@ -43,6 +44,8 @@ inline constexpr std::size_t kMostVariables = 64;
 // The second text, which fills the windows of the mod (#2804), and how many numbers the first one may pass on to it.
 inline constexpr std::string_view kWindowFile = "script/window.lua";
 inline constexpr std::size_t kMostShown = 32;
+// The files that both may take with use() (#2953): script/lib/NAME.lua.
+inline constexpr std::string_view kLibFolder = "script/lib/";
 // The screens that a panel of a mod can stand beside (#2846): the galaxy map, a colony, the list of colonies and the
 // fleets, in the order of ui::kModPanelScreens.
 inline constexpr std::array<std::string_view, 4> kPanelScreens{"map", "colony", "colonies", "fleets"};
@@ -121,12 +124,16 @@ struct Mod {
     std::vector<std::string> pictures_elsewhere{};         // files for another copy of the game, left out here
     std::string script{};                                  // its text, empty = none. Only its signs are looked at here
     std::vector<ScriptVariable> variables{};
-    std::string window{};              // the text that fills its windows, empty = none; only beside a script
-    std::vector<std::string> shown{};  // the names of the numbers that the script may show a person in them
+    std::string window{};                   // the text that fills its windows, empty = none; only beside a script
+    std::vector<scripting::LibFile> lib{};  // the files that both may use, by name
+    std::vector<std::string> shown{};       // the names of the numbers that the script may show a person in them
     std::array<bool, kPanelScreens.size()> panels{};  // beside which screens its window text fills a panel
     std::array<bool, kOrderMoments.size()> orders{};  // when its window text wants to order something for the player
     [[nodiscard]] bool wants_orders() const noexcept { return orders[0] || orders[1]; }
-    // mod.json, the words and both texts as a mod of their own, for the save; empty without a script.
+    // What runs: each of the two texts with the files it may use.
+    [[nodiscard]] scripting::ScriptText rule_script() const { return {script, lib}; }
+    [[nodiscard]] scripting::ScriptText window_script() const { return {window, lib}; }
+    // mod.json, the words and all texts of the script as a mod of their own, for the save; empty without a script.
     std::vector<std::uint8_t> carried{};
     std::string mark{};    // SHA-256 of it: what the player has allowed is asked for all the time
     std::string sha256{};  // of the file, empty = a folder

@@ -4,7 +4,8 @@
 
 Was in einer Kampagne geschieht, sagen Ziele und Ereignisse in `campaign.json`. Für die meisten Geschichten reicht das. Ein **Skript** ist für den Rest: wenn
 etwas ausgerechnet werden muss oder von mehr Dingen abhängt, als eine Bedingung sagen kann. Es ist eine Textdatei in der Sprache
-[Lua](https://www.lua.org/manual/5.5/) (Version 5.5). Skripte gibt es nur in Kampagnen und Kampagnen nur im Remake.
+[Lua](https://www.lua.org/manual/5.5/) (Version 5.5). Diese Seite handelt von den Skripten der Kampagnen, und die gibt es nur im Remake.
+Auch ein Mod kann ein Skript haben: Was dort anders ist, sagt [`package.md`](package.md) "Script" (englisch), und wie man es auf mehrere Dateien verteilt, steht [unten](#in-einem-mod-mehrere-dateien).
 
 Du brauchst eine Kampagne, die läuft ([hier geht es los](../campaign-first.de.md)), einen Texteditor und `openmoo2-tool`.
 
@@ -160,6 +161,58 @@ Sie liegen weit über dem, was eine Geschichte braucht. Ein Skript von 19 KB mit
 | Speicher eines Aufrufs | 16 MiB |
 | Befehle eines Aufrufs; eines Spielzugs | 64; 256 |
 | Texte eines Aufrufs; eines Spielzugs | 4; 8. Mehr in einem Aufruf ist ein Fehler, mehr in einem Spielzug ergibt `false` |
+
+## In einem Mod: mehrere Dateien
+
+Das gilt für das Skript eines **Mods** ([`package.md`](package.md) "Script", englisch), ab OpenMOO2 0.175. Das Skript einer Kampagne ist eine einzige Datei.
+
+Ein langes Skript liest sich leichter in mehreren Dateien. Lege sie in den Ordner `script/lib`. `use("debts")` führt `script/lib/debts.lua` aus und gibt dir, was diese Datei zurückgibt. `script/main.lua` und
+`script/window.lua` können sich eine Datei teilen:
+
+```lua
+-- script/lib/debts.lua
+local debts = { most = 3 }           -- so viele Spielzüge Schulden, dann hilft die Bank
+function debts.name(who)
+  return "debt_" .. who
+end
+return debts                         -- ohne diese Zeile gibt use() nur nil
+```
+
+```lua
+-- script/main.lua
+local debts = use("debts")
+on("turn_end", function(event)
+  for who = 1, game.empires() do
+    local name = debts.name(who)
+    if game.treasury(who) < 0 then
+      act.add(name, 1)
+      if game.counter(name) + 1 == debts.most then
+        act.give_money(who, 200)
+        act.tell(who, "loan")
+      end
+    end
+  end
+end)
+```
+
+```lua
+-- script/window.lua
+local debts = use("debts")
+on("page", function(event)
+  page.text("debt.text")             -- "Nach {1} Spielzügen Schulden leiht dir die Bank Geld."
+  page.number(debts.most)
+end)
+```
+
+- **Jede Datei läuft einmal** in einem Moment, beim ersten `use`. Alle, die danach fragen, bekommen dieselbe Tabelle: Was einer darin ändert, sehen die anderen. Im nächsten Moment beginnen alle Dateien neu, wie das Skript selbst.
+- **`use` geht überall:** oben in einer Datei, in einer Funktion und in einer Datei von `lib`. Eine Datei, die erst in einer Funktion gelesen wird, kann `on` nicht mehr aufrufen.
+- **Nur Namen, kein Pfad:** Kleinbuchstaben, Ziffern und `_`, zuerst ein Buchstabe, höchstens 40 Zeichen, ohne `script/lib/` und `.lua`. Eine Datei außerhalb deines Mods lässt sich nicht lesen.
+- **Schreibe `local`:** Ein Name ohne `local` gehört allen Dateien gemeinsam.
+- **Eine gemeinsame Datei hat das, was das Skript hat, das nach ihr fragt.** In `window.lua` weiß sie, was der Spieler weiß, und kann auf die Seite schreiben, in `main.lua` sieht sie das ganze Spiel und kann Befehle geben.
+- **Grenzen:** 16 Dateien. `main.lua` hat mit allen Dateien von `lib` zusammen höchstens 64 KiB, `window.lua` mit ihnen ebenso. Eine Datei zu lesen kostet vier Schritte für jedes Byte, wie bei `main.lua`: Eine Datei, nach der niemand fragt, kostet nichts.
+- **Fehler:** Eine Datei, die es nicht gibt, und zwei Dateien, die einander beim Lesen brauchen, sind ein Fehler, der das Skript beendet. `openmoo2-tool mod check` nennt Datei und Zeile (`script/lib/debts.lua, line 3`) und sagt dir, zu
+  welchen Dateien seine Probe nie gekommen ist.
+- **Das Ja des Spielers** gilt für alle Dateien zusammen: Hat sich eine geändert, wird er wieder gefragt. Der Spielstand enthält sie alle. Eine ältere Version des Spiels kann so ein Skript nicht benutzen.
 
 ## Wenn etwas nicht klappt
 

@@ -13,7 +13,8 @@ busy-yards.ommod
 ├── readme.txt, licence.txt      for people; the game does not read them
 ├── pictures/starbg/9.png        a picture in place of number 9 of STARBG.LBX (pictures.md); one of an animation is left out with a note
 ├── script/main.lua              a script, at most one ("Script" below)
-└── script/window.lua            fills the page and the panels of the mod ("A page of your own", "Panels" below)
+├── script/window.lua            fills the page and the panels of the mod ("A page of your own", "Panels" below)
+└── script/lib/debts.lua         a further file of the script, at most 16 (scripts.md "In a mod: several files")
 ```
 
 Anything else in the archive is a mistake, not passed over. In a folder other files are left alone, and `mod check`, `mod pack`
@@ -59,9 +60,10 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
   They come in this order. What a script does itself is not told, neither to it nor to another mod. At most 16 of them come to your script in one turn; `event.left_out` in `turn_end` says how many did not.
 - **Dice:** `game.random(1, 6)` is a whole number from 1 to 6. They are the dice of your mod alone. Who loads the game and ends the turn again gets the same throw.
 - **Empires are numbers,** from 1 to `game.empires()`. `game.person(who)` says whether a person plays it.
-- **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12. `API_VERSION` is 4 since the questions about single stars, colonies and ships ("Stars, colonies, ships" below); 3 was `act.ask`, `game.random` and what happens in a turn, 2 `act.show`. A game goes on with the version it was begun with; your script is in its save, so there it finds what it was written for.
+- **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12. `API_VERSION` is 5 since `use`; 4 was the questions about single stars, colonies and ships ("Stars, colonies, ships" below), 3 `act.ask`, `game.random` and what happens in a turn, 2 `act.show`. A game goes on with the version it was begun with; your script is in its save, so there it finds what it was written for.
+- **Several files:** `use("debts")` gives what `script/lib/debts.lua` returns, in `main.lua` and in `window.lua`: [`scripts.md`](scripts.md#in-a-mod-several-files).
 - **What has to last** stands in `variables` of `mod.json`: `{ "id": "debt", "type": "counter", "min": 0, "max": 50, "start": 0 }` or `{ "id": "seen", "type": "flag" }`. With `"each_empire": true` there is one for each empire: `"debt_" .. who`.
-- **Limits:** 500,000 instructions for one moment, 1,250,000 for a turn; 64 orders at one moment, 128 in a turn; one message to a person at one moment, two in a turn; one question in a turn. `mod.json`, the texts and the script together at most 512 KiB, because every save holds them.
+- **Limits:** 500,000 instructions for one moment, 1,250,000 for a turn; 64 orders at one moment, 128 in a turn; one message to a person at one moment, two in a turn; one question in a turn. `mod.json`, the texts and the script together at most 512 KiB, the files in `script/lib` included, because every save holds them.
 - **A message is one line** of at most 600 letters, behind the title of your mod; line breaks become blanks. A longer one is cut in its middle, which ` ... ` shows. Write `{money}` and `{research}` for the units: the game puts in what the player's data call them (BC and RP, in the German data MC and FP).
 - **A script that listens to what happens** has 750,000 instructions and 64 orders a turn for `turn_start`, `turn_end` and `answered`, and 500,000 and 64 for all that happens, 400,000 at most for one of them. So a turn full of battles takes no work and no orders from the end of the turn. Only the two messages of a turn are shared: what is told of a battle is missing at the end of the turn. What finds no room is left out; that is no mistake.
 - **Research, people, planets:** `act.give_research` needs a field the empire works on. `act.add_people` lets as many settle as find room, a number below 0 takes people, but never the last one; an outpost has none. `act.set_special` knows `"none"`, `"gold"`, `"gems"` and

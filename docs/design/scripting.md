@@ -562,6 +562,15 @@ a title. What a campaign's script gets, costs and may do does not change by one 
 **Decided on 2026-12-31:** scripts may have windows in 1.0, all kinds of them (S208, section 13). Nothing of a script stands inside the calculation of a turn in 1.0 (S209): every forecast, tooltip and plan of a computer player
 works out the same numbers thousands of times, so each would have to ask the script, too, or show something else than what happens. Mods with numbers change all of these already.
 
+**Several files** (#2953). `use("NAME")` gives what `script/lib/NAME.lua` returns, in `main.lua` and in `window.lua` (for authors: [`scripts.md`](../modding/scripts.md) "In a mod: several files"). Campaigns go on with one file and have no `use`.
+
+- **The engine gets the files as texts** (`scripting::ScriptText`): a name is looked up in that list and never becomes a path. Names are ids, at most 16 files, and each script with all of them has at most 64 KiB. The reader of the mod looks at the signs of every one, as at `main.lua`, and the host does so again.
+- **Once in an event.** The text runs at the first `use`, the value is kept in the room, so it goes away with it. Everybody gets the same value. An event that does not ask for a file does not pay for it; who asks pays for compiling as in `Room::run` (`Room::compile`), and the calls inside each other count for the room's depth.
+- **No way around the limits:** a `pcall` around `use` catches an error of the file, but neither the end of the work nor that of the memory. A file that has failed is not run again in this event. One that is asked for while it still runs is a circle and an error.
+- **What a file can do** is what the script can do that runs it: the room is that of `main.lua` or of `window.lua`. `on` works in it while the script is loading.
+- **Places:** the chunk is called `lib/NAME.lua`; `place_of()` gives file and line to the log, the check and the trial. `EngineResult::wrong_use` notes the first `use` that can never work, also when it was caught, so that `mod check` can tell it.
+- **The save** carries the files beside `main.lua`, so they are part of `script_mark()` and of the player's yes. A mod without them has the same mark as before. An older program does not know the folder: it cannot use that script and goes on without it.
+
 ## 13. Windows of scripts (S208; the report page #2804, the dialogs #2845, the panels #2846 and the orders #2847 are built)
 
 Decided (S208): in 1.0 a script may show report pages, ask with dialogs of its own, show panels on the screens of the game and give orders for the player. Not decided and not built: anything inside the calculation of a turn (S209).
@@ -624,7 +633,7 @@ at the player's own computer.
 
 Lists are counted 1, 2, 3; no number of a record gets out. How an empire feels about him is not offered: the copy does not have it.
 
-**An older game** goes on with the list of functions its scripts began with. Every row of the list says since which version it is there (`FunctionInfo::since`), the save holds the number of its rules (`kScriptRules`, 2 since `act.show`, 3 since `act.ask`, `game.random` and the moments of what happens, 4 since the questions about single things), and `API_VERSION` of a
+**An older game** goes on with the list of functions its scripts began with. Every row of the list says since which version it is there (`FunctionInfo::since`), the save holds the number of its rules (`kScriptRules`, 2 since `act.show`, 3 since `act.ask`, `game.random` and the moments of what happens, 4 since the questions about single things, 5 since `use()`), and `API_VERSION` of a
 script is that number. A moment has its version, too (`has_event`). So a game begun with number 1 runs on as it did, without `act.show` and all that came later; a test compares it with what the older program needed, instruction by instruction. A number below `kOldestRules` or one this program does not know yet ends the scripts, and the player reads one sentence.
 
 **Each kind of script is named for what it may call.** Every row of the list of functions names the kinds that have it (`For`), and so does every moment. A new kind of script begins with nothing. A test lists by name what each kind has.
