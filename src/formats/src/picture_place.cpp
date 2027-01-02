@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The table of the palettes each picture is shown with, and looking a picture up in it.
+#include "openmoo2/formats/picture_place.hpp"
+
+#include <algorithm>
+#include <array>
+
+namespace openmoo2::formats {
+namespace {
+
+using Under = PaletteUnder;
+
+// ---- groups of palette parts, by the screen that lays them down ----------------------------------------------------
+
+constexpr std::array kMap{Under{"BUFFER0.LBX", 0, 0}};
+constexpr std::array kMenu{Under{"MAINMENU.LBX", 1, 1}};
+constexpr std::array kMenuLoad{Under{"MAINMENU.LBX", 21, 21}};
+constexpr std::array kInvaders{Under{"ANTAROOM.LBX", 0, 0}};
+constexpr std::array kCouncil{Under{"COUNCIL.LBX", 0, 0}};
+constexpr std::array kNews{Under{"EVENTS.LBX", 0, 0}};
+constexpr std::array kInformation{Under{"INFO.LBX", 1, 1}};
+constexpr std::array kPlanetsList{Under{"PLNTSUM.LBX", 0, 0}};
+constexpr std::array kColoniesList{Under{"COLSUM.LBX", 0, 0}};
+constexpr std::array kBuild{Under{"COLBLDG.LBX", 0, 0}};
+constexpr std::array kRaces{Under{"RACES.LBX", 0, 0}};
+constexpr std::array kReport{Under{"RACERPRT.LBX", 0, 0}};
+constexpr std::array kScience{Under{"SCIENCE.LBX", 0, 0}};
+constexpr std::array kScore{Under{"SCORE.LBX", 0, 0}};
+constexpr std::array kHall{Under{"SCORE.LBX", 15, 15}};
+constexpr std::array kColony{Under{"COLONY2.LBX", 49, 49}, Under{"PLANETS.LBX", 0, 29}};
+constexpr std::array kWarning{Under{"WARNING.LBX", 0, 0}};
+constexpr std::array kConfirm{Under{"CONFIRM.LBX", 0, 0}};
+constexpr std::array kNotice{Under{"TEXTBOX.LBX", 0, 0}};
+constexpr std::array kInbox{Under{"INBOX.LBX", 0, 0}};
+constexpr std::array kPopup{Under{"MAINPUPS.LBX", 52, 52}};
+constexpr std::array kPopupIcons{Under{"COLONY2.LBX", 50, 50}};
+constexpr std::array kShipWindow{Under{"COMBAT.LBX", 11, 11}};
+constexpr std::array kResearchBox{Under{"BUFFER0.LBX", 0, 0}, Under{"TECHSEL.LBX", 14, 14}};
+constexpr std::array kAdvisor{Under{"SCIENCE.LBX", 0, 0}, Under{"TECHSEL.LBX", 0, 0}};
+constexpr std::array kSettings{Under{"RACEOPT.LBX", 0, 0}, Under{"NEWGAME.LBX", 1, 3}};
+constexpr std::array kRaceChoice{Under{"RACEOPT.LBX", 0, 0}, Under{"RACESEL.LBX", 15, 28}};
+constexpr std::array kBanners{Under{"RACEOPT.LBX", 0, 0}, Under{"RACESEL.LBX", 32, 32}};
+constexpr std::array kOwnRace{Under{"RACEOPT.LBX", 4, 4}};
+
+// The colours of the eight empires' ships: each block of pictures has its own.
+constexpr std::array kShips{Under{"SHIPS.LBX", 49, 49},   Under{"SHIPS.LBX", 99, 99},   Under{"SHIPS.LBX", 149, 149},
+                            Under{"SHIPS.LBX", 199, 199}, Under{"SHIPS.LBX", 249, 249}, Under{"SHIPS.LBX", 299, 299},
+                            Under{"SHIPS.LBX", 349, 349}, Under{"SHIPS.LBX", 399, 399}, Under{"SHIPS.LBX", 413, 419}};
+constexpr std::array kBattleShips{Under{"CMBTSHP.LBX", 44, 44},   Under{"CMBTSHP.LBX", 89, 89},
+                                  Under{"CMBTSHP.LBX", 134, 134}, Under{"CMBTSHP.LBX", 179, 179},
+                                  Under{"CMBTSHP.LBX", 224, 224}, Under{"CMBTSHP.LBX", 269, 269},
+                                  Under{"CMBTSHP.LBX", 314, 314}, Under{"CMBTSHP.LBX", 359, 359}};
+constexpr std::array kMonsters{Under{"MONSTER.LBX", 13, 19}};
+constexpr std::array kGlobes{
+    Under{"CMBTPLNT.LBX", 5, 5},   Under{"CMBTPLNT.LBX", 11, 11}, Under{"CMBTPLNT.LBX", 17, 17},
+    Under{"CMBTPLNT.LBX", 23, 23}, Under{"CMBTPLNT.LBX", 29, 29}, Under{"CMBTPLNT.LBX", 35, 35},
+    Under{"CMBTPLNT.LBX", 41, 41}, Under{"CMBTPLNT.LBX", 47, 47}, Under{"CMBTPLNT.LBX", 53, 53},
+    Under{"CMBTPLNT.LBX", 59, 59}, Under{"CMBTPLNT.LBX", 62, 62}};
+constexpr std::array kRooms{Under{"DIPLOMAT.LBX", 0, 0},  Under{"DIPLOMAT.LBX", 1, 1},   Under{"DIPLOMAT.LBX", 2, 2},
+                            Under{"DIPLOMAT.LBX", 3, 3},  Under{"DIPLOMAT.LBX", 4, 4},   Under{"DIPLOMAT.LBX", 5, 5},
+                            Under{"DIPLOMAT.LBX", 6, 6},  Under{"DIPLOMAT.LBX", 7, 7},   Under{"DIPLOMAT.LBX", 8, 8},
+                            Under{"DIPLOMAT.LBX", 9, 9},  Under{"DIPLOMAT.LBX", 10, 10}, Under{"DIPLOMAT.LBX", 11, 11},
+                            Under{"DIPLOMAT.LBX", 12, 12}};
+
+// One of a list as a group of its own.
+template <std::size_t N>
+constexpr std::span<const Under> one(const std::array<Under, N>& all, std::size_t k) {
+    return std::span{all}.subspan(k, 1);
+}
+
+// Font palettes by screen: 0 the map and its lists, 1 the colony, 3 the battle, 4 the ship design, 5 the main menu, 9
+// the new game, 11 several players.
+constexpr std::uint8_t kOwnColours = kNoBasePalette;
+
+// ---- the table: by archive, then by number; the rows of one picture stand together, the usual way first -------------
+constexpr std::array kPlaces{
+    PicturePlace{"ANTAROOM.LBX", 1, 1, {0, kInvaders}},
+    PicturePlace{"APP_PICS.LBX", 0, 0, {0, kReport}},
+    PicturePlace{"APP_PICS.LBX", 1, 211, {0, kScience}},
+    PicturePlace{"BEAMS.LBX", 1, 152, {3, {}}},
+    PicturePlace{"BLDG?.LBX", 0, 359, {1, kColony}},
+    PicturePlace{"BLDG?.LBX", 0, 359, {1, kBuild}},
+    PicturePlace{"BUFFER0.LBX", 0, 91, {0, kMap}},
+    PicturePlace{"BUFFER0.LBX", 92, 142, {kOwnColours, {}}},
+    PicturePlace{"BUFFER0.LBX", 143, 287, {0, kMap}},
+    PicturePlace{"CMBTFGTR.LBX", 0, 79, {3, {}}},
+    PicturePlace{"CMBTMISL.LBX", 0, 175, {3, {}}},
+    PicturePlace{"CMBTPLNT.LBX", 0, 4, {3, one(kGlobes, 0)}},
+    PicturePlace{"CMBTPLNT.LBX", 6, 10, {3, one(kGlobes, 1)}},
+    PicturePlace{"CMBTPLNT.LBX", 12, 16, {3, one(kGlobes, 2)}},
+    PicturePlace{"CMBTPLNT.LBX", 18, 22, {3, one(kGlobes, 3)}},
+    PicturePlace{"CMBTPLNT.LBX", 24, 28, {3, one(kGlobes, 4)}},
+    PicturePlace{"CMBTPLNT.LBX", 30, 34, {3, one(kGlobes, 5)}},
+    PicturePlace{"CMBTPLNT.LBX", 36, 40, {3, one(kGlobes, 6)}},
+    PicturePlace{"CMBTPLNT.LBX", 42, 46, {3, one(kGlobes, 7)}},
+    PicturePlace{"CMBTPLNT.LBX", 48, 52, {3, one(kGlobes, 8)}},
+    PicturePlace{"CMBTPLNT.LBX", 54, 58, {3, one(kGlobes, 9)}},
+    PicturePlace{"CMBTPLNT.LBX", 60, 61, {3, one(kGlobes, 10)}},
+    PicturePlace{"CMBTSFX.LBX", 0, 78, {3, {}}},
+    PicturePlace{"CMBTSHP.LBX", 0, 43, {3, one(kBattleShips, 0)}},
+    PicturePlace{"CMBTSHP.LBX", 45, 88, {3, one(kBattleShips, 1)}},
+    PicturePlace{"CMBTSHP.LBX", 90, 133, {3, one(kBattleShips, 2)}},
+    PicturePlace{"CMBTSHP.LBX", 135, 178, {3, one(kBattleShips, 3)}},
+    PicturePlace{"CMBTSHP.LBX", 180, 223, {3, one(kBattleShips, 4)}},
+    PicturePlace{"CMBTSHP.LBX", 225, 268, {3, one(kBattleShips, 5)}},
+    PicturePlace{"CMBTSHP.LBX", 270, 313, {3, one(kBattleShips, 6)}},
+    PicturePlace{"CMBTSHP.LBX", 315, 358, {3, one(kBattleShips, 7)}},
+    PicturePlace{"COLBLDG.LBX", 0, 6, {1, kBuild}},
+    PicturePlace{"COLGCBT.LBX", 0, 21, {1, kColony}},
+    PicturePlace{"COLONY.LBX", 5, 18, {1, kColony}},
+    PicturePlace{"COLONY.LBX", 9, 16, {1, kBuild}},
+    PicturePlace{"COLONY2.LBX", 0, 45, {1, kColony}},
+    PicturePlace{"COLONY2.LBX", 0, 45, {1, kColoniesList}},
+    PicturePlace{"COLONY2.LBX", 46, 48, {kOwnColours, kPopupIcons}},
+    PicturePlace{"COLONY2.LBX", 49, 49, {1, kColony}},
+    PicturePlace{"COLONY2.LBX", 51, 51, {kOwnColours, {}}},
+    PicturePlace{"COLONY2.LBX", 52, 52, {1, kColony}},
+    PicturePlace{"COLPUPS.LBX", 0, 22, {1, kColony}},
+    PicturePlace{"COLROADS.LBX", 0, 155, {1, kColony}},
+    PicturePlace{"COLSUM.LBX", 0, 20, {1, kColoniesList}},
+    PicturePlace{"COLSYSDI.LBX", 11, 65, {1, kColony}},
+    PicturePlace{"COLVEGGI.LBX", 0, 103, {1, kColony}},
+    PicturePlace{"COMBAT.LBX", 0, 10, {3, {}}},
+    PicturePlace{"COMBAT.LBX", 5, 5, {kOwnColours, kShipWindow}},
+    PicturePlace{"COMBAT.LBX", 12, 89, {3, {}}},
+    PicturePlace{"CONFIRM.LBX", 0, 2, {kOwnColours, kConfirm}},
+    PicturePlace{"COUNCIL.LBX", 1, 196, {0, kCouncil}},
+    PicturePlace{"DESIGN.LBX", 0, 71, {4, {}}},
+    PicturePlace{"DIPLOMAT.LBX", 13, 14, {0, one(kRooms, 0)}},
+    PicturePlace{"DIPLOMAT.LBX", 15, 16, {0, one(kRooms, 1)}},
+    PicturePlace{"DIPLOMAT.LBX", 17, 18, {0, one(kRooms, 2)}},
+    PicturePlace{"DIPLOMAT.LBX", 19, 20, {0, one(kRooms, 3)}},
+    PicturePlace{"DIPLOMAT.LBX", 21, 22, {0, one(kRooms, 4)}},
+    PicturePlace{"DIPLOMAT.LBX", 23, 24, {0, one(kRooms, 5)}},
+    PicturePlace{"DIPLOMAT.LBX", 25, 26, {0, one(kRooms, 6)}},
+    PicturePlace{"DIPLOMAT.LBX", 27, 28, {0, one(kRooms, 7)}},
+    PicturePlace{"DIPLOMAT.LBX", 29, 30, {0, one(kRooms, 8)}},
+    PicturePlace{"DIPLOMAT.LBX", 31, 32, {0, one(kRooms, 9)}},
+    PicturePlace{"DIPLOMAT.LBX", 33, 34, {0, one(kRooms, 10)}},
+    PicturePlace{"DIPLOMAT.LBX", 35, 36, {0, one(kRooms, 11)}},
+    PicturePlace{"DIPLOMAT.LBX", 37, 38, {0, one(kRooms, 12)}},
+    PicturePlace{"EVENTS.LBX", 1, 37, {0, kNews}},
+    PicturePlace{"FLEET.LBX", 0, 110, {0, {}}},
+    PicturePlace{"FLTICONS.LBX", 0, 12, {3, {}}},
+    PicturePlace{"FLTICONS.LBX", 0, 12, {kOwnColours, kShipWindow}},
+    PicturePlace{"GAME.LBX", 0, 18, {0, kMap}},
+    PicturePlace{"GAME.LBX", 20, 25, {5, kMenuLoad}},
+    PicturePlace{"GAME.LBX", 27, 31, {0, kMap}},
+    PicturePlace{"GSTAR.LBX", 1, 11, {0, kMap}},
+    PicturePlace{"GSTAR.LBX", 23, 32, {1, kColoniesList}},
+    PicturePlace{"INBOX.LBX", 0, 1, {kOwnColours, kInbox}},
+    PicturePlace{"INFO.LBX", 0, 25, {0, kInformation}},
+    PicturePlace{"LOGO.LBX", 0, 1, {kOwnColours, {}}},
+    PicturePlace{"MAINMENU.LBX", 0, 20, {5, kMenu}},
+    PicturePlace{"MAINMENU.LBX", 21, 21, {5, kMenuLoad}},
+    PicturePlace{"MAINPUPS.LBX", 0, 47, {0, kMap}},
+    PicturePlace{"MAINPUPS.LBX", 48, 51, {0, {}}},
+    PicturePlace{"MAINPUPS.LBX", 52, 52, {kOwnColours, kPopup}},
+    PicturePlace{"MAINPUPS.LBX", 53, 83, {0, kMap}},
+    PicturePlace{"MONSTER.LBX", 0, 12, {3, kMonsters}},
+    PicturePlace{"MONSTER.LBX", 20, 25, {3, kMonsters}},
+    PicturePlace{"MULTIGM.LBX", 0, 260, {11, {}}},
+    PicturePlace{"NEWGAME.LBX", 1, 28, {9, kSettings}},
+    PicturePlace{"OFFICER.LBX", 0, 209, {0, {}}},
+    PicturePlace{"OFFICER.LBX", 210, 276, {1, kColony}},
+    PicturePlace{"OFFICER.LBX", 277, 343, {3, {}}},
+    PicturePlace{"PATCH13.LBX", 0, 0, {9, kOwnRace}},
+    PicturePlace{"PATCH13.LBX", 1, 1, {9, kRaceChoice}},
+    PicturePlace{"PLANETS.LBX", 0, 29, {1, kColony}},
+    PicturePlace{"PLNTSUM.LBX", 0, 83, {0, kPlanetsList}},
+    PicturePlace{"RACEICON.LBX", 0, 170, {1, kColony}},
+    PicturePlace{"RACEICON.LBX", 0, 170, {1, kColoniesList}},
+    PicturePlace{"RACEICON.LBX", 0, 170, {1, kBuild}},
+    PicturePlace{"RACEICON.LBX", 0, 170, {kOwnColours, kPopupIcons}},
+    PicturePlace{"RACEOPT.LBX", 0, 0, {9, kSettings}},
+    PicturePlace{"RACEOPT.LBX", 0, 0, {9, kRaceChoice}},
+    PicturePlace{"RACEOPT.LBX", 0, 0, {9, kBanners}},
+    PicturePlace{"RACEOPT.LBX", 1, 6, {9, kOwnRace}},
+    PicturePlace{"RACERPRT.LBX", 0, 9, {0, kReport}},
+    PicturePlace{"RACES.LBX", 0, 63, {0, kRaces}},
+    PicturePlace{"RACESEL.LBX", 0, 31, {9, kRaceChoice}},
+    PicturePlace{"RACESEL.LBX", 32, 32, {9, kBanners}},
+    PicturePlace{"RACESEL.LBX", 33, 33, {9, kRaceChoice}},
+    PicturePlace{"RACESEL.LBX", 34, 137, {9, kBanners}},
+    PicturePlace{"REFITPUP.LBX", 0, 4, {1, kBuild}},
+    PicturePlace{"SCIENCE.LBX", 1, 2, {0, kScience}},
+    PicturePlace{"SCORE.LBX", 0, 14, {0, kScore}},
+    PicturePlace{"SCORE.LBX", 15, 16, {0, kHall}},
+    PicturePlace{"SHIPS.LBX", 0, 48, {0, one(kShips, 0)}},
+    PicturePlace{"SHIPS.LBX", 50, 98, {0, one(kShips, 1)}},
+    PicturePlace{"SHIPS.LBX", 100, 148, {0, one(kShips, 2)}},
+    PicturePlace{"SHIPS.LBX", 150, 198, {0, one(kShips, 3)}},
+    PicturePlace{"SHIPS.LBX", 200, 248, {0, one(kShips, 4)}},
+    PicturePlace{"SHIPS.LBX", 250, 298, {0, one(kShips, 5)}},
+    PicturePlace{"SHIPS.LBX", 300, 348, {0, one(kShips, 6)}},
+    PicturePlace{"SHIPS.LBX", 350, 398, {0, one(kShips, 7)}},
+    PicturePlace{"SHIPS.LBX", 400, 448, {0, one(kShips, 8)}},
+    PicturePlace{"SPHERSFX.LBX", 0, 1, {3, {}}},
+    PicturePlace{"SR_R?_SC.LBX", 0, 0, {0, kScience}},
+    PicturePlace{"STARBG.LBX", 0, 53, {0, kMap}},
+    PicturePlace{"TANM_???.LBX", 0, 0, {0, kScience}},
+    PicturePlace{"TECHSEL.LBX", 0, 13, {0, kAdvisor}},
+    PicturePlace{"TECHSEL.LBX", 14, 27, {0, kResearchBox}},
+    PicturePlace{"TEXTBOX.LBX", 0, 3, {kOwnColours, kNotice}},
+    PicturePlace{"TEXTBOX.LBX", 4, 4, {kOwnColours, {}}},
+    PicturePlace{"TURNSUM.LBX", 0, 3, {0, kMap}},
+    PicturePlace{"WARNING.LBX", 0, 0, {kOwnColours, kWarning}},
+};
+
+// A to Z without the computer's language settings.
+constexpr char upper(char c) noexcept {
+    return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+}
+
+// The name fits the row's, where '?' stands for one digit or letter.
+bool fits(std::string_view row, std::string_view name) noexcept {
+    return std::ranges::equal(row, name, [](char wanted, char given) {
+        const char c = upper(given);
+        return wanted == c || (wanted == '?' && ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z')));
+    });
+}
+
+}  // namespace
+
+std::span<const PicturePlace> picture_places() noexcept {
+    return kPlaces;
+}
+
+std::vector<ShownWith> shown_with(std::string_view archive, std::size_t entry) {
+    std::vector<ShownWith> out;
+    for (const PicturePlace& p : kPlaces) {
+        if (entry >= p.first && entry <= p.last && fits(p.archive, archive)) {
+            out.push_back(p.shown);
+        }
+    }
+    return out;
+}
+
+}  // namespace openmoo2::formats
