@@ -118,6 +118,9 @@ bool PictureBook::add_ways(formats::PictureSlot& slot, std::string_view archive,
                 slot.ways.push_back(made);
             }
         };
+        for (const formats::NumberRange& range : way.taken) {  // these do not keep their colour
+            std::fill(slot.without_colour.begin() + range.first, slot.without_colour.begin() + range.last + 1, true);
+        }
         add(way.under.size(), 0);
         for (std::size_t g = 0; g < way.under.size(); ++g) {
             for (std::size_t other = way.under[g].first + std::size_t{1};
