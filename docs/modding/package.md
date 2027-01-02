@@ -59,7 +59,7 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
   They come in this order. What a script does itself is not told, neither to it nor to another mod. At most 16 of them come to your script in one turn; `event.left_out` in `turn_end` says how many did not.
 - **Dice:** `game.random(1, 6)` is a whole number from 1 to 6. They are the dice of your mod alone. Who loads the game and ends the turn again gets the same throw.
 - **Empires are numbers,** from 1 to `game.empires()`. `game.person(who)` says whether a person plays it.
-- **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12. `API_VERSION` is 3 since `act.ask`, `game.random` and what happens in a turn; 2 was `act.show`. A game goes on with the version it was begun with; your script is in its save, so there it finds what it was written for.
+- **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12. `API_VERSION` is 4 since the questions about single stars, colonies and ships ("Stars, colonies, ships" below); 3 was `act.ask`, `game.random` and what happens in a turn, 2 `act.show`. A game goes on with the version it was begun with; your script is in its save, so there it finds what it was written for.
 - **What has to last** stands in `variables` of `mod.json`: `{ "id": "debt", "type": "counter", "min": 0, "max": 50, "start": 0 }` or `{ "id": "seen", "type": "flag" }`. With `"each_empire": true` there is one for each empire: `"debt_" .. who`.
 - **Limits:** 500,000 instructions for one moment, 1,250,000 for a turn; 64 orders at one moment, 128 in a turn; one message to a person at one moment, two in a turn; one question in a turn. `mod.json`, the texts and the script together at most 512 KiB, because every save holds them.
 - **A message is one line** of at most 600 letters, behind the title of your mod; line breaks become blanks. A longer one is cut in its middle, which ` ... ` shows. Write `{money}` and `{research}` for the units: the game puts in what the player's data call them (BC and RP, in the German data MC and FP).
@@ -96,6 +96,41 @@ on("colony_founded", function(event)
   end
 end)
 ```
+
+### Stars, colonies, ships
+
+Your script can look at every single star, planet, colony, fleet, ship, design and leader, at spies and at people on their way. Here each colony of ten units of people or more, with three ships of its empire in orbit, holds a parade that brings 5 BC:
+
+```lua
+on("turn_end", function(event)
+  local parade = {}                                            -- BC for each empire
+  for star = 1, game.stars() do
+    for planet = 1, 5 do
+      local people = game.colony(star, planet, "population")   -- nil = no colony there
+      if people and people >= 10 then
+        local owner = game.planet(star, planet, "owner")
+        if game.ships_at(owner, star) >= 3 then
+          parade[owner] = (parade[owner] or 0) + 5
+        end
+      end
+    end
+  end
+  for who = 1, game.empires() do
+    if parade[who] then act.give_money(who, parade[who]) end   -- one order for each empire, not for each colony
+  end
+end)
+```
+
+- **Stars have numbers** from 1 to `game.stars()`, planets their place at the star from 1 to 5: the same numbers as in `colony_founded`, `battle_fought`, `act.add_people` and `act.set_special`. A star keeps its number for the whole game.
+- **Lists:** `game.ships(who)` says how many there are, `game.ship(who, number, "star")` asks about one of them, from 1 on. So do `fleets` and `fleet`, `leaders` and `leader`, `travellers` and `traveller` (people on their way). The order is always the same for the same game: fleets and ships in orbit
+  by star, then those on their way. A place in such a list is no name: in the next turn another ship can stand there.
+- **`nil` is "there is none":** no planet at this place, no colony (an outpost is none, ask `game.planet(star, planet, "outpost")`), nothing behind the end of a list. Look for it before you calculate: `(game.colony(star, planet, "food") or 0)`. Only an empire the game does not have is a mistake.
+- **Numbers that stand for something:** `climate` 0 to 9 from hostile to a paradise, `minerals` 0 to 4 from poor to rich, `size` of a planet 0 to 4 from tiny to huge, `gravity` 0 to 2 from low to heavy; `colour` of a star 0 to 5 (blue, white, yellow, orange, red, brown), and 6 is a black hole, its `size` 0 to 2 from large to small; `size` of a ship 0 to 5; `level` of a leader 0 to 5; `morale` in percent. 30 steps of `x` or `y` are one parsec. Items of a building list:
+  "Orders for the player" below.
+- **Ships of nobody:** `who` 0 in `fleets`, `fleet`, `ships`, `ship` and `ships_at` are the monsters, the guardian and the invaders.
+- **No names:** a name is in the language of the player's data, so `main.lua` does not get it. In `window.lua` the same words mean the same, but it knows only what the player knows, and numbers stars, fleets and leaders in lists of his own.
+- **Work:** a question about one thing costs 40 instructions; those that count (`game.ships(who)`) and those about a whole empire cost 200. Your script runs in the largest galaxy, too: 254 stars, over a thousand colonies, 2,000 ships. One walk through all stars, all planets or all ships fits into one moment, several do not. `mod check` tries
+  your script with a galaxy of that size.
 
 ## A question to the player
 

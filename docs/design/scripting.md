@@ -378,7 +378,7 @@ Reviews so far: two independent ones (#636, #934), a third look at their repairs
 (2026-12-25), on 2026-12-26 one reading while everything was put together and three of the result, and on 2026-12-27
 one of the scripts in campaigns (end of section 9). What the first ones found is repaired: #657 to #660, #708 to #712, #836 to #840, #945 to #984, #1041 to #1043, #1058, #1119, #1137 to #1139.
 
-## 12. Scripts of mods (#2801 to #2806; the plan of 2026-12-31, pieces 1, 2 and 4 to 6 are built)
+## 12. Scripts of mods (#2801 to #2806, #2951; the plan of 2026-12-31, pieces 1, 2 and 4 to 7 are built)
 
 Decided: scripts in mods belong to 1.0 (S193); rule scripts see the whole state, a page for a player only what he may see (S17, B3); the bar of B4. Not decided yet is only what
 the end of this section asks. The file, the window and the save stand in [`mods.md`](mods.md) 5, 7 and 9.
@@ -436,6 +436,18 @@ The share of a mod is fixed and does not hang on how many others there are: a sc
 
 **Names.** A mod knows no map, so `who` is the number of an empire, from 1 to `game.empires()`; `game.person(who)` says whether a person plays it. Buildings and technologies have the numbers of section 3.
 Flags and counters are named in `mod.json` with their limits, as in a campaign.
+
+**Single things** (#2951; `src/mods/src/script_sights.cpp`). Questions about every star, planet, colony, fleet, ship, design and leader, about spies, treaties and people on their way. There is no order among them.
+
+- **The words** are those of the windows' lists (section 13), so an author learns them once. What differs is how a thing is named: a window numbers the lists of its player, a rule script sees the whole game. Stars have their number from 1 and planets their place from 1 to 5, as in the moments and
+  orders above; fleets, ships, leaders and travellers are named by the empire and a place in a list of its own.
+- **The order of a list** hangs on the game alone: fleets in orbit by star, those that stay before those that are about to leave, then those on their way by where to and when; ships in the order of their fleets; leaders of ships before those of colonies. What is equal stands in the order of the records, which a
+  save keeps. No number of a record gets out, and no name: that is in the language of the player's data, and the script would do something else on another PC.
+- **What is not there** is nil (a place without a planet, no colony, behind the end of a list), `false` or 0, never a fault; only an empire that the game does not have is one.
+- **The price** stands in the list of functions (`FunctionInfo::price`): 200 for a question that counts, 40 for a look at one thing, as a part of a window has. Everything older keeps its 200. The lists are made at the first question about them, once for all scripts, and thrown away when an order has changed the
+  game. In the largest game there can be (254 stars, 1,270 colonies, 2,000 ships, 13 empires) one walk through all stars, all planets, all colonies or all ships with two or three questions each fits into one moment; a test holds that.
+- **Older games** keep the list they began with (version 3 and below).
+- **Windows** got nothing: a test changes each of these fields for an empire the player has never met. The rule script is told the new value, and a window that calls everything says the same as before.
 
 The functions (from the program, `functions_markdown(Owner::mod)`; a test compares them):
 
@@ -500,7 +512,7 @@ The game goes on without it." A PC that cannot run a script holds one turn back,
 as it was. The kept games are saves and need nothing. **Several people at one computer:** `act.tell(who, text)` reaches one person, when he sits down. **Network game:** all have the same mods (S51); the
 scripts run only at the computer that decides. The others get messages to themselves, as the number of the mod and the key of the text, and never the state of a script.
 
-**Where it is:** `src/mods/script.hpp` (the scripts of a game, a turn, the lines of a save), `script_moments.cpp` (what has happened, the last look, the beginning of the dice), `script_names.cpp` (names and numbers), `script_trial.cpp` (the trial of the tool), `src/app/src/mod_scripts.cpp` (new game, end of
+**Where it is:** `src/mods/script.hpp` (the scripts of a game, a turn, the lines of a save), `script_moments.cpp` (what has happened, the last look, the beginning of the dice), `script_names.cpp` (names and numbers), `script_sights.cpp` (single things), `script_trial.cpp` and `trial_sights.cpp` (the trial of the tool), `src/app/src/mod_scripts.cpp` (new game, end of
 a turn, question, sentences). `kScriptRules` there counts up as `kScriptRules` of the campaigns does.
 
 **One way for both.** Used as they are: the room, its prices, the check of the text, the engine, the host with its limits, and in the rules `condition_value()` and `carry_out_order()`. More general becomes: the
@@ -517,7 +529,7 @@ a title. What a campaign's script gets, costs and may do does not change by one 
 | 4, #2804, **built** | the report page, `act.show`, the list of a game's scripts with the end of one by hand (section 13) | 1 |
 | 5, #2845, **built** | dialogs: `act.ask` and the moment `answered` (section 13) | 4 |
 | 6, #2846, **built** | panels beside the map and three other screens (section 13) | 4 |
-| 7, #2847 | orders (section 13) | 4, 6 |
+| 7, #2847, **built** | orders (section 13) | 4, 6 |
 | 8, #2805 | the sample mod, pages for authors, the page of functions | 1, 2 |
 | 9, #2806 | security reading by somebody else, long fuzzing | all |
 
@@ -586,7 +598,7 @@ at the player's own computer.
 
 Lists are counted 1, 2, 3; no number of a record gets out. How an empire feels about him is not offered: the copy does not have it.
 
-**An older game** goes on with the list of functions its scripts began with. Every row of the list says since which version it is there (`FunctionInfo::since`), the save holds the number of its rules (`kScriptRules`, 2 since `act.show`, 3 since `act.ask`, `game.random` and the moments of what happens), and `API_VERSION` of a
+**An older game** goes on with the list of functions its scripts began with. Every row of the list says since which version it is there (`FunctionInfo::since`), the save holds the number of its rules (`kScriptRules`, 2 since `act.show`, 3 since `act.ask`, `game.random` and the moments of what happens, 4 since the questions about single things), and `API_VERSION` of a
 script is that number. A moment has its version, too (`has_event`). So a game begun with number 1 runs on as it did, without `act.show` and all that came later; a test compares it with what the older program needed, instruction by instruction. A number below `kOldestRules` or one this program does not know yet ends the scripts, and the player reads one sentence.
 
 **Each kind of script is named for what it may call.** Every row of the list of functions names the kinds that have it (`For`), and so does every moment. A new kind of script begins with nothing. A test lists by name what each kind has.

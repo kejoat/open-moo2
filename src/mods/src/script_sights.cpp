@@ -113,8 +113,8 @@ void Sights::forget() {
 }
 
 int Sights::colony_on(int planet) const {
-    const int colony = game_.planets.i16(planet, kPlanetColony);
-    if (planet < 0 || colony < 0 || colony >= game_.num_colonies) {
+    const int colony = planet < 0 ? -1 : game_.planets.i16(planet, kPlanetColony);
+    if (colony < 0 || colony >= game_.num_colonies) {
         return -1;
     }
     const int owner = game_.colonies.i8(colony, kColonyOwner);
@@ -481,9 +481,9 @@ Expected<Value, std::string> Sights::ask(Function question, std::span<const Valu
             need_leaders();
             return leader(entry(leaders_.at(side()), args[1]), place(0), word(args[2]));
         case Function::leader_serves: {
-            const int l = place(1), status = game_.leaders.u8(l, kLeaderStatus);
+            const int l = place(1);
             return Value{l < game_.leaders.count() && game_.leaders.i8(l, kLeaderEmployer) == place(0) - 1 &&
-                         status <= 1};
+                         game_.leaders.u8(l, kLeaderStatus) <= 1};
         }
         case Function::between:
             return between(place(0), place(1), word(args[2]));

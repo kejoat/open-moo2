@@ -32,7 +32,7 @@ openmoo2-tool mod switches opt.galaxy
 openmoo2-tool mod sounds
 ```
 
-A script is tried without a game: its text, then its functions in a hundred turns with small and with large made-up answers. A fault that comes with every answer is a mistake, one that needs certain answers a note with its turn. What was not reached stays untried.
+A script is tried without a game: its text, then its functions in a hundred turns with small and with large made-up answers; the large ones hold a galaxy of 254 stars and 2,000 ships, as the largest game does. A fault that comes with every answer is a mistake, one that needs certain answers a note with its turn. What was not reached stays untried.
 A wrong name in an order is a mistake with its line; an order that only names what the game says no to (technology 0, one that changes the government, one empire twice) is none. Notes name every text that is too long for a place where the
 trial has seen it (the game cuts it in its middle) and every text with a sign that the game draws as another one or, with German game data, as an umlaut.
 
