@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // What comes along from one map into the next (bag.hpp).
 #include "openmoo2/campaign/bag.hpp"
-#include "openmoo2/campaign/research.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,6 +17,7 @@
 #include <utility>
 
 #include "fleet.hpp"
+#include "openmoo2/campaign/research.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/battle_film.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
