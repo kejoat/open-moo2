@@ -105,18 +105,23 @@ TEST_CASE("mod pictures: a switched-on mod changes what is shown, not the data (
     REQUIRE(before);
     const std::vector<std::uint8_t> data(before->begin(), before->end());
     CHECK(p.shown("BUFFER0.LBX", kStar) == 100);
+    const std::uint64_t first = p.session.assets->pictures_number();
     p.add("one", {{"pictures/buffer0/148.png", png(7, 33)}});
     p.look();
     CHECK(std::exchange(p.session.pictures_changed, false));
+    const std::uint64_t painted = p.session.assets->pictures_number();  // the backdrop and the panels go by it
+    CHECK(painted != first);
     CHECK(p.shown("buffer0.lbx", kStar) == 33);
     CHECK(p.shown("BUFFER0.LBX", kStar + 1) == 101);
     CHECK(std::ranges::equal(*p.session.files->entry("BUFFER0.LBX", kStar), data));
     // The same look again changes nothing, and nobody loads anything anew.
     p.look();
     CHECK_FALSE(p.session.pictures_changed);
+    CHECK(p.session.assets->pictures_number() == painted);
     p.session.mods = {"-" + p.session.mods.front()};
     p.look();
     CHECK(p.session.pictures_changed);
+    CHECK(p.session.assets->pictures_number() != painted);
     CHECK(p.shown("BUFFER0.LBX", kStar) == 100);
 }
 

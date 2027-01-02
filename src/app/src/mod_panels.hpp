@@ -121,7 +121,7 @@ private:
     ui::ModPanels panels_{};
     render::Size stage_{};  // of the last look()
     std::int32_t factor_ = 1;
-    const ui::Assets* art_of_ = nullptr;
+    std::uint64_t art_of_ = 0;  // ui::Assets::pictures_number()
     std::optional<For> filled_for_{};
     // Keep what `filled_for_` names alive, so that no other game comes to lie at the same address.
     std::shared_ptr<const save::SaveFile> game_{};
