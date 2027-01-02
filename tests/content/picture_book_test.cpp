@@ -84,6 +84,24 @@ TEST_CASE("picture book: without a base palette only the numbers of its parts ha
     CHECK(formats::free_numbers(**box) == std::vector<std::uint8_t>{40});
 }
 
+TEST_CASE("picture book: a number whose colour changes on the screen is offered only where the picture has it (#2945)",
+          "[content][pictures]") {
+    const Data data;
+    // Two star fields of the map, where the planets of a star have the colours from 192 on.
+    test::write_galaxy_file(data.dir / "STARBG.LBX", test::make_lbx({dot(5, 5, 9), dot(200, 5, 9)}));
+    content::DataFiles files(data.dir);
+    content::PictureBook book(files);
+    const auto plain = book.find("STARBG.LBX", 0);
+    REQUIRE(plain);
+    CHECK(offers(**plain, 191));
+    CHECK_FALSE(offers(**plain, 192));
+    CHECK_FALSE(offers(**plain, 255));
+    const auto with = book.find("STARBG.LBX", 1);
+    REQUIRE(with);
+    CHECK(offers(**with, 200));
+    CHECK_FALSE(offers(**with, 201));
+}
+
 TEST_CASE("picture book: what cannot be replaced has its reason (#2945)", "[content][pictures]") {
     const Data data;
     const formats::Bytes frame = RleFrame(0).run(0, {1}).done();

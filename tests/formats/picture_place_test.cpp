@@ -10,6 +10,7 @@
 #include <vector>
 
 using openmoo2::formats::kNoBasePalette;
+using openmoo2::formats::NumberRange;
 using openmoo2::formats::PaletteUnder;
 using openmoo2::formats::picture_places;
 using openmoo2::formats::PicturePlace;
@@ -41,6 +42,13 @@ TEST_CASE("picture places: the table is in order and holds no way twice", "[form
             CHECK(u.first <= u.last);
             CHECK(u.archive.ends_with(".LBX"));
             CHECK(u.archive.find('?') == std::string_view::npos);
+        }
+        int end = -1;  // the ranges stand in order and do not meet
+        for (const NumberRange& r : row.shown.taken) {
+            CAPTURE(int{r.first}, int{r.last});
+            CHECK(int{r.first} > end);
+            CHECK(r.first <= r.last);
+            end = r.last;
         }
         if (i > 0) {
             const PicturePlace& before = rows[i - 1];
@@ -74,6 +82,25 @@ TEST_CASE("picture places: an archive is found in any letter case", "[formats][p
     CHECK_FALSE(shown_with("TANM_017.LBX", 0).empty());
     CHECK(shown_with("BLDG33.LBX", 0).empty());
     CHECK(shown_with("BLDG.LBX", 0).empty());
+}
+
+TEST_CASE("picture places: numbers that change on the screen are known", "[formats][picture_place]") {
+    const auto taken = [](std::string_view archive, std::size_t entry, int number) {
+        return std::ranges::any_of(shown_with(archive, entry), [number](const ShownWith& way) {
+            return std::ranges::any_of(
+                way.taken, [number](const NumberRange& r) { return number >= r.first && number <= r.last; });
+        });
+    };
+    CHECK(taken("BUFFER0.LBX", 0, 192));  // the planets of the star box
+    CHECK_FALSE(taken("BUFFER0.LBX", 0, 191));
+    CHECK(taken("OFFICER.LBX", 21, 255));
+    CHECK(taken("COMBAT.LBX", 0, 144));  // the shot that flies
+    CHECK(taken("COMBAT.LBX", 0, 175));
+    CHECK_FALSE(taken("COMBAT.LBX", 0, 176));
+    CHECK_FALSE(taken("COMBAT.LBX", 0, 80));
+    CHECK(taken("COMBAT.LBX", 55, 80));          // becomes the colour of the planet's owner
+    CHECK_FALSE(taken("CMBTPLNT.LBX", 0, 224));  // the planet's own colours
+    CHECK_FALSE(taken("COUNCIL.LBX", 1, 200));
 }
 
 TEST_CASE("picture places: what is never shown has no palette", "[formats][picture_place]") {
