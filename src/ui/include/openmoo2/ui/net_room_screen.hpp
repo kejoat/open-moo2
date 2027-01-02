@@ -95,6 +95,10 @@ public:
     // ever shortened (somebody reads it out).
     static constexpr std::int32_t kCodeLeft = 232, kCodeRoom = 124;
 
+    // The line with the address: in the middle of the box, or of what CHANGE leaves of it.
+    static constexpr std::int32_t kPlaceRoom = 442;
+    [[nodiscard]] static std::int32_t place_middle(bool button) noexcept;
+
     // Pictures for other seats, asked for when somebody chooses a banner the room does not have yet; null = it stays
     // without.
     using ArtFor = std::function<std::shared_ptr<const NetRoomArt>(const std::vector<NetRoomView::Seat>& seats)>;
