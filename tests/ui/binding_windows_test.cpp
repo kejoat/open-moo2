@@ -33,6 +33,7 @@
 #include "openmoo2/ui/build_lists_screen.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/council_screen.hpp"
+#include "openmoo2/ui/delete_box.hpp"
 #include "openmoo2/ui/editor_chart.hpp"
 #include "openmoo2/ui/editor_check.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
@@ -495,6 +496,21 @@ Made mod_orders(const Log& log, bool /*classic*/) {
             .points = std::move(points)};
 }
 
+// The question before a save goes: CANCEL and DELETE.
+Made delete_box(const Log& log, bool /*classic*/) {
+    auto made = std::make_unique<ui::DeleteBoxScreen>(
+        nullptr, ui::DeleteQuestion{.question = "?"},
+        [log] {
+            log->push_back("deleted");
+            return ui::Transition::pop();
+        },
+        Language::english);
+    const ui::DeleteBoxScreen& screen = *made;
+    std::vector<render::Point> points{middle(screen.button(false)), middle(screen.button(true))};
+    return {
+        .screen = std::move(made), .touched = [] { return std::string{"still asks"}; }, .points = std::move(points)};
+}
+
 Made rules_change(const Log& log, bool /*classic*/) {
     return {.screen = std::make_unique<ui::RulesChangeScreen>(
                 nullptr, std::span<const sim::RuleOptionDef>{}, sim::RuleChanges{}, ui::RulesChangeFacts{},
@@ -643,6 +659,7 @@ const std::vector<Window>& windows() {
         WINDOW(ConfirmBoxScreen, "a question", 2, yes_or_no(log, classic, false)),
         WINDOW(ConfirmBoxScreen, "a question that weighs", 2, yes_or_no(log, classic, true)),
         WINDOW(ChoiceBoxScreen, "a choice", 3, choice(log, classic)),
+        WINDOW(DeleteBoxScreen, "the question before a deletion", 2, delete_box(log, classic)),
         WINDOW(ModOrdersScreen, "the note of a mod's orders", 4, mod_orders(log, classic)),
         WINDOW(RulesChangeScreen, "the rules of a running game", 1, rules_change(log, classic)),
         WINDOW(BuildListsScreen, "DELETE once more", 2, delete_list(log, classic)),
