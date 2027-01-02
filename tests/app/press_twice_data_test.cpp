@@ -45,6 +45,7 @@
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/settings_host.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -1666,14 +1667,22 @@ void check_face(const render::Framebuffer8& plain, const render::Framebuffer8& l
     const auto& a = part.area;
     REQUIRE(part.keeps);
     REQUIRE(part.keeps->size == render::Size{a.w, a.h});
-    int inside = 0, changed = 0, outside = 0;
+    int inside = 0, changed = 0, outside = 0, off_ramp = 0, gaps = 0;
     for (std::int32_t y = 0; y < plain.height(); ++y) {
+        std::int32_t previous = -1;
         for (std::int32_t x = 0; x < plain.width(); ++x) {
             const bool moves =
                 a.contains({x, y}) && part.keeps->bytes.at(static_cast<std::size_t>((y - a.y) * a.w + x - a.x)) != 0;
             const auto before = plain.at({x, y});
             const auto after = lit.at({x, y});
             if (moves) {
+                if (previous >= 0 && x > previous + 1) {
+                    ++gaps;
+                }
+                previous = x;
+                if (before < 32 && after >= 32) {
+                    ++off_ramp;
+                }
                 ++inside;
                 if (palette.at(before) != palette.at(after)) {
                     ++changed;
@@ -1685,6 +1694,8 @@ void check_face(const render::Framebuffer8& plain, const render::Framebuffer8& l
     }
     CAPTURE(name, inside, changed, outside);
     CHECK(inside > a.w * a.h / 3);
+    CHECK(gaps == 0);
+    CHECK(off_ramp == 0);
     CHECK(outside == 0);
     CHECK(100 * changed >= 95 * inside);
     compare_plate(plain, lit, a, palette, folder, name, true);
@@ -1714,8 +1725,10 @@ TEST_CASE("mark light: only the moving faces of map buttons light up (#2937, nee
     const Files files = one_game(dir, reports, "openmoo2-map-light");
     RestoreLook restore;
     World w(files, {.start = Start::map});
+    const auto language = content::DataFiles(content::from_utf8(dir)).language();
     for (const bool large : {false, true}) {
-        ui::set_access_look(AccessSettings{.large_boxes = large}, restore.language);
+        ui::set_access_look(AccessSettings{.large_boxes = large},
+                            language == DataLanguage::german ? Language::german : Language::english);
         for (const render::Size size : {render::Size{640, 480}, render::Size{960, 720}, render::Size{1280, 540}}) {
             CAPTURE(large, size.w);
             w.stack.set_canvas(size);
@@ -1748,6 +1761,16 @@ TEST_CASE("mark light: only the moving faces of map buttons light up (#2937, nee
                 const auto plain = picture_of(w, false, &colours);
                 const auto lit = picture_of(w, true);
                 check_face(plain, lit, part, colours, pictures, name + "-key");
+                if (count == 1) {
+                    // The dark plate behind GAME starts six dots in from either end. Neither post may light.
+                    const auto& a = part.area;
+                    for (int y = a.y; y < a.y + a.h; ++y) {
+                        for (int x = 0; x < 6; ++x) {
+                            CHECK(plain.at({a.x + x, y}) == lit.at({a.x + x, y}));
+                            CHECK(plain.at({a.x + a.w - 1 - x, y}) == lit.at({a.x + a.w - 1 - x, y}));
+                        }
+                    }
+                }
                 point(field, part.area, name, plain);
             }
             CHECK(count == (size.w == 1280 ? 10U : 8U));
