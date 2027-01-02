@@ -65,7 +65,9 @@ void SettingsKeeper::let_go_of_shape() {
     p_.stored.widescreen = p_.comfort.widescreen = Widescreen::fill;
     window_changed_ = true;
     call(p_.act);
-    write();
+    if (!waiting_) {  // else an open page holds changes back: its Accept, its Cancel or the end of the program writes
+        write();
+    }
 }
 
 void SettingsKeeper::release(const std::vector<std::string>& keys) {

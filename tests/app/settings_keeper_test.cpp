@@ -642,3 +642,40 @@ TEST_CASE("settings keeper: a shape of the window chosen on the page, by hand an
     CHECK(app::load_config(run.file).config.comfort.widescreen == Widescreen::fill);
     CHECK(run.control.window_size() == render::Size{1600, 900});  // the window is the player's
 }
+
+// The page holds back what the player has changed on it, lines of the program among them, until Accept.
+TEST_CASE("settings keeper: a window dragged while a page is open writes nothing the page holds back (#2934)",
+          "[app][settings][shape]") {
+    const std::string text = "widescreen = 16:9\npointer = system\nvsync = true\nmusic_volume = 40\n";
+    Running run("shape-page", text);
+    const auto change = [&run](ui::SettingsScreen& page) {
+        run.host.pointer.set(static_cast<int>(app::PointerStyle::original));
+        run.host.vsync.set(false);
+        page.change([](ComfortSettings& v) { v.skip_intro = !v.skip_intro; });
+        run.keeper.let_go_of_shape();
+        CHECK(run.stored.widescreen == Widescreen::fill);
+    };
+    SECTION("Cancel takes everything back, also in the file") {
+        const auto page = run.open(ui::SettingsPage::controls);
+        change(*page);
+        CHECK(bytes(run.file) == text);
+        page->handle(key(ui::Key::escape));
+        run.keeper.finish();
+        CHECK(bytes(run.file) == text);
+        CHECK(run.stored.widescreen == Widescreen::shape_16_9);
+    }
+    SECTION("the end of the program with the page open keeps everything") {
+        const auto page = run.open(ui::SettingsPage::controls);
+        change(*page);
+        run.keeper.finish();
+        const auto now = app::load_config(run.file).config;
+        CHECK(now.comfort.widescreen == Widescreen::fill);
+        CHECK(now.program.pointer == PointerChoice::original);
+        CHECK_FALSE(now.program.vsync);
+    }
+    SECTION("with a page open on which nothing is changed it stands in the file at once") {
+        const auto page = run.open(ui::SettingsPage::controls);
+        run.keeper.let_go_of_shape();
+        CHECK(app::load_config(run.file).config.comfort.widescreen == Widescreen::fill);
+    }
+}
