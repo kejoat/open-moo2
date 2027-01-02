@@ -45,6 +45,14 @@ class DocumentsTest(unittest.TestCase):
         self.assertGreater(len(words), 30)
         self.assertEqual(missing, [])
 
+    def test_remake_save_names_every_line_of_a_map(self) -> None:
+        code = read("src/campaign/src/run.cpp")
+        body = code[code.index("parse_mission(std::span"):]
+        words = set(re.findall(r'key == "([a-z_]+)"', body[:body.index("\n}\n")]))
+        page = read("docs/design/remake-save.md")
+        self.assertGreater(len(words), 20)
+        self.assertEqual(sorted(w for w in words if not re.search(rf"`{w}[ `]", page)), [])
+
     def test_every_example_mod_is_listed(self) -> None:
         page = read("examples/README.md")
         missing = [d.name for d in (ROOT / "examples/mods").iterdir() if d.is_dir() and f"(mods/{d.name}/" not in page]
