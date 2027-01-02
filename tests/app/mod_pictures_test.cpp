@@ -23,6 +23,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/own_names.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -374,4 +375,53 @@ TEST_CASE("mod pictures: a mod that another program holds is looked for again (#
     }
     CHECK_FALSE(app::use_own_names(p.options, p.session, std::chrono::milliseconds{0}));
     CHECK(p.shown("BUFFER0.LBX", kStar) == 33);
+}
+
+// The pieces of 0.174.0 in one mod: numbers of colonies (#2943) and of battles (#2948), a switch (#2942), a picture
+// (#2945) and a script that looks at single stars (#2951). Each has its own tests; here they stand side by side.
+TEST_CASE("mod pieces: one mod with all of them counts whole, and Classic has nothing of it",
+          "[app][mods][pictures][classic]") {
+    Player p;
+    test::ModFiles files = mod_files("test.all", R"("economy.building_food.21": 5, "design.rack_shots.1": 11)");
+    files.emplace_back("rules/switches.json", R"({"switches": {"opt.galaxy.no_wormholes": true}})");
+    files.emplace_back("pictures/buffer0/148.png", png(7, 33));
+    files.emplace_back("script/main.lua",
+                       "on('turn_end', function() for s = 1, game.stars() do game.star(s, 'colonies') end end)");
+    const fs::path file = p.root / "all.ommod";
+    test::write_mod(file, files);
+    p.options.mods = {file.string()};  // with --mod its author has said yes to its script
+    CHECK(app::take_mods(p.options, p.session).empty());
+    const app::NewGameMods& game = p.session.new_game_mods;
+    CHECK(game.changes.lines().size() == 2);
+    REQUIRE(game.switches.size() == 1);
+    CHECK(game.switches.front().id == "opt.galaxy.no_wormholes");
+    CHECK(game.mods.size() == 1);
+    CHECK(game.scripted.size() == 1);
+    p.look();
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 33);
+    const auto rules = app::rules_of_file(p.session, {}, game.changes, true);
+    REQUIRE(rules);
+    CHECK(rules->economy.building_food[21] == 5);
+    CHECK(rules->design.shots_for_rack(5) == 11);
+    for (const bool german : {false, true}) {
+        p.session.language = german ? Language::german : Language::english;
+        const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+        REQUIRE(rows.size() == 1);
+        INFO(rows[0].text << "\n" << rows[0].details);
+        CHECK(rows[0].signs == (german ? "Regeln, Bilder, Skript" : "Rules, Pictures, Script"));
+        const std::string rule_words =
+            german ? "Ändert 2 Zahlen der Regeln in 2 Tabellen und stellt 1 Schalter der Regeln."
+                   : "Changes 2 numbers of the rules in 2 tables and sets 1 switch of the rules.";
+        for (const std::string& words : {rule_words, std::string{german ? "Ersetzt 1 Bild." : "Replaces 1 picture."}}) {
+            CHECK(rows[0].text.find(words) != std::string::npos);
+            CHECK(rows[0].details.find(words) != std::string::npos);
+        }
+    }
+    p.session.program_mode = p.session.game_mode = save::SidecarMode::classic;
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(p.session.new_game_mods.changes.lines().empty());
+    CHECK(p.session.new_game_mods.switches.empty());
+    CHECK(p.session.new_game_mods.scripted.empty());
+    p.look();
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 100);
 }
