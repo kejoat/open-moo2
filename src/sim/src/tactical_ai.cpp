@@ -297,6 +297,11 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
     return s32(e * s16(units));
 }
 
+// Pixels to the middle of a range band of three squares, for what a torpedo with a mod's loss loses on the way (#3035).
+static int middle_of_band(int band) {
+    return std::max(3 * band - 1, 0) * 20;
+}
+
 // Expected damage of `units` missiles, torpedoes or fighters of weapon w on ship t.
 // Sums of damage run in 16 bits with a sign in 1.31: from 32,768 to 65,535 they are below zero (volley()).
 int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int owner, int cells) {
@@ -454,7 +459,8 @@ int TacticalBattle::expected_slot_damage(int a, int k, int t, int is_stack, int 
         if (s16(units) > 0) {
             if (kind == 1 || kind == 4 || kind == 2) {
                 const int owner = S.u8(a, sf::owner);
-                const int cells = r_.has_own_dissipation(w) ? c_.torpedo_loss_cells(w, mods, owner, r * 60) : 0;
+                const int cells =
+                    r_.has_own_dissipation(w) ? c_.torpedo_loss_cells(w, mods, owner, middle_of_band(r)) : 0;
                 total = static_cast<std::uint32_t>(volley(expected_stack_damage(t, w, units, mods, owner, cells)));
             } else if (kind == 0 || kind == 3) {
                 total = static_cast<std::uint32_t>(expected_beam_damage(a, k, t, units, r, is_stack));
@@ -495,7 +501,7 @@ int TacticalBattle::overkill(int t) {
             if (r_.has_own_dissipation(weapon)) {
                 const int launcher = K.i16(k, mf::owner);
                 const int spent = c_.torpedo_flight_budget(weapon, mods, launcher) - K.i16(k, mf::flight);
-                cells = c_.torpedo_loss_cells(weapon, mods, launcher, spent + range_to_stack(t, k) * 60);
+                cells = c_.torpedo_loss_cells(weapon, mods, launcher, spent + middle_of_band(range_to_stack(t, k)));
             }
             total += expected_stack_damage(t, weapon, K.i16(k, mf::count), mods, owner, cells);
         }

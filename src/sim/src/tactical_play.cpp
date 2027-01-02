@@ -624,10 +624,14 @@ int TacticalBattle::move_missile(int m, int x, int y, int step) {
     const int w = K.i16(m, mf::weapon);
     if ((w == 0x14 || w == 0x28) && hit == 0 && (K.u16(m, mf::mods) & 0x20) == 0) {
         if (r_.has_own_dissipation(w)) {
-            if (c_.torpedo_damage_left(m) == 0) {
+            const bool spent = c_.torpedo_damage_left(m) == 0;
+            if (spent) {
                 kill_missile(m);
             }
-            return hit;
+            // With a higher loss the whole way counts as well, below: else it would outlive the original's (#3035).
+            if (spent || r_.dissipation_change(w) < 0) {
+                return hit;
+            }
         }
         const int sp = c_.missile_speed(w, K.u16(m, mf::mods), K.i16(m, mf::owner));
         const int remaining = s16(s16((K.u8(m, mf::shots) + 1) * sp * 20) - K.i16(m, mf::flight));
