@@ -32,9 +32,14 @@ class Trial final : public scripting::GameAccess {
 public:
     Trial(const Mod& mod, std::int64_t turn, bool large)
         : mod_(mod), turn_(turn), large_(large), dice_(static_cast<std::uint64_t>(2 * turn) + (large ? 1U : 0U)) {}
-    mutable std::vector<std::string> wrong{};    // orders with a wrong name: the script goes on, the game only says no
-    mutable std::string no_answer{};             // the last question that ended the script
-    mutable std::vector<AskedQuestion> asked{};  // what it would ask the person
+    struct Wrong {
+        std::string why{};
+        std::uint32_t line = 0;  // of the order in the script
+    };
+    mutable std::vector<Wrong> wrong{};  // orders with a wrong name: the script goes on, the game only says no
+    const scripting::ApiSession* calls = nullptr;  // knows where the script stands
+    mutable std::string no_answer{};               // the last question that ended the script
+    mutable std::vector<AskedQuestion> asked{};    // what it would ask the person
 
     Expected<Value, std::string> ask(Function question, std::span<const Value> args) const override {
         if (question == Function::turn) {
@@ -78,16 +83,14 @@ public:
             const auto empire = empire_of(words(), command.args[0]);
             const auto name = shown_name(mod_, command.args[1]);
             if (!empire || !name) {
-                wrong.push_back(!empire ? empire.error() : name.error());
-                return wrong.back();
+                return told_wrong(!empire ? empire.error() : name.error());
             }
             return *empire == 0 ? std::string{} : std::string{"no person plays this empire"};
         }
         if (command.function == Function::ask) {
             const auto question = question_of(words(), command);
             if (!question) {
-                wrong.push_back(question.error());
-                return question.error();
+                return told_wrong(question.error());
             }
             if (question->empire != 0) {
                 return "no person plays this empire";
@@ -97,10 +100,7 @@ public:
         }
         const auto order = order_of(words(), command);
         if (!order) {  // what names only what the game has is no mistake when the game merely says no (#3021)
-            if (!game_says_no(words(), command)) {
-                wrong.push_back(order.error());
-            }
-            return order.error();
+            return game_says_no(words(), command) ? order.error() : told_wrong(order.error());
         }
         if (order->kind == sim::CampaignOrderKind::message && order->who != 0) {
             return "no person plays this empire";  // as the game says it; no mistake of the script
@@ -111,6 +111,11 @@ public:
 
 private:
     [[nodiscard]] ScriptWords words() const { return {.mod = mod_, .empires = kEmpires}; }
+    // Notes a wrong name with the line of the order (#3022).
+    std::string told_wrong(const std::string& why) const {
+        wrong.push_back({.why = why, .line = calls == nullptr ? 0U : calls->line()});
+        return why;
+    }
     const Mod& mod_;
     std::int64_t turn_;
     bool large_;
@@ -490,8 +495,9 @@ private:
         if (scripting::is_happening(event.event)) {
             limits.instructions = scripting::kHappeningInstructions;
         }
-        const Trial trial(mod_, event.turn, large);
+        Trial trial(mod_, event.turn, large);
         scripting::ApiSession session(trial, limits.messages_per_turn, limits.commands_per_turn, limits.owner);
+        trial.calls = &session;
         const scripting::EngineResult result = engine_->run(mod_.script, event, session, limits);
         count(result);
         constexpr std::array<Event, 3> kTogether{Event::turn_start, Event::turn_end, Event::answered};
@@ -504,8 +510,8 @@ private:
                 asked_.push_back(q);
             }
         }
-        for (const std::string& why : trial.wrong) {
-            tell(problem_of(why));
+        for (const Trial::Wrong& w : trial.wrong) {
+            tell(problem_of(w.why, w.line));
         }
         if (result.fault != scripting::Fault::none && !trial.no_answer.empty()) {
             tell(problem_of(trial.no_answer, scripting::place_of(result.message).line));

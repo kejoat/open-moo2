@@ -66,6 +66,9 @@ public:
     [[noreturn]] void leave_with(lua_State* lua, std::exception_ptr thrown);
     // Writes one printed line, or drops it when there were too many.
     void print(std::string_view line);
+    // The line of the script that calls the running function, 0 = none. The program's own look: nothing is charged,
+    // for the count stands in saves (#3022).
+    [[nodiscard]] std::uint32_t line_of_call(lua_State* lua) noexcept;
 
 private:
     static void* allocate(void* user, void* ptr, std::size_t old_size, std::size_t new_size) noexcept;

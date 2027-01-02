@@ -334,6 +334,10 @@ public:
     // sentence. All of these words are fixed ones: those of the game may be in the player's language, and a script that
     // reads them would do something else on another PC.
     [[nodiscard]] Expected<Value, std::string> call(Function function, std::span<const Value> args);
+    // The line of the script at which the call stands, told by who reads the script; 0 = not known. The trial of the
+    // tool names it (#3022).
+    void at_line(std::uint32_t line) noexcept { line_ = line; }
+    [[nodiscard]] std::uint32_t line() const noexcept { return line_; }
     // Why the last command returned false.
     [[nodiscard]] const std::string& refused() const noexcept { return refused_; }
     [[nodiscard]] const std::vector<Command>& commands() const noexcept { return commands_; }
@@ -358,6 +362,7 @@ private:
     // Words of the game for the author, into the log: the first of an event, a script can ask thousands of times.
     void note(const FunctionInfo& row, std::string_view words);
     bool noted_ = false;
+    std::uint32_t line_ = 0;
 };
 
 // The table of functions of such a script as Markdown, for docs/design/scripting.md (a test compares them).
