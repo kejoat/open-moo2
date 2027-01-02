@@ -54,27 +54,6 @@
 			"why": "Its two ends match each other best, and the lower button fits cleanly into the bottom frame."
 		},
 		{
-			"id": "Q176",
-			"when": "now",
-			"issue": 2986,
-			"title": "Remake: which scroll bar shall the planets list get?",
-			"asked": "2027-01-02",
-			"about": "You asked for a bar that is part of the screen, without the small gaps above the upper and below the lower button. Three further designers (Astra 6.3 High) drew three each. All nine fill their place from edge to edge, and the buttons touch the rail. The list keeps its grey metal and its blue, so the bar is not green here. Classic stays as it is. The colonies list gets samples of its own.",
-			"options": [
-				{ "key": "A", "name": "Silver roller", "means": "The blue buttons with silver arrows stay, a round silver handle with three fine grooves runs between two steel edges." },
-				{ "key": "B", "name": "Nickel", "means": "Nearly the same with narrower steel edges, and grooves that stand out a little more." },
-				{ "key": "C", "name": "Milled silver", "means": "Grey steel buttons with dark arrows, the same silver handle. No blue in the bar." },
-				{ "key": "D", "name": "Steel on a rail", "means": "Steel buttons with a stamped arrow, a broad framed handle on a thin rail." },
-				{ "key": "E", "name": "Blue light", "means": "A dark steel handle with a small blue light in its middle." },
-				{ "key": "F", "name": "Blue enamel", "means": "The whole rail is blue, the handle has a tiny star. The most colourful one." },
-				{ "key": "G", "name": "Inlaid rail", "means": "Dark buttons, a pale green inlay in the handle, and small supports in line with the rows of the list." },
-				{ "key": "H", "name": "Twin rails", "means": "A ribbed grip between two bright rods, double arrows. The handle is open in the middle." },
-				{ "key": "I", "name": "Blue steel", "means": "Double arrows on blue and a bluish handle on a rail with fine lines." }
-			],
-			"recommend": "A",
-			"why": "It keeps the blue buttons that match the blue fields on the right, the gaps are gone, and the round handle is easy to see and to catch in a short and a long list. Two of the three designers chose such a handle as their favourite."
-		},
-		{
 			"id": "Q175",
 			"when": "now",
 			"issue": 2984,
@@ -90,6 +69,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S220", "issue": 2986, "date": "2027-01-02", "title": "Remake: the scroll bar of the planets list", "decision": "A, the silver roller, with two changes: the buttons are 25 dots tall at both ends, so that the upper one ends with the heading row, and the handle has the three thicker grooves of version B.", "effect": "Remake only: the bar fills its place from edge to edge without gaps at the buttons. Classic is unchanged." },
 		{ "id": "S219", "issue": 3009, "date": "2027-01-02", "title": "Remake: which other colour schemes shall there be beside green?", "decision": "Light blue and sand, but the grey metal stays grey in every scheme. Only what is green today takes the other colour, and with it the title screen: the logo, the unfolding main menu, the scrolling text and the version number.", "effect": "The colour study is made anew for the screens named in the answer; the owner sees it before anything is built. Green stays the default, Classic is never touched." },
 		{ "id": "S218", "issue": 2962, "date": "2027-01-01", "title": "Mods with scripts: may a mod change the rules for just one empire or colony while a game runs?", "decision": "A: a mod may change rules for single empires and colonies. It names in advance what it may change, the numbers are set before the orders of a turn and hold for that turn only.", "effect": "Remake only, built in steps: first ten numbers such as growth, food and research. The game sets the limits, names the mod at the changed figure, and saves keep the changes. No script runs during a turn calculation or a battle." },
 		{ "id": "S217", "issue": 2620, "date": "2027-01-01", "title": "Mouse pointers in battle: larger again?", "decision": "No size of its own for battles: every pointer is equally large on all screens. Instead all pointers get larger by default: what was 150 percent becomes the new 100 percent (#2981).", "effect": "Remake only: map, menus and battles show the same pointer, one and a half times as large as before at the default size. Classic is unchanged." },
