@@ -337,6 +337,7 @@ bool message_opens_summary(const Message& m, int viewer, bool quiet_switch, bool
         }
         case MessageKind::treasury:
         case MessageKind::colony_lost:
+        case MessageKind::election_war:  // nothing else tells of it in that turn
             return true;
         case MessageKind::ship_scrapped:
         case MessageKind::leader_dismissed:
