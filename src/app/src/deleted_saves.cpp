@@ -8,8 +8,6 @@
 #include <ctime>
 #include <format>
 #include <fstream>
-#include <memory>
-#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -34,8 +32,8 @@ constexpr int kMostInOneSecond = 1000;
 
 AfterEachMove* listener = nullptr;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
-// The files of one folder that go together.
-struct Group {
+// One deletion: everything in it stands in one folder, so one note tells of all of it.
+struct Move {
     fs::path dir{};
     fs::path into{};
     std::vector<fs::path> files{};  // in the order they move: each save before its companions
@@ -46,12 +44,13 @@ fs::path note_of(const fs::path& dir) {
     return dir / kDeletedFolder / kHalfDeletion;
 }
 
-bool write_note(const Group& group) {
-    std::string text = std::format("{}\n{}\n", kHalf, content::to_utf8(group.into.filename()));
-    for (const fs::path& file : group.files) {
+// Never over a note that is there: it may be that of another computer, whose files it alone can bring back.
+bool write_note(const Move& move) {
+    std::string text = std::format("{}\n{}\n", kHalf, content::to_utf8(move.into.filename()));
+    for (const fs::path& file : move.files) {
         text += content::to_utf8(file.filename()) + '\n';
     }
-    return !replace_file(note_of(group.dir), bytes_of(text));
+    return !make_file(note_of(move.dir), bytes_of(text));
 }
 
 // False while somebody else has it open: then it would count once more.
@@ -64,6 +63,7 @@ bool drop_note(const fs::path& dir) {
             return false;
         }
     }
+    (void)flush_folder(note_of(dir).parent_path());
     return true;
 }
 
@@ -86,17 +86,16 @@ fs::path make_folder(const fs::path& dir) {
     return {};
 }
 
-// Gives the file another place on the same disk, never over one that is there. A scanner that reads it lets go within
-// moments; `until` is one wait for all files of a deletion.
+// Gives the file another place on the same disk, never over one that is there, whoever made it and when. A scanner that
+// reads it lets go within moments; `until` is one wait for all files of a deletion.
 bool move_file(const fs::path& from, const fs::path& to, Clock::time_point until) {
     for (;;) {
         std::error_code ec;
-        if (fs::symlink_status(to, ec).type() != fs::file_type::not_found) {
-            return false;
-        }
-        fs::rename(from, to, ec);
-        if (!ec) {
+        if (move_to_free_name(from, to, ec)) {
             return true;
+        }
+        if (!ec) {
+            return false;  // the place is taken
         }
         if (ec == std::errc::no_such_file_or_directory || ec == std::errc::cross_device_link ||
             !wait_for_next_try(until)) {
@@ -123,42 +122,36 @@ void drop_empty(const fs::path& into) {
     fs::remove(into.parent_path(), ec);
 }
 
-// Puts the moved files of a group back, the last one first, so that no save ever stands there without its companion.
-bool put_back(Group& group) {
+// Puts the moved files back, the last one first, so that no save ever stands there without its companion. The note goes
+// last; false = it stays, and the next look goes on.
+bool put_back(Move& move) {
     const auto until = Clock::now() + kPatience;
-    while (group.moved > 0) {
-        const fs::path& file = group.files[group.moved - 1];
-        if (!move_file(group.into / file.filename(), file, until)) {
+    std::error_code ec;
+    for (; move.moved > 0; --move.moved) {
+        const fs::path& file = move.files[move.moved - 1];
+        const fs::path now = move.into / file.filename();
+        if (fs::exists(now, ec) && !move_file(now, file, until)) {  // one that is back already is no fault
             return false;
         }
-        --group.moved;
     }
-    if (drop_note(group.dir)) {
-        drop_empty(group.into);
+    if (drop_note(move.dir)) {
+        drop_empty(move.into);
     }
     return true;
 }
 
-// The saves by their folders, in one order for every program, so that two never wait for each other.
-std::vector<Group> by_folder(std::span<const SaveToDelete> saves) {
-    std::vector<Group> out;
-    for (const SaveToDelete& save : saves) {
-        const fs::path dir = save.file.parent_path();
-        if (std::ranges::find(out, dir, &Group::dir) == out.end()) {
-            out.push_back({.dir = dir});
-        }
-    }
-    std::ranges::sort(out, {}, &Group::dir);
-    return out;
-}
-
-// The save among the names of a note that a companion file belongs to; any other name is its own.
+// The save among the names of a note that a companion file belongs to; any other name is its own. In any letter case:
+// a companion can be written otherwise than its save (#2244).
 fs::path owner_of(const fs::path& name, const std::vector<std::string>& lines) {
+    const auto plain = [](const fs::path& p) { return content::to_upper_ascii(content::to_utf8(p)); };
     for (const std::string& line : lines) {
+        if (line.empty()) {
+            continue;
+        }
         const fs::path companion = save::own_sidecar_path(content::from_utf8(line)).filename();
         fs::path before = companion;
         before += ".old";
-        if (!line.empty() && (name == companion || name == before)) {
+        if (plain(name) == plain(companion) || plain(name) == plain(before)) {
             return content::from_utf8(line);
         }
     }
@@ -219,7 +212,7 @@ Undone undo_in(const fs::path& dir) {
         out.free = false;
         return out;
     }
-    out.free = drop_note(dir);  // the program ended while it was written: nothing had moved
+    out.free = drop_note(dir);  // no note of ours: nothing has moved by it
     return out;
 }
 
@@ -252,97 +245,95 @@ SaveStamp stamp_of_save(const fs::path& save) {
     return out;
 }
 
-Deletion delete_saves(std::span<const SaveToDelete> saves) {
+bool stands_in(const fs::path& dir, const fs::path& file) {
+    return !dir.empty() && dir / file.filename() == file;
+}
+
+Deletion delete_saves(const fs::path& dir, std::span<const SaveToDelete> saves) {
     using Result = Deletion::Result;
-    std::vector<Group> groups = by_folder(saves);
-    // No other program writes there between this look and the last move.
-    std::vector<std::unique_ptr<FolderLock>> locks;
-    for (const Group& group : groups) {
-        locks.push_back(std::make_unique<FolderLock>(group.dir));
-        if (locks.back()->busy()) {
-            return {.result = Result::busy, .file = group.dir};
-        }
+    // No other program of this login writes there between this look and the last move.
+    const FolderLock lock(dir);
+    if (lock.busy()) {
+        return {.result = Result::busy, .file = dir};
     }
-    for (const Group& group : groups) {
-        if (!undo_in(group.dir).free) {
-            return {.result = Result::held, .file = note_of(group.dir)};
-        }
+    if (!undo_in(dir).free) {
+        return {.result = Result::held, .file = note_of(dir)};
     }
     const auto until = Clock::now() + kPatience;
     std::error_code ec;
     for (const SaveToDelete& save : saves) {
-        if (!fs::is_regular_file(save.file, ec) || stamp_of_save(save.file) != save.stamp) {
+        if (!stands_in(dir, save.file) || !fs::is_regular_file(save.file, ec) ||
+            stamp_of_save(save.file) != save.stamp) {
             return {.result = Result::changed, .file = save.file};
         }
         if (is_held(save.file, until)) {
             return {.result = Result::held, .file = save.file};
         }
     }
+    Move move{.dir = dir};
+    const auto take = [&move](fs::path file) {
+        if (std::ranges::find(move.files, file) == move.files.end()) {  // two saves can have one companion (#2244)
+            move.files.push_back(std::move(file));
+        }
+    };
     for (const SaveToDelete& save : saves) {
         if (!save::settle_sidecar(save.file).in_place) {
             return {.result = Result::held, .file = save.file};
         }
-        Group& group = *std::ranges::find(groups, save.file.parent_path(), &Group::dir);
-        if (std::ranges::find(group.files, save.file) != group.files.end()) {
-            continue;
-        }
-        group.files.push_back(save.file);
+        take(save.file);
         for (fs::path& beside : save::files_beside(save.file)) {
             if (is_held(beside, until)) {
                 return {.result = Result::held, .file = std::move(beside)};
             }
-            group.files.push_back(std::move(beside));
+            take(std::move(beside));
         }
     }
 
     Deletion out;
-    bool ended = false;  // by a test
-    const auto work = [&] {
-        for (Group& group : groups) {
-            group.into = make_folder(group.dir);
-            if (group.into.empty() || !write_note(group)) {
-                out = {.result = Result::no_folder, .file = group.dir / kDeletedFolder};
+    move.into = make_folder(dir);
+    if (move.into.empty() || !write_note(move)) {
+        if (!move.into.empty()) {
+            drop_empty(move.into);
+        }
+        OPENMOO2_LOG_WARN("app", "nothing deleted in {}: no folder or no note for it", log::path_str(dir));
+        return {.result = Result::no_folder, .file = dir / kDeletedFolder};
+    }
+    const auto all_moved = [&] {
+        for (const fs::path& file : move.files) {
+            if (!move_file(file, move.into / file.filename(), until)) {
+                out = {.result = fs::exists(file, ec) ? Result::held : Result::changed, .file = file};
+                return false;
+            }
+            ++move.moved;
+            if (listener != nullptr && !listener->goes_on(file)) {
+                out.result = Result::stopped;
                 return false;
             }
         }
-        for (Group& group : groups) {
-            for (const fs::path& file : group.files) {
-                if (!move_file(file, group.into / file.filename(), until)) {
-                    out = {.result = fs::exists(file, ec) ? Result::held : Result::changed, .file = file};
-                    return false;
-                }
-                ++group.moved;
-                if (listener != nullptr && !listener->goes_on(file)) {
-                    ended = true;
-                    return false;
-                }
-            }
-            (void)flush_folder(group.into);
-            (void)flush_folder(group.dir);
-        }
-        for (const Group& group : groups) {
-            if (!drop_note(group.dir)) {
-                out = {.result = Result::held, .file = note_of(group.dir)};
+        // Another computer with the same folder may have taken this for a deletion that was broken off.
+        for (const fs::path& file : move.files) {
+            if (!fs::exists(move.into / file.filename(), ec)) {
+                out = {.result = Result::changed, .file = file};
                 return false;
             }
+        }
+        (void)flush_folder(move.into);
+        (void)flush_folder(dir);
+        // From here on the deletion counts: one step for all of it.
+        if (!drop_note(dir)) {
+            out = {.result = Result::held, .file = note_of(dir)};
+            return false;
         }
         return true;
     };
-    if (work()) {
-        for (const Group& group : groups) {
-            OPENMOO2_LOG_INFO("app", "{} files of deleted saves are in {} now", group.moved, log::path_str(group.into));
-            out.folders.push_back(group.into);
-        }
+    if (all_moved()) {
+        OPENMOO2_LOG_INFO("app", "{} files of deleted saves are in {} now", move.moved, log::path_str(move.into));
+        out.folder = move.into;
         return out;
     }
-    if (ended) {
-        return out;
-    }
-    for (Group& group : groups) {
-        if (!group.into.empty() && !put_back(group)) {
-            out.result = Result::torn;
-            out.folders.push_back(group.into);
-        }
+    if (out.result != Result::stopped && !put_back(move)) {
+        out.result = Result::torn;
+        out.folder = move.into;
     }
     OPENMOO2_LOG_WARN("app", "nothing deleted, {} stood in the way: reason {}", log::path_str(out.file),
                       static_cast<int>(out.result));

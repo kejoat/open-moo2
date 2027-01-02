@@ -34,21 +34,26 @@ struct SaveToDelete {
 struct Deletion {
     enum class Result : std::uint8_t {
         done,
-        changed,    // a save is gone or another one than the player saw
+        changed,    // a save is gone, or another one than the player saw
         held,       // another program has a file of it open
         busy,       // another OpenMOO2 works in the folder
         no_folder,  // the folder for them cannot be made or written to
-        torn,       // it failed, and not every file could be put back: `folders` has the rest until the next look
+        torn,       // it failed, and not every file could be put back: `folder` has the rest until the next look
+        stopped,    // by a test (AfterEachMove)
     };
     Result result = Result::done;
-    std::filesystem::path file{};                  // that stood in the way
-    std::vector<std::filesystem::path> folders{};  // where the saves are now, one for each folder they came from
+    std::filesystem::path file{};    // that stood in the way
+    std::filesystem::path folder{};  // where the saves are now
 };
-// Takes these saves away with everything that belongs to each (companion files), all or none.
-[[nodiscard]] Deletion delete_saves(std::span<const SaveToDelete> saves);
+// Takes these saves of the folder `dir` away with everything that belongs to each (companion files), all or none. One
+// folder, one note, one step that makes it count: a save that stands elsewhere is refused.
+[[nodiscard]] Deletion delete_saves(const std::filesystem::path& dir, std::span<const SaveToDelete> saves);
+// Whether a file stands in this very folder, however its path is written.
+[[nodiscard]] bool stands_in(const std::filesystem::path& dir, const std::filesystem::path& file);
 
-// Puts back what a deletion has moved in `dir` that the end of the program broke off. Asked before the saves of the
-// folder are listed. Returns how many files came back.
+// Puts back what a deletion has moved in `dir` that the end of the program broke off. Asked before anybody looks at the
+// saves of the folder or writes one: the lists, Continue, every save. It costs one look for the note when there is
+// none. Returns how many files came back. Never while this thread holds the folder (FolderLock).
 int undo_half_deletions(const std::filesystem::path& dir);
 
 // For tests only: as long as one lives, `then` is called after each file a deletion has moved, and false stands for the

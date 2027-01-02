@@ -380,7 +380,6 @@ Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<S
         const content::NoDriveBoxes quiet;
         if (place == SavePlace::current || place == SavePlace::backups) {
             undo_half_deletions(folders.own);
-            undo_half_deletions(folders.automatic);
         }
         room.change([names = read_playthrough_names(folders.own)](Shelf& s) { s.names = names; });
         std::vector<Wanted> files = files_of_place(place, folders, room);

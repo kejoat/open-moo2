@@ -41,7 +41,8 @@ public:
             out.push_back(
                 {.row = {empty ? SaveRow::State::empty : SaveRow::State::ready, empty ? "" : "old", "", "", 0},
                  .bright = told_.last == i,
-                 .can_go = !empty});
+                 .can_go = !empty,
+                 .name = empty ? std::nullopt : std::optional<std::string>{"old"}});
         }
         return out;
     }
@@ -229,4 +230,49 @@ TEST_CASE("lost press: window SAVE (#1507, #2975)", "[ui][lost-press]") {
     Told told{.count = 30, .last = 2};
     lost_press::check<SaveScreen>([&told] { return make(told); },
                                   {.acts = [&told] { return static_cast<int>(told.calls.size()); }});
+}
+
+TEST_CASE("save window: SAVE and DELETE mean the slot the arrow keys have gone to, also within one tick (#2975)",
+          "[ui][save-page][marks]") {
+    for (const bool remove : {false, true}) {
+        Told told{.count = 20, .last = 0};
+        auto made = make(told);
+        SaveScreen& page = *made;
+        test::KeyWalk walk(std::move(made));
+        for (int n = 0; n < 4; ++n) {  // the first one shows the mark
+            walk.press_quickly(Key::down);
+        }
+        if (remove) {
+            walk.press_quickly(Key::del);
+        } else {
+            walk.letter('s');
+        }
+        CHECK(told.calls == std::vector<std::string>{remove ? "delete 3" : "save 3 'old'"});
+        CHECK((remove ? page.chosen() == 3 : walk.stack.finished()));
+    }
+}
+
+TEST_CASE("save window: the list stands still while a name is typed (#2975)", "[ui][save-page]") {
+    Told told{.count = 20};
+    const auto page = make(told);
+    click(*page, row(0));
+    REQUIRE(page->naming());
+    InputEvent wheel;
+    wheel.type = InputEvent::Type::mouse_wheel;
+    wheel.wheel = -1;
+    wheel.pos = {300, 200};
+    page->handle(wheel);
+    CHECK(page->scroll_list(4) == 0);
+    const render::Rect list = kLoadPanel.list();
+    click(*page, {list.x + list.w - 12, list.y + 280, 4, 4});  // in the track of the bar
+    CHECK(page->first_line() == 0);
+    page->handle(key(Key::enter));
+    CHECK(told.latest() == "save 0 'old'");
+}
+
+TEST_CASE("save window: a slot without a name to go on with begins empty (#572)", "[ui][save-page]") {
+    Told told{.empty = {3}};
+    const auto page = make(told);
+    click(*page, row(3));
+    CHECK(page->naming() == "");
 }

@@ -1266,7 +1266,7 @@ TEST_CASE("load page: a slot with both formats loses the file of its line alone,
     OpenPage open(g);
     open.button(ui::LoadButton::remove);
     open.row(0);
-    CHECK(open.question().find("older file of this slot stays") != std::string::npos);
+    CHECK(open.question().find("other file of this slot stays") != std::string::npos);
     open.answer(true);
     REQUIRE(open.page->saves().lines.size() == 1);
     CHECK(open.page->saves().lines[0].row.name == "older");
@@ -1300,8 +1300,8 @@ TEST_CASE("load page: a deletion the program did not end is put back before the 
     {
         const app::AfterEachMove ends([](const fs::path& /*from*/) { return false; });
         (void)app::delete_saves(
-            std::vector<app::SaveToDelete>{{g.root / "SAVE1.GAM", app::stamp_of_save(g.root / "SAVE1.GAM")},
-                                           {g.root / "SAVE2.GAM", app::stamp_of_save(g.root / "SAVE2.GAM")}});
+            g.root, std::vector<app::SaveToDelete>{{g.root / "SAVE1.GAM", app::stamp_of_save(g.root / "SAVE1.GAM")},
+                                                   {g.root / "SAVE2.GAM", app::stamp_of_save(g.root / "SAVE2.GAM")}});
     }
     REQUIRE(names_in(g.root).size() == 1);
     const auto host = app::make_load_host(g.options, g.session, false, true);
@@ -1616,7 +1616,7 @@ TEST_CASE("save window: saving, a slot that is emptied, and the slot the other f
     };
     REQUIRE(question() != nullptr);
     CHECK(words_of(*question()).find("newer") != std::string::npos);
-    CHECK(words_of(*question()).find("older file of this slot stays") != std::string::npos);
+    CHECK(words_of(*question()).find("other file of this slot stays") != std::string::npos);
     SECTION("NO") {
         answer(false);
         CHECK(fs::exists(g.root / "SAVE2.omsave"));
@@ -1639,4 +1639,232 @@ TEST_CASE("save window: saving, a slot that is emptied, and the slot the other f
     CHECK(closed == 1);
     CHECK(stack.finished());
     CHECK(fs::exists(g.root / "SAVE2.omsave"));
+}
+
+// ---- what a reader of the whole branch found (#3015) ----
+
+namespace {
+
+// Ends the program after the first `files` files of a deletion of everything in the folder.
+void stop_deletion_after(const fs::path& dir, int files) {
+    std::vector<app::SaveToDelete> all;
+    for (const std::string& name : names_in(dir)) {
+        all.push_back({dir / name, app::stamp_of_save(dir / name)});
+    }
+    int moved = 0;
+    const app::AfterEachMove ends([&](const fs::path& /*from*/) { return ++moved < files; });
+    (void)app::delete_saves(dir, all);
+    REQUIRE(moved == files);
+}
+
+void press_key(ui::ScreenStack& stack, ui::Key k, std::uint8_t number = 0) {
+    ui::InputEvent e;
+    e.key = k;
+    e.number = number;
+    stack.next_key_counts();
+    stack.handle(e);
+}
+
+}  // namespace
+
+TEST_CASE("delete: after a stop Continue has slot 10 back, without LOAD or SAVE before (#2973)",
+          "[app][delete-saves][saves]") {
+    Game g = quiet_game("openmoo2-stop-continue");
+    put(g.root / "SAVE10.GAM", 7, 35050, 1, "last");
+    put(g.root / "SAVE2.GAM", 7, 35001, 9, "first");
+    stop_deletion_after(g.root, 1);
+    REQUIRE_FALSE(fs::exists(g.root / "SAVE10.GAM"));
+    SECTION("the main menu") {
+        CHECK(app::main_menu_saves(g.session).can_continue);
+    }
+    SECTION("Continue itself") {
+        CHECK(app::first_step(g.session).opens.stardate_x10 == 35050);
+    }
+    CHECK(names_in(g.root) == std::vector<std::string>{"SAVE10.GAM", "SAVE2.GAM"});
+}
+
+TEST_CASE("delete: after a stop no save takes the place of one that is to come back (#2973)",
+          "[app][delete-saves][saves]") {
+    Game g = quiet_game("openmoo2-stop-write");
+    put(g.root / "SAVE10.GAM", 21, 35050, 1, "another game");
+    put(g.root / "SAVE2.GAM", 21, 35001, 9);
+    stop_deletion_after(g.root, 1);
+    REQUIRE_FALSE(fs::exists(g.root / "SAVE10.GAM"));
+    SECTION("a slot") {
+        REQUIRE(app::save_to_slot(g.session, 3, "mine").empty());
+    }
+    SECTION("the automatic save") {
+        REQUIRE(app::write_auto_save(g.session).empty());
+    }
+    SECTION("the save of every turn") {
+        REQUIRE(app::write_turn_save(g.session, g.root, 3, *g.session.save).empty());
+    }
+    SECTION("the quick save") {
+        REQUIRE(app::write_quick_save(g.session, g.root / "QUICKSAVE.omsave").empty());
+    }
+    CHECK(fs::exists(g.root / "SAVE10.GAM"));
+    CHECK_FALSE(fs::exists(g.root / app::kDeletedFolder / app::kHalfDeletion));
+}
+
+TEST_CASE("playthroughs: automatic saves in a folder of their own stay, and the question says so (#2973)",
+          "[app][load-page][delete-saves]") {
+    Game g = quiet_game("openmoo2-two-folders");
+    const fs::path automatic = g.root.parent_path() / "automatic";
+    put(g.root / "SAVE1.GAM", 21, 35001, 4);
+    put(automatic / "AUTOSAVE.GAM", 21, 35002, 3);
+    put(automatic / "QUICKSAVE.GAM", 22, 35002, 5);
+    g.session.auto_save_dir = automatic;
+    OpenPage open(g);
+    REQUIRE(open.page->games().games.size() == 2);
+    CHECK(open.page->games().games[0].can_go);
+    CHECK_FALSE(open.page->games().games[1].can_go);  // nothing of it in the own folder
+    open.button(ui::LoadButton::remove);
+    CHECK(open.question().find("other folder for automatic saves stays") != std::string::npos);
+    open.answer(true);
+    CHECK(names_in(g.root).empty());
+    CHECK(names_in(automatic) == std::vector<std::string>{"AUTOSAVE.GAM", "QUICKSAVE.GAM"});
+}
+
+TEST_CASE("playthroughs: with the arrow keys the question names the one that is lit, also the second and third (#2973)",
+          "[app][load-page][delete-saves][marks]") {
+    for (int down = 0; down < 3; ++down) {
+        INFO("playthrough " << down + 1);
+        Game g = quiet_game("openmoo2-keys-game");
+        fs::remove_all(g.root);
+        for (int n = 0; n < 3; ++n) {
+            auto game = synthetic_game(static_cast<std::uint32_t>(21 + n), 35001);
+            game.players[0].leader = std::format("Ruler{}", n + 1);
+            for (std::size_t i = 0; i < 2; ++i) {
+                game.players[i].raw[save::kSeatEliminatedOffset] = 0;
+                game.players[i].raw[save::kSeatControlOffset] = i == 0 ? save::kHumanControl : 0;
+            }
+            const fs::path file = g.root / std::format("SAVE{}.GAM", n + 1);
+            fs::create_directories(g.root);
+            REQUIRE(save::write_original_save_file(file, game).has_value());
+            fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(n + 1));
+        }
+        OpenPage open(g);
+        press_key(open.stack, ui::Key::down);  // lights the first one
+        for (int n = 0; n < down; ++n) {
+            press_key(open.stack, ui::Key::down);
+        }
+        press_key(open.stack, ui::Key::del);  // no tick between
+        REQUIRE(open.box() != nullptr);
+        CHECK(open.box()->asked().name == std::format("Ruler{}", down + 1));
+        // To DELETE of the box and Enter: this one goes, the others stay.
+        press_key(open.stack, ui::Key::right);  // CANCEL has the light already
+        for (int n = 0; n < 60; ++n) {
+            open.stack.tick();
+        }
+        press_key(open.stack, ui::Key::enter);
+        CHECK_FALSE(fs::exists(g.root / std::format("SAVE{}.GAM", down + 1)));
+        CHECK(names_in(g.root).size() == 2);
+    }
+}
+
+TEST_CASE("playthroughs: a name that could not be kept costs no other name on the page (#2974)",
+          "[app][load-page][names]") {
+    Game g = quiet_game("openmoo2-name-held");
+    put(g.root / "SAVE1.GAM", 21, 35001, 4);
+    put(g.root / "SAVE2.GAM", 22, 35001, 5);
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    (void)host->rename_game(0, "Alpha");
+    (void)host->rename_game(1, "Beta");
+    {
+        const test::HeldFile held(g.root / app::kNamesFile);
+        if (!held.holds()) {
+            SKIP("this login reads every file");
+        }
+        const InsteadOfWaiting never([] { return false; });
+        (void)host->rename_game(0, "a third one");
+        CHECK(host->games().games[0].name == "Alpha");
+        CHECK(host->games().games[1].name == "Beta");
+    }
+}
+
+TEST_CASE("playthroughs: blanks in the file of the names are no name (#2974)", "[app][load-page][names]") {
+    Game g = quiet_game("openmoo2-name-blank");
+    put(g.root / "SAVE1.GAM", 21, 35001, 4);
+    const auto of = [&] { return app::make_load_host(g.options, g.session, false, true)->games().games.at(0).title; };
+    const std::string ruler = of();
+    (void)app::make_load_host(g.options, g.session, false, true)->rename_game(0, "x");
+    REQUIRE(of() == "x");
+    std::string text = bytes_of(g.root / app::kNamesFile);
+    text.replace(text.rfind(" x"), 2, "    ");
+    std::ofstream(g.root / app::kNamesFile, std::ios::binary | std::ios::trunc) << text;
+    CHECK(of() == ruler);
+}
+
+TEST_CASE("load page: whichever file of a slot goes, the question says that the other one stays (#2976)",
+          "[app][load-page][delete-saves]") {
+    Game g = quiet_game("openmoo2-delete-older");
+    put(g.root / "SAVE3.GAM", 7, 35001, 5, "older");
+    REQUIRE(app::save_to_slot(g.session, 3, "newer").empty());
+    for (const char* tag : {"Slot 3", "Slot 3, older"}) {
+        INFO(tag);
+        OpenPage open(g);
+        const auto& lines = open.page->saves().lines;
+        const auto line = std::ranges::find(lines, std::string{tag}, &ui::LoadLine::tag);
+        REQUIRE(line != lines.end());
+        const auto at = static_cast<std::size_t>(line - lines.begin());  // the list is made anew by the next click
+        open.button(ui::LoadButton::remove);
+        open.row(at);
+        CHECK(open.question().find("other file of this slot stays") != std::string::npos);
+    }
+}
+
+TEST_CASE("load page: a question that waits for the backups does not come on another page (#2973)",
+          "[app][load-page][delete-saves]") {
+    Game g = quiet_game("openmoo2-delete-slow");
+    g.options.headless = false;  // as in a window: nobody waits for the drive
+    put(g.root / "SAVE1.GAM", 21, 35001, 4);
+    put(g.root / "SAVE2.GAM", 22, 35001, 5);
+    put(g.root / "KEPT1.GAM", 21, 35001, 6);
+    const auto slow = std::make_shared<app::SaveHeads>();
+    g.session.save_heads = slow;
+    OpenPage open(g);
+    for (int n = 0; n < 500 && !open.page->games().games.at(0).can_go; ++n) {
+        std::this_thread::sleep_for(10ms);
+        open.stack.tick();
+    }
+    std::atomic<bool> go_on{false};
+    slow->set_delay([&go_on] {
+        while (!go_on) {
+            std::this_thread::sleep_for(2ms);
+        }
+    });
+    open.button(ui::LoadButton::remove);
+    REQUIRE(open.box() == nullptr);  // it waits
+    const bool rename = GENERATE(false, true);
+    open.button(rename ? ui::LoadButton::rename : ui::LoadButton::folder);
+    go_on = true;
+    REQUIRE(app::wait_for_errands(60s));
+    for (int n = 0; n < 5; ++n) {
+        open.stack.tick();
+    }
+    CHECK(open.stack.top() == open.page);
+    CHECK(open.page->naming().has_value() == rename);
+}
+
+TEST_CASE("save window: no slot names one of several people, and its new save is not called after him (#572)",
+          "[app][save-page][hotseat]") {
+    Game g = quiet_game("openmoo2-slots-people");
+    auto game = synthetic_game(21, 35002);
+    game.players[0].leader = "Rulername";
+    game.players[0].race = "Racename";
+    game.header.description = "Rulername, Racename, 5 colonies";
+    save::set_game_mode(game, save::GameMode::hotseat);
+    for (std::size_t i = 0; i < 2; ++i) {
+        game.players[i].raw[save::kSeatEliminatedOffset] = 0;
+        game.players[i].raw[save::kSeatControlOffset] = save::kHumanControl;
+    }
+    REQUIRE(save::write_original_save_file(g.root / "SAVE1.GAM", game).has_value());
+    put(g.root / "SAVE2.GAM", 22, 35001, 5, "a name somebody typed");
+    const auto host = app::make_save_host(g.session, [] {});
+    const auto slots = host->slots();
+    CHECK(slots.at(0).row.name == "2 people");
+    CHECK_FALSE(slots[0].name);  // its field begins empty
+    CHECK(slots[1].row.name == "a name somebody typed");
+    CHECK(slots[1].name == "a name somebody typed");
+    CHECK_FALSE(slots[2].name);
 }

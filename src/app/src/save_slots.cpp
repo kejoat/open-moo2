@@ -23,6 +23,7 @@
 #include "campaign_boxes.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/deleted_saves.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/run_turns.hpp"
@@ -175,6 +176,7 @@ std::string write_over_file(const Session& session, const save::SaveFile& game, 
     if (session.game_is_remake() && save::is_original_save(first_file_bytes(file, save::kOriginalHeadSize))) {
         return write_game_save(session, game, file);  // refuses it (#574), so nothing has to make way
     }
+    undo_half_deletions(file.parent_path());    // else this save would take the place of one that is to come back
     const FolderLock lock(file.parent_path());  // no other program writes there between the look and the save
     Keeping keeping(session, who, game);
     if (!keeping.make_way(file)) {
@@ -1480,6 +1482,7 @@ std::string write_turn_save(const Session& session, const fs::path& dir, int slo
     if (std::string problem = prepare_folder(dir); !problem.empty()) {
         return problem;
     }
+    undo_half_deletions(dir);
     const FolderLock lock(dir);  // as in write_over_file
     // The new save is whole on the disk before an older one moves or goes (#1110).
     const fs::path fresh = turn_save_file(session, dir, 0);

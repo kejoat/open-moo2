@@ -12,11 +12,12 @@ namespace openmoo2::ui {
 namespace {
 
 // The screens that may be enlarged and the largest factor.
-constexpr std::array<std::string_view, 24> kBoxes{
-    "help-box",       "confirm-box",   "notice-box",     "warning-box",   "key-help",       "tax-box",
-    "freighter-box",  "planet-choice", "leader-notice",  "research-help", "combat-report",  "battle-attacked",
-    "tactical-board", "titled-box",    "summary-box",    "scrap-report",  "bombing-report", "run-turns",
-    "garrison-box",   "leader-offer",  "monster-demand", "choice-box",    "portrait-box",   "campaign-result"};
+constexpr std::array<std::string_view, 25> kBoxes{
+    "help-box",       "confirm-box",     "notice-box",     "warning-box",     "key-help",
+    "tax-box",        "freighter-box",   "planet-choice",  "leader-notice",   "research-help",
+    "combat-report",  "battle-attacked", "tactical-board", "titled-box",      "summary-box",
+    "scrap-report",   "bombing-report",  "run-turns",      "garrison-box",    "leader-offer",
+    "monster-demand", "choice-box",      "portrait-box",   "campaign-result", "delete-box"};
 
 constexpr std::int32_t kMostFactor = 3;
 

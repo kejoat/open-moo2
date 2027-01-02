@@ -61,7 +61,7 @@ public:
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
     [[nodiscard]] bool drag_from(render::Point press) const override {
-        return scroller_.track().contains(press) || (naming_ && name_field().contains(press));
+        return naming_ ? name_field().contains(press) : scroller_.track().contains(press);
     }
     [[nodiscard]] bool left_by_right_click(render::Point /*at*/) const override { return true; }
     [[nodiscard]] MarkFields mark_fields() const override;
@@ -85,6 +85,7 @@ private:
         bool touched = false;  // else a slot without a name gets the one the game makes
     };
     void refresh();
+    void follow_mark();
     void start_naming(std::size_t slot);
     [[nodiscard]] bool nameless(std::size_t slot) const;
     Transition press(SaveButton button);
@@ -103,7 +104,7 @@ private:
     std::vector<LoadLine> slots_{};
     std::optional<std::size_t> chosen_{};
     std::optional<Naming> naming_{};             // of the chosen slot
-    std::optional<std::int64_t> mark_before_{};  // where the mark stood at the last tick
+    std::optional<std::int64_t> mark_before_{};  // the mark as follow_mark() saw it last
     ListScroller scroller_;
     ButtonRow buttons_;
 };

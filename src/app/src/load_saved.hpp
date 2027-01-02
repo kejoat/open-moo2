@@ -8,6 +8,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/deleted_saves.hpp"
+#include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/load_screen.hpp"
@@ -26,12 +27,15 @@ void cut_to_row(const Session& session, std::string& name);
 [[nodiscard]] ui::Transition load_chosen(const Options& options, Session& session, const SaveSlot& slot, bool own,
                                          bool several);
 
+// "2 people", in the codes of the fonts: what stands for a game of several people where no name of one may stand
+// (#572).
+[[nodiscard]] std::string people_text(const Session& session, const ReadSave& save);
 // A box with one sentence over a list of saves; the text in the codes of the game's fonts.
 [[nodiscard]] ui::Transition save_notice(Session& session, std::string text);
-// The question whether the save on a line shall go. `slot`: the one it stands in, 0 = none; `older`: that has a second
-// file, which stays. `art` null = a test.
+// The question whether the save on a line shall go. `slot`: the one it stands in, 0 = none; `another`: that has a
+// second file, which stays. `art` null = a test.
 [[nodiscard]] ui::Transition ask_about_save(Session& session, const std::shared_ptr<const ui::LoadArt>& art,
-                                            const ui::LoadLine& line, int slot, bool older,
+                                            const ui::LoadLine& line, int slot, bool another,
                                             std::function<ui::Transition()> yes);
 // Where deleted saves go, and why nothing was deleted: sentences for the player, UTF-8.
 [[nodiscard]] std::string where_deleted_text(const Session& session, std::size_t files);

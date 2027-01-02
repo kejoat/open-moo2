@@ -9,6 +9,7 @@
 
 #include "key_walk.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/ui/box_zoom.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::ui;
@@ -87,4 +88,11 @@ TEST_CASE("delete box: Enter is a NO until the player goes to DELETE, and no let
 TEST_CASE("lost press: the question before a deletion (#1507)", "[ui][lost-press]") {
     int deleted = 0;
     lost_press::check<DeleteBoxScreen>([&deleted] { return make(deleted); }, {.acts = [&deleted] { return deleted; }});
+}
+
+TEST_CASE("delete box: it grows with \"Larger boxes\" as every question, the lists do not", "[ui][delete-box]") {
+    int deleted = 0;
+    CHECK(is_zoomable_box(make(deleted)->name()));
+    CHECK_FALSE(is_zoomable_box("load-list"));
+    CHECK_FALSE(is_zoomable_box("save-list"));
 }

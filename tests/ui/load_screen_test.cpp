@@ -33,6 +33,7 @@ struct Told {
     std::optional<std::size_t> taken{};  // where the taken playthrough stands now
     bool can_go = true;                  // saves and playthroughs may be changed
     bool due = false;                    // a box has waited for a drive
+    int given_up = 0;                    // questions that do not come any more
     [[nodiscard]] std::string last() const { return calls.empty() ? std::string{} : calls.back(); }
 };
 
@@ -52,6 +53,7 @@ public:
         told_.calls.push_back("rename " + std::to_string(game) + " " + name);
         return Transition::stay();
     }
+    void give_up_question() override { ++told_.given_up; }
     Transition due() override { return told_.due ? Transition::quit() : Transition::stay(); }
     void take_game(std::size_t game) override { told_.calls.push_back("game " + std::to_string(game)); }
     std::optional<std::size_t> taken_game() const override { return told_.taken; }
@@ -688,4 +690,109 @@ TEST_CASE("lost press: the name of a playthrough (#1507, #2974)", "[ui][lost-pre
             return page;
         },
         {.acts = [&told] { return static_cast<int>(told.calls.size()); }});
+}
+
+TEST_CASE("playthroughs: DELETE, RENAME and LOAD mean the one the arrow keys have gone to (#2973, #2974)",
+          "[ui][load-page][marks]") {
+    for (std::size_t target = 0; target < 4; ++target) {
+        for (const char way : {'D', 'd', 'r', '2', 'l'}) {
+            INFO("playthrough " << target << ", key " << way);
+            Told told{.games = 4};
+            auto made = make(told);
+            LoadScreen& page = *made;
+            test::KeyWalk walk(std::move(made));
+            walk.press_quickly(Key::down);  // lights the first one
+            for (std::size_t n = 0; n < target; ++n) {
+                walk.press_quickly(Key::down);
+            }
+            // The next key comes within the same tick.
+            if (way == 'D') {
+                walk.press_quickly(Key::del);
+            } else if (way == '2') {
+                walk.function(2);
+            } else {
+                walk.letter(way);
+            }
+            CHECK(page.chosen_game() == target);
+            if (way == 'r' || way == '2') {
+                REQUIRE(page.naming());
+                walk.letter('x');
+                walk.press({Key::enter});
+                CHECK(told.last() == "rename " + std::to_string(target) + " Rulerx");
+            } else {
+                CHECK(told.last() == (way == 'l' ? "game " : "delete game ") + std::to_string(target));
+            }
+        }
+    }
+}
+
+TEST_CASE("playthroughs: after a click the keys go on from there, and light and choice stay together (#2973)",
+          "[ui][load-page][marks]") {
+    Told told{.games = 3};
+    auto made = make(told);
+    LoadScreen& page = *made;
+    test::KeyWalk walk(std::move(made));
+    walk.press_quickly(Key::down);
+    walk.press_quickly(Key::down);
+    walk.press_quickly(Key::down);
+    walk.wait(1);
+    CHECK(page.chosen_game() == 2);
+    const render::Rect first = load_row_rect(LoadPage::games, 0);
+    for (const auto type : {InputEvent::Type::mouse_down, InputEvent::Type::mouse_up}) {
+        InputEvent e;
+        e.type = type;
+        e.button = MouseButton::left;
+        e.clicks = 1;
+        e.pos = {first.x + 20, first.y + 20};
+        walk.stack.handle(e);
+    }
+    CHECK(page.chosen_game() == 0);
+    walk.press_quickly(Key::down);
+    walk.press_quickly(Key::del);
+    const auto lit = page.marked_name();
+    REQUIRE(lit);
+    CHECK(told.last() == "delete game " + std::to_string(*lit));
+    CHECK(page.chosen_game() == static_cast<std::size_t>(*lit));
+}
+
+TEST_CASE("load page: LOAD and Delete mean the save the arrow keys have gone to, as the field says (#2976)",
+          "[ui][load-page][marks]") {
+    Told told{.count = 5, .bright = 0};
+    auto made = make(told);
+    LoadScreen& page = *made;
+    test::KeyWalk walk(std::move(made));
+    walk.press_quickly(Key::down);
+    walk.press_quickly(Key::down);
+    walk.press_quickly(Key::down);
+    CHECK(page.meant_line() == 2);
+    SECTION("Delete asks about it at once") {
+        walk.press_quickly(Key::del);
+        CHECK(told.last() == "delete 2");
+        CHECK_FALSE(page.deleting());
+    }
+    SECTION("L loads it") {
+        walk.letter('l');
+        CHECK(told.last() == "load 2");
+    }
+    SECTION("the pointer takes over, and the keys go on from its line") {
+        const render::Rect row = load_row_rect(LoadPage::saves, 4);
+        walk.point({row.x + 20, row.y + 5});
+        CHECK(page.meant_line() == 4);
+        walk.press_quickly(Key::up);
+        REQUIRE(page.marked_name());
+        CHECK(page.meant_line() == static_cast<std::size_t>(*page.marked_name()));
+        CHECK(*page.marked_name() >= 3);
+    }
+}
+
+TEST_CASE("playthroughs: another page or the field of a name gives up a question that still waits (#2973)",
+          "[ui][load-page]") {
+    Told told{.games = 2};
+    const auto page = make(told);
+    const int before = told.given_up;
+    page->handle(key(Key::character, 'r'));
+    CHECK(told.given_up == before + 1);
+    page->handle(key(Key::escape));
+    click(*page, button(*page, 1));
+    CHECK(told.given_up == before + 2);
 }
