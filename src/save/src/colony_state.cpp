@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/before_orders.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
@@ -42,12 +43,25 @@ constexpr std::uint8_t kBlackHole = 6;     // star colour
 constexpr std::uint8_t kMaxPlanetType = 9;
 constexpr std::size_t kColonyOutpostOffset = 6;  // colony byte +6: non-zero = an outpost (static, #88)
 constexpr std::uint8_t kMaxScenery = 2;
-constexpr std::uint32_t kPopBits = 0x0F;   // race nibble (empire number)
-constexpr std::uint32_t kPopJobShift = 7;  // bits 7..8
+constexpr std::size_t kBlackoutEvent = 25;  // the event record of a blackout: byte 1 its state, 3 and 4 the star
+constexpr std::uint32_t kPopBits = 0x0F;    // race nibble (empire number)
+constexpr std::uint32_t kPopJobShift = 7;   // bits 7..8
 constexpr std::uint32_t kPopEmployed = 0x200;
 constexpr std::uint32_t kPopConquered = 0x400;
 
 }  // namespace
+
+// Whether an event stops all production at the star (Economy::production_blackout).
+bool blackout_at(const SaveFile& save, std::uint8_t star) {
+    constexpr std::size_t kState = 1, kTarget = 3;
+    const std::size_t at = kEventOffset - kTailOffset + kBlackoutEvent * static_cast<std::size_t>(sim::kEventRecord);
+    if (save.tail.size() < at + static_cast<std::size_t>(sim::kEventRecord)) {
+        return false;
+    }
+    const std::uint8_t state = save.tail[at + kState];
+    return (state == 2 || state == 4 || state == 6) &&
+           (save.tail[at + kTarget] | save.tail[at + kTarget + 1] << 8) == star;
+}
 
 Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::uint16_t colony, sim::PlayerId viewer,
                                                     const sim::ViewOptions& options, std::string_view name) {
@@ -137,6 +151,7 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
     v.pollution = static_cast<std::int16_t>(le16(raw, kColonyPollutionOffset));
     v.replicated = raw[kColonyReplicatedOffset];
     v.industry_taxed = static_cast<std::int16_t>(le16(raw, kColonyIndustryTaxOffset));
+    v.at_rest = v.population == 0 || blackout_at(save, planet.star);
     if (planet.star < save.star_count && planet.star < save.stars.size()) {
         v.officer_assigned = sim::layout_for_slots(save.players.size()).empire(viewer) &&
                              sim::empire_u8(save.stars[planet.star].raw, kStarOfficerOffset, viewer) != 0xFF;

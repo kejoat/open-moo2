@@ -538,6 +538,51 @@ TEST_CASE("rule pages: what a colony gets stands on the pages as the rules have 
     }
 }
 
+// How fast conquered people are assimilated, from not at all to several in a turn: as a colony lives it (#3031).
+TEST_CASE("rule pages: assimilation is never, slow, or several in a turn, as the rules have it (#3031)",
+          "[app][book][mods]") {
+    for (const auto& [rate, english, german] : {std::tuple{0, "never", "nie"},
+                                                {100, "one in 3 turns", "einer in 3 Spielzügen"},
+                                                {239, "one in 2 turns", "einer in 2 Spielzügen"},
+                                                {300, "one every turn", "einer in jedem Spielzug"},
+                                                {720, "3 every turn", "3 in jedem Spielzug"}}) {
+        CAPTURE(rate);
+        app::PlayRules rules = rules_of(0);
+        rules.economy.building_integration = rate;
+        rules.economy.integration_rate[2] = rate;
+        const auto en = Reader(rules).pages();
+        const auto de = Reader(rules, Language::german).pages();
+        has(en, "conquered", std::format("T5T\": {}, whatever the government.", english));
+        has(de, "conquered", std::format("T5T\": {}, egal bei welcher Regierung.", german));
+        has(en, "conquered", std::format("R475R: {}", english));
+        has(de, "conquered", std::format("R475R: {}", german));
+        // Nine conquered people under the third government: how many are loyal after six turns.
+        for (const bool building : {false, true}) {
+            Colony c(rules.economy);
+            c.state.num_players = 2;
+            c.state.players.w8(0, 0x89F, 2);
+            c.state.players.w8(1, 0x89F, 2);
+            c.state.players.w8(1, 0x8B1, 1);
+            c.state.colonies.w8(0, 0xA, 9);
+            c.state.colonies.w8(0, 0x136 + 1, building ? 1 : 0);
+            for (int k = 0; k < 9; ++k) {
+                c.state.colonies.w32(0, 0xC + 4 * k, 1U | (1U << 4) | (1U << 7) | (1U << 9) | (1U << 10));
+            }
+            c.state.colonies.w8(0, 0x12F, 3);
+            sim::Economy economy(c.state, c.rules);
+            const int turns = rate == 720 ? 2 : 6;
+            for (int turn = 0; turn < turns; ++turn) {
+                economy.apply_colony_changes(0, false);
+            }
+            int loyal = 0;
+            for (int k = 0; k < 9; ++k) {
+                loyal += (c.state.colonies.u32(0, 0xC + 4 * k) & 0x400U) == 0 ? 1 : 0;
+            }
+            CHECK(loyal == rate * turns / 240);
+        }
+    }
+}
+
 // The fixed numbers of the texts that stand in no table: a colony that lives them.
 TEST_CASE("rule pages: hunger, housing and shares of a colony are as the pages say (#2817)", "[app][book]") {
     const app::PlayRules rules = rules_of(0);

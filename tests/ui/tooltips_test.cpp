@@ -244,7 +244,14 @@ TEST_CASE("tooltips: the industry adds up from what is made to what is left (#17
     // A blackout: the record keeps the pollution of the turn before, nothing is made and nothing is lost.
     sim::ColonyView dark;
     dark.pollution = 5;
+    dark.at_rest = true;
     CHECK(ui::production_line(dark, 1, Language::english, 0) == "Industry: 0 made");
+    // No blackout: pollution took all of it, as a mod can have it (#3031).
+    dark.at_rest = false;
+    CHECK(ui::production_line(dark, 1, Language::english, 0) ==
+          "Industry: 5 made\n5 lost to pollution\n0 left to build with");
+    CHECK(ui::production_line(dark, 1, Language::german, 1) ==
+          "Industrie: 5 erzeugt\n5 durch Verschmutzung verloren\n0 bleiben zum Bauen");
 }
 
 // The colonies of the generated cases with a tax and with building 16, against the same colonies without anything that

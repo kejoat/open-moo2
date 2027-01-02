@@ -64,7 +64,8 @@ inhabitant, in quarters of a BC), `special_money` and `special_research` (column
 with the trait for trade).
 
 - The boxes of the colony screen, the tooltips, the encyclopedia and the computer players take the same numbers. The game's own help text of a building keeps its words.
-- One worker or scientist makes at most 100 before his race counts, a farmer 50 food, and a colony's food, industry, research and money end at 32767.
+- One worker or scientist makes at most 100 before his race counts, a farmer 50 food (127 and 63 with his race), and a colony's food, industry, research and money end at 32767.
+- Taxes never fall below nothing: where morale or a government takes more than there is, the colony gives no money.
 - The computer players rate a planet by these numbers, but which building comes first is a fixed wish of theirs: they do not see that yours has become better.
 - An advanced start rates planets by `galaxy.advanced_special_worth`: 256 for each BC and 320 for each point of research of a special.
 

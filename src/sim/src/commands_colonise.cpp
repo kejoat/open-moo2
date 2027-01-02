@@ -498,18 +498,17 @@ ColonyOutlook colony_outlook(const EconomyState& st, const EconomyRules& rules, 
                 out.food_half += (rules.climate_food[9] - rules.climate_food[climate]) * 2;
             }
         }
-        out.food_half = std::max(out.food_half, 1);
+        out.food_half = std::max(rules.each_of_race(out.food_half), 1);
     }
     const auto richness = static_cast<std::size_t>(std::min<int>(st.planets.u8(planet, 0xA), 4));
-    out.industry = std::max(rules.each(rules.mineral_industry[richness] +
-                                       (pp.u8(player, kIndustryTech) == kKnown ? rules.tech_worker_industry : 0)) +
-                                pp.i8(player, kIndustryTrait),
-                            1);
+    const int worker = rules.each(rules.mineral_industry[richness] +
+                                  (pp.u8(player, kIndustryTech) == kKnown ? rules.tech_worker_industry : 0));
+    out.industry = std::max(rules.each_of_race(worker + pp.i8(player, kIndustryTrait)), 1);
     // Never less than 1, as in a colony (Economy::pop_base): a mod's smaller basis and the race can ask for less.
+    const int scientist = rules.each(rules.scientist_research + rules.research_of_special(st.planets.u8(planet, 0xF)));
     out.research =
-        std::max(rules.each(rules.scientist_research + rules.research_of_special(st.planets.u8(planet, 0xF))) +
-                     pp.i8(player, kResearchTrait) +
-                     (pp.u8(player, kResearchTech) == kKnown ? rules.tech_scientist_research : 0),
+        std::max(rules.each_of_race(scientist + pp.i8(player, kResearchTrait) +
+                                    (pp.u8(player, kResearchTech) == kKnown ? rules.tech_scientist_research : 0)),
                  1);
     EconomyState copy = st;
     out.max_population = static_cast<std::int16_t>(Economy(copy, rules).max_population(planet, player));

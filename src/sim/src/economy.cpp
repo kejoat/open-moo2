@@ -226,7 +226,7 @@ int Economy::fresh_race_base(int c, int job, int race) const {
             v = base + (race == lay.android() ? r_.android_work[jobResearch] : 0);
         }
     }
-    return s16(r_.stop_sums ? std::min(v, 127) : v);
+    return s16(r_.each_of_race(v));
 }
 
 int Economy::pop_base(int c, int job, int race) const {
@@ -413,6 +413,7 @@ void Economy::industry_production(int c) {
         }
     }
     if (p > 0) {
+        p = kept16(r_.stop_sums, p);  // its field is read with a sign; what does not fit there is not taken off either
         total -= p;
     } else {
         p = 0;

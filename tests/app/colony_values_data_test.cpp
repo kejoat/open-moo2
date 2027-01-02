@@ -21,6 +21,7 @@
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/colony_breakdown.hpp"
 #include "openmoo2/sim/economy.hpp"
 
 using namespace openmoo2;
@@ -143,5 +144,42 @@ TEST_CASE("colony boxes: each number that a mod changed stands in its box (#2943
         CHECK(lines(morale, "+55%") == (mod ? 1 : 0));
         CHECK(lines(morale, mod ? "+45%" : "+20%") >= 1);
     }
+    // Odd halves of a food, and a government that takes money (#3031).
+    auto g = open(content::from_utf8(saves) / "SAVE_011.GAM", data, save::SidecarMode::modern, rules, folder);
+    if (!g->session.sidecar) {
+        g->session.sidecar = save::Sidecar{};
+    }
+    g->session.sidecar->rule_changes = RuleChangeLines{
+        std::vector<std::string>{"economy.building_farmer_food 0 46 3", "economy.building_farmer_food 0 4 1",
+                                 "economy.government_money_percent 0 4 -50"}};
+    const std::uint16_t colony = prepared(*g);
+    const auto options = app::session_view_options(g->session);
+    const auto view = save::to_colony_view(*g->session.save, colony, g->session.viewer, options);
+    const auto panel = save::to_colony_panel_view(*g->session.save, app::play_rules(g->session)->economy, colony,
+                                                  g->session.viewer, "values", options);
+    REQUIRE(view);
+    REQUIRE(panel);
+    const auto art = ui::load_colony_screen_art(*g->session.assets, *view, &*panel);
+    REQUIRE(art);
+    const app::ColonyOnScreen at{
+        .session = g->session, .game = *g->session.save, .colony = colony, .panel = *(*art)->panel};
+    auto state = save::to_economy_state(*g->session.save, "values");
+    REQUIRE(state);
+    const sim::Economy economy(*state, app::play_rules(g->session)->economy);
+    const std::string food = app::colony_number_text(at, ui::ColonyNumber::food);
+    INFO(food);
+    for (const auto& [building, halves] : economy.job_breakdown(colony, 0).buildings) {
+        CAPTURE(building);
+        CHECK(lines(food, std::format("+{}{}", halves / 2, halves % 2 == 0 ? "" : ".5")) >= 1);
+    }
+    const std::string money = app::colony_number_text(at, ui::ColonyNumber::money);
+    INFO(money);
+    constexpr std::size_t kBad = 21;
+    const auto words = g->session.assets->r_strings();
+    REQUIRE(words);
+    const int taken = economy.money_breakdown(colony).government;
+    CHECK(taken < 0);
+    CHECK(money.find(std::format("\t{}\t{}\n", taken, std::string{*(*words)->at(kBad)})) != std::string::npos);
+    g.reset();
     fs::remove_all(folder);
 }
