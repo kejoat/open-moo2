@@ -25,6 +25,7 @@
 #include "openmoo2/app/own_names.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/formats/lbx.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -150,23 +151,75 @@ TEST_CASE("mod pictures: the lower mod has the picture, and the window says so (
           std::string::npos);
 }
 
-TEST_CASE("mod pictures: one that does not fit the player's data refuses the whole mod (#2945)",
-          "[app][mods][pictures]") {
+TEST_CASE("mod pictures: one in a wrong colour refuses the whole mod (#2945)", "[app][mods][pictures]") {
     Player p;
     test::ModFiles files = mod_files("test.wrong", R"("council.interval": 20)");
     files.emplace_back("pictures/buffer0/148.png", png(7, 33));
-    files.emplace_back("pictures/buffer0/149.png", png(7, 33));  // that one is 5 x 5
+    test::MadePng odd{
+        .width = 5, .height = 5, .pixels = std::vector<std::uint8_t>(100, 255)};  // white is no colour there
+    const auto white = test::png_file(odd);
+    files.emplace_back("pictures/buffer0/149.png", std::string{white.begin(), white.end()});
     test::write_mod(p.root / "mods" / "wrong.ommod", files);
     const auto shelf = app::look_at_mods(p.options, p.session);
     REQUIRE(shelf.files.size() == 1);
     CHECK_FALSE(shelf.files[0].read.mod);
     const auto rows = app::mod_rows(shelf, p.session);
     CHECK_FALSE(rows[0].usable);
-    CHECK(rows[0].text.find("pictures/buffer0/149.png: the picture has 7 x 7 dots, the one it replaces has 5 x 5") !=
-          std::string::npos);
+    INFO(rows[0].text);
+    CHECK(rows[0].text.find("pictures/buffer0/149.png: dot 0,0 has the colour #ffffff") != std::string::npos);
     p.session.mods = {"test.wrong:" + shelf.files[0].digits()};
     p.look();
     CHECK(p.session.assets->own_pictures().empty());
+}
+
+// Two players with copies in which one picture has another size, as in two languages (#3035): the mod counts at both,
+// each sees what fits, and a network game finds the same mods.
+TEST_CASE("mod pictures: one that fits another copy of the game only keeps nobody out of a network game (#3035)",
+          "[app][mods][pictures][net]") {
+    std::vector<std::vector<app::ListedPart>> lists;
+    for (const bool other : {false, true}) {
+        CAPTURE(other);
+        Player p;
+        if (other) {  // number 149 as large as 148
+            p.session.assets.reset();
+            p.session.files.reset();
+            const auto file = formats::read_lbx_file(p.data / "BUFFER0.LBX");
+            REQUIRE(file);
+            auto entries = file->archive.entries;
+            entries.at(kStar + 1) = entries.at(kStar);
+            test::write_galaxy_file(p.data / "BUFFER0.LBX", test::make_lbx(entries));
+            p.session.files = std::make_unique<content::DataFiles>(p.data);
+            app::open_assets(p.session);
+        }
+        test::ModFiles files = mod_files("test.words", R"("council.interval": 20)");
+        files.emplace_back("pictures/buffer0/148.png", png(7, 33));
+        files.emplace_back("pictures/buffer0/149.png", png(5, 34));
+        test::write_mod(p.root / "mods" / "words.ommod", files);
+        p.session.mods = {"test.words:" + app::look_at_mods(p.options, p.session).files.at(0).digits()};
+        p.look();
+        CHECK(p.shown("BUFFER0.LBX", kStar) == 33);
+        CHECK(p.shown("BUFFER0.LBX", kStar + 1) == (other ? 100 : 34));
+        CHECK(app::take_mods(p.options, p.session).empty());
+        CHECK(p.session.new_game_mods.changes.lines().size() == 1);
+        lists.push_back(app::switched_on_mods(p.options, p.session));
+        REQUIRE(lists.back().size() == 1);
+        for (const bool german : {false, true}) {
+            p.session.language = german ? Language::german : Language::english;
+            const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+            REQUIRE(rows.size() == 1);
+            INFO(rows[0].text << "\n" << rows[0].details);
+            CHECK(rows[0].usable);
+            CHECK(rows[0].on);
+            const std::string told =
+                german ? "Passt nicht zu deiner Kopie des Spiels und bleibt weg: pictures/buffer0/149.png."
+                       : "Does not fit your copy of the game and is left out: pictures/buffer0/149.png.";
+            CHECK((rows[0].text.find(told) != std::string::npos) == other);
+            CHECK((rows[0].details.find("5 x 5") != std::string::npos) == other);  // DETAILS says why
+        }
+    }
+    CHECK(lists[0].front().id == lists[1].front().id);
+    CHECK(lists[0].front().version == lists[1].front().version);
+    CHECK(lists[0].front().sha256 == lists[1].front().sha256);
 }
 
 TEST_CASE("mod pictures: Classic and --no-mods never look for them (#2945)", "[app][mods][pictures]") {
@@ -242,7 +295,7 @@ TEST_CASE("mod pictures: one with a wrong picture never asks about its script (#
         files.emplace_back("pictures/buffer0/149.png", picture);
         return files;
     };
-    test::write_mod(p.root / "mods" / "bad.ommod", with_script("test.bad", png(7, 33)));  // that one is 5 x 5
+    test::write_mod(p.root / "mods" / "bad.ommod", with_script("test.bad", png(5, 33).substr(0, 60)));  // cut off
     test::write_mod(p.root / "mods" / "good.ommod", with_script("test.good", png(5, 33)));
     const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(p.options, p.session, app::ModLook::heads));
     REQUIRE(shelf->files.size() == 2);
@@ -254,7 +307,7 @@ TEST_CASE("mod pictures: one with a wrong picture never asks about its script (#
     const auto rows = actions.toggle(0);
     CHECK_FALSE(rows[0].usable);
     CHECK_FALSE(rows[0].on);
-    CHECK(rows[0].text.find("the picture has 7 x 7 dots") != std::string::npos);
+    CHECK(rows[0].text.find("it must be a PNG") != std::string::npos);
     CHECK(actions.ask(1, [] {}));  // the other one is asked about
 }
 

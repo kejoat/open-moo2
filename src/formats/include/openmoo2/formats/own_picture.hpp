@@ -38,6 +38,8 @@ struct PictureProblem {
     std::string en{}, de{};
     bool held = false;   // the player's data could not be read just now
     bool later = false;  // no mistake of the author: a later version may use it
+    // The player's copy has this picture in another size, or not at all: the file may be right for another copy.
+    bool other_copy = false;
 };
 
 // The picture `entry` of `archive` ("BUFFER0.LBX") in the player's data.

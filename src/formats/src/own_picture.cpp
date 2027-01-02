@@ -207,7 +207,8 @@ std::optional<PictureProblem> size_problem(const PictureSlot& slot, PngSize size
         .en = std::format("the picture has {} x {} dots, the one it replaces has {} x {}: it must be just as large",
                           size.width, size.height, p.width, p.height),
         .de = std::format("das Bild hat {} x {} Punkte, das ersetzte hat {} x {}: Es muss genauso groß sein",
-                          size.width, size.height, p.width, p.height)};
+                          size.width, size.height, p.width, p.height),
+        .other_copy = true};
 }
 
 Expected<std::vector<std::uint8_t>, PictureProblem> own_entry(const PictureSlot& slot, const RgbaImage& image) {

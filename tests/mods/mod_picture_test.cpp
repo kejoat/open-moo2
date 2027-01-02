@@ -10,6 +10,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -49,7 +50,8 @@ struct Book {
             return Unexpected{formats::PictureProblem{.en = held ? "held" : "nothing there",
                                                       .de = "nichts da",
                                                       .held = held,
-                                                      .later = number == 10 || number == 11}};
+                                                      .later = number == 10 || number == 11,
+                                                      .other_copy = !held && number != 10 && number != 11}};
         }
         auto slot = std::make_shared<formats::PictureSlot>();
         slot->entry = test::make_picture(w, h, {test::RleFrame(0).done()});
@@ -108,11 +110,7 @@ TEST_CASE("mod picture: what does not fit refuses the mod with its reason (#2945
     const auto why = [&](const std::string& name, const std::string& bytes) {
         return mistake(read({{"pictures/" + name, bytes}}, book.find));
     };
-    CHECK(says(why("pics/7.png", png(3, 4)),
-               "pictures/pics/7.png: the picture has 3 x 4 dots, the one it replaces has 4 x 3"));
     CHECK(says(why("pics/7.png", png(4, 3, 99)), "dot 0,0 has the colour #630000"));
-    CHECK(says(why("pics/12.png", png(4, 3)), "nothing there"));
-    CHECK(says(why("none/1.png", png(4, 3)), "nothing there"));
     CHECK(says(why("pics/7.png", "{}"), "it must be a PNG"));
     CHECK(says(why("pics/7.png", std::string(100, 'x')), "it must be a PNG"));
     const std::string good = png(4, 3, 255);
@@ -125,6 +123,32 @@ TEST_CASE("mod picture: what does not fit refuses the mod with its reason (#2945
     const auto held = read({{"pictures/pics/7.png", good}}, book.find);
     CHECK_FALSE(held.mod);
     CHECK(held.problems.front().held);
+}
+
+// The file may be right for a copy in another language (#3035): it is left out there, and the rest of the mod counts.
+// The author's tool refuses it.
+TEST_CASE("mod picture: one for another copy of the game is left out by itself, and the tool refuses it (#3035)",
+          "[mods][pictures]") {
+    Book book;
+    const std::string good = png(4, 3, 255);
+    for (const auto& [name, bytes, why] :
+         {std::tuple<std::string, std::string, std::string>{
+              "pictures/pics/8.png", png(3, 4), "the picture has 3 x 4 dots, the one it replaces has 4 x 3"},
+          {"pictures/pics/12.png", good, "nothing there"},
+          {"pictures/none/1.png", good, "nothing there"}}) {
+        INFO(name);
+        const test::ModFiles files{{"pictures/pics/7.png", good}, {name, bytes}};
+        const auto player = read(files, book.find);
+        REQUIRE(player.mod);
+        REQUIRE(player.mod->pictures.size() == 1);
+        CHECK(player.mod->pictures.front().number == 7);
+        CHECK(player.mod->pictures_elsewhere == std::vector<std::string>{name});
+        REQUIRE(player.problems.size() == 1);
+        CHECK(player.problems.front().warning);
+        CHECK(says(player.problems.front().sentence(Language::english), name + ": " + why));
+        CHECK(says(player.problems.front().sentence(Language::german), "Die Datei bleibt weg"));
+        CHECK(says(mistake(read(files, book.find, true)), name + ": " + why));
+    }
 }
 
 TEST_CASE("mod picture: what a later version can use is only told (#2945)", "[mods][pictures]") {
@@ -147,12 +171,14 @@ TEST_CASE("mod picture: a size that does not fit is refused before the picture i
     Book book;
     // Heads that promise 8192 x 8192 dots with nothing behind them, and with something that is no picture.
     for (const std::string& bytes : {text(test::png_file({.width = 8192, .height = 8192})), png(4, 3).substr(0, 24)}) {
-        const auto out = read({{"pictures/pics/7.png", bytes}}, book.find);
-        CHECK_FALSE(out.mod);
+        CHECK_FALSE(read({{"pictures/pics/7.png", bytes}}, book.find, true).mod);
+        const auto player = read({{"pictures/pics/7.png", bytes}}, book.find);
+        REQUIRE(player.mod);
+        CHECK(player.mod->pictures.empty());
     }
-    CHECK(
-        says(mistake(read({{"pictures/pics/7.png", text(test::png_file({.width = 8192, .height = 8192}))}}, book.find)),
-             "has 8192 x 8192 dots"));
+    CHECK(says(mistake(read({{"pictures/pics/7.png", text(test::png_file({.width = 8192, .height = 8192}))}}, book.find,
+                            true)),
+               "has 8192 x 8192 dots"));
     // Without the data the largest picture there can be is the limit, also for an author.
     CHECK(
         says(mistake(read({{"pictures/pics/7.png", text(test::png_file({.width = 8192, .height = 8192}))}}, {}, true)),
@@ -200,7 +226,7 @@ TEST_CASE("mod picture: damaged files are refused or used, never more (#2945)", 
         const auto out = read({{"pictures/pics/7.png", bytes}}, book.find);
         INFO("round " << round);
         CHECK(out.mod.operator bool() == !package::has_mistake(out.problems));
-        if (out.mod) {
+        if (out.mod && out.mod->pictures_elsewhere.empty()) {  // else the damage has changed its size
             REQUIRE(out.mod->pictures.size() == 1);
             CHECK(formats::parse_picture(*out.mod->pictures.front().entry));
         }

@@ -36,8 +36,9 @@ Du brauchst deine eigene Kopie des Spiels, die OpenMOO2 schon importiert hat, un
 | Klare Punkte | ganz durchsichtig oder ganz voll. Manche Bilder haben Punkte, durch die das Bild darunter scheint (Schatten, Glas). `mod picture` schreibt sie halb durchsichtig; du darfst solche Punkte verschieben und kopieren, aber keine anderen erfinden |
 | Grenzen | 4 MiB für eine Datei; alle Bilder eines Mods zusammen 16 Millionen Punkte, etwa 50 ganze Bildschirme. Mehr ist ein zweiter Mod |
 
-Passt eine Datei nicht, zählt nichts vom Mod, bis sie repariert ist; das Fenster Mods und `mod check` sagen, welche es ist und warum. Größen und Nummern sind die der
-Kopie des Spielers. Ein Bild mit gemalten Wörtern passt also vielleicht zu einer englischen Kopie und nicht zu einer deutschen: Nenne in der Zusammenfassung deines Mods, für welche es ist.
+Ist eine Datei beschädigt oder eine Farbe falsch, zählt nichts vom Mod, bis sie repariert ist; das Fenster Mods und `mod check` sagen, welche es ist und warum. Größen und Nummern sind die der
+Kopie des Spielers. Ein Bild mit gemalten Wörtern passt also vielleicht zu einer englischen Kopie und nicht zu einer deutschen: Ein Bild, das dort eine andere Größe hat oder fehlt, bleibt für sich allein weg, das Fenster nennt es, und der Rest des Mods zählt, auch in einem Netzwerkspiel. Für `mod check` ist es ein Fehler.
+Bilder brauchen OpenMOO2 0.174.0, ältere Versionen lassen sie weg. Ist dein Mod ohne sie nichts, schreibe `"needs_game": "0.174.0"` in `mod.json`; dann sagt das Spiel, warum es ihn nicht verwenden kann.
 
 ## Was mit deinem Bild geschieht
 

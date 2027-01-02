@@ -113,6 +113,7 @@ struct Mod {
     std::vector<ModSound> sounds{};                        // each place once
     std::map<std::string, NameList, std::less<>> names{};  // by language
     std::vector<ModPicture> pictures{};                    // each place once; only shown, like names
+    std::vector<std::string> pictures_elsewhere{};         // files for another copy of the game, left out here
     std::string script{};                                  // its text, empty = none. Only its signs are looked at here
     std::vector<ScriptVariable> variables{};
     std::string window{};              // the text that fills its windows, empty = none; only beside a script

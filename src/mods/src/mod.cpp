@@ -678,8 +678,14 @@ private:
         return {.en = std::format("it must be a PNG with 8 bits for each colour, not interlaced: {}", why),
                 .de = std::format("es muss ein PNG mit 8 Bit je Farbe ohne Interlacing sein: {}", why)};
     }
-    // One that a later version may use is left out, every other one is a mistake.
+    // One that a later version may use is left out, every other one is a mistake. For a player one that is for another
+    // copy of the game is left out by itself, too: a picture changes no rule, and in a network game everybody has the
+    // same mods whatever language the copies have (#3035). The author's tool refuses it.
     void picture_problem(const std::string& name, formats::PictureProblem why) {
+        if (why.other_copy && !whole_) {
+            why.later = true;
+            mod_->pictures_elsewhere.push_back(name);
+        }
         if (why.later) {
             why.en += ": the file is left out";
             why.de += ": Die Datei bleibt weg";
