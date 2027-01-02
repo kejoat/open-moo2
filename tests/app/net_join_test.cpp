@@ -188,6 +188,28 @@ TEST_CASE("network mods: a new game keeps the mods it was set up with, whatever 
     CHECK(Opened::line_of(guest).here());
 }
 
+TEST_CASE("network mods: a room asks for the mods its game was set up with, not for those switched on since (#3026)",
+          "[app][net][mods]") {
+    Opened o("openmoo2-net-frozen", 0);
+    Mods hosts("openmoo2-net-frozen-host"), guests("openmoo2-net-frozen-guest");
+    hosts.begin(*o.session);
+    const std::string first = hosts.has(*o.session, "test.first"), second = hosts.has(*o.session, "test.second");
+    // The window with the rules takes the first one; over the next page F10 switches to the second one.
+    o.session->mods = {first};
+    REQUIRE(app::take_mods(hosts.options, *o.session).empty());
+    o.session->mods = {"-" + first, second};
+    o.gather({.race = 1, .ruler_name = "HOST", .banner = 1});
+    std::string his;
+    o.dress_guest = [&](app::Session& session) {
+        guests.begin(session);
+        session.mods = {his};
+    };
+    his = guests.has(*o.session, "test.first");
+    CHECK(Opened::line_of(o.joins()).here());
+    his = guests.has(*o.session, "test.second");
+    CHECK(Opened::line_of(o.joins()).ended() == net::Ended::other_parts);
+}
+
 TEST_CASE("network mods: the switches of a mod are compared as its numbers and as those of a player (#2942)",
           "[app][net][mods]") {
     Opened o("openmoo2-net-switches", 3);

@@ -61,6 +61,7 @@ struct Desk {
     std::vector<OwnRuleSets> kept{};
     OwnRuleSets settings{};  // the player's file
     std::shared_ptr<sim::EmpireRoom> room{};
+    std::optional<ui::RulesWindowParts::ModsNow> other_mods{};  // chosen with F10 over the window
 
     explicit Desk(Ids initial, const OwnRuleSets& own = {}, ui::RulesUse use = ui::RulesUse::settings,
                   RuleMode mode = RuleMode::remake, render::Size canvas = {640, 480},
@@ -93,6 +94,7 @@ struct Desk {
         if (by_mods) {
             window->set_mods("Borders 1.0.0");
             window->set_mod_switches(by_mods, against);
+            window->follow_mods([this] { return std::exchange(other_mods, std::nullopt); });
         }
         stack.push(std::move(window));
     }
@@ -623,9 +625,8 @@ TEST_CASE("rules windows: a line says that a mod has set it, and the player has 
         // With the keys, then with the mouse back and off again.
         mark(desk, kHoles);
         desk.press(Key::up);
-        while (desk.rules().page_rows()[*desk.rules().state().cursor]->id != kHoles) {
-            desk.press(Key::down);
-        }
+        desk.press(Key::down);
+        REQUIRE(desk.rules().page_rows()[*desk.rules().state().cursor]->id == kHoles);
         desk.press(Key::space);
         CHECK_FALSE(on(desk.rules().state().enabled, kHoles));
         CHECK(desk.rules().remark(holes) == ui::kYourChoice.en);
@@ -700,9 +701,10 @@ TEST_CASE("rules windows: the Galaxy window knows the mods, too (#2942)", "[ui][
     for (std::size_t row = 0; row < sim::galaxy_settings().size(); ++row) {
         desk.press(Key::up);
     }
-    while (desk.galaxy().mod_note().empty()) {
+    for (std::size_t n = 0; n < sim::galaxy_settings().size() && desk.galaxy().mod_note().empty(); ++n) {
         desk.press(Key::down);
     }
+    REQUIRE_FALSE(desk.galaxy().mod_note().empty());
     desk.press(Key::space);
     CHECK(desk.galaxy().mod_note().empty());
     desk.press(Key::character, 'r');
@@ -720,5 +722,98 @@ TEST_CASE("rules windows: no switch of a mod in Classic, and without one nothing
     CHECK(empty.rules().state().enabled == plain.rules().state().enabled);
     for (const sim::RuleOptionDef* def : plain.rules().page_rows()) {
         CHECK(empty.rules().remark(*def) == plain.rules().remark(*def));
+    }
+}
+
+TEST_CASE("rules windows: Original in the Galaxy window clears the player's own setting below a mod, too (#3026)",
+          "[ui][rules][mods]") {
+    for (const bool back : {false, true}) {
+        CAPTURE(back);
+        const auto mods = borders();
+        Desk desk(own_choice("opt.galaxy.shape_16_9"), {}, ui::RulesUse::new_game, RuleMode::remake, {640, 480}, mods);
+        CHECK(desk.rules().preset_lit(RulePreset::custom));
+        desk.press(Key::character, 'g');
+        desk.press(Key::character, 'o');
+        CHECK(on(desk.galaxy().enabled(), k219));
+        if (back) {
+            desk.press(Key::character, 'r');
+            CHECK(desk.rules().preset_lit(RulePreset::recommended));
+        }
+        desk.press(Key::enter);
+        REQUIRE(desk.accepted.size() == 1);
+        CHECK(mods->own(desk.accepted[0]) == recommended());
+        CHECK(mods->against(desk.accepted[0]).empty());
+    }
+}
+
+TEST_CASE("rules windows: mods that were switched with F10 count in the open window (#3026)", "[ui][rules][mods]") {
+    for (const bool galaxy : {false, true}) {
+        CAPTURE(galaxy);
+        const auto mods = borders();
+        Desk desk(recommended(), {}, ui::RulesUse::new_game, RuleMode::remake, {640, 480}, mods);
+        // One line of his own, one against the mod.
+        desk.press(Key::tab);
+        mark(desk, kHoles);
+        desk.press(Key::space);
+        mark(desk, kPlanets);
+        desk.press(Key::space);
+        const Ids mine = mods->own(desk.rules().state().enabled);
+        CHECK(mine != recommended());
+        const auto now = [&desk, galaxy] { return galaxy ? desk.galaxy().enabled() : desk.rules().state().enabled; };
+        if (galaxy) {
+            desk.press(Key::character, 'g');
+        }
+        const std::vector<sim::ModLine> lines = mods->lines();
+        // Switched off: nothing of it stays, and what he has chosen himself does.
+        desk.other_mods = {.names = {}, .lines = {}, .dimensions = {}};
+        desk.stack.tick();
+        CHECK(now() == mine);
+        // Another mod in its place.
+        desk.other_mods = {.names = "Cores 1.0.0",
+                           .lines = {{.id = "opt.galaxy.no_nebulae", .on = true, .mod = "test.cores", .name = "Cores"}},
+                           .dimensions = {}};
+        desk.stack.tick();
+        CHECK(on(now(), "opt.galaxy.no_nebulae"));
+        CHECK_FALSE(on(now(), k219));
+        // The first one again: his decision against it still counts.
+        desk.other_mods = {.names = "Borders 1.0.0", .lines = lines, .dimensions = {}};
+        desk.stack.tick();
+        CHECK(on(now(), k219));
+        CHECK_FALSE(on(now(), kHoles));
+        CHECK_FALSE(on(now(), "opt.galaxy.no_nebulae"));
+        if (galaxy) {
+            desk.press(Key::character, 'r');
+        }
+        CHECK(says(desk.rules().side_notes(), "Borders"));
+        desk.press(Key::enter);
+        REQUIRE(desk.accepted.size() == 1);
+        CHECK(mods->own(desk.accepted[0]) == mine);
+        CHECK(mods->against(desk.accepted[0]) == Ids{"test.borders:-opt.galaxy.no_wormholes"});
+    }
+}
+
+TEST_CASE("rules windows: a dimmed line is not called set by a mod, and a long title is shortened (#3026)",
+          "[ui][rules][mods]") {
+    const std::string title(60, 'W');
+    const auto mods = std::make_shared<sim::ModSwitches>(std::vector<sim::ModLine>{
+        {.id = std::string{kHoles}, .on = true, .mod = "test.long", .name = title},
+        {.id = "opt.galaxy.rare_space_monsters", .on = true, .mod = "test.long", .name = title}});
+    Desk desk(recommended(), {}, ui::RulesUse::new_game, RuleMode::remake, {640, 480}, mods);
+    CHECK(says(desk.rules().side_notes(), "They set 2 entries"));
+    desk.press(Key::tab);
+    mark(desk, "opt.galaxy.no_space_monsters");
+    desk.press(Key::space);
+    CHECK(says(desk.rules().side_notes(), "They set 1 entry"));
+    const auto& monsters = mark(desk, "opt.galaxy.rare_space_monsters");
+    CHECK(desk.rules().remark(monsters).find("Mod") == std::string::npos);
+    CHECK_FALSE(says(desk.rules().side_notes(), "Set by the mod"));
+    mark(desk, kHoles);
+    desk.press(Key::space);
+    CHECK(says(desk.rules().side_notes(), "wants it otherwise"));
+    CHECK_FALSE(says(desk.rules().side_notes(), title));
+    desk.press(Key::character, 'g');
+    for (std::size_t row = 0; row < sim::galaxy_settings().size(); ++row) {
+        CHECK(desk.galaxy().mod_note().empty());
+        desk.press(Key::down);
     }
 }

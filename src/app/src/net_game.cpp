@@ -47,6 +47,13 @@ GameList list_of_program(const Session& session, bool hosts) {
     return make_game_list(session, session.mods_on ? session.mods_on() : std::vector<ListedPart>{}, hosts);
 }
 
+// The mods a new game was set up with; the window Mods may say something else by now (#2942).
+static std::vector<ListedPart> mods_of_new_game(const Session& session) {
+    return session.new_game_mods.listed ? *session.new_game_mods.listed
+           : session.mods_on            ? session.mods_on()
+                                        : std::vector<ListedPart>{};
+}
+
 void look_after_net_game(Session& session, ui::ScreenStack* screens) {
     if (!session.net_game) {
         return;
@@ -274,8 +281,7 @@ Expected<std::string, std::string> HostedGame::open_for(std::shared_ptr<GameToBe
     session_.forget_game();
     session_.save.reset();
     table_.gather_for(next);
-    listens(make_list_of_new_game(session_, session_.mods_on ? session_.mods_on() : std::vector<ListedPart>{}), *place,
-            true);
+    listens(make_list_of_new_game(session_, mods_of_new_game(session_)), *place, true);
     for (const sim::PlayerId seat : next->seats()) {
         if (seat != 0) {
             host_->give_away(seat);
@@ -411,9 +417,8 @@ void HostedGame::frame() {
 // Whoever joins from now on is compared with this. Those who sit there stay.
 void HostedGame::compare_anew() {
     mods_listed_ = session_.mods;
-    auto mods = session_.mods_on ? session_.mods_on() : std::vector<ListedPart>{};
-    host_->compare_with(next_game() ? make_list_of_new_game(session_, std::move(mods))
-                                    : make_game_list(session_, std::move(mods), true));
+    host_->compare_with(next_game() ? make_list_of_new_game(session_, mods_of_new_game(session_))
+                                    : list_of_program(session_, true));
 }
 
 SeatStore::Seats HostedGame::stored_seats() const {

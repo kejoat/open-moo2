@@ -46,6 +46,8 @@ public:
 
     // The player takes this choice as his own (a preset, or what he had): gives what is on with the mods over it.
     std::vector<std::string> begin(std::vector<std::string> own);
+    // His own choice has the original's galaxy from now on.
+    void reset_galaxy();
     // The same without taking it.
     [[nodiscard]] std::vector<std::string> over(std::vector<std::string> own) const;
     // What is on without the mods: on their lines his own choice, everywhere else `enabled`.

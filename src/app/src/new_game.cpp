@@ -642,6 +642,19 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     window->set_newer(std::move(remembered.newer));
     window->set_mods(new_game_mod_names(session));
     window->set_mod_switches(by_mods, session.rules_against_mods);
+    window->follow_mods([&options, &session, seen = std::make_shared<std::vector<std::string>>(session.mods)]()
+                            -> std::optional<ui::RulesWindowParts::ModsNow> {
+        if (*seen == session.mods) {
+            return std::nullopt;
+        }
+        if (const std::string told = take_mods(options, session); !told.empty()) {
+            session.data_notice = render::utf8_to_font_text(told);
+        }
+        *seen = session.mods;  // those that are gone were struck off
+        return ui::RulesWindowParts::ModsNow{.names = new_game_mod_names(session),
+                                             .lines = session.new_game_mods.switches,
+                                             .dimensions = dimensions_of(session)};
+    });
     window->offer_galaxy_settings(empires, accepted.galaxy_size);  // Remake only (#169)
     window->follow_language([&session] { return session.language; });
     window->follow_dimensions(dimensions_of(session));
@@ -1082,6 +1095,23 @@ std::vector<std::string> remembered_rules(const Session& session, sim::RuleMode 
     return remembered_choice(session, mode).enabled;
 }
 
+// The galaxy the Rules window will begin with: the player's own choice with what the switched-on mods set over it
+// (#2942). The folder of the mods is looked at once for each change in the window Mods, and not at all without one.
+static std::function<sim::GalaxyOptions()> galaxy_to_come(const Options& options, const Session& session) {
+    struct Seen {
+        std::optional<std::vector<std::string>> mods{};
+        sim::ModSwitches layer{};
+    };
+    return [&options, &session, seen = std::make_shared<Seen>()] {
+        if (seen->mods != session.mods) {
+            seen->mods = session.mods;
+            seen->layer = sim::ModSwitches{switched_on_switches(options, session)};
+        }
+        return sim::galaxy_options_from(seen->layer.with_against(
+            seen->layer.over(remembered_rules(session, sim::RuleMode::remake)), session.rules_against_mods));
+    };
+}
+
 // The new-game options screen; after it the rules window, then the race selection.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const Options& options, Session& session) {
     return open_new_game_options(options, session, nullptr);
@@ -1104,12 +1134,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const O
         });
     screen->start_with(last_new_game(session, classic));
     if (room) {
-        screen->offer_more_empires(room, sim::galaxy_options_from(remembered_rules(session, sim::RuleMode::remake)),
-                                   session.language);
-        screen->follow([&session] {
-            return std::pair{session.language,
-                             sim::galaxy_options_from(remembered_rules(session, sim::RuleMode::remake))};
-        });
+        const auto galaxy = galaxy_to_come(options, session);
+        screen->offer_more_empires(room, galaxy(), session.language);
+        screen->follow([&session, galaxy] { return std::pair{session.language, galaxy()}; });
     }
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }

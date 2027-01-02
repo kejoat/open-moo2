@@ -30,6 +30,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/mods_screen.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 #include "through_the_windows.hpp"
 
@@ -537,7 +538,8 @@ TEST_CASE(
         if (!again) {
             press(game.stack, ui::Key::tab);
             const auto& window = dynamic_cast<const ui::RulesScreen&>(*game.stack.top());
-            while (!window.state().cursor || window.page_rows()[*window.state().cursor]->id != holes) {
+            for (int n = 0;
+                 n < 300 && (!window.state().cursor || window.page_rows()[*window.state().cursor]->id != holes); ++n) {
                 press(game.stack, ui::Key::down);
             }
             press(game.stack, ui::Key::space);
@@ -602,6 +604,18 @@ TEST_CASE(
                 press(game.stack, ui::Key::down);
             }
             picture("galaxy");
+            // The help box of that row names the mod, too (#3026).
+            const auto row = dynamic_cast<const ui::GalaxySettingsScreen&>(*game.stack.top()).cursor();
+            ui::InputEvent right;
+            right.type = ui::InputEvent::Type::mouse_down;
+            right.button = ui::MouseButton::right;
+            right.pos = middle(ui::galaxy_row_rect(row, canvas));
+            game.stack.handle(right);
+            settle(game.stack);
+            REQUIRE(game.stack.top()->name() == "help-box");
+            CHECK(dynamic_cast<const ui::HelpBoxScreen&>(*game.stack.top())
+                      .text()
+                      .starts_with(language == Language::german ? "Vom Mod" : "Set by the mod"));
         }
     }
     // The mod is gone: the game has its rules and plays the same turns.
@@ -618,6 +632,68 @@ TEST_CASE(
         end_turns(game.session, 3);
         REQUIRE(app::write_game_save(game.session, *game.session.save, root / "END2.omsave").empty());
         CHECK(bytes_of_file(root / "END2.omsave") == at_the_end);
+    }
+    fs::remove_all(root);
+}
+
+// The page before the Rules window counts with the galaxy the mods make (#3026), and the windows with the mods as they
+// are after a visit to the window Mods.
+TEST_CASE(
+    "game with a mod: room for the empires follows its galaxy, and F10 over the rules counts at once (needs "
+    "MOO2_LBX_DIR)",
+    "[app][mods][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-mod-room");
+    const auto add = [&root](const std::string& name, const std::string& id) {
+        auto files = test::mod_files("test." + name, {});
+        files.back().second = "{\"switches\": {\"" + id + "\": true}}";
+        for (const auto& [file, text] : files) {
+            fs::create_directories((root / name / file).parent_path());
+            std::ofstream(root / name / file, std::ios::binary) << text;
+        }
+    };
+    add("many", "opt.galaxy.triple_stars");
+    add("few", "opt.galaxy.half_stars");
+    const auto players = [](Menu& game) {
+        return int{dynamic_cast<const ui::NewGameOptionsScreen&>(*game.stack.top()).state().settings.players};
+    };
+    const int plain = sim::most_empires(0, {});
+    for (const std::string name : {"", "few", "many"}) {
+        CAPTURE(name);
+        Menu game(dir, save::SidecarMode::modern);
+        with_mods(game, root);
+        game.session.options.new_game.galaxy_size = 0;
+        game.session.options.new_game.players = 13;
+        if (!name.empty()) {
+            game.session.mods = {"test." + name + ":folder"};
+        }
+        const int looks = app::mod_folder_looks();
+        press(game.stack, ui::Key::character, 'n');
+        const int there = players(game);
+        CHECK((name.empty() ? there == plain : name == "few" ? there < plain : there == 13));
+        CHECK(app::mod_folder_looks() == looks + (name.empty() ? 0 : 1));  // once, not in every picture
+        if (name != "many") {
+            continue;
+        }
+        click(game.stack, kAcceptOptions);
+        REQUIRE(game.stack.top()->name() == "rules");
+        press(game.stack, ui::Key::enter);
+        REQUIRE(game.stack.top()->name() == "race-select");
+        press(game.stack, ui::Key::escape);
+        CHECK(players(game) == 13);
+        // Over the Rules window the other mod takes its place.
+        click(game.stack, kAcceptOptions);
+        game.session.mods = {"-test.many:folder", "test.few:folder"};
+        settle(game.stack);
+        press(game.stack, ui::Key::enter);
+        REQUIRE(game.stack.top()->name() == "race-select");
+        CHECK(std::ranges::count(game.session.new_game_rule_options, "opt.galaxy.half_stars") == 1);
+        CHECK(std::ranges::count(game.session.new_game_rule_options, "opt.galaxy.triple_stars") == 0);
+        press(game.stack, ui::Key::escape);
+        CHECK(players(game) < plain);
     }
     fs::remove_all(root);
 }
