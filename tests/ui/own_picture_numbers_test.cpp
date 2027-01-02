@@ -107,5 +107,5 @@ TEST_CASE("own picture numbers: a map frame of very many runs takes no longer (#
         CHECK(ui::without_bar_words(frame, {0, 0}).runs.size() == frame.runs.size());
     }
     const auto took = std::chrono::steady_clock::now() - begin;
-    CHECK(took < std::chrono::seconds{5});
+    CHECK(took < std::chrono::milliseconds{1500});  // 5 seconds when each dot looks through all runs
 }
