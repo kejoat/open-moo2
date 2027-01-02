@@ -20,6 +20,7 @@
 #include "../mods/script_play.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/mods/window.hpp"
+#include "openmoo2/save/research_state.hpp"
 #include "openmoo2/scripting/campaign_api.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "secrets.hpp"
@@ -345,6 +346,7 @@ TEST_CASE("mod sights: the rule is told each field of a stranger, a window none"
     REQUIRE(made.has_value());
     save::SaveFile save = std::move(*made);
     secrets::prepare(save);
+    save.header.raw[save::kTacticalOffOffset] = 0;  // so a ship has what stands in its record
     auto read = save::to_turn_state(save, "test");
     REQUIRE(read.has_value());
     sim::TurnState game = std::move(*read);

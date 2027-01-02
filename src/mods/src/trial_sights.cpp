@@ -51,8 +51,9 @@ public:
         return planet(star, place) && (large_ ? star > kSmallGalaxy && (star + place) % kPlaces != 1 : true);
     }
     [[nodiscard]] std::int64_t owner(std::int64_t star, std::int64_t place) const noexcept {
-        return colony(star, place) || outpost(star, place) ? star % empires_ + 1 : 0;
+        return colony(star, place) || outpost(star, place) ? (star - 1) % empires_ + 1 : 0;
     }
+    // (The moment colony_founded of the trial names the same empire for its star.)
     // A number that is small in the one galaxy and large in the other.
     [[nodiscard]] Value number(std::int64_t most) const { return Value{large_ ? most : std::int64_t{0}}; }
     // A star that an entry of a list stands at: a different one for each.
@@ -75,7 +76,7 @@ Ship ship_of(const Galaxy& g, std::int64_t entry) {
     constexpr std::int64_t kKinds = 3, kTurns = 2;
     const std::int64_t fleet = (entry - 1) * g.size().fleets / g.size().ships + 1, star = g.star_of(fleet);
     const bool flies = fleet % 3 == 0;
-    const std::int64_t kind = entry % kKinds;
+    const std::int64_t kind = (entry - 1) % kKinds;  // the first one is a warship
     return {.fleet = fleet,
             .star = flies ? 0 : star,
             .to = flies ? star : 0,
@@ -185,14 +186,16 @@ Value built_answer(const Galaxy& g, const Value& what, bool armed) {
                               : g.number(kPart);
 }
 
-Value ship_answer(const Galaxy& g, std::int64_t entry, const Value& what) {
+// A warship of an empire is one of its five designs, now and then of none that it has any more.
+Value ship_answer(const Galaxy& g, std::int64_t who, std::int64_t entry, const Value& what) {
+    constexpr std::int64_t kDesigns = 5;
     const Ship ship = ship_of(g, entry);
     return is(what, "star")     ? Value{ship.star}
            : is(what, "to")     ? Value{ship.to}
            : is(what, "turns")  ? Value{ship.turns}
            : is(what, "fleet")  ? Value{ship.fleet}
            : is(what, "kind")   ? Value{ship.kind}
-           : is(what, "design") ? Value{entry % 6}
+           : is(what, "design") ? Value{who > 0 && ship.armed ? (entry + 2) / 3 % (kDesigns + 1) : std::int64_t{0}}
                                 : built_answer(g, what, ship.armed);
 }
 
@@ -218,7 +221,7 @@ Value traveller_answer(const Galaxy& g, std::int64_t entry, const Value& what) {
 }  // namespace
 
 Expected<Value, std::string> made_up_sight(Function question, std::span<const Value> args, bool large, int empires) {
-    constexpr std::int64_t kLastBuilding = 48, kMostPeople = 42, kMany = 1000, kGoods = 202, kList = 2;
+    constexpr std::int64_t kLastBuilding = 48, kMostPeople = 42, kMany = 1000, kGoods = 202, kList = 2, kMostSpies = 63;
     const Galaxy g(large, empires);
     const auto at = [&args](std::size_t i) { return std::get<std::int64_t>(args[i]); };
     const std::span<const scripting::Param> params = scripting::info(question).params;
@@ -270,17 +273,20 @@ Expected<Value, std::string> made_up_sight(Function question, std::span<const Va
         case Function::empire_ships:
             return Value{g.size().ships};
         case Function::empire_ship:
-            return in(g.size().ships, ship_answer);
+            return at(1) <= g.size().ships ? ship_answer(g, at(0), at(1), args[2]) : Value{};
         case Function::design:
-            return built_answer(g, args[2], large);
+            return built_answer(g, args[2], true);  // each one has weapons
         case Function::empire_leaders:
             return Value{g.size().leaders};
         case Function::empire_leader:
             return in(g.size().leaders, leader_answer);
         case Function::leader_serves:
-            return Value{large};
+            // The first leaders serve the first empire, the next ones the second.
+            return Value{at(1) / std::max<std::int64_t>(g.size().leaders, 1) + 1 == at(0) && g.size().leaders > 0};
         case Function::between:
-            return g.number(kMany);
+            return is(args[2], "spies") ? g.number(kMostSpies)
+                   : at(0) == at(1)     ? Value{std::int64_t{0}}
+                                        : g.number(kMany);
         case Function::travellers:
             return Value{g.size().travellers};
         case Function::traveller:
