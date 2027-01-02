@@ -18,6 +18,11 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
 // The words a battle's report begins with in the language of the program; the name of the place follows.
 [[nodiscard]] std::string battle_report_start(const Session& session);
 
+// The counts of a battle as the report and the log tell them: where the attacking guardian holds out to the last round
+// nobody has won, as the records count it (#3045). Classic keeps the original's words: the defender has won.
+[[nodiscard]] sim::CombatSummary told_summary(const Session& session, const sim::EconomyState& tables,
+                                              sim::CombatSummary summary);
+
 // The same report without a window, once the turn has settled the losses of a battle played on screen.
 // `unseen`: ships of the attacker that were lost before the defender saw the battle; the defender is not told of them.
 // `fought` false: there was no battle behind the mines, so only the owner of those ships gets a line.

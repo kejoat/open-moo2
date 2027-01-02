@@ -881,7 +881,7 @@ random number (a test plays the same games with and without it).
 
 **Where a battle is counted:** in the battle step, around the call that fights it (`BattleTally` in `sim/turn.cpp`), by comparing the ships before it with those after its result is in the tables. So the tactical
 battle on the screen, the one with AUTO, the one resolved at once and one that was broken off and then resolved go the same way. Ships that go afterwards for the same reason (unarmed ones, a hyperspace flux, no way
-home) are counted for the side they fought against last. When the guardian attacks and is still at its star after the last round, the campaign and empire records count a draw (#2589). This leaves the battle result and prize rules unchanged.
+home) are counted for the side they fought against last. When the guardian attacks and is still at its star after the last round, the campaign and empire records count a draw (#2589). This leaves the battle result and prize rules unchanged. The report of the battle and the line in the message log say "nobody won", too, for a battle by hand as for a computed one (`told_summary()`, #3045); Classic keeps the original's words.
 
 **The start:** `of_start` and `since` need the numbers of the start. `make_mission()` lists what is asked for (`Mission::bases`), `begin_mission()` takes the numbers after `at_start`.
 

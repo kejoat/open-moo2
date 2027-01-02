@@ -1266,14 +1266,14 @@ sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
             inner(ts, st, defender);
         }
     };
-    out.battle_summary = [tell, noticed, inner = here.battle_summary](sim::TurnState& ts, sim::EconomyState& st,
-                                                                      const sim::CombatSummary& summary) {
+    out.battle_summary = [this, tell, noticed, inner = here.battle_summary](sim::TurnState& ts, sim::EconomyState& st,
+                                                                            const sim::CombatSummary& summary) {
         if (tell({.kind = Kind::report,
                   .turn = &ts,
                   .tables = &st,
                   .star = summary.star,
                   .colony = summary.colony,
-                  .summary = summary,
+                  .summary = told_summary(session_, st, summary),
                   .after_notice = std::exchange(*noticed, false)}) &&
             inner) {
             inner(ts, st, summary);

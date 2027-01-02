@@ -112,7 +112,7 @@ struct BattleQuestion {
     int attacker = -1;
     bool won = false;
     int defender = -1;  // attacked: the human defends against `attacker` (colony slot in `colony`, star in `star`)
-    sim::CombatSummary summary{};  // report: the counts of the battle just fought
+    sim::CombatSummary summary{};  // report: the counts of the battle just fought, as told_summary() gives them
     int unseen_attackers = 0;      // of the attacker's losses: gone before the battle was seen (turn.hpp)
     bool attacker_only = false;    // report: no battle followed the mines, the defender has nothing to read (#2892)
     bool after_notice = false;     // report: the window "attacked" came before (the title's outline colour, #272)

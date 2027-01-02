@@ -11421,6 +11421,16 @@
 						"en": "When the guardian falls in the very last round of a computed battle, the page about your wars and the goals of a campaign now count a victory, too, not only the prize.",
 						"de": "Fällt der Wächter in der allerletzten Runde eines berechneten Kampfes, zählen nun auch die Seite über deine Kriege und die Ziele einer Kampagne einen Sieg, nicht nur der Preis."
 					}
+				},
+				{
+					"date": "2027-01-02",
+					"event": "changed",
+					"issue": 3045,
+					"commit": null,
+					"note": {
+						"en": "When the attacking guardian still stands after the last round, the report of the battle and the message log of the Remake now say that nobody won, as the records count it.",
+						"de": "Steht der angreifende Wächter nach der letzten Runde noch, sagen der Bericht vom Kampf und das Meldungsprotokoll im Remake nun, dass niemand gesiegt hat, so wie es die Statistik zählt."
+					}
 				}
 			]
 		},

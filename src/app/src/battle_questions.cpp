@@ -14,6 +14,7 @@
 #include "battle_log.hpp"
 #include "event_films.hpp"
 #include "openmoo2/app/forecast.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
@@ -22,6 +23,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/battles.hpp"
 #include "openmoo2/sim/colony_popup.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/council_view.hpp"
@@ -1026,11 +1028,21 @@ int star_of_colony(const sim::EconomyState& st, int colony) {
 
 }  // namespace
 
+sim::CombatSummary told_summary(const Session& session, const sim::EconomyState& tables, sim::CombatSummary summary) {
+    if (summary.result < 0 && session.program_is_remake() && session.rules &&
+        sim::guardian_holds_out(tables, summary.attacker, summary.star) &&
+        play_rules(session)->combat.fix_guardian_must_fall) {
+        summary.result = 0;
+    }
+    return summary;
+}
+
 void log_computed_battle(Session& session, sim::EconomyState& tables, const sim::CombatSummary& summary, bool once) {
     if (!session.program_is_remake() || (!session.comforts.message_log && !session.guests) || !session.save) {
         return;
     }
-    const BattleQuestion q{.kind = BattleQuestion::Kind::report, .tables = &tables, .summary = summary};
+    const BattleQuestion q{
+        .kind = BattleQuestion::Kind::report, .tables = &tables, .summary = told_summary(session, tables, summary)};
     log_battle(session, q, *session.save, battle_place(session, q, *session.save, summary.colony, summary.star), once);
 }
 
@@ -1074,6 +1086,7 @@ void log_tactical_battle(Session& session, sim::EconomyState& tables, const sim:
             ++lost[hull];
         }
     }
+    summary = told_summary(session, tables, summary);
     log_battle(session, q, *session.save, battle_place(session, q, *session.save, summary.colony, star), once);
 }
 

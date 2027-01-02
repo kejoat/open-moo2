@@ -2440,16 +2440,8 @@ public:
         }
         // A guardian that ran out of rounds can attack again. Only the Remake tally treats this as a draw (#2589).
         // Without the switch the guardian falls to the defender right after the count (guardian_beaten): a victory.
-        constexpr int kTrip = 0x65;
-        const bool held_out = won < 0 && c_.r.combat.fix_guardian_must_fall &&
-                              layout_of(st_.players).is(SpecialOwner::guardian, f.attacker) &&
-                              std::ranges::any_of(
-                                  f.fa,
-                                  [&](int slot) {
-                                      return st_.ships.i8(slot, kShipOwnerField) == f.attacker &&
-                                             st_.ships.u8(slot, kShModeByte) == 0 &&
-                                             st_.ships.u16(slot, kTrip) == f.star;
-                                  });
+        const bool held_out =
+            won < 0 && c_.r.combat.fix_guardian_must_fall && guardian_holds_out(st_, f.attacker, f.star);
         if (won < 0 && !held_out) {
             c_.count(MapCountKind::battle_won, f.defender, f.attacker, f.star);
         } else if (won > 0 && fought) {

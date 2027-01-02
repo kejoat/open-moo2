@@ -5,7 +5,10 @@
 #include "../../src/app/src/battle_log.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <filesystem>
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "../save/synthetic_save.hpp"
@@ -15,11 +18,13 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "running_game.hpp"
@@ -88,6 +93,10 @@ struct Battle {
         return log.events().front();
     }
 };
+
+bool contains(std::string_view text, std::string_view part) {
+    return text.find(part) != std::string_view::npos;
+}
 
 }  // namespace
 
@@ -218,6 +227,69 @@ TEST_CASE("battle log: the report counts the losses of both sides", "[app][log]"
     b.log(q);
     CHECK(Battle::only(b.session.log).text ==
           "Battle at Place: Blues against Reds; the defender won. Ships lost: 3 and 1.");
+}
+
+TEST_CASE("battle log: where the attacking guardian holds out nobody has won (#3045)", "[app][log]") {
+    const bool repaired = GENERATE(true, false);
+    CAPTURE(repaired);
+    Battle b;
+    b.save->stars.at(kStar).name = "Place";
+    auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    b.session.rules = std::make_shared<const content::GameRules>(std::move(*rules));
+    b.session.game_mode = save::SidecarMode::modern;
+    b.session.sidecar = save::Sidecar{};
+    b.session.sidecar->mode = save::SidecarMode::modern;
+    if (repaired) {
+        b.session.sidecar->options = {"fix.combat.guardian_must_fall"};
+    }
+    const int guardian = sim::layout_for_slots(b.save->players.size()).code(sim::SpecialOwner::guardian);
+    constexpr int kOwner = 0x63, kMode = 0x64, kAt = 0x65, kGone = 5;
+    b.tables.ships.w8(0, kOwner, guardian);
+    b.tables.ships.w8(0, kMode, 0);
+    b.tables.ships.w16(0, kAt, kStar);
+    sim::CombatSummary summary;
+    summary.attacker = guardian;
+    summary.defender = 0;
+    summary.star = kStar;
+    summary.result = -1;  // the original's result when the rounds run out
+    sim::CombatState combat(1, 0, 8, 0);
+    combat.attacker_player = guardian;
+    combat.defender_player = 0;
+    const auto line = [&](bool by_hand, int result) {
+        b.session.log.clear();
+        summary.result = result;
+        if (by_hand) {
+            app::log_tactical_battle(b.session, b.tables, combat, kStar, result);
+        } else {
+            app::log_computed_battle(b.session, b.tables, summary);
+        }
+        return Battle::only(b.session.log).text;
+    };
+    for (const bool by_hand : {false, true}) {
+        CAPTURE(by_hand);
+        b.session.language = Language::english;
+        CHECK(contains(line(by_hand, -1), repaired ? "nobody won" : "the defender won"));
+        CHECK(contains(line(by_hand, 1), "the attacker won"));
+        b.session.language = Language::german;
+        CHECK(contains(line(by_hand, -1), repaired ? "keiner siegte" : "der Verteidiger siegte"));
+    }
+    summary.result = -1;
+    CHECK(app::told_summary(b.session, b.tables, summary).result == (repaired ? 0 : -1));
+    // Classic keeps the original's words, also with this repair.
+    b.session.program_mode = save::SidecarMode::classic;
+    CHECK(app::told_summary(b.session, b.tables, summary).result == -1);
+    b.session.program_mode = save::SidecarMode::modern;
+    // Away from the star or destroyed it is beaten, and nobody else is meant.
+    b.tables.ships.w8(0, kMode, kGone);
+    CHECK(app::told_summary(b.session, b.tables, summary).result == -1);
+    b.tables.ships.w8(0, kMode, 0);
+    b.tables.ships.w16(0, kAt, kStar + 1);
+    CHECK(app::told_summary(b.session, b.tables, summary).result == -1);
+    b.tables.ships.w16(0, kAt, kStar);
+    b.tables.ships.w8(0, kOwner, 1);
+    summary.attacker = 1;
+    CHECK(app::told_summary(b.session, b.tables, summary).result == -1);
 }
 
 TEST_CASE("battle log: a tactical battle leaves the same report for both players (#2633)", "[app][log][hotseat]") {

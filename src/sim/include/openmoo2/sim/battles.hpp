@@ -122,6 +122,10 @@ struct BattleEnv {
     std::function<void(int empire)> eliminate = [](int) {};     // an empire without colonies leaves the game
 };
 
+// Whether the guardian of the special star, as the attacker of a battle there, still stands at the star: then nobody
+// has won, whatever the battle's result says (fix.combat.guardian_must_fall, #2589, #3045).
+[[nodiscard]] bool guardian_holds_out(const EconomyState& tables, int attacker, int star);
+
 // Finds and fights the battles of one turn.
 class BattleSearch {
 public:

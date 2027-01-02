@@ -726,6 +726,20 @@ void BattleSearch::update_needs(int star, int a, int b) {
     }
 }
 
+bool guardian_holds_out(const EconomyState& tables, int attacker, int star) {
+    if (!layout_of(tables.players).is(SpecialOwner::guardian, attacker)) {
+        return false;
+    }
+    constexpr int kOwner = 0x63, kMode = 0x64, kAt = 0x65;  // mode 0: at the star `kAt`
+    for (int i = 0; i < tables.ships.count(); ++i) {
+        if (tables.ships.u8(i, kOwner) == attacker && tables.ships.u8(i, kMode) == 0 &&
+            tables.ships.u16(i, kAt) == star) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The original asks only for the battle's result: when the rounds run out the guardian counts as beaten, although it is
 // still there, and turns into the prize undamaged (#2111).
 void BattleSearch::guardian_beaten(int star, int guardian, int empire) {

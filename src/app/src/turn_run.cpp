@@ -383,7 +383,7 @@ private:
                        .tables = &st,
                        .star = summary.star,
                        .colony = summary.colony,
-                       .summary = summary,
+                       .summary = told_summary(session_, st, summary),
                        .after_notice = std::exchange(attacked_seen_, false)});
         };
         hooks.noncombat_lost = [this](sim::TurnState& ts, sim::EconomyState& st, int defender) {
