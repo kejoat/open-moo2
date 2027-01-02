@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q180",
+			"when": "now",
+			"issue": 3009,
+			"title": "Remake: is this how light blue and sand shall look, with the grey left grey?",
+			"asked": "2027-01-02",
+			"about": "After your answer (S219) the samples were made anew for 14 screens, among them the title, a new game, the rules, research, command points, INFO and races. Only what is green today takes the other colour: words, links, fields, grids, scroll bars, the logo and the unfolding menu. Metal, stars, portraits and scenes are the same dot for dot. Some greens stay green because they say something: the research that is running, the name and ships of a green empire, a good income, the mood of a race. Green stays the default, Classic is never touched.",
+			"options": [
+				{ "key": "A", "name": "Yes, as in the pictures", "means": "Both schemes as shown. The scrolling text and the version number on the title are sand in both, because that goes with the lights of the station." },
+				{ "key": "B", "name": "Yes, but the scrolling text follows the scheme", "means": "The same, only the scrolling text and the version number are light blue in the light blue scheme. Sand stays as shown." },
+				{ "key": "C", "name": "Not yet", "means": "Write in the note what shall be different, screen by screen if you like. Then there are new samples first." }
+			],
+			"recommend": "A",
+			"why": "The grey stays as you wanted it, every measured word reads at least as well as in green, and the title looks of a piece. The work is about seven steps of a day each for an agent, after the mods of batch 174."
+		},
+		{
 			"id": "Q178",
 			"when": "now",
 			"issue": 2978,
