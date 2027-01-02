@@ -32,13 +32,12 @@ bool has(std::string_view text, std::string_view part) {
 // Two maps behind each other; into the second one comes what `bring` says ("" = the word is not there).
 std::string two_maps(const std::string& bring) {
     std::string json = test::with(test::small_campaign(), "\"to\": \"good\"", "\"to\": \"second\"");
-    return test::with(
-        json, "{ \"id\": \"good\"",
-        R"({ "id": "second", "kind": "map", "title": "first.title",
+    return test::with(json, "{ \"id\": \"good\"",
+                      R"({ "id": "second", "kind": "map", "title": "first.title",
 "galaxy": { "source": "generated", "seed": 7, "size": 0 },
 "empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
 )" + (bring.empty() ? bring : "\"bring\": " + bring + ",\n") +
-            R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
+                          R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
 "links": [{ "on": "won", "to": "good" }] },
 { "id": "good")");
 }
