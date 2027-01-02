@@ -42,7 +42,7 @@ The campaigns still have their own reader of the head and read folders only; the
 
 | Part | State |
 |---|---|
-| Rule tables: 374 names, more than 10,000 numbers, each read with a lowest and a highest value | built (`data/rules`, `sim/*_rules`) |
+| Rule tables: 395 names, more than 10,000 numbers, each read with a lowest and a highest value | built (`data/rules`, `sim/*_rules`) |
 | Overlays (a set that replaces tables of the base set) | the functions are built and tested; nothing in the program or its options uses one |
 | A save has keys for overlays, mods (`mod <id> <version> <sha256>`) and the number of the rules (`rules-hash`) | written and read; what the program does with them: 2.1 |
 | Strict JSON reader; zip reader for stored and deflated entries, tested with random data | built (`core/json`, `formats/zip`) |
@@ -476,7 +476,7 @@ patch. Other projects: a list of abilities, not checked. Ours: read in the code 
 |---|---|---|---|---|
 | **A mod as one file** with id, version, needed version of the game | configuration files in a folder, id, class, order | folder or zip | `.ommod` or folder, `mod.json`, checked with file and line (`src/package`, `src/mods/src/mod.cpp`) | nothing |
 | **Order, needs, conflicts** | number and class | order of a list, needs, conflicts | list in a window with what wins and why, `needs_mods`, `after`, `not_with` (`src/mods/src/order.cpp`) | older ids that a mod replaces: piece 16 |
-| **Values of the rules** | 285 settings in our list | single values and tables | 341 tables with nearly 10,000 numbers, each with limits; 74 of the 285 whole, 7 in part | 16.2; pieces 2, 3, 6 to 9, 13, 19, 20 |
+| **Values of the rules** | 285 settings in our list | single values and tables | 395 tables with more than 10,000 numbers, each with limits; before pieces 2 and 7 it was 74 of the 285 whole, 7 in part | 16.2; pieces 3, 6, 8, 9, 13, 19, 20 |
 | **Switches of the rules** (no Orion, no wormholes, points for an own race ...) | yes | yes | every switch that the Rules window offers for a new game; the player can set each otherwise (section 5, "Switches"; `sim/src/mod_switches.cpp`) | nothing (piece 1, built) |
 | **Races and leaders** | traits of every race, prices of skills, experience of leaders | variants of the computer players' races | the changes of the computer players' races by difficulty, prices of traits, levels and offers of leaders are numbers. The traits of the 13 races and the records of the leaders are not (they stand in the player's data) | pieces 5 and 6 |
 | **Names** | own text files | texts one by one | names of technologies, buildings, parts, races (`names/`) | nothing |
@@ -556,7 +556,7 @@ In the order of their use for players and authors. Each is one hand-in of one ag
 | 4, #2945, **built** | **Pictures, part 1** | a PNG takes the place of one still picture (step 6) | M | | C |
 | 5, #2946 | **Races as values** | traits of the 13 races (step 8) | M | | A |
 | 6, #2947 | **Leaders as values** | skills, level and price of each leader, price of a skill (step 8) | M | 5 | A |
-| 7, #2948 | **Values: weapons and drives** | [Speeds, reach, arcs, racks, missiles and fighters](../modding/rules.md#battle-behaviour) | M | | D |
+| 7, #2948 **built** | **Values: weapons and drives** | [Speeds, reach, arcs, racks, missiles and fighters](../modding/rules.md#battle-behaviour) | M | | D |
 | 8, #2949 | **Values: devices, defence** | cloaks, shields, repair, bases, batteries and garrisons of planets | M | 7 | D |
 | 9, #2950 | **Values: boarding, ground, flow** | raids, tanks and militia, commandos, bombs, rounds of a battle | M | 8 | D |
 | 10, #2951, **built** | **A script sees single things** | stars, planets, colonies, ships, designs, leaders, spies, people on the way; the same words as the lists of #2847 | M | #2847 | E |
