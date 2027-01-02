@@ -25,6 +25,7 @@
 #include "openmoo2/mods/script.hpp"
 #include "openmoo2/sim/map_counts.hpp"
 #include "openmoo2/sim/mission.hpp"
+#include "openmoo2/sim/ship_window.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "script_play.hpp"
 
@@ -165,6 +166,7 @@ bool allowed(const scripting::FunctionInfo& row, const Value& answer) {
 
 TEST_CASE("mod sights: a star", "[mods][script][sights]") {
     sim::TurnState game = new_game();
+    game.options.tactical_combat_off = 0;  // a ship has what stands in its record
     without_ships(game);
     const Place home = home_of(game, 1);
     const int s = static_cast<int>(home.star) - 1;
@@ -205,6 +207,16 @@ TEST_CASE("mod sights: a star", "[mods][script][sights]") {
     game.ships.w8(ship, kShipOwner, layout.code(sim::SpecialOwner::invaders));
     CHECK(star("guarded") == whole(0));
     game.ships.w8(ship, kShipOwner, layout.code(sim::SpecialOwner::monster_2));
+    CHECK(star("guarded") == whole(1));
+    // A damaged record without an owner, or with one that there is not, is nobody's ship and guards nothing (#3030).
+    for (const int nobody : {0xFF, layout.code(sim::SpecialOwner::monster_5) + 1}) {
+        game.ships.w8(ship, kShipOwner, nobody);
+        CHECK(star("guarded") == whole(0));
+        CHECK(star("armed") == whole(0));
+        CHECK(ask(game, Function::empire_ships, {0}) == whole(0));
+        CHECK(ask(game, Function::ships_in_orbit, {0, home.star}) == whole(0));
+    }
+    game.ships.w8(ship, kShipOwner, layout.code(sim::SpecialOwner::monster_5));
     CHECK(star("guarded") == whole(1));
 
     game.stars.set_mask(s, 0x33, 0);
@@ -324,12 +336,12 @@ TEST_CASE("mod sights: a colony, its people, buildings and list", "[mods][script
     game.colonies.w8(c, 0x136 + 9, 0);
     CHECK(ask(game, Function::building_at, {home.star, home.planet, 9}) == Value{false});
     CHECK(ask(game, Function::building_at, {home.star, home.planet, 999}) == Value{false});
-    // The list: 7, trade goods, a design, a ship that is being built; a gap does not count.
-    const std::array<int, 7> list{7, -1, -2, -51, -140, -1, -1};
+    // The list: 7, trade goods, a design, a ship that is being built, "again", an android; a gap does not count.
+    const std::array<int, 7> list{7, -1, -2, -51, -140, -10, -4};
     for (std::size_t i = 0; i < list.size(); ++i) {
         game.colonies.w16(c, kQueue + 2 * static_cast<int>(i), list.at(i));
     }
-    const std::array<Value, 5> shown{whole(7), whole(202), whole(251), whole(300), kNil};
+    const std::array<Value, 7> shown{whole(7), whole(202), whole(251), whole(300), whole(210), whole(204), kNil};
     for (std::size_t i = 0; i < shown.size(); ++i) {
         CHECK(ask(game, Function::item_at, {home.star, home.planet, static_cast<std::int64_t>(i) + 1}) == shown.at(i));
     }
@@ -346,6 +358,7 @@ TEST_CASE("mod sights: a colony, its people, buildings and list", "[mods][script
 
 TEST_CASE("mod sights: ships and fleets, always in the same order", "[mods][script][sights]") {
     sim::TurnState game = new_game();
+    game.options.tactical_combat_off = 0;
     without_ships(game);
     const sim::EmpireLayout& layout = sim::layout_of(game.players);
     const auto at_star = [&game](int ship, int star) {
@@ -437,6 +450,7 @@ TEST_CASE("mod sights: ships and fleets, always in the same order", "[mods][scri
 
 TEST_CASE("mod sights: a design, and the ships that were built after it", "[mods][script][sights]") {
     sim::TurnState game = new_game();
+    game.options.tactical_combat_off = 0;
     without_ships(game);
     const int design = kDesigns + 2 * kDesignBytes;  // the third one of empire 2
     for (const auto& [at, value] : std::vector<std::pair<int, int>>{
@@ -454,9 +468,89 @@ TEST_CASE("mod sights: a design, and the ships that were built after it", "[mods
     for (int at = 0x10; at < 0x5C; ++at) {
         game.ships.w8(ship, at, game.players.u8(1, design + at));
     }
-    CHECK(ask(game, Function::empire_ship, {2, 1}, "design") == whole(3));
-    game.ships.w8(ship, 0x16, 1);
-    CHECK(ask(game, Function::empire_ship, {2, 1}, "design") == whole(0));
+    const auto its_design = [&] { return ask(game, Function::empire_ship, {2, 1}, "design"); };
+    CHECK(its_design() == whole(3));
+    // A battle has shot its weapons away, and the turn has put a better drive into ship and design, but the parsecs of
+    // it into the design alone (#3030): it is the same design.
+    game.ships.w8(ship, 0x1C + 3, game.ships.u8(ship, 0x1C + 3) + 1);
+    CHECK(its_design() == whole(3));
+    game.ships.w8(ship, 0x14, game.ships.u8(ship, 0x14) + 1);
+    CHECK(its_design() == whole(3));
+    for (const int at : {0x10, 0x12, 0x13, 0x15, 0x16, 0x17, 0x1C, 0x1E, 0x21}) {  // all of these make a design
+        INFO(at);
+        game.ships.w8(ship, at, game.ships.u8(ship, at) ^ 1);
+        CHECK(its_design() == whole(0));
+        game.ships.w8(ship, at, game.ships.u8(ship, at) ^ 1);
+    }
+    CHECK(its_design() == whole(3));
+
+    // The sixth place of an empire is a scratch place, in which the game notes ships while it makes them: nothing that
+    // stands there is a design.
+    for (int at = 0; at < kDesignBytes; ++at) {
+        game.players.w8(1, kDesigns + 5 * kDesignBytes + at, game.ships.u8(ship, at) + (at == 0x16 ? 2 : 0));
+    }
+    game.ships.w8(ship, 0x16, 7);
+    CHECK(its_design() == whole(0));
+}
+
+// Without Tactical Combat every warship has the newest equipment of its owner, as the ship window shows it, whatever
+// was built into it (#3030); there is one design for each size but the largest.
+TEST_CASE("mod sights: without Tactical Combat a ship has what its window shows", "[mods][script][sights]") {
+    sim::TurnState game = new_game();
+    REQUIRE(game.options.tactical_combat_off != 0);
+    without_ships(game);
+    for (int size = 0; size < 6; ++size) {
+        const int ship = put_ship(game, 0, 0, size);
+        game.ships.w8(ship, 0x10, size);
+        game.ships.w8(ship, 0x13, 1);
+    }
+    const int settlers = put_ship(game, 0, 0, 7);
+    game.ships.w8(settlers, 0x11, 1);
+    // What the window shows of it, as the script says it.
+    const auto as_shown = [&game](std::int64_t n) {
+        const auto said = [&](std::string_view what) { return ask(game, Function::empire_ship, {1, n}, what); };
+        sim::TurnState copy = game;
+        const sim::ShipWindowView window = sim::campaign_ship_window(copy, rules(), static_cast<int>(n) - 1);
+        INFO("ship " << n);
+        CHECK(said("shield") == whole(window.record.u8(0, sim::sf::shield_type)));
+        CHECK(said("computer") == whole(window.record.u8(0, sim::sf::computer)));
+        CHECK(said("armour") == whole(window.record.u8(0, sim::sf::armour_type)));
+        bool armed = false;
+        for (int k = 0; k < 8; ++k) {
+            armed = armed || (window.record.u16(0, sim::sf::weapon(k, sim::sf::w_id)) != 0 &&
+                              window.record.u8(0, sim::sf::weapon(k, sim::sf::w_count)) != 0);
+        }
+        CHECK(said("armed") == whole(armed ? 1 : 0));
+    };
+    const auto all_as_shown = [&] {
+        for (std::int64_t n = 1; n <= 7; ++n) {
+            as_shown(n);
+        }
+    };
+    all_as_shown();
+    const Value before = ask(game, Function::empire_ship, {1, 1}, "shield");
+    // A better shield, computer and armour come by technologies that a script gives.
+    const sim::Mission no_map;
+    sim::MissionState state = sim::start_mission(no_map, {});
+    int given = 0;
+    for (int technology = 1; technology < 212; ++technology) {
+        const sim::CampaignOrder order{
+            .kind = sim::CampaignOrderKind::give_technology, .who = 0, .number = technology, .script = true};
+        given += sim::apply_campaign_order(game, no_map, state, order, nullptr, &rules()).empty() ? 1 : 0;
+    }
+    REQUIRE(given > 50);
+    CHECK(ask(game, Function::empire_ship, {1, 1}, "shield") != before);
+    all_as_shown();
+    CHECK(ask(game, Function::empire_ship, {1, 6}, "size") == whole(5));
+    CHECK(ask(game, Function::empire_ship, {1, 6}, "design") == whole(0));
+    for (std::int64_t n = 1; n <= 5; ++n) {
+        CHECK(ask(game, Function::empire_ship, {1, n}, "design") == whole(n));
+        CHECK(ask(game, Function::design, {1, n}, "size") == whole(n - 1));
+        CHECK(ask(game, Function::empire_ship, {1, n}, "armour") == ask(game, Function::design, {1, n}, "armour"));
+    }
+    CHECK(ask(game, Function::empire_ship, {1, 7}, "design") == whole(0));
+    CHECK(ask(game, Function::empire_fleet, {1, 1}, "armed") == whole(1));
+    CHECK(ask(game, Function::any_star, {1}, "armed") == whole(1));
 }
 
 TEST_CASE("mod sights: leaders", "[mods][script][sights]") {
@@ -498,6 +592,11 @@ TEST_CASE("mod sights: leaders", "[mods][script][sights]") {
         CHECK(leader(n, "ship") == whole(ship.at(i)));
         CHECK(leader(n, "turns") == whole(turns.at(i)));
     }
+    // A number of turns above 127 is below 0 for the game: he is there (#3030).
+    game.leaders.w8(3, 0x37, 0xFF);
+    CHECK(leader(2, "turns") == whole(0));
+    game.leaders.w8(3, 0x37, 127);
+    CHECK(leader(2, "turns") == whole(127));
     CHECK(leader(4, "level") == kNil);
     CHECK(ask(game, Function::leader_serves, {1, 3}) == Value{true});
     CHECK(ask(game, Function::leader_serves, {1, 21}) == Value{false});
@@ -952,6 +1051,13 @@ TEST_CASE("mod sights: the made-up galaxy of the trial does not contradict itsel
             const std::int64_t fleet = ship("fleet"), kind = ship("kind"), armed = ship("armed");
             CHECK((armed == 0 || kind == 0));
             CHECK((ship("star") == 0) == (ship("to") != 0));
+            for (std::int64_t who = 0; who <= kEmpiresThere; ++who) {  // who 1 is the person
+                const std::int64_t design = n_of(made(Function::empire_ship, {who, n}, "design"));
+                CHECK((design == 0 || (who > 0 && kind == 0)));
+                for (const char* what : {"size", "armed", "armour", "shield", "computer", "cost"}) {
+                    CHECK((design == 0 || made(Function::design, {who, design}, what) == whole(ship(what))));
+                }
+            }
             for (const char* what : {"star", "to", "turns"}) {
                 CHECK(ship(what) == n_of(made(Function::empire_fleet, {1, fleet}, what)));
             }
@@ -998,6 +1104,7 @@ TEST_CASE("mod sights: the made-up galaxy of the trial does not contradict itsel
             CHECK(n_of(made(Function::ships_in_orbit, {1, s})) == ships_at.at(at));
             CHECK(star("armed") == armed_at.at(at) * (kEmpiresThere + 1));
             CHECK((star("guarded") == 1) == (ships_at.at(at) > 0));
+            CHECK((star("guarded") == 0 || star("armed") > 0));
             const std::int64_t other = star("wormhole");
             CHECK((other == 0 || n_of(made(Function::any_star, {other}, "wormhole")) == s));
         }
@@ -1009,6 +1116,42 @@ TEST_CASE("mod sights: the made-up galaxy of the trial does not contradict itsel
             CHECK((ship == 0 || leader("star") == n_of(made(Function::empire_ship, {1, ship}, "star"))));
             CHECK((ship == 0 || leader("governs") == 0));
         }
+    }
+    // One leader serves one empire, and there are as many as the list says; treaties and spies as a game can have them.
+    for (const bool large : {false, true}) {
+        const auto made = [large](Function f, const std::vector<Value>& args) {
+            const auto answer = mods::made_up_sight(f, args, large, kEmpiresThere);
+            REQUIRE(answer);
+            return *answer;
+        };
+        std::vector<int> serves(1000);
+        for (std::int64_t who = 1; who <= kEmpiresThere; ++who) {
+            std::int64_t his = 0;
+            for (std::int64_t l = 0; l < 1000; ++l) {
+                const bool yes = std::get<bool>(made(Function::leader_serves, {whole(who), whole(l)}));
+                his += yes ? 1 : 0;
+                serves[static_cast<std::size_t>(l)] += yes ? 1 : 0;
+                CHECK((!yes || l < 67));
+            }
+            CHECK(whole(his) == made(Function::empire_leaders, {whole(who)}));
+            for (std::int64_t whom = 1; whom <= kEmpiresThere; ++whom) {
+                for (const char* what : {"trade", "research"}) {
+                    const Value sum = made(Function::between, {whole(who), whole(whom), text(what)});
+                    CHECK((who != whom || sum == whole(0)));
+                }
+                CHECK(std::get<std::int64_t>(made(Function::between, {whole(who), whole(whom), text("spies")})) <= 63);
+            }
+        }
+        CHECK(std::ranges::max(serves) <= 1);
+    }
+    // A planet belongs to him who has founded there, and no longer to him who has lost it.
+    for (const auto& [event, sign] : {std::pair{"colony_founded", "~="}, std::pair{"colony_lost", "=="}}) {
+        INFO(event);
+        const mods::ScriptReport moment = mods::try_script(
+            *mod_of(std::format("on('{}', function(e) if game.planet(e.star, e.planet, 'owner') {} e.who then "
+                                "error('owner') end end)",
+                                event, sign)));
+        CHECK(moment.problems.empty());
     }
     const mods::ScriptReport report = mods::try_script(*mod_of(on_end(
         "for s = 1, game.stars() do if game.star(s, 'colonies') > 0 then local at for p = 1, 5 do "

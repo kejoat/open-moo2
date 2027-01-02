@@ -33,9 +33,9 @@ constexpr int kPlanetColony = 0, kPlanetStar = 2, kPlanetPlace = 3, kPlanetKind 
 constexpr int kColonyOwner = 0, kColonyOutpost = 6, kColonyMorale = 7, kColonyPeople = 0x0A, kColonyPeopleWords = 0x0C,
               kColonyFood = 0xE7, kColonyIndustry = 0xE9, kColonyResearch = 0xEB, kColonyIncome = 0xED,
               kColonyQueue = 0x115, kColonyBuildings = 0x136;
-constexpr int kShipHull = 0x10, kShipKind = 0x11, kShipShield = 0x12, kShipComputer = 0x15, kShipArmour = 0x16,
-              kShipWeapons = 0x1C, kShipCost = 0x5E, kShipOwner = 0x63, kShipMode = 0x64, kShipTrip = 0x65,
-              kShipX = 0x67, kShipY = 0x69, kShipTurns = 0x6D;
+constexpr int kShipHull = 0x10, kShipKind = 0x11, kShipShield = 0x12, kShipParsecs = 0x14, kShipComputer = 0x15,
+              kShipArmour = 0x16, kShipWeapons = 0x1C, kShipCost = 0x5E, kShipOwner = 0x63, kShipMode = 0x64,
+              kShipTrip = 0x65, kShipX = 0x67, kShipY = 0x69, kShipTurns = 0x6D;
 constexpr int kDesigns = 0x326, kDesignBytes = 99, kDesignCount = 5, kDesignEnd = 0x5C;  // what makes a design
 constexpr int kLeaderKind = 0x23, kLeaderAt = 0x35, kLeaderTimer = 0x37, kLeaderStatus = 0x39, kLeaderEmployer = 0x3A;
 constexpr int kTradeBc = 0x5A4, kResearchRp = 0x5C6, kTrade = 0x62F, kResearch = 0x637, kSpies = 0xE57;
@@ -102,6 +102,20 @@ int design_at(int place) {
     return kDesigns + kDesignBytes * place;
 }
 
+// Whether a ship is of this design. Left out is what changes while it stays the same one: how many of its weapons a
+// battle has left (the fourth byte of each), and the parsecs of a better drive, which the turn notes in the design
+// alone.
+bool same_design(std::span<const std::uint8_t> ship, std::span<const std::uint8_t> design) {
+    constexpr std::size_t kFirst = kShipHull, kLast = kDesignEnd, kWeapons = kShipWeapons, kWeaponEnd = kWeapons + 64;
+    for (std::size_t at = kFirst; at < kLast && at < ship.size() && at < design.size(); ++at) {
+        const bool left = at >= kWeapons && at < kWeaponEnd && (at - kWeapons) % 8 == 3;
+        if (ship[at] != design[at] && !left && at != static_cast<std::size_t>(kShipParsecs)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 // ---- the lists ----
@@ -140,7 +154,9 @@ void Sights::need_ships() {
     for (int s = 0; s < std::min(game_.num_ships, table.count()); ++s) {
         const int mode = table.u8(s, kShipMode), owner = table.u8(s, kShipOwner), trip = table.u16(s, kShipTrip);
         const bool empire = layout.empire(owner) && owner < game_.num_players;
-        if (mode > kModeOrdered || (!empire && !layout.special(owner))) {
+        // Above the last monster there is no side: a damaged record, or one without an owner.
+        const bool nobody = layout.special(owner) && owner <= layout.code(sim::SpecialOwner::monster_5);
+        if (mode > kModeOrdered || (!empire && !nobody)) {
             continue;
         }
         Ship ship{.record = s, .x = table.u16(s, kShipX), .y = table.u16(s, kShipY)};
@@ -172,7 +188,7 @@ void Sights::need_ships() {
             const int kind = table.u8(ships[i].record, kShipKind);
             Fleet& fleet = fleets.back();
             ++fleet.ships;
-            fleet.armed += armed(table, ships[i].record, 0) ? 1 : 0;
+            fleet.armed += ship_armed(ships[i].record) ? 1 : 0;
             fleet.settlers += kind == kColonyShip || kind == kOutpostShip ? 1 : 0;
             fleet.transports += kind == kTransport ? 1 : 0;
             ships[i].fleet = fleets.size();
@@ -200,7 +216,7 @@ void Sights::need_star_sums() {
             }
             StarSum& sum = sums_[static_cast<std::size_t>(ship.star) - 1];
             ++sum.ships.at(side);
-            sum.armed += armed(game_.ships, ship.record, 0) ? 1 : 0;
+            sum.armed += ship_armed(ship.record) ? 1 : 0;
             sum.guarded = sum.guarded || (side == 0 && layout.from_guardian(game_.ships.u8(ship.record, kShipOwner)));
         }
     }
@@ -235,6 +251,23 @@ void Sights::need_travellers() {
     for (int e = 0; e < game_.num_players; ++e) {
         travellers_.at(static_cast<std::size_t>(e) + 1) = sim::settlers_under_way(game_, e);
     }
+}
+
+// Without Tactical Combat a ship has the newest equipment of its owner, whatever was built into it: the game puts it in
+// when it fights or is looked at. That equipment stands in the empire's design of its size. The largest size has no
+// design that lasts (the sixth place is a scratch place of the game), but the same equipment as the size below it.
+// -1 = the ship has its own.
+int Sights::newest_design(int ship) const {
+    constexpr int kLargest = 5;
+    const int owner = game_.ships.u8(ship, kShipOwner), size = game_.ships.u8(ship, kShipHull);
+    const bool empire = sim::layout_of(game_.players).empire(owner) && owner < game_.num_players;
+    return game_.options.tactical_combat_off != 0 && empire && size <= kLargest ? std::min(size, kDesignCount - 1) : -1;
+}
+
+bool Sights::ship_armed(int ship) const {
+    const int kept = newest_design(ship);
+    return armed(game_.ships, ship, 0) || (kept >= 0 && game_.ships.u8(ship, kShipKind) == 0 &&
+                                           armed(game_.players, game_.ships.u8(ship, kShipOwner), design_at(kept)));
 }
 
 // ---- the answers ----
@@ -371,18 +404,25 @@ Value Sights::ship(const Ship* s, int empire, std::string_view what) const {
     }
     const sim::RecordTable& ships = game_.ships;
     if (what == "design") {
-        const auto built = ships.record(s->record);
+        if (const int kept = newest_design(s->record); kept >= 0) {
+            const bool is_one = ships.u8(s->record, kShipKind) == 0 && ships.u8(s->record, kShipHull) == kept;
+            return number(is_one ? kept + 1 : 0);
+        }
         const auto his = game_.players.record(empire - 1);
         for (int d = 0; empire > 0 && !his.empty() && d < kDesignCount; ++d) {
-            const auto same = [&](std::span<const std::uint8_t> bytes, int at) {
-                constexpr auto kLength = static_cast<std::size_t>(kDesignEnd - kShipHull);
-                return bytes.subspan(static_cast<std::size_t>(at + kShipHull), kLength);
-            };
-            if (std::ranges::equal(same(built, 0), same(his, design_at(d)))) {
+            if (same_design(ships.record(s->record),
+                            his.subspan(static_cast<std::size_t>(design_at(d)), kDesignBytes))) {
                 return number(d + 1);
             }
         }
         return number(0);
+    }
+    if (what == "armed") {
+        return yes(ship_armed(s->record));
+    }
+    if (const int kept = newest_design(s->record);
+        kept >= 0 && (what == "armour" || what == "shield" || what == "computer")) {
+        return of_design(game_.players, game_.ships.u8(s->record, kShipOwner), design_at(kept), what);
     }
     return what == "star"    ? number(s->star)
            : what == "to"    ? number(s->to)
@@ -398,7 +438,8 @@ Value Sights::leader(const Leader* l, int empire, std::string_view what) {
     }
     const int at = game_.leaders.i16(l->record, kLeaderAt);
     if (what == "turns") {
-        return number(at < 0 ? 0 : game_.leaders.u8(l->record, kLeaderTimer));
+        // Signed, as the game reads it: below 0 he is there.
+        return number(at < 0 ? 0 : std::max(game_.leaders.i8(l->record, kLeaderTimer), 0));
     }
     if (l->governs) {
         return number(what == "star" && at >= 0 && is_star(at + 1) ? at + 1 : 0);
