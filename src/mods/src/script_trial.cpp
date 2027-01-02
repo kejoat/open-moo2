@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "openmoo2/core/json.hpp"
 #include "openmoo2/mods/script.hpp"
 #include "openmoo2/mods/window.hpp"
 #include "openmoo2/scripting/lua_engine.hpp"
@@ -30,8 +31,12 @@ constexpr std::size_t kLeastTries = 10;           // of each moment, whatever th
 // Answers without a game: everything small, or everything large. Names that the mod does not have are noted.
 class Trial final : public scripting::GameAccess {
 public:
-    Trial(const Mod& mod, std::int64_t turn, bool large)
-        : mod_(mod), turn_(turn), large_(large), dice_(static_cast<std::uint64_t>(2 * turn) + (large ? 1U : 0U)) {}
+    Trial(const Mod& mod, std::int64_t turn, bool large, TextRooms& rooms)
+        : mod_(mod),
+          turn_(turn),
+          large_(large),
+          rooms_(rooms),
+          dice_(static_cast<std::uint64_t>(2 * turn) + (large ? 1U : 0U)) {}
     struct Wrong {
         std::string why{};
         std::uint32_t line = 0;  // of the order in the script
@@ -92,6 +97,10 @@ public:
             if (!question) {
                 return told_wrong(question.error());
             }
+            note_room(rooms_, question->text, kLongestQuestion);
+            for (const std::string& answer : question->answers) {
+                note_room(rooms_, answer, kLongestAnswer);
+            }
             if (question->empire != 0) {
                 return "no person plays this empire";
             }
@@ -101,6 +110,9 @@ public:
         const auto order = order_of(words(), command);
         if (!order) {  // what names only what the game has is no mistake when the game merely says no (#3021)
             return game_says_no(words(), command) ? order.error() : told_wrong(order.error());
+        }
+        if (order->kind == sim::CampaignOrderKind::message) {
+            note_room(rooms_, order->text, kLongestMessage);
         }
         if (order->kind == sim::CampaignOrderKind::message && order->who != 0) {
             return "no person plays this empire";  // as the game says it; no mistake of the script
@@ -119,6 +131,7 @@ private:
     const Mod& mod_;
     std::int64_t turn_;
     bool large_;
+    TextRooms& rooms_;            // of the texts that it shows
     mutable std::uint64_t dice_;  // other throws in every turn, the same ones in every trial
 };
 
@@ -233,6 +246,7 @@ void tell_window_fault(ScriptReport& out, std::string_view detail, std::string_v
 
 // What the windows were found to have.
 struct Found {
+    TextRooms& texts;  // that its parts name
     bool page = false, panel = false;
     std::vector<WindowPress> buttons{};  // each once
 };
@@ -288,6 +302,9 @@ bool try_window(const Mod& mod, std::string_view panel, bool his, ScriptReport& 
             return false;
         }
         (panel.empty() ? found.page : found.panel) = filled.listens;
+        for (const auto& [name, most] : filled.texts) {
+            note_room(found.texts, name, most);
+        }
         for (const WindowPart& part : filled.parts) {
             const auto same = [&part](const WindowPress& b) {
                 return b.button == part.button && b.number == part.number;
@@ -301,8 +318,8 @@ bool try_window(const Mod& mod, std::string_view panel, bool his, ScriptReport& 
 }
 
 // All windows of the mod; a moment without its function, and a function that is never asked, are told.
-void try_windows(const Mod& mod, ScriptReport& out) {
-    Found found;
+void try_windows(const Mod& mod, ScriptReport& out, TextRooms& texts) {
+    Found found{.texts = texts};
     if (!try_window(mod, {}, true, out, found)) {
         return;
     }
@@ -358,7 +375,7 @@ void try_windows(const Mod& mod, ScriptReport& out) {
 // The trials of one mod.
 class Trials {
 public:
-    Trials(const Mod& mod, ScriptReport& out) : mod_(mod), out_(out) {}
+    Trials(const Mod& mod, ScriptReport& out, TextRooms& texts) : mod_(mod), out_(out), texts_(texts) {}
 
     void run() {
         const scripting::EngineResult first = engine_->load(mod_.script, scripting::kModLimits);
@@ -495,7 +512,7 @@ private:
         if (scripting::is_happening(event.event)) {
             limits.instructions = scripting::kHappeningInstructions;
         }
-        Trial trial(mod_, event.turn, large);
+        Trial trial(mod_, event.turn, large, texts_);
         scripting::ApiSession session(trial, limits.messages_per_turn, limits.commands_per_turn, limits.owner);
         trial.calls = &session;
         const scripting::EngineResult result = engine_->run(mod_.script, event, session, limits);
@@ -530,11 +547,38 @@ private:
 
     const Mod& mod_;
     ScriptReport& out_;
+    TextRooms& texts_;  // that its messages and questions show
     std::uint64_t work_ = 0;
     std::array<std::uint64_t, 3> most_together_{};  // the most that each moment of look_at_a_turn() took, room included
     std::vector<AskedQuestion> asked_{};
     std::unique_ptr<scripting::ScriptEngine> engine_ = scripting::make_lua_engine();
 };
+
+// A text that is longer than a place that shows it, in any language of the mod: the game cuts it (#3023).
+void tell_long_texts(const Mod& mod, const TextRooms& rooms, ScriptReport& out) {
+    for (const std::string& language : mod.head.languages) {
+        for (const auto& [name, most] : rooms) {
+            if (!mod.words.has(name, language)) {
+                continue;  // it takes the one of the default language, which is looked at there
+            }
+            const std::string text = mod.words.find(name, language, mod.head.default_language);
+            const std::size_t letters = utf8_length(with_units(text, Units{}));
+            if (letters <= most) {
+                continue;
+            }
+            package::Problem problem = problem_of({}, 0, true);
+            problem.file = std::format("text/{}.json", language);
+            problem.text = {
+                std::format("the text \"{}\" has {} letters, and where the script shows it there is room for {}: "
+                            "the game cuts it in its middle",
+                            name, letters, most),
+                std::format("der Text \"{}\" hat {} Buchstaben, und wo das Skript ihn zeigt, ist Platz für {}: Das "
+                            "Spiel schneidet ihn in der Mitte ab",
+                            name, letters, most)};
+            package::tell(out.problems, std::move(problem));
+        }
+    }
+}
 
 }  // namespace
 
@@ -543,11 +587,13 @@ ScriptReport try_script(const Mod& mod) {
     if (mod.script.empty()) {
         return out;
     }
+    TextRooms texts;
     try {
-        Trials(mod, out).run();
+        Trials(mod, out, texts).run();
         if (!mod.window.empty()) {
-            try_windows(mod, out);
+            try_windows(mod, out, texts);
         }
+        tell_long_texts(mod, texts, out);
     } catch (const scripting::MachineFault& fault) {
         package::Problem problem = problem_of({});
         problem.text = {std::format("this PC cannot run it: {}", fault.what()),

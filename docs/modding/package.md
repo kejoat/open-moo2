@@ -62,7 +62,7 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 - **Questions and orders:** the list in [`scripting.md`](../design/scripting.md) section 12. `API_VERSION` is 3 since `act.ask`, `game.random` and what happens in a turn; 2 was `act.show`. A game goes on with the version it was begun with; your script is in its save, so there it finds what it was written for.
 - **What has to last** stands in `variables` of `mod.json`: `{ "id": "debt", "type": "counter", "min": 0, "max": 50, "start": 0 }` or `{ "id": "seen", "type": "flag" }`. With `"each_empire": true` there is one for each empire: `"debt_" .. who`.
 - **Limits:** 500,000 instructions for one moment, 1,250,000 for a turn; 64 orders at one moment, 128 in a turn; one message to a person at one moment, two in a turn; one question in a turn. `mod.json`, the texts and the script together at most 512 KiB, because every save holds them.
-- **A message is one line** of at most 600 letters, behind the title of your mod; line breaks become blanks. Write `{money}` and `{research}` for the units: the game puts in what the player's data call them (BC and RP, in the German data MC and FP).
+- **A message is one line** of at most 600 letters, behind the title of your mod; line breaks become blanks. A longer one is cut in its middle, which ` ... ` shows. Write `{money}` and `{research}` for the units: the game puts in what the player's data call them (BC and RP, in the German data MC and FP).
 - **A script that listens to what happens** has 750,000 instructions and 64 orders a turn for `turn_start`, `turn_end` and `answered`, and 500,000 and 64 for all that happens, 400,000 at most for one of them. So a turn full of battles takes no work and no orders from the end of the turn. Only the two messages of a turn are shared: what is told of a battle is missing at the end of the turn. What finds no room is left out; that is no mistake.
 - **Research, people, planets:** `act.give_research` needs a field the empire works on. `act.add_people` lets as many settle as find room, a number below 0 takes people, but never the last one; an outpost has none. `act.set_special` knows `"none"`, `"gold"`, `"gems"` and
   `"artifacts"`, and the game refuses it where natives, a find or a monster are. When two planets of one star have different ones, both count, but the list of planets shows only the last one that was set. All of them say `false` when nothing can happen.
@@ -147,6 +147,7 @@ end)
 - **Units:** `{money}` and `{research}` in any text of the page, as in messages.
 - **Bars** that follow each other begin below each other. With a number below 0 among them they get a common zero line, and it goes to the left.
 - **Limits:** 500,000 instructions for one page, 200 parts, 8 columns, 500 rows of all tables together, 9 places `{1}` to `{9}` in a text. A text has one line of at most 1,000 letters, a cell 60, the whole page 20,000; line breaks become blanks.
+  What is longer is cut in its middle, which ` ... ` shows; `mod check` names each text of yours that is too long for a place where its trial has seen it, also for a message, a question and an answer.
 - **The first mistake puts the page out** until the game is loaded again; `main.lua` runs on. `openmoo2-tool mod check` fills the page with a new empire and with a large one.
 
 ## Panels

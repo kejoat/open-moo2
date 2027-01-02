@@ -28,9 +28,9 @@ namespace {
 
 static_assert(mods::kMostScriptFiles <= save::kRemakeMaxCampaign, "a save has no room for the scripts of its mods");
 
-constexpr std::size_t kLongestText = 600;  // letters of a message, so that its box fits the screen
+constexpr std::size_t kLongestText = mods::kLongestMessage;  // letters, so that its box fits the screen
 // Of a question and an answer: with ordinary letters the box has one page.
-constexpr std::size_t kLongestQuestion = 300, kLongestAnswer = 60;
+constexpr std::size_t kLongestQuestion = mods::kLongestQuestion, kLongestAnswer = mods::kLongestAnswer;
 constexpr std::size_t kMostNamed = 2;      // titles in one sentence
 constexpr std::size_t kLongestOfTwo = 24;  // letters of a title beside another one
 constexpr std::size_t kLongestName = 40;   // letters of a title in a box
