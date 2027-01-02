@@ -1045,6 +1045,9 @@ void JoinedGame::tell_missed() {
 }
 
 void JoinedGame::try_again() {
+    if (guest_->here() && guest_->turn() && guest_->turn()->over) {
+        guest_->leave();  // the line to the game that is over still stands: with it he would hear of the same end again
+    }
     asked_ = heard_end_ = false;
     gone_ = clock_();
     begin_try();
