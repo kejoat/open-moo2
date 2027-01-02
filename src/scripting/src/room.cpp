@@ -282,6 +282,18 @@ struct Room::Tracing {
     bool& flag;
 };
 
+std::uint32_t Room::line_of_call(lua_State* lua) noexcept {
+    const Tracing looking(*this);
+    lua_Debug where{};
+    // Level 0 is the running function of the program; the first above it that has a line is the script's.
+    for (int level = 1; lua_getstack(lua, level, &where) != 0; ++level) {
+        if (lua_getinfo(lua, "l", &where) != 0 && where.currentline > 0) {
+            return static_cast<std::uint32_t>(where.currentline);
+        }
+    }
+    return 0;
+}
+
 // Notes where the script was; the error itself stays as it is.
 int Room::message_handler(lua_State* lua) {
     Room& room = of(lua);

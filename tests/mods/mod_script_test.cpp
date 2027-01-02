@@ -606,6 +606,24 @@ TEST_CASE("mod script: the trial of the tool takes what the game only says no to
               .empty());
 }
 
+TEST_CASE("mod script: the trial of the tool names the line of a wrong name (#3022)", "[mods][script]") {
+    const mods::ScriptReport report =
+        mods::try_script(*mod_of("on('turn_end', function(event)\n"
+                                 "  act.add('none', 1)\n"
+                                 "  act.tell(1, 'no_text')\n"
+                                 "  act.give_money(9, 5)\n"
+                                 "  act.add('seen', 1)\n"
+                                 "  act.give_technology(1, 212)\n"
+                                 "end)"));
+    REQUIRE(report.problems.size() == 5);
+    for (std::size_t i = 0; i < report.problems.size(); ++i) {
+        INFO(report.problems[i].sentence(Language::english));
+        CHECK(report.problems[i].file == "script/main.lua");
+        CHECK(report.problems[i].line == i + 2);
+        CHECK_FALSE(report.problems[i].warning);
+    }
+}
+
 // A game begun with the first version of the scripts of mods (0.169): saved there, played on here. The number of
 // instructions was measured with that program (openmoo2-tool mod check, 3771 for the event): what it asks for, what it
 // reads in an error and what it costs is the same, so the same script ends at the same place.
