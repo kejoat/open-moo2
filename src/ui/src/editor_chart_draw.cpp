@@ -693,9 +693,7 @@ void ChartScreen::draw_status(NativePainter& painter, const Places& at) {
                                                               : at.tabs.back().x + at.tabs.back().w + kSocket;
     constexpr std::int32_t kClear = 4;  // the metal round the button before it, and a gap (#2828)
     const std::int32_t room = at.saved.x - beside - kClear;
-    painter.text(trouble ? kNotSaved : kSaved, {at.saved.x, at.saved.y + 4}, shortened(painter, kSaved, lamp, room),
-                 TextPlace::right);
-    heard(lamp, painter.width(kSaved, lamp), room);
+    editor_parts::draw_lamp_words(painter, trouble ? kNotSaved : kSaved, at.saved, lamp, room, heard_);
 }
 
 void ChartScreen::draw_spot(NativePainter& painter, NativePainter& metal, const Places& at, const Spot& s) {

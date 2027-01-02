@@ -406,4 +406,23 @@ Bilingual lamp_words(const editor::Work& work) noexcept {
     return kLamps[static_cast<std::size_t>(lamp)];
 }
 
+void draw_lamp_words(const NativePainter& painter, const TextLook& look, render::Point at, const std::string& words,
+                     std::int32_t room,
+                     const std::function<void(std::string_view, std::int32_t, std::int32_t)>& heard) {
+    const auto line = [&](const std::string& text, std::int32_t down) {
+        painter.text(look, {at.x, at.y + down}, shortened(painter, look, text, room), TextPlace::right);
+        if (heard) {
+            heard(text, painter.width(look, text), room);
+        }
+    };
+    constexpr std::int32_t kAlone = 4, kUpper = -2, kLower = 10;  // rows below `at`
+    const std::size_t blank = words.find(' ');
+    if (blank == std::string::npos || painter.width(look, words) <= room) {
+        line(words, kAlone);
+        return;
+    }
+    line(words.substr(0, blank), kUpper);
+    line(words.substr(blank + 1), kLower);
+}
+
 }  // namespace openmoo2::ui::editor_parts
