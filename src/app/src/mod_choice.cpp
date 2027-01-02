@@ -47,6 +47,9 @@ constexpr std::size_t kMostMods = 200, kDigits = 8;
 // A sentence of the program (kLongestTold) is long enough for every one of ours, so none loses its middle (#1785); what
 // an author wrote inside one is shortened where the sentence is made.
 constexpr std::size_t kMostTold = 3, kLongestTold = 300, kLongestSummaryTold = 240, kLongestNote = 120;
+// The box DETAILS fits the screen with so many lines. Nobody here knows how wide letters are, so a line counts with
+// fewer than it holds.
+constexpr std::size_t kMostDetailLines = 32, kLettersOfLine = 50;
 constexpr std::string_view kFolderDigits = "folder", kZippedEnding = ".ommod.zip";
 std::atomic<int> looks{0}, reads{0};
 
@@ -787,6 +790,15 @@ std::string elsewhere_text(const mods::Mod& mod, bool german) {
                   : std::format("Does not fit your copy of the game and is left out: {}{}.", files.front(), more);
 }
 
+// The lines that paragraphs take in the box DETAILS, rather too many than too few.
+std::size_t lines_of(std::string_view paragraphs) {
+    std::size_t lines = 0;
+    for (const auto part : std::views::split(paragraphs, '\n')) {
+        lines += static_cast<std::size_t>(std::ranges::distance(part)) / kLettersOfLine + 1;
+    }
+    return lines;
+}
+
 // The signs of what is in a mod (S104).
 std::string signs_of(const mods::Mod& mod, bool german) {
     std::string out;
@@ -1239,7 +1251,8 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         if (!names.empty()) {
             detail(names);
         }
-        // Three notes of both kinds together: the box is no higher than the screen.
+        // Up to three notes of both kinds together, fewer when the mod brings so much that the box would be higher than
+        // the screen; the end of the box is made first.
         std::vector<std::string> notes = wrong;
         for (const package::Problem& p : f.read.problems) {
             notes.push_back(shortened(p.sentence(session.language), kLongestTold));
@@ -1248,15 +1261,13 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             notes.push_back(own("Left out, no file of a mod: ", "Bleibt weg, keine Datei eines Mods: ") +
                             shortened(name, kLongestNote));
         }
-        for (const std::string& note : notes | std::views::take(kMostTold)) {
-            detail(note);
-        }
-        and_more(notes.size());
+        std::string end;
+        const auto at_the_end = [&end](const std::string& text) { end += (end.empty() ? "" : "\n") + text; };
         if (f.heads && f.sha256.empty()) {
-            detail(own("The check number of the file is being worked out: open this box again in a moment.",
-                       "Die Prüfzahl der Datei wird gerade berechnet: Öffne dieses Fenster gleich noch einmal."));
+            at_the_end(own("The check number of the file is being worked out: open this box again in a moment.",
+                           "Die Prüfzahl der Datei wird gerade berechnet: Öffne dieses Fenster gleich noch einmal."));
         } else if (f.sha256.empty()) {
-            detail(own("A folder, which may change at any time.", "Ein Ordner, der sich jederzeit ändern kann."));
+            at_the_end(own("A folder, which may change at any time.", "Ein Ordner, der sich jederzeit ändern kann."));
         } else {
             // In groups of four, so that two people can compare it by reading it aloud.
             constexpr std::size_t kGroup = 4;
@@ -1264,12 +1275,26 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             for (std::size_t at = 0; at < f.sha256.size(); at += kGroup) {
                 number += (at == 0 ? "" : " ") + f.sha256.substr(at, kGroup);
             }
-            detail(own("Check number of the file: ", "Prüfzahl der Datei: ") + number);
+            at_the_end(own("Check number of the file: ", "Prüfzahl der Datei: ") + number);
             row.check = number.substr(0, 3 * kGroup + 2);  // 12 signs and their two blanks (#1713)
         }
         if (!summary.empty()) {
-            detail(own("The author says: ", "Der Autor schreibt: ") + shortened(summary, kLongestSummaryTold));
+            at_the_end(own("The author says: ", "Der Autor schreibt: ") + shortened(summary, kLongestSummaryTold));
         }
+        std::size_t told = 0;
+        for (std::size_t lines = lines_of(row.details) + lines_of(end) + 1; told < std::min(notes.size(), kMostTold);
+             ++told) {
+            lines += lines_of(notes[told]);
+            if (told > 0 && lines > kMostDetailLines) {
+                break;
+            }
+            detail(notes[told]);
+        }
+        if (notes.size() > told) {
+            detail(german ? std::format("und {} weitere", notes.size() - told)
+                          : std::format("and {} more", notes.size() - told));
+        }
+        detail(end);
         out.push_back(std::move(row));
     }
     return out;
