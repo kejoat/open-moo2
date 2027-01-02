@@ -358,12 +358,19 @@ std::string goals_text(const Session& session, const CampaignGame& game, const W
 // Behind the briefing when the goals stand beside the map: what they do not say there, and where all of it is.
 std::string beside_text(const Session& session, const CampaignGame& game, const Words& words) {
     std::string out;
-    const std::vector<GoalSection> sections = goal_sections(session, game, words);
-    for (const GoalSection::Line& line : sections.back().lines) {  // the defeats come last
-        out += "\n- " + line.text;
+    for (const GoalSection& section : goal_sections(session, game, words)) {
+        if (section.goals) {
+            continue;  // these stand beside the map
+        }
+        out += "\n\n" + section.head;  // what wins the map besides, and what loses it
+        for (const GoalSection::Line& line : section.lines) {
+            out += "\n- " + line.text;
+        }
     }
-    out = "\n\n" + sections.back().head + out + "\n\n" +
-          campaign_words(session, "Your goals stand beside the map.", "Deine Ziele stehen neben der Karte.") + " ";
+    out += "\n\n" +
+           std::string{
+               campaign_words(session, "Your goals stand beside the map.", "Deine Ziele stehen neben der Karte.")} +
+           " ";
     return out +
            (goals_key_free(session.keys)
                 ? campaign_words(session, "GOALS or the key O shows you all of it again.",
