@@ -100,18 +100,6 @@ std::string check_of(const sim::EconomyState& tables) {
     return to_hex(sha.finish());
 }
 
-// Whether the window over a beaten colony has this answer for the player's fleet. The turn itself takes every number,
-// and not every save has a checksum that would tell a wrong one.
-bool offers(const BattleQuestion& question, int answer) {
-    if (question.kind != BattleQuestion::Kind::choice && question.kind != BattleQuestion::Kind::bombing) {
-        return true;
-    }
-    constexpr int kDestroy = 1, kInvade = 3, kMindControl = 4;
-    const sim::ColonyChoice& fleet = question.choice;
-    return (answer != kDestroy || fleet.converter) && (answer != kInvade || fleet.troops > 0) &&
-           (answer != kMindControl || fleet.mind_control == sim::MindControlRefusal::none);
-}
-
 // The turn on its own thread. The battle hooks hand a battle's set-up or a question to the screen thread and wait until
 // it is answered; the screen thread only touches the turn's state while the worker waits. An answer is handed over by
 // the next wait(), never earlier: the rest of the program's frame still reads the session.
@@ -711,9 +699,10 @@ private:
                 throw TurnLeft{.lost =
                                    std::format("step {} is not question {}", next_, static_cast<int>(question.kind))};
             }
-            if (!offers(question, step->answer.first)) {
-                throw TurnLeft{.lost = std::format("step {}: nobody can choose {} at colony {}", next_,
-                                                   step->answer.first, question.choice.colony)};
+            // Not every save has a checksum that would tell a wrong answer (#2983).
+            if (!only_tells(question.kind) && allowed_answer(question, step->answer) != step->answer) {
+                throw TurnLeft{.lost = std::format("step {}: the window of question {} has no answer {} {}", next_,
+                                                   step->question, step->answer.first, step->answer.second)};
             }
             ++next_;
             if (question.kind == BattleQuestion::Kind::target) {

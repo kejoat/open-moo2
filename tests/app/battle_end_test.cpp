@@ -979,8 +979,26 @@ TEST_CASE("waiting turn: an answer that no window gives is no error, the game go
         INFO(answer);
         stays(with_lines(battle, folder / "ODD.omsave", {answer}));
     }
+    // A colony at another star, and one of his own: the fight for them would open its window (#2983).
+    const fs::path siege = siege_game(folder);
+    {
+        const auto read = save::read_remake_save_file(siege);
+        REQUIRE(read.has_value());
+        const auto before = open(siege, data.string(), save::SidecarMode::modern, shared_rules(), folder);
+        const save::SaveFile& game = *before->session.save;
+        const int meant = std::stoi(read->turn.front().substr(std::string{"answer 0 -1 "}.size()));
+        int tried = 0;
+        for (std::size_t c = 0; c < game.colonies.size(); ++c) {
+            if (game.colonies[c].used() && static_cast<int>(c) != meant) {
+                INFO("colony " << c << " of empire " << static_cast<int>(game.colonies[c].owner));
+                stays(with_lines(siege, folder / "ODD.omsave", {"answer 0 -1 " + std::to_string(c)}));
+                ++tried;
+            }
+        }
+        CHECK(tried >= 2);
+    }
     // The planet of a beaten colony is not destroyed by a fleet that cannot do it, with the checksum or without.
-    auto g = to_bombing(siege_game(folder), data);
+    auto g = to_bombing(siege, data);
     const fs::path file = folder / "BOMBING.omsave";
     REQUIRE(app::write_quick_save(g->session, file) == "");
     std::vector<std::string> lines = lines_of(file);
@@ -992,5 +1010,13 @@ TEST_CASE("waiting turn: an answer that no window gives is no error, the game go
         *choice = answer;
         stays(with_lines(file, folder / "ODD.omsave", lines));
         stays(with_lines(file, folder / "ODD.omsave", without_check(lines)));
+    }
+    // After the bombs the window has no button for more of them, and no other number.
+    *choice = "answer 1 2 -1";
+    for (const std::string after : {"answer 2 2 -1", "answer 2 1 -1", "answer 2 77 -1"}) {
+        INFO(after);
+        std::vector<std::string> more = without_check(lines);
+        more.push_back(after);
+        stays(with_lines(file, folder / "ODD.omsave", more));
     }
 }
