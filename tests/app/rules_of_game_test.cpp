@@ -45,6 +45,23 @@ std::vector<std::string> every_switch() {
 
 }  // namespace
 
+TEST_CASE("weapon mods: new battle values take effect in the Remake only", "[app][rules][weapon-mods]") {
+    const app::Session session = playing(tables(), {});
+    const RuleChangeLines changes(
+        {"combat.missile_speed 0 0 19", "combat.speed_bonus 0 2 7", "design.rack_shots 0 1 11"});
+    REQUIRE(session.rules.fault(changes).empty());
+    const auto remake = app::rules_of_file(session, {}, changes, true);
+    REQUIRE(remake);
+    CHECK(remake->combat.missile_speed[0] == 19);
+    CHECK(remake->design.speed_bonus[2] == 7);
+    CHECK(remake->design.shots_for_rack(5) == 11);
+    const auto classic = app::rules_of_file(session, {}, changes, false);
+    REQUIRE(classic);
+    CHECK(classic->combat.missile_speed[0] == 12);
+    CHECK(classic->design.speed_bonus[2] == 5);
+    CHECK(classic->design.shots_for_rack(5) == 5);
+}
+
 TEST_CASE("rules of the game: without a switch every table is the one that was read", "[app][rules]") {
     // A value of its own in every table: none is forgotten and none taken for another.
     const auto raw = tables();

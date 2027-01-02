@@ -663,7 +663,7 @@ std::array<std::uint8_t, kDesignRecord> dsg::campaign_design_record(const Design
         constexpr int kHeavyMount = 2, kPointDefence = 4;
         mods &= (mods & kHeavyMount) != 0 ? ~kPointDefence : ~0;
         constexpr int kUsualRack = 5;
-        const bool rack = ShipDesign::ammo_add(w.ammo) != 0;  // one the game has, with its room and price
+        const bool rack = std::ranges::find(kDesignRacks, w.ammo) != kDesignRacks.end();
         p16(t, kTWId + 2 * j, w.weapon);
         p16(t, kTWCount + 2 * j, w.count);
         t.w8(0, kTWArc + j, kind == kKindBeam && w.arc != 0 ? w.arc : kind == kKindBeam ? kArcForward : kArcAllRound);

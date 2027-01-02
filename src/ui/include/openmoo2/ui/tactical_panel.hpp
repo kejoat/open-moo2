@@ -252,7 +252,8 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
 // The window of the ship under the pointer (portrait, name, bars) where the panel has it: over the systems.
 // `fit_name`: the Remake, a name too wide for its window gets a smaller font (#1871).
 void draw_tactical_target(Surface& surface, const TacticalPanelArt& art, const TacticalPanelShip& ship,
-                          const sim::TacticalState& state, const TacticalPortrait& portrait, bool fit_name = false);
+                          const sim::TacticalState& state, const sim::CombatRules& rules,
+                          const TacticalPortrait& portrait, bool fit_name = false);
 // The window of a stack in the same place.
 void draw_tactical_stack(Surface& surface, const TacticalPanelArt& art, const TacticalPanelStack& stack,
                          const sim::TacticalState& state, const sim::CombatRules& rules, std::int32_t tick);

@@ -3,9 +3,11 @@
 // Our rule table files: parsing, merging a base set, applying overlays and the hash of a set.
 #include "openmoo2/core/rule_file.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 
+#include "openmoo2/core/battle_rule_defaults.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 
@@ -244,6 +246,13 @@ std::string rule_place(std::string_view table, std::uint32_t rows, std::uint32_t
 std::string rule_set_hash(const RuleFile& rules) {
     Sha256 h;
     for (const auto& [name, table] : rules.tables) {
+        // The original values of newly exposed battle rows were implicit in older recordings and saves.
+        if (table.rows == 1 && std::ranges::any_of(battle_rule_defaults::rows, [&](const auto& row) {
+                return name == row.name && table.cols == row.values.size() &&
+                       std::ranges::equal(table.values, row.values);
+            })) {
+            continue;
+        }
         std::string line = name + " " + std::to_string(table.rows) + " " + std::to_string(table.cols);
         for (const std::int32_t v : table.values) {
             line += ' ';

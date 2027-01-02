@@ -556,7 +556,7 @@ std::int64_t DesignEditor::plain_space(const ShipDesign& sd, int weapon) const {
     const auto small = [&](int v) {
         return ShipDesign::space_given_m(v, sd.tech_level(player_, row[0]), sd.mini_category(row[0]));
     };
-    return small(row[2]) + (row[1] == kKindMissile ? small(ShipDesign::ammo_add(kDesignRacks[0])) : 0);
+    return small(row[2]) + (row[1] == kKindMissile ? small(rules_->rack_space[0]) : 0);
 }
 
 // A click on the slot's own weapon starts from its arc, modifications and rack; another one from the defaults.

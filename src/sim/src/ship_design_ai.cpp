@@ -636,7 +636,9 @@ std::pair<int, int> ShipDesign::missile_choice(int p, int hull, std::int64_t bud
         for (std::size_t i = 0; i < n; ++i) {
             if (ids[i] != 0) {
                 const std::int64_t sp = weapon_space(p, ids[i], 1, 1, 5, 0);
-                const std::int64_t v = cdiv((s16(at(r_.weapon, ids[i], 5)) - shield) * 10, sp);
+                const int stock = kDesignRacks[1];
+                const int shots = at(r_.weapon, ids[i], 1) == 1 ? r_.shots_for_rack(stock) : stock;
+                const std::int64_t v = cdiv((s16(at(r_.weapon, ids[i], 5)) - shield) * 10 * shots, sp * stock);
                 if (v > best) {
                     best = v;
                     bi = i;

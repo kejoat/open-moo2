@@ -92,11 +92,9 @@ public:
 
     // ---- weapons ----
     // Extra cost and space of ammunition, of modifiers (special and regular, percent pairs cost/space) and arcs.
-    [[nodiscard]] static int ammo_add(int ammo) noexcept;
     [[nodiscard]] static int lowest_bit(int mask, int limit = 15) noexcept;
     [[nodiscard]] std::pair<int, int> special_mods(int mods) const;
     [[nodiscard]] std::pair<int, int> regular_mods(int mods) const;
-    [[nodiscard]] static int arc_bonus(int kind, int arc) noexcept;
     [[nodiscard]] std::int64_t weapon_cost(int wid, int count, int arc, int ammo, int mods) const;
     [[nodiscard]] std::int64_t weapon_space(int p, int wid, int count, int arc, int ammo, int mods) const;
     // 0x6D1B4: the space of one weapon before miniaturization (the combat records' internal hit points read it)

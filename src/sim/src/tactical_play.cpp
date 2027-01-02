@@ -624,7 +624,7 @@ int TacticalBattle::move_missile(int m, int x, int y, int step) {
             pct += 0x32;
         }
         const int dmg = s16(static_cast<std::int64_t>(w_dmax(w)) * s16(pct) / 100);
-        const int cost = remaining / 20 * (w == 0x14 ? 5 : 15);
+        const int cost = remaining / 20 * r_.dissipation(w);
         if (s16(dmg - cost) <= 0) {
             kill_missile(m);
         }
@@ -707,7 +707,7 @@ int TacticalBattle::explosion_shots(int i) const {
 }
 
 // A blast around ship a at pixel (x, y): kinds 0..2 are the sphere weapons, 3 and 4 an exploding ship. It hits the
-// ships and stacks within half the width of the effect picture.
+// ships and stacks within their separate radii.
 void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
     RecordTable& S = ships();
     a = s16(a);
@@ -721,8 +721,10 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
     const int sound = kind == 3 ? rnd(10) : 0;
     const bool shown = listener_ && effects_on();
     const EffectPicture pic = kind >= 0 && kind <= 4 ? pictures_[static_cast<std::size_t>(kind)] : EffectPicture{};
-    const std::int64_t half = s16(pic.width / 2);
-    const std::int64_t r2 = static_cast<std::int32_t>(half * half);
+    const std::int64_t ship_radius = s16(blast_radius(kind, false));
+    const std::int64_t stack_radius = s16(blast_radius(kind, true));
+    const std::int64_t ship_radius_sq = ship_radius * ship_radius;
+    const std::int64_t stack_radius_sq = stack_radius * stack_radius;
     struct Hit {
         int ship;
         std::int64_t d2;
@@ -739,7 +741,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
             const int ay = std::abs(s16(py - cy));
             const std::int64_t d2 = static_cast<std::int32_t>(static_cast<std::int64_t>(s16(ax)) * s16(ax) +
                                                               static_cast<std::int64_t>(s16(ay)) * s16(ay));
-            if (d2 <= r2) {
+            if (d2 <= ship_radius_sq) {
                 hits.push_back({i, d2, (ax != ay ? std::max(ax, ay) : ax) / 20});
             }
         }
@@ -812,7 +814,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
     // Damage at squared distance d2, and the percent lost with the distance.
     // the rules part (combat.md 7d)
     static constexpr std::array<int, 3> kSphereWeapon = {0x2C, 0x24, 0x0D};
-    const auto damage = [&](std::int64_t d2) -> std::pair<int, int> {
+    const auto damage = [&](std::int64_t d2, std::int64_t radius_sq) -> std::pair<int, int> {
         if (kind < 3) {
             const CombatWeapon wp = r_.weapon(kind >= 0 ? kSphereWeapon[static_cast<std::size_t>(kind)] : 0);
             int tot = 0;
@@ -821,11 +823,11 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
             }
             return {s16(static_cast<std::int64_t>(s16(ordnance(S.u8(a, sf::owner)))) * tot / 100), 0};
         }
-        if (r2 == 0) {
+        if (radius_sq == 0) {
             ++faults_;  // the original divides by zero
             return {s16(shots), 0};
         }
-        return {s16(shots), s16(d2 * 100 / r2)};
+        return {s16(shots), s16(d2 * 100 / radius_sq)};
     };
     // Missile and fighter stacks in reach lose units.
     for (int j = 0; j < kTacticalStacks; ++j) {
@@ -839,8 +841,8 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
             const int my = s16(s16(K.i16(j, mf::y) - s16(s_.view_y * 20)) - cy);
             const std::int64_t d2 = static_cast<std::int64_t>(s16(std::abs(mx))) * s16(std::abs(mx)) +
                                     static_cast<std::int64_t>(s16(std::abs(my))) * s16(std::abs(my));
-            if (d2 <= r2) {
-                const auto [dmg, loss] = damage(d2);
+            if (d2 <= stack_radius_sq) {
+                const auto [dmg, loss] = damage(d2, stack_radius_sq);
                 const std::int64_t eff = static_cast<std::int64_t>(dmg) * (100 - s16(loss)) / 100;
                 const auto hp = c_.stack_hits(j, K.i16(j, mf::owner));
                 if (!hp) {
@@ -863,7 +865,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
     // The ships in reach, one hit per hull class + 1.
     std::vector<TacticalHarm> harm;
     for (const Hit& h : hits) {
-        const auto [dmg, loss] = damage(h.d2);
+        const auto [dmg, loss] = damage(h.d2, ship_radius_sq);
         int dd = static_cast<int>(static_cast<std::int64_t>(dmg) * (100 - s16(loss)) / 100);
         if (dd < 2) {
             dd = 1;
@@ -1308,7 +1310,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
     s_.current = i;
     s_.saved_cc = saved_cc;
     for (const int j : held) {
-        if (S.u8(j, sf::removed) == 0 && s16(range_to_ship(j, S.u8(j, sf::tractor_target))) > 4) {
+        if (S.u8(j, sf::removed) == 0 && s16(range_to_ship(j, S.u8(j, sf::tractor_target))) > r_.tractor_reach[0]) {
             S.w8(j, sf::tractor_target, 0xFF);
         }
     }
@@ -2308,7 +2310,9 @@ void TacticalBattle::launch_missile(int a, int t, int k, int flag) {
     if (w_kind(w) == 4) {
         K.w16(m, mf::count, c_.fighters_aboard(a, k));  // all, or those that came home
         c_.bays_full(a, k);
-        K.w8(m, mf::shots, w == 0x1C ? 1 : w == 0x1D ? 2 : w == 0x1E ? 1 : w == 0x1F ? 4 : K.u8(m, mf::shots));
+        if (w >= 0x1C && w <= 0x1F) {
+            K.w8(m, mf::shots, r_.fighter_shots[static_cast<std::size_t>(w - 0x1C)]);
+        }
     }
     // 1.31 sets this only in the launch that is shown, so the weapon does no damage in a bombardment (D33).
     if (full_strength_ && w == 0x28) {
@@ -2591,7 +2595,7 @@ void TacticalBattle::point_defence(int i, int x, int y, int m) {
             continue;  // switched off in every way; 1.31 fires whatever the switch says
         }
         const int w = S.i16(i, slot_off(k, sf::w_id));
-        const bool sphere = w == 0xD && saved[static_cast<std::size_t>(k)] >= 0 && sphere_safe(i);
+        const bool sphere = w == 0xD && saved[static_cast<std::size_t>(k)] >= 0 && sphere_safe(i, w);
         S.w8(i, slot_off(k, sf::w_state), 1);
         if ((w_kind(w) == 0 && (S.u16(i, slot_off(k, sf::w_mods)) & 4) != 0) || sphere || w == 0x21) {
             const int px = s16(x - ox);

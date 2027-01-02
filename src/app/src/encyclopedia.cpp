@@ -516,11 +516,13 @@ private:
             std::vector<ui::BookFact> facts{{tr("Space:", "Platz:"), std::format("{}", w[2])},
                                             {tr("Cost:", "Kosten:"), industry(std::format("{}", w[3]))}};
             if (w[1] == kMissile) {  // the mount itself is free, the shots are what is paid and carried
-                const std::array<std::int32_t, 2> shots{sim::ShipDesign::ammo_add(sim::kDesignRacks.front()),
-                                                        sim::ShipDesign::ammo_add(sim::kDesignRacks.back())};
-                facts = {
-                    {tr("Space by shots:", "Platz je Vorrat:"), by_hull(std::array{w[2] + shots[0], w[2] + shots[1]})},
-                    {tr("Cost by shots:", "Kosten:"), industry(by_hull(std::array{w[3] + shots[0], w[3] + shots[1]}))}};
+                facts = {{tr("Space by shots:", "Platz je Vorrat:"),
+                          by_hull(std::array{w[2] + d.rack_space.front(), w[2] + d.rack_space.back()})},
+                         {tr("Cost by shots:", "Kosten:"),
+                          industry(by_hull(std::array{w[3] + d.rack_cost.front(), w[3] + d.rack_cost.back()}))}};
+                if (d.rack_shots != sim::kDesignRacks) {
+                    facts.push_back({tr("Rack shots:", "Schussvorrat:"), by_hull(d.rack_shots)});
+                }
             }
             if (w[5] > 0) {
                 facts.push_back({tr("Highest damage:", "Höchster Schaden:"), std::format("{}", w[5])});

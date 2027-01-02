@@ -251,7 +251,7 @@ private:
             return;
         }
         window(p, [&](Surface& on) {
-            draw_tactical_target(on, scene_.art, scene_.panel.left, scene_.in_portrait, portrait);
+            draw_tactical_target(on, scene_.art, scene_.panel.left, scene_.in_portrait, scene_.rules, portrait);
         });
         ship_heading(p, scene_.panel.left.name);
         speed(p);
@@ -274,7 +274,7 @@ private:
         }
         const std::string word = text(kSpeed);
         Surface empty = bare_;
-        draw_tactical_target(empty, scene_.art, scene_.panel.left, scene_.in_portrait, nullptr);
+        draw_tactical_target(empty, scene_.art, scene_.panel.left, scene_.in_portrait, scene_.rules, nullptr);
         const std::int32_t from = p.from + kCorner, to = from + columns(s, word);
         bool free = true;
         for (std::int32_t y = kSpeedY; y < kSpeedY + kRows; ++y) {
@@ -294,7 +294,9 @@ private:
     void target_ship(const Place& p, int target, const TacticalPortrait& portrait) {
         if (target >= 0) {
             const TacticalPanelShip ship = tactical_panel_ship(scene_.state, target, scene_.design, &scene_.rules);
-            window(p, [&](Surface& on) { draw_tactical_target(on, scene_.art, ship, scene_.state, portrait); });
+            window(p, [&](Surface& on) {
+                draw_tactical_target(on, scene_.art, ship, scene_.state, scene_.rules, portrait);
+            });
             ship_heading(p, ship.name);
             return;
         }

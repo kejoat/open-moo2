@@ -13,11 +13,25 @@
 
 namespace openmoo2::sim {
 
-// fix.combat.sphere_reach: whether the blast of weapon w round ship i reaches the target, measured as the blast itself
-// is; nothing for other weapons, without the option, or when the size of the blast is not known.
+// The mod's radius, or half the width of the corresponding effect picture.
+int TacticalBattle::blast_radius(int kind, bool is_stack) const {
+    if (kind < 0 || kind >= static_cast<int>(pictures_.size())) {
+        return 0;
+    }
+    const auto index = static_cast<std::size_t>(kind);
+    const int own = (is_stack ? r_.blast_stacks : r_.blast_ships)[index];
+    return own == 0 ? pictures_[index].width / 2 : own;
+}
+
+// Whether the blast reaches the target. An explicit radius also governs aiming with the legacy reach option off.
 std::optional<bool> TacticalBattle::blast_reaches(int w, int i, int t, bool is_stack) const {
     const int kind = w == 0x2C ? 0 : w == 0x24 ? 1 : w == 0x0D ? 2 : -1;
-    if (!options_.sphere_reach || kind < 0 || pictures_[static_cast<std::size_t>(kind)].width <= 0) {
+    if (kind < 0) {
+        return std::nullopt;
+    }
+    const auto index = static_cast<std::size_t>(kind);
+    const int own = (is_stack ? r_.blast_stacks : r_.blast_ships)[index];
+    if (own == 0 && (!options_.sphere_reach || pictures_[index].width <= 0)) {
         return std::nullopt;
     }
     const RecordTable& S = ships();
@@ -27,7 +41,7 @@ std::optional<bool> TacticalBattle::blast_reaches(int w, int i, int t, bool is_s
     };
     const auto [x, y] = middle(i);
     const auto [tx, ty] = is_stack ? std::pair<int, int>{stacks().i16(t, mf::x), stacks().i16(t, mf::y)} : middle(t);
-    const std::int64_t dx = tx - x, dy = ty - y, half = pictures_[static_cast<std::size_t>(kind)].width / 2;
+    const std::int64_t dx = tx - x, dy = ty - y, half = blast_radius(kind, is_stack);
     return dx * dx + dy * dy <= half * half;
 }
 
@@ -45,14 +59,14 @@ bool TacticalBattle::jump_reaches(int i, int x, int y) const {
 
 // fix.combat.jump_breaks_beam: after a jump of ship i its holding beam, and those that hold it, let go out of reach.
 void TacticalBattle::release_far_beams(int i) {
-    constexpr int kBeamReach = 4;  // as after a flight (move_ship)
+    const int reach = r_.tractor_reach[0];  // as after a flight (move_ship)
     if (!options_.jump_breaks_beam) {
         return;
     }
     RecordTable& S = ships();
     for (int j = 0; j < count(); ++j) {
         const int held = S.u8(j, sf::tractor_target);
-        if (held != 0xFF && (j == i || held == i) && S.u8(j, sf::removed) == 0 && range_to_ship(j, held) > kBeamReach) {
+        if (held != 0xFF && (j == i || held == i) && S.u8(j, sf::removed) == 0 && range_to_ship(j, held) > reach) {
             S.w8(j, sf::tractor_target, 0xFF);
             OPENMOO2_LOG_DEBUG("sim", "jump: the beam of ship {} lets ship {} go", j, held);
         }

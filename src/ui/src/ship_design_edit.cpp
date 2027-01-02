@@ -730,6 +730,7 @@ void ShipDesignScreen::open_weapon(int slot) {
 // The list for the current filters. When it does not show the chosen weapon any more, "no weapon" is chosen.
 void ShipDesignScreen::fill_weapon_rows(bool first_time) {
     DesignWeaponBox& b = *weapon_;
+    b.rack_shots = design_.design_rules().rack_shots;
     const auto row_of = [&](int weapon) {
         const auto at = std::ranges::find(b.rows, weapon, &DesignWeaponRow::weapon);
         return at == b.rows.end() ? -1 : static_cast<int>(at - b.rows.begin());

@@ -12,7 +12,7 @@ namespace openmoo2::sim {
 class TacticalTestAccess {
 public:
     static void lose_defences(TacticalBattle& tb, int n) { tb.lose_defences(n); }
-    static bool sphere_safe(TacticalBattle& tb, int i) { return tb.sphere_safe(i); }
+    static bool sphere_safe(TacticalBattle& tb, int i) { return tb.sphere_safe(i, 0xD); }
     static bool stacks_incoming(TacticalBattle& tb, int i) { return tb.stacks_incoming(i); }
     // ship i, dx pixels beside its place, fires its defence at stack m
     static void point_defence(TacticalBattle& tb, int i, int dx, int m) {
@@ -42,8 +42,10 @@ public:
     static void black_holes(TacticalBattle& tb, int phase) { tb.black_holes(phase); }
     // What the computer expects of `units` of a stack weapon at ship t.
     static int expected_stack(TacticalBattle& tb, int t, int weapon, int units, int owner) {
-        return tb.expected_stack_damage(t, weapon, units, 0, owner);
+        return tb.expected_stack_damage(t, weapon, units, 0, owner, 0);
     }
+    // Fire one mount through the normal stack launch path.
+    static void launch(TacticalBattle& tb, int ship, int target) { tb.launch_missile(ship, target, 0, 0); }
     // What the computer sees in the missiles and fighters of a side, and in what they leave of the enemy's beams.
     static std::pair<int, int> stack_strength(TacticalBattle& tb, int side) { return tb.stack_strength(side); }
     // 1 = the computer thinks the missiles and fighters on their way to ship t destroy it.

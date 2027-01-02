@@ -794,8 +794,8 @@ namespace {
 
 // A ship window: name, portrait, sign, damage bars, stars and officer. `fit_name`: the Remake.
 void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const TacticalPanelShip& ship, std::int32_t x,
-                     std::int32_t name_x, const sim::TacticalState& state, const TacticalPortrait& portrait,
-                     bool fit_name) {
+                     std::int32_t name_x, const sim::TacticalState& state, const sim::CombatRules& rules,
+                     const TacticalPortrait& portrait, bool fit_name) {
     const auto& fonts = *art.fonts;
     render::TextStyle name = title_style(kTitleFont);
     std::int32_t name_down = 0;
@@ -821,7 +821,7 @@ void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const Tactic
         draw_battle_portrait(surface, *art.portraits, *picture, state.combat.ships, ship.ship,
                              ship.ship == 0 ? &garrison : nullptr, {x, kPortraitY},
                              state.true_signs && ship.ship > 0
-                                 ? std::optional{sim::combat_speed(state.combat, ship.ship)}
+                                 ? std::optional{sim::combat_speed(state.combat, rules, ship.ship)}
                                  : std::nullopt);
     }
     // With `signs`: whose it is, in the lower right corner of its window.
@@ -1048,8 +1048,9 @@ bool tactical_computer_plays(const sim::TacticalState& state, int ship) {
 
 // The window of the ship under the pointer, in the place of the systems.
 void draw_tactical_target(Surface& surface, const TacticalPanelArt& art, const TacticalPanelShip& ship,
-                          const sim::TacticalState& state, const TacticalPortrait& portrait, bool fit_name) {
-    draw_panel_ship(surface, art, ship, kRightX, kTitleX, state, portrait, fit_name);
+                          const sim::TacticalState& state, const sim::CombatRules& rules,
+                          const TacticalPortrait& portrait, bool fit_name) {
+    draw_panel_ship(surface, art, ship, kRightX, kTitleX, state, rules, portrait, fit_name);
 }
 
 // The window of a stack in the same place.
@@ -1095,7 +1096,7 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
         }
         return;
     }
-    draw_panel_ship(surface, art, panel.left, kLeftX, kNameX, state, portrait, panel.shorten_names);
+    draw_panel_ship(surface, art, panel.left, kLeftX, kNameX, state, rules, portrait, panel.shorten_names);
     for (const TacticalPanelLine& l : panel.lines) {
         const std::int32_t y = kListY + l.row * kTacticalRowH;
         const render::TextStyle s = shown_style(surface, l.look);
@@ -1127,7 +1128,7 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
         print_centred(surface, fonts, title_style(kTitleFont), 0xBB, 0x1A2, art.texts.message(tm::no_specials));
     }
     if (panel.right.ship >= 0) {
-        draw_tactical_target(surface, art, panel.right, state, portrait, panel.shorten_names);
+        draw_tactical_target(surface, art, panel.right, state, rules, portrait, panel.shorten_names);
         return;
     }
     if (panel.stack.stack >= 0) {

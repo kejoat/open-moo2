@@ -152,6 +152,7 @@ struct DesignWeaponBox {
     sim::DesignWeaponChoice choice{};  // weapon 0 = the "no weapon" row
     int kind = 0;                      // of the chosen weapon
     int allowed_mods = 0;
+    std::array<std::int32_t, 5> rack_shots = sim::kDesignRacks;
     std::vector<DesignWeaponRow> rows{};
     DesignListScroll scroll{};
 
