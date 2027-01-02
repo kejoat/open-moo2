@@ -575,7 +575,7 @@ eigene Worte dazuschreiben. Das Beispiel [`the-caravan`](design/campaign-format/
 
 - **Keine Medaillen, keine Spalte.** Eine Kampagne, in der keine Karte `medals` hat, zeigt keine, und eine, in der nichts Punkte gibt, hat keine Punkte, keine Summe und keinen Rang.
 - **Ohne `ranks`** hat das Spiel fünf eigene Namen: Kadett, Leutnant, Kapitän, Kommodore, Admiral. Sie gelten ab 0, 25, 50, 75 und 100 Prozent der Punkte, die die Ziele der Karten auf diesem Weg und sein Ende zusammen haben.
-- **Eine Niederlage** gibt keine Medaille. Ihre Seite sagt, warum die Karte verloren ist. Geht die Geschichte nicht weiter, hat die Seite zwei Knöpfe: noch einmal und aufhören.
+- **Eine Niederlage** gibt keine Medaille. Ihre Seite sagt, warum die Karte verloren ist. Beendet sie ein Ereignis von dir, weißt nur du, was geschehen ist: Schreib eine Zeile mit `"on": "lost"`, sonst sagt die Seite nur, dass ein Ereignis der Geschichte die Karte beendet hat, und die Prüfung erinnert dich daran. Geht die Geschichte nicht weiter, hat die Seite zwei Knöpfe: noch einmal und aufhören.
 - **Ein neuer Versuch kostet nichts,** aber die Urkunde nennt die Versuche und die Spielzüge, die sie gebraucht haben.
 - **Die Spielzeit** wird gezeigt und nie bewertet.
 - **Die nicht gesehenen Wege** werden nur gezählt, ihre Titel stehen nicht da. Was die Antworten am Anfang verschlossen haben, zählt nicht.

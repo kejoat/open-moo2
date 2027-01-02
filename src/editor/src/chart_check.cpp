@@ -193,7 +193,7 @@ Words called_rule(const Document& document, const std::string& station, const Pa
                   const GalaxyFacts* galaxy, const RuleNames& data) {
     constexpr std::array kFaults{Fault::true_at_once,  Fault::start_is_enough,  Fault::goal_too_late,
                                  Fault::goal_too_high, Fault::goal_lost_before, Fault::never_again,
-                                 Fault::no_own_words,  Fault::waits_in_circle};
+                                 Fault::no_own_words,  Fault::waits_in_circle,  Fault::defeat_untold};
     if (std::ranges::find(kFaults, fault) == kFaults.end() || at.size() < 2) {
         return {};
     }

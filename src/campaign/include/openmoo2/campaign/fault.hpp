@@ -63,6 +63,7 @@ enum class Fault : std::uint8_t {
     waits_in_circle,       // goal or event; what it waits for waits for it
     waits_for_victory,     // -; an event, a goal or a defeat waits some turns after the only required goal
     scene_not_here,        // scene; a condition of the map waits for it, and the map never shows it
+    defeat_untold,         // goal or event; it ends the map as a defeat, and no line of the page says why
     asked_for_alone,       // -; the condition stands without a turn that comes by itself
     // words
     text_missing,             // key, language; in the default language

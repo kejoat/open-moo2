@@ -146,6 +146,24 @@ TEST_CASE("campaign checks: a map that waits for an event or a talk of another r
     }
 }
 
+TEST_CASE("campaign checks: a defeat by an event needs a word of the author (#3048)", "[campaign]") {
+    const std::string lost = "{ \"do\": \"end_map\", \"outcome\": \"lost\" }";
+    const std::string note = "\"hello\" ends the map as a defeat";
+    const auto of = [&](const std::string& then, std::string_view lines = {}) {
+        std::string json = with(small_campaign(), kMessage, then);
+        if (!lines.empty()) {
+            json = with(std::move(json), "\"places\":", std::string{lines} + "\"places\":");
+        }
+        return warnings_of(small_files(json));
+    };
+    CHECK(contains(of(lost), note));
+    CHECK_FALSE(contains(of(std::string{kMessage} + ", " + lost), note));  // somebody says it right before
+    CHECK_FALSE(contains(of("{ \"do\": \"end_map\", \"outcome\": \"won\" }"), note));
+    CHECK_FALSE(contains(of(lost, "\"result_lines\": [{ \"on\": \"lost\", \"text\": \"hello\" }], "), note));
+    // Without "on" a line stands on no page of a defeat.
+    CHECK(contains(of(lost, "\"result_lines\": [{ \"text\": \"hello\" }], "), note));
+}
+
 TEST_CASE("campaign checks: an answer that only one race can give wins the map for nobody else", "[campaign]") {
     const std::string only = "{ \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [5] }";
     // A talk whose first answer does `then` and asks for `needs`; the second one leads to another talk.

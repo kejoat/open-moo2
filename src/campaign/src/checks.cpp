@@ -645,6 +645,27 @@ private:
         }
     }
 
+    // A goal or an event that ends the map as a defeat. The page behind it has a plain sentence of the game then: what
+    // has happened only the author can say, with a line of the page or a word right before it (#3048).
+    void untold_defeats(const Map& m) {
+        if (std::ranges::any_of(m.result_lines, [](const CardLine& l) { return l.on == sim::kMissionLost; })) {
+            return;
+        }
+        const auto look = [&](const auto& part) {
+            const auto is = [&](auto of) { return std::ranges::any_of(part.then, of); };
+            if (is([](const Effect& e) {
+                    return e.kind == CampaignOrderKind::end_map && e.text == sim::kMissionLost;
+                }) &&
+                !is([](const Effect& e) {
+                    return e.kind == CampaignOrderKind::message || e.kind == CampaignOrderKind::show_scene;
+                })) {
+                problem(part.line, Fault::defeat_untold, {part.id}, true);
+            }
+        };
+        std::ranges::for_each(m.goals, look);
+        std::ranges::for_each(m.triggers, look);
+    }
+
     // Whether the effect ends the map, itself or by a goal it reaches; `seen` = the goals looked at, each once.
     static bool ends_map(const Map& m, const Effect& e, std::set<std::string_view>& seen) {
         if (e.kind != CampaignOrderKind::end_goal) {
@@ -789,6 +810,7 @@ private:
         if (!won) {
             problem(s.line, Fault::victory_leads_nowhere, {});
         }
+        untold_defeats(m);
         for (const std::string& r : results_) {
             const bool led = std::ranges::any_of(s.links, [&](const Link& l) { return l.on.empty() || l.on == r; });
             if (!led && r != sim::kMissionLost && r != sim::kMissionWon) {

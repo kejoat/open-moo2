@@ -1034,6 +1034,28 @@ TEST_CASE("campaign game: a defeat without a rule of the author says why (#1212)
     CHECK_FALSE(contains(his, "council"));
 }
 
+TEST_CASE("campaign game: a defeat by an event of the story is said so, unless its author does (#3048)",
+          "[app][campaign]") {
+    constexpr std::string_view kOurs = "An event of the story has ended the map";
+    const auto page = [](const std::string& json, bool missed, Language language = Language::english) {
+        Game g = running_game("campaign-story-lost", save::SidecarMode::modern);
+        g.session.language = language;
+        put_campaign(g.session, json);
+        if (missed) {
+            auto game = std::make_shared<app::CampaignGame>(*g.session.campaign);
+            game->state.goals[0].state = sim::GoalState::failed;
+            game->state.goals[0].shown = true;
+            g.session.campaign = game;
+        }
+        return result_words(g.session, {.station = "first", .result = "lost", .turns = 4});
+    };
+    CHECK(contains(page(patient(), false), kOurs));
+    CHECK(contains(page(patient(), false, Language::german), "Ein Ereignis der Geschichte hat die Karte beendet"));
+    CHECK_FALSE(contains(page(patient(), true), kOurs));  // the missed goal stands there
+    const std::string line = "\"result_lines\": [{ \"on\": \"lost\", \"text\": \"first.title\" }], \"places\":";
+    CHECK_FALSE(contains(page(test::with(patient(), "\"places\":", line), false), kOurs));
+}
+
 TEST_CASE("campaign game: another galaxy by rule tables of one's own is said so (#1214)", "[app][campaign]") {
     Game g = running_game("campaign-own-rules", save::SidecarMode::modern);
     const auto package = campaign::open_package(test::small_files(test::with(

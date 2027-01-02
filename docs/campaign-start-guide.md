@@ -574,7 +574,7 @@ your own. The sample [`the-caravan`](design/campaign-format/the-caravan/campaign
 
 - **No medals, no column.** A campaign in which no map has `medals` shows none, and one in which nothing gives points has no points, no sum and no rank.
 - **Without `ranks`** the game has five names of its own: Cadet, Lieutenant, Captain, Commodore, Admiral. They begin at 0, 25, 50, 75 and 100 per cent of the points that the goals of the maps on this way and its ending have together.
-- **A defeat** gives no medal. Its page says why the map is lost. When the story does not go on, the page has two buttons, try again and leave.
+- **A defeat** gives no medal. Its page says why the map is lost. When an event of yours ends it, only you know what has happened: write a line with `"on": "lost"`, else the page says just that an event of the story has ended the map, and the check reminds you. When the story does not go on, the page has two buttons, try again and leave.
 - **Trying again costs nothing,** but the card tells the attempts and the turns they took.
 - **Playing time** is shown and never judged.
 - **The ways not seen** are only counted, their titles are not told. What the answers at the start have closed does not count.

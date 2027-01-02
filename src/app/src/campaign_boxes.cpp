@@ -1275,6 +1275,18 @@ ui::CampaignResultPage result_page(const Session& session, const CampaignGame& g
                                                       game.run.level, result.result)) {
         out.lines.push_back(words.say(key));
     }
+    // An order of the story has ended the map: neither a missed goal nor a line of the author tells it (#3048).
+    const auto missed = [&](std::size_t i) {
+        return map.goals[i].required && game.state.goals[i].state == sim::GoalState::failed;
+    };
+    bool told = !out.why.empty() || !out.lines.empty();
+    for (std::size_t i = 0; i < map.goals.size() && i < game.state.goals.size(); ++i) {
+        told = told || missed(i);
+    }
+    if (result.result == sim::kMissionLost && !told) {
+        out.why.push_back(
+            say("An event of the story has ended the map", "Ein Ereignis der Geschichte hat die Karte beendet"));
+    }
     out.go = again ? say("Try again", "Noch einmal") : say("Continue", "Weiter");
     out.leave = again ? say("Leave", "Aufhören") : std::string{};
     return out;
