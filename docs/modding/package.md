@@ -6,7 +6,7 @@ A zip archive with the ending `.ommod`, or a folder with the same content while 
 busy-yards.ommod
 ├── mod.json                     the head (needed)
 ├── text/en.json, text/de.json   the words of the mod: title, summary (needed for the default language)
-├── rules/yards.json             numbers; as many files as you like, any name
+├── rules/yards.json             numbers and switches of the rules (rules.md); as many files as you like, any name
 ├── music/battle-1.wav           music in place of the game's, WAV, FLAC or OGG (sounds.md lists the names)
 ├── sounds/click.wav             sounds in place of the game's
 ├── names/en.json, names/de.json names for things of the game (names.md)
@@ -211,7 +211,7 @@ end)
    left out because of one that does not count itself: with A not with B and B not with C, only B is left out. In a circle of such mods the upper one stays.
 3. What others need comes first, then the hints in `after` (in a circle of hints the player's order decides who begins), then the player's order in the window. So a mod that needs another one counts after it, also
    when the player has put it above.
-4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number. The same goes for sounds, file by file, and for names, thing by thing.
+4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number. The same goes for switches of the rules, setting by setting, for sounds, file by file, and for names, thing by thing.
 5. Mods that need each other in a circle are left out. Of two versions of one mod the upper one in the list counts.
 
 ## Limits
@@ -224,7 +224,7 @@ end)
 | growth when unpacked | at most 100 times (files above 64 KiB) |
 | names of files | small letters, digits, `_`, `-`, one ending, at most 100 characters with the folders; only the folders above |
 | texts | no signs that cannot be seen or turn the direction of the text; 5000 in one language, 4000 characters each |
-| one number | in one file only: the same number in two files of `rules/` is a mistake |
+| one number, one switch | in one file only: the same one in two files of `rules/` is a mistake |
 
 ## Check number
 
@@ -255,6 +255,9 @@ Each names the file and the line. The most common:
 | `there is no rule "..."` | `openmoo2-tool mod rules` lists all names |
 | `"..." is no place of this table` | the message names the first and the last place |
 | `"..." must be a whole number from 0 to 30000` | no fraction, no quotation marks |
+| `there is no switch "..."`, `the switch "..." is not offered for a new game` | `openmoo2-tool mod switches` lists all that a mod can set |
+| `"..." must be true or false` | no quotation marks, no 0 or 1 |
+| `"..." and "..." exclude each other: only one of them can be true` | two steps of one setting: [`rules.md`](rules.md#switches) |
 | `"..." and "..." mean the same number` | a note, not a mistake: [`rules.md`](rules.md) "Pairs" |
 | `"..." must be a kind and a number like building:7`, `there is no "building:49"` | [`names.md`](names.md) has the kinds and their numbers |
 | `"..." has signs that the letters of the game do not have in every language` | the message names them: write the name without them |

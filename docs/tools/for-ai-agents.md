@@ -342,7 +342,7 @@ say).
 ### mod check
 
 `openmoo2-tool --json mod check FILE|FOLDER [--rules DIR]`: whether the game can use a mod. `data`: `id`, `version`, `title`, `sha256` (empty for
-a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `sounds`: `[{"file", "what", "seconds", "rate", "channels", "bits", "kind"}]`
+a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `switches`: the same with true (on) or false (`before` = what the Remake recommends), `sounds`: `[{"file", "what", "seconds", "rate", "channels", "bits", "kind"}]`
 (`kind`: WAV, FLAC or OGG; an OGG file has no bits, 16 stand there), `script`: `null` or
 `{"bytes", "moments", "instructions", "all_tried", "window"}` (tried without a game, `instructions` = the most one event took; `window`: `null` or
 `{"bytes", "instructions", "panel_instructions"}`, the most that filling its page and one of its panels took),
@@ -358,6 +358,11 @@ a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `sounds
 
 `openmoo2-tool --json mod rules [BEGINNING] [--rules DIR]`: every table of the rules a mod can change. `data`: `tables`: `[{"name", "rows",
 "columns", "lowest", "highest", "values"}]`, `values` row by row. Error: `no-such-rule`.
+
+### mod switches
+
+`openmoo2-tool --json mod switches [BEGINNING]`: every switch of the rules a mod can set for a new game. `data`: `switches`: `[{"name", "recommended",
+"what", "not_with"}]`, `recommended` = true or false, `not_with` = the names that cannot be on together with it. Error: `no-such-switch`.
 
 ### mod sounds
 
