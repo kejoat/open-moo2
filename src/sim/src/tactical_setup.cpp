@@ -242,12 +242,16 @@ void Setup::internal_space(int i) {
             continue;
         }
         const ShipDesign sd(dr(), design_);
-        const int space =
-            s16(sd.weapon_space_no_mini(w, S.u8(i, slot_field(k, sf::w_arc)), S.i16(i, slot_field(k, sf::w_ammo)),
-                                        S.i16(i, slot_field(k, sf::w_mods))));
+        const int rack = S.i16(i, slot_field(k, sf::w_ammo));
+        const int space = s16(
+            sd.weapon_space_no_mini(w, S.u8(i, slot_field(k, sf::w_arc)), rack, S.i16(i, slot_field(k, sf::w_mods))));
         const int per = space / 10 < 2 ? 1 : s16(space / 10);
         S.w16(i, kWeaponUnitHp + 2 * k, per);
         S.w16(i, kWeaponHp + 2 * k, kept16(dr().stop_sums, S.u8(i, slot_field(k, sf::w_count)) * per));
+        if (wkind(w) == 1) {
+            // The rack identifier determined the internal space. The battle now keeps the loaded shot count.
+            S.w16(i, slot_field(k, sf::w_ammo), dr().shots_for_rack(rack));
+        }
     }
     for (int k = 0; k < 8; ++k) {
         S.w16(i, kSpecialHp + 2 * k, 0);

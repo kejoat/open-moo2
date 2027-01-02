@@ -525,6 +525,85 @@ TEST_CASE("mods: a battle goes on when no shot at a missile counts", "[mods][tur
     CHECK(tally.played == 20);
 }
 
+TEST_CASE("weapon mods: battle turns end with each new number alone and with numbers combined",
+          "[mods][.weapon-mod-stress]") {
+    std::vector<Change> bounds;
+    for (const auto& entry : battle_rule_defaults::rows) {
+        const auto limit = test::shipped_limits().at(std::string{entry.name});
+        for (std::size_t c = 0; c < entry.values.size(); ++c) {
+            for (const auto value : {limit.lowest, limit.highest}) {
+                if (value != entry.values[c]) {
+                    bounds.push_back({.table = std::string{entry.name}, .place = c, .value = value});
+                }
+            }
+        }
+    }
+    // The second late game uses calculated combat; the first has tactical combat with real fleet attacks.
+    const auto run = [](const std::vector<Change>& changes) {
+        const Tables tables = with_changes(changes);
+        REQUIRE(tables);
+        Tally tally;
+        for (std::size_t i = 0; i < 2; ++i) {
+            const Case& c = late_games()[i];
+            INFO("late game " << i);
+            (void)outcome(c.game, rules_with(tables, c.options), 1, tally);
+        }
+        INFO(summary(tally));
+        CHECK(tally.played == 2);
+        CHECK(tally.stopped == 0);
+    };
+    for (const auto& change : bounds) {
+        INFO(words(change));
+        run({change});
+    }
+    std::mt19937 rng(Catch::getSeed());
+    for (int i = 0; i < 32; ++i) {
+        CAPTURE(i);
+        std::vector<Change> changes;
+        std::string description;
+        for (int j = 0; j < 20; ++j) {
+            Change change = bounds[static_cast<std::size_t>(rng()) % bounds.size()];
+            const auto limit = test::shipped_limits().at(change.table);
+            change.value = std::uniform_int_distribution<std::int32_t>(limit.lowest, limit.highest)(rng);
+            description += words(change) + "\n";
+            changes.push_back(std::move(change));
+        }
+        INFO(description);
+        run(changes);
+    }
+}
+
+TEST_CASE("weapon mods: a saved ship's rack choice loads the modded shots into battle", "[mods][weapon-mods]") {
+    const Tables tables = with_changes({{.table = "design.rack_shots", .place = 1, .value = 17},
+                                        {.table = "design.rack_space", .place = 1, .value = 60}});
+    REQUIRE(tables);
+    const auto state = save::to_turn_state(late_games().front().game, "rack test");
+    REQUIRE(state);
+    sim::EconomyState fleets;
+    fleets.players = state->players;
+    fleets.ships = state->ships;
+    fleets.leaders = state->leaders;
+    fleets.num_players = state->num_players;
+    fleets.num_ships = state->num_ships;
+    constexpr int kFirstWeapon = 0x1C;
+    fleets.ships.w16(0, kFirstWeapon, 14);
+    fleets.ships.w16(0, kFirstWeapon + 5, 0);
+    fleets.ships.w8(0, kFirstWeapon + 7, 5);
+    sim::TacticalCampaign campaign;
+    campaign.combat = &tables->combat;
+    campaign.tactical = &tables->tactical;
+    campaign.design = &tables->design;
+    campaign.setup = &tables->tactical_setup;
+    campaign.num_players = state->num_players;
+    const sim::RecordTable armed = sim::campaign_ship_record(fleets, 0, campaign);
+    const int ammo = sim::sf::weapon(0, sim::sf::w_ammo);
+    CHECK(armed.i16(0, ammo) == 17);
+    CHECK(armed.i16(0, sim::sf::weapon_unit_hp) == 6);
+    campaign.design = &test::shipped_rules().design;
+    CHECK(sim::campaign_ship_record(fleets, 0, campaign).i16(0, ammo) == 5);
+    CHECK(fleets.ships.u8(0, kFirstWeapon + 7) == 5);
+}
+
 // A third of the tables and one number of each, others with each --rng-seed. The hidden test below takes all.
 TEST_CASE("mods: some numbers alone at their limits", "[mods][turn]") {
     std::map<std::string, std::vector<Change>> by_table;

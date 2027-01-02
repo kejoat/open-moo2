@@ -872,9 +872,14 @@ void DesignWeaponBox::draw(Surface& surface, const DesignBoxArt& art, const rend
     sprite(surface, art.arc_box, {kWeaponX + 29, l.low + 70});
     if (racks()) {
         sprite(surface, art.arc_pictures[4], {kWeaponX + 33, l.low + 73});
-        for (std::size_t k = 0; k < 5; ++k) {
-            sprite(surface, art.rack_texts[k][static_cast<int>(k) == choice.rack ? 1 : 0],
-                   {kWeaponX + 127, l.low + 88 + 15 * static_cast<int>(k)});
+        for (std::size_t k = 0; k < rack_shots.size(); ++k) {
+            const bool selected = static_cast<int>(k) == choice.rack;
+            const Point at{kWeaponX + 127, l.low + 88 + 15 * static_cast<int>(k)};
+            if (rack_shots[k] == sim::kDesignRacks[k]) {
+                sprite(surface, art.rack_texts[k][selected ? 1 : 0], at);
+            } else {
+                print(surface, fonts, design_text_style(2, 85, selected ? 91 : 87), at, std::to_string(rack_shots[k]));
+            }
         }
     } else {
         // The arc whose bit is set; its picture stays from the weapon before when none is chosen.

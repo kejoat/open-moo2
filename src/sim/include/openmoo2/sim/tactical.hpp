@@ -390,6 +390,7 @@ private:
     [[nodiscard]] std::array<int, 4> near_cell(int i) const;
     // Repairs of movement and boarding (tactical_fixes.cpp), each behind its own option.
     [[nodiscard]] std::optional<bool> blast_reaches(int w, int i, int t, bool is_stack) const;
+    [[nodiscard]] int blast_radius(int kind, bool is_stack) const;
     [[nodiscard]] int planet_cells() const;
     [[nodiscard]] bool jump_reaches(int i, int x, int y) const;
     void release_far_beams(int i);
@@ -414,7 +415,7 @@ private:
 
     // estimates (tactical_ai.cpp)
     [[nodiscard]] int expected_beam_damage(int a, int k, int t, int units, int rng, int is_stack);
-    [[nodiscard]] int expected_stack_damage(int t, int w, int units, int mods, int owner);
+    [[nodiscard]] int expected_stack_damage(int t, int w, int units, int mods, int owner, int cells);
     [[nodiscard]] int volley(std::int64_t damage) const;
     [[nodiscard]] std::int64_t favoured(std::int64_t worth, int times) const;
     [[nodiscard]] int expected_special(int a, int t, int w, int units, int r, int is_stack);
@@ -434,7 +435,7 @@ private:
     [[nodiscard]] int stack_damage_value(int w, int owner, int side) const;
     [[nodiscard]] int will_damage(int i, int k) const;
     [[nodiscard]] bool stacks_incoming(int i) const;
-    [[nodiscard]] bool sphere_safe(int a) const;
+    [[nodiscard]] bool sphere_safe(int a, int weapon) const;
     [[nodiscard]] int stack_target_value(int a, int k, int with_range);
     [[nodiscard]] std::pair<int, int> ship_fire_target(int a, int prev);
     [[nodiscard]] std::pair<int, int> stack_fire_target(int a);

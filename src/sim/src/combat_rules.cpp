@@ -8,10 +8,27 @@
 namespace openmoo2::sim {
 
 using namespace rule_read;
+namespace defaults = battle_rule_defaults;
 
 // Reads every table; fails on a missing row or a value out of range.
 Expected<CombatRules, std::string> CombatRules::from_rule_file(const RuleFile& f) {
     CombatRules r;
+    OPENMOO2_TRY(battle_row(f, defaults::missile_speed, r.missile_speed));
+    OPENMOO2_TRY(battle_row(f, defaults::missile_defence, r.missile_defence));
+    OPENMOO2_TRY(battle_row(f, defaults::missile_hp, r.missile_hp));
+    OPENMOO2_TRY(battle_row(f, defaults::fighter_speed, r.fighter_speed));
+    OPENMOO2_TRY(battle_row(f, defaults::fighter_hp, r.fighter_hp));
+    OPENMOO2_TRY(battle_row(f, defaults::fighter_shots, r.fighter_shots));
+    OPENMOO2_TRY(battle_row(f, defaults::flyer_defence, r.flyer_defence));
+    OPENMOO2_TRY(battle_row(f, defaults::torpedo_hp, r.torpedo_hp));
+    OPENMOO2_TRY(battle_row(f, defaults::torpedo_loss, r.torpedo_loss));
+    OPENMOO2_TRY(battle_row(f, defaults::tractors, r.tractors));
+    OPENMOO2_TRY(battle_row(f, defaults::reach, r.reach));
+    OPENMOO2_TRY(battle_row(f, defaults::tractor_reach, r.tractor_reach));
+    OPENMOO2_TRY(battle_row(f, defaults::blast_ships, r.blast_ships));
+    OPENMOO2_TRY(battle_row(f, defaults::blast_stacks, r.blast_stacks));
+    OPENMOO2_TRY(battle_row(f, defaults::speed_bonus, r.speed_bonus));
+    OPENMOO2_TRY(battle_row(f, defaults::minimum_speed, r.minimum_speed));
     OPENMOO2_TRY(row(f, "combat.range_to_hit", r.range_to_hit, -200, 200));
     OPENMOO2_TRY(row(f, "combat.range_damage", r.range_damage, -200, 200));
     OPENMOO2_TRY(matrix(f, "combat.crew", r.crew, 0, 30000));

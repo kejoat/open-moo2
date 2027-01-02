@@ -3,9 +3,11 @@
 // Our rule table files: parsing, merging a base set, applying overlays and the hash of a set.
 #include "openmoo2/core/rule_file.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 
+#include "openmoo2/core/battle_rule_defaults.hpp"
 #include "openmoo2/core/colony_rule_defaults.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
@@ -245,8 +247,14 @@ std::string rule_place(std::string_view table, std::uint32_t rows, std::uint32_t
 std::string rule_set_hash(const RuleFile& rules) {
     Sha256 h;
     for (const auto& [name, table] : rules.tables) {
-        // What a colony gets stood in the program before: with the values of then the rules are the same (#2943).
-        if (colony_rule_defaults::same_as_before(name, table)) {
+        // What a colony gets (#2943) and how battles go (#2948) stood in the program before: a table with the values of
+        // then says nothing new.
+        const bool battles_as_before =
+            table.rows == 1 && std::ranges::any_of(battle_rule_defaults::rows, [&](const auto& row) {
+                return name == row.name && table.cols == row.values.size() &&
+                       std::ranges::equal(table.values, row.values);
+            });
+        if (battles_as_before || colony_rule_defaults::same_as_before(name, table)) {
             continue;
         }
         std::string line = name + " " + std::to_string(table.rows) + " " + std::to_string(table.cols);

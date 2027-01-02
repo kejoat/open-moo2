@@ -19,7 +19,10 @@ constexpr int kMissed = -1000;  // a roll below every threshold
 // ---- beam to-hit and damage (0x39406, 0x39434, 0x394f7) ------------------------------------------------------------
 // Base to-hit of a beam at a range band.
 int Combat::range_to_hit(int i, int band) const {
-    const int b = has_special(i, sp::range_third) == 1 ? static_cast<int>(s16(band) / 3) : s16(band);
+    int b = has_special(i, sp::range_third) == 1 ? static_cast<int>(s16(band) / 3) : s16(band);
+    if (r_.reach[0] != battle_rule_defaults::reach.values[0]) {
+        b = std::min(b, static_cast<int>(r_.range_to_hit.size()) - 1);
+    }
     if (b < 0 || b >= 9) {
         return 0;  // the model would raise here; a valid state never gets here
     }
@@ -43,8 +46,10 @@ std::pair<int, int> Combat::beam_modifiers(int i, int band, int mods, int weapon
     if (has_special(i, sp::beam_plus50) != 0) {
         pct += 50;
     }
-    if ((mods & 0x20) == 0 && (wflags & 4) == 0 && band >= 0 && band < 9) {
-        pct += r_.range_damage[static_cast<std::size_t>(band)];
+    const int last = static_cast<int>(r_.range_damage.size()) - 1;
+    const int damage_band = r_.reach[0] != battle_rule_defaults::reach.values[0] ? std::min(band, last) : band;
+    if ((mods & 0x20) == 0 && (wflags & 4) == 0 && damage_band >= 0 && damage_band <= last) {
+        pct += r_.range_damage[static_cast<std::size_t>(damage_band)];
     }
     if ((mods & 4) != 0) {
         hit = s16(hit + 25);

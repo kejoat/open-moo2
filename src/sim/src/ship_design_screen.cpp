@@ -11,17 +11,17 @@ namespace openmoo2::sim {
 namespace {
 
 constexpr int kPlayerColour = 0x26;
-constexpr int kFastShipsSpeed = 4;  // combat speed the fast ships trait adds, as the battle counts it
 
 // Adds the traits of the race to the numbers of a design: what the finished ship has (ship_details, combat_speed).
-void add_race_traits(ShipDesignView& v, const RecordTable& players, int p, int parsecs, bool whole_evasion) {
+void add_race_traits(ShipDesignView& v, const RecordTable& players, int p, int parsecs, int fast_speed,
+                     bool whole_evasion) {
     const int defence = players.i8(p, dsg::kPlAcc1);
     v.beam_attack += players.i8(p, dsg::kPlAcc2);
     v.beam_defense += defence;
     v.missile_evasion += whole_evasion ? defence : defence / 2;  // the original's ship window halves it
     if (players.u8(p, dsg::kPlOfficerFtl) != 0) {                // the fast ships trait
-        v.combat_speed += kFastShipsSpeed;
-        v.beam_defense += 5 * kFastShipsSpeed;
+        v.combat_speed += fast_speed;
+        v.beam_defense += 5 * fast_speed;
         v.parsecs += parsecs;
     }
 }
@@ -150,7 +150,7 @@ ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRule
     }
     int speed = v.combat_speed;
     if (!fixed && ShipDesign::has_special(t, kSpecialSpeed)) {
-        speed += 5;
+        speed += design.speed_bonus[2];
     }
     int defence = speed * 5;
     int missile = 0;
@@ -175,7 +175,11 @@ ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRule
     v.missile_evasion = missile;
     if (design.race_traits_shown) {
         // Without the fix the ship window of 1.31 leaves the parsecs of the trait out: the same number here (#2872).
-        add_race_traits(v, players, p, fixed ? design.race_parsecs : 0, fixed);
+        add_race_traits(v, players, p, fixed ? design.race_parsecs : 0, design.speed_bonus[3], fixed);
+    }
+    if (v.combat_speed > 0 && v.combat_speed < combat.minimum_speed[0]) {
+        v.beam_defense += (combat.minimum_speed[0] - v.combat_speed) * 5;
+        v.combat_speed = combat.minimum_speed[0];
     }
     // The weapon and special system lines of the filled slots.
     for (int k = 0; k < kDesignScreenWeaponSlots; ++k) {
@@ -189,8 +193,9 @@ ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRule
         w.count = t.i16(0, kTWCount + 2 * k);
         w.arc = t.u8(0, kTWArc + k);
         w.mods = t.u16(0, kTWMods + 2 * k);
-        w.ammo = t.u8(0, kTWAmmo + k);
         w.kind = cell(design.weapon, id, 1, kDesignWeapons);
+        const int rack = t.u8(0, kTWAmmo + k);
+        w.ammo = w.kind == 1 ? design.shots_for_rack(rack) : rack;
         const auto each = [&](std::uint32_t total) {
             const int e = w.count == 0 ? 0 : static_cast<int>(static_cast<std::int32_t>(total) / w.count);
             return e < 2 ? 1 : e;

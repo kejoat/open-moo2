@@ -413,7 +413,7 @@ void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int 
     const int best_missile = hooks.best_missile(p), best_beam = hooks.best_beam(p), best_bomb = hooks.best_bomb(p);
     const int shield = hooks.best_shield(p);
     const int comp_att = hooks.best_beam_attack(p);
-    int def_base = (hooks.best_drive(p) - 1) * 10;
+    int def_base = (hooks.best_drive(p) - 1) * r_.speed_bonus[0] * 5;
     if (!lay.special(p)) {
         if (p < 0) {  // reads the record before the player table (quirk)
             fault();

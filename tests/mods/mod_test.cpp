@@ -4,6 +4,7 @@
 #include "openmoo2/mods/mod.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <format>
@@ -61,6 +62,36 @@ std::vector<std::string> ids(const Wish& wish, const mods::LoadOrder& order) {
 }
 
 }  // namespace
+
+TEST_CASE("weapon mods: shipped battle defaults preserve older rule hashes", "[mods][rules][weapon-mods]") {
+    const RuleFile& base = *test::shipped_rules().numbers;
+    RuleFile old = base;
+    for (const auto& entry : battle_rule_defaults::rows) {
+        REQUIRE(old.tables.erase(std::string{entry.name}) == 1);
+    }
+    CHECK(rule_set_hash(old) == rule_set_hash(base));
+    const auto legacy = content::game_rules_of(old);
+    REQUIRE(legacy);
+    CHECK(legacy->combat == test::shipped_rules().combat);
+    CHECK(legacy->design.rack_shots == test::shipped_rules().design.rack_shots);
+    const auto changed = with_rule_changes(base, std::array{std::string{"design.rack_shots 0 1 13"}});
+    REQUIRE(changed);
+    CHECK(rule_set_hash(*changed) != rule_set_hash(old));
+}
+
+TEST_CASE("weapon mods: check names bad values and a mismatched drive pair", "[mods][rules][weapon-mods]") {
+    for (const auto& row : battle_rule_defaults::rows) {
+        const auto limit = test::shipped_limits().at(std::string{row.name});
+        const auto key = rule_place(row.name, limit.rows, limit.cols, 0, 0);
+        const auto json = std::format("\"{}\": {}", key, limit.highest + 1);
+        CHECK(says(of_numbers(json), key));
+    }
+    const auto read = test::read_mod(mod_files("test.drive-pair", R"("movement.drive.0.1": 8)"));
+    REQUIRE(read.mod);
+    REQUIRE(read.problems.size() == 1);
+    CHECK(says(read.problems.front().sentence(Language::english), "design.drive.1.25"));
+    CHECK(says(read.problems.front().sentence(Language::german), "design.drive.1.25"));
+}
 
 TEST_CASE("mods: every table the program reads has limits, and every number can be named", "[mods][rules]") {
     const RuleFile& base = *test::shipped_rules().numbers;

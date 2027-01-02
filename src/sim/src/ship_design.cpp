@@ -182,23 +182,6 @@ std::int64_t ShipDesign::space_given_m(std::int64_t v, std::int64_t level, int c
 }
 
 // ---- weapons ------------------------------------------------------------------------------------------------------
-int ShipDesign::ammo_add(int ammo) noexcept {
-    switch (ammo & 0xFFFF) {
-        case 2:
-            return 10;
-        case 5:
-            return 20;
-        case 10:
-            return 30;
-        case 15:
-            return 35;
-        case 20:
-            return 40;
-        default:
-            return 0;
-    }
-}
-
 int ShipDesign::lowest_bit(int mask, int limit) noexcept {
     for (int i = 0; i < limit; ++i) {
         if (((mask >> i) & 1) != 0) {
@@ -236,30 +219,31 @@ std::pair<int, int> ShipDesign::regular_mods(int mods) const {
     return {kept16(r_.stop_sums, a), kept16(r_.stop_sums, b)};
 }
 
-int ShipDesign::arc_bonus(int kind, int arc) noexcept {
+// Percentage surcharge for a beam's firing arc, using the cost or space column.
+static int arc_bonus(const std::array<std::int32_t, 2>& bonus, int kind, int arc) noexcept {
     if (kind != 0) {
         return 0;
     }
     if ((arc & 6) != 0) {
-        return 25;
+        return bonus[0];
     }
-    return (arc & 0x10) != 0 ? 50 : 0;
+    return (arc & 0x10) != 0 ? bonus[1] : 0;
 }
 
 std::int64_t ShipDesign::weapon_cost(int wid, int count, int arc, int ammo, int mods) const {
     const int kind = static_cast<int>(at(r_.weapon, wid, 1));
-    const std::int64_t base = at(r_.weapon, wid, 3) + (kind == 1 ? ammo_add(ammo) : 0);
+    const std::int64_t base = at(r_.weapon, wid, 3) + (kind == 1 ? r_.cost_for_rack(ammo & 0xFFFF) : 0);
     std::int64_t v = cdiv(static_cast<std::int64_t>(special_mods(mods).first) * base, 100);
-    v = cdiv((arc_bonus(kind, arc) + 100 + regular_mods(mods).first) * v, 100);
+    v = cdiv((arc_bonus(r_.arc_cost, kind, arc) + 100 + regular_mods(mods).first) * v, 100);
     v = within16(r_.stop_sums, v * s16(count));
     return s16(cost_given_m(s16(v), tech_level(s_.current, static_cast<int>(at(r_.weapon, wid, 0)))));
 }
 
 std::int64_t ShipDesign::weapon_space(int p, int wid, int count, int arc, int ammo, int mods) const {
     const int kind = static_cast<int>(at(r_.weapon, wid, 1));
-    const std::int64_t base = at(r_.weapon, wid, 2) + (kind == 1 ? ammo_add(ammo) : 0);
+    const std::int64_t base = at(r_.weapon, wid, 2) + (kind == 1 ? r_.space_for_rack(ammo & 0xFFFF) : 0);
     std::int64_t v = cdiv(static_cast<std::int64_t>(special_mods(mods).second) * base, 100);
-    v = within16(r_.stop_sums, cdiv((arc_bonus(kind, arc) + 100 + regular_mods(mods).second) * v, 100));
+    v = within16(r_.stop_sums, cdiv((arc_bonus(r_.arc_space, kind, arc) + 100 + regular_mods(mods).second) * v, 100));
     const int tech = static_cast<int>(at(r_.weapon, wid, 0));
     const std::int64_t sp = s16(space_given_m(s16(v), tech_level(p, tech), mini_category(tech)));
     const std::int64_t n = sp * s16(count);
@@ -269,9 +253,9 @@ std::int64_t ShipDesign::weapon_space(int p, int wid, int count, int arc, int am
 std::int64_t ShipDesign::weapon_space_no_mini(int wid, int arc, int ammo, int mods) const {
     // unlike the design screen's space, the ammunition adds for every kind and both steps truncate
     const int kind = static_cast<int>(at(r_.weapon, wid, 1));
-    const std::int64_t base = at(r_.weapon, wid, 2) + ammo_add(ammo);
+    const std::int64_t base = at(r_.weapon, wid, 2) + r_.space_for_rack(ammo & 0xFFFF);
     const std::int64_t v = static_cast<std::int64_t>(special_mods(mods).second) * base / 100;
-    return within16(r_.stop_sums, (arc_bonus(kind, arc) + 100 + regular_mods(mods).second) * v / 100);
+    return within16(r_.stop_sums, (arc_bonus(r_.arc_space, kind, arc) + 100 + regular_mods(mods).second) * v / 100);
 }
 
 // ---- the template -------------------------------------------------------------------------------------------------
@@ -453,7 +437,8 @@ void ShipDesign::update_calculated(int p, RecordTable& t) {
 std::int64_t ShipDesign::ftl_speed(int p, int drive) const {
     if (!layout_of(s_.players).special(p)) {
         const std::int64_t v = at(r_.drive, drive, 25);
-        return s_.players.u8(p, kPlOfficerFtl) != 0 ? v + 2 : v;
+        // The all-ones speed byte denotes a jump in the movement records.
+        return s_.players.u8(p, kPlOfficerFtl) != 0 ? std::min<std::int64_t>(v + r_.fast_ships_parsecs, 254) : v;
     }
     return drive > 0 ? 1 : 0;
 }
@@ -461,7 +446,7 @@ std::int64_t ShipDesign::ftl_speed(int p, int drive) const {
 std::int64_t ShipDesign::design_speed(const RecordTable& t) const {
     std::int64_t sp = base_speed(t) & 0xFF;
     if (has_special(t, kSpecialSpeed) && s_.speed_flag != 0) {
-        sp += 5;
+        sp += r_.speed_bonus[2];
     }
     return sp & 0xFF;
 }
@@ -511,11 +496,7 @@ RecordTable ShipDesign::design_template(int p, const RecordTable& design) {
         }
     }
     // Speed after the weight of the components, then the template's totals.
-    int sp = static_cast<int>(base_speed(t) & 0xFF);
-    if (has_special(t, kSpecialSpeed) && s_.speed_flag != 0) {
-        sp += 5;
-    }
-    p16(t, kTSpeed, sp & 0xFF);
+    p16(t, kTSpeed, design_speed(t));
     update_calculated(p, t);
     return t;
 }

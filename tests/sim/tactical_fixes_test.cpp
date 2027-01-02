@@ -284,7 +284,7 @@ TEST_CASE("battle repairs: the speed for the label follows beams and black holes
     Battle t("fix.combat.battle_signs");
     CHECK(t.file.state.true_signs);
     CHECK_FALSE(Battle("").file.state.true_signs);
-    const auto now = [&] { return combat_speed(t.file.state.combat, 2); };
+    const auto now = [&] { return combat_speed(t.file.state.combat, t.rules, 2); };
     CHECK(now() == 12);
     t.arm(1, 0, 0x27, 4);
     t.ships().w8(1, sf::tractor_target, 2);
@@ -294,6 +294,90 @@ TEST_CASE("battle repairs: the speed for the label follows beams and black holes
     t.ships().w8(2, sf::black_hole_by, 1);
     CHECK(now() == 0);
     CHECK(t.ships().i16(2, sf::speed) == 12);  // the stored speed, which the original's label shows, lags behind
+}
+
+TEST_CASE("weapon mods: stack speed, defence, hit points and fighter sorties use the battle rows",
+          "[tactical][weapon-mods]") {
+    Battle t("");
+    const int owner = t.ships().u8(1, sf::owner);
+    Combat combat(t.file.state.combat, t.rules);
+    combat.hooks.best_drive = [](int) { return 1; };
+    combat.hooks.best_armour = [](int) { return 0; };
+    const int fighter_hp = combat.missile_hits(29, owner, 0).value_or(0);
+    const int missile_defence = combat.missile_dcv(14, owner, 0);
+    const int fighter_speed = combat.missile_speed(29, 0, owner);
+    t.rules.missile_speed[0] += 3;
+    t.rules.missile_defence[0] += 2;
+    t.rules.missile_hp[0] = 9;
+    t.rules.fighter_speed[1] += 2;
+    t.rules.fighter_hp[1] *= 2;
+    t.rules.fighter_shots[1] = 7;
+    CHECK(combat.missile_speed(14, 0, owner) == 15);
+    CHECK(combat.missile_dcv(14, owner, 0) == missile_defence + 17);
+    CHECK(combat.missile_hits(14, owner, 0) == 9);
+    CHECK(combat.missile_speed(29, 0, owner) == fighter_speed + 2);
+    CHECK(combat.missile_hits(29, owner, 0) == fighter_hp * 2);
+    t.arm(1, 0, 29, 3);
+    Access::launch(*t.b, 1, 2);
+    REQUIRE(t.stacks().i16(0, mf::weapon) == 29);
+    CHECK(t.stacks().u8(0, mf::shots) == 7);
+    CHECK(t.b->shot_forecast(1, 29, 0, 2, false).shots == 7);
+}
+
+TEST_CASE("weapon mods: weaker torpedo loss leaves more damage at impact and in the forecast",
+          "[tactical][weapon-mods]") {
+    Battle t("");
+    t.place(2, 35, 30);
+    t.missiles(1, 2, 0);
+    t.stacks().w16(0, mf::weapon, 20);
+    t.stacks().w16(0, mf::flight, 380);
+    Combat combat(t.file.state.combat, t.rules);
+    const int original = combat.missile_damage_per_hit(0);
+    const int launch = t.b->shot_forecast(1, 20, 0, -1, false).high;
+    REQUIRE(launch > 30);
+    t.rules.torpedo_loss[0] = 1;
+    CHECK(combat.missile_damage_per_hit(0) == original + 16);
+    const int estimate = t.b->shot_forecast(1, 20, 0, 2, false).high;
+    CHECK(estimate < launch);
+    t.rules.torpedo_loss[0] = 0;
+    CHECK(t.b->shot_forecast(1, 20, 0, 2, false).high == launch);
+}
+
+TEST_CASE("weapon mods: blast reach is shared by the forecast, AI and the actual blast", "[tactical][weapon-mods]") {
+    Battle t("");
+    t.arm(1, 0, 13, 1);
+    t.place(2, 35, 30);
+    t.missiles(1, 2, 0);
+    t.rules.weapons[13][3] = 1'000;
+    t.rules.weapons[13][4] = 1'000;
+    t.rules.blast_ships[2] = 120;
+    t.rules.blast_stacks[2] = 80;
+    CHECK(t.b->slot_reaches(1, 0, 2, false));
+    CHECK_FALSE(t.b->slot_reaches(1, 0, 0, true));
+    REQUIRE(t.ships().i16(2, sf::structure_damage) == 0);
+    Access::blast(*t.b, 1, 2, 1);
+    CHECK(t.ships().i16(2, sf::armour) < 5000);
+    CHECK(t.stacks().i16(0, mf::count) == 9);
+}
+
+TEST_CASE("weapon mods: tractors and engine devices change the ship's live speed", "[tactical][weapon-mods]") {
+    Battle t("");
+    t.arm(1, 0, 0x27, 4);
+    t.ships().w8(1, sf::tractor_target, 2);
+    t.special(2, sp::speed_plus5);
+    const auto now = [&] { return combat_speed(t.file.state.combat, t.rules, 2); };
+    CHECK(now() == 0);
+    t.rules.tractors[3] = 8;
+    t.rules.speed_bonus[2] = 6;
+    CHECK(now() == 9);
+    t.ships().w8(1, sf::tractor_target, 0xFF);
+    CHECK(now() == 18);
+    t.ships().w8(2, sf::damaged_specials, 1 << sp::speed_plus5);
+    t.speed(2, 1);
+    t.rules.minimum_speed[0] = 3;
+    CHECK(now() == 3);
+    t.ships().w8(2, sf::black_hole_by, 1);
+    CHECK(now() == 0);
 }
 
 TEST_CASE("battle repairs: a ship in a black hole does not retreat (#725)", "[tactical]") {

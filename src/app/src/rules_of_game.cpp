@@ -44,6 +44,10 @@ void fill(PlayRules& r, const content::GameRules& g, std::span<const std::string
     sim::apply_rule_fixes(r, options);
     if (remake) {
         sim::use_whole_numbers(r);
+    } else {
+        // Classic uses the original behaviour even if own rules or a sidecar supplied the new rows.
+        static_cast<sim::CombatBattleValues&>(r.combat) = {};
+        static_cast<sim::DesignBattleValues&>(r.design) = {};
     }
     r.remake = remake;
     r.options.assign(options.begin(), options.end());
