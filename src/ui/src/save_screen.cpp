@@ -64,30 +64,36 @@ Transition SaveScreen::tick() {
     if (host_->changed()) {
         refresh();
     }
-    // The slot the keys have gone to is the chosen one.
-    if (marked_name() != mark_before_) {
-        mark_before_ = marked_name();
-        if (!naming_ && mark_before_ && *mark_before_ >= 0 && static_cast<std::size_t>(*mark_before_) < slots_.size()) {
-            chosen_ = static_cast<std::size_t>(*mark_before_);
-            refresh();
-        }
-    }
+    follow_mark();
     return Transition::stay();
+}
+
+// The slot the keys have gone to is the chosen one. Before everything else that may act on it: an arrow and the next
+// key can come within one tick.
+void SaveScreen::follow_mark() {
+    if (marked_name() == mark_before_) {
+        return;
+    }
+    mark_before_ = marked_name();
+    if (!naming_ && mark_before_ && *mark_before_ >= 0 && static_cast<std::size_t>(*mark_before_) < slots_.size()) {
+        chosen_ = static_cast<std::size_t>(*mark_before_);
+        refresh();
+    }
 }
 
 // ---- input --------------------------------------------------------------------------------------------------------
 
-// Whether the slot has no name to go on with: an empty one, and one with a damaged file, whose line only shows a mark
-// (#597).
+// Whether the slot has no name to go on with: an empty one, one with a damaged file, whose line only shows a mark
+// (#597), and one that is called after one of several people.
 bool SaveScreen::nameless(std::size_t slot) const {
-    const SaveRow::State state = slots_[slot].row.state;
-    return state == SaveRow::State::empty || state == SaveRow::State::damaged;
+    return !slots_[slot].name;
 }
 
 void SaveScreen::start_naming(std::size_t slot) {
     chosen_ = slot;
-    naming_ = Naming{.text = nameless(slot) ? std::string{} : slots_[slot].row.name};
+    naming_ = Naming{.text = slots_[slot].name.value_or(std::string{})};
     scroller_.show(slot);
+    scroller_.let_go();  // the list stands still while a name is typed
     forget_mark();
     refresh();
     OPENMOO2_LOG_DEBUG("ui", "save window: the name of slot {} is typed", slot + 1);
@@ -99,7 +105,7 @@ Transition SaveScreen::save_chosen() {
     }
     std::string name;  // empty = the app's default name
     if (naming_ ? naming_->touched || !nameless(*chosen_) : !nameless(*chosen_)) {
-        name = naming_ ? naming_->text : slots_[*chosen_].row.name;
+        name = naming_ ? naming_->text : *slots_[*chosen_].name;
     }
     OPENMOO2_LOG_DEBUG("ui", "save window: saves to slot {}", *chosen_ + 1);
     naming_.reset();
@@ -157,9 +163,10 @@ bool SaveScreen::edit_name(const InputEvent& e) {
         naming_->touched = naming_->touched || mine;
         return mine;
     }
-    const std::int32_t left = name_field().x + 3;
-    return naming_->edit.mouse(e, name_field(), naming_->text,
-                               [&](render::Point at) { return sign_at(naming_->text, at.x - left, width); });
+    const FieldPlace place{{name_field().x + 3, name_field().y + 4}, kSaveNameWidth};
+    return naming_->edit.mouse(e, name_field(), naming_->text, [&](render::Point at) {
+        return typed_line_at(place, naming_->text, naming_->edit, width, at);
+    });
 }
 
 // The mark has the arrows and Enter; here are the letters of the buttons, and all keys while a name is typed.
@@ -199,6 +206,7 @@ std::optional<std::size_t> SaveScreen::row_at(render::Point at) const noexcept {
 }
 
 Transition SaveScreen::handle(const InputEvent& e) {
+    follow_mark();
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
@@ -207,7 +215,7 @@ Transition SaveScreen::handle(const InputEvent& e) {
         return press(static_cast<SaveButton>(*clicked));
     }
     const bool down = e.type == InputEvent::Type::mouse_down;
-    if (button_held || buttons_.active() || (naming_ && edit_name(e)) || scroller_.handle(e) || !down) {
+    if (button_held || buttons_.active() || (naming_ ? edit_name(e) : scroller_.handle(e)) || !down) {
         return Transition::stay();
     }
     if (e.button == MouseButton::right) {
@@ -235,7 +243,8 @@ ClickSound SaveScreen::click_sound(render::Point at) const {
     if (const auto b = buttons_.at(at)) {
         return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
     }
-    return row_at(at) || (scroller_.scrolls() && scroller_.bar().contains(at)) ? ClickSound::field : ClickSound::none;
+    return row_at(at) || (!naming_ && scroller_.scrolls() && scroller_.bar().contains(at)) ? ClickSound::field
+                                                                                           : ClickSound::none;
 }
 
 MarkFields SaveScreen::mark_fields() const {
@@ -272,6 +281,9 @@ MarkFields SaveScreen::mark_fields() const {
 }
 
 std::int32_t SaveScreen::scroll_list(std::int32_t lines) {
+    if (naming_) {
+        return 0;
+    }
     const auto before = static_cast<std::int32_t>(scroller_.first());
     scroller_.scroll_by(lines);
     return static_cast<std::int32_t>(scroller_.first()) - before;
@@ -287,19 +299,26 @@ bool SaveScreen::show_entry(std::int64_t name) {
 
 // ---- drawing ------------------------------------------------------------------------------------------------------
 
-// The name that is typed: what is marked on dark blue, the cursor as the line under its place.
+// The name that is typed: what is marked on dark blue, the cursor as the line under its place. Of a name that is longer
+// than the field, as the original can make them, the part with the cursor.
 void SaveScreen::draw_name(NativePainter& painter) const {
     const TextLook& look = save_rows::lit_name();
     save_rows::draw_field(painter, name_field());
-    const render::Point at{name_field().x + 3, name_field().y + 4};
     const std::string_view text = naming_->text;
-    const auto left_of = [&](std::size_t place) { return painter.line_width(look, text.substr(0, place)); };
-    if (const auto [from, to] = naming_->edit.marked(text); from != to) {
-        painter.surface().pixels().fill_rect({at.x + left_of(from) - 1, at.y - 2, left_of(to) - left_of(from) + 1, 12},
-                                             painter.colour(kMarkColour));
+    const TextWidth width = [&](std::string_view piece) { return painter.line_width(look, piece); };
+    const std::size_t cursor = naming_->edit.cursor(text);
+    const LineView view = line_view(text, cursor, kSaveNameWidth, width);
+    render::Point at{name_field().x + 3, name_field().y + 4};
+    painter.line(look, at, view.lead);
+    at.x += view.lead.empty() ? 0 : width(view.lead);
+    const auto left_of = [&](std::size_t place) { return width(text.substr(view.from, place - view.from)); };
+    const auto [from, to] = naming_->edit.marked(text);
+    if (const std::size_t begin = std::max(from, view.from), end = std::min(to, view.to); begin < end) {
+        painter.surface().pixels().fill_rect(
+            {at.x + left_of(begin) - 1, at.y - 2, left_of(end) - left_of(begin) + 1, 12}, painter.colour(kMarkColour));
     }
-    painter.line(look, {at.x + left_of(naming_->edit.cursor(text)), at.y + 1}, "_");
-    painter.line(look, at, text);
+    painter.line(look, {at.x + left_of(cursor), at.y + 1}, "_");
+    painter.line(look, at, text.substr(view.from, view.to - view.from));
 }
 
 // Below the list: which slots are seen, and what is to do.

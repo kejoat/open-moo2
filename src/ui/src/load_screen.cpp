@@ -357,6 +357,7 @@ LoadScreen::LoadScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<LoadH
 void LoadScreen::open(LoadPage page) {
     OPENMOO2_LOG_DEBUG("ui", "load page: page {}", static_cast<int>(page));
     page_ = page;
+    host_->give_up_question();
     deleting_ = false;
     naming_.reset();
     set_buttons();
@@ -449,6 +450,7 @@ void LoadScreen::start_naming() {
     if (chosen_ >= games_.games.size()) {
         return;
     }
+    host_->give_up_question();
     scroller_.show(chosen_);
     scroller_.let_go();
     naming_ = Naming{.text = games_.games[chosen_].name};
@@ -523,13 +525,38 @@ std::size_t LoadScreen::line_count() const noexcept {
     return 0;
 }
 
-std::optional<std::size_t> LoadScreen::meant_line() const noexcept {
+// The line of the saves that is lit: by the mark of the keys when there is one, else under the pointer.
+std::optional<std::size_t> LoadScreen::lit_line() const noexcept {
     const std::size_t lines = saves_.lines.size();
-    const auto mark = marked_name();
-    if (mark && mark != mark_before_ && *mark >= 0 && static_cast<std::size_t>(*mark) < lines) {
-        return static_cast<std::size_t>(*mark);
+    if (const auto mark = marked_name()) {
+        return *mark >= 0 && static_cast<std::size_t>(*mark) < lines ? std::optional{static_cast<std::size_t>(*mark)}
+                                                                     : std::nullopt;  // it stands on a button
     }
-    return pointed_ && *pointed_ < lines ? pointed_ : bright_line();
+    return pointed_ && *pointed_ < lines ? pointed_ : std::nullopt;
+}
+
+std::optional<std::size_t> LoadScreen::meant_line() const noexcept {
+    const auto lit = lit_line();
+    return lit ? lit : bright_line();
+}
+
+// The playthrough the keys have gone to is the chosen one. Before everything else that may act on it: an arrow and the
+// next key can come within one tick.
+void LoadScreen::follow_mark() {
+    if (marked_name() == mark_before_) {
+        return;
+    }
+    mark_before_ = marked_name();
+    if (page_ != LoadPage::games || naming_ || !mark_before_ || *mark_before_ < 0 ||
+        static_cast<std::size_t>(*mark_before_) >= games_.games.size()) {
+        return;
+    }
+    owes_taken_ = false;  // he has chosen
+    clicked_.reset();
+    if (const auto marked = static_cast<std::size_t>(*mark_before_); marked != chosen_) {
+        chosen_ = marked;
+        refresh();
+    }
 }
 
 std::optional<std::size_t> LoadScreen::bright_line() const noexcept {
@@ -539,6 +566,7 @@ std::optional<std::size_t> LoadScreen::bright_line() const noexcept {
 }
 
 Transition LoadScreen::tick() {
+    follow_mark();
     if (host_->changed()) {
         refresh();  // never another page: the player may be about to click. One exception: a lost playthrough (#2095)
     }
@@ -585,8 +613,8 @@ Transition LoadScreen::press(LoadButton button) {
         case LoadButton::load:
             if (page_ == LoadPage::games) {
                 open_game();
-            } else if (const auto bright = bright_line()) {
-                return load(*bright);
+            } else if (const auto meant = meant_line()) {
+                return load(*meant);
             }
             break;
         case LoadButton::rename:
@@ -737,7 +765,9 @@ Transition LoadScreen::key(const InputEvent& e) {
         return Transition::stay();  // a key that is held asks nothing twice
     }
     if (e.key == Key::del) {
-        return press(LoadButton::remove);
+        // On a save that is lit the key asks about that one at once; the button has the light itself.
+        const auto lit = page_ == LoadPage::saves && !deleting_ ? lit_line() : std::nullopt;
+        return lit && saves_.lines[*lit].can_go ? asked(host_->delete_save(*lit)) : press(LoadButton::remove);
     }
     if (e.key == Key::function && e.number == 2) {
         return press(LoadButton::rename);
@@ -753,12 +783,18 @@ Transition LoadScreen::key(const InputEvent& e) {
 }
 
 Transition LoadScreen::handle(const InputEvent& e) {
+    follow_mark();
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
-    if (e.type == InputEvent::Type::mouse_move || e.type == InputEvent::Type::mouse_wheel) {
+    // The pointer takes over from the keys, which begin anew at the line that is meant then. The stack sends such a
+    // movement before every click that follows keys.
+    if (!e.by_mark) {
         pointed_ = row_at(e.pos);
-        mark_before_ = marked_name();
+        if (marked_name() && e.type == InputEvent::Type::mouse_move) {
+            forget_mark();
+            mark_before_.reset();
+        }
     }
     const bool down = e.type == InputEvent::Type::mouse_down;
     const bool second = down && e.button == MouseButton::left && e.clicks > 1 && !clicked_here_;
@@ -825,7 +861,7 @@ MarkFields LoadScreen::mark_fields() const {
     for (std::size_t v = 0; v < scroller_.visible() && scroller_.first() + v < line_count(); ++v) {
         const std::size_t line = scroller_.first() + v;
         const render::Rect row = load_row_rect(page_, v);
-        if (page_ == LoadPage::games ? line == chosen_ : page_ == LoadPage::saves && saves_.lines[line].bright) {
+        if (page_ == LoadPage::games ? line == chosen_ : page_ == LoadPage::saves && line == meant_line()) {
             out.first = out.places.size();
         }
         out.add(row, static_cast<std::int64_t>(line));
@@ -919,7 +955,7 @@ void LoadScreen::draw_saves(NativePainter& painter) const {
             }
             continue;
         }
-        if (pointed_ == i && meant_line() == i) {
+        if (!marked_name() && pointed_ == i) {
             save_rows::light_line(painter, metal_line(kLoadPanel, load_row_rect(page_, v), &scroller_));
         }
         LoadLine line = saves_.lines[i];

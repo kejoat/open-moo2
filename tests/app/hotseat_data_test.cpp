@@ -43,6 +43,7 @@
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/human_answer_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/load_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -630,7 +631,10 @@ TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both mod
             return stack;
         };
         // The Remake's page has no line for the empty slot 3.
-        const auto row = [](int slot) { return 70 + 31 * (slot > 3 ? slot - 2 : slot - 1); };
+        const auto row = [](int slot) {
+            const auto line = static_cast<std::size_t>(slot > 3 ? slot - 2 : slot - 1);
+            return ui::load_row_rect(ui::LoadPage::saves, line).y + 14;
+        };
         // Chooses a slot and says which screen is on top then.
         const auto after = [&](int slot) {
             const auto stack = list();

@@ -3,13 +3,16 @@
 // The Remake's window SAVE (save_page.hpp), and the boxes about deleting saves that it shares with the page LOAD.
 #include "openmoo2/app/save_page.hpp"
 
+#include <algorithm>
 #include <format>
 #include <utility>
 #include <vector>
 
 #include "load_saved.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/deleted_saves.hpp"
 #include "openmoo2/app/kept_games.hpp"
+#include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
@@ -37,9 +40,16 @@ public:
 
     [[nodiscard]] std::vector<ui::LoadLine> slots() override {
         std::vector<ui::LoadLine> out;
-        for (const SaveSlot& slot : slots_) {
+        for (const ReadSave& save : slots_) {
             ui::LoadLine& line = out.emplace_back();
+            SaveSlot slot = save.slot;
+            if (save.head.named_after_one) {  // nobody at this computer reads here whose it is (#572)
+                slot.name = people_text(session_, save);
+            } else if (slot.state == SlotState::ready || slot.state == SlotState::network) {
+                line.name = save_row(session_, slot).name;
+            }
             line.row = save_row(session_, slot);
+            cut_to_row(session_, line.row.name);
             line.tag = std::format("{} {}", words(session_, "Slot", "Platz"), slot.number);
             line.bright = slot.number == session_.options.last_slot;
             line.can_go = slot.state != SlotState::empty;
@@ -75,21 +85,14 @@ public:
     }
 
     [[nodiscard]] ui::Transition delete_slot(std::size_t slot) override {
-        if (slot >= slots_.size() || slots_[slot].state == SlotState::empty) {
+        if (slot >= slots_.size() || slots_[slot].slot.state == SlotState::empty) {
             return ui::Transition::stay();
         }
-        const fs::path file = slots_[slot].file;
-        // The same number in the other format.
-        bool older = false;
-        std::error_code ec;
-        for (const std::string_view ending : {std::string_view{".GAM"}, save::kRemakeSuffix}) {
-            fs::path other = file;
-            other.replace_extension(content::from_utf8(std::string{ending}));
-            older = older || (!same_file(other, file) && fs::is_regular_file(other, ec));
-        }
-        return ask_about_save(session_, art_, slots()[slot], slots_[slot].number, older,
-                              [this, goes = SaveToDelete{file, stamps_[slot]}] {
-                                  const Deletion deletion = delete_saves(std::vector{goes});
+        const fs::path file = slots_[slot].slot.file;
+        const int number = slots_[slot].slot.number;
+        return ask_about_save(session_, art_, slots()[slot], number, has_another(number),
+                              [this, goes = SaveToDelete{file, slots_[slot].stamp}] {
+                                  const Deletion deletion = delete_saves(session_.save_dir, std::vector{goes});
                                   read();
                                   renewed_ = true;
                                   if (deletion.result != Deletion::Result::done) {
@@ -103,27 +106,42 @@ public:
 private:
     void read() {
         undo_half_deletions(session_.save_dir);
-        slots_ = slots_for_saving(session_);
-        stamps_.clear();
-        for (const SaveSlot& slot : slots_) {
-            stamps_.push_back(slot.file.empty() ? SaveStamp{} : stamp_of_save(slot.file));
+        slots_.clear();
+        for (const SaveSlot& slot : slots_for_saving(session_)) {
+            ReadSave& save = slots_.emplace_back();
+            if (slot.state != SlotState::empty) {
+                save = session_.save_heads->read(slot.file);  // also whether it is called after one of several people
+            }
+            save.slot.number = slot.number;
         }
+    }
+
+    // Whether the slot has a file in the other format, too.
+    [[nodiscard]] bool has_another(int number) const {
+        if (number <= kSaveSlots) {
+            return !slot_files(session_.save_dir, false)[static_cast<std::size_t>(number) - 1].second.empty();
+        }
+        const auto more = more_slot_files(session_.save_dir);
+        const auto at = std::ranges::find(more, number, &SlotFiles::number);
+        return at != more.end() && !at->second.empty();
     }
 
     Session& session_;
     std::shared_ptr<const ui::LoadArt> art_;
     std::function<void()> written_;
     Language spoken_ = session_.language;
-    std::vector<SaveSlot> slots_{};
-    std::vector<SaveStamp> stamps_{};  // of their files
-    bool renewed_ = false;             // read anew while a box stood over the window
-    bool later_ = false;               // such a box has written the game after all
+    std::vector<ReadSave> slots_{};
+    bool renewed_ = false;  // read anew while a box stood over the window
+    bool later_ = false;    // such a box has written the game after all
 };
 
 }  // namespace
 
 std::unique_ptr<ui::SaveHost> make_save_host(Session& session, std::function<void()> written,
                                              std::shared_ptr<const ui::LoadArt> art) {
+    if (!session.save_heads) {
+        session.save_heads = std::make_shared<SaveHeads>(names_shown(session));
+    }
     return std::make_unique<SlotHost>(session, std::move(art), std::move(written));
 }
 
@@ -140,6 +158,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_save_page(Session& sessi
 }
 
 // ---- boxes about deleting -----------------------------------------------------------------------------------------
+
+std::string people_text(const Session& session, const ReadSave& save) {
+    return codes(
+        std::format("{} {}", save.head.people,
+                    save.head.people == 1 ? words(session, "person", "Person") : words(session, "people", "Personen")));
+}
 
 std::string where_deleted_text(const Session& session, std::size_t files) {
     if (session.language == Language::german) {
@@ -159,6 +183,7 @@ std::string not_deleted_text(const Session& session, const Deletion& deletion) {
     std::string why;
     switch (deletion.result) {
         case Result::done:
+        case Result::stopped:
             return {};
         case Result::changed:
             why = de ? std::format("{} ist inzwischen anders oder nicht mehr da.", name)
@@ -197,7 +222,7 @@ std::string not_deleted_text(const Session& session, const Deletion& deletion) {
 }
 
 ui::Transition ask_about_save(Session& session, const std::shared_ptr<const ui::LoadArt>& art, const ui::LoadLine& line,
-                              int slot, bool older, std::function<ui::Transition()> yes) {
+                              int slot, bool another, std::function<ui::Transition()> yes) {
     const bool known = line.row.state != ui::SaveRow::State::damaged;
     ui::DeleteQuestion asked;
     if (slot > 0) {
@@ -213,9 +238,9 @@ ui::Transition ask_about_save(Session& session, const std::shared_ptr<const ui::
         asked.lines.push_back(codes(line.tag));
     }
     asked.note = where_deleted_text(session, 1);
-    if (older) {
+    if (another) {
         asked.note +=
-            " " + words(session, "The older file of this slot stays.", "Die ältere Datei dieses Platzes bleibt.");
+            " " + words(session, "The other file of this slot stays.", "Die andere Datei dieses Platzes bleibt.");
     }
     return ui::Transition::push(
         std::make_unique<ui::DeleteBoxScreen>(art, std::move(asked), std::move(yes), session.language));

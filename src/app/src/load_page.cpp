@@ -96,7 +96,9 @@ public:
         ui::LoadGames out;
         for (const Playthrough& game : games_) {
             out.games.push_back(game_entry(game));
-            out.games.back().can_go = may_change();
+            out.games.back().can_go = may_change() && std::ranges::any_of(game.saves, [this](std::size_t i) {
+                                          return in_own_folder(found_[i].slot.file);
+                                      });
             out.games.back().name = data_name(session_, out.games.back().title);
             if (const auto typed = names_.find(game_mark(game.game)); typed != names_.end()) {
                 out.games.back().name = typed->second;
@@ -145,9 +147,9 @@ public:
         }
         const GameIdentity& of = games_[game].game;
         const auto problem = name_playthrough(session_.save_dir, of, name);
-        names_ = read_playthrough_names(session_.save_dir);  // another program may have named others
-        renamed_ = true;
         if (!problem) {
+            names_ = read_playthrough_names(session_.save_dir);  // another program may have named others
+            renamed_ = true;
             return ui::Transition::stay();
         }
         return save_notice(
@@ -196,6 +198,8 @@ public:
         return ask_about_game(*game, kept);
     }
 
+    void give_up_question() override { going_.reset(); }
+
     void take_game(std::size_t game) override {
         going_.reset();
         filter_ = game < games_.size() ? Filter::game : Filter::others;
@@ -220,7 +224,7 @@ public:
         out.title = place_name(place_);
         for (const std::size_t i : shown_) {
             out.lines.push_back(lines_[i]);
-            out.lines.back().can_go = may_change();
+            out.lines.back().can_go = may_change() && in_own_folder(found_[i].slot.file);
         }
         if (const auto bright = bright_line()) {
             out.lines[*bright].bright = true;
@@ -248,17 +252,18 @@ public:
     }
 
     [[nodiscard]] ui::Transition delete_save(std::size_t line) override {
-        if (line >= shown_.size() || !may_change()) {
+        if (line >= shown_.size() || !may_change() || !in_own_folder(found_[shown_[line]].slot.file)) {
             return ui::Transition::stay();
         }
         const std::size_t i = shown_[line];
         const ReadSave& save = found_[i];
-        const bool older = std::ranges::any_of(found_, [&save](const ReadSave& other) {
-            return save.kind == SaveListKind::own && other.kind == SaveListKind::own_second &&
+        const bool another = std::ranges::any_of(found_, [&save](const ReadSave& other) {
+            return ((save.kind == SaveListKind::own && other.kind == SaveListKind::own_second) ||
+                    (save.kind == SaveListKind::own_second && other.kind == SaveListKind::own)) &&
                    other.slot.number == save.slot.number;
         });
         return ask_about_save(
-            session_, art_, lines_[i], save.slot.number, older,
+            session_, art_, lines_[i], save.slot.number, another,
             [this, goes = std::vector<SaveToDelete>{{save.slot.file, save.stamp}}] { return delete_now(goes); });
     }
 
@@ -416,17 +421,24 @@ private:
 
     // Only in the player's own folder, and not before all of it is known.
     [[nodiscard]] bool may_change() const { return place_ == SavePlace::current && done_; }
+    // The automatic saves can stand in a folder of their own (--auto-save-dir). There nothing is deleted: a deletion is
+    // one step in one folder.
+    [[nodiscard]] bool in_own_folder(const fs::path& file) const { return stands_in(session_.save_dir, file); }
 
     // The question about a playthrough: all its saves of this folder, and of its backups those that hold this very
     // game. A file another program holds belongs to it when it was read before; then nothing can go, and the player is
     // told.
     [[nodiscard]] ui::Transition ask_about_game(const Playthrough& game, const std::vector<ReadSave>& kept) {
         std::vector<SaveToDelete> goes;
-        std::size_t backups = 0, unknown = 0;
+        std::size_t backups = 0, unknown = 0, elsewhere = 0;
         const auto take = [&](const ReadSave& save, bool backup) {
             const bool held = save.slot.state == SlotState::damaged && save.slot.trouble == SaveTrouble::held;
             const auto before = known_games_.find(save.slot.file);
             if (save.head.game == game.game || (held && before != known_games_.end() && before->second == game.game)) {
+                if (!in_own_folder(save.slot.file)) {
+                    ++elsewhere;
+                    return;
+                }
                 goes.push_back({save.slot.file, save.stamp});
                 backups += backup ? 1U : 0U;
             } else if (held && before == known_games_.end()) {
@@ -470,6 +482,10 @@ private:
             asked.note += " " + words("You are playing it: leaving it saves it again.",
                                       "Du spielst sie gerade: Beim Verlassen wird sie wieder gespeichert.");
         }
+        if (elsewhere > 0) {
+            asked.note += " " + words("What stands in the other folder for automatic saves stays.",
+                                      "Was im anderen Ordner für automatische Spielstände liegt, bleibt.");
+        }
         if (unknown > 0) {
             asked.note += " " + words("Files that another program has open now stay.",
                                       "Dateien, die ein anderes Programm gerade offen hat, bleiben.");
@@ -485,7 +501,7 @@ private:
 
     // After the YES: the list is read anew in any case, for something has changed or stands in the way.
     [[nodiscard]] ui::Transition delete_now(const std::vector<SaveToDelete>& saves) {
-        const Deletion deletion = delete_saves(saves);
+        const Deletion deletion = delete_saves(session_.save_dir, saves);
         if (deletion.result == Deletion::Result::done) {
             for (const SaveToDelete& save : saves) {
                 session_.own_files->files.erase(save.file);
@@ -679,10 +695,7 @@ private:
     [[nodiscard]] static bool of_several(const ReadSave& save) {
         return save.head.people > 1 || save.slot.game_mode != 0;
     }
-    [[nodiscard]] std::string people_words(const ReadSave& save) const {
-        return codes(std::format("{} {}", save.head.people,
-                                 save.head.people == 1 ? words("person", "Person") : words("people", "Personen")));
-    }
+    [[nodiscard]] std::string people_words(const ReadSave& save) const { return people_text(session_, save); }
 
     [[nodiscard]] ui::LoadLine line_of(const ReadSave& save) const {
         ui::LoadLine out;

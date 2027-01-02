@@ -84,7 +84,9 @@ PlaythroughNames read_playthrough_names(const fs::path& dir) {
     }
     bool strange = false;
     for (auto& [mark, name] : lines_of(*text, strange)) {
-        out[std::move(mark)] = plain_name(name);
+        if (std::string plain = plain_name(name); !plain.empty()) {  // blanks alone are no name
+            out[std::move(mark)] = std::move(plain);
+        }
     }
     return out;
 }

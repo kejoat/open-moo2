@@ -61,6 +61,8 @@ struct LoadLine {
     std::string tag{};    // which file it is: "Slot 3", "Quick", a name
     bool bright = false;  // what LOAD takes
     bool can_go = false;  // DELETE may take it
+    // SAVE: the whole name, for its field; `row` may have it cut. None = it has no name to go on with.
+    std::optional<std::string> name{};
 };
 struct LoadLines {
     std::string title{};  // the place
@@ -119,6 +121,8 @@ public:
     [[nodiscard]] virtual Transition delete_game(std::size_t game) = 0;
     // Gives it a name (UTF-8), empty = the one it has by itself; a box when that did not work.
     [[nodiscard]] virtual Transition rename_game(std::size_t game, const std::string& name) = 0;
+    // The player does something else: a question that still waits for its backups does not come any more.
+    virtual void give_up_question() = 0;
     // A box that had to wait for a drive; asked with every tick.
     [[nodiscard]] virtual Transition due() = 0;
     [[nodiscard]] virtual std::vector<LoadPlace> places() = 0;
@@ -189,7 +193,8 @@ public:
     [[nodiscard]] const std::vector<LoadPlace>& places() const noexcept { return places_; }
     [[nodiscard]] const FolderLines& folder() const noexcept { return folder_; }
     [[nodiscard]] std::size_t first_line() const noexcept { return scroller_.first(); }
-    // The save the field beside DELETE names: under the pointer, else under the mark, else the bright one.
+    // The save LOAD takes and the field beside DELETE names: the one that is lit by the mark or by the pointer, else
+    // the bright one.
     [[nodiscard]] std::optional<std::size_t> meant_line() const noexcept;
     // DELETE was pressed: the next click on a save asks whether it shall go, instead of loading it.
     [[nodiscard]] bool deleting() const noexcept { return deleting_; }
@@ -201,6 +206,8 @@ public:
 private:
     void open(LoadPage page);
     void refresh();
+    void follow_mark();
+    [[nodiscard]] std::optional<std::size_t> lit_line() const noexcept;
     void light_taken();
     [[nodiscard]] std::size_t line_count() const noexcept;
     Transition back();
@@ -248,8 +255,8 @@ private:
         TextEdit edit{};
     };
     std::optional<Naming> naming_{};
-    std::optional<std::size_t> pointed_{};       // the line under the pointer, until the keys move the mark
-    std::optional<std::int64_t> mark_before_{};  // where that stood when the pointer moved
+    std::optional<std::size_t> pointed_{};       // the line under the pointer, until the keys take over
+    std::optional<std::int64_t> mark_before_{};  // the mark as follow_mark() saw it last
     // False: the second click of a double click that opened this page belongs to the page before.
     bool clicked_here_ = false;
 };

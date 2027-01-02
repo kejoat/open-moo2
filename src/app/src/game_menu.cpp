@@ -13,6 +13,7 @@
 #include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/deleted_saves.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/load_page.hpp"
 #include "openmoo2/app/menus.hpp"
@@ -770,6 +771,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
 // further states. `answers`: what he has said since he clicked.
 static ContinueStep look_for_newer(const Session& session, std::string answers, const std::filesystem::path& picked) {
     using Ask = ContinueStep::Ask;
+    undo_half_deletions(session.save_dir);
     ContinueGame base = continue_slot(session, own_slots(session).slots[kAutoSaveSlot - 1]);
     ContinueStep out{.own = base.slot.file, .picked = !picked.empty(), .answers = std::move(answers)};
     if (session.save_dir.empty() || session.program_is_classic()) {

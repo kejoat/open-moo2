@@ -863,7 +863,9 @@ void draw_socket_field(NativePainter& painter, const MetalArt& art, render::Rect
     s.fill_rect(button, painter.colour({0, 3, 4}));
     s.fill_rect({button.x, button.y, button.w, 1}, painter.colour({0, 0, 0}));  // the shadow of the upper edge
     constexpr TextLook kWord{.font = 2, .shade = {12, 12, 13}, .body = {44, 44, 46}, .hspace = 1};
-    painter.text(kWord, {button.x + button.w / 2, button.y + 5}, utf8, TextPlace::centre);
+    constexpr std::int32_t kEdge = 5;  // the name of a file can have 200 letters
+    painter.text(kWord, {button.x + button.w / 2, button.y + 5},
+                 shortened(painter, kWord, std::string{utf8}, button.w - 2 * kEdge), TextPlace::centre);
 }
 
 render::Rect console_middle_button(std::size_t index) noexcept {

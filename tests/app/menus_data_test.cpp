@@ -27,6 +27,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/reimport.hpp"
+#include "openmoo2/app/save_page.hpp"
 #include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_host.hpp"
@@ -286,7 +287,8 @@ TEST_CASE("menus: a held save can be loaded from the same list later (#1111, nee
     p.stack.push(std::move(*list));
     const std::string page = p.top();
     ui::InputEvent click;
-    click.pos = {320, 70};  // the first line
+    const render::Rect first = ui::load_row_rect(ui::LoadPage::saves, 0);
+    click.pos = {first.x + first.w / 2, first.y + first.h / 2};
     const auto first_row = [&] {
         click.type = ui::InputEvent::Type::mouse_down;
         p.stack.handle(click);
@@ -1974,4 +1976,67 @@ TEST_CASE("menus: deleting, names and more slots have room in both languages, Cl
         CHECK_FALSE(fs::exists(dir / app::kDeletedFolder));
     }
     ui::set_access_look({}, Language::english);
+}
+
+// The name of a file can have 200 letters and that of an old save 36 wide ones (#2975, #2976): no dot of them beside
+// their fields.
+TEST_CASE("menus: long names stay inside the dark fields of LOAD and SAVE (needs data)",
+          "[app][menus][data][load-page][save-page]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path dir = test::unique_root("menus-long-names");
+    const auto picture_with = [&](const std::string& file, const std::string& name, bool saving) {
+        fs::remove_all(dir);
+        fs::create_directories(dir);
+        auto game = test::saves::synthetic_game(7, 35001);
+        game.header.description = name;
+        REQUIRE(save::write_original_save_file(dir / file, game).has_value());
+        Program p(data, false);
+        p.session.language = Language::english;
+        p.session.save_dir = dir;
+        p.session.options.last_slot = 1;
+        if (saving) {
+            auto window = app::open_save_page(p.session, [] {});
+            REQUIRE(window.has_value());
+            p.stack.push(std::move(*window));
+            click_in(p.stack, ui::load_row_rect(ui::LoadPage::saves, 0));
+        } else {
+            auto list = app::open_load_list(p.options, p.session);
+            REQUIRE(list.has_value());
+            p.stack.push(std::move(*list));
+        }
+        ui::Surface surface;
+        p.stack.draw(surface);
+        dump(surface,
+             std::string{"long-"} + (saving ? "save" : "load") + (name.size() > 1 || file.size() > 9 ? "" : "-not"));
+        return surface.pixels();
+    };
+    const auto same_in = [](const render::Framebuffer8& a, const render::Framebuffer8& b, const render::Rect& part) {
+        for (std::int32_t y = part.y; y < part.y + part.h; ++y) {
+            for (std::int32_t x = part.x; x < part.x + part.w; ++x) {
+                if (a.at({x, y}) != b.at({x, y})) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+    {
+        const auto shown = picture_with(std::string(120, 'W') + ".GAM", "x", false);
+        const auto plain = picture_with("W.GAM", "x", false);
+        const render::Rect field = ui::load_slot_field();
+        CHECK_FALSE(same_in(shown, plain, field));
+        CHECK(same_in(shown, plain, {0, field.y, field.x, field.h}));
+        CHECK(same_in(shown, plain, {field.x + field.w, field.y, 640 - field.x - field.w, field.h}));
+    }
+    {
+        const auto shown = picture_with("SAVE1.GAM", std::string(36, 'W'), true);
+        const auto plain = picture_with("SAVE1.GAM", "W", true);
+        const render::Rect row = ui::load_row_rect(ui::LoadPage::saves, 0);
+        constexpr std::int32_t kFieldRight = 7 + ui::kSaveNameWidth + 8;
+        CHECK_FALSE(same_in(shown, plain, {row.x, row.y, kFieldRight, row.h}));
+        CHECK(same_in(shown, plain, {row.x + kFieldRight, row.y, row.w - kFieldRight, row.h}));
+    }
 }

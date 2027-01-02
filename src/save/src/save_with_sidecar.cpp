@@ -260,8 +260,34 @@ SettledSidecar settle_sidecar(const std::filesystem::path& path) {
     return {.file = as_it_is()};
 }
 
+// Whether the folder has another save whose name differs from this one in the letter case alone (#2237).
+static bool has_twin(const std::filesystem::path& save) {
+    const auto small = [](const std::filesystem::path& p) {
+        std::string out = path_to_text(p.filename());
+        std::ranges::transform(out, out.begin(),
+                               [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
+        return out;
+    };
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(save.parent_path(), ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().filename() != save.filename() && small(it->path()) == small(save)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::vector<std::filesystem::path> files_beside(const std::filesystem::path& save) {
-    std::vector<std::filesystem::path> out{sidecar_path(save), sidecar_of_before(save)};
+    const std::filesystem::path companion = sidecar_path(save);
+    if (companion.filename() != own_sidecar_path(save).filename() && has_twin(save)) {
+        // Written in other letters, it may be the twin's: then only its content says whose it is.
+        const auto text = bytes_in(save);
+        const auto read = read_sidecar_file(companion);
+        if (!text || !read || match_sidecar(*read, bytes_of(*text)) != SidecarMatch::ok) {
+            return {};
+        }
+    }
+    std::vector<std::filesystem::path> out{companion, sidecar_of_before(save)};
     std::erase_if(out, [](const std::filesystem::path& file) {
         std::error_code ec;
         return !std::filesystem::is_regular_file(file, ec);
