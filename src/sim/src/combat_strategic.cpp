@@ -18,20 +18,21 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
     const EmpireLayout& lay = layout_of(s_.players);
     RecordTable& SB = s_.ship_tab;
     RecordTable& Q = s_.q;
-    std::array<int, 20> cnt{};
+    std::array<int, kMostSides> cnt{};
     std::vector<int> pending;
     std::int64_t losses = 0;
     int result = 0;
     int artemis = 0;
     int saved_flags = 0;
-    const auto counter = [this, &cnt](int owner) -> int& {
-        if (owner < 0 || owner >= 20) {
+    const auto counter = [this, &cnt, &lay](int owner) -> int& {
+        const int place = lay.side_place(owner);  // with 13 empires the other sides have higher numbers (#3013)
+        if (place < 0 || place >= static_cast<int>(cnt.size())) {
             fault();
             static int dummy = 0;
             dummy = 0;
             return dummy;
         }
-        return cnt[static_cast<std::size_t>(owner)];
+        return cnt[static_cast<std::size_t>(place)];
     };
     s_.colony_slot = s16(colony);
     s_.turn = 0;
