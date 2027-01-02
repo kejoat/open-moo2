@@ -424,6 +424,10 @@ TEST_CASE("campaign goals: no box with the goals at the start when they stand be
             // Nothing of it is lost.
             CHECK(all.find(in_font(german ? "Die Karte ist verloren, wenn:" : "The map is lost when:")) !=
                   std::string::npos);
+            CHECK(all.find(in_font(german ? "Die Karte ist auch gewonnen, wenn:" : "The map is also won when:")) !=
+                  std::string::npos);
+            CHECK(all.find(in_font(german ? "Der galaktische Rat wählt dich" : "The galactic council elects you")) !=
+                  std::string::npos);
             CHECK(all.find(in_font(german ? "Taste O" : "key O")) != std::string::npos);
             CHECK((all.find(in_font(german ? "neben der Karte" : "beside the map")) != std::string::npos) == !box);
         }
