@@ -120,7 +120,7 @@ ui::Transition call_or_ask(JoinPage& page, const NetAddress& address, const Seat
     return net_question(session, words("Another home", "Anderer Haushalt"),
                         words("This address is outside of your home network. The computer there sees your address on "
                               "the internet. Join only people you know.",
-                              "Diese Adresse liegt außerhalb deines Heimnetzes. Der Computer dort sieht deine Adresse "
+                              "Diese Adresse liegt nicht in deinem Heimnetz. Der Computer dort sieht deine Adresse "
                               "im Internet. Tritt nur bei Leuten bei, die du kennst."),
                         {words("Join", "Beitreten")}, [&page, address, key, of_before](std::size_t /*option*/) {
                             (void)call(page, address, key, of_before);
