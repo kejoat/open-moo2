@@ -401,7 +401,16 @@ TEST_CASE("mod tool: pictures are written out of the author's copy and checked a
     CHECK(has(
         run({"--json", "mod", "check", mod, "--data-dir", copy}).out,
         R"("pictures": [{"file": "pictures/buffer0/148.png", "archive": "BUFFER0.LBX", "number": 148, "width": 7, "height": 7, "fits": true}])"));
-    CHECK(run({"mod", "pack", mod, (root / "one.ommod").string(), "--data-dir", copy}).code == 0);
+    const Run packed = run({"mod", "pack", mod, (root / "one.ommod").string(), "--data-dir", copy});
+    CHECK(packed.code == 0);
+    CHECK_FALSE(has(packed.out, "note: pictures/"));
+    // What the game will leave out is told by pack, too, and not only by check.
+    fs::copy_file(root / "mod" / "pictures" / "buffer0" / "148.png",
+                  root / "mod" / "pictures" / "buffer0" / "148-1.png");
+    const Run noted = run({"mod", "pack", mod, (root / "two.ommod").string(), "--data-dir", copy});
+    CHECK(noted.code == 0);
+    CHECK(has(noted.out, "note: pictures/buffer0/148-1.png: "));
+    fs::remove(root / "mod" / "pictures" / "buffer0" / "148-1.png");
     // The same file for a smaller picture.
     fs::copy_file(root / "mod" / "pictures" / "buffer0" / "148.png", root / "mod" / "pictures" / "buffer0" / "149.png");
     const Run wrong = run({"mod", "check", mod, "--data-dir", copy});

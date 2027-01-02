@@ -18,7 +18,7 @@ You need your own copy of the game, already imported by OpenMOO2, and the tools 
 
    Now there are `my-mod/pictures/starbg/9.png` and its colours, `9.gpl`. Without `--out` the command only tells size and number of colours.
 3. **Paint.** Keep the size, and use the colours of `9.gpl` only. GIMP: *Windows > Dockable Dialogs > Palettes*, right click, *Import Palette*; at the end
-   *Image > Mode > Indexed* with this palette as your own one turns every other colour into the nearest. Krita and Aseprite read the file, too.
+   *Image > Mode > Indexed* with this palette as your own one turns every other colour into the nearest. Not for a picture with half clear dots (shadows, glass): this step would make them solid. Krita and Aseprite read the file, too.
 4. **Check:** `openmoo2-tool mod check my-mod` names the first dot that does not fit, with its place and colour.
 5. **Switch it on** in the window Mods. The picture changes as soon as you close that window, also in a running game.
 

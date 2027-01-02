@@ -367,7 +367,10 @@ CommandResult run_pack(const CommandContext& ctx) {
               {"files", std::to_string(files.size())},
               {"bytes", std::to_string(bytes.size())},
               {"sha256", (*again)->sha256()}};
-    r.text = left_out_text(*checked);
+    for (const package::Problem& p : checked->read.problems) {
+        r.text += std::format("note: {}\n", p.sentence(Language::english));
+    }
+    r.text += left_out_text(*checked);
     if (changes_nothing(*checked->read.mod)) {
         r.text += "note: this mod changes nothing\n";
     }
