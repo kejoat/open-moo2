@@ -116,8 +116,8 @@ ShotForecast TacticalBattle::shot_forecast(int ship, int weapon, int mods, int t
             int damage = c_.missile_start_damage(weapon, mods, owner);
             if (r_.has_own_dissipation(weapon) && target >= 0 && (mods & 0x20) == 0) {
                 const int band = is_stack ? range_to_stack(ship, target) : range_to_ship(ship, target);
-                const int cells = c_.torpedo_loss_cells(weapon, mods, owner, band * 60);
-                // The original forecast starts at launch damage, the most a shot can do.
+                // The original forecast is launch damage, the most a shot can do: so the near end of the band (#3035).
+                const int cells = c_.torpedo_loss_cells(weapon, mods, owner, (3 * band - 2) * 20);
                 damage = std::clamp(damage - r_.dissipation_change(weapon) * cells, 0, std::max(damage, 0));
             }
             if (planet && w.kind == 2) {

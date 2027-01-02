@@ -1462,3 +1462,75 @@ TEST_CASE("battle by hand: the trial of a flight moves the fighters behind the m
         CHECK((flown(1) == flown(0)) == !id.empty());
     }
 }
+
+// Torpedoes with more and more loss fly side by side, square by square and over several rounds (#3035).
+TEST_CASE("weapon mods: a higher torpedo loss never makes a torpedo stronger or lets it fly farther (#3035)",
+          "[tactical][weapon-mods]") {
+    Battle t("");
+    auto& k = t.stacks();
+    auto& combat = Access::combat(*t.b);
+    // What it would do at a hit after each square; the end of the list = it is gone.
+    const auto fly = [&](int loss) {
+        t.rules.torpedo_loss[0] = loss;
+        t.missiles(1, 2, 600, 1);
+        constexpr int kHalfMore = 0x4000;
+        k.w16(0, mf::weapon, 20);
+        k.w16(0, mf::mods, kHalfMore);
+        k.w8(0, mf::shots, 0);
+        const int owner = k.i16(0, mf::owner);
+        t.file.state.combat.set_ordnance(owner, 100);
+        REQUIRE(combat.missile_start_damage(20, kHalfMore, owner) == 180);
+        const int speed = combat.missile_speed(20, kHalfMore, owner);
+        k.w8(0, mf::speed, speed);
+        k.w16(0, mf::flight, speed * 20);
+        std::vector<int> left;
+        for (int square = 0; square < 60; ++square) {
+            if (k.i16(0, mf::flight) == 0) {  // the next round, as move_stacks() and round_begin() do it
+                k.w8(0, mf::shots, k.u8(0, mf::shots) + 1);
+                k.w16(0, mf::flight, speed * 20);
+            }
+            Access::stack_step(*t.b, 0, k.i16(0, mf::x) - 1000, k.i16(0, mf::y), 20);
+            if (k.i16(0, mf::weapon) == 0) {
+                break;
+            }
+            left.push_back(combat.missile_damage_per_hit(0));
+            k.w16(0, mf::count, 1);
+        }
+        return left;
+    };
+    std::vector<int> before = fly(4);
+    for (const int loss : {5, 6, 20}) {
+        CAPTURE(loss);
+        const std::vector<int> now = fly(loss);
+        CHECK(now.size() <= before.size());
+        for (std::size_t square = 0; square < std::min(now.size(), before.size()); ++square) {
+            CAPTURE(square);
+            CHECK(now[square] <= before[square]);
+        }
+        before = now;
+    }
+    CHECK(fly(5).size() == 35);  // the original's: nothing is left after 36 squares
+}
+
+TEST_CASE("weapon mods: the forecast of a modded torpedo is the most it can do, the computer takes the middle (#3035)",
+          "[tactical][weapon-mods]") {
+    Battle t("");
+    const int launch = t.b->shot_forecast(1, 20, 0, -1, false).high;
+    REQUIRE(launch > 30);
+    t.place(2, t.ships().u8(1, sf::grid_x) + 1, t.ships().u8(1, sf::grid_y));
+    t.rules.torpedo_loss[0] = 100;  // beside the ship it flies no whole square before the hit
+    CHECK(t.b->shot_forecast(1, 20, 0, 2, false).high == launch);
+    t.place(2, t.ships().u8(1, sf::grid_x) + 5, t.ships().u8(1, sf::grid_y));
+    t.rules.torpedo_loss[0] = 6;
+    const int farther = t.b->shot_forecast(1, 20, 0, 2, false).high;
+    CHECK(farther < launch);
+    CHECK(farther >= launch - 4);  // five squares, and the last one costs nothing
+    // The computer player: two squares on the way in the first band, one of them counts.
+    t.ships().w16(2, sf::missile_defence, 0);
+    t.arm(1, 0, 20, 1, 0);
+    t.file.state.combat.set_ordnance(t.ships().u8(1, sf::owner), 100);
+    t.rules.torpedo_loss[0] = 5;
+    const int standard = Access::expected_slot(*t.b, 1, 2, 1);
+    t.rules.torpedo_loss[0] = 30;
+    CHECK(standard - Access::expected_slot(*t.b, 1, 2, 1) == 25);
+}

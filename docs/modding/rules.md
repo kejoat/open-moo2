@@ -127,12 +127,14 @@ rack, and set the radius of a particular blast against ships to 120 tactical pix
 One range band is three tactical squares. A tractor uses its reach to catch a ship and to keep holding it.
 Plain armour gives a fighter half its listed hit points, with at least one.
 Missile bases use rack column 1 and orbiting bases use column 4, counting from zero.
-Modded torpedo loss counts the current round's flight, with the last cell left out before impact.
-The computer's estimate and the forecast adjust their standard figures by the change in loss for that leg.
+Modded torpedo loss counts the current round's flight, with the last cell left out before impact. A torpedo with a
+higher loss than the original's is also gone once its whole way has cost all its damage, as the original's is.
+The forecast and the computer's estimate adjust their standard figures by the change in loss for that leg: the forecast
+to the near end of the range band, the computer player to its middle.
 
 In Remake, `movement.fast_ships_bonus` also sets the parsecs written into newly made fast-ship designs.
 Kept designs with the old two-parsec bonus are still accepted. Older recordings made with a custom bonus
-can play differently with that mod active. Classic uses two parsecs.
+can play differently with that mod active. Classic always writes two parsecs into its designs.
 
 `mod check` reports a value outside its bounds or a mismatch between paired drive rows. With Tactical Combat
 off, calculated fights use their own hull-based volleys and the drive contribution to defence. They have no
