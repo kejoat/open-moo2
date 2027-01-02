@@ -209,6 +209,10 @@ int Combat::missile_damage_per_hit(int m) {
             cut = tdiv(std::max(left, 0), 20) * r_.dissipation(w);
         }
         dmg = s16(dmg) - cut;
+        if (r_.has_own_dissipation(w)) {
+            // A large modded loss may exceed a signed word. An exhausted torpedo has no damage left.
+            dmg = std::max<std::int64_t>(0, dmg);
+        }
         if (s16(dmg) <= 0) {
             K.w16(m, mf::count, 0);
         }
