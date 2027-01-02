@@ -2,6 +2,22 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q179",
+			"when": "later",
+			"issue": 3009,
+			"title": "Remake: which other colour schemes shall there be beside green?",
+			"asked": "2027-01-02",
+			"about": "You wished for other colours than green, for example light sandy brown and light blue. A designer (Astra 6.3 High) recoloured six real screens in four schemes. Banners, warnings, stars, landscapes, people and the state lamps keep their colours; only frames, lines and plain words change. Green stays the default, Classic is never touched. Painted screens such as battles and talks would keep their look.",
+			"options": [
+				{ "key": "A", "name": "Light blue and sand", "means": "Two further schemes, as strong as in the pictures: metal and words both take the colour." },
+				{ "key": "B", "name": "Light blue, sand, amber and grey", "means": "All four. Amber is warm and strong, grey is the calmest, but links are harder to tell from plain text there." },
+				{ "key": "C", "name": "Only light blue", "means": "One further scheme, the least work." },
+				{ "key": "D", "name": "Words and lines only", "means": "Light blue and sand, but the metal stays grey as it is. The change is smaller, and all screens match each other more easily." }
+			],
+			"recommend": "A",
+			"why": "These are the two you named, and they are the best of the four: every word measured reads better than it must, the yellow mark of the running research stands out well in blue, and sand is warm without the strong orange of amber. Later schemes need only a new table of colours. It is a larger piece of work, because each screen has to be told which greens are decoration and which mean something; so it comes after the mods and the network game."
+		},
+		{
 			"id": "Q178",
 			"when": "now",
 			"issue": 2978,
