@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A ship between campaign maps. No position, damage, prices or pointers to old records.
+#include <functional>
+
 #include "openmoo2/sim/design_spec.hpp"
 
 namespace openmoo2::sim {
@@ -39,6 +41,8 @@ void write_parts(DesignRecordBytes& bytes, const FleetShip& ship);
 [[nodiscard]] bool built_by_nobody(const FleetShip& ship);
 [[nodiscard]] bool fleet_numbers(const FleetShip& ship);
 [[nodiscard]] ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const FleetShip& ship);
+// Whether the ship cannot fly without a technology that `blocked` names: its hull, kind, drive, armour or a part.
+[[nodiscard]] bool fleet_uses(const DesignRules& rules, const FleetShip& ship, const std::function<bool(int)>& blocked);
 [[nodiscard]] int fleet_room(const TurnState& game);
 // A null ship asks for the author's reserve design. Returns the new slot, or -1.
 [[nodiscard]] int land_ship(TurnState& game, const TurnRules& rules, const Mission& mission, MissionState& state,

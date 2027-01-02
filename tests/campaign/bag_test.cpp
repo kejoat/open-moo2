@@ -32,12 +32,13 @@ bool has(std::string_view text, std::string_view part) {
 // Two maps behind each other; into the second one comes what `bring` says ("" = the word is not there).
 std::string two_maps(const std::string& bring) {
     std::string json = test::with(test::small_campaign(), "\"to\": \"good\"", "\"to\": \"second\"");
-    return test::with(json, "{ \"id\": \"good\"",
-                      R"({ "id": "second", "kind": "map", "title": "first.title",
+    return test::with(
+        json, "{ \"id\": \"good\"",
+        R"({ "id": "second", "kind": "map", "title": "first.title",
 "galaxy": { "source": "generated", "seed": 7, "size": 0 },
 "empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
 )" + (bring.empty() ? bring : "\"bring\": " + bring + ",\n") +
-                          R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
+            R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
 "links": [{ "on": "won", "to": "good" }] },
 { "id": "good")");
 }
@@ -222,6 +223,68 @@ TEST_CASE("campaign fleet: what a later map takes, this one not counted (#2863)"
     CHECK((!both.takes(large) && both.takes(pilot) && !both.officer_alone));
     CHECK_FALSE(taken_behind(story, "first", Level::hard).takes(pilot));  // no leaders there
     CHECK_FALSE(both.takes({.design = {.hull = 3}, .officer = 4}));
+}
+
+TEST_CASE("campaign fleet: nothing waits for a map that can never take it (#3017)", "[campaign][bag]") {
+    constexpr int kGun = 77, kScreen = 88, kScreenField = 5;  // made-up technologies of two parts
+    const auto rules = std::make_shared<sim::TurnRules>();
+    rules->design.weapon[3][0] = kGun;
+    rules->design.shield[2][0] = kScreen;
+    rules->research.app_field[kScreen] = kScreenField;
+    rules->research.field_cost[kScreenField] = 900;
+    Campaign story;
+    story.stations = {{.id = "here"}, {.id = "next"}, {.id = "last"}};
+    story.stations[0].links.push_back({.to = "next"});
+    story.stations[1].links.push_back({.to = "last"});
+    auto& next = story.stations[1].map;
+    auto& last = story.stations[2].map;
+    for (Map* map : {&next, &last}) {
+        map->bring.leaders.emplace();
+        map->bring.ships.emplace();
+        map->bring.designs = true;
+    }
+    sim::FleetShip gunner{.design = {.hull = 1}}, screened{.design = {.hull = 1, .shield = 2}};
+    gunner.design.weapons[0].weapon = 3;
+    const sim::FleetShip plain{.design = {.hull = 1}}, pilot{.design = {.hull = 1}, .officer = 4},
+        other{.design = {.hull = 1}, .officer = 5};
+    const auto behind = [&](Level level = Level::normal) { return taken_behind(story, "here", level, rules); };
+
+    // A part that only one of the maps locks: the other one takes it.
+    next.research.locked = {{kGun}};
+    CHECK((behind().takes(gunner) && behind().takes_design(gunner)));
+    last.research.locked = {{kGun}};
+    CHECK_FALSE((behind().takes(gunner) || behind().takes_design(gunner)));
+    CHECK((behind().takes(plain) && behind().takes_design(plain)));
+    // What the campaign locks holds on every map without words of its own, and so does what costs too much there.
+    next.research.locked.reset();
+    last.research.locked.reset();
+    story.research.locked = {{kGun}};
+    CHECK_FALSE(behind().takes(gunner));
+    story.research.locked.reset();
+    CHECK((behind().takes(screened) && behind().takes_design(screened)));
+    story.research.max_cost = Number{{1000, 500, 500}};
+    CHECK_FALSE((behind().takes(screened) || behind().takes_design(screened)));
+    CHECK(behind(Level::easy).takes(screened));
+    story.research.max_cost.reset();
+
+    // Without tactical battles no plans come in; the ships themselves do.
+    next.tactical_combat = false;
+    CHECK(behind().takes_design(plain));
+    last.tactical_combat = false;
+    CHECK_FALSE(behind().takes_design(plain));
+    CHECK(behind().takes(plain));
+
+    // A leader who is kept for the story on every later map, and the ship he is aboard.
+    next.reserved_leaders = {4};
+    CHECK((behind().takes_leader(4) && behind().takes_officer(pilot) && behind().takes(pilot)));
+    last.reserved_leaders = {4};
+    CHECK_FALSE((behind().takes_leader(4) || behind().takes_officer(pilot) || behind().takes(pilot)));
+    CHECK((behind().takes_leader(5) && behind().takes_officer(other) && behind().takes(other)));
+    // He would go alone only to a map that no ships follow, and that one keeps him, too.
+    next.bring.ships.reset();
+    last.bring.ships.reset();
+    CHECK_FALSE(behind().takes_officer(pilot));
+    CHECK(behind().takes_officer(other));
 }
 
 TEST_CASE("campaign fleet: the author is told when no officer can come with his ship (#2886)", "[campaign][bag]") {
