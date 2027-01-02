@@ -367,12 +367,13 @@ int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int
     } else if ((mods & 0x400) != 0) {
         md = md / 2;
     }
-    if (r_.has_own_dissipation(w)) {
-        if ((mods & 0x20) == 0) {
-            d = std::max<std::int64_t>(0, d - r_.dissipation(w) * cells);
-        }
-    } else if (w == 0x14 || (w == 0x28 && (mods & 0x20) == 0)) {
+    if (w == 0x14 || (w == 0x28 && (mods & 0x20) == 0)) {
+        const auto launch = std::max<std::int64_t>(0, d);
         d = tdiv64(s16(d), 2);
+        if (r_.has_own_dissipation(w) && (mods & 0x20) == 0) {
+            // Adjust the original estimate by the change in loss over this leg.
+            d = std::clamp(d - r_.dissipation_change(w) * cells, std::int64_t{0}, launch);
+        }
     }
     d = volley((d - s) * s16(units));
     d = volley(tdiv64((100 - md) * d, 100));
@@ -452,9 +453,9 @@ int TacticalBattle::expected_slot_damage(int a, int k, int t, int is_stack, int 
         }
         if (s16(units) > 0) {
             if (kind == 1 || kind == 4 || kind == 2) {
-                const int cells = r_.has_own_dissipation(w) ? r * 3 : 0;
-                total = static_cast<std::uint32_t>(
-                    volley(expected_stack_damage(t, w, units, mods, S.u8(a, sf::owner), cells)));
+                const int owner = S.u8(a, sf::owner);
+                const int cells = r_.has_own_dissipation(w) ? c_.torpedo_loss_cells(w, mods, owner, r * 60) : 0;
+                total = static_cast<std::uint32_t>(volley(expected_stack_damage(t, w, units, mods, owner, cells)));
             } else if (kind == 0 || kind == 3) {
                 total = static_cast<std::uint32_t>(expected_beam_damage(a, k, t, units, r, is_stack));
             } else if (kind == 5) {
@@ -489,8 +490,14 @@ int TacticalBattle::overkill(int t) {
         if (stack_aims_at(k, t) && K.i16(k, mf::ship) != t) {
             const int owner = c_.stack_side(k);
             const int weapon = K.i16(k, mf::weapon);
-            const int cells = r_.has_own_dissipation(weapon) ? c_.torpedo_cells_flown(k) + range_to_stack(t, k) * 3 : 0;
-            total += expected_stack_damage(t, weapon, K.i16(k, mf::count), K.i16(k, mf::mods), owner, cells);
+            const int mods = K.u16(k, mf::mods);
+            int cells = 0;
+            if (r_.has_own_dissipation(weapon)) {
+                const int launcher = K.i16(k, mf::owner);
+                const int spent = c_.torpedo_flight_budget(weapon, mods, launcher) - K.i16(k, mf::flight);
+                cells = c_.torpedo_loss_cells(weapon, mods, launcher, spent + range_to_stack(t, k) * 60);
+            }
+            total += expected_stack_damage(t, weapon, K.i16(k, mf::count), mods, owner, cells);
         }
     }
     const int tot = volley(total);

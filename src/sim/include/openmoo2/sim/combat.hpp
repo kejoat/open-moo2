@@ -423,7 +423,7 @@ public:
 
     // ---- missiles and fighters (section 7) ----
     // Stacks: speed, pilot skill, defence value and beam attack.
-    [[nodiscard]] int missile_speed(int weapon, int mods, int owner) const;
+    [[nodiscard]] int missile_speed(int weapon, int mods, int owner, bool standard = false) const;
     [[nodiscard]] int fleet_pilot_bonus(int owner) const;
     [[nodiscard]] int missile_dcv(int weapon, int owner, int mods) const;
     [[nodiscard]] int fighter_attack(int owner) const;
@@ -436,7 +436,8 @@ public:
     int missile_hit(int m, int dmg);
     [[nodiscard]] int missile_evasion(int t, int owner, int mods, int weapon) const;
     int missile_damage_per_hit(int m);
-    [[nodiscard]] int torpedo_cells_flown(int m) const;
+    [[nodiscard]] int torpedo_flight_budget(int weapon, int mods, int owner) const;
+    [[nodiscard]] int torpedo_loss_cells(int weapon, int mods, int owner, int pixels) const;
     [[nodiscard]] int torpedo_damage_left(int m) const;  // before the reduction against a planet
     [[nodiscard]] int missile_start_damage(int weapon, int mods, int owner) const;  // before any loss on the way
     [[nodiscard]] int weakest_shield(int t) const;
