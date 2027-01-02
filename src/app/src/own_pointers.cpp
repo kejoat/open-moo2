@@ -115,18 +115,28 @@ OwnPointers look(const fs::path& folder) {
     std::size_t used = 0;
     for (const fs::path& path : files) {
         const std::size_t shape = shape_of(path);
-        if (shape == ui::kPointerShapes || std::exchange(named[shape], true)) {
+        const bool none = shape == ui::kPointerShapes;
+        if (none || std::exchange(named[shape], true)) {
             OPENMOO2_LOG_DEBUG("app", "own pointers: {} is none of them", log::path_str(path));
+            if (!none || content::to_upper_ascii(content::to_utf8(path.extension())) == ".PNG") {
+                out.files.push_back({.state = none ? PointerFile::State::other_name : PointerFile::State::covered,
+                                     .file = path,
+                                     .shape = shape});
+            }
             continue;
         }
         auto film = read_pointer(path, shape);
         if (film) {
             found->shapes[shape].idle = std::move(*film);
+            out.files.push_back({.file = path, .shape = shape});
             ++used;
             continue;
         }
         OPENMOO2_LOG_WARN("data", "own pointer not used: {}: {}", log::path_str(path),
                           log::untrusted(film.error().why, 300));
+        out.files.push_back({.state = film.error().content ? PointerFile::State::refused : PointerFile::State::held,
+                             .file = path,
+                             .shape = shape});
         if (film.error().content) {
             out.refused.push_back(path);
         }
