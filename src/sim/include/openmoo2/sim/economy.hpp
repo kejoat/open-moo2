@@ -195,6 +195,10 @@ public:
     [[nodiscard]] int star_of(int c) const { return s_.planets.u8(planet_of(c), 2); }
     [[nodiscard]] int owner(int c) const { return s_.colonies.i8(c, 0); }
     [[nodiscard]] bool has_building(int c, int id) const { return s_.colonies.u8(c, 0x136 + id) != 0; }
+    // What the buildings of a colony give together by one row of the rules, and each of them that gives something, the
+    // highest number first.
+    [[nodiscard]] int buildings_give(int c, const BuildingRow& row) const;
+    [[nodiscard]] std::vector<std::pair<int, int>> building_parts(int c, const BuildingRow& row) const;
     [[nodiscard]] bool knows(int player, int tech) const { return s_.players.u8(player, 0x117 + tech) == 3; }
     [[nodiscard]] bool is_ai(int player) const { return s_.players.u8(player, 0x28) != 100; }
     [[nodiscard]] std::vector<std::uint32_t> pops(int c) const;
@@ -246,7 +250,7 @@ public:
     [[nodiscard]] int food_per_farmer_x2(int c, int player) const;
     [[nodiscard]] int industry_per_worker(int c, int player) const;
     [[nodiscard]] int research_per_scientist(int c) const;
-    // Governments 0 and 1 pay two thirds / one third (rounded up) of the base cost of some products.
+    // What the empire's government makes of the price of a ship (economy.government_ship_price).
     [[nodiscard]] int govt_cost_reduction(int player, int cost) const;
     [[nodiscard]] std::uint32_t pop_word(int c, int k) const { return s_.colonies.u32(c, 0x0C + 4 * k); }
     void set_pop_word(int c, int k, std::uint32_t v) { s_.colonies.w32(c, 0x0C + 4 * k, v); }
@@ -293,6 +297,8 @@ private:
     [[nodiscard]] bool colony_event(int rec, int c) const { return event_active(rec) && event_target(rec) == c; }
     [[nodiscard]] int fresh_race_base(int c, int job, int race) const;
     [[nodiscard]] int pop_base(int c, int job, int race) const;
+    [[nodiscard]] int each(int v) const noexcept;
+    [[nodiscard]] std::int64_t empire_sum(std::int64_t sum) const;
     [[nodiscard]] int job_output(int c, int job) const;
     [[nodiscard]] int job_officer_share(int c, int job) const;
     void add_base_parts(JobBreakdown& out, int c, int job, int race) const;

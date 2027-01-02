@@ -281,6 +281,9 @@ sim::ViewOptions session_view_options(const Session& session) {
     out.guard_in_sight_only = out.orders_of_others_hidden;
     out.date_shift = date_shift(session);
     out.long_turns = session.program_is_remake();
+    if (const auto rules = play_rules(session)) {
+        out.replicator_industry = rules->economy.replicator_industry;
+    }
     return out;
 }
 

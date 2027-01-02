@@ -4,6 +4,7 @@
 // What a colony's morale, money, food, industry and research consist of: the boxes of the colony screen
 // (docs/re/colony-screen.md "Where the numbers come from"). Values only; the app adds the words.
 #include <array>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -21,13 +22,12 @@ struct MoraleBreakdown {
     int building2 = 0;   // building 2, only without 22
     int building22 = 0;  // building 22
     int low_government_tech = 0;
-    int building20 = 0;
     int tech = 0;
-    int building31 = 0;
+    int buildings = 0;  // all others together (Economy::building_parts names them)
     int leader = 0;
     [[nodiscard]] int total() const noexcept {
-        return government + no_capital + mixed_races + building2 + building22 + low_government_tech + building20 +
-               tech + building31 + leader;
+        return government + no_capital + mixed_races + building2 + building22 + low_government_tech + tech + buildings +
+               leader;
     }
     // What the turn counts: the total in one signed byte; only a mod goes past its ends (#2260).
     [[nodiscard]] int counted() const noexcept { return total() < -128 ? -128 : (total() > 127 ? 127 : total()); }
@@ -40,16 +40,20 @@ struct MoneyBreakdown {
     int special = 0;
     int leader = 0;
     int tech = 0;
-    int building29 = 0;
-    int building39 = 0;
+    int buildings = 0;  // all together (building_money names them)
     int government = 0;
     int trade = 0;
     int industry_tax = 0;
     // BC of the colony: all parts together.
     [[nodiscard]] int total() const noexcept {
-        return tax + morale + special + leader + tech + building29 + building39 + government + trade + industry_tax;
+        return tax + morale + special + leader + tech + buildings + government + trade + industry_tax;
     }
 };
+
+// What a percentage gives of the taxes and the planet's special: each one alone, rounded down.
+[[nodiscard]] constexpr int money_percent(int of, int percent) noexcept {
+    return static_cast<int>(static_cast<std::int64_t>(of) * percent / 100);
+}
 
 // One of the three jobs. The parts of a colonist's base value are summed over all who work in the job: food in half
 // units, industry and research in whole ones. What depends on the base values is counted in parts of a unit: 40 to one
@@ -76,8 +80,9 @@ struct JobBreakdown {
     std::vector<std::pair<int, int>> whole{};  // building, value: what does not depend on the colonists
     int deep_mining = 0;
     int pollution = 0;
-    int replicated = 0;  // food made from industry
-    int taxed = 0;       // industry the empire takes as money
+    int replicated = 0;           // food made from industry
+    int replicated_industry = 0;  // and the industry it took
+    int taxed = 0;                // industry the empire takes as money
     int total = 0;
 };
 

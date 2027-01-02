@@ -78,11 +78,12 @@ void Economy::food_shipping(int player) {
             }
         }
     }
-    // With the longer tables the sums leave 16 bits: compare them whole and stop at the end of a field (#1764).
+    // With the longer tables or a mod's numbers the sums leave 16 bits: compare them whole and stop at the end of a
+    // field (#1764, #2943).
     const auto amount = [this](std::int64_t value) {
-        return longer_table(s_.ships) ? value : std::int64_t{s16(value)};
+        return longer_table(s_.ships) || r_.stop_sums ? value : std::int64_t{s16(value)};
     };
-    pl.w16(player, 0xB0, sum_held(s_.ships, surplus - need));
+    pl.w16(player, 0xB0, empire_sum(surplus - need));
     OPENMOO2_LOG_TRACE("sim", "empire {}: food shipping, surplus {}, need {}, freighter capacity {}", player, surplus,
                        need, cap);
     // Enough food and freighters: every short colony is filled up.
@@ -131,7 +132,7 @@ void Economy::food_shipping(int player) {
     const int shipped = s16(surplus0 - surplus);
     pl.w16(player, 0x3E, shipped);
     if (s16(cap) == 0) {
-        pl.w16(player, 0x38, sum_held(s_.ships, shipped - std::min(amount(need), amount(surplus0))));
+        pl.w16(player, 0x38, empire_sum(shipped - std::min(amount(need), amount(surplus0))));
     } else {
         pl.w16(player, 0x38, cap0 - shipped);
     }

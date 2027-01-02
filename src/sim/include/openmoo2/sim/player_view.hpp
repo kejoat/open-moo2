@@ -142,6 +142,8 @@ struct ViewOptions {
     bool owners_at_brown_stars = false;  // fix.ui.star_and_planet_icons: brown stars of the small maps, too
     bool planet_numbers = false;         // fix.ui.planet_numbers: food, upkeep and gravity as the economy counts them
     bool whole_net = false;              // fix.popup.colony_numbers: ColonyView::whole_net
+    // No option: what the rules of the game say, for ColonyView::replicator_industry.
+    std::int32_t replicator_industry = 0;
     // fix.colony.bought_item_locked: production left over from a bought item that is gone counts for the first item of
     // the build list instead of showing it as bought (#1180).
     bool left_over_production = false;
