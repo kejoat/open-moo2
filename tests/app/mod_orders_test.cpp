@@ -116,7 +116,7 @@ struct Orders : Game {
                 out.push_back(std::move(*one));
             }
         }
-        FAIL("the start of the turn never ends");
+        FAIL_CHECK("the start of the turn never ends");
         return out;
     }
 };
