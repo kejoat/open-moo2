@@ -48,6 +48,37 @@ What a pick of an own race gives stands in `newgame.pick_remap` (play) and `race
 and science ten and tax five times the number there. Change both. The score takes them from `newgame.pick_remap`, so `endgame.pick_codes` changes
 nothing, and `endgame.pick_budget` changes only the score, not the points of the screen for an own race. `mod check` says all of this.
 
+## Battle behaviour
+
+These settings apply in the Remake. For example, give the second rack seven launches, add 30 space to that
+rack, and set the radius of a particular blast against ships to 120 tactical pixels.
+
+```json
+{
+  "set": {
+    "design.rack_shots.1": 7,
+    "design.rack_space.1": 30,
+    "combat.blast_ships.2": 120
+  }
+}
+```
+
+| Tables | What they change |
+|---|---|
+| `combat.missile_speed`, `combat.missile_defence`, `combat.missile_hp`, `combat.torpedo_hp` | Flight speed, defence bonuses and points needed to destroy a unit. The last missile speed entry is the bonus from the fast modification. |
+| `combat.fighter_speed`, `combat.fighter_hp`, `combat.fighter_shots` | Flight speed, armour-scaled hit points and attacks before returning, for flyer types 28–31. |
+| `combat.flyer_defence`, `combat.torpedo_loss` | The speed multiplier used for stack defence, the bonus to fighter beam attack, and the damage lost per cell for each of the two dissipating torpedoes. |
+| `design.rack_shots`, `design.rack_space`, `design.rack_cost` | Launches and the additions to space and price for each of the five rack choices. Saved designs keep their rack choice. |
+| `design.arc_space`, `design.arc_cost` | Beam surcharges in percent for a side arc and an all-round arc, respectively. |
+| `combat.weapon_reach`, `combat.tractor_reach`, `combat.tractors_to_hold` | Distance bands for beams and the two limited torpedo types, range of a tractor and the number of tractors that stop each hull class. |
+| `combat.blast_ships`, `combat.blast_stacks` | Separate radii for area weapons and ship explosions. Each radius uses tactical pixels, with 20 pixels per cell. Zero takes the radius from the effect picture. |
+| `combat.speed_bonus`, `combat.minimum_speed` | Contributions from drives, the fast-ships trait and the engine device, and a speed floor for a mobile ship. |
+
+`mod check` reports a value outside its bounds or a mismatch between paired drive rows. With Tactical Combat
+off, calculated fights use their own hull-based volleys and the drive contribution to defence. They have no
+tactical distances, firing arcs, or separate fighter sorties. Changing what weapons a fighter can carry is a
+separate change.
+
 ## What to think of
 
 - **The computer players** use your numbers, too, but judge weapons and buildings partly by fixed values of their own. They may never build a weapon you

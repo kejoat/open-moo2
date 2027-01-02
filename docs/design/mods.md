@@ -519,7 +519,7 @@ In the order of their use for players and authors. Each is one hand-in of one ag
 | 4, #2945 | **Pictures, part 1** | a PNG takes the place of one still picture (step 6) | M | | C |
 | 5, #2946 | **Races as values** | traits of the 13 races (step 8) | M | | A |
 | 6, #2947 | **Leaders as values** | skills, level and price of each leader, price of a skill (step 8) | M | 5 | A |
-| 7, #2948 | **Values: weapons and drives** | speeds, reach, arcs, racks, missiles, fighters | M | | D |
+| 7, #2948 | **Values: weapons and drives** | [Speeds, reach, arcs, racks, missiles and fighters](../modding/rules.md#battle-behaviour) | M | | D |
 | 8, #2949 | **Values: devices, defence** | cloaks, shields, repair, bases, batteries and garrisons of planets | M | 7 | D |
 | 9, #2950 | **Values: boarding, ground, flow** | raids, tanks and militia, commandos, bombs, rounds of a battle | M | 8 | D |
 | 10, #2951 | **A script sees single things** | stars, planets, colonies, ships, designs, leaders, spies, people on the way; the same words as the lists of #2847 | M | #2847 | E |
