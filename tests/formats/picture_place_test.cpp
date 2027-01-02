@@ -98,8 +98,13 @@ TEST_CASE("picture places: numbers that change on the screen are known", "[forma
     CHECK(taken("COMBAT.LBX", 0, 175));
     CHECK_FALSE(taken("COMBAT.LBX", 0, 176));
     CHECK_FALSE(taken("COMBAT.LBX", 0, 80));
-    CHECK(taken("COMBAT.LBX", 55, 80));          // becomes the colour of the planet's owner
-    CHECK_FALSE(taken("CMBTPLNT.LBX", 0, 224));  // the planet's own colours
+    CHECK(taken("COMBAT.LBX", 55, 80));                                  // becomes the colour of the planet's owner
+    for (const std::size_t globe : {std::size_t{0}, std::size_t{58}}) {  // only the colours of its climate (#3029)
+        for (int n = 0; n < 256; ++n) {
+            CAPTURE(globe, n);
+            CHECK(taken("CMBTPLNT.LBX", globe, n) == (n < 224));
+        }
+    }
     CHECK_FALSE(taken("COUNCIL.LBX", 1, 200));
 }
 
