@@ -2,6 +2,27 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q176",
+			"when": "now",
+			"issue": 2986,
+			"title": "Remake: which scroll bar shall the planets list get?",
+			"asked": "2027-01-02",
+			"about": "You asked for a bar that is part of the screen, without the small gaps above the upper and below the lower button. Three further designers (Astra 6.3 High) drew three each. All nine fill their place from edge to edge, and the buttons touch the rail. The list keeps its grey metal and its blue, so the bar is not green here. Classic stays as it is. The colonies list gets samples of its own.",
+			"options": [
+				{ "key": "A", "name": "Silver roller", "means": "The blue buttons with silver arrows stay, a round silver handle with three fine grooves runs between two steel edges." },
+				{ "key": "B", "name": "Nickel", "means": "Nearly the same with narrower steel edges, and grooves that stand out a little more." },
+				{ "key": "C", "name": "Milled silver", "means": "Grey steel buttons with dark arrows, the same silver handle. No blue in the bar." },
+				{ "key": "D", "name": "Steel on a rail", "means": "Steel buttons with a stamped arrow, a broad framed handle on a thin rail." },
+				{ "key": "E", "name": "Blue light", "means": "A dark steel handle with a small blue light in its middle." },
+				{ "key": "F", "name": "Blue enamel", "means": "The whole rail is blue, the handle has a tiny star. The most colourful one." },
+				{ "key": "G", "name": "Inlaid rail", "means": "Dark buttons, a pale green inlay in the handle, and small supports in line with the rows of the list." },
+				{ "key": "H", "name": "Twin rails", "means": "A ribbed grip between two bright rods, double arrows. The handle is open in the middle." },
+				{ "key": "I", "name": "Blue steel", "means": "Double arrows on blue and a bluish handle on a rail with fine lines." }
+			],
+			"recommend": "A",
+			"why": "It keeps the blue buttons that match the blue fields on the right, the gaps are gone, and the round handle is easy to see and to catch in a short and a long list. Its three grooves are the same as in my recommendation for the other windows (Q175), so both bars belong together. Two of the three designers chose such a handle as their favourite."
+		},
+		{
 			"id": "Q175",
 			"when": "now",
 			"issue": 2984,
