@@ -37,7 +37,8 @@ constexpr std::array<std::string_view, 3> kChoiceNumbers{"technology", "cost", "
 constexpr std::array<std::string_view, 5> kFleetNumbers{"star", "ships", "armed", "settlers", "transports"};
 constexpr std::array<std::string_view, 4> kStarNumbers{"colonies", "armed", "explored", "open"};
 constexpr std::array<std::string_view, 3> kLeaderNumbers{"level", "governs", "colony"};
-// What the rule script of a mod may ask of single things (#2951). A word that a window has, too, means the same there.
+// What the rule script of a mod may ask of single things (#2951). A word that a window has, too, means the same there,
+// but for colonies and armed of a star: a window counts those of its player, outposts included.
 constexpr std::array<std::string_view, 10> kAnyStarNumbers{"colonies", "armed", "owner",    "colour", "size",
                                                            "x",        "y",     "wormhole", "nebula", "guarded"};
 constexpr std::array<std::string_view, 7> kPlanetNumbers{"kind",    "climate", "minerals", "size",
@@ -278,7 +279,8 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::leader_name, "leader_name", true, kYesNo, kInList, "the name of a leader there", kWindows, true, 3},
     look(F::every_star, "stars", kCount, {}, "how many stars the game has"),
     look(F::any_star, "star", kMaybe, kAnyStar,
-         "of a star; owner: who has more colonies and outposts there than others, 0 = nobody; wormhole: the star at "
+         "of a star; colonies: of all empires, without outposts; armed: the armed ships of everybody there, monsters "
+         "too; owner: who has more colonies and outposts there than others, 0 = nobody; wormhole: the star at "
          "its other end, 0 = none; "
          "nebula, guarded: 1 = yes"),
     look(F::explored_by, "explored", kYesNo, kWhoStar, "the empire has seen the star"),
@@ -293,11 +295,12 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
          "the same, only of the people of an empire's race; race 0 = natives and androids"),
     look(F::building_at, "has_building", kYesNo, kBuildingAt, "the building stands there"),
     look(F::item_at, "item", kMaybe, kItemAt, "what stands in the building list of a colony"),
-    look(F::empire_fleets, "fleets", kCount, kSideOnly, "how many fleets an empire has; 0 = those of no empire",
-         kQuestionPrice),
+    look(F::empire_fleets, "fleets", kCount, kSideOnly,
+         "how many fleets an empire has on the map; 0 = those of no empire", kQuestionPrice),
     look(F::empire_fleet, "fleet", kMaybe, kAnyFleet,
          "of one of them; star: 0 = between two stars; to: where it flies, 0 = it stays; turns: until it is there"),
-    look(F::empire_ships, "ships", kCount, kSideOnly, "how many ships an empire has; 0 = those of no empire",
+    look(F::empire_ships, "ships", kCount, kSideOnly,
+         "how many ships an empire has on the map, without those being built or refitted; 0 = those of no empire",
          kQuestionPrice),
     look(F::empire_ship, "ship", kMaybe, kAnyShip,
          "of one of them; fleet: its place in game.fleet; kind: 0 = warship, 1 = colony ship, 2 = transport, 4 = "
@@ -305,8 +308,8 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     look(F::design, "design", kMaybe, kDesign, "of a design of the empire"),
     look(F::empire_leaders, "leaders", kCount, kWho, "how many leaders serve the empire", kQuestionPrice),
     look(F::empire_leader, "leader", kMaybe, kAnyLeader,
-         "of one of them; governs: 1 = colonies, 0 = ships; star: where he is, 0 = nowhere; ship: his place in "
-         "game.ship, 0 = none; turns: until he is there"),
+         "of one of them; governs: 1 = colonies, 0 = ships; star: where he is, 0 = nowhere, or on a ship that is "
+         "under way or being refitted; ship: his place in game.ship, 0 = none there; turns: until he is there"),
     look(F::leader_serves, "has_leader", kYesNo, kWhoNumber, "the leader serves the empire"),
     look(F::between, "dealings", kSigned, kBetween,
          "BC or RP a turn of a treaty, or the spies of who at whom; the spies of an empire at itself are at home"),
