@@ -1172,6 +1172,17 @@ TEST_CASE("mod orders: the note and the questions in both languages", "[app][mod
         CHECK(note.when == (de ? "Spielzug 1" : "Turn 1"));
         CHECK(note.can_go_back);
         CHECK(note.can_stop);
+        // By itself: one order is "it", several are "them" (#3039).
+        ModOrders alone = out;
+        alone.by_itself = true;
+        CHECK(app::note_of(g.session, alone).words ==
+              (de ? "1 Befehl wurde gegeben. Der Mod hat ihn zu Beginn deines Spielzugs von selbst gegeben."
+                  : "1 order was given. The mod gave it by itself at the start of your turn."));
+        alone.given = 2;
+        alone.lines.resize(2);
+        CHECK(app::note_of(g.session, alone).words ==
+              (de ? "2 Befehle wurden gegeben. Der Mod hat sie zu Beginn deines Spielzugs von selbst gegeben."
+                  : "2 orders were given. The mod gave them by itself at the start of your turn."));
         const std::string question = app::own_turn_question(g.session);
         CHECK(question.find(de ? "zu Beginn deiner Spielzüge" : "at the start of your turns") != std::string::npos);
         CHECK(question.find("\n\n") != std::string::npos);

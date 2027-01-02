@@ -71,8 +71,10 @@ ui::ModOrdersNote note_of(const Session& session, const ModOrders& orders) {
     }
     out.words = orders.warning + (orders.warning.empty() ? "" : "\n") + counted(session, orders);
     if (orders.by_itself) {
-        out.words += de ? " Der Mod hat sie zu Beginn deines Spielzugs von selbst gegeben."
-                        : " The mod gave them by itself at the start of your turn.";
+        const bool one = orders.given == 1;
+        out.words +=
+            de ? std::format(" Der Mod hat {} zu Beginn deines Spielzugs von selbst gegeben.", one ? "ihn" : "sie")
+               : std::format(" The mod gave {} by itself at the start of your turn.", one ? "it" : "them");
     }
     if (orders.spent > 0) {
         const std::string money = units_of(session).money;
