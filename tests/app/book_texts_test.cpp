@@ -158,12 +158,29 @@ TEST_CASE("book texts: a sentence is not said in a game where it is not true (#2
 // What a colony gets stands in tables that a mod changes (#2943): a sentence about such a number goes with one.
 TEST_CASE("book texts: with a mod nothing is said that its numbers of the colonies can make untrue (#2943)",
           "[app][book][mods]") {
-    for (const std::string_view words :
-         {"several races in one colony lower it", "The fixed part comes even when nobody", "is only half as large",
-          "The low price is for ships alone", "The income bonus is for", "The research bonus is for",
-          "The food also costs money", "The increase counts on the inhabitants' taxes",
-          "The fixed part comes without any scientist", "The bonus is for the work of farmers and workers",
-          "Research gains nothing from it", "half is lost as pollution"}) {
+    for (const std::string_view words : {"It works without a single scientist",
+                                         "raise the harvest, too",
+                                         "The food comes without a single farmer",
+                                         "It adds to the food of",
+                                         "both reductions work",
+                                         "Every inhabitant counts",
+                                         "It works without a single worker",
+                                         "They need no farmers",
+                                         "They add to the food of",
+                                         "in the same colony.",
+                                         "get the morale bonus too",
+                                         "several races in one colony lower it",
+                                         "The fixed part comes even when nobody",
+                                         "is only half as large",
+                                         "The low price is for ships alone",
+                                         "The income bonus is for",
+                                         "The research bonus is for",
+                                         "The food also costs money",
+                                         "The increase counts on the inhabitants' taxes",
+                                         "The fixed part comes without any scientist",
+                                         "The bonus is for the work of farmers and workers",
+                                         "Research gains nothing from it",
+                                         "half is lost as pollution"}) {
         CAPTURE(words);
         int plain = 0, with_mod = 0;
         app::OwnTextGame changed = kPlain;

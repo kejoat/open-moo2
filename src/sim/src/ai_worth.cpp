@@ -96,7 +96,7 @@ int Ai::colony_worth(int c, int player) const {
     // Each of the three values goes through the memory of the colony calculation, for the empire that asks (0xDE0C6,
     // 0xDED47, 0xDFE77): the pass leaves that of its last colony behind (#975; JobMemory::in_rating).
     const auto job_value = [&](int job, int fresh) {
-        fresh = er_.stop_sums ? std::min(fresh, 127) : fresh;  // the memory keeps a byte
+        fresh = er_.each_of_race(fresh);
         return s_.job_memory.in_rating ? econ_.remembered_job_value(c, job, player, race, fresh) : fresh;
     };
     // food (half units), industry and research of a pop of `race` as `player` sees the colony

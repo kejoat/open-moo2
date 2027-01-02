@@ -73,10 +73,18 @@ MoneyBreakdown Economy::money_breakdown(int c) const {
     if (is_ai(own)) {
         rate += pick(r_.ai_tax_bonus, s_.difficulty);
     }
+    // A mod's head tax can be less than what the race takes off: then nobody pays. A tax below nothing would turn every
+    // bonus into a loss.
+    if (r_.stop_sums) {
+        rate = std::max(rate, 0);
+    }
     m.tax = td(static_cast<std::int64_t>(taxpayers) * rate + 2, 4);
     if (taxpayers > 0 && s_.players.i8(own, pGovernment) / 2 != 3) {
         const int v = col.i8(c, cMorale) * m.tax;
         m.morale = v >= 0 ? td(v + 10, 20) : -td(10 - v, 20);
+        if (r_.stop_sums) {  // morale worse than -100 percent takes the taxes, not more
+            m.morale = std::max(m.morale, -m.tax);
+        }
     }
     m.special = r_.money_of_special(s_.planets.u8(planet_of(c), 0x0F));
     const int q0 = col.u16(c, cQueue0);
@@ -102,6 +110,9 @@ MoneyBreakdown Economy::money_breakdown(int c) const {
         } else if ((sk & 0x10) != 0) {
             m.leader = td(static_cast<std::int64_t>(officer_level(lid) + 1) * b + 5, 10);
         }
+    }
+    if (r_.stop_sums) {  // nor does a government take more than there is: a colony never pays for its people
+        m.government = std::max(m.government, -(m.tax + m.morale + m.special + m.tech + m.buildings + m.leader));
     }
     m.industry_tax = col.u16(c, cTax);
     return m;

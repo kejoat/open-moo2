@@ -258,7 +258,7 @@ void Economy::player_stats(int player) {
     if (net > 0) {
         bc += pl.u8(player, pTradePick) != 0 ? net : td(net, 2);
     }
-    bc = std::min<std::int64_t>(bc, 0x7FFF);
+    bc = std::min<std::int64_t>(within16(r_.stop_sums, bc), 0x7FFF);  // treaties can cost more than 16 bits hold
     pl.w16(player, 0xAE, bc);
     player_upkeep(player);
     const auto upkeep = static_cast<std::int32_t>(pl.u32(player, 0xB4));

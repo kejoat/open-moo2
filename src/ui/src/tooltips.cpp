@@ -75,9 +75,9 @@ std::string industry_lines(const sim::ColonyView& view, bool de) {
     const int food = view.replicated;
     const int for_food = food * view.replicator_industry;
     const int taxed = std::max<int>(view.industry_taxed, 0);
-    // Pollution never takes everything. A colony that makes nothing at all is one at a blackout: the economy leaves the
-    // pollution of the turn before in its record.
-    const int polluted = total == 0 && food == 0 && taxed == 0 ? 0 : std::max<int>(view.pollution, 0);
+    // At a blackout the economy leaves the pollution of the turn before in the record. Else nothing left means that it
+    // took everything, which a mod can do (economy.pollution_loss_percent).
+    const int polluted = view.at_rest && total == 0 && food == 0 && taxed == 0 ? 0 : std::max<int>(view.pollution, 0);
     std::string text = std::format("{}: {} {}", de ? "Industrie" : "Industry", total + taxed + for_food + polluted,
                                    de ? "erzeugt" : "made");
     if (polluted > 0) {

@@ -68,6 +68,9 @@ struct ColonyView {
     std::uint8_t replicated = 0;           // colony +0x114: food made from industry
     std::int32_t replicator_industry = 0;  // industry for one food of it (economy.building_replicator)
     std::int16_t industry_taxed = 0;       // colony +0x127: industry the tax rate turned into money
+    // Nothing is made here, and the record keeps the pollution of the turn before: a blackout at the star, or nobody
+    // lives here.
+    bool at_rest = false;
     // fix.popup.colony_numbers: the icon rows are split by the whole net value; off, by its low byte as in 1.31
     // (#2254).
     bool whole_net = false;

@@ -357,33 +357,39 @@ void pollution(RuleWriter& w) {
           "Ein Anführer mit Talent dafür senkt die Verschmutzung in allen deinen Kolonien bei dem Stern.");
 }
 
+// How fast conquered people are assimilated, in English and German, for the number behind it per turn.
+std::array<std::string, 2> assimilation_speed(std::int32_t rate) {
+    if (rate <= 0) {
+        return {"never", "nie"};
+    }
+    if (rate >= 2 * kAssimilated) {
+        const std::string each = num(rate / kAssimilated);
+        return {each + " every turn", each + " in jedem Spielzug"};
+    }
+    if (rate >= kAssimilated) {
+        return {"one every turn", "einer in jedem Spielzug"};
+    }
+    const std::string turns = num((kAssimilated + rate - 1) / rate);
+    return {"one in " + turns + " turns", "einer in " + turns + " Spielzügen"};
+}
+
 void conquered(RuleWriter& w) {
     const sim::EconomyRules& e = w.rules().economy;
     w.page("conquered", "Conquered people", "Eroberte Einwohner",
            "assimilation assimilate integrate rebellion revolt uprising foreign",
            "Assimilation Eingliederung eingliedern Aufstand Rebellion erheben fremd");
     for (std::size_t g = 0; g < kForms.size(); ++g) {
-        const std::int32_t rate = e.integration_rate[g];
-        if (rate <= 0) {
-            w.fact(kForms[g], kForms[g], "never", "nie");
-        } else {
-            w.fact(kForms[g], kForms[g], "one in %1 turns", "einer in %1 Spielzügen",
-                   {num((kAssimilated + rate - 1) / rate)});
-        }
+        const auto [english, german] = assimilation_speed(e.integration_rate[g]);
+        w.fact(kForms[g], kForms[g], english, german);
     }
     w.say(
         "People of another race whose colony you conquer work 25% less until they are assimilated, one after the "
         "other. How long one takes depends on your form of government.",
         "Leute eines anderen Volkes, deren Kolonie du eroberst, leisten 25 % weniger, bis sie eingegliedert sind, "
         "einer nach dem anderen. Wie lange einer braucht, hängt von deiner Regierungsform ab.");
-    if (e.building_integration > 0) {
-        const int turns = (kAssimilated + e.building_integration - 1) / e.building_integration;
-        w.say(turns == 1 ? "{5}: one every turn, whatever the government."
-                         : "{5}: one in %1 turns, whatever the government.",
-              turns == 1 ? "{5}: einer in jedem Spielzug, egal bei welcher Regierung."
-                         : "{5}: einer in %1 Spielzügen, egal bei welcher Regierung.",
-              {num(turns)});
-    }
+    const auto [with_building, mit_gebaeude] = assimilation_speed(e.building_integration);
+    w.say("{5}: " + with_building + ", whatever the government.",
+          "{5}: " + mit_gebaeude + ", egal bei welcher Regierung.");
     w.say(
          "The trait {r463} halves the time, {r462} doubles it. Your own people belong to you at once, and so do "
          "natives{?a and androids}; with {r468} everybody does.",
