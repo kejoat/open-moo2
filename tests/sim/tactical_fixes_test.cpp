@@ -1517,14 +1517,18 @@ TEST_CASE("weapon mods: the forecast of a modded torpedo is the most it can do, 
     Battle t("");
     const int launch = t.b->shot_forecast(1, 20, 0, -1, false).high;
     REQUIRE(launch > 30);
-    t.place(2, t.ships().u8(1, sf::grid_x) + 1, t.ships().u8(1, sf::grid_y));
-    t.rules.torpedo_loss[0] = 100;  // beside the ship it flies no whole square before the hit
-    CHECK(t.b->shot_forecast(1, 20, 0, 2, false).high == launch);
-    t.place(2, t.ships().u8(1, sf::grid_x) + 5, t.ships().u8(1, sf::grid_y));
+    // In the first range band the near end is the first square, and the last square costs nothing.
+    t.rules.torpedo_loss[0] = 100;
+    for (const int squares : {1, 2, 3, 4, 5}) {
+        CAPTURE(squares);
+        t.place(2, t.ships().u8(1, sf::grid_x) + squares, t.ships().u8(1, sf::grid_y));
+        CHECK(t.b->shot_forecast(1, 20, 0, 2, false).high == launch);
+    }
+    t.place(2, t.ships().u8(1, sf::grid_x) + 12, t.ships().u8(1, sf::grid_y));
     t.rules.torpedo_loss[0] = 6;
     const int farther = t.b->shot_forecast(1, 20, 0, 2, false).high;
     CHECK(farther < launch);
-    CHECK(farther >= launch - 4);  // five squares, and the last one costs nothing
+    CHECK(farther > launch - 12);
     // The computer player: two squares on the way in the first band, one of them counts.
     t.ships().w16(2, sf::missile_defence, 0);
     t.arm(1, 0, 20, 1, 0);
