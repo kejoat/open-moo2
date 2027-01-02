@@ -464,6 +464,23 @@ TEST_CASE("campaign game: damaged parts of a save are named and the running game
     damage([](save::Sidecar& s) { s.campaign_run[3] = "station nowhere 1"; });
     damage([](save::Sidecar& s) { s.campaign_run[3] = "station " + std::string(5000, 'x') + " 1"; });
     damage([](save::Sidecar& s) { s.campaign_run.pop_back(); });
+    // A mark of a ship that this game has no place for (#3014).
+    const std::size_t ships = game.ships.size();
+    REQUIRE(ships < static_cast<std::size_t>(sim::kMostShipSlots));
+    damage([ships](save::Sidecar& s) { s.campaign_map.push_back(std::format("raid {}", ships)); });
+    {
+        save::Sidecar last = whole;
+        last.campaign_map.push_back(std::format("raid {}", ships - 1));
+        CHECK(app::read_campaign_game(g.session, last, game).has_value());
+        // The ships that came along stand in a part that may be missing: it goes, the save stays.
+        std::vector<std::uint32_t> brought(ships + 1, 0);
+        brought.back() = sim::kShipBroughtBit;
+        last.campaign_came = campaign::came_lines(g.session.campaign->run, brought);
+        REQUIRE(last.campaign_came.size() == 2);
+        save::SaveFile loaded = game;
+        CHECK(app::read_campaign_game(g.session, last, loaded).has_value());
+        CHECK(loaded.campaign_marks.ships.size() <= ships);
+    }
 
     // Through a file, on a running game.
     save::SaveFile copy = *g.session.save;

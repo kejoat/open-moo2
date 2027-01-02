@@ -13,6 +13,7 @@
 
 #include "../work_time.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 
 using namespace openmoo2::sim;
 using Kind = ConditionKind;
@@ -486,4 +487,25 @@ TEST_CASE("mission: the log names the order that was refused and says why (#1751
         return line.find("not carried out") != std::string::npos &&
                line.find("give_technology who=7") != std::string::npos;
     }));
+}
+
+TEST_CASE("mission: a mark behind the last ship is no ship of a group (#3014)", "[sim][mission]") {
+    const auto s = small_game();
+    std::vector<std::uint32_t> marks(static_cast<std::size_t>(s->ships.count()) + 3, 0);
+    marks[1] = ship_mark(0, false);
+    marks.back() = ship_mark(0, false);
+    s->ships.set_marks(marks);
+    Mission m;
+    m.groups = 1;
+    for (const int star : {0, 4}) {
+        CAPTURE(star);
+        MissionCondition there = at_star(Kind::group_at, -1, star);
+        there.index = 0;
+        CHECK(now(*s, there, m) == (star == 4));
+    }
+    MissionCondition left = is(Kind::group_alive, -1, 2);
+    left.index = 0;
+    CHECK_FALSE(now(*s, left, m));  // two of them: there is one
+    left.amount = 1;
+    CHECK(now(*s, left, m));
 }
