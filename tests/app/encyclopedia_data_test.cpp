@@ -902,6 +902,51 @@ TEST_CASE("encyclopedia: every quoted name is the title of its page with any dat
     }
 }
 
+TEST_CASE("review 3028: the book gives the full range of modded rack sizes and costs (needs MOO2_LBX_DIR)",
+          "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules);
+    for (auto& weapon : rules->design.weapon) {
+        if (weapon[1] == 1) {
+            weapon[2] = 2;
+            weapon[3] = 3;
+        }
+    }
+    rules->design.rack_space = {20, 8, 24, 78, 40};
+    rules->design.rack_cost = {10, 2, 20, 37, 30};
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    for (const Language language : {Language::english, Language::german}) {
+        session.language = language;
+        const auto book = app::make_book(session);
+        REQUIRE(book);
+        const bool de = language == Language::german;
+        int missiles = 0;
+        for (const auto& page : (*book)->pages) {
+            if (page.area != ui::BookArea::ship_parts) {
+                continue;
+            }
+            const auto space =
+                std::ranges::find(page.facts, de ? "Platz je Vorrat:" : "Space by shots:", &ui::BookFact::label);
+            if (space == page.facts.end()) {
+                continue;
+            }
+            CHECK(space->value == (de ? "10 bis 80" : "10 to 80"));
+            CHECK(std::ranges::any_of(page.facts, [de](const ui::BookFact& f) {
+                return f.value == (de ? "5 bis 40 Industrie" : "5 to 40 industry");
+            }));
+            ++missiles;
+        }
+        CHECK(missiles == 4);
+    }
+}
+
 // A sentence that rests on the rule tables is not said with tables of the player's own (#2676).
 TEST_CASE("encyclopedia: with other rule tables the sentences about their values are left out (needs MOO2_LBX_DIR)",
           "[app][book][data]") {
