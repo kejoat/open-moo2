@@ -66,7 +66,6 @@ struct DesignPlaces {
 
 // CLEAR and BUILD on the original's background, which make up DEFAULT (#2991).
 inline constexpr render::Rect kDesignClearPlate{374, 443, 68, 23};
-inline constexpr render::Rect kDesignBuildPlate{547, 443, 70, 23};
 
 // The background in the layout's size. Its holes stay holes.
 [[nodiscard]] render::Sprite make_wide_design_background(const render::Sprite& background, const DesignPlaces& places);

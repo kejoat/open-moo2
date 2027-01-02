@@ -239,16 +239,6 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     art->build = load(kDesignArchive, kEntryBuild, 1);
     art->plus_down = load(kDesignArchive, kEntryPlus, 1);
     art->minus_down = load(kDesignArchive, kEntryMinus, 1);
-    if (art->background) {
-        art->preset =
-            respelled_part({art->background.get(), kDesignClearPlate}, {art->background.get(), kDesignBuildPlate},
-                           button_word(ButtonWordKind::design_default));
-    }
-    if (art->clear && art->build) {
-        art->preset_down = respelled_part({art->clear.get(), {0, 0, art->clear->size.w, art->clear->size.h}},
-                                          {art->build.get(), {0, 0, art->build->size.w, art->build->size.h}},
-                                          button_word(ButtonWordKind::design_default_held));
-    }
     // The boxes that choose a part.
     if (auto boxes = load_design_box_art(assets)) {
         art->boxes = std::move(*boxes);
@@ -287,6 +277,15 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
         }
         if (art->background) {
             screen.draw(*art->background, {0, 0});
+        }
+        // CLEAR with the word it has while the ship is cleared (#2991, #3049); other languages have the English one.
+        const std::string_view preset = assets.language() == 1 ? "Standard" : "DEFAULT";
+        if (art->background) {
+            art->preset = design_button({art->background.get(), kDesignClearPlate}, false, preset, screen.palette());
+        }
+        if (art->clear) {
+            art->preset_down = design_button({art->clear.get(), {0, 0, art->clear->size.w, art->clear->size.h}}, true,
+                                             preset, screen.palette());
         }
         if (auto box = load_warning_box_art(assets, screen.palette())) {
             art->warning = std::move(*box);

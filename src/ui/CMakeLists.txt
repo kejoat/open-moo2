@@ -112,6 +112,7 @@ openmoo2_add_module(ui
         src/key_help_screen.cpp
         src/button_words.cpp
         src/race_words.cpp
+        src/word_picture.cpp
         src/quiet_line.cpp
         src/fleet_figures.cpp
         src/fleet_marks.cpp

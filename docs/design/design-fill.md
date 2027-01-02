@@ -23,7 +23,7 @@ Until 2027-01 a button of its own, FILL, stood left of CLEAR on windows from 800
 - The word follows every change of the ship, also one by hand. When nothing can be added the ship stays cleared, and the message says why.
 - With the switch off, where the game designs the ships itself and in Classic it always reads CLEAR.
 - F and the lines in the windows stay: they also complete a ship that is half built.
-- The word is put together from letters of the player's own CLEAR and BUILD, at rest and held down (`ui/button_words`, `ButtonWord::second`). It is the same in German, as the other buttons of this screen are.
+- The word is **DEFAULT**, with German data **Standard** (#3049, owner); the other languages have the English one. It is written in our own lettering (`ui/lettering`, `design_button` in `ui/button_words`), in the middle of the metal and in the colours of the painted words, at rest and held down. Until #3049 it was put together from letters of CLEAR and BUILD: seven letters in the room of five, pushed into each other.
 - The tooltip names F; a right click explains DEFAULT in our own words, on CLEAR it opens the text of the player's data.
 
 ## The ship on the design screen (#1053)
@@ -118,7 +118,7 @@ The missiles carry only two shots each: that is how the routine builds its plain
 | which ships, the check | `sim/design_fill.*` (`plan_design_fill`); the kind of ship: `DesignState::asked_kind` |
 | free slots, orders, messages | `app/design_fill.*` |
 | the rest of one ship | `sim::fill_ship` on the screen's `DesignEditor` |
-| the button, the lines, the key | `ShipDesignScreen::set_fill`, `BuildScreen::set_fill`, offered by `app::Comforts::look`; the words FILL (build screen) and DEFAULT: `ui/button_words.cpp`, put together from the letters of the player's own buttons |
+| the button, the lines, the key | `ShipDesignScreen::set_fill`, `BuildScreen::set_fill`, offered by `app::Comforts::look`; the words FILL (build screen, from the letters of the player's own button) and DEFAULT (our own lettering): `ui/button_words.cpp` |
 | the order | `StoreDesign` with `filled`, text `design-fill` ([`commands.md`](commands.md)) |
 
 Who made a design is read out of the command journal, which every game carries anyway: `design` = BUILD, `design-fill` = this key,

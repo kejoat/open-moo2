@@ -6,10 +6,13 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/quiet_line.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
@@ -61,19 +64,63 @@ TEST_CASE("button words: the old word goes, its letters stand at their new place
     CHECK(pixel(*made, 0, 0) == 3);
     CHECK_FALSE(ui::respelled(nullptr, nullptr, word));
     CHECK_FALSE(ui::respelled(button(), nullptr, ui::button_word(ui::ButtonWordKind::map_run)));  // too small for it
-    // A part of a larger picture, and a letter that comes from another button (#2991).
-    render::Sprite lender = *button();
-    std::ranges::replace(lender.bytes, std::uint8_t{9}, std::uint8_t{7});
-    constexpr std::array<ui::LetterPiece, 2> kTwo{{{{1, 1, 3, 2}, {5, 1}}, {{2, 2, 1, 2}, {9, 1}, true}}};
-    const ui::ButtonWord mixed{.letters = {1, 1, 3, 2}, .pieces = kTwo, .second = {2, 2, 3, 2}};
-    const auto plate = button();
-    const auto part = ui::respelled_part({plate.get(), {1, 1, 11, 5}}, {&lender, {0, 0, 12, 6}}, mixed);
-    REQUIRE(part);
-    CHECK(pixel(*part, 1, 1) == 3);
-    CHECK(pixel(*part, 5, 1) == 9);
-    CHECK(pixel(*part, 9, 1) == 7);
-    CHECK(pixel(*part, 9, 2) == 7);
-    CHECK_FALSE(ui::respelled_part({plate.get(), {1, 1, 11, 5}}, {&lender, {0, 0, 13, 6}}, mixed));  // not all there
+}
+
+// The button of the ship design screen with a word of our own lettering (#3049), on a made-up plate: nothing of the old
+// word is left, the new one stands in the middle of the metal and nowhere else, at rest and held down.
+TEST_CASE("button words: DEFAULT and Standard stand in the middle of their plate", "[ui][button_words]") {
+    constexpr std::uint8_t kMetal = 1, kRim = 2, kOld = 3, kInk = 4, kLit = 5;
+    constexpr render::Rect kPlate{10, 20, 68, 23};
+    formats::Vga6Palette palette{};
+    palette[kMetal] = {30, 30, 30};
+    palette[kRim] = {8, 8, 10};
+    palette[kOld] = {40, 0, 0};
+    palette[kInk] = {0, 3, 0};
+    palette[kLit] = {63, 34, 0};
+    for (const bool held : {false, true}) {
+        render::Sprite s;
+        s.size = {100, 50};
+        s.coding = render::Sprite::Coding::raw;
+        for (std::int32_t y = 0; y < s.size.h; ++y) {
+            for (std::int32_t x = 0; x < s.size.w; ++x) {
+                const render::Point p{x - kPlate.x, y - kPlate.y};
+                const std::int32_t top = held ? 10 : 7;
+                const bool word = p.x >= 13 && p.x < 57 && p.y >= top && p.y < top + 8;
+                const bool metal = p.x >= 4 && p.x < 65 && p.y >= 3 && p.y < 20;
+                // The colours of the letters stand on the rim once, as they do in the painted word.
+                s.bytes.push_back(word ? kOld : metal ? kMetal : p.x == 0 ? kInk : p.x == 1 ? kLit : kRim);
+            }
+        }
+        for (const std::string_view text : {"DEFAULT", "Standard"}) {
+            CAPTURE(held, text);
+            const auto made = ui::design_button({&s, kPlate}, held, text, palette);
+            REQUIRE(made);
+            CHECK(made->size == render::Size{kPlate.w, kPlate.h});
+            const ui::PixelImage face = ui::to_pixels(*made);
+            const std::uint8_t ink = held ? kLit : kInk;
+            std::int32_t first = 100, last = -1, top = 100, low = -1, old = 0;
+            for (std::int32_t y = 3; y < 20; ++y) {
+                for (std::int32_t x = 4; x < 65; ++x) {
+                    old += face.at(x, y) == kOld && !held ? 1 : 0;
+                    if (face.at(x, y) == ink) {
+                        first = std::min(first, x);
+                        last = std::max(last, x);
+                        top = std::min(top, y);
+                        low = std::max(low, y);
+                    }
+                }
+            }
+            CHECK(old == 0);
+            CHECK(std::abs((first - 4) - (64 - last)) <= 1);
+            CHECK(first >= 6);
+            CHECK(last <= 62);
+            CHECK(top == (held ? 10 : 7));  // the rows of the painted letters
+            CHECK(low == (held ? 17 : 14));
+        }
+        CHECK_FALSE(ui::design_button({&s, {40, 20, 68, 23}}, held, "DEFAULT", palette));  // not all there
+        CHECK_FALSE(ui::design_button({nullptr, kPlate}, held, "DEFAULT", palette));
+        CHECK_FALSE(ui::design_button({&s, kPlate}, held, "", palette));
+    }
 }
 
 // Metal that gets lighter from row to row: the wiped place has no edge in its middle (#2431).
@@ -143,12 +190,10 @@ TEST_CASE("button words: a hole beside the old word does not keep it", "[ui][but
 
 TEST_CASE("button words: every word stays on its button", "[ui][button_words]") {
     using Kind = ui::ButtonWordKind;
-    const std::array<std::pair<Kind, render::Size>, 6> all{{{Kind::map_run, {65, 26}},
+    const std::array<std::pair<Kind, render::Size>, 4> all{{{Kind::map_run, {65, 26}},
                                                             {Kind::map_run_held, {65, 26}},
                                                             {Kind::build_fill, {61, 19}},
-                                                            {Kind::build_fill_held, {61, 19}},
-                                                            {Kind::design_default, {68, 23}},
-                                                            {Kind::design_default_held, {68, 23}}}};
+                                                            {Kind::build_fill_held, {61, 19}}}};
     for (const auto& [kind, size] : all) {
         const ui::ButtonWord word = ui::button_word(kind);
         INFO(static_cast<int>(kind));
@@ -160,8 +205,8 @@ TEST_CASE("button words: every word stays on its button", "[ui][button_words]") 
                 CHECK(at.x + p.from.w <= room.x + room.w);
                 CHECK(at.y + p.from.h <= room.y + room.h);
             };
-            inside({p.from.x, p.from.y}, p.second ? word.second : word.letters);
-            inside(p.to, word.room.w > 0 ? word.room : word.letters);
+            inside({p.from.x, p.from.y}, word.letters);
+            inside(p.to, word.letters);
         }
         CHECK(word.letters.x + word.letters.w <= size.w);
         CHECK(word.letters.y + word.letters.h < size.h);

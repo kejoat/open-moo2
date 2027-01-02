@@ -14,6 +14,7 @@
 #include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
+#include "word_picture.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -54,23 +55,12 @@ constexpr LetterLook kTitleLook{
     .body = {45, 45, 45},
     .soft = LetterEdge{.colour = {45, 45, 45}, .left = 49, .right = 48, .above = 67, .below = 68, .most = 78}};
 
-// The colours our letters may use: those the painted pictures use. The palette of the portrait changes with every
-// people, so an entry only near in colour could turn into another one. `palette` holds a permitted colour everywhere.
-struct SafeColours {
-    formats::Vga6Palette palette{};
-    std::array<std::uint8_t, 256> entry{};
-};
-
+// The colours the painted pictures use. The palette of the portrait changes with every people.
 SafeColours safe_colours(const RaceSelectArt& art) {
     std::array<bool, 256> used{};
     const auto take = [&](const std::shared_ptr<const render::Sprite>& picture) {
-        if (!picture) {
-            return;
-        }
-        for (const std::int16_t v : to_pixels(*picture).pixels) {
-            if (v > 0) {
-                used[static_cast<std::size_t>(v)] = true;
-            }
+        if (picture) {
+            add_used(used, to_pixels(*picture));
         }
     };
     for (const auto& button : art.buttons) {
@@ -84,48 +74,7 @@ SafeColours safe_colours(const RaceSelectArt& art) {
     if (art.frame_palette) {
         screen.apply(*art.frame_palette);
     }
-    const auto first = static_cast<std::uint8_t>(std::ranges::find(used, true) - used.begin());
-    SafeColours out;
-    for (std::size_t i = 0; i < used.size(); ++i) {
-        out.entry[i] = used[i] ? static_cast<std::uint8_t>(i) : first;
-        out.palette[i] = screen.palette()[out.entry[i]];
-    }
-    return out;
-}
-
-// The ground (nothing = see-through) with a word on it, as a picture; `at` = the upper left corner of the capitals.
-std::shared_ptr<const render::Sprite> written(const PixelImage& ground, const LetterWord& word, const LetterLook& look,
-                                              render::Point at, const SafeColours& colours) {
-    Surface surface;
-    surface.set_palette(colours.palette);
-    NativePainter painter(surface, colours.palette, nullptr);
-    draw_word(painter, word, look, at);
-    // What the word does to black, for see-through places; then on the ground itself.
-    std::vector<std::uint8_t> alone;
-    for (std::int32_t y = 0; y < ground.size.h; ++y) {
-        for (std::int32_t x = 0; x < ground.size.w; ++x) {
-            alone.push_back(surface.pixels().at({x, y}));
-            surface.pixels().put({x, y}, static_cast<std::uint8_t>(std::max<std::int16_t>(ground.at(x, y), 0)));
-        }
-    }
-    draw_word(painter, word, look, at);
-    const auto on = [&](std::uint8_t hole) {
-        render::Framebuffer8 fb(ground.size, hole);
-        std::size_t n = 0;
-        for (std::int32_t y = 0; y < ground.size.h; ++y) {
-            for (std::int32_t x = 0; x < ground.size.w; ++x, ++n) {
-                const std::int16_t below = ground.at(x, y);
-                const std::uint8_t now = surface.pixels().at({x, y});
-                if (below >= 0) {  // an untouched pixel keeps its own number
-                    fb.put({x, y}, now == below ? now : colours.entry[now]);
-                } else if (alone[n] != 0) {
-                    fb.put({x, y}, colours.entry[alone[n]]);
-                }
-            }
-        }
-        return fb;
-    };
-    return std::make_shared<const render::Sprite>(make_holed_sprite(on(0), on(1)));
+    return ui::safe_colours(used, screen.palette());
 }
 
 // A title of our own and where it is drawn.
