@@ -121,7 +121,7 @@ ui::CampaignCardPage full_card(Language l, std::size_t maps) {
         .done = say("Done", "Fertig"),
         .again = say("Another way", "Anderer Weg")};
     page.columns = {{.head = say("Medal", "Medaille"), .rank = 1, .medals = true},
-                    {.head = say("Turns", "Züge"), .rank = 0},
+                    {.head = say("Turns", "Spielzüge"), .rank = 0},
                     {.head = say("Attempts", "Versuche"), .rank = 4},
                     {.head = say("Goals", "Ziele"), .rank = 3},
                     {.head = say("Battles won", "Siege"), .rank = 7},

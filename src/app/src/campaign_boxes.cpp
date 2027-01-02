@@ -1499,7 +1499,7 @@ ui::CampaignCardPage card_page(const Session& session, const campaign::Package& 
         tries += r.attempts;
     }
     column(
-        say("Turns", "Züge"), 0, [&](std::size_t i) { return std::to_string(run.results[i].turns); },
+        say("Turns", "Spielzüge"), 0, [&](std::size_t i) { return std::to_string(run.results[i].turns); },
         std::to_string(score.turns));
     if (std::cmp_greater(tries, run.results.size())) {
         column(
