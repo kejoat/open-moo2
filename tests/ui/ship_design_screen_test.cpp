@@ -210,14 +210,16 @@ TEST_CASE("ship design screen: one part is enough to read CLEAR again (#2991)", 
     REQUIRE(s.special_box() != nullptr);
     const auto line = [&](int special) {
         const auto& box = *s.special_box();
+        std::optional<render::Point> found;
         for (const ui::DesignBoxField& field : box.fields()) {
-            if (field.hit.kind == ui::DesignBoxHit::Kind::row &&
+            if (!found && field.hit.kind == ui::DesignBoxHit::Kind::row &&
                 box.options[static_cast<std::size_t>(field.hit.index)].special == special) {
-                return render::Point{field.rect.x + 4, field.rect.y + 4};
+                found = render::Point{field.rect.x + 4, field.rect.y + 4};
             }
         }
-        FAIL("the system is not in sight");
-        return render::Point{};
+        INFO("system " << special << " has to be in sight");
+        REQUIRE(found);
+        return *found;
     };
     render::Point at = line(1);
     click(s, at.x, at.y);
