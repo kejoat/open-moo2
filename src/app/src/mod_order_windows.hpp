@@ -22,8 +22,13 @@ namespace openmoo2::app {
 // The note behind orders that were given; nothing = there is nothing to tell. What was ordered by itself and came to
 // nothing is no news.
 [[nodiscard]] std::optional<ui::Transition> orders_note(Session& session, const ModOrders& orders);
-// The words of that note.
-[[nodiscard]] ui::ModOrdersNote note_of(const Session& session, const ModOrders& orders);
+// What the buttons of that note have done so far.
+struct NoteDone {
+    enum class Back : std::uint8_t { no, went, failed } back = Back::no;
+    bool stopped = false;
+};
+// The words of that note; the same whichever of its buttons came first.
+[[nodiscard]] ui::ModOrdersNote note_of(const Session& session, const ModOrders& orders, NoteDone done = {});
 // One of the two switches in the list of the scripts; the one for the start of a turn asks before it goes on.
 [[nodiscard]] ui::Transition press_order_switch(Session& session, std::size_t script, OrderSwitch which);
 

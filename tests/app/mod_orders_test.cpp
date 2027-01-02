@@ -1183,6 +1183,18 @@ TEST_CASE("mod orders: the note and the questions in both languages", "[app][mod
         CHECK(app::note_of(g.session, alone).words ==
               (de ? "2 Befehle wurden gegeben. Der Mod hat sie zu Beginn deines Spielzugs von selbst gegeben."
                   : "2 orders were given. The mod gave them by itself at the start of your turn."));
+        // STOP and TAKE BACK: both sentences, whichever came first (#3040).
+        using Back = app::NoteDone::Back;
+        const std::string stopped =
+            de ? "\nSeine Knöpfe geben jetzt keine Befehle mehr." : "\nIts buttons give no more orders.";
+        CHECK(app::note_of(g.session, out, {.stopped = true}).words == note.words + stopped);
+        const ui::ModOrdersNote both = app::note_of(g.session, out, {.back = Back::went, .stopped = true});
+        CHECK(both.words.starts_with(de ? "Alles ist zurückgenommen." : "All of it is taken back."));
+        CHECK(both.words.ends_with(stopped));
+        CHECK(both.lines.empty());
+        CHECK_FALSE(both.can_go_back);
+        CHECK_FALSE(both.can_stop);
+        CHECK(app::note_of(g.session, out, {.back = Back::failed, .stopped = true}).words.ends_with(stopped));
         const std::string question = app::own_turn_question(g.session);
         CHECK(question.find(de ? "zu Beginn deiner Spielzüge" : "at the start of your turns") != std::string::npos);
         CHECK(question.find("\n\n") != std::string::npos);

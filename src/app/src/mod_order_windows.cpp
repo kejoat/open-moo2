@@ -54,9 +54,8 @@ void stop(Session& session, std::size_t script, bool by_itself) {
     }
 }
 
-}  // namespace
-
-ui::ModOrdersNote note_of(const Session& session, const ModOrders& orders) {
+// The note as it was when the orders had just been given.
+ui::ModOrdersNote first_note(const Session& session, const ModOrders& orders) {
     const bool de = german(session);
     ui::ModOrdersNote out;
     const mods::Mod& mod = *session.mod_scripts->at(orders.script).mod;
@@ -96,6 +95,30 @@ ui::ModOrdersNote note_of(const Session& session, const ModOrders& orders) {
     return out;
 }
 
+}  // namespace
+
+ui::ModOrdersNote note_of(const Session& session, const ModOrders& orders, NoteDone done) {
+    const bool de = german(session);
+    ui::ModOrdersNote out = first_note(session, orders);
+    if (done.back == NoteDone::Back::went) {
+        out.words = de ? "Alles ist zurückgenommen. Das Spiel ist wieder, wie es vorher war."
+                       : "All of it is taken back. The game is as it was before.";
+        out.lines.clear();
+    } else if (done.back == NoteDone::Back::failed) {
+        out.words += de ? "\nDas geht nicht mehr: Das Spiel hat sich inzwischen geändert."
+                        : "\nThis cannot be taken back any more: the game has changed since.";
+    }
+    out.can_go_back = out.can_go_back && done.back == NoteDone::Back::no;
+    if (done.stopped) {
+        out.words +=
+            orders.by_itself
+                ? (de ? "\nVon selbst gibt er jetzt keine Befehle mehr." : "\nIt gives no more orders by itself.")
+                : (de ? "\nSeine Knöpfe geben jetzt keine Befehle mehr." : "\nIts buttons give no more orders.");
+        out.can_stop = false;
+    }
+    return out;
+}
+
 std::optional<ui::Transition> orders_note(Session& session, const ModOrders& orders) {
     if (!session.assets || !session.mod_scripts || orders.script >= session.mod_scripts->size() ||
         (orders.by_itself && orders.given == 0 && orders.instead.empty())) {
@@ -106,37 +129,19 @@ std::optional<ui::Transition> orders_note(Session& session, const ModOrders& ord
         return cannot_open(session, art.error());
     }
     // What the two buttons have done so far; lives as long as the note.
-    const auto now = std::make_shared<ModOrders>(orders);
-    const auto after = [&session, now](std::string_view en, std::string_view de) {
-        ui::ModOrdersNote note = note_of(session, *now);
-        note.words += std::format("\n{}", german(session) ? de : en);
-        return note;
-    };
+    const auto given = std::make_shared<const ModOrders>(orders);
+    const auto done = std::make_shared<NoteDone>();
     ui::ModOrdersScreen::Hooks hooks;
-    hooks.back = [&session, now] {
-        const bool went = take_mod_orders_back(session, *now);
-        now->can_go_back = false;
-        ui::ModOrdersNote note = note_of(session, *now);
-        if (went) {
-            now->lines.clear();
-            now->given = 0;
-            note.lines.clear();
-            note.words = german(session) ? "Alles ist zurückgenommen. Das Spiel ist wieder, wie es vorher war."
-                                         : "All of it is taken back. The game is as it was before.";
-            now->instead = note.words;
-        } else {
-            note.words += german(session) ? "\nDas geht nicht mehr: Das Spiel hat sich inzwischen geändert."
-                                          : "\nThis cannot be taken back any more: the game has changed since.";
-        }
-        return note;
+    hooks.back = [&session, given, done] {
+        done->back = take_mod_orders_back(session, *given) ? NoteDone::Back::went : NoteDone::Back::failed;
+        return note_of(session, *given, *done);
     };
-    hooks.stop = [&session, now, after] {
-        stop(session, now->script, now->by_itself);
-        return now->by_itself
-                   ? after("It gives no more orders by itself.", "Von selbst gibt er jetzt keine Befehle mehr.")
-                   : after("Its buttons give no more orders.", "Seine Knöpfe geben jetzt keine Befehle mehr.");
+    hooks.stop = [&session, given, done] {
+        stop(session, given->script, given->by_itself);
+        done->stopped = true;
+        return note_of(session, *given, *done);
     };
-    return ui::Transition::push(std::make_unique<ui::ModOrdersScreen>(std::move(*art), note_of(session, *now),
+    return ui::Transition::push(std::make_unique<ui::ModOrdersScreen>(std::move(*art), note_of(session, *given),
                                                                       session.language, std::move(hooks)));
 }
 
