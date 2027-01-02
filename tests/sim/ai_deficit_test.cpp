@@ -43,6 +43,33 @@ struct World {
 
 }  // namespace
 
+TEST_CASE("review 3028: strategic ship ratings use the fast trait and rack shots", "[ai][turn]") {
+    World w;
+    w.s.ships.w8(0, 0x11, 0);
+    w.s.ships.w16(0, 0x1C, 14);
+    w.s.ships.w8(0, 0x1E, 1);
+    w.s.ships.w8(0, 0x1F, 1);
+    w.s.ships.w8(0, 0x23, 2);
+    w.design.weapon[14][1] = 1;
+    w.design.weapon[14][5] = 80;
+    w.s.players.w8(0, 0x8BC, 1);
+    w.env.tactical_off = 1;
+    const EconomyRules econ = classic_economy_rules();
+    const AiRules rules = classic_ai_rules();
+    Ai ai(w.s, econ, rules);
+    ai.set_design_env(&w.env);
+    const int defence = ai.base_defence(0);
+    w.design.speed_bonus[3] += 3;
+    CHECK(ai.base_defence(0) == defence + 15);
+    const int short_rack = ai.strength_now(0, 0, true);
+    REQUIRE(short_rack == 60);
+    w.design.rack_shots[0] = 8;
+    CHECK(ai.strength_now(0, 0, true) == 80);
+    w.s.ships.w8(0, 0x23, 5);
+    w.design.rack_shots[1] = 1;
+    CHECK(ai.strength_now(0, 0, true) == short_rack);
+}
+
 TEST_CASE("deficit sale: a ship at a star of the empire is scrapped for a quarter of its cost", "[ai][turn]") {
     World w;
     w.s.stars.w8(0, 0x38, 2);  // empire 1 has a colony at star 0
