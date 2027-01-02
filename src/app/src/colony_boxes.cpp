@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <format>
 #include <memory>
+#include <ranges>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -143,8 +144,9 @@ private:
     std::string text_{};
 };
 
-// The morale box.
-std::string morale_text(Lines out, const sim::MoraleBreakdown& m) {
+// The morale box; `buildings` = what each of them but the barracks gives, the highest number first.
+std::string morale_text(Lines out, const sim::MoraleBreakdown& m, const std::vector<std::pair<int, int>>& buildings) {
+    constexpr int kFirst = 20;  // the original names this building, then the technology, then the others
     if (m.none) {
         return out.word(kRNoMorale);
     }
@@ -157,23 +159,31 @@ std::string morale_text(Lines out, const sim::MoraleBreakdown& m) {
     out.percent(m.building2, out.building(2));
     out.percent(m.building22, out.building(22));
     out.percent(m.low_government_tech, out.tech(kTechLowGovernment));
-    out.percent(m.building20, out.building(20));
-    out.percent(m.tech, out.tech(kTechMorale));
-    out.percent(m.building31, out.building(31));
+    for (const bool first : {true, false}) {
+        for (const auto& [building, steps] : std::views::reverse(buildings)) {
+            if ((building == kFirst) == first) {
+                out.percent(steps, out.building(building));
+            }
+        }
+        if (first) {
+            out.percent(m.tech, out.tech(kTechMorale));
+        }
+    }
     out.percent(m.leader, out.word(kRLeader));
     out.total(std::format("{:+d}%", 5 * m.counted()), kRMoraleTotal);
     return out.take();
 }
 
-// The money box.
-std::string money_text(Lines out, const sim::MoneyBreakdown& m) {
+// The money box; `buildings` = the percentage each of them gives, the highest number first.
+std::string money_text(Lines out, const sim::MoneyBreakdown& m, const std::vector<std::pair<int, int>>& buildings) {
     out.number(m.tax, out.word(kRTaxes));
     out.number(m.morale, out.word(m.morale > 0 ? kRMoraleGood : kRMoraleBad));
     out.number(m.special, out.word(kRMoneySpecial));
     out.number(m.leader, out.word(kRLeader));
     out.number(m.tech, out.building(kMoneyTechBuilding));
-    out.number(m.building29, out.building(29));
-    out.number(m.building39, out.building(39));
+    for (const auto& [building, percent] : std::views::reverse(buildings)) {
+        out.number(sim::money_percent(m.tax + m.special, percent), out.building(building));
+    }
     out.number(m.government, out.word(kRGovernmentGood));
     out.number(m.trade, out.word(kRTradeGoods));
     out.number(m.industry_tax, out.word(kRIndustryTax));
@@ -229,7 +239,7 @@ std::string job_text(Lines out, const ColonyOnScreen& at, const sim::JobBreakdow
         out.number(b.deep_mining, std::format("{} {}", out.building(kDeepMine), out.word(kRDeepMiningWord)));
         out.number(-b.pollution, out.word(kRPollution));
         if (b.replicated != 0) {
-            out.line(std::format("{}", -2 * b.replicated),
+            out.line(std::format("{}", -b.replicated_industry),
                      format_game_text(out.word(kRReplicated), std::array<FormatArg, 1>{b.replicated}));
         }
         out.number(-b.taxed, out.word(kRIndustryTax));
@@ -268,7 +278,8 @@ std::string colony_number_text(const ColonyOnScreen& at, ui::ColonyNumber number
     const int c = at.colony;
     Lines out(at);
     if (number == ui::ColonyNumber::morale) {
-        return morale_text(std::move(out), economy.morale_breakdown(c));
+        return morale_text(std::move(out), economy.morale_breakdown(c),
+                           economy.building_parts(c, rules->economy.building_morale));
     }
     if (economy.production_blackout(c)) {
         return out.word(kRStopped);
@@ -283,7 +294,8 @@ std::string colony_number_text(const ColonyOnScreen& at, ui::ColonyNumber number
             return job_text(std::move(out), at, economy.job_breakdown(c, 2, twice), number);
         }
         default:
-            return money_text(std::move(out), economy.money_breakdown(c));
+            return money_text(std::move(out), economy.money_breakdown(c),
+                              economy.building_parts(c, rules->economy.building_money_percent));
     }
 }
 

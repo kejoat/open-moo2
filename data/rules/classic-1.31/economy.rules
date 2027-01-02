@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
 # Colony and empire economy rule values, Classic = official 1.31 (docs/re/economy.md; format: docs/tools/rule-tables.md).
-# Numbers only. Own names. Which building or technology gives what stays in the code (structure); the per-class,
-# per-size, per-government and per-difficulty numbers are here.
+# Numbers only. Own names. What each building, technology and government gives a colony is here too; which technology
+# gives a thing, and when a building counts, stays in the code (structure).
 # Version differences: none known between 1.30 and 1.31 (the colony module of 1.40b23 has equal values; its turn
 # order differs, docs/re/fixes-140b23.md item 12). Later overlay sets, not this file.
 openmoo2-rules 1
@@ -58,6 +58,100 @@ table economy.size_farms 1 5
 # columns = planet type 0..9: climate percent of the maximum population
 table economy.climate_pop_percent 1 10
   25 25 25 25 25 25 40 60 80 100
+
+# ---- what buildings give a colony --------------------------------------------------------------------------------
+# columns = building id 0..48: food of one farmer in halves, where anything grows
+table economy.building_farmer_food 1 49
+  0 0 0 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4 0 0
+# columns = building id 0..48: industry of one worker
+table economy.building_worker_industry 1 49
+  0 0 0 0 1 0 0 1 0 0 0 0 3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 0 0 0 0 0 0 0 0 0 0 0
+# columns = building id 0..48: research of one scientist
+table economy.building_scientist_research 1 49
+  0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 0 0 0 0 0 0 0 0 2 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+# columns = building id 0..48: food without a farmer
+table economy.building_food 1 49
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4 0 0 0 0 0
+# columns = building id 0..48: industry without a worker; it does not pollute
+table economy.building_industry 1 49
+  0 0 0 0 0 0 0 5 0 0 0 0 15 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 10 0 0 0 0 0 0 0 0 0 0 0 0
+# columns = building id 0..48: industry for each inhabitant, whatever he does; it does not pollute
+table economy.building_industry_per_person 1 49
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+# columns = building id 0..48: research without a scientist
+table economy.building_research 1 49
+  0 0 0 0 0 0 30 0 0 0 0 0 0 0 0 0 0 0 0 15 0 0 0 0 0 0 0 0 0 0 10 0 0 0 0 5 0 0 0 0 0 0 0 0 0 0 0 0 0
+# columns = building id 0..48: percent more of the taxes and the money of the planet special
+table economy.building_money_percent 1 49
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100 0 0 0 0 0 0 0 0 0 50 0 0 0 0 0 0 0 0 0
+# columns = building id 0..48: morale in 5 percent steps (the barracks, 2 and 22: economy.barracks_morale)
+table economy.building_morale 1 49
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4 0 0 0 0 0 0 0 0 0 0 6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+# columns = building id 0..48: percent of the pollution it takes away; several take it one after the other
+table economy.building_clean_percent 1 49
+  0 0 0 0 0 75 0 0 0 0 0 0 0 100 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+# columns = industry for one food, BC for one food: building 16 makes missing food out of industry
+table economy.building_replicator 1 2
+  2 1
+# integration progress per turn with building 1, whatever the government
+value economy.building_integration 120
+
+# ---- what technologies give every colony -------------------------------------------------------------------------
+# technology 29: food of a farmer in halves where nothing grows
+value economy.tech_barren_food 2
+# technology 108: industry of one worker
+value economy.tech_worker_industry 1
+# technology 84: research of one scientist of the empire's own race
+value economy.tech_scientist_research 1
+# technology 113: percent more pollution that a planet absorbs
+value economy.tech_tolerance_percent 100
+# technology 75: percent more of the taxes and the money of the planet special
+value economy.tech_money_percent 50
+# technology 147: morale in 5 percent steps under the governments 0..3
+value economy.tech_low_government_morale 2
+# technology 195: morale in 5 percent steps
+value economy.tech_morale 4
+
+# ---- what governments give their colonies ------------------------------------------------------------------------
+# columns = government 0..7: what farmers make more or less, in 5 percent steps
+table economy.government_food 1 8
+  0 0 0 0 0 0 10 20
+# columns = government 0..7: what workers make more or less, in 5 percent steps
+table economy.government_industry 1 8
+  0 0 0 0 0 0 10 20
+# columns = government 0..7: what scientists make more or less, in 5 percent steps
+table economy.government_research 1 8
+  -10 -5 0 0 10 15 0 0
+# columns = government 0..7: percent more of the taxes and the money of the planet special
+table economy.government_money_percent 1 8
+  0 0 0 0 50 75 0 0
+# columns = government 0..7: price of ships in twelfths, 12 = the whole price, rounded up
+table economy.government_ship_price 1 8
+  8 4 12 12 12 12 12 12
+
+# ---- what people and planets give --------------------------------------------------------------------------------
+# research of one scientist before everything else
+value economy.scientist_research 3
+# columns = farmer (food in halves), worker, scientist: what one android makes more
+table economy.android_work 1 3
+  6 3 3
+# food of one native farmer more, in halves
+value economy.native_food 4
+# morale in 5 percent steps where several races live together without building 1
+value economy.mixed_races_morale -4
+# tax of one inhabitant in quarters of a BC, before the trait of the race
+value economy.head_tax 4
+# columns = planet special 0..11: BC per turn
+table economy.special_money 1 12
+  0 0 0 0 5 10 0 0 0 0 0 0
+# columns = planet special 0..11: research of one scientist
+table economy.special_research 1 12
+  0 0 0 0 0 0 0 0 0 0 2 5
+# percent of the pollution above what the planet absorbs that the colony loses in industry
+value economy.pollution_loss_percent 50
+# columns = without, with the trait for trade: BC for 100 industry left over while trade goods are made, rounded up
+table economy.trade_goods_percent 1 2
+  50 100
 
 # ---- integration and ground forces -------------------------------------------------------------------------------
 # columns = government 0..7: integration progress per turn (240 integrate one pop)

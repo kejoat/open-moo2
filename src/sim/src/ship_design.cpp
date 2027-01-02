@@ -299,14 +299,7 @@ std::int64_t ShipDesign::hull_space(int hull) const {
 }
 
 std::int64_t ShipDesign::govt_discount(int p, std::int64_t v) const {
-    const int g = s_.players.u8(p, kPlGovernment);
-    if (g == 0) {
-        return cdiv(2 * v + 2, 3);
-    }
-    if (g == 1) {
-        return cdiv(v + 2, 3);
-    }
-    return v;
+    return ship_price_under(r_.government_ship_price, s_.players.u8(p, kPlGovernment), v);
 }
 
 void ShipDesign::template_costs(int p, RecordTable& t) const {
@@ -928,7 +921,7 @@ void ShipDesign::strategic_weapons(RecordTable& d, int p, int hull) const {
 }
 
 std::int64_t ShipDesign::strategic_design_cost(int p, int hull) const {
-    return govt_discount(p, cdiv(static_cast<std::int64_t>(s16(at(r_.hull, hull, 0))) * 3, 2));
+    return stopped(govt_discount(p, cdiv(static_cast<std::int64_t>(s16(at(r_.hull, hull, 0))) * 3, 2)));
 }
 
 // The design of hull class `slot` with Tactical Combat off: named after the class, always the best components.

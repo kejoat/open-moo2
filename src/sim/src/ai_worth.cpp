@@ -96,6 +96,7 @@ int Ai::colony_worth(int c, int player) const {
     // Each of the three values goes through the memory of the colony calculation, for the empire that asks (0xDE0C6,
     // 0xDED47, 0xDFE77): the pass leaves that of its last colony behind (#975; JobMemory::in_rating).
     const auto job_value = [&](int job, int fresh) {
+        fresh = er_.stop_sums ? std::min(fresh, 127) : fresh;  // the memory keeps a byte
         return s_.job_memory.in_rating ? econ_.remembered_job_value(c, job, player, race, fresh) : fresh;
     };
     // food (half units), industry and research of a pop of `race` as `player` sees the colony
@@ -118,16 +119,16 @@ int Ai::colony_worth(int c, int player) const {
                     }
                 }
             } else if (race == lay.android()) {
-                bonus = 6;
+                bonus = er_.android_work[0];
             } else if (race == lay.native()) {
-                bonus = 4;
+                bonus = er_.native_food;
             }
             food = job_value(0, s16(base + bonus + aqua));
         }
     }
     const int ind_base = own ? col.u8(c, 0xDE) : econ_.industry_per_worker(c, player);
     const int ind = job_value(1, s16(ind_base + (lay.people_of_empire(race) ? pp.i8(race, 0x8A2)
-                                                 : race == lay.android()    ? 3
+                                                 : race == lay.android()    ? er_.android_work[1]
                                                                             : 0)));
     const int res_base = own ? col.u8(c, 0xDF) : econ_.research_per_scientist(c);
     int extra = 0;
@@ -135,10 +136,10 @@ int Ai::colony_worth(int c, int player) const {
     if (lay.people_of_empire(race)) {
         res_pick = pp.i8(race, 0x8A3);
         if (race == col.i8(c, 0) && pp.u8(race, 0x16B) == 3) {
-            extra = 1;
+            extra = er_.tech_scientist_research;
         }
     } else {
-        res_pick = race == lay.android() ? 3 : 0;
+        res_pick = race == lay.android() ? er_.android_work[2] : 0;
     }
     const int res = job_value(2, s16(res_base + res_pick + extra));
     const int half_food = static_cast<int>(tdiv(food, 2));
@@ -173,7 +174,9 @@ int Ai::colony_worth(int c, int player) const {
     }
     const int base =
         known_trait ? s32c(static_cast<std::int64_t>(pops) * fa + static_cast<std::int64_t>(room) * fb) : 0;
-    std::int64_t w = tdiv(s32c(static_cast<std::int64_t>(room + 100 - pops) * total * base), 100);
+    // A mod's numbers can pass 32 bits here: then the whole product counts, and the worth stops at its end.
+    const auto cut = [this](std::int64_t v) { return er_.stop_sums ? v : std::int64_t{s32c(v)}; };
+    std::int64_t w = tdiv(cut(static_cast<std::int64_t>(room + 100 - pops) * total * base), 100);
     if (!climate_hi || pp.u8(fl, 0x8AB) == 0) {
         w = tdiv((100 - (er_.maintenance_percent[static_cast<std::size_t>(ptype % 10)] >> 2)) * w, 100);
         if (climate_hi) {
@@ -205,19 +208,12 @@ int Ai::colony_worth(int c, int player) const {
             w = tdiv(w * 6, 5);
         }
     }
-    const int special = pl.u8(planet, kPlSpecial);
-    if (special == 4) {
-        w += 1000;
-    } else if (special == 5) {
-        w += 2000;
-    }
-    std::int64_t v = tdiv(s32c(w), 64);
+    constexpr int kMoneyWorth = 200;  // of one BC a turn
+    w += std::int64_t{er_.money_of_special(pl.u8(planet, kPlSpecial))} * kMoneyWorth;
+    std::int64_t v = tdiv(cut(w), 64);
     if (difficulty > 1) {
         const int prox = proximity_worth(c, player) & 0xFFFF;
-        v = s32c(v + (prox >> 3));
-        if (v < prox) {
-            v = prox;
-        }
+        v = std::max<std::int64_t>(cut(v + (prox >> 3)), prox);
     }
     return static_cast<int>(clamp_worth(v));
 }

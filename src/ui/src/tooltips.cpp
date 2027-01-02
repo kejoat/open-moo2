@@ -73,19 +73,20 @@ std::string industry_lines(const sim::ColonyView& view, bool de) {
     const sim::ProductionRow& row = view.production[1];
     const int total = static_cast<std::int16_t>(row.total);
     const int food = view.replicated;
+    const int for_food = food * view.replicator_industry;
     const int taxed = std::max<int>(view.industry_taxed, 0);
     // Pollution never takes everything. A colony that makes nothing at all is one at a blackout: the economy leaves the
     // pollution of the turn before in its record.
     const int polluted = total == 0 && food == 0 && taxed == 0 ? 0 : std::max<int>(view.pollution, 0);
-    std::string text = std::format("{}: {} {}", de ? "Industrie" : "Industry", total + taxed + 2 * food + polluted,
+    std::string text = std::format("{}: {} {}", de ? "Industrie" : "Industry", total + taxed + for_food + polluted,
                                    de ? "erzeugt" : "made");
     if (polluted > 0) {
         text += de ? std::format("\n{} durch Verschmutzung verloren", polluted)
                    : std::format("\n{} lost to pollution", polluted);
     }
     if (food > 0) {
-        text += de ? std::format("\n{} in {} Nahrung umgewandelt", 2 * food, food)
-                   : std::format("\n{} turned into {} food", 2 * food, food);
+        text += de ? std::format("\n{} in {} Nahrung umgewandelt", for_food, food)
+                   : std::format("\n{} turned into {} food", for_food, food);
     }
     if (taxed > 0) {
         text += de ? std::format("\n{} als Steuer gezahlt", taxed) : std::format("\n{} paid as tax", taxed);

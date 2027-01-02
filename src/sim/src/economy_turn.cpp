@@ -270,7 +270,8 @@ void Economy::apply_pop_growth(int c) {
 }
 
 // Turn step 2: while the colony integrates foreign pops (+0x12F == 3) its progress grows by a rate of the government
-// (120 with building 1, doubled or halved by two race picks); every 240 one flagged pop is integrated.
+// (economy.building_integration with building 1, doubled or halved by two race picks); every 240 one flagged pop is
+// integrated.
 void Economy::apply_integration(int c) {
     const EmpireLayout& lay = layout_of(s_.players);
     auto& col = s_.colonies;
@@ -288,7 +289,7 @@ void Economy::apply_integration(int c) {
         }
     }
     if (has_building(c, 1)) {
-        rate = 120;
+        rate = r_.building_integration;
     }
     if (pl.u8(own, 0x8B3) != 0) {
         rate *= 2;

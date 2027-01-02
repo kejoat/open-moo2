@@ -486,7 +486,7 @@ ColonyOutlook colony_outlook(const EconomyState& st, const EconomyRules& rules, 
     } else if (gravity == 2 && pp.u8(player, kHighGravity) == 0) {
         out.worker_percent = -50;
     }
-    out.food_half = base_food == 0 && pp.u8(player, kFarmTech) == kKnown ? 2 : base_food * 2;
+    out.food_half = base_food == 0 && pp.u8(player, kFarmTech) == kKnown ? rules.tech_barren_food : base_food * 2;
     if (out.food_half > 0) {
         out.food_half += pp.i8(player, kFoodTrait);
         if (pp.u8(player, kAquatic) != 0) {
@@ -500,14 +500,13 @@ ColonyOutlook colony_outlook(const EconomyState& st, const EconomyRules& rules, 
         out.food_half = std::max(out.food_half, 1);
     }
     const auto richness = static_cast<std::size_t>(std::min<int>(st.planets.u8(planet, 0xA), 4));
-    out.industry = std::max(rules.mineral_industry[richness] + (pp.u8(player, kIndustryTech) == kKnown ? 1 : 0) +
+    out.industry = std::max(rules.mineral_industry[richness] +
+                                (pp.u8(player, kIndustryTech) == kKnown ? rules.tech_worker_industry : 0) +
                                 pp.i8(player, kIndustryTrait),
                             1);
-    const int special = st.planets.u8(planet, 0xF);
-    out.research = 3 + pp.i8(player, kResearchTrait) + (pp.u8(player, kResearchTech) == kKnown ? 1 : 0) +
-                   (special == 10   ? 2
-                    : special == 11 ? 5
-                                    : 0);
+    out.research = rules.scientist_research + pp.i8(player, kResearchTrait) +
+                   (pp.u8(player, kResearchTech) == kKnown ? rules.tech_scientist_research : 0) +
+                   rules.research_of_special(st.planets.u8(planet, 0xF));
     EconomyState copy = st;
     out.max_population = static_cast<std::int16_t>(Economy(copy, rules).max_population(planet, player));
     return out;

@@ -21,7 +21,7 @@ PlanetProspects planet_prospects(const EconomyRules& rules, const PlanetProspect
     }
     out.food_x2 = in.food * 2;
     if (out.food_x2 == 0 && in.food_anywhere) {
-        out.food_x2 = 2;
+        out.food_x2 = rules.tech_barren_food;
     }
     if (out.food_x2 > 0) {
         out.food_x2 += in.food_pick;
@@ -32,14 +32,11 @@ PlanetProspects planet_prospects(const EconomyRules& rules, const PlanetProspect
         }
         out.food_x2 = std::max(out.food_x2, 1);
     }
-    out.industry =
-        std::max(pick(rules.mineral_industry, in.mineral) + (in.industry_plus_one ? 1 : 0) + in.industry_pick, 1);
-    out.research = 3 + in.research_pick + (in.research_plus_one ? 1 : 0);
-    if (in.special == 10) {
-        out.research += 2;
-    } else if (in.special == 11) {
-        out.research += 5;
-    }
+    out.industry = std::max(pick(rules.mineral_industry, in.mineral) +
+                                (in.industry_plus_one ? rules.tech_worker_industry : 0) + in.industry_pick,
+                            1);
+    out.research = rules.scientist_research + in.research_pick +
+                   (in.research_plus_one ? rules.tech_scientist_research : 0) + rules.research_of_special(in.special);
     return out;
 }
 

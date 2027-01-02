@@ -31,6 +31,52 @@ Expected<EconomyRules, std::string> EconomyRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(row(f, "economy.integration_rate", r.integration_rate, 0, 1000));
     OPENMOO2_TRY(row(f, "economy.ground_force_base", r.ground_force_base, 0, 1000));
     OPENMOO2_TRY(row(f, "economy.buy_rate", r.buy_rate, 0, 1000));
+    // What buildings give. One inhabitant's work and what a colony holds in a byte or 16 bits stop at their ends
+    // (Economy), so the limits only keep the sums of all buildings far from 32 bits.
+    constexpr std::int32_t kMostEach = 20, kMostFlat = 1000, kMostPercent = 1000, kMostMorale = 50;
+    OPENMOO2_TRY(row(f, "economy.building_farmer_food", r.building_farmer_food, 0, kMostEach));
+    OPENMOO2_TRY(row(f, "economy.building_worker_industry", r.building_worker_industry, 0, kMostEach));
+    OPENMOO2_TRY(row(f, "economy.building_scientist_research", r.building_scientist_research, 0, kMostEach));
+    OPENMOO2_TRY(row(f, "economy.building_food", r.building_food, 0, kMostFlat));
+    OPENMOO2_TRY(row(f, "economy.building_industry", r.building_industry, 0, kMostFlat));
+    OPENMOO2_TRY(row(f, "economy.building_industry_per_person", r.building_industry_per_person, 0, kMostEach));
+    OPENMOO2_TRY(row(f, "economy.building_research", r.building_research, 0, kMostFlat));
+    OPENMOO2_TRY(row(f, "economy.building_money_percent", r.building_money_percent, 0, kMostPercent));
+    OPENMOO2_TRY(row(f, "economy.building_morale", r.building_morale, -kMostMorale, kMostMorale));
+    OPENMOO2_TRY(row(f, "economy.building_clean_percent", r.building_clean_percent, 0, 100));
+    OPENMOO2_TRY(read_table(f, "economy.building_replicator", 1, 2, 0, 100,
+                            [&r](std::uint32_t, std::uint32_t c, std::int32_t v) {
+                                (c == 0 ? r.replicator_industry : r.replicator_money) = v;
+                            }));
+    if (r.replicator_industry < 1) {  // it divides
+        return rule_outside(f, "economy.building_replicator", 0, 0, r.replicator_industry, 1, 100);
+    }
+    OPENMOO2_TRY(scalar(f, "economy.building_integration", r.building_integration, 0, 1000));
+    // What technologies give.
+    OPENMOO2_TRY(scalar(f, "economy.tech_barren_food", r.tech_barren_food, 0, kMostEach));
+    OPENMOO2_TRY(scalar(f, "economy.tech_worker_industry", r.tech_worker_industry, 0, kMostEach));
+    OPENMOO2_TRY(scalar(f, "economy.tech_scientist_research", r.tech_scientist_research, 0, kMostEach));
+    OPENMOO2_TRY(scalar(f, "economy.tech_tolerance_percent", r.tech_tolerance_percent, 0, kMostPercent));
+    OPENMOO2_TRY(scalar(f, "economy.tech_money_percent", r.tech_money_percent, 0, kMostPercent));
+    OPENMOO2_TRY(
+        scalar(f, "economy.tech_low_government_morale", r.tech_low_government_morale, -kMostMorale, kMostMorale));
+    OPENMOO2_TRY(scalar(f, "economy.tech_morale", r.tech_morale, -kMostMorale, kMostMorale));
+    // What governments give: at least nothing at all (-100 percent).
+    OPENMOO2_TRY(row(f, "economy.government_food", r.government_food, -20, 100));
+    OPENMOO2_TRY(row(f, "economy.government_industry", r.government_industry, -20, 100));
+    OPENMOO2_TRY(row(f, "economy.government_research", r.government_research, -20, 100));
+    OPENMOO2_TRY(row(f, "economy.government_money_percent", r.government_money_percent, -100, kMostPercent));
+    OPENMOO2_TRY(row(f, "economy.government_ship_price", r.government_ship_price, 1, 24));
+    // What people and planets give.
+    OPENMOO2_TRY(scalar(f, "economy.scientist_research", r.scientist_research, 0, 100));
+    OPENMOO2_TRY(row(f, "economy.android_work", r.android_work, 0, kMostEach));
+    OPENMOO2_TRY(scalar(f, "economy.native_food", r.native_food, 0, kMostEach));
+    OPENMOO2_TRY(scalar(f, "economy.mixed_races_morale", r.mixed_races_morale, -kMostMorale, 0));
+    OPENMOO2_TRY(scalar(f, "economy.head_tax", r.head_tax, 0, 100));
+    OPENMOO2_TRY(row(f, "economy.special_money", r.special_money, 0, 100));
+    OPENMOO2_TRY(row(f, "economy.special_research", r.special_research, 0, kMostEach));
+    OPENMOO2_TRY(scalar(f, "economy.pollution_loss_percent", r.pollution_loss_percent, 0, 100));
+    OPENMOO2_TRY(row(f, "economy.trade_goods_percent", r.trade_goods_percent, 0, kMostPercent));
     // Checked by LeaderRules as well.
     OPENMOO2_TRY(row(f, "leaders.level_start", r.level_start, 0, 32767));
     OPENMOO2_TRY(scalar(f, "leaders.hero_value_a", r.hero_value_a, 0, 10000));

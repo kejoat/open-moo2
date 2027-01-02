@@ -195,16 +195,9 @@ void Economy::complete_ship(int c, int code) {
     }
 }
 
-// Governments 0 and 1 pay two thirds / one third (rounded up) of the base cost of some products.
+// The ships with a fixed price (for colonists, outposts and troops); the designs: ShipDesign::govt_discount.
 int Economy::govt_cost_reduction(int player, int cost) const {
-    const int gov = s_.players.u8(player, pGovernment);
-    if (gov == 0) {
-        return td(static_cast<std::int64_t>(cost) * 2 + 2, 3);
-    }
-    if (gov == 1) {
-        return td(cost + 2, 3);
-    }
-    return cost;
+    return static_cast<int>(ship_price_under(r_.government_ship_price, s_.players.u8(player, pGovernment), cost));
 }
 
 // BC to buy the rest of an item: buy_rate[0] per missing point down to half the cost, [1] down to a tenth, [2] below
@@ -1036,9 +1029,11 @@ void Economy::apply_production(int c, bool spy_added) {
             } else if (q == 0xFFF9) {
                 const bool room = spy_added || (spy_routine_ && add_spy(own));
                 if (!room) {
-                    // 1.31 pays 100 BC for 100 production and loses the item that moves up; trade goods pay one BC for
-                    // two, or for one to a race with the trading trait (money_breakdown).
-                    const int as_goods = pl.u8(own, pTradePick) != 0 ? cost : cost / 2;
+                    // 1.31 pays 100 BC for 100 production and loses the item that moves up; trade goods pay by
+                    // economy.trade_goods_percent (money_breakdown).
+                    const int as_goods = td(
+                        static_cast<std::int64_t>(cost) * r_.trade_goods_percent[pl.u8(own, pTradePick) != 0 ? 1 : 0],
+                        100);
                     treasury_add(own, r_.fix_spy_without_room ? as_goods : 100);
                     s_.effects.push_back({EffectKind::delete_from_queue, c, -7});
                     if (building_routines_) {  // no room: every spy leaves the queue, and the item that moves up is
