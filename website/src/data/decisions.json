@@ -2,6 +2,27 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q177",
+			"when": "now",
+			"issue": 2987,
+			"title": "Remake: which scroll bar shall the colonies list get?",
+			"asked": "2027-01-02",
+			"about": "The same wish as for the planets list: a bar that is part of the screen, without gaps at its buttons. Three more designers (Astra 6.3 High) drew three each. The place is narrow here, only nine dots between the edges, so all nine bars are slim. Each one joins the metal around it. Classic stays as it is.",
+			"options": [
+				{ "key": "A", "name": "Indigo", "means": "Blue buttons with silver arrows and a blue handle with three fine ridges. Closest to today, without the gaps." },
+				{ "key": "B", "name": "Blue enamel", "means": "Nearly the same, the grip in the middle is a little larger and grey." },
+				{ "key": "C", "name": "Blue channel", "means": "The rail is dark blue as well, so the whole bar is one blue strip." },
+				{ "key": "D", "name": "Satin steel", "means": "All in grey steel with dark arrows, no blue." },
+				{ "key": "E", "name": "Brushed steel", "means": "Steel with blue arrows and a small blue band in the handle." },
+				{ "key": "F", "name": "Steel roller", "means": "Like E, rounder, with a larger band." },
+				{ "key": "G", "name": "Brass", "means": "Brass arrows and a brass grip on a pale blue handle. The boldest one." },
+				{ "key": "H", "name": "Dark rails", "means": "Dark buttons with pale double arrows, a pale blue handle." },
+				{ "key": "I", "name": "Twin guides", "means": "Turquoise double arrows and a turquoise handle with a silver clasp." }
+			],
+			"recommend": "A",
+			"why": "The blue belongs to the selected sorting field of the same screen, the silver arrows stay as you know them, and the handle is now as wide as its buttons and easier to catch. It has the same three ridges as my recommendations for the other two bars (Q175, Q176), so all three belong together. All three designers chose their blue version."
+		},
+		{
 			"id": "Q176",
 			"when": "now",
 			"issue": 2986,
