@@ -516,7 +516,11 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             const std::string help{lang == Language::german ? shape.help_de : shape.help_en};
             const sim::GalaxySetting& number = *sim::galaxy_setting_of("opt.galaxy.double_stars");
             const std::string stars{lang == Language::german ? number.help_de : number.help_en};
-            for (const std::string& words : {help + ' ' + shapes.shape_note(), stars}) {
+            // With a mod that has set it, the longest title there is room for stands in front (#2942).
+            const std::string by = ui::set_by_mod({.name = "Ruhige Grenzen und viele Sterne am Rand!"}, lang) + ' ';
+            CHECK(by.find("Rand!") != std::string::npos);  // 40 letters: it is not shortened
+            for (const std::string& words :
+                 {help + ' ' + shapes.shape_note(), stars, by + help + ' ' + shapes.shape_note(), by + stars}) {
                 const std::string whole = words + ' ' + shapes.full_note() + ' ' + shapes.council_note();
                 INFO(whole);
                 CHECK(painter.wrap(body, whole, 528).size() <= 5);
