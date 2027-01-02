@@ -687,6 +687,24 @@ end))",
     CHECK(p.value("count") == 4);
 }
 
+// The lists are made once for all scripts of a turn. How many people find room is such a list, and a technology changes
+// it: the next script must not be told the number of before.
+TEST_CASE("mod sights: an order throws away what was kept for the next question", "[mods][script][sights]") {
+    constexpr int kMorePeople = 3, kKnown = 3;  // the technology, and how the game notes that an empire knows it
+    Played place(on_end(""));
+    const Place home = home_of(place.game, 0);
+    REQUIRE(place.game.players.u8(0, 0x117 + kMorePeople) != kKnown);
+    const std::string most = std::format("game.colony({}, {}, 'most_population')", home.star, home.planet);
+    Played p(std::vector{mod_of(on_end("act.add('count', " + most + ") act.give_technology(1, 3)"), "test.first"),
+                         mod_of(on_end("act.add('count', " + most + ")"), "test.second")});
+    (void)p.turn();
+    CHECK_FALSE(p.stopped(0));
+    CHECK_FALSE(p.stopped(1));
+    REQUIRE(p.game.players.u8(0, 0x117 + kMorePeople) == kKnown);
+    CHECK(p.value("count", 0) > 3);
+    CHECK(p.value("count", 1) == p.value("count", 0) + 5);
+}
+
 TEST_CASE("mod sights: Classic never asks", "[mods][script][sights][classic]") {
     Played p(on_end("act.add('count', game.stars())"));
     const sim::TurnState before = p.game;
