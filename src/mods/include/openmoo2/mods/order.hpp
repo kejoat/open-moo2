@@ -13,6 +13,7 @@
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/mods/mod.hpp"
 #include "openmoo2/package/problem.hpp"
+#include "openmoo2/sim/mod_switches.hpp"
 
 namespace openmoo2::mods {
 
@@ -42,6 +43,15 @@ struct ChangedRules {
 // The base set with the numbers of the mods in this order; the last one wins.
 [[nodiscard]] ChangedRules apply_mods(const RuleFile& base, const std::vector<std::shared_ptr<const Mod>>& wish,
                                       const std::vector<std::size_t>& order, const sim::RuleLimits& limits);
+
+struct SetSwitches {
+    std::vector<sim::ModLine> lines{};  // by the option they name
+    std::vector<Contest> contests{};
+};
+// The switches of the Rules window that the mods in this order set (#2942), line by line: the last mod that names a
+// step of a setting decides the whole setting. `language`: of the mods' titles.
+[[nodiscard]] SetSwitches switches_of(const std::vector<std::shared_ptr<const Mod>>& wish,
+                                      const std::vector<std::size_t>& order, std::string_view language);
 
 // The own names of the mods that count, `order` as in LoadOrder (#2490): of a thing that several name the last one has
 // it. Each mod says it in `language`, else in its default language; what no mod names is not in the list.

@@ -19,6 +19,7 @@
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
+#include "openmoo2/sim/mod_switches.hpp"
 #include "openmoo2/sim/new_game_rules.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/race_rules.hpp"
@@ -63,6 +64,7 @@ struct NewGameMods {
     RuleChangeLines changes{};
     std::vector<save::RemakeMod> mods{};                       // those with a part in `changes`, in their order
     std::vector<std::shared_ptr<const mods::Mod>> scripted{};  // those with a script that may run (#2801), likewise
+    std::vector<sim::ModLine> switches{};  // of the Rules window (#2942); the save has them as the player's own
 };
 
 // The tables of the program as the session keeps them: they go in, and nobody gets them out again without the switches

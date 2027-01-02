@@ -202,6 +202,9 @@ struct ComfortSettings {
     // The mods of the window Mods in their order (#158, app/mod_choice.hpp): "example.busy-yards:1a2b3c4d", with a
     // minus in front when it is switched off. They only choose what the next new game begins with.
     std::vector<std::string> mods{};
+    // Where the player has set a switch of the rules otherwise than a mod wants it (#2942, sim/mod_switches.hpp):
+    // "example.no-holes:-opt.galaxy.no_wormholes". Remake only.
+    std::vector<std::string> rules_against_mods{};
     // The player's build lists (#295), in his order. The switch is ComfortFeatures::build_lists.
     std::vector<BuildList> build_lists{};
     // The folder of the save games (#236, docs/design/save-games.md), UTF-8; empty = the per-user default folder.

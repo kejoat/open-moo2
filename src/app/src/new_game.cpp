@@ -44,6 +44,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/advanced_start.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
+#include "openmoo2/sim/mod_switches.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -555,6 +556,21 @@ void remember_new_game(Session& session, const sim::NewGameSettings& accepted, s
     }
 }
 
+// Remembers where the accepted rules of the new game are not as a mod wants them.
+void keep_against_mods(Session& session, const sim::ModSwitches& by_mods) {
+    if (by_mods.lines().empty()) {
+        return;
+    }
+    std::vector<std::string> now = by_mods.against(session.new_game_rule_options, session.rules_against_mods);
+    if (now == session.rules_against_mods) {
+        return;
+    }
+    session.rules_against_mods = std::move(now);
+    if (session.remember_against_mods) {
+        session.remember_against_mods(session.rules_against_mods);
+    }
+}
+
 // The Rules window over the options screen; ACCEPT goes on to the race selection. `room` = the number of empires and
 // what the galaxy holds, null in Classic.
 ui::Transition open_new_game_rules(const Options& options, Session& session, const Humans& humans,
@@ -578,10 +594,12 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     if (const std::string told = take_mods(options, session); !told.empty()) {
         session.data_notice = render::utf8_to_font_text(told);
     }
+    // What the mods switch lies over the player's own choice, which stays as it is in the settings (#2942).
+    const auto by_mods = std::make_shared<sim::ModSwitches>(session.new_game_mods.switches);
     auto window = std::make_unique<ui::RulesScreen>(
         std::move(*rules_art), registry, mode, std::move(remembered.enabled),
-        [&options, &session, accepted, humans, mode, registry, room,
-         empires](const std::vector<std::string>& chosen) -> ui::Transition {
+        [&options, &session, accepted, humans, mode, registry, room, empires,
+         by_mods](const std::vector<std::string>& chosen) -> ui::Transition {
             auto valid = sim::validate_rule_options(registry, mode, chosen);
             if (!valid) {
                 OPENMOO2_LOG_WARN("app", "{}", valid.error());
@@ -596,9 +614,11 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
                 return ids;
             }());
             if (session.remember_rules) {
-                session.remember_rules(mode == sim::RuleMode::classic,
-                                       sim::remembered_form(registry, mode, session.new_game_rule_options));
+                session.remember_rules(
+                    mode == sim::RuleMode::classic,
+                    sim::remembered_form(registry, mode, by_mods->own(session.new_game_rule_options)));
             }
+            keep_against_mods(session, *by_mods);
             sim::NewGameSettings settings = accepted;
             if (empires) {
                 settings.players = empires->players();
@@ -621,6 +641,7 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
         session.language);
     window->set_newer(std::move(remembered.newer));
     window->set_mods(new_game_mod_names(session));
+    window->set_mod_switches(by_mods, session.rules_against_mods);
     window->offer_galaxy_settings(empires, accepted.galaxy_size);  // Remake only (#169)
     window->follow_language([&session] { return session.language; });
     window->follow_dimensions(dimensions_of(session));
