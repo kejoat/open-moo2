@@ -28,6 +28,7 @@ struct Told {
     std::optional<std::size_t> last{};
     bool more = false;
     bool later = false;
+    bool fails = false;  // a save
     [[nodiscard]] std::string latest() const { return calls.empty() ? std::string{} : calls.back(); }
 };
 
@@ -49,7 +50,7 @@ public:
     bool changed() override { return std::exchange(told_.more, false); }
     Transition save(std::size_t slot, const std::string& name) override {
         told_.calls.push_back("save " + std::to_string(slot) + " '" + name + "'");
-        return Transition::pop();
+        return told_.fails ? Transition::stay() : Transition::pop();
     }
     bool saved() override { return std::exchange(told_.later, false); }
     Transition delete_slot(std::size_t slot) override {
@@ -190,6 +191,22 @@ TEST_CASE("save window: a box that has saved after all closes it", "[ui][save-pa
     CHECK(page->tick().kind == Transition::Kind::stay);
     told.later = true;
     CHECK(page->tick().kind == Transition::Kind::pop);
+}
+
+TEST_CASE("save window: a typed name stays when the game could not be saved (#2975)", "[ui][save-page]") {
+    Told told{.empty = {3}, .fails = true};
+    const auto page = make(told);
+    click(*page, row(3));
+    for (const char c : {'s', 'd', 'c'}) {
+        page->handle(key(Key::character, c));
+    }
+    CHECK(page->handle(key(Key::enter)).kind == Transition::Kind::stay);
+    CHECK(page->naming() == "sdc");
+    CHECK(click(*page, save_button_rect(SaveButton::save)).kind == Transition::Kind::stay);
+    CHECK(page->naming() == "sdc");
+    told.fails = false;
+    CHECK(page->handle(key(Key::enter)).kind == Transition::Kind::pop);
+    CHECK(told.calls == std::vector<std::string>{"save 3 'sdc'", "save 3 'sdc'", "save 3 'sdc'"});
 }
 
 TEST_CASE("save window: with keys alone, in both languages (#2975)", "[ui][save-page][marks]") {

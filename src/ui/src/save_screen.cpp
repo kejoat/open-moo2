@@ -108,8 +108,11 @@ Transition SaveScreen::save_chosen() {
         name = naming_ ? naming_->text : *slots_[*chosen_].name;
     }
     OPENMOO2_LOG_DEBUG("ui", "save window: saves to slot {}", *chosen_ + 1);
-    naming_.reset();
     Transition next = host_->save(*chosen_, name);
+    if (next.kind ==
+        Transition::Kind::pop) {  // else a box says what is wrong, and the typed name stays for another try
+        naming_.reset();
+    }
     refresh();  // as it is on the disk now
     return next;
 }
