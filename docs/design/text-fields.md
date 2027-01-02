@@ -9,7 +9,7 @@ Every place, looked up in the code on 2026-12-27:
 
 | Place | Screen | Stored | Limit |
 |---|---|---|---|
-| Name of a save | `GameMenuScreen` | save | 30 signs, 200 pixels |
+| Name of a save | `SaveScreen` (Classic: `GameMenuScreen`) | save | 30 signs, 200 pixels |
 | Name of the ruler | `RulerNameScreen` (new game, several people, campaign) | save | 19 signs (what the save keeps), the text so far below 103 pixels |
 | Name of a star: home star, first colony there | `HomeStarPromptScreen`, over the map or inside `LandingScreen` | save | 14 signs, the text so far at most 112 pixels |
 | Name of an own race | `CustomRaceScreen` | save and the file of the last race | 14 signs, 152 pixels |
@@ -18,6 +18,7 @@ Every place, looked up in the code on 2026-12-27:
 | Note at a star | `NoteEditScreen` | Remake save | 240 bytes, several lines |
 | Name of a build list | `BuildListEditScreen` | settings file | 24 bytes |
 | Find by name | `FindScreen` | nowhere | 40 bytes |
+| Name of a playthrough (#2974) | `LoadScreen` | `playthroughs.txt` beside the saves | 40 letters, as wide as its line |
 | Search of the encyclopedia | `EncyclopediaScreen` | nowhere | 30 bytes |
 | Campaign editor (#1638): name, words of the two boxes | `EditorScreen` | files of the campaign | 60 bytes; 1500 bytes, several lines (Enter makes a new one) |
 | Chart of the campaign editor (#1948): names; answers; the question of a choice; pages of a scene or an ending | `ChartScreen` | files of the campaign | 60, 90, 300 and 1500 bytes; question and pages have several lines |

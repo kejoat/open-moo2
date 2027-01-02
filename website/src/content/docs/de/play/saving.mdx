@@ -10,13 +10,14 @@ import Screenshot from '../../../../components/Screenshot.astro';
 
 ## Speichern und laden
 
-Das Menü öffnest du mit **G** auf der Karte (im Remake auch mit Escape) oder mit dem Knopf ganz oben. Es hat zehn Plätze.
+Das Menü öffnest du mit **G** auf der Karte (im Remake auch mit Escape) oder mit dem Knopf ganz oben. Es hat zehn Plätze. Im
+Remake stehen zehn weitere darunter, sobald alle zehn belegt sind; scrolle dafür nach unten.
 
 <Screenshot shot="quick-save" alt="Sternenkarte mit der Meldung Game saved am oberen Rand" caption="F5 speichert sofort; eine kurze Meldung bestätigt es (hier auf Englisch)." />
 
 | Spielstand | Wann | Platz oder Datei |
 | --- | --- | --- |
-| Deine eigenen | wenn du im Menü speicherst | Plätze 1 bis 9 |
+| Deine eigenen | wenn du im Menü speicherst | Plätze 1 bis 9, im Remake auch ab 11 |
 | Automatisch wie im Original | vor dem Ende jedes 4. Spielzugs (abschaltbar), beim Beenden über das Menü, im Remake auch vor NEUES SPIEL und SPIEL LADEN im Menü und in Classic auch, sobald ein neues Spiel beginnt, und mit F10 auf der Karte; in einer Kampagne auch beim Beginn einer Karte (ab der zweiten und bei jedem neuen Versuch nach einer Niederlage) | Platz 10 |
 | Zuletzt benutzter Platz (Classic) | Alt + F10 auf der Karte, nach einer Rückfrage; Alt + F9 lädt ihn | jener Platz |
 | Schnellspeichern (Remake) | F5 in [fast jedem Fenster](#im-kampf); F9 lädt ihn nach einer Rückfrage | `QUICKSAVE` |
@@ -39,12 +40,25 @@ bricht ab.
 ## Eine Partie wählen
 
 Gibt es Spielstände von mehreren Partien, zeigt LADEN im Remake zuerst deine **Partien**, die zuletzt gespielte oben: eine kleine Karte
-mit deinen Kolonien, Herrscher und Volk, Sternzeit, und wann du zuletzt gespeichert hast. Klicke eine doppelt an, oder wähle sie und
+mit deinen Kolonien, ihr Name, dein Volk, die Sternzeit, und wann du zuletzt gespeichert hast. Klicke eine doppelt an, oder wähle sie und
 drücke LADEN; dann siehst du nur ihre Spielstände. ABBRECHEN führt zurück zu den Partien. Eine Kampagne ist eine Partie, mit allen
 ihren Karten; [beginnst du neu](/open-moo2/de/play/campaigns/#verlassen-weiterspielen-neu-beginnen) an einer früheren Stelle, ist das eine eigene Partie.
 
 Bei nur einer Partie kommen gleich ihre Spielstände. "Andere Dateien" am Ende enthält beschädigte Spielstände und solche einer anderen
 Version. In einer Partie mit mehreren Personen verrät die Seite nichts über das Reich einer von ihnen.
+
+**UMBENENNEN** gibt der gewählten Partie einen eigenen Namen. Alle ihre Spielstände haben ihn, auch spätere. Leerst du das Feld, heißt sie
+wieder wie der Herrscher.
+
+## Spielstände löschen
+
+Im Remake, für die Spielstände deines eigenen Ordners:
+
+- **Ein Spielstand:** drücke beim Laden LÖSCHEN und klicke dann den Spielstand an. Beim Speichern wählst du den Platz und drückst LÖSCHEN.
+- **Eine ganze Partie:** wähle sie und drücke LÖSCHEN. Alle ihre Spielstände und [Sicherungen](#aufgehobene-partien) gehen zusammen.
+
+Das Programm fragt vorher und nennt, was gelöscht wird. Spielstände anderer Partien bleiben. Gelöschtes liegt im Ordner `Deleted` bei deinen
+Spielständen: LADEN, ORDNER, Ordner wählen öffnet es wieder. Das Programm leert diesen Ordner nie; lösche ihn selbst, wenn du den Platz brauchst.
 
 ## Aus einem anderen Ordner laden
 

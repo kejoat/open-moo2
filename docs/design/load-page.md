@@ -1,18 +1,18 @@
-# The page LOAD of the Remake
+# The windows LOAD and SAVE of the Remake
 
-Status 2026-12-27 (#1800, #1802). Classic keeps the original's list ([`../re/game-menu.md`](../re/game-menu.md)) with its switch between several lists;
+Status 2027-01-02 (#1800, #1802; deleting, names and more slots: #2973 to #2976). Classic keeps the original's list ([`../re/game-menu.md`](../re/game-menu.md)) with its switch between several lists;
 nothing here is in it. What the files are: [`save-games.md`](save-games.md), [`kept-games.md`](kept-games.md).
 
 ## What the player sees
 
 LOAD in the main menu, in the menu of a running game and in the set-up for several people opens the same window. It is made of the parts of our
-other windows ([`native-look.md`](native-look.md)): the frame one piece wider and one higher than the original's, ten saves in sight, a scroll bar when there are more,
-three buttons.
+other windows ([`native-look.md`](native-look.md)): the frame larger by whole pieces than the original's, ten saves in sight, a scroll bar when there are more,
+two rows of buttons (`MetalPanel::rows`): RENAME and DELETE above, the familiar ones below. The pages behind FOLDER have the lower row alone, with their list at the same place.
 
 | Page | Lines | Buttons |
 |---|---|---|
-| playthroughs | three in sight: a small map, whose game it is, what is known of it | LOAD, FOLDER, CANCEL |
-| saves | name, star date, time, one or several players; at the right which file it is ("Slot 3", "Quick", "KEPT2", "Backup", a file's name) | LOAD, FOLDER, CANCEL |
+| playthroughs | three in sight: a small map, whose game it is, what is known of it | LOAD, RENAME, DELETE, FOLDER, CANCEL |
+| saves | name, star date, time, one or several players; at the right which file it is ("Slot 3", "Quick", "KEPT2", "Backup", a file's name) | LOAD, DELETE, FOLDER, CANCEL |
 | places | where the saves come from, see below | CANCEL |
 | folders | the folders and saves of a folder, nothing else | OPEN, UP, CANCEL |
 
@@ -23,7 +23,7 @@ three buttons.
 - Another language chosen with F10 over the page counts at once for every line (#2240).
 - CANCEL, Escape and the right button go one page back; from the first page, playthroughs or saves, back to the menu.
 - LOAD GAME of the main menu is never dark: the first game may lie on a stick.
-- Keys as everywhere ([`play-without-mouse.md`](play-without-mouse.md)); the first letter of a button presses it, Backspace is UP.
+- Keys as everywhere ([`play-without-mouse.md`](play-without-mouse.md)); the first letter of a button presses it (of its word the first one that no button before it has: LADEN is L, LÖSCHEN is S), Backspace is UP, Delete is DELETE, F2 is RENAME. While a name is typed all keys are the field's. A key that is held down asks nothing twice.
 - The second half of a double click that opened a page counts on no line of it.
 
 ## The playthroughs (#1802)
@@ -33,7 +33,7 @@ A place with the saves of two or more games begins with them, the one played las
 - **Which saves are one game** tells `game_identity` ([`kept-games.md`](kept-games.md) "Which saves are the same game"): nothing new stands in a save. The original's file and the
   Remake's of one game are one playthrough here. A campaign is one over all its maps and attempts.
 - A click chooses, LOAD, a double click or Enter opens. The list of saves then shows this game alone, with the real numbers of its slots; CANCEL comes back.
-- **Lines:** ruler and race, single game and number of stars, empires met, star date and level, time and kind of the newest save, colonies, systems and saves. A campaign has its
+- **Lines:** the name (by itself the ruler's, below), single game and number of stars, race and empires met, star date and level, time and kind of the newest save, colonies, systems and saves. A campaign has its
   title and the map instead, a game of several people how many they are and where they play.
 - **Not told:** how many empires there are, for the player may have had the number drawn (#705): only those he has met. The size of the galaxy as a word: a save does not hold it, larger
   galaxies have none; so the number of stars. Of a game of several people no colony, no system, no ruler and no mark on the map (#572). The lines of its saves name nobody either: under Backups they
@@ -44,11 +44,77 @@ A place with the saves of two or more games begins with them, the one played las
 - While the saves are still read the playthroughs come in their final order, for the newest file is read first; those that are there can be opened. **The page never changes by itself** (one exception, a playthrough whose saves are gone, below):
   once the playthroughs were shown they stay, also when it turns out that there is only one, and CANCEL comes back to them. "Other files" appears at the end when all is read.
 
+## Names (#2974)
+
+- RENAME makes a text field of the first line of the chosen playthrough ([`text-fields.md`](text-fields.md)). Enter, the same button (DONE meanwhile) or a click beside the
+  field keep the name; Escape, CANCEL and the right button do not. An empty name gives back the one it has by itself.
+- **No save is written for it.** The names stand in `playthroughs.txt` in the player's own folder, one line for each: the start of a hash of the game (`game_mark`) and the name. So a game keeps
+  its name over every further save, in the backups and in a folder on a stick, and `game_identity` knows nothing of it. A copy of the saves without that file has the names of the rulers again.
+- The file is read and written by the rule for files of the player ([`held-files.md`](held-files.md)): held = the old names stay and the player is told; strange lines = a copy is kept; two programs take turns.
+- By itself a game of several people says only how many they are (#572). A name somebody has typed is shown to everybody at the computer.
+- With a name of its own a campaign has its title in the second line, a game of several people their number.
+
+## Deleting (#2973, #2976)
+
+**Nothing goes without a question that names it.** Only saves of the player's own folder (the place Current Saves) can go; everywhere else DELETE is dark.
+
+| | DELETE on | goes |
+|---|---|---|
+| a playthrough | the chosen one | every save of this game in the own folder, and of the backups (`KEPT`, `.backup`) those that hold this very game; the question counts both |
+| a save | the save clicked next (the button stays down, a line below the list says so) | this file with its companion. Its `.backup` stays, for that is mostly another game; of a slot with both formats the other file stays, whichever goes, and the question says so |
+
+**Deleted saves are not gone:** they lie in the folder `Deleted` beside the saves, each deletion in a folder of its own named after its time, and CHOOSE FOLDER loads them from there. The program never
+empties it; the player may. Why not the recycle bin of the system: a network drive, a stick and many Linux systems have none, and there the system deletes for good; its files come one by one, so a stop in the
+middle leaves half a playthrough; and the game could not load from it. A new name on the same disk is one step that can be taken back.
+
+**All or nothing** (`app/deleted_saves.*`): one deletion is one folder, one note and one step that makes it count.
+
+1. The folder is locked against other programs of this login (`FolderLock`). Busy = nothing goes.
+2. Every save must stand in this very folder, still be the one the player saw (size and time, also of the companion) and be readable. Else nothing goes, and the player reads which file it was.
+3. `Deleted/unfinished.txt` names the files, then they move, each save before its companion. When all of them are there the note goes: that is the moment from which the deletion counts. What fails before brings back everything that has moved.
+4. When the program ends before, the next look finds the note and puts the files back. It comes **before Continue, before the lists, and before every save that is written** (`undo_half_deletions`), so no new save takes the
+   place of one that is to come back. When there is no note it costs one look for a file.
+5. **No move and no note ever writes over a file** (`move_to_free_name`, `make_file`), whoever has made it and when. When another game has the place by then, the old save stays in `Deleted`.
+
+Two computers with one folder on the network do not see each other's lock: one can take the deletion of the other for a broken one and put files back. The other notices it at the end and brings back the rest: nothing is lost,
+and the player is told. Saves in a folder of their own for automatic saves (`--auto-save-dir`) are not deleted; the question says that they stay.
+
+The game that is played goes on when its saves are deleted, and leaving it saves it again; the question says so. The way through a campaign (its run, [`campaign.md`](campaign.md) section 24) is no save and stays.
+
+## Saving (#2975)
+
+SAVE in the GAME menu opens the twin of this window (`ui/save_screen.*`): the slots in their order, the slot's number at the right, the name typed in the line as on the original's page; SAVE, DELETE, CANCEL.
+
+- **Ten slots as long as one of them is free,** and no scroll bar. When all ten are in use (slot 10, the automatic save, counts), or one behind them is, ten more stand behind the last one in use, up to slot 99. Else an
+  eleventh save could never begin.
+- The files are `SAVE11` and on, in either format. LOAD calls them by their slot, too. Classic has the original's ten and shows the others among the further files.
+- While a name is typed the list stands still. A name that is longer than its field shows the part with the cursor.
+- A slot with a game of several people that is called after one of them says only how many they are (#572), and its field begins empty.
+- It opens on the slot used last (`game_last_slot`, 1 to 99; Classic takes no notice of one behind the ten).
+
+## The look of both windows
+
+Designed first, chosen on 2027-01-02 from three ways. Places are in dots from the window's corner, which is at (141, 5) of 640x480.
+
+| Part | Place |
+|---|---|
+| Window | 358 x 469; the strip below the list is shown twice, the side pipes go on with their own pieces |
+| Upper row of buttons | 396 down: RENAME 21, DELETE 185, both 151 wide. In the lists of saves a dark field as large as RENAME names the save that is meant |
+| Lower row | 429 down: LOAD 21, FOLDER 130, CANCEL 240, 96 or 97 wide; in SAVE 21 and 185, 151 wide. The recesses of the two rows meet |
+| Typing | a dark field with a rim, 17 high, in the line itself; the small letters of that line go away meanwhile |
+| Line that is meant | lit as under the mark, with a bright edge of 3 dots at its left |
+| Scroll bar | 317 right, 34 down, 306 high; its look is the shared one (`draw_scroll_bar`) |
+| Question (`ui/delete_box.*`) | 358 x 204 in the middle of the screen, a piece (58) higher when the note needs more than two lines; the small map with name, race and how many saves, or slot, name and date; CANCEL 21, DELETE 185 |
+
+**What is lit is what is meant.** In the lists of playthroughs and of slots the arrows choose: the chosen one is always the one under the mark, and every key and click looks there first, also when two keys come within one tick. In the
+list of saves LOAD, the key Delete and the dark field mean the save under the mark, after the pointer has moved the one under it, else the bright one. A moved pointer takes over, and the keys go on from its line.
+**In the question** only a click on DELETE or Enter on it is a YES: CANCEL has the mark first, no letter is a YES, and Escape, the right button and a click beside the window are a NO.
+
 ## The places
 
 | Place | Files |
 |---|---|
-| Current Saves | the slots 1 to 10 (of a slot with both formats the newer file), the older files of such slots (under their file name when nobody knows which is newer), quick, automatic and all other saves |
+| Current Saves | the slots 1 to 99 (of a slot with both formats the newer file), the older files of such slots (under their file name when nobody knows which is newer), quick, automatic and all other saves |
 | Backups | the kept games and the `.backup` files that hold a game |
 | Original Game | the slots of the original's folder; only when there is one |
 | Last Folder | the folder chosen last (`game_load_folder` in `[remembered]`); only when there is one |
@@ -76,7 +142,7 @@ writes over a file the slot does not show, that one gets a `.backup` first.
 - A folder that cannot be opened or is gone says so and cannot be chosen; UP still works.
 - The sentence stands whole: two lines below the list (one when the path stands there too), else in the empty list itself (`ui::load_note`, #2093).
 
-**It only reads.** No file is made, moved, changed or deleted there. A game loaded from elsewhere goes on in the player's own folder: `save_dir` stays, so
+**The walk only reads.** No file is made, moved, changed or deleted in a folder of the computer, in the backups or in the original's folder; only the player's own folder changes, by DELETE and RENAME. A game loaded from elsewhere goes on in the player's own folder: `save_dir` stays, so
 leaving it writes slot 10 there, and what stands there is kept as before every save ([`kept-games.md`](kept-games.md)). The slot used last stays the one it was.
 
 ## Long paths (#2094)
@@ -114,9 +180,13 @@ Folders and saves are read in a thread of their own (`Errand`, `app/errand.hpp`)
 
 | Where | What |
 |---|---|
-| `ui/load_screen.*` | the window; it knows no files and asks a `LoadHost` |
+| `ui/load_screen.*`, `ui/save_screen.*` | the windows; they know no files and ask a `LoadHost`, a `SaveHost` |
+| `src/ui/src/save_rows.hpp` | what both share: lines of saves, the row of buttons and their keys, the scroll bar's place |
+| `ui/delete_box.*` | the question before a save or a playthrough goes |
+| `app/save_page.*` | the host of SAVE, and the words of the questions |
+| `app/deleted_saves.*`, `app/playthrough_names.*` | moving saves into `Deleted`; the file with the names |
 | `app/load_page.*` | that host: places, words, the bright line |
 | `app/save_shelf.*` | the files of a place, their heads, a folder's content |
 | `load_chosen` in `app/src/game_menu.cpp` | loading, as from every list: the running game is saved first (#1605), what cannot be loaded is explained |
 
-Tests: `tests/ui/load_screen_test.cpp`, `tests/app/load_page_test.cpp` (made-up files), `tests/app/menus_data_test.cpp` (with the player's data, Classic too).
+Tests: `tests/ui/load_screen_test.cpp`, `tests/ui/save_screen_test.cpp`, `tests/ui/delete_box_test.cpp`, `tests/app/deleted_saves_test.cpp`, `tests/app/load_page_test.cpp` (made-up files), `tests/app/menus_data_test.cpp` (with the player's data, Classic too).
