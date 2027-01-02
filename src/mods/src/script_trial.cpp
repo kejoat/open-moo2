@@ -15,6 +15,7 @@
 #include "openmoo2/mods/window.hpp"
 #include "openmoo2/scripting/lua_engine.hpp"
 #include "script_names.hpp"
+#include "script_sights.hpp"
 
 namespace openmoo2::mods {
 namespace {
@@ -68,6 +69,13 @@ public:
                 return Unexpected{no_answer};
             }
             return Value{throw_dice(dice_, from, to)};
+        }
+        if (scripting::is_sight(question)) {
+            auto answer = made_up_sight(question, args, large_, kEmpires);
+            if (!answer) {
+                no_answer = answer.error();
+            }
+            return answer;
         }
         if (const auto known = condition_of(words(), question, args); !known) {
             no_answer = known.error();

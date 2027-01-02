@@ -186,7 +186,7 @@ TEST_CASE("script functions: campaigns and mods have each their own", "[scriptin
         }
     }
     CHECK(campaigns == 37);  // what a campaign's script has does not change by what mods get
-    CHECK(mods == 29);
+    CHECK(mods == 51);
 }
 
 // #2804: everything each kind of script can call and listen to, by name. A kind that is not named for a function does
@@ -204,8 +204,13 @@ TEST_CASE("script functions: what each kind of script has, name by name", "[scri
                                "act.show_goal",     "act.end_goal",    "act.end_map",     "act.give_leader",
                                "act.give_building", "act.reveal_star", "act.set_treaty",  "act.lock_treaty",
                                "act.declare_war"};
-    const Names only_mods{"game.empires",      "game.person",    "act.tell",        "act.show", "game.random",
-                          "act.give_research", "act.add_people", "act.set_special", "act.ask"};
+    const Names only_mods{"game.empires", "game.person", "act.tell", "act.show", "game.random", "act.give_research",
+                          "act.add_people", "act.set_special", "act.ask",
+                          // Single things (#2951); several names are those of a window, each its own question.
+                          "game.stars", "game.star", "game.explored", "game.ships_at", "game.planet", "game.special",
+                          "game.colony", "game.people", "game.people_of", "game.has_building", "game.item",
+                          "game.fleets", "game.fleet", "game.ships", "game.ship", "game.design", "game.leaders",
+                          "game.leader", "game.has_leader", "game.dealings", "game.travellers", "game.traveller"};
     const Names only_windows{
         "game.shown",       "game.own",         "game.own_at",       "game.colony",  "game.met_empires",
         "game.relation",    "game.dealings",    "page.heading",      "page.text",    "page.table",
@@ -282,11 +287,19 @@ TEST_CASE("script functions: an older version of the list is the list of then", 
             const std::string text = "assert(" + called(row) + " == nil and API_VERSION == " + std::to_string(version);
             CHECK(engine->load(text + ")", {.owner = Owner::mod, .version = version}).fault == Fault::none);
         }
-        CHECK(engine->load("assert(" + called(row) + " ~= nil and API_VERSION == 3)", {.owner = Owner::mod}).fault ==
+        CHECK(engine->load("assert(" + called(row) + " ~= nil and API_VERSION == 4)", {.owner = Owner::mod}).fault ==
               Fault::none);
     }
-    CHECK(later == std::vector<std::string>{"game.random", "act.show", "act.give_research", "act.add_people",
-                                            "act.set_special", "act.ask"});
+    std::vector<std::string> expected{"game.random",    "act.show",        "act.give_research",
+                                      "act.add_people", "act.set_special", "act.ask"};
+    for (const FunctionInfo& row : functions()) {  // the fourth list is those of the third and the single things
+        if (is_sight(row.function)) {
+            CHECK(row.since == 4);
+            expected.push_back(called(row));
+        }
+    }
+    CHECK(expected.size() == 6 + 22);
+    CHECK(later == expected);
     // The moments, too: on() says the same to an older script as it always did.
     for (std::size_t e = 0; e < kEventCount; ++e) {
         const auto event = static_cast<Event>(e);
@@ -298,6 +311,7 @@ TEST_CASE("script functions: an older version of the list is the list of then", 
             CHECK((result.fault == Fault::none) == first);
             CHECK((first || result.message.find("there is no event with this name") != std::string::npos));
         }
+        CHECK(has_event(Owner::mod, event, 4) == has_event(Owner::mod, event, 3));
         CHECK(has_event(Owner::mod, event, 3) == (first || is_happening(event) || event == Event::answered));
     }
 }

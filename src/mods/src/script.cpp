@@ -21,6 +21,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "script_moments.hpp"
 #include "script_names.hpp"
+#include "script_sights.hpp"
 
 namespace openmoo2::mods {
 namespace {
@@ -427,8 +428,8 @@ constexpr std::uint8_t kPerson = 100;
 class Running final : public scripting::GameAccess {
 public:
     Running(GameScript& script, std::size_t place, sim::TurnState& game, const sim::TurnRules& rules, ScriptsStep& step,
-            scripting::ScriptEngine& engine, GameMode mode)
-        : script_(script), place_(place), game_(game), rules_(rules), step_(step) {
+            scripting::ScriptEngine& engine, GameMode mode, Sights& sights)
+        : script_(script), place_(place), game_(game), rules_(rules), step_(step), sights_(sights) {
         if (!script.runs()) {
             return;
         }
@@ -526,6 +527,9 @@ public:
             }
             return Value{throw_dice(dice_, from, to)};
         }
+        if (scripting::is_sight(question)) {
+            return sights_.ask(question, args);
+        }
         const auto c = condition_of(words(), question, args);
         if (!c) {
             return Unexpected{c.error()};
@@ -577,6 +581,7 @@ public:
         }
         owners_.clear();
         room_.clear();
+        sights_.forget();
         // What these orders change stands in these tables.
         const std::array<sim::RecordTable, 4> before{game_.players, game_.colonies, game_.planets, game_.stars};
         sim::MissionStep step;
@@ -673,6 +678,7 @@ private:
     sim::TurnState& game_;
     const sim::TurnRules& rules_;
     ScriptsStep& step_;
+    Sights& sights_;      // shared by all scripts of the turn
     sim::Mission map_{};  // nothing but the limits of the flags and counters
     sim::MissionState state_{};
     std::int64_t turn_ = 0;
@@ -693,9 +699,10 @@ ScriptsStep run_scripts(GameScripts& scripts, sim::TurnState& game, const sim::T
         return step;
     }
     const auto engine = scripting::make_lua_engine();
+    Sights sights(game, rules);
     std::vector<std::unique_ptr<Running>> all;
     for (std::size_t i = 0; i < scripts.size(); ++i) {
-        all.push_back(std::make_unique<Running>(scripts[i], i, game, rules, step, *engine, mode));
+        all.push_back(std::make_unique<Running>(scripts[i], i, game, rules, step, *engine, mode, sights));
     }
     const std::int64_t turn = std::max<std::int64_t>(sim::mission_turn(game), 0);
     if (!begins) {

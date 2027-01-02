@@ -37,6 +37,20 @@ constexpr std::array<std::string_view, 3> kChoiceNumbers{"technology", "cost", "
 constexpr std::array<std::string_view, 5> kFleetNumbers{"star", "ships", "armed", "settlers", "transports"};
 constexpr std::array<std::string_view, 4> kStarNumbers{"colonies", "armed", "explored", "open"};
 constexpr std::array<std::string_view, 3> kLeaderNumbers{"level", "governs", "colony"};
+// What the rule script of a mod may ask of single things (#2951). A word that a window has, too, means the same there.
+constexpr std::array<std::string_view, 10> kAnyStarNumbers{"colonies", "armed", "owner",    "colour", "size",
+                                                           "x",        "y",     "wormhole", "nebula", "guarded"};
+constexpr std::array<std::string_view, 7> kPlanetNumbers{"kind",    "climate", "minerals", "size",
+                                                         "gravity", "owner",   "outpost"};
+constexpr std::array<std::string_view, 7> kAnyColonyNumbers{"population", "most_population", "production", "food",
+                                                            "research",   "income",          "morale"};
+constexpr std::array<std::string_view, 7> kAnyFleetNumbers{"star",       "ships", "armed", "settlers",
+                                                           "transports", "to",    "turns"};
+constexpr std::array<std::string_view, 12> kShipNumbers{"star", "to",    "turns",  "fleet",  "kind",     "design",
+                                                        "size", "armed", "armour", "shield", "computer", "cost"};
+constexpr std::array<std::string_view, 6> kDesignNumbers{"size", "armed", "armour", "shield", "computer", "cost"};
+constexpr std::array<std::string_view, 5> kAnyLeaderNumbers{"level", "governs", "star", "ship", "turns"};
+constexpr std::array<std::string_view, 4> kTravellerNumbers{"star", "planet", "people", "turns"};
 
 // Short names for the rows of the table.
 constexpr Param id(std::string_view name) {
@@ -116,10 +130,41 @@ constexpr std::array<Param, 3> kAsk{empire("who"), Param{.name = "text", .kind =
 constexpr std::array<Param, 2> kRandom{number("from", -kMaxNumber, kMaxNumber), number("to", -kMaxNumber, kMaxNumber)};
 constexpr std::array<Param, 2> kGiveResearch{empire("who"), number("points", 1, 1'000'000)};
 constexpr std::array<Param, 4> kAddPeople{empire("who"), kStar, kPlanet, number("people", -42, 42)};
+constexpr Param kSide = number("who", 0, kMostEmpireNumber);  // 0 = the ships of no empire
+constexpr std::array<Param, 2> kAnyStar{kStar, one_of("what", kAnyStarNumbers)};
+constexpr std::array<Param, 2> kWhoStar{empire("who"), kStar};
+constexpr std::array<Param, 2> kSideStar{kSide, kStar};
+constexpr std::array<Param, 2> kStarPlanet{kStar, kPlanet};
+constexpr std::array<Param, 3> kAnyPlanet{kStar, kPlanet, one_of("what", kPlanetNumbers)};
+constexpr std::array<Param, 3> kAnyColony{kStar, kPlanet, one_of("what", kAnyColonyNumbers)};
+constexpr std::array<Param, 3> kWorkersAt{kStar, kPlanet, one_of("job", kJobs)};
+constexpr std::array<Param, 4> kPeopleOf{kStar, kPlanet, number("race", 0, kMostEmpireNumber), one_of("job", kJobs)};
+constexpr std::array<Param, 3> kBuildingAt{kStar, kPlanet, number("building", 1, kMaxGameNumber)};
+constexpr std::array<Param, 3> kItemAt{kStar, kPlanet, kPlace};
+constexpr Param kInRow = number("number", 1, kMaxNumber);  // a place in a list that can be longer than 999
+constexpr std::array<Param, 1> kSideOnly{kSide};
+constexpr std::array<Param, 3> kAnyFleet{kSide, kInRow, one_of("what", kAnyFleetNumbers)};
+constexpr std::array<Param, 3> kAnyShip{kSide, kInRow, one_of("what", kShipNumbers)};
+constexpr std::array<Param, 3> kDesign{empire("who"), number("number", 1, 5), one_of("what", kDesignNumbers)};
+constexpr std::array<Param, 3> kAnyLeader{empire("who"), kInRow, one_of("what", kAnyLeaderNumbers)};
+constexpr std::array<Param, 3> kBetween{empire("who"), empire("whom"), one_of("what", kDealings)};
+constexpr std::array<Param, 3> kTraveller{empire("who"), kInRow, one_of("what", kTravellerNumbers)};
 constexpr std::array<Param, 3> kSetSpecial{kStar, kPlanet, one_of("special", kPlanetSpecials)};
 
 using F = Function;
 constexpr For kBoth = For::both, kMods = For::mods, kWindows = For::windows;
+// A question of a mod's rule script about a single thing (#2951).
+constexpr FunctionInfo look(Function function, std::string_view name, const Param& result,
+                            std::span<const Param> params, std::string_view help, std::uint32_t price = kLookPrice) {
+    return {.function = function,
+            .name = name,
+            .result = result,
+            .params = params,
+            .help = help,
+            .scripts = For::mods,
+            .since = 4,
+            .price = price};
+}
 constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::turn, "turn", false, kCount, {}, "number of the turn, from 1", For::all},
     {F::map, "map", false, id(""), {}, "the station of the map that is played"},
@@ -231,6 +276,41 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
      3},
     {F::star_name, "star_name", true, kYesNo, kInList, "the name of a star there", kWindows, true, 3},
     {F::leader_name, "leader_name", true, kYesNo, kInList, "the name of a leader there", kWindows, true, 3},
+    look(F::every_star, "stars", kCount, {}, "how many stars the game has"),
+    look(F::any_star, "star", kMaybe, kAnyStar,
+         "of a star; owner: who has most colonies there, 0 = nobody; wormhole: the star at its other end, 0 = none; "
+         "nebula, guarded: 1 = yes"),
+    look(F::explored_by, "explored", kYesNo, kWhoStar, "the empire has seen the star"),
+    look(F::ships_in_orbit, "ships_at", kCount, kSideStar, "ships in orbit of the star; who 0 = those of no empire"),
+    look(F::planet, "planet", kMaybe, kAnyPlanet,
+         "of a planet; kind: 1 = asteroids, 2 = gas giant, 3 = a planet to live on; owner: 0 = nobody; outpost: 1 = "
+         "yes"),
+    look(F::special, "special", or_nil(one_of("", kPlanetFinds)), kStarPlanet, "what a planet has"),
+    look(F::colony_at, "colony", kMaybe, kAnyColony, "of a colony; an outpost is none"),
+    look(F::workers_at, "people", kMaybe, kWorkersAt, "how many colonists do this work"),
+    look(F::people_of, "people_of", kMaybe, kPeopleOf,
+         "the same, only of the people of an empire's race; race 0 = natives and androids"),
+    look(F::building_at, "has_building", kYesNo, kBuildingAt, "the building stands there"),
+    look(F::item_at, "item", kMaybe, kItemAt, "what stands in the building list of a colony"),
+    look(F::empire_fleets, "fleets", kCount, kSideOnly, "how many fleets an empire has; 0 = those of no empire",
+         kQuestionPrice),
+    look(F::empire_fleet, "fleet", kMaybe, kAnyFleet,
+         "of one of them; star: 0 = between two stars; to: where it flies, 0 = it stays; turns: until it is there"),
+    look(F::empire_ships, "ships", kCount, kSideOnly, "how many ships an empire has; 0 = those of no empire",
+         kQuestionPrice),
+    look(F::empire_ship, "ship", kMaybe, kAnyShip,
+         "of one of them; fleet: its place in game.fleet; kind: 0 = warship, 1 = colony ship, 2 = transport, 4 = "
+         "outpost ship; design: which of the empire's designs it is, 0 = none"),
+    look(F::design, "design", kMaybe, kDesign, "of a design of the empire"),
+    look(F::empire_leaders, "leaders", kCount, kWho, "how many leaders serve the empire", kQuestionPrice),
+    look(F::empire_leader, "leader", kMaybe, kAnyLeader,
+         "of one of them; governs: 1 = colonies, 0 = ships; star: where he is, 0 = nowhere; ship: his place in "
+         "game.ship, 0 = none; turns: until he is there"),
+    look(F::leader_serves, "has_leader", kYesNo, kWhoNumber, "the leader serves the empire"),
+    look(F::between, "dealings", kSigned, kBetween,
+         "BC or RP a turn of a treaty, or the spies of who at whom; the spies of an empire at itself are at home"),
+    look(F::travellers, "travellers", kCount, kWho, "how many groups of colonists are on their way", kQuestionPrice),
+    look(F::traveller, "traveller", kMaybe, kTraveller, "of one of them: where to, how many, and the turns until then"),
 }};
 
 // The table must stand in the order of the enumeration, because info() uses the number as the place.
@@ -243,7 +323,7 @@ constexpr bool table_in_order() {
     return true;
 }
 static_assert(table_in_order(), "kFunctions must be in the order of Function");
-static_assert(static_cast<std::size_t>(Function::leader_name) + 1 == kFunctionCount);
+static_assert(static_cast<std::size_t>(Function::traveller) + 1 == kFunctionCount);
 
 constexpr bool is_lower(char c) {
     return c >= 'a' && c <= 'z';

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -125,6 +126,23 @@ std::string set_special(TurnState& game, const TurnRules& rules, const CampaignO
                        : std::string{};
 }
 
+// A number of the economy for every colony that is no outpost, by planet; 0 for every other planet.
+std::vector<int> of_colonies(const TurnState& game, const TurnRules& rules,
+                             const std::function<int(const Economy&, int colony, int planet, int owner)>& number) {
+    std::vector<int> out(static_cast<std::size_t>(std::max(game.num_planets, 0)), 0);
+    TurnState copy = game;  // the economy works on tables of its own
+    (void)run_ai_routine(copy, rules, [&](Ai& ai) {
+        for (int c = 0; c < game.num_colonies; ++c) {
+            const int owner = game.colonies.i8(c, kColonyOwner), planet = game.colonies.i16(c, kColonyPlanet);
+            if (owner >= 0 && owner < game.num_players && planet >= 0 && planet < game.num_planets &&
+                game.colonies.u8(c, kColonyOutpost) == 0 && colony_on(game, planet) == c) {
+                out[static_cast<std::size_t>(planet)] = number(ai.economy(), c, planet, owner);
+            }
+        }
+    });
+    return out;
+}
+
 }  // namespace
 
 std::string script_order_fault(const TurnState& game, const CampaignOrder& o) {
@@ -154,18 +172,12 @@ std::string apply_script_order(TurnState& game, const TurnRules& rules, const Ca
 }
 
 std::vector<int> room_for_people(const TurnState& game, const TurnRules& rules) {
-    std::vector<int> out(static_cast<std::size_t>(std::max(game.num_planets, 0)), 0);
-    TurnState copy = game;  // the economy works on tables of its own
-    (void)run_ai_routine(copy, rules, [&](Ai& ai) {
-        for (int c = 0; c < game.num_colonies; ++c) {
-            const int owner = game.colonies.i8(c, kColonyOwner), planet = game.colonies.i16(c, kColonyPlanet);
-            if (owner >= 0 && owner < game.num_players && planet >= 0 && planet < game.num_planets &&
-                game.colonies.u8(c, kColonyOutpost) == 0 && colony_on(game, planet) == c) {
-                out[static_cast<std::size_t>(planet)] = ai.economy().room_for_own(c);
-            }
-        }
-    });
-    return out;
+    return of_colonies(game, rules, [](const Economy& e, int colony, int, int) { return e.room_for_own(colony); });
+}
+
+std::vector<int> most_people(const TurnState& game, const TurnRules& rules) {
+    return of_colonies(game, rules,
+                       [](const Economy& e, int, int planet, int owner) { return e.max_population(planet, owner); });
 }
 
 }  // namespace openmoo2::sim

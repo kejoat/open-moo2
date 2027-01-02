@@ -34,7 +34,7 @@ enum class For : std::uint8_t { nobody = 0, campaigns = 1, mods = 2, both = 3, w
 // Version of the list of functions, API_VERSION in a script: each kind has its own. Counts up when functions are
 // added; what exists keeps its meaning. A saved game goes on with the version its scripts began with: each row says
 // since which one it is there, so an older script finds exactly the list it was written for.
-inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 3, 3};
+inline constexpr std::array<int, kOwnerCount> kApiVersions{1, 4, 3};
 [[nodiscard]] constexpr int newest_version(Owner owner) noexcept {
     return kApiVersions[static_cast<std::size_t>(owner)];
 }
@@ -107,7 +107,8 @@ struct EventInfo {
 };
 
 // Every function of the list. Questions first, then commands (from message on), then the parts of a window (from
-// heading on). Then what came with the orders for the player (#2847): questions, orders, parts.
+// heading on). Then what came with the orders for the player (#2847): questions, orders, parts. Last the questions of a
+// mod's rule script about single things (#2951), from every_star on; several have the name of a window's question.
 enum class Function : std::uint8_t {
     turn,
     map,
@@ -203,8 +204,37 @@ enum class Function : std::uint8_t {
     item_name,
     star_name,
     leader_name,
+    every_star,
+    any_star,
+    explored_by,
+    ships_in_orbit,
+    planet,
+    special,
+    colony_at,
+    workers_at,
+    people_of,
+    building_at,
+    item_at,
+    empire_fleets,
+    empire_fleet,
+    empire_ships,
+    empire_ship,
+    design,
+    empire_leaders,
+    empire_leader,
+    leader_serves,
+    between,
+    travellers,
+    traveller,
 };
-inline constexpr std::size_t kFunctionCount = 94;
+inline constexpr std::size_t kFunctionCount = 116;
+// Whether it asks for a single star, planet, colony, ship or leader of the whole game (#2951).
+[[nodiscard]] constexpr bool is_sight(Function function) noexcept {
+    return function >= Function::every_star && function <= Function::traveller;
+}
+// What a question costs in instructions: one that may look through all stars or ships, and one that reads a single
+// value.
+inline constexpr std::uint32_t kQuestionPrice = 200, kLookPrice = 40;
 
 // Kinds of arguments and results.
 enum class Kind : std::uint8_t {
@@ -221,6 +251,9 @@ enum class Kind : std::uint8_t {
 inline constexpr std::int64_t kMostEmpireNumber = 99;
 // What a planet can have that is nothing but a value of it (act.set_special), in the order of sim::PlanetSpecial.
 inline constexpr std::array<std::string_view, 4> kPlanetSpecials{"none", "gold", "gems", "artifacts"};
+// What game.special can answer: those, and what belongs to the game and no order can set.
+inline constexpr std::array<std::string_view, 8> kPlanetFinds{"none",    "gold",        "gems",     "artifacts",
+                                                              "natives", "lost_colony", "guardian", "other"};
 
 struct Param {
     std::string_view name{};
@@ -244,6 +277,7 @@ struct FunctionInfo {
     // An order for the player that he cannot take back or that costs him something for good: only behind a button,
     // alone, and behind a question of the program.
     bool binds = false;
+    std::uint32_t price = kQuestionPrice;  // of a question or an order; the parts of a window have one of their own
     [[nodiscard]] constexpr bool is_for(Owner owner) const noexcept { return includes(scripts, owner); }
     [[nodiscard]] constexpr bool is_for(Owner owner, int version) const noexcept {
         return is_for(owner) && since <= version;
