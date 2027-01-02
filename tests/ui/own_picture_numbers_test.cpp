@@ -131,5 +131,12 @@ TEST_CASE("own picture numbers: a map frame of very many runs takes no longer (#
         CHECK(ui::without_bar_words(frame, {0, 0}).runs.size() == frame.runs.size());
     }
     const auto took = std::chrono::steady_clock::now() - begin;
-    CHECK(took < std::chrono::milliseconds{1500});  // 5 seconds when each dot looks through all runs
+    // 5 seconds when each dot looks through all runs. A build that is not optimised takes 2 seconds on a server of
+    // GitHub as it is, and minutes with the fault.
+#ifdef NDEBUG
+    constexpr std::chrono::milliseconds kMost{1500};
+#else
+    constexpr std::chrono::milliseconds kMost{20'000};
+#endif
+    CHECK(took < kMost);
 }
