@@ -64,6 +64,7 @@ public:
     void set_art_source(std::function<std::shared_ptr<const OptionsScreenArt>()> source) {
         source_ = std::move(source);
     }
+    void pictures_changed() override;
     // The button under a point; its word is what the tooltip explains.
     [[nodiscard]] std::optional<MenuWord> word_at(render::Point at) const;
     // The button that is held or was chosen with the arrow keys.

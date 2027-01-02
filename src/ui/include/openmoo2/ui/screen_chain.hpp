@@ -51,6 +51,11 @@ public:
             current_->sound_device_came();
         }
     }
+    void pictures_changed() override {
+        if (current_) {
+            current_->pictures_changed();
+        }
+    }
     Transition tick() override;
     [[nodiscard]] bool scales_with_animation_speed() const noexcept override;
     [[nodiscard]] bool black_surround() const noexcept override { return current_ && current_->black_surround(); }

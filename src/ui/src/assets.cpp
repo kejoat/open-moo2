@@ -12,6 +12,7 @@
 
 #include "late_words.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/picture_book.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/own_name.hpp"
@@ -41,6 +42,31 @@ std::string help_field(std::span<const std::uint8_t> raw, std::size_t at, std::s
 
 }  // namespace
 
+// Compared by their bytes: the mods are read anew after each look at the window Mods.
+bool Assets::set_own_pictures(OwnPictures pictures) {
+    if (classic_) {
+        return false;
+    }
+    const auto same = [](const auto& a, const auto& b) { return a.first == b.first && *a.second == *b.second; };
+    if (std::ranges::equal(pictures, own_pictures_, same)) {
+        return false;
+    }
+    own_pictures_ = std::move(pictures);
+    pictures_.clear();
+    sprites_.clear();
+    return true;
+}
+
+Expected<std::span<const std::uint8_t>, std::string> Assets::picture_bytes(std::string_view archive,
+                                                                           std::size_t entry) {
+    if (!own_pictures_.empty()) {
+        if (const auto at = own_pictures_.find({content::to_upper_ascii(archive), entry}); at != own_pictures_.end()) {
+            return std::span<const std::uint8_t>{*at->second};
+        }
+    }
+    return files_->entry(archive, entry);
+}
+
 // Picture `entry` of an archive, decoded once.
 Expected<std::shared_ptr<const formats::Picture>, std::string> Assets::picture(std::string_view archive,
                                                                                std::size_t entry) {
@@ -48,7 +74,7 @@ Expected<std::shared_ptr<const formats::Picture>, std::string> Assets::picture(s
     if (auto it = pictures_.find({up, entry}); it != pictures_.end()) {
         return it->second;
     }
-    auto bytes = files_->entry(up, entry);
+    auto bytes = picture_bytes(up, entry);
     if (!bytes) {
         if (files_->file_path(up)) {
             OPENMOO2_LOG_WARN("ui", "picture {}:{} missing: {}", up, entry, bytes.error());
@@ -89,7 +115,7 @@ Expected<std::shared_ptr<const render::Sprite>, std::string> Assets::sprite(std:
     if (!pic) {
         return Unexpected<std::string>{pic.error()};
     }
-    auto bytes = files_->entry(up, entry);
+    auto bytes = picture_bytes(up, entry);
     if (!bytes) {
         return Unexpected<std::string>{bytes.error()};
     }
@@ -109,7 +135,7 @@ Expected<Assets::Frames, std::string> Assets::frames_once(std::string_view archi
     const std::string name = std::format("{}:{}", up, entry);
     const bool kept = files_->is_open(up);
     const auto read = [&]() -> Expected<Frames, std::string> {
-        auto bytes = files_->entry(up, entry);
+        auto bytes = picture_bytes(up, entry);
         if (!bytes) {
             return Unexpected<std::string>{bytes.error()};
         }
@@ -155,17 +181,7 @@ Expected<std::shared_ptr<const formats::PaletteEntry>, std::string> Assets::font
 
 // The font archive of the data's language.
 std::string Assets::font_archive_name() const {
-    // The language's own font file holds the glyphs of the letters ASCII lacks (docs/re/formats/lbx-text.md "Letters
-    // beyond ASCII"): FONTS + G / F / S / I; English, and a language whose file is missing, use FONTS.LBX.
-    constexpr std::string_view kLetters[] = {"", "G", "F", "S", "I"};
-    const unsigned n = language();
-    if (n > 0 && n < std::size(kLetters)) {
-        std::string name = std::format("FONTS{}.LBX", kLetters[n]);
-        if (files_->file_path(name)) {
-            return name;
-        }
-    }
-    return std::string{kFontArchive};
+    return content::font_archive_name(*files_);
 }
 
 // A font set takes about 40 KiB (50 in MSVC's debug build) and is given on by value. A function without optimisation

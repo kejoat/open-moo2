@@ -135,6 +135,12 @@ public:
             screen->sound_device_came();
         }
     }
+    // Every open screen is told that there are other pictures.
+    void pictures_changed() {
+        for (const auto& screen : screens_) {
+            screen->pictures_changed();
+        }
+    }
     // The window has lost the focus: a mouse button held now clicks nothing when it is let go, here or elsewhere.
     void forget_press();
     // A turn is over or a game is loaded (Remake): for kMarkRestTicks keys and clicks do nothing in the window that

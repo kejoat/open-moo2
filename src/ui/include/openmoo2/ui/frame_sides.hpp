@@ -29,6 +29,11 @@ public:
 
     // By the screen stack before the screen draws: the size of the picture and where the screen's rows go in it.
     void fit(render::Size picture, FrameRows rows) const;
+    // The background is another one now.
+    void forget() {
+        size_ = kScreenSize;
+        large_ = {};
+    }
     // The screen's background, for its own draw().
     void paint(Surface& surface) const;
     // Fills `surface`, which has the size given to fit(): the larger background and on it the finished screen.

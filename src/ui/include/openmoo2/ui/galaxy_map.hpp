@@ -313,6 +313,10 @@ public:
     // Whether a fleet of `view` has an icon that was not loaded with the map, and pictures loaded for such a view.
     [[nodiscard]] bool lacks_icons(const sim::GalaxyView& view) const noexcept;
     void set_art(std::shared_ptr<const GalaxyMapArt> art);
+    // Remake: the pictures for what the map shows, loaded again when a mod has changed them.
+    using ArtSource = std::function<std::shared_ptr<const GalaxyMapArt>(const sim::GalaxyView&)>;
+    void set_art_source(ArtSource source) { art_source_ = std::move(source); }
+    void pictures_changed() override;
     // What a box over the map does with a click or key that is not its own (docs/re/galaxy-map.md "With a box open").
     [[nodiscard]] BoxPass pass_for(const InputEvent& event);
     // The click on TURN or the original's key for it.
@@ -720,7 +724,8 @@ private:
     HeldCounters held_{};
     std::uint32_t pass_count_ = 0;  // passes of the original since the screen opened
     std::shared_ptr<const GalaxyMapArt> art_;
-    std::shared_ptr<const GalaxyMapArt> given_{};   // the art as loaded
+    std::shared_ptr<const GalaxyMapArt> given_{};  // the art as loaded
+    ArtSource art_source_{};
     std::shared_ptr<const GalaxyMapArt> plates_{};  // the same without the bar's words (mend_frame)
     render::SmoothPainter painter_{};               // for the pictures of art_
     std::shared_ptr<AreaPainter> area_painter_{};

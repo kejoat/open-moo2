@@ -126,7 +126,7 @@ std::int32_t ship_picture_frame(const TacticalShip& s, std::int32_t tick) {
 Expected<std::shared_ptr<const render::Sprite>, std::string> tactical_sprite(Assets& assets, std::string_view archive,
                                                                              std::size_t entry, std::size_t frame,
                                                                              TacticalSpriteChange change) {
-    auto bytes = assets.files().entry(archive, entry);
+    auto bytes = assets.picture_bytes(archive, entry);
     if (!bytes) {
         return Unexpected<std::string>{bytes.error()};
     }
