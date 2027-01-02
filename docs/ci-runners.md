@@ -175,7 +175,9 @@ of CI, holds nothing up and does not replace the run of an integration batch.
 ## macOS: only whether it compiles
 
 `.github/workflows/macos.yml` (#1371, ADR 0010) compiles everything with the preset `macos-clang-debug` on a hosted
-machine, once a week and when started by hand. It runs no test, keeps nothing (no cache, no artifact), has read rights
+machine, once a week, when started by hand, and when a push to `main` changes `vcpkg.json`, a recipe in
+`cmake/vcpkg-ports` or the workflow itself (#2925); other pushes start nothing. Network play is left out there
+([`building.md`](building.md)). It runs no test, keeps nothing (no cache, no artifact), has read rights
 only and is not part of the gate: a red run holds nothing up. Its machine `macos-26` is a standard runner, which GitHub
 gives to public repositories
 [free of charge](https://docs.github.com/en/billing/concepts/product-billing/github-actions) (read 2026-12-26). The

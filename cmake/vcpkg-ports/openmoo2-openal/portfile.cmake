@@ -14,6 +14,11 @@
 # A new version: `version-semver` in vcpkg.json, the hash below, the patch, THIRD_PARTY_NOTICES.md (docs/release.md).
 set(VCPKG_LIBRARY_LINKAGE dynamic)
 set(VCPKG_BUILD_TYPE release)  # a C interface: the debug builds of the program use the same file
+# macOS (#2925): alc/alconfig.cpp calls CoreFoundation, and the library's own CMake links it only with the way to the
+# sound card (CoreAudio), which is left out here.
+if(VCPKG_TARGET_IS_OSX)
+    string(APPEND VCPKG_LINKER_FLAGS " -framework CoreFoundation")
+endif()
 
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH

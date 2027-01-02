@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
 # Does the program compile on macOS? (ADR 0010, issue #1371.) Nothing more: no test is run, no package is made, nothing is
-# kept. It is no part of CI (ci.yml): it may fail without holding anything up. It runs once a week and when started by hand
-# (Actions > macOS > Run workflow).
+# kept. It is no part of CI (ci.yml): it may fail without holding anything up. It runs once a week, when started by hand
+# (Actions > macOS > Run workflow) and when a push to main changes the list of libraries (#2925: a new library broke it,
+# and nobody saw): vcpkg.json, a recipe of our own in cmake/vcpkg-ports, or this file. Other pushes start nothing.
+# Left out there: network play. Its library refuses libsodium on ARM, which these machines are (docs/building.md).
 # Costs: `macos-26` is a standard GitHub-hosted runner, free of charge in public repositories. Never take a larger runner
 # here (labels with -large or -xlarge): those are billed for public repositories, too. No cache and no artifact, so no
 # storage either.
@@ -10,6 +12,12 @@ name: macOS
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - vcpkg.json
+      - "cmake/vcpkg-ports/**"
+      - .github/workflows/macos.yml
   schedule:
     - cron: "37 1 * * 0" # Sundays; GitHub counts in UTC
 
