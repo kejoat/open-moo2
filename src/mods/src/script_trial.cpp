@@ -152,9 +152,10 @@ scripting::EventInfo made_up(Event event, std::int64_t turn, bool large) {
     constexpr std::int64_t kStars = 36, kPlaces = 5, kLastTechnology = 211;
     const std::int64_t who = turn % kEmpires + 1, other = (turn + 1) % (kEmpires + 1);  // 0: a monster
     const std::int64_t whom = other == who ? who % kEmpires + 1 : other;  // a battle has two sides (#3021)
+    // The planet of the moment belongs to `who` (trial_sights.cpp); whoever has lost it is another empire.
     return {.event = event,
             .turn = turn,
-            .who = who,
+            .who = event == Event::colony_lost ? who % kEmpires + 1 : who,
             .star = turn % kStars + 1,
             .planet = turn % kPlaces + 1,
             .outpost = large,

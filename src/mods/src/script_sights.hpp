@@ -78,6 +78,8 @@ private:
     void need_star_sums();
     void need_travellers();
     [[nodiscard]] int colony_on(int planet) const;  // outposts included, -1 none
+    [[nodiscard]] int newest_design(int ship) const;
+    [[nodiscard]] bool ship_armed(int ship) const;
     [[nodiscard]] bool is_star(int number) const noexcept { return number >= 1 && number <= game_.num_stars; }
 
     const sim::TurnState& game_;
