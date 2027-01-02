@@ -1,0 +1,15 @@
+{
+  "format": "openmoo2-mod",
+  "format_version": "1.0",
+  "package": {
+    "id": "example.quiet-borders",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "OpenMOO2 project", "role": "author" }],
+    "licence": "AGPL-3.0-only",
+    "languages": ["en", "de"],
+    "default_language": "en",
+    "needs_game": "0.172.0"
+  }
+}
