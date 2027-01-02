@@ -1,7 +1,7 @@
 # Mods: what they change, how they are made, found and switched on (issues #158, #160)
 
 Status 2026-12-30: **built are the steps 0, 1 (for mods), 2, 4 and a part of 3 and 5** (section 13): a mod that changes numbers of the rules, from the file to the save, with its window. Music and sounds (#1883, [`own-sounds.md`](own-sounds.md)) are built, too,
-names (#2490, #2503) and switches of the rules (#2942). The first piece of scripts is built, too (#2801, section 9). Pictures, values of races and leaders are a plan. What is missing beside the community patch 1.50/1.51 and other projects, and the pieces for it, stand in section 16 (#2938). The owner released the work on 2026-12-24 and 2026-12-26; the three questions of this plan are answered (Q65 to Q67, section 15). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
+names (#2490, #2503) and switches of the rules (#2942). The first piece of scripts is built, too (#2801, section 9), and still pictures (#2945, section 5). Animations, values of races and leaders are a plan. What is missing beside the community patch 1.50/1.51 and other projects, and the pieces for it, stand in section 16 (#2938). The owner released the work on 2026-12-24 and 2026-12-26; the three questions of this plan are answered (Q65 to Q67, section 15). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
 [`open-decisions.md`](open-decisions.md), and the mod system of OpenA4, which works and may be copied. This page does not repeat those documents. The file itself, its number, its folder and the link are planned once for campaigns **and** mods in
 [`campaign-next.md`](campaign-next.md) section 6 (issues #287, #464, #465). For authors: [`../modding`](../modding/README.md).
 
@@ -48,7 +48,7 @@ The campaigns still have their own reader of the head and read folders only; the
 | Strict JSON reader; zip reader for stored and deflated entries, tested with random data | built (`core/json`, `formats/zip`) |
 | The head `package` (id, version, title, authors, languages ...) with its checks | built, but inside the reader of the campaigns (`src/campaign/src/reader.cpp`) |
 | One place through which all screens get pictures and the common texts (`ui::Assets`), one for sounds and music (`app/game_sound`) | built; some places read past it: five read messages, one the ships of a battle |
-| PNG reader | built, gives colours, not numbers of the palette |
+| PNG reader | built, gives colours; `formats/own_picture` finds their numbers (#2945) |
 | List of campaigns in the look of the game | built; the pattern for the window Mods |
 | Order, dependencies, versions, patches of numbers, checks of a mod | built **in OpenA4** (`src/mods`, about 5400 lines with a security review), to be adapted |
 
@@ -215,8 +215,21 @@ How it is built (#2490, #2503):
 **Sounds** (built, #1883, #2091, #2123): WAV, PCM, 8 or 16 bit, FLAC up to 24 bit, or OGG Vorbis; one or two channels, at most 48 kHz; music 10 minutes, sounds 15 seconds ([`own-sounds.md`](own-sounds.md)). They are played as loud as the sound they replace, so that
 nobody is startled. 64 MiB hold about 25 minutes of music in the quality of the original; more is a second mod.
 
-**Pictures:** PNG, exactly as large as the picture it replaces, only colours of the palette that picture is shown with. The size is known before anything is read, so a picture cannot ask
-for memory. The PNG reader learns to give numbers of the palette. `openmoo2-tool image` shows an author the picture, its size and its colours from his own copy.
+**Pictures** (still ones built, #2945; animations are #2958): PNG, exactly as large as the picture it replaces, only colours of the palette that picture is shown with. The head of the file is read first, so a picture
+cannot ask for memory. For authors: [`../modding/pictures.md`](../modding/pictures.md).
+
+- **An entry of the same kind** (`formats/own_picture`): the PNG becomes an entry with the size, flags and palette part of the data's and other dots. Every loader and every rule of drawing stays as it is, also the
+  clipping at the edge of the map, where a picture is drawn run by run: a run begins where one of the data's begins.
+- **Only what is shown:** `ui::Assets` hands the entries out (`picture_bytes()`), `content::DataFiles` never. What a rule, a save or a recording needs comes from `DataFiles`, so a nebula painted anew slows the same ships.
+- **Which colours** (`formats/picture_place`, our own table): for each picture the base palettes and the pictures under it whose palette parts count. A number of the palette is allowed when it has the same colour in all of
+  them, or when the picture itself has it. A colour that stands at several numbers keeps the number the dot had, else it takes one of the picture's own, never 0 when there is another: 0 is clear at the edge of the map.
+  Translucent dots have the blend colour and its percentage as alpha and come back as the same class. A picture that no screen shows is left out with a note.
+- **Against the player's own copy** (`content::PictureBook`): size, colours and numbers are those of his data. A mod that does not fit them is refused as a whole. For the list in the window only the heads are read;
+  a mod that is switched on is read whole, and what was made of it stays in memory (at most 16 million dots for each mod).
+- **When:** in the same look as the names (`app/own_names`). Then `Screen::pictures_changed()` tells the open windows: the map, the main menu and the menus load theirs again, every other one when it opens.
+- **What is made out of pictures** follows them: the wide frame of the map, the light on its buttons (#2937: the mask is the difference between frame and pressed picture) and our words on the bar. Where the program knows a
+  painting by its dots and completes it for wide windows (main menu), another one is widened in the general way.
+- **Not in the number of the content**, like names.
 
 ### What differs from the answers taken over from OpenA4 (B1), and why
 
@@ -385,7 +398,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 3 **in part** (below) | **Numbers of strangers:** narrower limits, pairs, limits for the loops of the turn (those of the start of a game: #937), random mods played by the tests | a bad mod is refused or plays, it never stops the program | M to L | 2 |
 | 4 **built** | **The window Mods**, both buttons active, order, details, faults, start without mods, website page | players can use mods: the first real version | M | 1, 2, 3 |
 | 5 **built** (#1883, #2490, #2503) | **Names and sounds**, first sample mod, pages for authors | the first mods worth showing | M | 4 |
-| 6 | **Pictures** | own looks | L | 4 |
+| 6 **in part** (#2945) | **Pictures:** still ones are built, animations are #2958 | own looks | L | 4 |
 | 8 | **Races and leaders** as values | what players change most in such games | M | 3 |
 | 9 | Campaigns that need mods | a story with its own rules | S | 2, 4 |
 | 10 | From a link | one click less | S | step 14 of `campaign-next.md` |
@@ -464,7 +477,7 @@ patch. Other projects: a list of abilities, not checked. Ours: read in the code 
 | **Races and leaders** | traits of every race, prices of skills, experience of leaders | variants of the computer players' races | the changes of the computer players' races by difficulty, prices of traits, levels and offers of leaders are numbers. The traits of the 13 races and the records of the leaders are not (they stand in the player's data) | pieces 5 and 6 |
 | **Names** | own text files | texts one by one | names of technologies, buildings, parts, races (`names/`) | nothing |
 | **Other texts of the game** | whole text files | one by one, with places and styles | no | piece 14 |
-| **Pictures** | whole archives by a list of paths | single pictures or whole archives | no; PNG files may be in a mod and are left out with a note | pieces 4 and 17 |
+| **Pictures** | whole archives by a list of paths | single pictures or whole archives | still pictures, one by one, checked for size and colours (#2945) | piece 17 |
 | **Sounds and music** | whole archives | yes | 28 pieces of music and 51 sounds, WAV, FLAC, OGG (`app/src/own_sounds.cpp`) | nothing |
 | **Films** | whole archives | yes | no | put off by the owner (16.3) |
 | **Display options set by a mod** | yes | yes | no, on purpose: the settings belong to the player | only what the game tells about enemy spies, which is a rule: piece 13 |
@@ -536,7 +549,7 @@ In the order of their use for players and authors. Each is one hand-in of one ag
 | 1, #2942 **built** | **Switches in a mod** | `"switches"` in a file of `rules/`: a mod sets the switches of the Rules window for a new game. The window shows who set what, and the player has the last word | M | | A |
 | 2, #2943 | **Values: what a colony gives** | buildings, technologies, morale, governments, trade goods as tables | M | | B |
 | 3, #2944 | **Values: people, freight, prices** | growth, housing, people on the way, what a ship lands, prices of colony ships and spies, refit and scrap | M | 2 | B |
-| 4, #2945 | **Pictures, part 1** | a PNG takes the place of one still picture (step 6) | M | | C |
+| 4, #2945, **built** | **Pictures, part 1** | a PNG takes the place of one still picture (step 6) | M | | C |
 | 5, #2946 | **Races as values** | traits of the 13 races (step 8) | M | | A |
 | 6, #2947 | **Leaders as values** | skills, level and price of each leader, price of a skill (step 8) | M | 5 | A |
 | 7, #2948 | **Values: weapons and drives** | speeds, reach, arcs, racks, missiles, fighters | M | | D |
