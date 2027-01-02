@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <utility>
 
 #include "openmoo2/formats/picture_place.hpp"
 #include "openmoo2/render/sprite.hpp"
@@ -83,6 +84,29 @@ TEST_CASE("own picture numbers: a ship has only those that the lists of the colo
         }
         CHECK(offered == 63);  // all of them that do
     }
+}
+
+TEST_CASE("own picture numbers: a bar that is not grey metal is known (#3029)", "[ui][own-picture]") {
+    render::Sprite frame{.size = {640, 480}, .coding = render::Sprite::Coding::raw};
+    frame.bytes.assign(std::size_t{640} * 480, 12);
+    const auto put = [&frame](std::size_t x, std::size_t y, std::uint8_t n) { frame.bytes[y * 640 + x] = n; };
+    CHECK(ui::is_grey_bar(frame));
+    put(300, 426, 100);  // above the bar, below it and right of it a mod may paint what it likes
+    put(300, 474, 100);
+    put(600, 450, 100);
+    CHECK(ui::is_grey_bar(frame));
+    for (const auto& [x, y] : {std::pair{16, 427}, std::pair{526, 472}, std::pair{271, 446}}) {
+        put(static_cast<std::size_t>(x), static_cast<std::size_t>(y), 32);
+        CHECK_FALSE(ui::is_grey_bar(frame));
+        put(static_cast<std::size_t>(x), static_cast<std::size_t>(y), 31);
+        CHECK(ui::is_grey_bar(frame));
+    }
+    render::Sprite runs{.size = {640, 480}};
+    runs.bytes = {1, 2, 40};
+    runs.runs = {{.row = 440, .skip_from = 0, .column = 20, .offset = 0, .count = 3}};
+    CHECK_FALSE(ui::is_grey_bar(runs));
+    runs.runs.front().count = 2;
+    CHECK(ui::is_grey_bar(runs));
 }
 
 TEST_CASE("own picture numbers: a map frame of very many runs takes no longer (#2945)", "[ui][own-picture]") {

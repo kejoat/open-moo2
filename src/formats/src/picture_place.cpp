@@ -78,6 +78,9 @@ constexpr std::array kMapTaken{Taken{192, 255}};
 // A battle: the ships of both sides, the shot that flies, the planet. The planet's own pictures keep theirs.
 constexpr std::array kBattleTaken{Taken{32, 63}, Taken{96, 127}, Taken{144, 175}, Taken{224, 255}};
 constexpr std::array kGlobeTaken{Taken{32, 63}, Taken{96, 127}, Taken{144, 175}};
+// A globe has the 32 colours of its climate only. The encyclopedia, the charts and the notes show it with these and
+// with other base palettes than the battle.
+constexpr std::array kClimateTaken{Taken{0, 223}};
 // Fighters and the planets of the radar: 80 to 95 become the colours of a side.
 constexpr std::array kSideTaken{Taken{32, 63}, Taken{80, 127}, Taken{144, 175}, Taken{224, 255}};
 constexpr std::array kDesignTaken{Taken{161, 175}, Taken{192, 239}, Taken{255, 255}};
@@ -136,16 +139,16 @@ constexpr std::array kPlaces{
     PicturePlace{"BUFFER0.LBX", 205, 287, {0, kMap, kMapTaken}},
     PicturePlace{"CMBTFGTR.LBX", 0, 79, {3, {}, kSideTaken}},
     PicturePlace{"CMBTMISL.LBX", 0, 175, {3, {}, kBattleTaken}},
-    PicturePlace{"CMBTPLNT.LBX", 0, 4, {3, one(kGlobes, 0), kGlobeTaken}},
-    PicturePlace{"CMBTPLNT.LBX", 6, 10, {3, one(kGlobes, 1), kGlobeTaken}},
-    PicturePlace{"CMBTPLNT.LBX", 12, 16, {3, one(kGlobes, 2), kGlobeTaken}},
-    PicturePlace{"CMBTPLNT.LBX", 18, 22, {3, one(kGlobes, 3), kGlobeTaken}},
-    PicturePlace{"CMBTPLNT.LBX", 24, 28, {3, one(kGlobes, 4), kGlobeTaken}},
-    PicturePlace{"CMBTPLNT.LBX", 30, 34, {3, one(kGlobes, 5), kGlobeTaken}},
-    PicturePlace{"CMBTPLNT.LBX", 36, 40, {3, one(kGlobes, 6), kGlobeTaken}},
-    PicturePlace{"CMBTPLNT.LBX", 42, 46, {3, one(kGlobes, 7), kGlobeTaken}},
-    PicturePlace{"CMBTPLNT.LBX", 48, 52, {3, one(kGlobes, 8), kGlobeTaken}},
-    PicturePlace{"CMBTPLNT.LBX", 54, 58, {3, one(kGlobes, 9), kGlobeTaken}},
+    PicturePlace{"CMBTPLNT.LBX", 0, 4, {3, one(kGlobes, 0), kClimateTaken}},
+    PicturePlace{"CMBTPLNT.LBX", 6, 10, {3, one(kGlobes, 1), kClimateTaken}},
+    PicturePlace{"CMBTPLNT.LBX", 12, 16, {3, one(kGlobes, 2), kClimateTaken}},
+    PicturePlace{"CMBTPLNT.LBX", 18, 22, {3, one(kGlobes, 3), kClimateTaken}},
+    PicturePlace{"CMBTPLNT.LBX", 24, 28, {3, one(kGlobes, 4), kClimateTaken}},
+    PicturePlace{"CMBTPLNT.LBX", 30, 34, {3, one(kGlobes, 5), kClimateTaken}},
+    PicturePlace{"CMBTPLNT.LBX", 36, 40, {3, one(kGlobes, 6), kClimateTaken}},
+    PicturePlace{"CMBTPLNT.LBX", 42, 46, {3, one(kGlobes, 7), kClimateTaken}},
+    PicturePlace{"CMBTPLNT.LBX", 48, 52, {3, one(kGlobes, 8), kClimateTaken}},
+    PicturePlace{"CMBTPLNT.LBX", 54, 58, {3, one(kGlobes, 9), kClimateTaken}},
     PicturePlace{"CMBTPLNT.LBX", 60, 61, {3, one(kGlobes, 10), kGlobeTaken}},
     PicturePlace{"CMBTSFX.LBX", 0, 78, {3, {}, kBattleTaken}},
     PicturePlace{"CMBTSHP.LBX", 0, 43, {3, one(kBattleShips, 0), kBattleTaken}},
