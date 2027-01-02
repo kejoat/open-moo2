@@ -11,7 +11,7 @@ busy-yards.ommod
 ├── sounds/click.wav             sounds in place of the game's
 ├── names/en.json, names/de.json names for things of the game (names.md)
 ├── readme.txt, licence.txt      for people; the game does not read them
-├── pictures/any/name.png        for later versions of the game: left out with a note; PNG only, each in a folder of its own below pictures/, never directly in it
+├── pictures/starbg/9.png        a picture in place of number 9 of STARBG.LBX (pictures.md); one of an animation is left out with a note
 ├── script/main.lua              a script, at most one ("Script" below)
 └── script/window.lua            fills the page and the panels of the mod ("A page of your own", "Panels" below)
 ```
@@ -256,7 +256,7 @@ end)
 | | |
 |---|---|
 | the file; everything in it together | 64 MiB; 256 MiB |
-| files in it; a file of words, numbers or names; a sound; music or a picture | 500; 1 MiB; 4 MiB; 32 MiB |
+| files in it; a file of words, numbers or names; a sound or a picture; music | 500; 1 MiB; 4 MiB; 32 MiB |
 | mods in the folder `mods` | 200 |
 | growth when unpacked | at most 100 times (files above 64 KiB) |
 | names of files | small letters, digits, `_`, `-`, one ending, at most 100 characters with the folders; only the folders above |
@@ -290,6 +290,10 @@ Each names the file and the line. The most common:
 | `an OGG file with something else in it than Vorbis` | the ending `.ogg` can hold several kinds, Opus for example: save it as OGG Vorbis |
 | `there is more than one piece in the file` | an OGG file with several streams: save each one as a file of its own |
 | `... is for the same sound: keep one of them` | `click.wav` and `click.flac`: take one away |
+| `the picture has ... dots, the one it replaces has ...` | a picture is as large as the one it replaces, to the dot: [`pictures.md`](pictures.md) |
+| `dot 12,5 has the colour #..., which is none of this picture's palette` | `openmoo2-tool mod picture ... --colours` writes the colours it may have |
+| `dot 12,5 is half clear` | a dot is fully clear or fully solid: switch off soft edges in the painting program |
+| `it must be a PNG with 8 bits for each colour, not interlaced` | save it so; the message says what was found |
 | `there is no rule "..."` | `openmoo2-tool mod rules` lists all names |
 | `"..." is no place of this table` | the message names the first and the last place |
 | `"..." must be a whole number from 0 to 30000` | no fraction, no quotation marks |

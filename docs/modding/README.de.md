@@ -26,7 +26,7 @@ Remake; Classic ist das Original und öffnet ihren Ordner nie.
 - **Musik und Töne:** WAV-, FLAC- und OGG-Dateien an Stelle von 28 Musikstücken und 51 Tönen.
 - **Namen** von Technologien, Gebäuden, Waffen und anderen Bauteilen, Schiffsgrößen und Völkern, in einer oder mehreren Sprachen.
 - **Ein Skript** für kleine Ereignisse zwischen zwei Spielzügen, in einem Spiel mit einer Person: [`package.md`](package.md) "Script" (englisch).
-- Noch nicht: Bilder (solche Dateien dürfen schon im Mod liegen, in einem eigenen Ordner unter `pictures/`; sie bleiben mit einem Hinweis weg).
+- **Bilder:** ein PNG an Stelle eines stehenden Bildes, in dessen Größe und Farben. Noch nicht: Animationen und Knöpfe mit einem Bild für "gedrückt" (solche Dateien bleiben mit einem Hinweis weg).
 - Für 1.0 nicht geplant: neue Völker, Technologien, Gebäude oder Schiffsgrößen neben denen des Originals.
 
 ## Schalter der Regeln
@@ -44,7 +44,7 @@ Netzwerk spielen, und `mod check` warnt dich. Schreibe `"needs_game": "0.174.0"`
 
 ## Worauf sich ein Spieler verlassen kann
 
-- Die Zahlen und Schalter eines Mods zählen **ab dem nächsten neuen Spiel**, seine Namen und Töne sofort. Das Spiel behält beides in seinem Spielstand. Es geht weiter, wenn der Mod gelöscht,
+- Die Zahlen und Schalter eines Mods zählen **ab dem nächsten neuen Spiel**, seine Namen, Töne und Bilder sofort. Das Spiel behält die geänderten Zahlen und Schalter in seinem Spielstand. Es geht weiter, wenn der Mod gelöscht,
   geändert oder durch eine neuere Version ersetzt wird, auch auf einem anderen Computer.
 - Eine Datei mit einem Fehler ändert gar nichts, und das Fenster sagt mit Datei und Zeile, was falsch ist.
 - Ein Mod enthält kein Programm. Ein Skript ist ein Text, der in einem geschlossenen Raum im Spiel läuft: Es kommt an keine Dateien, kein Netzwerk und kein anderes Programm, und der Spieler wird vorher gefragt. Das Spiel liest einen Mod, ohne ihn auf die Festplatte zu entpacken.

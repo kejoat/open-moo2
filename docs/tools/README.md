@@ -65,7 +65,7 @@ action and what may not be published.
 | `save dump FILE` | all named fields of the records (`--region`, `--all`) |
 | `save sidecar FILE` | the remake sidecar next to a save and whether it fits ([`save.md`](save.md)) |
 | `save convert IN OUT` | a 1.31 save into a remake save, or back ([`save.md`](save.md)) |
-| `mod check MOD`, `mod pack FOLDER FILE`, `mod rules`, `mod switches`, `mod sounds` | check a mod, make one file of it, list every number, every switch of the rules and every sound it can change ([`mod.md`](mod.md)) |
+| `mod check MOD`, `mod pack FOLDER FILE`, `mod rules`, `mod switches`, `mod sounds`, `mod picture` | check a mod, make one file of it, list every number, every switch of the rules and every sound it can change, write a picture of your copy as the file that takes its place ([`mod.md`](mod.md)) |
 
 New commands are added with `Tool::add()` (`src/cli/include/openmoo2/cli/tool.hpp`): area, action, one-line summary,
 examples text and a function returning a `CommandResult` (`data` for key/value results, `text` for a table in plain

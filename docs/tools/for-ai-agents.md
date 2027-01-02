@@ -341,9 +341,10 @@ say).
 
 ### mod check
 
-`openmoo2-tool --json mod check FILE|FOLDER [--rules DIR]`: whether the game can use a mod. `data`: `id`, `version`, `title`, `sha256` (empty for
+`openmoo2-tool --json mod check FILE|FOLDER [--rules DIR] [--data-dir DIR]`: whether the game can use a mod. `data`: `id`, `version`, `title`, `sha256` (empty for
 a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `switches`: the same with true (on) or false (`before` = what the Remake recommends), `sounds`: `[{"file", "what", "seconds", "rate", "channels", "bits", "kind"}]`
-(`kind`: WAV, FLAC or OGG; an OGG file has no bits, 16 stand there), `script`: `null` or
+(`kind`: WAV, FLAC or OGG; an OGG file has no bits, 16 stand there), `pictures`: `[{"file", "archive", "number", "width", "height", "fits"}]` (`fits`: true, or
+null without a copy of the game to compare with), `script`: `null` or
 `{"bytes", "moments", "instructions", "all_tried", "window"}` (tried without a game, `instructions` = the most one event took; `window`: `null` or
 `{"bytes", "instructions", "panel_instructions"}`, the most that filling its page and one of its panels took),
 `warnings`: `[{"warning", "file", "line", "text"}]`. Errors: `bad-mod`
@@ -351,7 +352,7 @@ a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `switch
 
 ### mod pack
 
-`openmoo2-tool --json mod pack FOLDER FILE.ommod [--force] [--rules DIR]`: checks the folder and writes it as one file. `data` (strings): `file`,
+`openmoo2-tool --json mod pack FOLDER FILE.ommod [--force] [--rules DIR] [--data-dir DIR]`: checks the folder and writes it as one file. `data` (strings): `file`,
 `files`, `bytes`, `sha256`. Errors as `mod check`, and `output-exists`, `io`.
 
 ### mod rules
@@ -368,3 +369,9 @@ a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `switch
 
 `openmoo2-tool --json mod sounds`: every piece of music and every sound a WAV, FLAC or OGG file can take the place of. `data`: `sounds`: `[{"file", "music", "what"}]`,
 `file` = its name in a mod (or with `.flac` or `.ogg` at its end), `music` = true or false.
+
+### mod picture
+
+`openmoo2-tool --json mod picture ARCHIVE NUMBER [--out DIR [--colours] [--force]] [--data-dir DIR]`: a still picture of the player's own copy as the file that takes its place
+in a mod. `data`: `file` (its name in a mod), `width`, `height`, `colours` (how many it may have), `written` (the files, with `--out`), `game_data`: true.
+Errors: `no-such-picture` (also an animation, or one that is never shown), `file-not-found`, `output-exists`, `output-in-source-folder`, `io`.

@@ -1,0 +1,52 @@
+# Pictures
+
+[Deutsch](pictures.de.md)
+
+A PNG with the right name takes the place of a still picture of the game: a background, a planet, a portrait, a nebula of the map. Only in the Remake; Classic
+keeps the original's. Animations, and buttons with a second picture for "pressed", cannot be replaced yet: such files are left out with a note.
+
+## In five steps
+
+You need your own copy of the game, already imported by OpenMOO2, and the tools `openmoo2-viewer` and `openmoo2-tool` that come with it.
+
+1. **Find the picture.** `openmoo2-viewer` shows every archive of your copy (`BUFFER0.LBX` and so on) with all its pictures and their numbers.
+2. **Write it out as a file,** straight into the folder of your mod:
+
+   ```
+   openmoo2-tool mod picture starbg 9 --out my-mod/pictures --colours
+   ```
+
+   Now there are `my-mod/pictures/starbg/9.png` and its colours, `9.gpl`. Without `--out` the command only tells size and number of colours.
+3. **Paint.** Keep the size, and use the colours of `9.gpl` only. GIMP: *Windows > Dockable Dialogs > Palettes*, right click, *Import Palette*; at the end
+   *Image > Mode > Indexed* with this palette as your own one turns every other colour into the nearest. Krita and Aseprite read the file, too.
+4. **Check:** `openmoo2-tool mod check my-mod` names the first dot that does not fit, with its place and colour.
+5. **Switch it on** in the window Mods. The picture changes as soon as you close that window, also in a running game.
+
+`9.gpl` may stay in the folder: `mod pack` leaves it out. The head `mod.json` is described in [`package.md`](package.md), a first mod in
+[`getting-started.md`](getting-started.md).
+
+## What a file must be
+
+| | |
+|---|---|
+| Name | `pictures/ARCHIVE/NUMBER.png`, the archive in small letters without `.lbx`: `pictures/starbg/9.png`. No zeros in front of the number |
+| Kind | PNG with 8 bits for each colour, not interlaced; with or without a list of colours |
+| Size | exactly that of the picture it replaces, to the dot |
+| Colours | only those of the palette the game shows this picture with. Where a picture is shown on several screens with different colours, only those that are the same on all of them, and those it has itself |
+| Clear dots | fully clear or fully solid. Some pictures have dots that let the one below shine through (shadows, glass). `mod picture` writes them half clear; you may move and copy such dots, but not invent other ones |
+| Limits | 4 MiB for a file; all pictures of one mod together 16 million dots, about 50 whole screens. More is a second mod |
+
+One file that does not fit, and nothing of the mod counts until it is repaired; the window Mods and `mod check` say which one and why. The sizes and numbers are those
+of the player's own copy. So a picture with painted words may fit an English copy and not a German one: say in the summary of your mod which copy it is for.
+
+## What happens with your picture
+
+- **The rules do not see it.** A nebula painted as a small cloud slows ships in the same place as before, for the game goes by the player's own data.
+- **It is in no save and no recording.** When the mod is switched off or deleted, the game's own picture is back.
+- **Of two mods with the same picture** the lower one in the window Mods wins, as with sounds.
+- **Open windows:** the map, the main menu and the menus show the new picture at once, every other window when it is opened the next time.
+- **The frame of the map** (`buffer0`, number 0): OpenMOO2 paints its own words on the six buttons below the map, and widens the frame for wide windows with pieces of your
+  picture. Keep the joints between the buttons where they are. The light on a button under the mouse follows your pictures of the pressed buttons.
+- **The main menu** (`mainmenu`): beside another painting the sides of a wide window are filled in a simpler way than beside the original's.
+
+What `mod picture` writes is a picture of the game. Do not pass it on as it is: a mod needs only the files that you have painted.
