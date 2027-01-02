@@ -811,7 +811,7 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::s
 }
 
 bool Assets::set_natural_names(bool on) {
-    const bool now = on && language() == static_cast<unsigned>(formats::Language::german);
+    const bool now = on && has_natural_names(static_cast<DataLanguage>(language()));
     const bool changed = std::exchange(natural_names_, now) != now;
     if (changed) {
         shown_tables_.clear();

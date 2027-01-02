@@ -1088,8 +1088,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Values: auto, en, de, fr, es or it. Default: auto. Example: data_language = fr
 #data_language = auto
 
-## With German game data: three races have more natural German names on every screen. Saved games do not
-## change.
+## With German game texts: the Klackonen, Psilonier and Silikoiden have these German names, in the right case,
+## not English-sounding ones. Saves do not change.
 ## Values: true or false. Default: true. Example: natural_names = false
 ## Only in the Remake.
 #natural_names = true

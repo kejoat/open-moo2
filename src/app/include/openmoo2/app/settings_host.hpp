@@ -100,6 +100,18 @@ struct SettingsHost {
 // Why a row is dimmed by another setting of `values`: the picture size without Widescreen, the fades with "No fades".
 [[nodiscard]] std::optional<ui::Bilingual> lock_by_setting(const ComfortSettings& values, const ui::SettingRow& row);
 
+// The languages the open game data have their texts in.
+struct TextLanguages {
+    DataLanguage automatic = DataLanguage::english;  // what the automatic choice finds
+    std::vector<DataLanguage> has{};
+    // The one a choice means; a language the data do not have counts as automatic.
+    [[nodiscard]] DataLanguage of(DataLanguage chosen) const;
+};
+[[nodiscard]] TextLanguages text_languages(const Session& session);
+// The natural names (#1051) are dimmed while the chosen texts have none (#3052).
+[[nodiscard]] std::optional<ui::Bilingual> names_lock(const TextLanguages& texts, const ComfortSettings& values,
+                                                      const ui::SettingRow& row);
+
 // Makes the pages known to the program: Session::settings_page and the game menu's way to them. Classic gets neither:
 // it has the original's own page. `session` and `host` must outlive every screen.
 void install_settings_pages(Session& session, const SettingsHost& host, GameMenuHost& menu, bool classic);

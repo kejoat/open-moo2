@@ -17,6 +17,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/data_language.hpp"
 #include "openmoo2/core/data_language.hpp"
+#include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/setting_places.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
@@ -176,14 +177,9 @@ bool wants_polish(const Session& session) {
 ui::SettingRow data_language_row(const Session& session) {
     // The choices live as long as the row: get() and set() hold them.
     const auto choices = std::make_shared<std::vector<ui::SettingChoice>>();
-    DataLanguage automatic = DataLanguage::english;
-    if (session.files) {
-        content::DataFiles without_choice = *session.files;
-        without_choice.choose_language(DataLanguage::automatic);
-        automatic = without_choice.language();
-    }
-    choices->push_back({0, kAutomaticTexts[static_cast<std::size_t>(automatic)]});
-    for (const DataLanguage l : session.files ? session.files->languages() : std::vector<DataLanguage>{}) {
+    const TextLanguages texts = text_languages(session);
+    choices->push_back({0, kAutomaticTexts[static_cast<std::size_t>(texts.automatic)]});
+    for (const DataLanguage l : texts.has) {
         const DataLanguageWord& word = data_language_word(l);
         choices->push_back({1 + static_cast<int>(l), {word.english, word.german}});
     }
@@ -623,6 +619,32 @@ std::optional<ui::Bilingual> lock_by_setting(const ComfortSettings& values, cons
     return picture_size_lock(values, row);
 }
 
+DataLanguage TextLanguages::of(DataLanguage chosen) const {
+    return std::ranges::find(has, chosen) != has.end() ? chosen : automatic;
+}
+
+TextLanguages text_languages(const Session& session) {
+    TextLanguages out;
+    if (session.files) {
+        content::DataFiles without_choice = *session.files;
+        without_choice.choose_language(DataLanguage::automatic);
+        out = {.automatic = without_choice.language(), .has = session.files->languages()};
+    }
+    return out;
+}
+
+std::optional<ui::Bilingual> names_lock(const TextLanguages& texts, const ComfortSettings& values,
+                                        const ui::SettingRow& row) {
+    if (row.key != "natural_names" || has_natural_names(texts.of(values.data_language))) {
+        return std::nullopt;
+    }
+    return ui::Bilingual{
+        "Only with German game texts: it changes the German names of three races. The chosen "
+        "language has nothing to change.",
+        "Nur mit deutschen Spieltexten: Es ändert die deutschen Namen von drei Völkern. In der "
+        "gewählten Sprache gibt es nichts zu ändern."};
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& session, const SettingsHost& host,
                                                                       ui::SettingsPage page) {
     auto art = dialog_art(session);
@@ -644,12 +666,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
     // Asked once, since it looks through the whole game: under an open page nothing opens or closes.
     const bool over_map = !host.over_map || host.over_map();
     screen->set_lock([&session, over_map, rules = setting_lock(session, ui::SettingRow{.key = kRulesKey}, over_map),
-                      self = screen.get()](const ui::SettingRow& row) {
+                      texts = text_languages(session), self = screen.get()](const ui::SettingRow& row) {
         if (row.key == kTipsKey && !self->values().tip_wait_all_told) {
             return std::optional{ui::Bilingual{"Every tip is still to come.", "Alle Tipps kommen noch."}};
         }
         if (is_rules_row(row)) {
             return rules;
+        }
+        if (const auto why = names_lock(texts, self->values(), row)) {
+            return std::optional{*why};
         }
         const auto why = lock_by_setting(self->values(), row);
         return why ? why : setting_lock(session, row, over_map);

@@ -335,9 +335,10 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "WAV-, FLAC- und OGG-Dateien ersetzen Musik und Töne: aus Mods und aus dem Ordner 'own-sounds' neben den "
      "Spielständen."},
     {"natural_names", &ComfortFeatures::natural_names, "Natural German names", "Natürlichere Namen",
-     "With German game data: three races have more natural German names on every screen. Saved games do not change.",
-     "Mit deutschen Spieldaten: Drei Völker heißen überall so, wie es auf Deutsch natürlicher klingt. Spielstände "
-     "ändern sich nicht."},
+     "With German game texts: the Klackonen, Psilonier and Silikoiden have these German names, in the "
+     "right case, not English-sounding ones. Saves do not change.",
+     "Mit deutschen Spieltexten: Klackonen, Psilonier und Silikoiden heißen überall so, im richtigen "
+     "Fall statt englisch klingend. Spielstände bleiben gleich."},
     {"message_log", &ComfortFeatures::message_log, "Message log", "Meldungsprotokoll",
      "{messages} opens the messages of the last turns, newest first; a click goes to the place.",
      "{messages} öffnet die Meldungen der letzten Spielzüge, die neuesten zuerst; ein Klick führt zum Ort."},

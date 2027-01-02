@@ -217,6 +217,36 @@ TEST_CASE("settings pages: the row of the look says when the command line sets i
     CHECK_FALSE(app::note_on(look, pages.host, nullptr));
 }
 
+TEST_CASE("settings pages: the natural names are dimmed while the chosen texts have none (#3052)", "[app][settings]") {
+    Pages pages;
+    const ui::SettingRow names = pages.row("natural_names");
+    const app::TextLanguages both{.automatic = DataLanguage::english,
+                                  .has = {DataLanguage::english, DataLanguage::german}};
+    ComfortSettings v;  // the choice is "automatic"
+    CHECK(app::names_lock(both, v, names));
+    CHECK_FALSE(app::names_lock({.automatic = DataLanguage::german, .has = both.has}, v, names));
+    CHECK(app::names_lock(app::text_languages(pages.session), v, names));  // no game data
+    v.data_language = DataLanguage::german;
+    CHECK_FALSE(app::names_lock(both, v, names));
+    CHECK(app::names_lock({.automatic = DataLanguage::french, .has = {DataLanguage::french}}, v, names));
+    for (const DataLanguage other :
+         {DataLanguage::english, DataLanguage::french, DataLanguage::spanish, DataLanguage::italian}) {
+        v.data_language = other;
+        CHECK(app::names_lock(both, v, names));
+        CHECK_FALSE(app::names_lock(both, v, pages.row("tooltips")));  // no other row
+    }
+    // On the page: another language in the line above dims or frees the row at once; its value stays.
+    ui::SettingsScreen page(nullptr, ComfortSettings{}, nullptr,
+                            {.rows = {pages.row("natural_names"), pages.row("tooltips")}});
+    page.set_lock([&](const ui::SettingRow& row) { return app::names_lock(both, page.values(), row); });
+    CHECK(page.explanation(0).en != names.help.en);  // the reason stands there
+    page.change([](ComfortSettings& s) { s.data_language = DataLanguage::german; });
+    CHECK(page.explanation(0).en == names.help.en);
+    page.change([](ComfortSettings& s) { s.data_language = DataLanguage::english; });
+    CHECK(page.explanation(0).en != names.help.en);
+    CHECK(page.values().comforts.natural_names);
+}
+
 TEST_CASE("settings pages: the language of the game's texts offers what the data have (#1565)", "[app][settings]") {
     Pages pages;
     CHECK(app::setting_lock(pages.session, pages.row("data_language")));  // nothing to choose

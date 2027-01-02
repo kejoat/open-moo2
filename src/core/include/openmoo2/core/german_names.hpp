@@ -8,9 +8,16 @@
 #include <string>
 #include <string_view>
 
+#include "openmoo2/core/data_language.hpp"
+
 namespace openmoo2 {
 
 inline constexpr int kAnyRace = -1;
+
+// Whether the data of a language have names that are changed: only the German ones so far.
+[[nodiscard]] constexpr bool has_natural_names(DataLanguage data) noexcept {
+    return data == DataLanguage::german;
+}
 
 // The German name for a name of the data, in the plural as the data have it. With `race` (0 to 12) only when it is the
 // name of this race: a player may have typed another people's name for a race of their own.
