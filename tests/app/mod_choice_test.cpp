@@ -1248,3 +1248,58 @@ TEST_CASE("mod choice: a mod that counts later although it stands higher is not 
           std::string::npos);
     CHECK(rows[1].text.find("Titel von test.a zählt nach diesem hier und bestimmt 1 davon.") != std::string::npos);
 }
+
+// ---- the switches of the rules (#2942) ----
+
+namespace {
+
+test::ModFiles switching(const std::string& id, const std::string& list) {
+    auto files = mod_files(id, {});
+    files.back().second = std::format("{{\"switches\": {{{}}}}}", list);
+    return files;
+}
+
+}  // namespace
+
+TEST_CASE("mod choice: a new game gets the switches of the switched-on mods, Classic none (#2942)",
+          "[app][mods][classic]") {
+    Player p;
+    p.add("a.ommod", switching("test.a", R"("opt.galaxy.no_wormholes": true, "opt.galaxy.shape_16_9": true)"));
+    p.add("b.ommod", switching("test.b", R"("opt.galaxy.shape_21_9": true)"));
+    p.session.mods = {p.entry("a.ommod"), p.entry("b.ommod")};
+    CHECK(app::take_mods(p.options, p.session).empty());
+    const std::vector<sim::ModLine>& set = p.session.new_game_mods.switches;
+    REQUIRE(set.size() == 2);
+    CHECK(set[0].id == "opt.galaxy.no_wormholes");
+    CHECK(set[0].name == "Title of test.a");
+    CHECK(set[1].id == "opt.galaxy.shape_21_9");
+    CHECK(set[1].mod == "test.b");
+    // A save names mods for their numbers only: these games have none.
+    CHECK(p.session.new_game_mods.mods.empty());
+    CHECK(p.session.new_game_mods.changes.empty());
+    // The window Mods says what they do and who decides.
+    const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].signs == "Rules");
+    CHECK(rows[0].text.find("Sets 2 switches of the rules. Applies from the next new game on.") != std::string::npos);
+    CHECK(rows[0].text.find("Title of test.b stands lower and decides 1 of them.") != std::string::npos);
+    CHECK(rows[1].details.find("Sets 1 switch of the rules.") != std::string::npos);
+    p.session.language = Language::german;
+    CHECK(app::mod_rows(app::look_at_mods(p.options, p.session), p.session)[0].text.find(
+              "Stellt 2 Schalter der Regeln.") != std::string::npos);
+    // Classic reads nothing, whatever is switched on.
+    p.session.program_mode = p.session.game_mode = save::SidecarMode::classic;
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(p.session.new_game_mods.switches.empty());
+}
+
+TEST_CASE("mod choice: the decisions against a mod stand in the settings file (#2942)", "[app][mods][config]") {
+    PlayerConfig config;
+    config.comfort.rules_against_mods = {"test.a:-opt.galaxy.no_wormholes", "test.b:opt.galaxy.shape_21_9"};
+    const std::string text = format_config(config);
+    CHECK(parse_config(text).config.comfort.rules_against_mods == config.comfort.rules_against_mods);
+    // A line by hand that makes no sense is told, and nothing of it counts.
+    const ConfigParse bad = parse_config("[remembered]\nrules_against_mods = What is this?\n");
+    CHECK_FALSE(bad.mistakes.empty());
+    CHECK(bad.config.comfort.rules_against_mods.empty());
+}

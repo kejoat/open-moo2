@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/sim/mod_switches.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/running_rules.hpp"
@@ -61,7 +62,8 @@ struct Desk {
     std::shared_ptr<sim::EmpireRoom> room{};
 
     explicit Desk(Ids initial, const OwnRuleSets& own = {}, ui::RulesUse use = ui::RulesUse::settings,
-                  RuleMode mode = RuleMode::remake, render::Size canvas = {640, 480}) {
+                  RuleMode mode = RuleMode::remake, render::Size canvas = {640, 480},
+                  const std::shared_ptr<sim::ModSwitches>& by_mods = nullptr, const Ids& against = {}) {
         stack.set_canvas(canvas);
         stack.push(std::make_unique<Below>());
         auto window = std::make_unique<ui::RulesScreen>(nullptr, sim::rule_option_registry(), mode, std::move(initial),
@@ -87,6 +89,10 @@ struct Desk {
                                    settings = sets;
                                    kept.push_back(sets);
                                });
+        if (by_mods) {
+            window->set_mods("Borders 1.0.0");
+            window->set_mod_switches(by_mods, against);
+        }
         stack.push(std::move(window));
     }
     // No player: a window that has just opened has rested.
@@ -557,4 +563,157 @@ TEST_CASE("rules screen: own sets keep off what a campaign has set, and off a wi
     CHECK(reading.rules().bottom_line() == "A running game keeps its rules.");
     reading.press(Key::enter);
     CHECK(reading.kept.empty());
+}
+
+// ---- the switches of mods (#2942) ----
+
+namespace {
+
+constexpr std::string_view kHoles = "opt.galaxy.no_wormholes", k219 = "opt.galaxy.shape_21_9";
+
+// A mod that wants no wormholes and a galaxy for 21:9.
+std::shared_ptr<sim::ModSwitches> borders() {
+    return std::make_shared<sim::ModSwitches>(
+        std::vector<sim::ModLine>{{.id = std::string{kHoles}, .on = true, .mod = "test.borders", .name = "Borders"},
+                                  {.id = std::string{k219}, .on = true, .mod = "test.borders", .name = "Borders"}});
+}
+bool on(const Ids& ids, std::string_view id) {
+    return std::ranges::find(ids, id) != ids.end();
+}
+// The line of the switch on the open page, marked with the keys.
+const sim::RuleOptionDef& mark(Desk& desk, std::string_view id) {
+    for (int n = 0; n < 400; ++n) {
+        const auto& state = desk.rules().state();
+        if (state.cursor &&
+            sim::ids_of_line(desk.rules().page_rows()[*state.cursor]->id).front() == sim::ids_of_line(id).front()) {
+            return *desk.rules().page_rows()[*state.cursor];
+        }
+        desk.press(Key::down);
+    }
+    FAIL("the line is not in the list: " << id);
+    return *desk.rules().page_rows().front();
+}
+bool says(const std::vector<std::string>& notes, std::string_view part) {
+    return std::ranges::any_of(notes, [&](const std::string& n) { return n.find(part) != std::string::npos; });
+}
+
+}  // namespace
+
+TEST_CASE("rules windows: a line says that a mod has set it, and the player has the last word (#2942)",
+          "[ui][rules][mods]") {
+    for (const render::Size canvas : {render::Size{640, 480}, {1280, 540}}) {
+        CAPTURE(canvas.w);
+        const auto mods = borders();
+        Desk desk(recommended(), {}, ui::RulesUse::new_game, RuleMode::remake, canvas, mods);
+        CHECK(on(desk.rules().state().enabled, kHoles));
+        CHECK(on(desk.rules().state().enabled, k219));
+        CHECK(desk.rules().preset_lit(RulePreset::recommended));  // his own choice is still that
+        CHECK(says(desk.rules().side_notes(), "They set 2 entries"));
+        desk.press(Key::tab);
+        const auto& holes = mark(desk, kHoles);
+        CHECK(desk.rules().remark(holes) == "Mod");
+        CHECK(says(desk.rules().side_notes(), "Set by the mod \"Borders\"."));
+        CHECK(desk.rules().explained_text().starts_with("Set by the mod \"Borders\"."));
+        CHECK(desk.rules().remark(mark(desk, k219)) == "Mod: 21:9");
+        // With the keys, then with the mouse back and off again.
+        mark(desk, kHoles);
+        desk.press(Key::up);
+        while (desk.rules().page_rows()[*desk.rules().state().cursor]->id != kHoles) {
+            desk.press(Key::down);
+        }
+        desk.press(Key::space);
+        CHECK_FALSE(on(desk.rules().state().enabled, kHoles));
+        CHECK(desk.rules().remark(holes) == ui::kYourChoice.en);
+        CHECK(says(desk.rules().side_notes(), "Your choice counts."));
+        CHECK(desk.rules().preset_lit(RulePreset::recommended));
+        for (const bool wanted : {true, false}) {
+            for (std::size_t v = 0; v < desk.rules().scroller().visible(); ++v) {
+                const ui::RulesLine* const at = desk.rules().line_at(v);
+                if (at != nullptr && !at->heading && desk.rules().page_rows()[at->row]->id == kHoles) {
+                    desk.click(ui::rules_line_rect(v, canvas));
+                    break;
+                }
+            }
+            CHECK(on(desk.rules().state().enabled, kHoles) == wanted);
+        }
+        desk.press(Key::enter);
+        REQUIRE(desk.accepted.size() == 1);
+        CHECK_FALSE(on(desk.accepted[0], kHoles));
+        CHECK(on(desk.accepted[0], k219));
+        CHECK(mods->own(desk.accepted[0]) == recommended());
+        CHECK(mods->against(desk.accepted[0]) == Ids{"test.borders:-opt.galaxy.no_wormholes"});
+        // The next new game begins as he left it, and nothing of the mod is in his own sets.
+        for (const OwnRuleSets& sets : desk.kept) {
+            CHECK_FALSE(sets.custom);
+        }
+        Desk next(recommended(), {}, ui::RulesUse::new_game, RuleMode::remake, canvas, borders(),
+                  mods->against(desk.accepted[0]));
+        CHECK_FALSE(on(next.rules().state().enabled, kHoles));
+        CHECK(on(next.rules().state().enabled, k219));
+    }
+}
+
+TEST_CASE("rules windows: a preset and a place are the ground below the mods (#2942)", "[ui][rules][mods]") {
+    const auto mods = borders();
+    Desk desk(own_choice(), {}, ui::RulesUse::new_game, RuleMode::remake, {640, 480}, mods,
+              {"test.borders:-opt.galaxy.no_wormholes"});
+    CHECK_FALSE(on(desk.rules().state().enabled, kHoles));
+    CHECK(desk.rules().preset_lit(RulePreset::custom));
+    // What is stored in a place has nothing of the mod.
+    desk.click(ui::rules_place_rect(0));
+    REQUIRE(desk.rules().own_place(0));
+    CHECK(desk.rules().own_place(0)->rules.enabled == own_choice());
+    CHECK(desk.rules().place_lit(0));
+    desk.press(Key::character, 'o');
+    CHECK(desk.rules().state().enabled == Ids{std::string{kHoles}, std::string{k219}});
+    CHECK(desk.rules().preset_lit(RulePreset::none));
+    CHECK_FALSE(desk.rules().place_lit(0));
+    desk.click(line_of(RulePreset::custom));
+    CHECK(mods->own(desk.rules().state().enabled) == own_choice());
+    CHECK(on(desk.rules().state().enabled, kHoles));
+    desk.press(Key::enter);
+    REQUIRE(desk.kept.size() == 1);
+    CHECK(desk.kept[0].places[0] == words(own_choice()));
+    CHECK(desk.kept[0].custom == words(own_choice()));
+}
+
+TEST_CASE("rules windows: the Galaxy window knows the mods, too (#2942)", "[ui][rules][mods]") {
+    const auto mods = borders();
+    Desk desk(own_choice(), {}, ui::RulesUse::new_game, RuleMode::remake, {640, 480}, mods);
+    desk.press(Key::character, 'g');
+    std::size_t noted = 0;
+    for (std::size_t row = 0; row < sim::galaxy_settings().size(); ++row) {
+        noted += desk.galaxy().mod_note().empty() ? 0U : 1U;
+        desk.press(Key::down);
+    }
+    CHECK(noted == 2);
+    desk.press(Key::character, 'o');
+    CHECK(on(desk.galaxy().enabled(), kHoles));
+    CHECK(on(desk.galaxy().enabled(), k219));
+    CHECK_FALSE(on(desk.galaxy().enabled(), kPlanets));
+    // One step there is his word as a click in the other window.
+    for (std::size_t row = 0; row < sim::galaxy_settings().size(); ++row) {
+        desk.press(Key::up);
+    }
+    while (desk.galaxy().mod_note().empty()) {
+        desk.press(Key::down);
+    }
+    desk.press(Key::space);
+    CHECK(desk.galaxy().mod_note().empty());
+    desk.press(Key::character, 'r');
+    CHECK(mods->against(desk.rules().state().enabled).size() == 1);
+}
+
+TEST_CASE("rules windows: no switch of a mod in Classic, and without one nothing changes (#2942)",
+          "[ui][rules][mods][classic]") {
+    const Ids classic = sim::preset_options(sim::rule_option_registry(), RuleMode::classic, RulePreset::recommended);
+    Desk desk(classic, {}, ui::RulesUse::new_game, RuleMode::classic, {640, 480}, borders());
+    CHECK(desk.rules().state().enabled == classic);
+    Desk plain(recommended(), {}, ui::RulesUse::new_game);
+    Desk empty(recommended(), {}, ui::RulesUse::new_game, RuleMode::remake, {640, 480},
+               std::make_shared<sim::ModSwitches>());
+    CHECK(empty.rules().state().enabled == plain.rules().state().enabled);
+    for (const sim::RuleOptionDef* def : plain.rules().page_rows()) {
+        CHECK(empty.rules().remark(*def) == plain.rules().remark(*def));
+    }
 }
