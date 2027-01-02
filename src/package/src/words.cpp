@@ -54,6 +54,14 @@ void Words::read(std::string_view language, std::string_view json, std::string_v
     }
 }
 
+void Words::each(std::string_view language, const std::function<void(const std::string&, std::string&)>& look) {
+    if (const auto list = languages_.find(language); list != languages_.end()) {
+        for (auto& [name, text] : list->second) {
+            look(name, text);
+        }
+    }
+}
+
 bool Words::has(std::string_view name, std::string_view language) const {
     const auto list = languages_.find(language);
     return list != languages_.end() && list->second.contains(name);

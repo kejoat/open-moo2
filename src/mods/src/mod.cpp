@@ -22,6 +22,7 @@
 #include "openmoo2/formats/own_name.hpp"
 #include "openmoo2/formats/sound_decoder.hpp"
 #include "openmoo2/formats/zip.hpp"
+#include "openmoo2/mods/window.hpp"
 #include "openmoo2/package/fields.hpp"
 #include "openmoo2/scripting/script_host.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -580,7 +581,56 @@ private:
         }
         if (const auto json = file(name)) {
             mod_->words.read(*language, *json, name, out_.problems);
+            mod_->words.each(*language, [&](const std::string& key, std::string& text) { as_drawn(key, text, name); });
         }
+    }
+
+    // A text as the game draws it (#3024): a sign that the letters of the game draw as another one is a stroke, as in a
+    // name, and the author is told. What else the letters do not show as written, words_there() tells of the title, the
+    // summary and the reasons; of the other texts it is told here, to the author only.
+    void as_drawn(const std::string& key, std::string& text, const std::string& file) {
+        std::string odd;
+        for (char& c : text) {
+            if (kDrawnAsOthers.find(c) != std::string_view::npos) {
+                if (odd.find(c) == std::string::npos) {
+                    odd += odd.empty() ? "" : " ";
+                    odd += c;
+                }
+                c = '-';
+            }
+        }
+        if (!odd.empty()) {
+            package::tell(
+                out_.problems,
+                {.warning = true,
+                 .file = file,
+                 .text = {std::format("the text \"{}\" has signs that the game draws as other ones, a stroke stands in "
+                                      "their place: {}",
+                                      key, odd),
+                          std::format("der Text \"{}\" hat Zeichen, für die das Spiel andere zeichnet; dort steht "
+                                      "ein Strich: {}",
+                                      key, odd)}});
+        }
+        const package::Head& head = mod_->head;
+        const bool told_later = key == head.title || key == head.summary ||
+                                std::ranges::find(mod_->not_with, key, &NotWith::why) != mod_->not_with.end();
+        if (whole_ && !told_later) {
+            signs_of(key, without_places(text), file);
+        }
+    }
+
+    // The text without the places in braces that the game fills: {money}, {research} and {1} to {9}.
+    static std::string without_places(const std::string& text) {
+        std::string out = with_units(text, {.money = "", .research = ""});
+        constexpr std::size_t kPlace = 3;  // "{1}"
+        for (std::size_t at = out.find('{'); at != std::string::npos; at = out.find('{', at)) {
+            if (at + kPlace <= out.size() && out[at + 1] >= '1' && out[at + 1] <= '9' && out[at + 2] == '}') {
+                out.erase(at, kPlace);
+            } else {
+                ++at;
+            }
+        }
+        return out;
     }
 
     // names/en.json: { "building:7": "Own Name" }. Not read with file(): what is only shown is no part of the content.

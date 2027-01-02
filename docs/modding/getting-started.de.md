@@ -122,3 +122,4 @@ Weiter: [`package.md`](package.md), [`rules.md`](rules.md) (englisch).
 ## Wie lang die Worte sein dürfen
 
 Der Titel eines Mods ist eine Zeile mit höchstens 60 Zeichen und darf nicht leer sein, seine Zusammenfassung hat höchstens 1000 Zeichen. Bei Zeichen, die es in der Schrift des Spiels nicht gibt, warnt `mod check`.
+Für `@`, `^` und `~` zeichnet das Spiel einen Strich. Ein Text eines Skripts, der für seinen Platz zu lang ist, wird in der Mitte abgeschnitten; `mod check` meldet beides ([`package.md`](package.md), englisch).
