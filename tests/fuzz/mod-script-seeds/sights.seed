@@ -1,0 +1,25 @@
+son('turn_end', function()
+  local n = 0
+  for star = 0, game.stars() + 1 do
+    n = n + (game.star(star, 'armed') or 0) + game.ships_at(0, star)
+    if game.explored(1, star) and game.star(star, 'owner') == 1 then n = n + 1 end
+    for planet = 1, 5 do
+      if game.planet(star, planet, 'outpost') == 1 or game.special(star, planet) == 'gold' then n = n + 1 end
+      local people = game.colony(star, planet, 'most_population')
+      if people then n = n + people + game.people(star, planet, 'farmers') + game.people_of(star, planet, 0, 'workers') end
+      if game.has_building(star, planet, 9) then n = n + (game.item(star, planet, 1) or 0) end
+    end
+  end
+  for who = 0, game.empires() do
+    for i = 1, game.ships(who) + 1 do n = n + (game.ship(who, i, 'design') or 0) end
+    for i = 1, game.fleets(who) do n = n + game.fleet(who, i, 'turns') end
+    if who > 0 then
+      for i = 1, game.leaders(who) do n = n + game.leader(who, i, 'ship') end
+      for i = 1, game.travellers(who) do n = n + game.traveller(who, i, 'people') end
+      n = n + game.design(who, 5, 'cost') + game.dealings(who, 1, 'spies')
+      if game.has_leader(who, 66) then n = n + 1 end
+    end
+  end
+  act.add('count', n % 7)
+  act.set_special(1, 1, 'gems')
+end)

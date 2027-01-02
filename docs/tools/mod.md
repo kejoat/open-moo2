@@ -27,7 +27,7 @@ openmoo2-tool mod rules economy.building
 openmoo2-tool mod sounds
 ```
 
-A script is tried without a game: its text, then its functions in a hundred turns with small and with large made-up answers. A fault that comes with every answer is a mistake, one that needs certain answers a note with its turn. What was not reached stays untried.
+A script is tried without a game: its text, then its functions in a hundred turns with small and with large made-up answers; the large ones hold a galaxy of 254 stars and 2,000 ships, as the largest game does. A fault that comes with every answer is a mistake, one that needs certain answers a note with its turn. What was not reached stays untried.
 
 With `--json`, `mod check` gives `script` (`null`, or `bytes`, `moments`, `instructions`, `all_tried`, `window`), `id`, `version`, `title`, `sha256`, `content_sha256`, `numbers`, `sounds` (`file`, `what`, `seconds`, `rate`, `channels`, `bits`), `names` (`thing`, `language`, `name`), `warnings` and
 `left_out` (the names of files that are none of a mod). `window` is `null` without `script/window.lua`, else `bytes`, `instructions` (the most that filling its page took, of 500,000) and `panel_instructions` (the same for a panel, of 150,000; 0 = no panels).

@@ -198,6 +198,7 @@
 {"theme": "comfort", "issues": [2981], "en": "The mouse pointers are one and a half times as large by default", "de": "Die Mauszeiger sind von Haus aus eineinhalbmal so groß"},
 {"theme": "comfort", "issues": [2426], "en": "New mouse pointers to choose from, for the map, the menus and the battles", "de": "Neue Mauszeiger zur Auswahl, für Karte, Menüs und Schlachten"},
 {"theme": "screen", "issues": [3008], "en": "Old monitor look: a cooler, more neutral colour tone if you like it", "de": "Aussehen eines alten Monitors: auf Wunsch ein kühlerer, neutralerer Farbton"},
+{"theme": "mods", "issues": [2951], "en": "Scripts of mods can look at every star, planet, colony, ship and leader", "de": "Skripte von Mods können jeden Stern, Planeten, jede Kolonie, jedes Schiff und jeden Anführer ansehen"},
 {"theme": "mods", "issues": [2962], "en": "Scripts of mods may change rules for single empires and colonies, turn by turn", "de": "Skripte von Mods dürfen Regeln für einzelne Reiche und Kolonien ändern, Zug für Zug"},
 {"theme": "comfort", "issues": [2440], "en": "The new mouse pointers move a little", "de": "Die neuen Mauszeiger bewegen sich ein wenig"},
 {"theme": "comfort", "issues": [2936], "en": "Choose whether the mouse pointers move: as the other animations, always (also with Epilepsy friendly) or never", "de": "Wähle, ob sich die Mauszeiger bewegen: wie die anderen Animationen, immer (auch bei Epilepsiefreundlich) oder nie"},
