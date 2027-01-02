@@ -140,8 +140,9 @@ TEST_CASE("kept games: the end of every way stays, however often he looks back (
         leave(date, "a", {35200});
     }
     CHECK(bytes_of(app::kept_files(g.root).front()) == furthest);
-    CHECK(fs::last_write_time(app::kept_files(g.root).front()) <
-          fs::file_time_type::clock::now() - std::chrono::hours(8));  // the day it was played
+    // (( )) here and below: the test framework cannot print a file's time on macOS (#2925).
+    CHECK((fs::last_write_time(app::kept_files(g.root).front()) <
+           fs::file_time_type::clock::now() - std::chrono::hours(8)));  // the day it was played
     // Tries from old saves are ways of their own.
     leave(35110, "a100b", {35200});
     leave(35108, "a100c", {35110, 35200});
@@ -915,7 +916,7 @@ TEST_CASE("kept games: a kept state has the time of its original, also one of a 
     other_game(g.session, 1002, 35010);
     REQUIRE(app::write_auto_save(g.session).empty());
     REQUIRE(kept_dates(g.root) == Dates{35100});
-    CHECK(fs::last_write_time(app::kept_files(g.root).front()) == stamp);
+    CHECK((fs::last_write_time(app::kept_files(g.root).front()) == stamp));
     // The game goes on: the later state takes its place, not that of a year from now.
     other_game(g.session, 1001, 35120);
     REQUIRE(app::write_auto_save(g.session).empty());

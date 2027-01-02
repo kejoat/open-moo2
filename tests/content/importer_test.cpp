@@ -559,7 +559,7 @@ TEST_CASE("import: only into a folder of its own, never into an installed game (
         std::vector<std::string> out;
         for (const auto& e : fs::recursive_directory_iterator(data)) {
             out.push_back(c::to_utf8(e.path().filename()) + "|" + (e.is_regular_file() ? read_file(e.path()) : "") +
-                          "|" + std::to_string(e.last_write_time().time_since_epoch().count()));
+                          "|" + std::to_string(static_cast<long long>(e.last_write_time().time_since_epoch().count())));
         }
         std::ranges::sort(out);
         return out;

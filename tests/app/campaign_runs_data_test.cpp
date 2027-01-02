@@ -255,7 +255,8 @@ TEST_CASE("campaign runs: whoever leaves at a choice comes back to it, nothing i
         for (const auto& entry : fs::recursive_directory_iterator(folder.root)) {
             if (entry.is_regular_file()) {
                 there += content::to_utf8(entry.path().filename()) + " " +
-                         std::to_string(entry.last_write_time().time_since_epoch().count()) + "\n";
+                         std::to_string(static_cast<long long>(entry.last_write_time().time_since_epoch().count())) +
+                         "\n";
             }
         }
         INFO("the question: " << (asked != nullptr ? asked->text() : std::string{"none"}) << "\n" << there);

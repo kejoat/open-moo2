@@ -1697,7 +1697,7 @@ TEST_CASE("saves: a file another program put in between is kept (#580)", "[app][
             overwrite(save::sidecar_path(slot), their_sidecar);
         }
         fs::last_write_time(slot, own_time);
-        REQUIRE(fs::last_write_time(slot) == own_time);
+        REQUIRE((fs::last_write_time(slot) == own_time));  // (( )): macOS cannot print a file's time
     }
     const std::string put = bytes_of(slot);
     REQUIRE(app::write_auto_save(g.session).empty());

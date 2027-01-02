@@ -2073,7 +2073,7 @@ TEST_CASE("campaign runs: the run played last goes on, not the one whose file ch
     // Once for each game loaded: the turns after it write nothing.
     const auto time = fs::last_write_time(run_of_seed(g, a).path);
     app::note_played_turn(g.session);
-    CHECK(fs::last_write_time(run_of_seed(g, a).path) == time);
+    CHECK((fs::last_write_time(run_of_seed(g, a).path) == time));  // (( )): macOS cannot print a file's time
 }
 
 TEST_CASE("campaign runs: an old ending that is only read again ends no run that goes on (#2103)",
