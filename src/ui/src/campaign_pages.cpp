@@ -8,6 +8,8 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/scaling.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/console_frame.hpp"
 
 namespace openmoo2::ui {
@@ -15,6 +17,7 @@ namespace {
 
 // Distances, in pixels: the same everywhere, so nothing comes near an edge.
 constexpr std::int32_t kEdge = 14, kTopSpace = 9, kPitch = 15, kPieceGap = 12;
+constexpr std::int32_t kLargePitch = 18;   // with the larger letters, as in the window of the goals
 constexpr std::int32_t kSmallest = -3;     // pieces of its height the box can be lower than the original's dialog
 constexpr std::int32_t kResultPieces = 3;  // the page after a map is as wide as the list of the campaigns
 constexpr std::int32_t kMostPieces = 10;   // the card gets no wider: a line must stay one line for the eye
@@ -188,14 +191,27 @@ std::int32_t CampaignPage::text_width() const noexcept {
 }
 
 void CampaignPage::arrange(NativePainter& painter, std::int32_t pieces_wide, std::int32_t head) {
-    if (std::exchange(arranged_, true)) {
+    const bool larger = access_look().large_boxes;
+    if (std::exchange(arranged_, true) && larger == larger_boxes_) {
         return;
     }
-    const render::Size room = wide() ? render::Size{canvas_width(), canvas_height()} : kScreenSize;
+    larger_boxes_ = larger;
     head_ = head;
+    large_ = false;
+    const render::Size room = wide() ? render::Size{canvas_width(), canvas_height()} : kScreenSize;
+    lay_out(painter, pieces_wide, room);
+    // Where the whole box finds room at twice its size the stack enlarges it; else its letters grow.
+    if (larger && grows() && !zoom_for(panel_.rect(), on_boxes() ? box_scale().picture : whole_picture())) {
+        large_ = true;
+        lay_out(painter, pieces_wide, room);
+    }
+}
+
+// The lines, and a box as high as they need.
+void CampaignPage::lay_out(const NativePainter& painter, std::int32_t pieces_wide, render::Size room) {
     panel_ = {{}, {pieces_wide * kMetalPieceWidth, kSmallest * kMetalPieceHeight}};
     lines_ = lines_of(painter, text_width());
-    const auto rows = [&] { return std::max(panel_.list().h - 2 * kTopSpace - head_, kPitch) / kPitch; };
+    const auto rows = [&] { return std::max(panel_.list().h - 2 * kTopSpace - head_, pitch()) / pitch(); };
     const auto enough = [&] { return static_cast<std::size_t>(rows()) >= lines_.size(); };
     while (!enough() && panel_.rect().h + kMetalPieceHeight <= room.h - 2 * kAround) {
         panel_.extra.h += kMetalPieceHeight;
@@ -212,35 +228,44 @@ void CampaignPage::arrange(NativePainter& painter, std::int32_t pieces_wide, std
     place_buttons();
 }
 
-const TextLook& CampaignPage::look_of(Piece::Look look) noexcept {
+std::int32_t CampaignPage::pitch() const noexcept {
+    return large_ ? kLargePitch : kPitch;
+}
+
+// The colours of a piece; its letters are those of the next larger font where the page has grown.
+TextLook CampaignPage::look_of(Piece::Look look) const noexcept {
+    const auto grown = [this](TextLook how) {
+        how.font = large_ ? 3 : how.font;
+        return how;
+    };
     switch (look) {
         case Piece::Look::label:
-            return kLabel;
+            return grown(kLabel);
         case Piece::Look::head:
-            return kHead;
+            return grown(kHead);
         case Piece::Look::quiet:
-            return kQuiet;
+            return grown(kQuiet);
         case Piece::Look::good:
-            return kGood;
+            return grown(kGood);
         case Piece::Look::bad:
-            return kBad;
+            return grown(kBad);
         case Piece::Look::title:
             return kTitle;
         case Piece::Look::value:
             break;
     }
-    return kValue;
+    return grown(kValue);
 }
 
 std::int32_t CampaignPage::write(const NativePainter& painter, Piece::Look look, render::Point at,
                                  std::string_view text, TextPlace place, std::int32_t room) {
-    const TextLook& how = look_of(look);
+    const TextLook how = look_of(look);
     const std::string shown = shortened(painter, how, std::string{text}, room);
     const std::int32_t width = painter.text(how, at, shown, place);
     const std::int32_t left = place == TextPlace::right    ? at.x - width
                               : place == TextPlace::centre ? at.x - width / 2
                                                            : at.x;
-    drawn_.push_back({{left, at.y, width, kPitch}, shown});
+    drawn_.push_back({{left, at.y, width, pitch()}, shown});
     return width;
 }
 
@@ -251,17 +276,17 @@ void CampaignPage::add_gap(std::vector<Line>& to) {
 }
 
 void CampaignPage::add_text(const NativePainter& painter, std::vector<Line>& to, Piece::Look look,
-                            std::string_view text, std::int32_t x, std::int32_t width) {
+                            std::string_view text, std::int32_t x, std::int32_t width) const {
     for (const std::string& line : wrap_paragraphs(painter, look_of(look), text, width - x, true)) {
         to.push_back({.pieces = {{.look = look, .x = x, .room = width - x, .text = line, .wrapped = true}}});
     }
 }
 
 void CampaignPage::add_facts(const NativePainter& painter, std::vector<Line>& to, const std::vector<PageFact>& facts,
-                             std::int32_t width, std::size_t columns) {
+                             std::int32_t width, std::size_t columns) const {
     constexpr std::int32_t kBetween = 28, kWidest = 270;
     const auto across = static_cast<std::int32_t>(columns);
-    const std::int32_t column = std::min((width - (across - 1) * kBetween) / across, kWidest);
+    const std::int32_t column = large_ ? width : std::min((width - (across - 1) * kBetween) / across, kWidest);
     const std::size_t rows = (facts.size() + columns - 1) / columns;
     for (std::size_t row = 0; row < rows; ++row) {
         Line line;
@@ -269,7 +294,7 @@ void CampaignPage::add_facts(const NativePainter& painter, std::vector<Line>& to
             const PageFact& f = facts[c * rows + row];
             const std::int32_t x = static_cast<std::int32_t>(c) * (column + kBetween);
             const std::int32_t medal = f.medal == MedalSign::none ? 0 : kMedalRoom;
-            const std::int32_t value = std::min(painter.width(kValue, f.value) + medal, column);
+            const std::int32_t value = std::min(painter.width(look_of(Piece::Look::value), f.value) + medal, column);
             line.pieces.push_back(
                 {.look = Piece::Look::label, .x = x, .room = column - value - kPieceGap, .text = f.label});
             line.pieces.push_back({.look = Piece::Look::value,
@@ -290,7 +315,7 @@ void CampaignPage::draw_box(NativePainter& painter, Surface& surface, std::strin
     const std::int32_t left = text_left(), top = list.y + kTopSpace + head_;
     for (std::size_t v = 0; v < scroller_.visible() && scroller_.first() + v < lines_.size(); ++v) {
         const Line& line = lines_[scroller_.first() + v];
-        const std::int32_t y = top + static_cast<std::int32_t>(v) * kPitch;
+        const std::int32_t y = top + static_cast<std::int32_t>(v) * pitch();
         if (line.rule) {
             const std::int32_t right = list.x + list.w - kEdge - (scroller_.scrolls() ? kScrollBarWidth : 0);
             surface.pixels().fill_rect({left, y - 2, right - left, 1}, painter.colour({24, 24, 27}));
@@ -300,7 +325,7 @@ void CampaignPage::draw_box(NativePainter& painter, Surface& surface, std::strin
             std::int32_t star = left + p.x;
             if (p.wrapped) {
                 painter.line(look_of(p.look), {star, y + 1}, p.text);
-                drawn_.push_back({{star, y + 1, painter.line_width(look_of(p.look), p.text), kPitch}, p.text});
+                drawn_.push_back({{star, y + 1, painter.line_width(look_of(p.look), p.text), pitch()}, p.text});
             } else if (p.right) {
                 const std::int32_t w =
                     write(painter, p.look, {left + p.x, y + 1}, p.text, TextPlace::right, p.room - medal);
@@ -309,7 +334,7 @@ void CampaignPage::draw_box(NativePainter& painter, Surface& surface, std::strin
                 (void)write(painter, p.look, {left + p.x + medal, y + 1}, p.text, TextPlace::left, p.room - medal);
             }
             if (medal > 0) {
-                draw_medal(painter, {star, y}, p.medal);
+                draw_medal(painter, {star, y + (pitch() - kPitch) / 2}, p.medal);
             }
         }
     }
@@ -345,7 +370,7 @@ std::vector<CampaignPage::Line> CampaignResultScreen::lines_of(const NativePaint
                                  : g.state == State::missed ? Piece::Look::bad
                                                             : Piece::Look::quiet;
         const std::size_t first = out.size();
-        const std::int32_t word = painter.width(kValue, g.word);
+        const std::int32_t word = painter.width(look_of(Piece::Look::value), g.word);
         add_text(painter, out, Piece::Look::value, g.text, 0, width - word - 2 * kPieceGap);
         if (out.size() > first) {
             out[first].pieces.push_back(
@@ -354,7 +379,7 @@ std::vector<CampaignPage::Line> CampaignResultScreen::lines_of(const NativePaint
     }
     if (!page_.facts.empty()) {
         add_gap(out);
-        add_facts(painter, out, page_.facts, width, 2);
+        add_facts(painter, out, page_.facts, width, large() ? 1 : 2);
     }
     if (!page_.along.empty()) {
         add_gap(out);

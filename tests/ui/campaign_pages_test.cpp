@@ -19,6 +19,8 @@
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/box_zoom.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -286,6 +288,46 @@ TEST_CASE("campaign pages: every word has its place in both languages at every s
                     }));
                 }
             }
+        }
+        // Larger boxes (#2929): twice the size where the picture has room for it, else larger letters in the same box.
+        {
+            struct Back {
+                ~Back() { ui::set_access_look({}); }
+            } back;
+            ui::set_access_look({.large_boxes = true}, l);
+            for (const render::Size size : {render::Size{640, 480}, render::Size{1280, 540}, render::Size{1280, 960}}) {
+                for (const std::size_t goals : {std::size_t{1}, std::size_t{3}, std::size_t{12}}) {
+                    for (const bool lost : {false, true}) {
+                        CAPTURE(tongue, size.w, size.h, goals, lost);
+                        ui::CampaignResultScreen page{*metal, full_result(l, goals, lost), {}};
+                        page.set_canvas(size);
+                        ui::Surface surface;
+                        surface.set_palette((*metal)->palette);
+                        page.draw(surface);
+                        const std::int32_t height = page.drawn().back().at.h;
+                        const bool twice = ui::zoom_for(page.panel().rect(), size).has_value();
+                        CHECK(height == (twice ? 15 : 18));
+                        CHECK((size.w != 640 || !twice));
+                        CHECK((size.h != 960 || twice));
+                        for (int n = 0; n < 60; ++n) {  // each line, also those the bar brings into sight
+                            check_places(page);
+                            (void)page.handle(pressed(ui::Key::down));
+                            page.draw(surface);
+                        }
+                        keep(surface, std::format("result-large-{}-{}x{}-{}{}", tongue, size.w, size.h, goals,
+                                                  lost ? "-lost" : ""));
+                    }
+                }
+            }
+            // The setting changed over the open page: it follows.
+            ui::CampaignResultScreen page{*metal, full_result(l, 1, false), {}};
+            ui::Surface surface;
+            surface.set_palette((*metal)->palette);
+            page.draw(surface);
+            CHECK(page.drawn().back().at.h == 18);
+            ui::set_access_look({}, l);
+            page.draw(surface);
+            CHECK(page.drawn().back().at.h == 15);
         }
         for (const render::Size size : {render::Size{640, 480}, render::Size{960, 720}, render::Size{1280, 540}}) {
             std::size_t before = 0;
