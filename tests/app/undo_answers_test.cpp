@@ -65,14 +65,15 @@ sim::ChooseResearch some_field(const app::Session& s) {
     return {.field = static_cast<std::uint8_t>(pick.field), .app = static_cast<std::uint16_t>(pick.apps.front())};
 }
 
-// A game of one person some turns on, whose turn's reports are not through: `conquered` colonies ask for the fate of
-// their people. Nothing else waits.
+// A game some turns on, of one person or several, where the reports of the first one are not through: `conquered`
+// colonies ask for the fate of their people. Nothing else waits.
 struct Asked {
     std::unique_ptr<app::Session> s;
     std::vector<std::uint16_t> colonies{};
     std::unique_ptr<ui::Screen> screen{};
 
-    Asked(const std::string& name, std::size_t conquered) : s(program(test::make_galaxy_data(name), game_of(1))) {
+    Asked(const std::string& name, std::size_t conquered, std::size_t humans = 1)
+        : s(program(test::make_galaxy_data(name), game_of(humans))) {
         s->viewer = 0;
         const sim::ChooseResearch field = some_field(*s);
         rework(*s, [&](sim::TurnState& state) {
@@ -173,6 +174,24 @@ TEST_CASE("undo: TURN asks again about conquered people after the answer was tak
         CHECK(g.fate(0) != 3);
         CHECK_FALSE(g.s->undo.conquered_back());
     }
+}
+
+// Nobody hands over with an answer taken back: the own TURN asks first (#2941).
+TEST_CASE("undo: with two people at one computer TURN asks the one who took the answer back", "[app][undo][hotseat]") {
+    Asked g("openmoo2-undo-two-people", 1, 2);
+    REQUIRE(app::hotseat_game(*g.s));
+    g.answer(0, false);
+    g.windows_through();
+    REQUIRE(g.s->undo.take_back(*g.s) == app::UndoWhat::conquered);
+    CHECK(g.turn_asks());
+    CHECK(g.s->viewer == 0);
+    g.answer(0, false);
+    g.windows_through();
+    ui::GalaxyMapScreen& shown = g.map();
+    REQUIRE_FALSE(shown.has_start_prompt());
+    (void)shown.press_turn();
+    CHECK_FALSE(shown.has_start_prompt());  // nothing is asked any more: the part of this person is over
+    CHECK_FALSE(g.s->undo.conquered_back());
 }
 
 TEST_CASE("undo: an answer given again without TURN closes the reports of the turn (#2255)", "[app][undo]") {
