@@ -220,7 +220,8 @@ private:
     // The ships of a group that are left, highest slot first.
     std::vector<int> group(int index) const {
         std::vector<int> out;
-        for (int s = static_cast<int>(g_.ships.marks().size()) - 1; index >= 0 && s >= 0; --s) {
+        const int marked = std::min(static_cast<int>(g_.ships.marks().size()), g_.ships.count());
+        for (int s = marked - 1; index >= 0 && s >= 0; --s) {
             if (ship_group(g_.ships, s) == index) {
                 out.push_back(s);
             }

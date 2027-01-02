@@ -221,7 +221,8 @@ std::vector<std::uint16_t> CampaignGuide::ships_of(const std::string& group) {
     }
     const std::vector<std::string> groups = campaign::ship_groups(*map_);
     const auto index = static_cast<int>(std::ranges::find(groups, group) - groups.begin());
-    for (int s = 0; s < static_cast<int>(state->ships.marks().size()); ++s) {
+    const int marked = std::min(static_cast<int>(state->ships.marks().size()), state->ships.count());
+    for (int s = 0; s < marked; ++s) {
         if (sim::ship_group(state->ships, s) == index) {
             out.push_back(static_cast<std::uint16_t>(s));
         }

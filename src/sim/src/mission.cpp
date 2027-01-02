@@ -155,7 +155,7 @@ std::int64_t count_ships(const TurnState& game, const MissionCondition& c) {
 // Ships of the group that are left; with `at_star` only those in orbit of the condition's star.
 std::int64_t count_group(const TurnState& game, const MissionCondition& c, bool at_star) {
     std::int64_t n = 0;
-    const int marked = static_cast<int>(game.ships.marks().size());
+    const int marked = std::min(static_cast<int>(game.ships.marks().size()), game.ships.count());
     for (int s = 0; c.index >= 0 && s < marked; ++s) {
         const bool here = !at_star || (game.ships.u8(s, kShipMode) == 0 && game.ships.i16(s, kShipStar) == c.star);
         n += here && ship_group(game.ships, s) == c.index ? 1 : 0;

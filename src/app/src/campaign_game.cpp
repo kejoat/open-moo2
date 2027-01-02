@@ -2184,8 +2184,17 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
             marks->players[at] = more.hired[word];
         }
     }
-    for (const int slot : campaign::parse_came(
-             sidecar.campaign_came, *run)) {  // they keep a better drive (#2885); a save from before does not tell them
+    if (marks->ships.size() > game.ships.size()) {
+        return damaged(std::format("a mark at ship {}, there are {}", marks->ships.size() - 1, game.ships.size()));
+    }
+    std::vector<int> came = campaign::parse_came(sidecar.campaign_came, *run);
+    if (!came.empty() && static_cast<std::size_t>(came.back()) >= game.ships.size()) {
+        OPENMOO2_LOG_WARN("app",
+                          "campaign: the ships that came along do not fit the game ({} of {}), they are left out",
+                          came.back(), game.ships.size());
+        came.clear();  // a part that may be missing costs no save
+    }
+    for (const int slot : came) {  // they keep a better drive (#2885); a save from before does not tell them
         const auto at = static_cast<std::size_t>(slot);
         marks->ships.resize(std::max(marks->ships.size(), at + 1));
         marks->ships[at] |= sim::kShipBroughtBit;
