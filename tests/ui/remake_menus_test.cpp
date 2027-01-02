@@ -392,6 +392,194 @@ TEST_CASE("game menu of the Remake: our letters end softly, with light at their 
     }
 }
 
+namespace {
+
+// The greys 0 .. 63 as colours, and the orange of a held word.
+constexpr std::int16_t kOrangePaint = 64;
+formats::Vga6Palette greys_and_orange() {
+    formats::Vga6Palette palette{};
+    for (std::size_t i = 0; i < 64; ++i) {
+        const auto v = static_cast<std::uint8_t>(i);
+        palette[i] = {v, v, v};
+    }
+    palette[kOrangePaint] = {63, 34, 0};
+    return palette;
+}
+
+// A made-up button: metal with light that fades from both ends into the place of the word, and hard strokes on it.
+ui::PixelImage shining_button(std::int16_t metal, std::int16_t letters, std::int32_t down) {
+    constexpr std::int32_t kFade = 24, kMiddle = 13;
+    ui::PixelImage out({91, 28}, metal);
+    for (std::int32_t y = 0; y < out.size.h; ++y) {
+        for (std::int32_t x = 0; x < out.size.w; ++x) {
+            const std::int32_t from_end = std::min(x, out.size.w - 1 - x);
+            const std::int32_t rows = std::min(y, out.size.h - 1 - y);  // the light is strongest in the middle rows
+            out.set(x, y, static_cast<std::int16_t>(metal + std::max(kFade - from_end, 0) * rows / kMiddle));
+            const bool stroke = y >= 9 + down && y < 19 + down && x >= 21 && x < 70 && (x / 3) % 2 == 1;
+            if (stroke) {
+                out.set(x, y, letters);
+            }
+        }
+    }
+    return out;
+}
+
+// The greatest step of the brightness from a column to the next one between x0 and x1 that stands alone: how far it
+// goes beyond the steps on both sides of it. Each step is the mean of the word's rows, so that single pixels do not
+// count. A line down the face is one, a slope is none.
+template <class Light>
+std::int32_t lonely_step(const Light& light, std::int32_t x0, std::int32_t x1) {
+    constexpr std::int32_t kTop = 10, kBottom = 19;
+    const auto step = [&](std::int32_t x) {
+        std::int32_t sum = 0;
+        for (std::int32_t y = kTop; y < kBottom; ++y) {
+            sum += light(x + 1, y) - light(x, y);
+        }
+        return sum / (kBottom - kTop);
+    };
+    std::int32_t most = 0;
+    for (std::int32_t x = x0; x < x1; ++x) {
+        most = std::max(most, std::abs(step(x)) - std::max(std::abs(step(x - 1)), std::abs(step(x + 1))));
+    }
+    return most;
+}
+
+// The columns beside our words on a button of 105 columns: there the place of the painted word began and ended.
+constexpr std::int32_t kBesideLeft = 11, kBesideLeftEnd = 18, kBesideRight = 86, kBesideRightEnd = 95;
+
+// The plain rows between the two groups of buttons on the Remake's panel.
+constexpr std::int32_t kStrip = 124, kStripEnd = 163;
+
+}  // namespace
+
+TEST_CASE("game menu of the Remake: the light of a button runs on behind the word without an edge (#3033)",
+          "[ui][menus]") {
+    const formats::Vga6Palette palette = greys_and_orange();
+    constexpr std::int16_t kMetal = 28, kDark = 2, kDimmedMetal = 15;
+    ui::GameMenuSource source;
+    source.panel = ui::PixelImage({279, 378}, kMetal);
+    for (std::int16_t i = 0; i < 64; ++i) {
+        source.panel.set(i, 0, i);
+    }
+    for (auto& faces : source.buttons) {
+        faces = {shining_button(kMetal, kDark, 0), shining_button(kMetal, kOrangePaint, 2)};
+    }
+    source.dimmed.fill(shining_button(kDimmedMetal, kDark, 0));
+    const ui::GameMenuPictures made = ui::make_game_menu_pictures(source, palette, Language::german);
+    for (std::size_t b = 0; b < made.buttons.size(); ++b) {
+        if (ui::kGameMenuWords.at(b) == ui::MenuWord::accessibility) {
+            continue;  // its word is as wide as the face
+        }
+        for (std::size_t look = 0; look < ui::kMenuLooks; ++look) {
+            CAPTURE(b, look);
+            const ui::PixelImage& button = made.buttons.at(b).at(look);
+            const auto light = [&](std::int32_t x, std::int32_t y) {
+                return light_of(palette[static_cast<std::size_t>(std::max<std::int16_t>(button.at(x, y), 0))]);
+            };
+            CHECK(lonely_step(light, kBesideLeft, kBesideLeftEnd) <= 4);
+            CHECK(lonely_step(light, kBesideRight, kBesideRightEnd) <= 4);
+            // The ends stay as they are painted.
+            const ui::PixelImage& painted =
+                look == static_cast<std::size_t>(ui::MenuLook::dimmed) ? source.dimmed[0] : source.buttons[0].at(look);
+            std::int32_t changed = 0;
+            for (std::int32_t y = 0; y < painted.size.h; ++y) {
+                for (std::int32_t x = 0; x < kBesideLeft; ++x) {
+                    changed += button.at(x, y) == painted.at(x, y) ? 0 : 1;
+                    changed += button.at(button.size.w - 1 - x, y) == painted.at(painted.size.w - 1 - x, y) ? 0 : 1;
+                }
+            }
+            CHECK(changed == 0);
+        }
+    }
+}
+
+TEST_CASE("game menu of the Remake: no row between the groups of buttons comes twice or upside down (#3032)",
+          "[ui][menus]") {
+    const formats::Vga6Palette palette = greys_and_orange();
+    constexpr std::int16_t kLeast = 16, kLine = 40;
+    constexpr std::int32_t kGreys = 8, kShadow = 6, kLeftLine = 30, kRightLine = 245;
+    // A panel of noise, darker round the volumes, with an upright line at each side.
+    ui::GameMenuSource source;
+    source.panel = ui::PixelImage({279, 378});
+    std::uint32_t seed = 3032;
+    for (std::int32_t y = 0; y < source.panel.size.h; ++y) {
+        const bool shadow = y >= 142 && y < 283;
+        for (std::int32_t x = 0; x < source.panel.size.w; ++x) {
+            seed = seed * 1103515245U + 12345U;
+            const auto grey = static_cast<std::int32_t>((seed >> 16U) % static_cast<std::uint32_t>(kGreys));
+            const bool line = x == kLeftLine || x == kRightLine;
+            source.panel.set(x, y, line ? kLine : static_cast<std::int16_t>(kLeast + grey - (shadow ? kShadow : 0)));
+        }
+    }
+    for (auto& faces : source.buttons) {
+        faces.fill(ui::PixelImage({91, 28}, kLeast));
+    }
+    source.dimmed.fill(ui::PixelImage({91, 28}, kLeast));
+    const ui::PixelImage panel = ui::make_game_menu_pictures(source, palette, Language::german).panel;
+    constexpr std::int32_t kFrom = 32, kTo = 270;
+    for (std::int32_t a = kStrip; a < kStripEnd; ++a) {
+        CAPTURE(a);
+        std::int32_t sum = 0;
+        for (std::int32_t x = kFrom; x < kTo; ++x) {
+            sum += panel.at(x, a);
+        }
+        // No dark row of the shadow is left: in the mean at most one grey darker than the others.
+        CHECK(sum >= (kLeast + kGreys / 2 - 2) * (kTo - kFrom));
+        CHECK(panel.at(kLeftLine, a) >= kLine);
+        CHECK(panel.at(kRightLine + ui::kGameMenuWider, a) >= kLine);
+        for (std::int32_t b = a + 1; b < kStripEnd; ++b) {
+            std::int32_t same = 0;
+            for (std::int32_t x = kFrom; x < kTo; ++x) {
+                same += panel.at(x, a) == panel.at(x, b) ? 1 : 0;
+            }
+            CAPTURE(b);
+            CHECK(same < (kTo - kFrom) / 2);
+        }
+    }
+}
+
+TEST_CASE("game menu of the Remake: metal without a mirror and without an edge beside the words (needs MOO2_LBX_DIR)",
+          "[ui][menus][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto art = ui::load_game_menu_art(assets, false, Language::german);
+    REQUIRE(art);
+    REQUIRE((*art)->remake);
+    const formats::Vga6Palette& palette = (*art)->made_for ? *(*art)->made_for : (*art)->palette;
+    // #3032: two neighbours may be nearly alike, as painted; rows further apart are not.
+    const ui::PixelImage panel = ui::to_pixels(*(*art)->remake->panel);
+    for (std::int32_t a = kStrip; a < kStripEnd; ++a) {
+        for (std::int32_t b = a + 2; b < kStripEnd; ++b) {
+            constexpr std::int32_t kFrom = 23, kTo = 284;
+            std::int32_t same = 0;
+            for (std::int32_t x = kFrom; x < kTo; ++x) {
+                same += panel.at(x, a) == panel.at(x, b) ? 1 : 0;
+            }
+            CAPTURE(a, b);
+            CHECK(100 * same / (kTo - kFrom) < 95);
+        }
+    }
+    // #3033: no line down the face where the painted word began and ended.
+    for (std::size_t b = 0; b < (*art)->remake->buttons.size(); ++b) {
+        if (ui::kGameMenuWords.at(b) == ui::MenuWord::accessibility) {
+            continue;  // its word is as wide as the face
+        }
+        for (std::size_t look = 0; look < ui::kMenuLooks; ++look) {
+            CAPTURE(b, look);
+            const ui::PixelImage button = ui::to_pixels(*(*art)->remake->buttons.at(b).at(look));
+            const auto light = [&](std::int32_t x, std::int32_t y) {
+                return light_of(palette[static_cast<std::size_t>(std::max<std::int16_t>(button.at(x, y), 0))]);
+            };
+            CHECK(lonely_step(light, kBesideLeft, kBesideLeftEnd) <= 10);
+            CHECK(lonely_step(light, kBesideRight, kBesideRightEnd) <= 10);
+        }
+    }
+}
+
 TEST_CASE("options screen of the Remake: the pixel before a stroke is a little dark, its last one not full (#2344)",
           "[ui][menus]") {
     // Grey values as colours; every button is plain metal, with all greys in its topmost row.

@@ -146,6 +146,83 @@ PixelImage without_word_across(const PixelImage& button, std::int32_t x0, std::i
     return out;
 }
 
+// A painted button without its letters (#3033). Only they go, with their soft edge and the light beside them: in every
+// row the pixels from the first letter to the last. That hole takes the mean of its four neighbours again and again, so
+// it meets the painted metal on all sides without an edge, and the light at both ends runs on into it. `around`: where
+// the letters are looked for.
+PixelImage without_letters(const PixelImage& button, const render::Rect& around, MenuLook look, const Paints& paints) {
+    constexpr std::int32_t kBefore = 1, kBehind = 2;  // pixels of edge and light round a letter
+    const auto is_letter = [&](std::int32_t x, std::int32_t y) {
+        constexpr std::int32_t kDark = 84, kDarkOnDimmed = 44, kOrange = 12;
+        const std::int16_t v = button.at(x, y);
+        if (v < 0) {
+            return false;
+        }
+        const Tone c = paints.tone(v);
+        return look == MenuLook::active ? c.r > c.b + kOrange
+                                        : brightness(c) < (look == MenuLook::dimmed ? kDarkOnDimmed : kDark);
+    };
+    struct Span {
+        std::int32_t from = 1 << 30;
+        std::int32_t to = -1;  // the last one
+    };
+    const render::Size size = button.size;
+    std::vector<Span> hole(static_cast<std::size_t>(size.h));
+    for (std::int32_t y = around.y; y < around.y + around.h; ++y) {
+        for (std::int32_t x = around.x; x < around.x + around.w; ++x) {
+            if (!is_letter(x, y)) {
+                continue;
+            }
+            // The outermost pixels of the picture stay: every pixel of the hole has four neighbours.
+            for (std::int32_t k = std::max(y - kBefore, 1); k <= std::min(y + kBehind, size.h - 2); ++k) {
+                Span& row = hole.at(static_cast<std::size_t>(k));
+                row.from = std::min(row.from, std::max(x - kBefore, 1));
+                row.to = std::max(row.to, std::min(x + kBehind, size.w - 2));
+            }
+        }
+    }
+    // Over-relaxation (factor 13/8) in 256ths of a tone; the hole is about 15 rows high, so the rounds are plenty.
+    constexpr std::int32_t kFine = 256, kRounds = 40;
+    std::vector<Tone> metal;
+    metal.reserve(button.pixels.size());
+    for (const std::int16_t v : button.pixels) {
+        const Tone c = paints.tone(std::max<std::int16_t>(v, 0));
+        metal.push_back({c.r * kFine, c.g * kFine, c.b * kFine});
+    }
+    const auto at = [&](std::int32_t x, std::int32_t y) -> Tone& {
+        return metal.at(static_cast<std::size_t>(y) * static_cast<std::size_t>(size.w) + static_cast<std::size_t>(x));
+    };
+    const auto each = [&](const auto& what) {
+        for (std::int32_t y = 0; y < size.h; ++y) {
+            const Span& row = hole.at(static_cast<std::size_t>(y));
+            for (std::int32_t x = row.from; x <= row.to; ++x) {
+                what(x, y);
+            }
+        }
+    };
+    each([&](std::int32_t x, std::int32_t y) { at(x, y) = at(x, y - 1); });  // no letter is left to begin with
+    for (std::int32_t round = 0; round < kRounds; ++round) {
+        each([&](std::int32_t x, std::int32_t y) {
+            Tone& own = at(x, y);
+            const auto relaxed = [&](std::int32_t Tone::* part) {
+                const std::int32_t sum =
+                    at(x - 1, y).*part + at(x + 1, y).*part + at(x, y - 1).*part + at(x, y + 1).*part;
+                return own.*part + (sum - 4 * (own.*part)) * 13 / 32;
+            };
+            own = {relaxed(&Tone::r), relaxed(&Tone::g), relaxed(&Tone::b)};
+        });
+    }
+    PixelImage out = button;
+    each([&](std::int32_t x, std::int32_t y) {
+        const auto whole = [](std::int32_t v) { return std::clamp((v + kFine / 2) / kFine, 0, 252); };
+        const Tone& c = at(x, y);
+        if (button.at(x, y) >= 0) {
+            out.set(x, y, paints.nearest({whole(c.r), whole(c.g), whole(c.b)}));
+        }
+    });
+    return out;
+}
+
 // How a word is painted on metal: the colour of the letters, and what softens them. The painted strokes do not end on
 // whole pixels: the pixel left of one is partly dark, on some buttons the last one of it is not wholly. The light falls
 // from the upper left, so only the metal at the right and below is lighter (measured, #1885).
@@ -598,9 +675,47 @@ constexpr std::int32_t kHalfWider = kGameMenuButtonWider;  // what each half of 
 constexpr std::int32_t kHeldDown = 2;                      // rows a held button is lower
 constexpr std::int32_t kWordRows = 13;                     // of the painted words
 
+constexpr std::int32_t kInnerLeft = 23, kInnerRight = 256;  // the panel's columns between its side pipes
+
+// A row of the panel out of the shadow round the volumes: as light as the plain rows near it, each place by the mean of
+// the columns around it, so that the lines and plates painted in the row stay.
+std::vector<std::int16_t> row_in_the_light(const PixelImage& panel, std::int32_t row, const Paints& paints) {
+    constexpr std::int32_t kAround = 12, kLightLine = 250;  // the upright line at the right is lighter by itself
+    struct Rows {
+        std::int32_t from = 0;
+        std::int32_t end = 0;
+    };
+    constexpr std::array<Rows, 2> kPlainRows{{{132, 140}, {284, 296}}};
+    const auto mean = [&](const Rows& rows, std::int32_t x) {
+        std::int32_t sum = 0;
+        std::int32_t n = 0;
+        for (std::int32_t y = rows.from; y < rows.end; ++y) {
+            for (std::int32_t k = std::max(kInnerLeft, x - kAround); k < std::min(kLightLine, x + kAround + 1); ++k) {
+                sum += brightness(paints.tone(std::max<std::int16_t>(panel.at(k, y), 0)));
+                ++n;
+            }
+        }
+        return sum / n;
+    };
+    std::vector<std::int16_t> out;
+    for (std::int32_t x = kInnerLeft; x < kInnerRight; ++x) {
+        const std::int16_t own = panel.at(x, row);
+        out.push_back(own);
+        if (x >= kLightLine || own < 0) {
+            continue;
+        }
+        const std::int32_t plain = (mean(kPlainRows[0], x) * 2 + mean(kPlainRows[1], x) * 3) / 5;
+        if (const std::int32_t more = plain - mean({row, row + 1}, x); more > 0) {
+            const Tone c = paints.tone(own);
+            const auto lit = [more](std::int32_t v) { return std::min(v + more, 252); };
+            out.back() = paints.nearest({lit(c.r), lit(c.g), lit(c.b)});
+        }
+    }
+    return out;
+}
+
 // The panel with four more rows of buttons in place of the volumes, then wider by columns that stand once more.
-PixelImage wide_game_panel(const PixelImage& panel) {
-    constexpr std::int32_t kInnerLeft = 23, kInnerRight = 256;
+PixelImage wide_game_panel(const PixelImage& panel, const Paints& paints) {
     constexpr std::int32_t kSockets = 34, kSocketRows = 90;  // two rows of buttons with their recesses
     constexpr std::int32_t kPlain = 124, kPlainRows = 39, kLowerSockets = 163;  // the plain metal between the groups
     PixelImage high = panel;
@@ -612,9 +727,19 @@ PixelImage wide_game_panel(const PixelImage& panel) {
     for (std::int32_t k = 0; k < 2 * kSocketRows; ++k) {
         row(kLowerSockets + k, kSockets + k % kSocketRows);
     }
-    // Plain rows from above and below the volumes, the last ones upside down: they meet where they fit best.
+    // All plain rows there are above and below the volumes, each once and in its order (#3032). The upright lines of
+    // the panel go on behind the volumes, so both parts fit; the rows where they meet lay in the shadow of the volumes.
+    constexpr std::int32_t kUpperRows = 22, kLowerPart = 281;  // 124 .. 145, then 281 .. 297
+    constexpr std::int32_t kShadowFrom = 142, kShadowEnd = 283;
     for (std::int32_t k = 0; k < kPlainRows; ++k) {
-        row(kPlain + k, k < 13 ? kPlain + k : k < 25 ? 286 + k - 13 : 296 - (k - 25));
+        const std::int32_t from = k < kUpperRows ? kPlain + k : kLowerPart + k - kUpperRows;
+        row(kPlain + k, from);
+        if (from >= kShadowFrom && from < kShadowEnd) {
+            const std::vector<std::int16_t> lit = row_in_the_light(panel, from, paints);
+            for (std::size_t x = 0; x < lit.size(); ++x) {
+                high.set(kInnerLeft + static_cast<std::int32_t>(x), kPlain + k, lit[x]);
+            }
+        }
     }
     // Bands of rows, each with the columns that come once more in its left and in its right half.
     struct Band {
@@ -623,7 +748,7 @@ PixelImage wide_game_panel(const PixelImage& panel) {
         std::int32_t right = 0;
     };
     constexpr std::array<Band, 7> kBands{
-        {{8, 45, 204}, {22, 41, 181}, {34, 83, 164}, {124, 85, 175}, {163, 48, 151}, {343, 85, 175}, {356, 68, 196}}};
+        {{8, 45, 204}, {22, 41, 181}, {34, 83, 164}, {124, 85, 175}, {163, 48, 146}, {343, 85, 175}, {356, 68, 196}}};
     constexpr Band kLast{0, 41, 179};
     PixelImage out({panel.size.w + kGameMenuWider, panel.size.h});
     for (std::int32_t y = 0; y < panel.size.h; ++y) {
@@ -673,16 +798,9 @@ MetalButton metal_button(const GameMenuSource& source, std::size_t model, MenuLo
     out.left = word.left;
     out.right = word.right;
     out.half_top = 2 * out.top + (word.top == 7 ? 4 : 3);
-    PixelImage face = out.painted;
-    if (model == 3 && look != MenuLook::dimmed) {
-        // The tail of the Q hangs below the word: plain metal of the same rows first.
-        for (std::int32_t y = out.top + kWordRows; y < out.top + kWordRows + 4; ++y) {
-            for (std::int32_t x = 14; x < 28; ++x) {
-                face.set(x, y, out.painted.at(x + 14, y));
-            }
-        }
-    }
-    out.blank = without_word(face, word.left + down / 2, word.right + down, out.top, out.top + kWordRows, paints);
+    // Two columns and a row more than the letters take; the tail of the Q hangs below the others.
+    out.blank = without_letters(out.painted, {word.left - 3, out.top - 1, word.right - word.left + 9, kWordRows + 2},
+                                look, paints);
     constexpr std::int32_t kAgain = 39;  // columns 39 .. 52 of the plain face stand once more
     out.wide = columns_again(out.blank, kAgain, kAgain + kHalfWider);
     return out;
@@ -773,7 +891,7 @@ GameMenuPictures make_game_menu_pictures(const GameMenuSource& source, const for
     constexpr std::array<std::size_t, kGameMenuWords.size()> kModel{0, 1, 2, 3, 4, 5, 2, 0, 4, 5, 4, 5};
     constexpr std::size_t kQuitModel = 3, kNewModel = 2;
     GameMenuPictures out;
-    out.panel = wide_game_panel(source.panel);
+    out.panel = wide_game_panel(source.panel, paints);
     for (std::size_t i = 0; i < kGameMenuWords.size(); ++i) {
         const MenuWord word = kGameMenuWords.at(i);
         const bool painted = language == Language::english && (i < 4 || word == MenuWord::back);
