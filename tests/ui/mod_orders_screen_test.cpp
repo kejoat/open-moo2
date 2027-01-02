@@ -280,6 +280,33 @@ TEST_CASE("orders of a mod, a panel: a button by mouse and by Shift + Tab and En
     CHECK(pressed.size() == 3);
 }
 
+TEST_CASE("orders of a mod, a panel: on another sheet no button of the one before is pressed (#2847)",
+          "[ui][mods][orders][panel]") {
+    ModPanels panels;
+    panels.set_art(std::make_shared<const MetalArt>());
+    panels.look("galaxy-map", true, true, {1280, 540}, 1);
+    int pressed = 0;
+    panels.on_press([&pressed](std::size_t /*page*/, std::size_t /*part*/) { ++pressed; });
+    std::vector<ModPage> pages;
+    for (int n = 0; n < 4; ++n) {
+        ModPage page{.whose = "Mod", .may_press = true};
+        if (n == 0) {
+            page.parts.push_back({.kind = ModPagePart::Kind::button, .text = "b", .button = "go"});
+        }
+        for (int line = 0; line < 9; ++line) {
+            page.parts.push_back({.kind = ModPagePart::Kind::text, .text = "a"});
+        }
+        pages.push_back(std::move(page));
+    }
+    panels.set_pages(std::move(pages), 1);
+    CHECK(panels.key(hit(Key::tab, 0, true)));
+    REQUIRE(panels.sheets() > 1);
+    CHECK(panels.next());
+    REQUIRE(panels.sheet() == 1);
+    CHECK_FALSE(panels.key(hit(Key::enter)));
+    CHECK(pressed == 0);
+}
+
 TEST_CASE("orders of a mod, a panel: a row of buttons is higher than a line, and the next part keeps its distance",
           "[ui][mods][orders][panel]") {
     const LookWidth six = [](const TextLook& /*look*/, std::string_view text) {
