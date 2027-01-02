@@ -265,7 +265,8 @@ TEST_CASE("rule pages: both languages, links that lead somewhere, nothing left o
                 CHECK(page.text.find("  ") == std::string::npos);
                 CHECK(page.text.back() == '.');
                 CHECK(page.text.find_first_of("{}") == std::string::npos);
-                CHECK(page.text.find(" BC") == std::string::npos);  // the unit is that of the data
+                CHECK(page.text.find(" BC") == std::string::npos);           // the unit is that of the data
+                CHECK(page.text.find("MULTI PLAYER") == std::string::npos);  // the button says it in one word (#3046)
                 for (const ui::BookFact& f : page.facts) {
                     CHECK(f.label.find_first_of("{}<>") == std::string::npos);
                     CHECK(f.value.find_first_of("{}<>") == std::string::npos);

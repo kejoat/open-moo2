@@ -15,7 +15,7 @@ In short:
 All windows are made of what the program has: the console of the hotseat with its metal frame and drawn sides (21:9), its rows and buttons, the text field, the box with a title, the notice. Every row and button takes part in the keyboard light, every text has
 English and German words and stands the larger letters. Words are examples.
 
-**Open a game.** MULTI PLAYER, NETWORK, START leads to the pages of a new game, as with HOTSEAT; LOAD to the saves of games for several. Behind both comes the waiting room.
+**Open a game.** MULTIPLAYER, NETWORK, START leads to the pages of a new game, as with HOTSEAT; LOAD to the saves of games for several. Behind both comes the waiting room.
 
 ```
  +------------------ GAME IN THE HOME NETWORK ------------------+

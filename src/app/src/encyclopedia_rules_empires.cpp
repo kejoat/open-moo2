@@ -529,9 +529,9 @@ void network(RuleWriter& w) {
            "multiplayer computers internet address code join host firewall LAN",
            "Mehrspieler Computer Internet Adresse Code beitreten öffnen Firewall LAN")
         .say(
-            "Up to eight people can play one game, each at their own computer. One computer opens the game with MULTI "
-            "PLAYER, NETWORK, START in the main menu; the others join it with JOIN. They need its address and a code; "
-            "both stand in the room that opens. Each code is for one person.",
+            "Up to eight people can play one game, each at their own computer. One computer opens the game with "
+            "MULTIPLAYER, NETWORK, START in the main menu; the others join it with JOIN. They need its address and a "
+            "code; both stand in the room that opens. Each code is for one person.",
             "Bis zu acht Personen können ein Spiel spielen, jede an ihrem Computer. Ein Computer öffnet das Spiel im "
             "Hauptmenü mit MEHRSPIELER, NETWORK, START, die anderen treten mit JOIN bei. Sie brauchen seine Adresse "
             "und einen Code; beides steht im Raum, der sich öffnet. Jeder Code ist für eine Person.")

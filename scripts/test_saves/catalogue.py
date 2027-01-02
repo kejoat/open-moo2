@@ -312,13 +312,13 @@ VIEWS = (
     menu('mods', 'Mods', 'MODS.', [click(490, 274)]),
     menu('hall-of-fame', 'Ruhmeshalle', 'HALL OF FAME.', [click(490, 297)]),
     menu('campaign-list', 'Kampagnen', 'CAMPAIGN.', [click(490, 206)]),
-    menu('multiplayer-setup', 'Mehrspieler: Einstellungen', 'MULTI PLAYER (Taste M).', ['key m']),
+    menu('multiplayer-setup', 'Mehrspieler: Einstellungen', 'MULTIPLAYER (Taste M).', ['key m']),
     menu('campaign-editor', 'Eigene Kampagne bauen', 'CAMPAIGN, MAKE YOUR OWN.', [click(490, 206), click(379, 428)],
          args=EDITOR),
     menu('video', 'Filme', 'Programm starten: vor dem Menü laufen die Filme.', ['wait 100'], run={'skip_intro': False}),
     menu('custom-race', 'Neues Spiel: eigenes Volk', 'NEW GAME, ACCEPT, ACCEPT, CUSTOM, dann ein Bild.',
          [*RACES, click(538, 400), click(400, 158)]),
-    menu('hotseat-setup', 'Hotseat: Mitspieler', 'MULTI PLAYER, START NEW GAME, Einstellungen, Volk, Name, Farbe.',
+    menu('hotseat-setup', 'Hotseat: Mitspieler', 'MULTIPLAYER, START NEW GAME, Einstellungen, Volk, Name, Farbe.',
          ['key m', click(425, 177), click(480, 403), 'key enter', click(410, 351), 'key enter', click(137, 190)]),
     menu('warning-box', 'Warnung, hier: keine Frachter', 'In einem neuen Spiel auf die Frachter klicken (rechts).',
          [*FLAG, click(137, 190), 'key enter', 'wait 60', click(579, 305)]),
@@ -328,15 +328,15 @@ VIEWS = (
           '<Projektordner>\\docs\\design\\campaign-format\\the-visitors. Kein Spielstand führt dorthin.',
           ['snap', 'key enter', 'snap 90', 'key enter', 'key enter', 'key enter', 'wait 60', 'snap'], args=VISITORS),
     # ---- no save leads there ------------------------------------------------------------------------------------
-    never('net-room', 'Netzwerk: Warteraum', 'Nur mit einem Netzwerkspiel: MULTI PLAYER, Network, Host.'),
+    never('net-room', 'Netzwerk: Warteraum', 'Nur mit einem Netzwerkspiel: MULTIPLAYER, Network, Host.'),
     never('tactical-board', 'Schlacht: Schiff entern',
           'Im Kampf von Hand (z. B. „Scene 6 Battle“): neben ein Schiff ohne Schild fliegen, Taste B, das Schiff anklicken. '
           'Das Prüfskript hat diese Ansicht nicht ausprobiert.'),
-    never('net-join', 'Netzwerk: beitreten', 'Nur mit Netzwerk: MULTI PLAYER, Network, JOIN GAME. Das Prüfskript öffnet '
+    never('net-join', 'Netzwerk: beitreten', 'Nur mit Netzwerk: MULTIPLAYER, Network, JOIN GAME. Das Prüfskript öffnet '
           'kein Netzwerk und hat diese Ansicht nicht ausprobiert.'),
     never('multiplayer-load', 'Classic: Hotseat-Spielstand laden',
           'Nur im Classic-Modus, der nur seine eigenen Speicherplätze kennt: dort ein Hotseat-Spiel speichern, dann '
-          'MULTI PLAYER, LOAD GAME.'),
+          'MULTIPLAYER, LOAD GAME.'),
     never('campaign-maps', 'Kampagne: Karten werden gebaut',
           'Erscheint nur kurz beim Start einer Kampagne mit mehr als fünf weiteren Karten; keine Beispiel-Kampagne hat so '
           'viele.'),
