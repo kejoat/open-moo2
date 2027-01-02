@@ -149,7 +149,7 @@ The design rows in `battle-numbers.rules` use the five stored rack identifiers a
 | `design.arc_cost` | 1 × 2 | Percent added to cost for a side or all-round arc |
 | `design.arc_space` | 1 × 2 | Percent added to space for a side or all-round arc |
 
-Classic ignores these 21 rows and `movement.fast_ships_bonus`, also in tables of your own (`--rules`): its battles go by the original's values, while it takes the colony tables as they stand. A save then says "other rules" all the same.
+Classic ignores these 21 rows, also in tables of your own (`--rules`): its battles go by the original's values, while it takes the colony tables and `movement.fast_ships_bonus` as they stand. A save then says "other rules" all the same.
 
 ## Diplomacy and espionage tables (areas `diplomacy` and `espionage`)
 
