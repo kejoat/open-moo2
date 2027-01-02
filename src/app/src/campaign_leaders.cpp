@@ -181,7 +181,7 @@ std::string LeaderBox::about_others() const {
     // An officer waits with his ship, or goes on alone when no map takes ships any more.
     const auto leader_waits = [&](const campaign::LeaderChoice::Row& row) {
         const auto ship = static_cast<std::size_t>(row.ship);
-        return row.ship < 0 || ship >= choice_.ships.size() ? later_.leaders
+        return row.ship < 0 || ship >= choice_.ships.size() ? later_.takes_leader(row.leader.number)
                                                             : later_.takes_officer(choice_.ships[ship]);
     };
     std::size_t leaders = 0, leaders_wait = 0, ships = 0, ships_wait = 0;

@@ -16,6 +16,7 @@
 #include "campaign_runs.hpp"
 #include "campaign_script.hpp"
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/campaign/card.hpp"
 #include "openmoo2/campaign/start.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -618,7 +619,8 @@ std::vector<ui::PageFact> result_facts(const Session& session, const campaign::P
 std::string can_come_along(const Session& session, const campaign::Package& package, std::string_view ended,
                            const campaign::Run& next, const std::string& money_unit) {
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
-    const campaign::TakenBehind takes = campaign::taken_behind(package.campaign, ended, next.level);
+    const campaign::TakenBehind takes =
+        campaign::taken_behind(package.campaign, ended, next.level, new_game_rules(session));
     std::string out;
     const auto add = [&](std::size_t n, std::string_view one, std::string_view many) {
         if (n > 0) {
@@ -631,9 +633,9 @@ std::string can_come_along(const Session& session, const campaign::Package& pack
     if (takes.technologies && !next.bag.technologies.empty()) {  // no number: a new game gives most of them anyway
         out += (out.empty() ? "" : ", ") + say("your technologies", "deine Technologien");
     }
-    if (takes.leaders) {
-        add(next.bag.leaders.size(), say("leader", "Anführer"), say("leaders", "Anführer"));
-    }
+    const auto leaders = static_cast<std::size_t>(std::ranges::count_if(
+        next.bag.leaders, [&takes](const campaign::BagLeader& l) { return takes.takes_leader(l.number); }));
+    add(leaders, say("leader", "Anführer"), say("leaders", "Anführer"));
     const auto ships = static_cast<std::size_t>(
         std::ranges::count_if(next.bag.ships, [&takes](const sim::FleetShip& s) { return takes.takes(s); }));
     add(ships, say("ship", "Schiff"), say("ships", "Schiffe"));
@@ -863,7 +865,7 @@ std::string fleet_details(const Session& session, const campaign::Bag& along, co
     for (std::size_t i = 0; i < along.design_results.size() && i < bag.designs.size(); ++i) {
         out += std::format("\n- {} {}: {} {}", say("Design", "Entwurf"), bag.designs[i].source + 1,
                            data_name(session, bag.designs[i].design.name),
-                           state(along.design_results[i], true, behind.designs));
+                           state(along.design_results[i], true, behind.takes_design(bag.designs[i])));
     }
     return out;
 }
@@ -950,7 +952,7 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
     // An officer waits with his ship: when no later map can take it, he has none either, unless he can go alone.
     const auto stay_from = std::ranges::stable_partition(left, [&](const campaign::BagLeader& l) {
         const auto aboard = std::ranges::find(bag.ships, l.number, &sim::FleetShip::officer);
-        return aboard == bag.ships.end() ? behind.leaders : behind.takes_officer(*aboard);
+        return aboard == bag.ships.end() ? behind.takes_leader(l.number) : behind.takes_officer(*aboard);
     });
     const auto leaders_left = [&](std::string& out, const std::vector<campaign::BagLeader>& some) {
         if (some.empty()) {
@@ -971,7 +973,8 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
             std::size_t later = 0, never = 0;
             for (std::size_t k = 0; k < results.size() && !lost; ++k) {
                 if (results[k] == pass) {
-                    const bool can = plans ? behind.designs : k < bag.ships.size() && behind.takes(bag.ships[k]);
+                    const bool can = plans ? k < bag.designs.size() && behind.takes_design(bag.designs[k])
+                                           : k < bag.ships.size() && behind.takes(bag.ships[k]);
                     ++(can ? later : never);
                 }
             }
@@ -1093,7 +1096,8 @@ std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGa
         CampaignBox box{campaign_words(session, "What comes along", "Was mitkommt")};
         if (report) {
             box.text = along_text(session, game.along, game.run.bag, words,
-                                  campaign::taken_behind(game.package->campaign, game.run.station, game.run.level),
+                                  campaign::taken_behind(game.package->campaign, game.run.station, game.run.level,
+                                                         new_game_rules(session)),
                                   box.details);
         }
         box.text += (box.text.empty() || left.empty() ? "" : "\n\n") + left;

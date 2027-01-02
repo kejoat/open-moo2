@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // What comes along from one map into the next (bag.hpp).
 #include "openmoo2/campaign/bag.hpp"
+#include "openmoo2/campaign/research.hpp"
 
 #include <algorithm>
 #include <array>
@@ -201,23 +202,92 @@ bool takes_ships(const Station& s, Level level) {
 
 }  // namespace
 
-TakenBehind taken_behind(const Campaign& campaign, std::string_view station, Level level) {
+namespace {
+// The technologies that the map locks at its start, by name or by their cost (limit_research), ascending.
+std::vector<int> locked_at_start(const Campaign& campaign, const Map& map, Level level, const sim::TurnRules* rules) {
+    const ResearchLimits limits = research_on(campaign, map);
+    std::vector<int> out;
+    for (int t = 1; t < sim::kResearchApps; ++t) {
+        if (sim::start_technology(t)) {
+            continue;  // never locked
+        }
+        const auto cost = rules && limits.max_cost ? technology_cost(rules->research, t) : std::nullopt;
+        if (locked_by_name(limits, t) || (cost && *cost > limits.max_cost->at(level))) {
+            out.push_back(t);
+        }
+    }
+    return out;
+}
+// Whether the ship has a part that this map locks.
+bool locked_there(const LaterMap& map, const sim::TurnRules* rules, const sim::FleetShip& ship) {
+    return rules && sim::fleet_uses(rules->design, ship,
+                                    [&map](int app) { return std::ranges::binary_search(map.locked, app); });
+}
+bool reserved_there(const LaterMap& map, int leader) {
+    return std::ranges::find(map.reserved, leader) != map.reserved.end();
+}
+}  // namespace
+
+bool TakenBehind::takes(const sim::FleetShip& ship) const {
+    if (!ships || ship.design.hull > (ship.officer >= 0 ? officer_hull : hull)) {
+        return false;
+    }
+    return maps.empty() || std::ranges::any_of(maps, [&](const LaterMap& m) {
+               return m.ships && ship.design.hull <= m.max_hull &&
+                      (ship.officer < 0 || (m.leaders && !reserved_there(m, ship.officer))) &&
+                      !locked_there(m, rules.get(), ship);
+           });
+}
+
+bool TakenBehind::takes_design(const sim::FleetShip& design) const {
+    auto plan = design;
+    plan.drive = plan.armour = 0;  // the map fits its own (install_design)
+    return designs && (maps.empty() || std::ranges::any_of(maps, [&](const LaterMap& m) {
+                           return m.designs && !locked_there(m, rules.get(), plan);
+                       }));
+}
+
+bool TakenBehind::takes_leader(int number) const {
+    return leaders && (maps.empty() || std::ranges::any_of(maps, [number](const LaterMap& m) {
+                           return m.leaders && !reserved_there(m, number);
+                       }));
+}
+
+bool TakenBehind::takes_officer(const sim::FleetShip& ship) const {
+    const bool alone = maps.empty() ? officer_alone : std::ranges::any_of(maps, [&ship](const LaterMap& m) {
+        return m.officer_alone && !reserved_there(m, ship.officer);
+    });
+    return takes_leader(ship.officer) && (!ships || alone || takes(ship));
+}
+
+TakenBehind taken_behind(const Campaign& campaign, std::string_view station, Level level,
+                         std::shared_ptr<const sim::TurnRules> rules) {
     TakenBehind out{.hull = -1, .officer_hull = -1};
     for (const Station* const s : stations_behind(campaign, station)) {
-        const bool leaders = takes_leaders(*s, level);
-        out.leaders = out.leaders || leaders;
+        LaterMap map{.leaders = takes_leaders(*s, level),
+                     .ships = takes_ships(*s, level),
+                     .designs = s->map.bring.designs && s->map.tactical_combat,
+                     .max_hull = takes_ships(*s, level) ? s->map.bring.ships->max_hull : -1};
+        out.leaders = out.leaders || map.leaders;
         out.designs = out.designs || s->map.bring.designs;
         out.money = out.money || s->map.bring.money.has_value();
         out.technologies = out.technologies || s->map.bring.technologies.has_value();
-        if (takes_ships(*s, level)) {
+        if (map.ships) {
             out.ships = true;
-            out.hull = std::max(out.hull, s->map.bring.ships->max_hull);
-            out.officer_hull = std::max(out.officer_hull, leaders ? s->map.bring.ships->max_hull : -1);
-        } else if (leaders && !out.officer_alone) {  // see release_officers()
-            out.officer_alone = std::ranges::none_of(stations_behind(campaign, s->id),
+            out.hull = std::max(out.hull, map.max_hull);
+            out.officer_hull = std::max(out.officer_hull, map.leaders ? map.max_hull : -1);
+        } else if (map.leaders) {  // see release_officers()
+            map.officer_alone = std::ranges::none_of(stations_behind(campaign, s->id),
                                                      [&](const Station* l) { return takes_ships(*l, level); });
+            out.officer_alone = out.officer_alone || map.officer_alone;
         }
+        if (map.leaders || map.ships || map.designs) {
+            map.reserved = s->map.reserved_leaders;
+            map.locked = locked_at_start(campaign, s->map, level, rules.get());
+        }
+        out.maps.push_back(std::move(map));
     }
+    out.rules = std::move(rules);
     return out;
 }
 
