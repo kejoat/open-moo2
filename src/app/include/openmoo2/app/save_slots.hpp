@@ -190,6 +190,8 @@ struct SlotFiles {
 [[nodiscard]] std::vector<SaveSlot> slots_for_saving(const Session& session);
 // The ten slots of the player's own folder, the first of list_saves().
 [[nodiscard]] SaveList own_slots(const Session& session);
+// Slot 10 of them alone; no other file is read.
+[[nodiscard]] SaveSlot auto_save_slot(const Session& session);
 // The lists of the session, the own one first (always there); the others only when they hold a file.
 [[nodiscard]] std::vector<SaveList> list_saves(const Session& session);
 

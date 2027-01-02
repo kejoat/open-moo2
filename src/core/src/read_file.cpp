@@ -4,15 +4,24 @@
 #include "openmoo2/core/read_file.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <format>
 #include <fstream>
 #include <system_error>
+#include <utility>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/safe_file.hpp"
 
 namespace openmoo2 {
 namespace {
+
+// Whom a test asks whether another program holds a file (HeldAtReading); null = nobody.
+std::atomic<const std::function<bool(const std::filesystem::path&)>*> held_at_reading{nullptr};
+bool held_by_test(const std::filesystem::path& file) {
+    const auto* const held = held_at_reading.load();
+    return held != nullptr && (*held)(file);
+}
 
 // Fills `out` with the first bytes of a file; how many there were.
 template <class Bytes>
@@ -36,7 +45,7 @@ Expected<Bytes, ReadError> read_whole(const std::filesystem::path& file, std::ui
         return Unexpected{ReadError{.why = missing ? Why::missing : ec ? Why::unreadable : Why::no_file}};
     }
     const std::uint64_t size = std::filesystem::file_size(file, ec);
-    if (ec) {
+    if (ec || held_by_test(file)) {
         return Unexpected{ReadError{.why = Why::unreadable}};
     }
     if (size > most) {
@@ -135,12 +144,19 @@ Expected<std::string, ReadError> read_file_text(const std::filesystem::path& fil
 
 std::vector<std::uint8_t> first_file_bytes(const std::filesystem::path& file, std::size_t count) {
     std::error_code ec;
-    if (!std::filesystem::is_regular_file(file, ec)) {
+    if (!std::filesystem::is_regular_file(file, ec) || held_by_test(file)) {
         return {};
     }
     std::vector<std::uint8_t> out(count);
     out.resize(read_into(file, out));
     return out;
+}
+
+HeldAtReading::HeldAtReading(std::function<bool(const std::filesystem::path&)> held) : held_(std::move(held)) {
+    held_at_reading.store(&held_);
+}
+HeldAtReading::~HeldAtReading() {
+    held_at_reading.store(nullptr);
 }
 
 }  // namespace openmoo2

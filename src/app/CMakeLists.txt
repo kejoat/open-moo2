@@ -128,6 +128,7 @@ openmoo2_add_module(app
         src/replay_record.cpp
         src/replay_screen.cpp
         src/save_slots.cpp
+        src/save_look.cpp
         src/job_memory.cpp
         src/rules_of_game.cpp
         src/saved_rules.cpp

@@ -305,6 +305,124 @@ TEST_CASE("campaign runs: Continue waits for a file that is held for a moment (#
     }
 }
 
+// The red run of #2904: Windows put the clock back by 1.8 seconds while the second map began.
+TEST_CASE("campaign runs: a clock that is put back while a map begins brings no question (#2904, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-clock-back");
+    {  // he leaves at the choice behind the first map, which saves it
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());
+        p.read();
+        p.end_map("won", true);
+        p.read();
+        p.press(ui::Key::escape);
+        p.press(ui::Key::character, 'y');
+        REQUIRE(p.top() == "main-menu");
+    }
+    {  // the second map begins: its save takes slot 10, and that of the first map is kept
+        StoryProgram p{dir, folder.saves()};
+        p.go_on();
+        REQUIRE(p.top() == "choice-box");
+        p.choose(1);
+        p.read();
+        REQUIRE(p.top() == "galaxy-map");
+    }
+    const fs::path ten = folder.saves() / "SAVE10.omsave", before = folder.saves() / "KEPT1.omsave";
+    const std::vector<fs::path> runs = run_files(folder.saves());
+    REQUIRE(fs::exists(before));
+    REQUIRE(runs.size() == 1);
+    const auto kept_at = fs::last_write_time(before);
+    using std::chrono::milliseconds;
+    struct Case {
+        milliseconds run, ten;  // how much later than the kept state the two seem to be written
+        bool asks;
+    };
+    for (const Case& c : {Case{.run = milliseconds{-1200}, .ten = milliseconds{-1190}, .asks = false},
+                          Case{.run = milliseconds{560}, .ten = milliseconds{-1210}, .asks = false},
+                          Case{.run = std::chrono::minutes{-30}, .ten = std::chrono::minutes{-30}, .asks = true}}) {
+        CAPTURE(c.run.count(), c.ten.count());
+        fs::last_write_time(runs.front(), kept_at + c.run);
+        fs::last_write_time(ten, kept_at + c.ten);
+        StoryProgram next{dir, folder.saves()};
+        next.go_on();
+        next.read();
+        const auto* asked = dynamic_cast<const ui::ConfirmBoxScreen*>(next.stack.top());
+        INFO("on top: " << next.top() << ", the question: " << (asked != nullptr ? asked->text() : std::string{}));
+        CHECK(next.top() == (c.asks ? "confirm-box" : "galaxy-map"));
+        CHECK((next.session.campaign && next.session.campaign->run.station == "storm") == !c.asks);
+    }
+}
+
+// Another program holds one file of the folder at any one reading of a Continue (#2904): he comes to the same place.
+TEST_CASE("campaign runs: a file held at any one reading changes nothing of Continue (#2904, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool begun : {false, true}) {  // at the choice behind the first map, and on the second map
+        const Folder folder("campaign-runs-readings");
+        const auto restore = folder.root / "as-it-was";
+        {
+            StoryProgram p{dir, folder.saves()};
+            p.start(test::sample_campaign());
+            p.read();
+            REQUIRE(app::write_auto_save(p.session).empty());
+            p.end_map("won", true);
+            p.read();
+            REQUIRE(p.top() == "choice-box");
+            if (begun) {
+                p.choose(1);
+                p.read();
+                REQUIRE(app::end_turn(p.session).empty());
+            }
+        }
+        fs::copy(folder.saves(), restore, fs::copy_options::recursive);
+        // Where he stands after a Continue whose reading number `from` is held until the program waits; 0 = none.
+        const auto go_on = [&](std::size_t from, std::size_t& readings) {
+            fs::remove_all(folder.saves());
+            fs::copy(restore, folder.saves(), fs::copy_options::recursive);
+            for (const auto& entry : fs::directory_iterator(restore)) {  // a copy has the time of now
+                fs::last_write_time(folder.saves() / entry.path().filename(), entry.last_write_time());
+            }
+            StoryProgram p{dir, folder.saves()};
+            fs::path file;
+            bool free = false;
+            readings = 0;
+            {
+                const HeldAtReading reading([&](const fs::path& one) {
+                    if (one.parent_path() != folder.saves() || one.extension() == ".ini") {
+                        return false;
+                    }
+                    if (++readings == from) {
+                        file = one;
+                    }
+                    return !free && one == file;
+                });
+                const InsteadOfWaiting wait([&free] { return !std::exchange(free, true); });
+                p.stack.request(app::continue_game(p.options, p.session));
+            }
+            p.read();
+            const auto* asked = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
+            return p.top() + " " + (asked != nullptr ? asked->text() : std::string{}) + " " +
+                   (p.session.campaign ? p.session.campaign->run.station : std::string{"no map"});
+        };
+        std::size_t count = 0, same = 0;
+        const std::string calm = go_on(0, count);
+        INFO("begun: " << begun << ", readings: " << count);
+        CHECK(calm.starts_with(begun ? "galaxy-map  storm" : "choice-box "));
+        REQUIRE(count > 0);
+        for (std::size_t from = 1; from <= count; ++from) {
+            CAPTURE(from);
+            CHECK(go_on(from, same) == calm);
+        }
+    }
+}
+
 TEST_CASE("campaign runs: the next map gets the names of the run with other data in their letters (needs MOO2_LBX_DIR)",
           "[app][campaign][runs][names][data]") {
     const std::string dir = data_folder();

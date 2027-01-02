@@ -100,7 +100,13 @@ folder of the saves.
 | The newer one | What happens |
 |---|---|
 | can be loaded | it is loaded; when something was written later, or a further state of the same game lies beside it, the player is asked first ([`save-games.md`](save-games.md) "What Continue opens", [`kept-games.md`](kept-games.md)) |
-| is held, or its companion file is | the button works, and the click waits for it for up to a second (#2904); then it says that the file cannot be read now; the older game is not opened |
+| is held, or its companion file is | the button works, and the click waits for it for up to a second (below); then it says that the file cannot be read now; the older game is not opened |
 | is damaged, or this program cannot load it | the player is asked whether the older one is to be loaded; the question names both files and the older one's date |
 
-In Classic the button knows slot 10 alone and is dark while that cannot be loaded, as in the original.
+**One Continue reads some files several times** (#2904): slot 10 as a slot, as a state to compare with the others, and for the run of its campaign. Another program can take it between two of them, and then the comparison
+knows nothing of it: a save of the same turn looked like another game and was asked about, or a question that belongs there did not come. So whenever any file a step reads is held (`look_patiently`, `save_look.hpp`),
+the whole step is taken again, for up to a second for each click on a button or an answer, and nothing is decided from half of the files. When the second is over and only a later reading of the save to be opened found it
+held, the click says that it cannot be read now. Any other save that is still held then is passed over as before. Which run through a campaign goes on is decided from one reading of their files. The main menu, which only asks what
+its buttons can do, waits for nothing. `tests/app/continue_reads_test.cpp` holds the file at each single reading (`HeldAtReading`, `core/read_file.hpp`).
+
+In Classic the button knows slot 10 alone and is dark while that cannot be loaded, as in the original. It waits for nothing.

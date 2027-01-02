@@ -31,6 +31,7 @@
 #include "openmoo2/ui/campaign_stations_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "save_look.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -231,8 +232,10 @@ struct SavedRun {
     int date_shift = 0;         // what its map adds to it when it is shown
 };
 std::optional<SavedRun> run_in_save(const fs::path& file, bool patient = false) {
-    const log::Quiet quiet;  // a look at it is no loading
-    const auto save = patient ? save::load_save_patiently(file) : save::load_save_with_sidecar(file);
+    const auto save = [&file, patient] {
+        const log::Quiet quiet;  // a look at it is no loading
+        return patient ? save::load_save_patiently(file) : look_into_save(file);
+    }();
     if (!save || !save->sidecar || save->sidecar->campaign_run.empty()) {
         return std::nullopt;
     }
@@ -413,15 +416,24 @@ std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun
         }
         OPENMOO2_LOG_WARN("app", "campaign: {} is not read and stays as it is: {}", log::path_str(file),
                           run.error().text);
+        const bool held = !bytes && bytes.error().why == ReadError::Why::unreadable;
+        if (held && !patient) {
+            HeldLooks::note(file);
+        }
         if (unread != nullptr) {
             using Why = UnreadRun::Why;
-            const bool held = !bytes && bytes.error().why == ReadError::Why::unreadable;
             unread->push_back({.path = file, .why = held ? Why::held : run.error().newer ? Why::newer : Why::damaged});
         }
     }
     std::ranges::sort(out, std::ranges::greater{},
                       [](const StoredRun& r) { return std::tuple{latest(r.written), r.written.time, r.path}; });
     order_by_answers(session, out);
+    return out;
+}
+
+RunsFound runs_found(const Session& session) {
+    RunsFound out;
+    out.runs = stored_runs(session, &out.unread, true);
     return out;
 }
 
@@ -725,8 +737,12 @@ ui::Transition ask_which_save(const Options& options, Session& session, const st
 }  // namespace
 
 ui::Transition go_on_with(const Options& options, Session& session, const StoredRun& run) {
-    // A save of the map holds everything the run knows, and more.
-    if (const std::vector<SaveOfRun> saves = saves_of_run(session, run.file, true); !saves.empty()) {
+    // A save of the map holds everything the run knows, and more. Two are compared once more, and one that is held then
+    // would bring a question which of them it is (#2904).
+    bool waited = false;
+    const std::vector<SaveOfRun> saves =
+        look_patiently(waited, [&](const HeldLooks&) { return saves_of_run(session, run.file, true); });
+    if (!saves.empty()) {
         OPENMOO2_LOG_INFO("app", "campaign: the run goes on with {}, one of {} that may be the newest",
                           log::path_str(saves.front().file), saves.size());
         return saves.size() == 1 ? open_saved_game(options, session, saves.front().file)
@@ -759,7 +775,11 @@ ui::Transition start_again_from(const Options& options, Session& session, const 
 }
 
 std::optional<RunToContinue> run_to_continue(const Session& session, const ContinueStep& step) {
-    std::vector<StoredRun> runs = stored_runs(session);
+    return run_to_continue(session, step, stored_runs(session));
+}
+
+std::optional<RunToContinue> run_to_continue(const Session& session, const ContinueStep& step,
+                                             std::vector<StoredRun> runs) {
     const std::vector<fs::path> saves = saves_of(step);
     if (runs.empty()) {
         return std::nullopt;
@@ -826,18 +846,21 @@ std::optional<RunToContinue> run_to_continue(const Session& session, const Conti
 }
 
 std::optional<UnreadRun> unread_run_after(const Session& session, const ContinueStep& step) {
-    std::vector<UnreadRun> unread;
+    return unread_run_after(step, runs_found(session));
+}
+
+std::optional<UnreadRun> unread_run_after(const ContinueStep& step, const RunsFound& found) {
     std::vector<fs::path> others = saves_of(step);
-    for (const StoredRun& run : stored_runs(session, &unread, true)) {
+    for (const StoredRun& run : found.runs) {
         others.push_back(run.path);
     }
     if (others.empty()) {
         return std::nullopt;  // Continue has nothing older to open
     }
-    for (UnreadRun& one : unread) {
+    for (const UnreadRun& one : found.unread) {
         const WrittenAt written = written_at(one.path);
         if (std::ranges::all_of(others, [&](const fs::path& f) { return written_order(written, written_at(f)) > 0; })) {
-            return std::move(one);
+            return one;
         }
     }
     return std::nullopt;

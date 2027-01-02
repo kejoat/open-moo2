@@ -48,6 +48,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "running_session.hpp"
+#include "save_look.hpp"
 
 namespace openmoo2::app {
 namespace fs = std::filesystem;
@@ -462,10 +463,7 @@ SaveSlot read_save_slot(const fs::path& file, int number, std::optional<DataLang
     }
     slot.file = file;
     slot.time = file_time(file);
-    auto loaded = [&file] {
-        const log::Quiet quiet;  // listing the places is no loading (#448)
-        return save::load_save_with_sidecar(file);
-    }();
+    auto loaded = look_into_save(file);
     if (!loaded) {
         slot.state = SlotState::damaged;
         slot.newer = loaded.error().code == save::SaveErrorCode::newer_program;
@@ -621,6 +619,14 @@ SaveList own_slots(const Session& session) {
         own.slots[i] = read_save_slot(files[i].first, static_cast<int>(i) + 1, names_shown(session));
     }
     return own;
+}
+
+SaveSlot auto_save_slot(const Session& session) {
+    const fs::path file =
+        session.save_dir.empty()
+            ? fs::path{}
+            : slot_files(session.save_dir, false, session.program_is_classic())[kAutoSaveSlot - 1].first;
+    return read_save_slot(file, kAutoSaveSlot, names_shown(session));
 }
 
 std::vector<SaveList> list_saves(const Session& session) {

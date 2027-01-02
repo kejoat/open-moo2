@@ -28,6 +28,7 @@
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "save_look.hpp"
 #include "shown_names.hpp"
 
 namespace openmoo2::app {
@@ -774,7 +775,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
 static ContinueStep look_for_newer(const Session& session, std::string answers, const std::filesystem::path& picked) {
     using Ask = ContinueStep::Ask;
     undo_half_deletions(session.save_dir);
-    ContinueGame base = continue_slot(session, own_slots(session).slots[kAutoSaveSlot - 1]);
+    ContinueGame base = continue_slot(session, auto_save_slot(session));
     ContinueStep out{.own = base.slot.file, .picked = !picked.empty(), .answers = std::move(answers)};
     if (session.save_dir.empty() || session.program_is_classic()) {
         out.opens = std::move(base.slot);
@@ -822,23 +823,42 @@ static ContinueStep look_for_newer(const Session& session, std::string answers, 
     return out;
 }
 
-// The same with the further states. Not after a YES: they are surely older, and the next Continue asks.
-static ContinueStep look_for_step(const Session& session, std::string answers, const std::filesystem::path& picked) {
+// The same with the further states. Not after a YES: they are surely older, and the next Continue asks. `held`: what
+// another program had for itself meanwhile.
+static ContinueStep look_for_step(const Session& session, std::string answers, const std::filesystem::path& picked,
+                                  const HeldLooks& held) {
+    using Ask = ContinueStep::Ask;
     ContinueStep out = look_for_newer(session, std::move(answers), picked);
     if (out.ask == ContinueStep::Ask::nothing && out.opens.state == SlotState::ready && !out.picked) {
         out.further = further_state(session, out.opens.file, out.answers);
         if (out.further && session.program_is_remake()) {
-            out.ask = ContinueStep::Ask::further;
+            out.ask = Ask::further;
         }
+    }
+    // It was read, and then held when it was compared with the others: that says nothing about any of them (#2904).
+    if (out.opens.state == SlotState::ready && out.ask != Ask::held && held.has(out.opens.file) &&
+        session.program_is_remake()) {
+        out.other = out.opens;
+        out.other.state = SlotState::damaged;
+        out.other.trouble = SaveTrouble::held;
+        out.other.problem = std::format("{} is held by another program", log::path_str(out.opens.file));
+        out.ask = Ask::held;
+        out.newer.reset();
+        out.further.reset();
     }
     return out;
 }
 
 ContinueStep first_step(const Session& session) {
-    return look_for_step(session, {}, {});
+    bool waited = session.program_is_classic();  // the original waits for nothing
+    ContinueStep out =
+        look_patiently(waited, [&](const HeldLooks& held) { return look_for_step(session, {}, {}, held); });
+    out.waited = waited;
+    return out;
 }
 
-ContinueStep next_step(const Session& session, const ContinueStep& before, bool yes) {
+// next_step() of one look at the files.
+static ContinueStep step_after(const Session& session, const ContinueStep& before, bool yes, const HeldLooks& held) {
     using Ask = ContinueStep::Ask;
     const std::filesystem::path stays = before.picked ? before.opens.file : std::filesystem::path{};
     if (before.ask == Ask::damaged) {
@@ -849,7 +869,7 @@ ContinueStep next_step(const Session& session, const ContinueStep& before, bool 
         if (!before.left.empty() && before.left != before.opens.file) {
             answers = add_answers(answers, settled_by(session, before.left, before.picked));
         }
-        return look_for_step(session, std::move(answers), before.opens.file);
+        return look_for_step(session, std::move(answers), before.opens.file, held);
     }
     const std::filesystem::path named = before.newer     ? before.newer->state.file
                                         : before.further ? before.further->file
@@ -858,11 +878,19 @@ ContinueStep next_step(const Session& session, const ContinueStep& before, bool 
         return before;
     }
     if (!yes) {
-        return look_for_step(session, add_answers(before.answers, no_to(named, before.opens.file)), stays);
+        return look_for_step(session, add_answers(before.answers, no_to(named, before.opens.file)), stays, held);
     }
     // What he leaves for it was named in the question.
     const std::string left = before.opens.file.empty() ? std::string{} : settled_by(session, before.opens.file);
-    return look_for_step(session, add_answers(before.answers, left), named);
+    return look_for_step(session, add_answers(before.answers, left), named, held);
+}
+
+ContinueStep next_step(const Session& session, const ContinueStep& before, bool yes) {
+    bool waited = before.waited || session.program_is_classic();
+    ContinueStep out =
+        look_patiently(waited, [&](const HeldLooks& held) { return step_after(session, before, yes, held); });
+    out.waited = waited;
+    return out;
 }
 
 // Which of "continue" and "load" the main menu offers.
@@ -887,8 +915,10 @@ static ui::Transition show_step(const Options& options, Session& session, const 
         if (step.opens.state != SlotState::ready) {
             return ui::Transition::stay();
         }
+        bool waited = step.waited;
         // The map in it has ended and the story went on behind it: nothing of that is told or asked twice (#2103).
-        if (const auto run = run_behind(session, step.opens.file, step.answers)) {
+        if (const auto run = look_patiently(
+                waited, [&](const HeldLooks&) { return run_behind(session, step.opens.file, step.answers); })) {
             if (!step.answers.empty()) {
                 yes_to_run(session, *run, step);  // he goes on there: what he has said so far counts
             }
@@ -900,7 +930,8 @@ static ui::Transition show_step(const Options& options, Session& session, const 
             session.own_files->declined = add_answers(session.own_files->declined, step.answers);
             return game;
         };
-        const std::string over = finished_run_question(session, step.opens.file);
+        const std::string over =
+            look_patiently(waited, [&](const HeldLooks&) { return finished_run_question(session, step.opens.file); });
         return over.empty() ? load() : question(session, render::utf8_to_font_text(over), load);
     };
     switch (step.ask) {
@@ -941,9 +972,20 @@ static ui::Transition show_step(const Options& options, Session& session, const 
 }
 
 // A story between two maps may be the last thing he has played (#2103). After a wrong clock nobody knows, and he is
-// asked; after a NO the next one that may be it comes, then the saves.
-static ui::Transition go_on_from(const Options& options, Session& session, ContinueStep first) {
-    const auto found = run_to_continue(session, first);
+// asked; after a NO the next one that may be it comes, then the saves. `tell`: a file of a run that was written last
+// and cannot be read is named first.
+static ui::Transition go_on_from(const Options& options, Session& session, ContinueStep first, bool tell) {
+    const RunsFound runs = runs_found(session);
+    if (const auto run = tell ? unread_run_after(first, runs) : std::nullopt) {
+        OPENMOO2_LOG_WARN("app", "continue: {} was written last and cannot be read", log::path_str(run->path));
+        std::string text = render::utf8_to_font_text(unread_run_message(session, *run));
+        return run->why == UnreadRun::Why::held ? notice(session, std::move(text))
+                                                : question(session, std::move(text), [&options, &session, first] {
+                                                      return go_on_from(options, session, first, false);
+                                                  });
+    }
+    const auto found =
+        look_patiently(first.waited, [&](const HeldLooks&) { return run_to_continue(session, first, runs.runs); });
     if (!found) {
         return show_step(options, session, first);
     }
@@ -960,7 +1002,7 @@ static ui::Transition go_on_from(const Options& options, Session& session, Conti
     const auto no = [&options, &session, run = found->run, first] {
         ContinueStep next = first;
         next.answers = add_answers(next.answers, no_to_run(run));
-        return go_on_from(options, session, std::move(next));
+        return go_on_from(options, session, std::move(next), false);
     };
     auto box = question_box(session, render::utf8_to_font_text(run_question(session, found->run)), yes, no);
     return box ? ui::Transition::push(std::move(box)) : go_on_with(options, session, found->run);
@@ -968,20 +1010,7 @@ static ui::Transition go_on_from(const Options& options, Session& session, Conti
 
 // The main menu's "continue". In the Remake nothing that may be newer is passed over without a word (#1179, #1853).
 ui::Transition continue_game(const Options& options, Session& session) {
-    ContinueStep first = first_step(session);
-    // A virus scanner or a backup lets go of a save within moments: nobody is told to wait for that (#2904).
-    for (Patience patience; first.ask == ContinueStep::Ask::held && patience.wait();) {
-        first = first_step(session);
-    }
-    if (const auto run = unread_run_after(session, first)) {
-        OPENMOO2_LOG_WARN("app", "continue: {} was written last and cannot be read", log::path_str(run->path));
-        std::string text = render::utf8_to_font_text(unread_run_message(session, *run));
-        return run->why == UnreadRun::Why::held ? notice(session, std::move(text))
-                                                : question(session, std::move(text), [&options, &session, first] {
-                                                      return go_on_from(options, session, first);
-                                                  });
-    }
-    return go_on_from(options, session, first);
+    return go_on_from(options, session, first_step(session), true);
 }
 
 }  // namespace openmoo2::app

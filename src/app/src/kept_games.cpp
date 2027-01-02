@@ -34,6 +34,7 @@
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "save_look.hpp"
 
 namespace openmoo2::app {
 namespace fs = std::filesystem;
@@ -330,8 +331,7 @@ SavedState state_of(const fs::path& file, save::LoadedSave& save) {
     return out;
 }
 SavedState look_at(const fs::path& file) {
-    const log::Quiet quiet;  // a look at it is no loading
-    auto save = save::load_save_with_sidecar(file);
+    auto save = look_into_save(file);
     if (save && is_save(*save)) {
         return state_of(file, *save);
     }
@@ -1180,6 +1180,20 @@ std::string seen_by_loading(const Session& session, const fs::path& file) {
                                                              : settled_by(session, file);
 }
 
+// A clock is put right by seconds now and then, on many computers every day (#2904). Whether `state`, which the program
+// wrote by itself, has only therefore a later time than `mine`: by a minute at most, and the story of `mine` goes on
+// behind just the map of `state`. Who really went back to that map has a later save of it in slot 10.
+static bool clock_was_put_back(const SavedState& state, const SavedState& mine) {
+    constexpr auto kPutRight = std::chrono::minutes{1};  // as in written_at: more than that leaves a trace
+    if (!state.run || !mine.run || !surely_older(mine.written, state.written) ||
+        state.written.time - mine.written.time > kPutRight) {
+        return false;
+    }
+    const std::size_t maps = state.run->results.size();
+    return campaign::same_run(*state.run, *mine.run) && campaign::on_the_way(*state.run, *mine.run) &&
+           mine.run->results.size() > maps && mine.run->results[maps].station == state.run->station;
+}
+
 NewerStates newer_states(const Session& session, const fs::path& chosen, std::string_view answers) {
     NewerStates out;
     const SavedState mine = chosen.empty() ? SavedState{} : look_at(chosen);
@@ -1216,8 +1230,9 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
         const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
         const bool rescued = stem == kErrorSaveName;
         const bool automatic = is_automatic(file);
-        const SaveSlot slot = read_save_slot(file, kAutoSaveSlot, names_shown(session));
-        if (slot.state != SlotState::ready) {
+        std::optional<save::LoadedSave> save;  // read once: another program may hold it a moment later (#2904)
+        const SaveSlot slot = read_save_slot(file, kAutoSaveSlot, names_shown(session), &save);
+        if (slot.state != SlotState::ready || !save) {
             const bool held = slot.trouble == SaveTrouble::held;
             if (automatic && slot.state == SlotState::damaged &&
                 (held ? !out.held : out.unreadable.empty() && !out.newest) &&
@@ -1231,15 +1246,16 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
         if (out.newest) {
             continue;
         }
-        const SavedState state = look_at(file);
+        const SavedState state = state_of(file, *save);
         const bool same = mine.known && state.game == mine.game;
         const bool nothing_new =
             same && !rescued &&
             (on_the_way(state, mine) ||
              // Written at the same TURN; without all orders on_the_way() cannot tell.
              (same_playing(state, mine) && state.progress == mine.progress && state.orders == mine.orders));
+        const bool by_itself = !rescued && (automatic || is_kept_game(file));
         if (!state.known || (!same && !automatic) || nothing_new || (same && surely_older(state, mine)) ||
-            answered(session, answers, state)) {
+            (same && by_itself && clock_was_put_back(state, mine)) || answered(session, answers, state)) {
             continue;
         }
         using Kind = NewerState::Kind;
@@ -1248,25 +1264,23 @@ NewerStates newer_states(const Session& session, const fs::path& chosen, std::st
                           : !same                          ? Kind::other_game
                           : state.progress > mine.progress ? Kind::further
                                                            : Kind::same_game;
-        const auto ruler = [&session](const fs::path& of) {
-            const auto read = save::load_save_with_sidecar(of);
-            return read ? ruler_of(session, *read) : std::string{};
-        };
-        out.newest = NewerState{.kind = kind,
-                                .state = {.file = file,
-                                          .progress = state.progress,
-                                          .chosen = mine.progress,
-                                          .chosen_file = chosen,
-                                          .campaign = !state.game.campaign.empty(),
-                                          .other_branch = same && other_branch(state, mine)},
-                                .same = same,
-                                .last = surely && std::ranges::all_of(later,
-                                                                      [&, its_time = at](const Later& other) {
-                                                                          return other.file == state.file ||
-                                                                                 surely_older(other.at, its_time);
-                                                                      }),
-                                .ruler = ruler(file),
-                                .chosen_ruler = mine.known ? ruler(chosen) : std::string{}};
+        const auto chosen_save = mine.known ? std::optional{look_into_save(chosen)} : std::nullopt;
+        out.newest =
+            NewerState{.kind = kind,
+                       .state = {.file = file,
+                                 .progress = state.progress,
+                                 .chosen = mine.progress,
+                                 .chosen_file = chosen,
+                                 .campaign = !state.game.campaign.empty(),
+                                 .other_branch = same && other_branch(state, mine)},
+                       .same = same,
+                       .last = surely && std::ranges::all_of(later,
+                                                             [&, its_time = at](const Later& other) {
+                                                                 return other.file == state.file ||
+                                                                        surely_older(other.at, its_time);
+                                                             }),
+                       .ruler = ruler_of(session, *save),
+                       .chosen_ruler = chosen_save && *chosen_save ? ruler_of(session, **chosen_save) : std::string{}};
         offered = at;
     }
     return out;

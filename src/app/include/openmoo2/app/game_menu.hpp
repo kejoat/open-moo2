@@ -91,7 +91,9 @@ struct ContinueStep {
     std::filesystem::path left{};  // what `opens` takes the place of when he agrees to a question about a damaged save
     bool picked = false;           // `opens` is a save he said YES to
     std::string answers{};         // what he has said so far (no_to, settled_by)
+    bool waited = false;           // the second this click waits for held files is over
 };
+// Both wait up to a second while another program holds any save they read (#2904); in Classic for none.
 [[nodiscard]] ContinueStep first_step(const Session& session);
 // After the answer to `before`. Not for a NO about a damaged save: that ends Continue.
 [[nodiscard]] ContinueStep next_step(const Session& session, const ContinueStep& before, bool yes);

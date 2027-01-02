@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -63,5 +64,21 @@ private:
 
 // The first bytes of a file, at most `count`; fewer when it is shorter or cannot be read.
 [[nodiscard]] std::vector<std::uint8_t> first_file_bytes(const std::filesystem::path& file, std::size_t count);
+
+// For tests only: as long as one lives, `held` is asked before each reading of a file that is there, with its name;
+// true = this one reading fails as if another program held the file. So a test holds a file between any two readings
+// and needs no second thread (#2904).
+class HeldAtReading {
+public:
+    explicit HeldAtReading(std::function<bool(const std::filesystem::path&)> held);
+    ~HeldAtReading();
+    HeldAtReading(const HeldAtReading&) = delete;
+    HeldAtReading& operator=(const HeldAtReading&) = delete;
+    HeldAtReading(HeldAtReading&&) = delete;
+    HeldAtReading& operator=(HeldAtReading&&) = delete;
+
+private:
+    std::function<bool(const std::filesystem::path&)> held_;
+};
 
 }  // namespace openmoo2

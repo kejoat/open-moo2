@@ -43,6 +43,12 @@ struct UnreadRun {
 // `patient`: waits a moment for those that another program holds, one second for all of them.
 [[nodiscard]] std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun>* unread = nullptr,
                                                  bool patient = false);
+// The same, patiently, with those that cannot be read: read once for everything one Continue decides.
+struct RunsFound {
+    std::vector<StoredRun> runs{};
+    std::vector<UnreadRun> unread{};
+};
+[[nodiscard]] RunsFound runs_found(const Session& session);
 
 // ---- noting ----
 
@@ -107,9 +113,12 @@ struct RunToContinue {
     bool ask = false;
 };
 [[nodiscard]] std::optional<RunToContinue> run_to_continue(const Session& session, const ContinueStep& step);
+[[nodiscard]] std::optional<RunToContinue> run_to_continue(const Session& session, const ContinueStep& step,
+                                                           std::vector<StoredRun> runs);
 // A file of a run that cannot be read although it was surely written after every save of the step and every other run:
 // Continue says so before it opens an older state. The text is the message; for a held one, else a question.
 [[nodiscard]] std::optional<UnreadRun> unread_run_after(const Session& session, const ContinueStep& step);
+[[nodiscard]] std::optional<UnreadRun> unread_run_after(const ContinueStep& step, const RunsFound& found);
 [[nodiscard]] std::string unread_run_message(const Session& session, const UnreadRun& run);
 // The run that goes on behind the ended map of this save; nothing = the save is loaded as ever. `answers`: a run he has
 // said NO to is none.

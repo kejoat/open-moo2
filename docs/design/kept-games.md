@@ -53,6 +53,9 @@ the slots, the ways that stay and the page LOAD all ask it.
 **1. The time of the file says it, as long as both clocks were right.** A time that has not come yet (more than a minute ahead) comes from a clock that was ahead. A time before 2026 of a save this
 program has written (an `.omsave`, or a `.GAM` with its companion file) comes from one that was far behind; an original `.GAM` may simply be that old. Between a right time and a wrong one **nobody knows**. Two times
 that are both ahead are compared as usual. Two that are far behind are not: an empty battery begins at the same day every time. A clock that was wrong by less than that leaves no trace; its times count as right.
+Windows puts many clocks right by one to three seconds every day, and a save written just before that then seems to be newer than one written just after it. *Continue* knows one such case (#2904): a state the
+program wrote by itself (a kept game, an automatic save; not `RESCUED`) whose map the story of the save it opens has behind it, with a time at most a minute later. That one is older, and nothing is asked about it.
+Whoever really goes back to that map has a later state of it in slot 10. Saves of the player's own are named as ever.
 
 **2. At equal times** (a folder that was copied) the further state of a game is the later one, else nobody knows. For an answer two states of one game with the same time and the same date are one.
 
