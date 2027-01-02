@@ -617,6 +617,12 @@ int TacticalBattle::move_missile(int m, int x, int y, int step) {
     // Torpedoes of types 0x14 and 0x28 lose strength with the way and die when nothing is left.
     const int w = K.i16(m, mf::weapon);
     if ((w == 0x14 || w == 0x28) && hit == 0 && (K.u16(m, mf::mods) & 0x20) == 0) {
+        if (r_.has_own_dissipation(w)) {
+            if (c_.missile_damage_per_hit(m) <= 0) {
+                kill_missile(m);
+            }
+            return hit;
+        }
         const int sp = c_.missile_speed(w, K.u16(m, mf::mods), K.i16(m, mf::owner));
         const int remaining = s16(s16((K.u8(m, mf::shots) + 1) * sp * 20) - K.i16(m, mf::flight));
         int pct = ordnance(K.i16(m, mf::owner));
@@ -2314,8 +2320,8 @@ void TacticalBattle::launch_missile(int a, int t, int k, int flag) {
             K.w8(m, mf::shots, r_.fighter_shots[static_cast<std::size_t>(w - 0x1C)]);
         }
     }
-    // 1.31 sets this only in the launch that is shown, so the weapon does no damage in a bombardment (D33).
-    if (full_strength_ && w == 0x28) {
+    // The original sets this during the shown launch (D33). An explicit loss uses the full budget in either view.
+    if (w == 0x28 && (full_strength_ || r_.has_own_dissipation(w))) {
         K.w16(m, mf::flight, 10000);
     }
     const bool anim =
