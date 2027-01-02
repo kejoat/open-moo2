@@ -231,7 +231,8 @@ an area map of the 273 in-place edits: [`docs/re/patch-150.md`](../docs/re/patch
   orbit, 500 + destination in transit, 1000 + destination when a move is ordered). Icons by owner colour and map
   scale, monsters have their own pictures; a star has icon slots (own fleet first, ordered fleets top left). Foreign
   fleets show only within scan range against their stealth; in 1.31 only *damaged* cloak bits hide a ship (a quirk),
-  shieldless monsters are visible only at explored stars, and a special player byte lets a viewer see everything.
+  a monster that can fly is seen like any other ship, one that stands guard (no parsecs a turn, +0x14 = 0) only at an explored star, and a special
+  player byte lets a viewer see everything.
   **Movement lines and arrival texts (#113, verified 2026-12-15 on 15 captures):** own fleets get a green, all others
   a red 8-entry dash pattern from the icon centre to the star centre, drawn before the icons and under the stars; the
   arrival text is a string from the player's tables plus the turns left, right-aligned at the icon. When any icon is in
