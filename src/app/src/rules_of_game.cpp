@@ -48,6 +48,8 @@ void fill(PlayRules& r, const content::GameRules& g, std::span<const std::string
         // Classic uses the original behaviour even if own rules or a sidecar supplied the new rows.
         static_cast<sim::CombatBattleValues&>(r.combat) = {};
         static_cast<sim::DesignBattleValues&>(r.design) = {};
+        r.design.fast_ships_parsecs = sim::kClassicFastShipsParsecs;
+        r.movement.fast_ships_bonus = sim::kClassicFastShipsParsecs;
     }
     r.remake = remake;
     r.options.assign(options.begin(), options.end());

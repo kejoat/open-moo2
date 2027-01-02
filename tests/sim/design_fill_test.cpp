@@ -292,6 +292,35 @@ TEST_CASE("kept designs: whatever the design routine makes is accepted (#1258)",
     }
 }
 
+TEST_CASE("review 2948 again: a kept fast design can still be built after lowering the bonus", "[sim][design_fill]") {
+    DesignState s = empire(2);
+    s.players.w8(0, 0x8BC, 1);
+    RecordTable d(kRecord, 1);
+    ShipDesign(rules().design, s).ai_design_ship(0, d, 0, 0, 0, {});
+    const int drive = d.u8(0, 0x13);
+    const auto base = rules().design.drive[static_cast<std::size_t>(drive)][25];
+    REQUIRE(d.u8(0, 0x14) == base + 2);
+
+    TurnState ts;
+    ts.num_players = 2;
+    ts.num_colonies = 1;
+    ts.players = s.players;
+    ts.colonies.w8(0, 0, 0);
+    TurnRules modded = rules();
+    modded.design.fast_ships_parsecs = 0;
+    SetBuildQueue order{.colony = 0, .items = {-50, -1, -1, -1, -1, -1, -1}};
+    order.kept.push_back({.item = 0});
+    for (int k = 0; k < kRecord; ++k) {
+        order.kept[0].design[static_cast<std::size_t>(k)] = static_cast<std::uint8_t>(d.u8(0, k));
+    }
+    order.kept[0].design[0] = 'Q';
+    const CommandResult accepted = apply_command(ts, modded, {.player = 0, .order = order});
+    INFO(accepted.message);
+    CHECK(accepted.refusal != CommandRefusal::bad_design);
+    order.kept[0].design[0x14] = static_cast<std::uint8_t>(base + 3);
+    CHECK(apply_command(ts, modded, {.player = 0, .order = order}).refusal == CommandRefusal::bad_design);
+}
+
 TEST_CASE("design fill: an empty slot has no name, weapon or special system", "[sim][design_fill]") {
     DesignState s = empire(1);
     CHECK(design_slot_empty(s.players, 0, 2));
