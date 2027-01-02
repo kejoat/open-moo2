@@ -17,27 +17,6 @@
 			"why": "The grey stays as you wanted it, every measured word reads at least as well as in green, and the title looks of a piece. The work is about seven steps of a day each for an agent, after the mods of batch 174."
 		},
 		{
-			"id": "Q178",
-			"when": "now",
-			"issue": 2978,
-			"title": "Remake: which lettering shall the buttons of the game menu get?",
-			"asked": "2027-01-02",
-			"about": "You asked for cleaner words on the buttons of the menu behind GAME, close to the original. Three designers (Astra 6.3 High) each got a picture of the original's menu and drew three letterings, with all twelve words in English and German. All letters are our own. In Classic the original's letters stay.",
-			"options": [
-				{ "key": "A", "name": "Soft steel", "means": "The original's heavy uprights and thin bars, every letter drawn evenly. Slightly wider than today." },
-				{ "key": "B", "name": "Engraved narrow", "means": "Like A, a little narrower, with a brighter edge below the letters." },
-				{ "key": "C", "name": "Stamped", "means": "Between A and B, very close to the width of today." },
-				{ "key": "D", "name": "Square", "means": "Lower, wider letters with cut corners and a flat A." },
-				{ "key": "E", "name": "Stamped square", "means": "Like D, finer and a little narrower." },
-				{ "key": "F", "name": "Engraved tall", "means": "Tall, slim, rounded letters with more space between them." },
-				{ "key": "G", "name": "Nameplate", "means": "Tall letters with fine bars and small feet, like a metal nameplate." },
-				{ "key": "H", "name": "Slanted strong", "means": "Leaning and heavy, like the words on the map's lower bar." },
-				{ "key": "I", "name": "Slanted light", "means": "Leaning and slimmer." }
-			],
-			"recommend": "A",
-			"why": "It looks most like SAVE GAME in the original, and the blurred and uneven places of today are gone: compare the S, the G and the two dots of ZURÜCK. It also reads best from a distance. All three designers chose their version of this kind. If you want it to match the lower bar of the map, take H."
-		},
-		{
 			"id": "Q177",
 			"when": "now",
 			"issue": 2987,
@@ -69,6 +48,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S221", "issue": 2978, "date": "2027-01-02", "title": "Remake: the lettering of the game menu, first round of samples", "decision": "None of the nine samples. New ones stay close to the original's lettering, only cleaner: no new style, nothing slanted, size and height as in the original.", "effect": "Three designers draw a second round; the new samples are asked under a new number. Nothing is built before the choice." },
 		{ "id": "S220", "issue": 2986, "date": "2027-01-02", "title": "Remake: the scroll bar of the planets list", "decision": "A, the silver roller, with two changes: the buttons are 25 dots tall at both ends, so that the upper one ends with the heading row, and the handle has the three thicker grooves of version B.", "effect": "Remake only: the bar fills its place from edge to edge without gaps at the buttons. Classic is unchanged." },
 		{ "id": "S219", "issue": 3009, "date": "2027-01-02", "title": "Remake: which other colour schemes shall there be beside green?", "decision": "Light blue and sand, but the grey metal stays grey in every scheme. Only what is green today takes the other colour, and with it the title screen: the logo, the unfolding main menu, the scrolling text and the version number.", "effect": "The colour study is made anew for the screens named in the answer; the owner sees it before anything is built. Green stays the default, Classic is never touched." },
 		{ "id": "S218", "issue": 2962, "date": "2027-01-01", "title": "Mods with scripts: may a mod change the rules for just one empire or colony while a game runs?", "decision": "A: a mod may change rules for single empires and colonies. It names in advance what it may change, the numbers are set before the orders of a turn and hold for that turn only.", "effect": "Remake only, built in steps: first ten numbers such as growth, food and research. The game sets the limits, names the mod at the changed figure, and saves keep the changes. No script runs during a turn calculation or a battle." },
