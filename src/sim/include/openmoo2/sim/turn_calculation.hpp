@@ -112,10 +112,13 @@
 //     Without a switch, only in games of a campaign: a ship that came along from an earlier map keeps a better drive
 //     than its empire has, also without a group (#2885).
 //  22 2027-01-01, only in games of a campaign: the war after the player refused their own election comes when the lock
-//     of the treaty ends, and is told (#2326); a colony that an event gives is there although no place was kept for it
-//     (#2995), no treaty ends trade and research (#2996), and the weapons of an author's design have a rack (#2999)
-//     and a mount (#3000) of the game. Under a switch which older recordings may hold, a battle that the attacking
-//     guardian survives counts as undecided (fix.combat.guardian_must_fall, #2589).
+//     of the treaty ends, and is told (#2326), and trade, research and tribute with the other candidate last until
+//     then; a colony that an event gives is there although no place was kept for it (#2995), no treaty ends trade and
+//     research (#2996), and the weapons of an author's design have a rack (#2999) and a mount (#3000) of the game.
+//     Under a switch which older recordings may hold, a battle that the attacking guardian survives counts as
+//     undecided (fix.combat.guardian_must_fall, #2589).
+//     Without a switch, with more than 8 empires: an engineer aboard a ship of the monsters, the invaders or the
+//     guardian repairs it after a computed battle, as with 8 (#3013). No game gives them one by itself.
 #include <cstdint>
 
 namespace openmoo2::sim {
