@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -62,6 +63,30 @@ app::PlayRules rules_of(int other) {
     more(r.economy.barracks_morale, 1);
     more(r.economy.no_capital_morale, -1);
     more(r.economy.ai_production_bonus, 4);
+    // What buildings, technologies, governments and people give (#2943).
+    r.economy.building_food[21] += other;
+    r.economy.building_food[9] = other * 3;  // the shipped one gives nothing
+    r.economy.building_morale[20] += other;
+    r.economy.building_money_percent[39] += other * 10;
+    r.economy.building_clean_percent[32] += other * 10;
+    r.economy.building_integration += other * 40;
+    r.economy.replicator_industry += other;
+    r.economy.replicator_money += other;
+    r.economy.tech_barren_food += other;
+    r.economy.tech_morale += other;
+    r.economy.tech_low_government_morale += other;
+    r.economy.tech_money_percent += other * 10;
+    r.economy.tech_tolerance_percent += other * 25;
+    r.economy.government_food[6] += other;
+    r.economy.government_research[0] -= other;
+    r.economy.government_research[4] += other;
+    r.economy.government_ship_price[0] += other;
+    r.economy.scientist_research += other;
+    r.economy.mixed_races_morale -= other;
+    r.economy.head_tax += other;
+    r.economy.special_money[4] += other;
+    r.economy.pollution_loss_percent += other * 20;
+    more(r.economy.trade_goods_percent, 25);
     r.council.first_turn += other * 5;
     r.council.interval += other * 7;
     r.council.vote_divisor += other * 3;
@@ -351,8 +376,9 @@ TEST_CASE("rule pages: the numbers of colonies and money are those of the rules 
             const int left = c.state.colonies.i16(0, 0xE9);
             CHECK(c.state.colonies.u16(0, 8) == made - left);
             has(en, "pollution",
-                std::format("the workers make {}. {} does no harm, half of the rest is lost: {} are left.", made,
-                            e.pollution_tolerance[2], left));
+                std::format("the workers make {}. {} does no harm, {} of the rest is lost: {} are left.", made,
+                            e.pollution_tolerance[2],
+                            other == 0 ? std::string{"half"} : std::format("{}%", e.pollution_loss_percent), left));
             has(de, "pollution", std::format("Es bleiben {}.", left));
             for (const std::int32_t clean : e.pollution_tolerance) {
                 has(en, "pollution", std::format(": {} without harm", clean));
@@ -431,6 +457,82 @@ TEST_CASE("rule pages: the numbers of colonies and money are those of the rules 
         has(en, "command", "each missing point costs 10 MC a turn.");
         has(de, "command", "jeder fehlende Punkt kostet 10 MC je Spielzug.");
         has(en, "governments", std::format("R475R: spy defence +{}", rules.espionage.gov_defence[2]));
+    }
+}
+
+// What buildings, technologies, governments and people give (#2943): as a colony feels it, whatever the numbers are.
+TEST_CASE("rule pages: what a colony gets stands on the pages as the rules have it (#2943)", "[app][book]") {
+    constexpr int kFood = 0xE7, kResearch = 0xEB, kMoney = 0xED, kMorale = 7, kBuildings = 0x136, kTech = 0x117;
+    for (const int other : {0, 1, 2}) {
+        CAPTURE(other);
+        const app::PlayRules rules = rules_of(other);
+        const auto en = Reader(rules).pages();
+        const auto de = Reader(rules, Language::german).pages();
+        const sim::EconomyRules& e = rules.economy;
+        // A field of a colony of eight, one of them a farmer, with a change.
+        const auto field = [&](int at, const std::function<void(Colony&)>& change) {
+            Colony c(e);
+            c.rules.government_morale = {};
+            c.rules.barracks_morale = {};
+            c.state.players.w8(0, 0x89F, 2);  // no share of work or money
+            c.people(8);
+            c.state.colonies.w32(0, 0xC, 1U << 9);
+            change(c);
+            sim::Economy(c.state, c.rules).colony_pass(0);
+            return at == kMorale ? c.state.colonies.i8(0, at) : c.state.colonies.i16(0, at);
+        };
+        const auto gains = [&](int at, const std::function<void(Colony&)>& change) {
+            return field(at, change) - field(at, [](Colony&) {});
+        };
+        const auto building = [](int b) { return [b](Colony& c) { c.state.colonies.w8(0, kBuildings + b, 1); }; };
+        const auto technology = [](int t) { return [t](Colony& c) { c.state.players.w8(0, kTech + t, 3); }; };
+        const bool shipped = other == 0;
+        has(en, "food", std::format("T87T\": {} food a turn without a single farmer", gains(kFood, building(21))));
+        has(de, "food", std::format("T178T\": {} Nahrung je Spielzug", gains(kFood, building(43))));
+        CHECK(says(en, "food", "\"T32T\": ") == !shipped);  // a building that gives food only with other numbers
+        has(en, "food", std::format("farmers harvest {} food", shipped ? "1" : other == 1 ? "1.5" : "2"));
+        has(de, "food", std::format("Farmer ernten {} Nahrung", shipped ? "1" : other == 1 ? "1,5" : "2"));
+        has(en, "food", std::format("1 food for {} points and {} MC", e.replicator_industry, e.replicator_money));
+        has(en, "morale", std::format("T86T: {:+}%", 5 * gains(kMorale, building(20))));
+        has(en, "morale", std::format("T141T: {:+}%", 5 * gains(kMorale, building(31))));
+        has(en, "morale", std::format("T195T: {:+}% everywhere", 5 * gains(kMorale, technology(195))));
+        has(de, "morale", std::format("T147T\": {:+} % unter", 5 * gains(kMorale, technology(147))));
+        has(en, "morale", std::format("Several races: {}%", 5 * e.mixed_races_morale));
+        has(en, "jobs", std::format("for a scientist {} points.", field(kResearch, [](Colony& c) {
+                                        c.state.colonies.w32(0, 0xC, (2U << 7) | (1U << 9));
+                                    })));
+        has(en, "jobs", std::format("Government: {}% to +100%", -50 - 5 * other));
+        has(en, "pollution", shipped ? "half is lost." : std::format("{}% is lost.", e.pollution_loss_percent));
+        has(de, "pollution",
+            shipped ? "geht die Hälfte verloren." : std::format("gehen {} % verloren.", e.pollution_loss_percent));
+        has(en, "pollution", std::format("T142T\": takes {}% of the pollution away.", 50 + 10 * other));
+        has(en, "pollution", "T19T\": takes 75% of the pollution away.");
+        has(en, "pollution", "T50T\": no loss at all.");
+        has(en, "pollution", shipped ? "bears twice as much." : std::format("bears {}% more.", 100 + 25 * other));
+        has(en, "conquered", "T5T\": one in 2 turns");  // 240 by 120, 160 and 200
+        has(en, "governments",
+            std::format("R474R: research {}%, ships at {} of the price", -50 - 5 * other,
+                        shipped      ? "2/3"
+                        : other == 1 ? "3/4"
+                                     : "5/6"));
+        has(de, "governments", std::format("R474R: Forschung {} %, Schiffe zu", -50 - 5 * other));
+        has(en, "governments", "T42T: research -25%, ships at 1/3 of the price");
+        has(en, "governments", "T92T: command points +50%, spy defence ");
+        has(en, "governments",
+            shipped ? "R476R: research and taxes +50%, spy defence "
+                    : std::format("R476R: research +{}%, taxes +50%, spy", 50 + 5 * other));
+        has(en, "governments", "T65T: research and taxes +75%");
+        has(en, "governments",
+            shipped ? "R477R: food and industry +50%" : std::format("R477R: food +{}%, industry +50%", 50 + 5 * other));
+        has(de, "governments", "T77T: Nahrung und Industrie +100 %");
+        has(en, "income", std::format("Inhabitant: {} MC", shipped ? "1" : other == 1 ? "1.25" : "1.5"));
+        has(en, "income", std::format("Gold, gems: {} MC, 10 MC", 5 + other));
+        CHECK(gains(kMoney, [](Colony& c) { c.state.planets.w8(0, 0xF, 4); }) == 5 + other);
+        has(en, "income", std::format("T164T: +{}% of that", 50 + 10 * other));
+        has(en, "income", "T135T: +100% of that");
+        has(de, "income", std::format("T75T: +{} % davon, überall", 50 + 10 * other));
+        has(en, "trade-goods",
+            shipped ? "two points give 1 MC." : std::format("100 points give {} MC.", 50 + 25 * other));
     }
 }
 

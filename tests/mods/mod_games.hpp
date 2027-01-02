@@ -184,6 +184,25 @@ inline void fill_with_everything(sim::TurnState& ts, int kind) {
             ts.colonies.w8(c, kBuildings + b, (b + kind) % 7 == 0 ? 0 : 1);
         }
     }
+    // Androids and natives in each job, and people of another empire, here and there without the building that keeps
+    // the peace among them (#2943).
+    constexpr int kPeople = 0x0A, kWords = 0x0C, kPeaceBuilding = 1;
+    const sim::EmpireLayout& layout = sim::layout_of(ts.players);
+    for (int c = 0; c < ts.num_colonies; ++c) {
+        const int owner = ts.colonies.i8(c, 0);
+        if (owner < 0 || ts.colonies.u8(c, kPeople) < 5) {
+            continue;
+        }
+        if (c % 2 == 0) {
+            ts.colonies.w8(c, kBuildings + kPeaceBuilding, 0);
+        }
+        for (int k = 0; k < 4; ++k) {
+            const int who = k == 0 ? (owner + 1) % empires : (k + c) % 4 == 0 ? layout.native() : layout.android();
+            const std::uint32_t word = ts.colonies.u32(c, kWords + 4 * k) & ~0x18FU;
+            ts.colonies.w32(c, kWords + 4 * k,
+                            word | static_cast<std::uint32_t>(who) | (static_cast<std::uint32_t>(k % 3) << 7));
+        }
+    }
     // Kind 3: peace, treaties of every sort, and all stars taken. The council does not meet for all that.
     for (int s = 0; s < ts.num_stars && kind == 3; ++s) {
         constexpr int kMark = 0x14;

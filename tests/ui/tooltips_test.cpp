@@ -220,6 +220,7 @@ TEST_CASE("tooltips: the industry adds up from what is made to what is left (#17
     CHECK(ui::production_line(v, 1, Language::english, 0) == "Industry: 9 made");
     v.pollution = 2;
     v.replicated = 3;
+    v.replicator_industry = 2;
     v.industry_taxed = 4;
     v.production[1].spent = 1;
     CHECK(
@@ -228,6 +229,9 @@ TEST_CASE("tooltips: the industry adds up from what is made to what is left (#17
     CHECK(ui::production_line(v, 1, Language::german, 1) ==
           "Industrie: 21 erzeugt\n2 durch Verschmutzung verloren\n6 in 3 Nahrung umgewandelt\n4 als Steuer gezahlt\n"
           "1 Unterhalt\n8 bleiben zum Bauen");
+    v.replicator_industry = 5;  // the price of a mod (#2943)
+    CHECK(ui::production_line(v, 1, Language::english, 0).find("30 made\n2 lost to pollution\n15 turned into 3 food") !=
+          std::string::npos);
     // Less than the upkeep: what is missing.
     sim::ColonyView poor;
     poor.production[1] = {.total = 1, .spent = 3, .net = 0};
@@ -277,6 +281,7 @@ TEST_CASE("tooltips: \"made\" is the industry before pollution, food and tax (#1
             v.production[1].spent = static_cast<std::uint8_t>(with.colonies.u8(col, 0xF0));
             v.pollution = static_cast<std::int16_t>(with.colonies.i16(col, 0x08));
             v.replicated = static_cast<std::uint8_t>(with.colonies.u8(col, 0x114));
+            v.replicator_industry = rules.replicator_industry;
             v.industry_taxed = static_cast<std::int16_t>(with.colonies.i16(col, 0x127));
             polluted += v.pollution > 0 ? 1 : 0;
             replicated += v.replicated > 0 ? 1 : 0;

@@ -25,6 +25,7 @@ struct Tally {
     int refused = 0;  // by the readers of the tables or by the start of a game
     int played = 0;
     int stopped = 0;  // a turn said that it cannot go on, and why
+    std::string why{};
 };
 
 // One whole table at the lowest (even `which`) or highest value it allows.
@@ -73,7 +74,10 @@ void play(std::uint32_t seed, int turns, Tally& tally, RuleChangeLines numbers =
         return;
     }
     ++tally.played;
-    tally.stopped += test::play_turns(*game, *app::play_rules(session), turns) ? 0 : 1;
+    if (std::string why; !test::play_turns(*game, *app::play_rules(session), turns, &why)) {
+        ++tally.stopped;
+        tally.why += "\nstopped by: " + why + "\n  " + text;
+    }
 }
 
 }  // namespace
@@ -93,7 +97,7 @@ TEST_CASE("random mods: many games for a long time", "[.random-mods]") {
     for (std::uint32_t k = 0; k < 25; ++k) {
         play(Catch::getSeed() * 1000 + k, 60, tally);
     }
-    WARN(tally.played << " played, " << tally.refused << " refused, " << tally.stopped << " stopped");
+    WARN(tally.played << " played, " << tally.refused << " refused, " << tally.stopped << " stopped" << tally.why);
 }
 
 // Every table at its limits, one after the other: ten games of 60 turns for each --rng-seed N, from game N * 10 on.
@@ -104,5 +108,5 @@ TEST_CASE("random mods: each table at its limits", "[.limit-mods]") {
             play(which + 1, 60, tally, table_at_a_limit(which));
         }
     }
-    WARN(tally.played << " played, " << tally.refused << " refused, " << tally.stopped << " stopped");
+    WARN(tally.played << " played, " << tally.refused << " refused, " << tally.stopped << " stopped" << tally.why);
 }
