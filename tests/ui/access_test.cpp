@@ -706,12 +706,13 @@ TEST_CASE("access: a colony in trouble has a sign in the list of the colonists' 
 
 TEST_CASE("access: every message box and the choice of a campaign can be larger", "[ui][access]") {
     for (const char* name : {"titled-box", "summary-box", "scrap-report", "bombing-report", "run-turns", "garrison-box",
-                             "leader-offer", "monster-demand", "choice-box", "campaign-result"}) {
+                             "leader-offer", "monster-demand", "choice-box", "campaign-result", "mod-orders"}) {
         INFO(name);
         CHECK(ui::is_zoomable_box(name));
     }
     // Windows with a list of their own, and what lies over a live map, stay.
-    for (const char* name : {"star-system-popup", "fleet-panel", "notes", "find", "rules-change"}) {
+    // The card at the end of a campaign is a table that fills the picture (docs/design/accessibility.md).
+    for (const char* name : {"star-system-popup", "fleet-panel", "notes", "find", "rules-change", "campaign-card"}) {
         INFO(name);
         CHECK_FALSE(ui::is_zoomable_box(name));
     }

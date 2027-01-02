@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -24,6 +25,8 @@
 #include "openmoo2/core/config_file.hpp"
 #include "openmoo2/core/game_options.hpp"
 #include "openmoo2/platform/platform.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/mod_orders_screen.hpp"
@@ -562,5 +565,56 @@ TEST_CASE("orders of a mod: umlauts in every text of the note (needs MOO2_LBX_DI
         const render::Point first{ui::kModOrdersList.at.x + 38, ui::kModOrdersList.at.y + 75};
         CHECK(same(drawn({.lines = {{.text = std::string{text}, .given = true}}}, true, {}, {}),
                    drawn({.lines = {{.text = "", .given = true}}}, true, text, first)));
+    }
+}
+
+TEST_CASE(
+    "orders of a mod: with larger boxes the note is twice as large, and its buttons are hit there (#3042, needs "
+    "MOO2_LBX_DIR)",
+    "[app][mods][script][orders][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    struct Small {  // other tests have the usual boxes again
+        ~Small() { ui::set_access_look({}, Language::english); }
+    } const small;
+    for (const Language language : {Language::english, Language::german}) {
+        ui::set_access_look({.large_boxes = true}, language);
+        for (const render::Size canvas : {render::Size{640, 480}, render::Size{1280, 960}}) {
+            CAPTURE(canvas.w);
+            Menu game(dir, save::SidecarMode::modern);
+            const auto art = ui::load_metal_art(*game.session.assets);
+            REQUIRE(art.has_value());
+            game.stack.set_canvas(canvas);
+            const bool de = language == Language::german;
+            const ui::ModOrdersNote note{.whose = "Mod \"One\"",
+                                         .when = de ? "Spielzug 1" : "Turn 1",
+                                         .words = de ? "1 Befehl wurde gegeben." : "1 order was given.",
+                                         .lines = {{.text = de ? "Steuersatz 30 %" : "tax rate 30%", .given = true}}};
+            game.stack.push(std::make_unique<ui::ModOrdersScreen>(*art, note, language, ui::ModOrdersScreen::Hooks{}));
+            settle(game.stack);
+            picture(game.stack, canvas, std::format("note-large-{}-{}", canvas.w, de ? "de" : "en"));
+            const auto* shown = dynamic_cast<const ui::ModOrdersScreen*>(game.stack.top());
+            REQUIRE(shown != nullptr);
+            const render::Rect b = shown->button(ui::ModOrdersButton::show);
+            const render::Point middle = shown->in_picture(render::Point{b.x + b.w / 2, b.y + b.h / 2});
+            // Where that is seen: twice as large in the middle of its place, when the picture has room for it.
+            render::Rect box = ui::kModOrdersPanel.rect();
+            const render::Point corner = shown->in_picture(render::Point{box.x, box.y});
+            box.x = corner.x;
+            box.y = corner.y;
+            const auto zoom = ui::zoom_for(box, canvas);
+            REQUIRE(zoom.has_value() == (canvas.w > 640));
+            const render::Point seen = !zoom ? middle
+                                             : render::Point{zoom->dest.x + (middle.x - box.x) * zoom->factor,
+                                                             zoom->dest.y + (middle.y - box.y) * zoom->factor};
+            if (zoom) {
+                CHECK(std::abs(seen.y - middle.y) > b.h);  // a click that is not mapped back hits nothing
+            }
+            click(game.stack, seen);
+            CHECK(shown->shows_list());
+            picture(game.stack, canvas, std::format("note-large-list-{}-{}", canvas.w, de ? "de" : "en"));
+        }
     }
 }
