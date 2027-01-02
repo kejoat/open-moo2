@@ -21,7 +21,7 @@ Remake; Classic ist das Original und öffnet ihren Ordner nie.
 
 ## Was heute geht
 
-- **Zahlen der Regeln:** 374 Tabellen mit mehr als 10.000 Zahlen: Kosten und Platz von Bauteilen, Schaden, Gebäude und was sie bringen, Forschung, Wachstum,
+- **Zahlen der Regeln:** 395 Tabellen mit mehr als 10.000 Zahlen: Kosten und Platz von Bauteilen, Schaden, Gebäude und was sie bringen, Forschung, Wachstum,
   Wahrscheinlichkeiten von Ereignissen, die Galaxie, der Rat, die Computergegner.
 - **Schalter der Regeln:** die aus dem Fenster mit den Regeln vor einem neuen Spiel, siehe unten.
 - **Musik und Töne:** WAV-, FLAC- und OGG-Dateien an Stelle von 28 Musikstücken und 51 Tönen.

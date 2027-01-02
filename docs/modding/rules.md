@@ -176,4 +176,5 @@ later new games as long as your mod decides that line. When he picks a preset, t
   and the widest shapes together can still ask for a map that is too wide.
 - **Rule options** (the Rules window before a new game) work on top of your numbers. Your mod can set them, too, but the player can change each of them ("Switches" above).
 - Try a new mod for some turns. The limits keep the game from breaking, not from becoming dull.
-- A name that is once in this list stays valid in later versions of the game.
+- A name that is once in this list stays valid in later versions of the game. An older version refuses a name it does not know: for the numbers of "What a colony gets" and "Battle behaviour"
+  write `"needs_game": "0.174.0"` into `mod.json`, then it says why.

@@ -21,7 +21,7 @@ is the original game and never opens their folder.
 
 ## What works today
 
-- **Numbers of the rules:** 374 tables with more than 10,000 numbers: cost and space of parts, damage, buildings and what they give, research, growth, chances of
+- **Numbers of the rules:** 395 tables with more than 10,000 numbers: cost and space of parts, damage, buildings and what they give, research, growth, chances of
   events, the galaxy, the council, the computer players.
 - **Switches of the rules:** those of the Rules window before a new game, for example a galaxy without wormholes. The player can still change each of them: [`rules.md`](rules.md#switches).
 - **Music and sounds:** WAV, FLAC and OGG files in place of 28 pieces and 51 sounds.
