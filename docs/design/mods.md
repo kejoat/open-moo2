@@ -469,7 +469,7 @@ patch. Other projects: a list of abilities, not checked. Ours: read in the code 
 | **Films** | whole archives | yes | no | put off by the owner (16.3) |
 | **Display options set by a mod** | yes | yes | no, on purpose: the settings belong to the player | only what the game tells about enemy spies, which is a rule: piece 13 |
 | **Scripts at moments of the game** | four fixed places: before the choice of the race, after the galaxy is made, at a key, in a battle; none at the end of a turn | moments of the game | start and end of a turn, colonies, technologies, battles fought, answers of the player ([`scripting.md`](scripting.md) 12) | more moments: piece 18. Before the race is chosen, pieces 1 and 15 do it without a script |
-| **What a script sees** | nearly everything, also raw records | a wide look | sums of each empire (money, people, fleets, treaties) | single stars, planets, colonies, ships, designs, leaders, spies, people on the way: piece 10 |
+| **What a script sees** | nearly everything, also raw records | a wide look | sums of each empire (money, people, fleets, treaties), and since piece 10 single stars, planets, colonies, ships, designs, leaders, spies, people on the way | nothing |
 | **What a script changes** | stars, planets, ships, leaders, technologies, when a galaxy is made or with a cheat | rules worked out by a script | money, research, people, technologies, relations, finds on planets | ships, buildings, leaders: piece 18. Rules: the question in 16.3, piece 21 |
 | **The galaxy made or changed by a script** | changed right after it is made | made and changed | no | piece 11 |
 | **Reports, advice, questions** | box of text at a key, ten keys | not named | pages with tables and bars, panels beside four screens, questions with answers, orders for the player behind a button or at the start of a turn (#2847) | a panel beside a battle: piece 22 |
@@ -542,7 +542,7 @@ In the order of their use for players and authors. Each is one hand-in of one ag
 | 7, #2948 | **Values: weapons and drives** | speeds, reach, arcs, racks, missiles, fighters | M | | D |
 | 8, #2949 | **Values: devices, defence** | cloaks, shields, repair, bases, batteries and garrisons of planets | M | 7 | D |
 | 9, #2950 | **Values: boarding, ground, flow** | raids, tanks and militia, commandos, bombs, rounds of a battle | M | 8 | D |
-| 10, #2951 | **A script sees single things** | stars, planets, colonies, ships, designs, leaders, spies, people on the way; the same words as the lists of #2847 | M | #2847 | E |
+| 10, #2951, **built** | **A script sees single things** | stars, planets, colonies, ships, designs, leaders, spies, people on the way; the same words as the lists of #2847 | M | #2847 | E |
 | 11, #2952 | **A script and the galaxy** | the moment `galaxy_made` before the first turn: planets, finds, colour and size of stars, later stars themselves | M | 10 | E |
 | 12, #2953 | **Several files for a script** | `script/lib/NAME.lua`, `use("NAME")` | S | #2805 | E |
 | 13, #2954 | **Values: command, scanners, spies** | with the number of foreign spies shown, as about, or not at all | M | 3 | B |
@@ -584,7 +584,7 @@ The tool writes pictures only from the author's own copy to his own disk; our sa
 
 **Scripts (10 to 12, 18, 21 to 23).** All in the closed room, with the counted work, one fault ends the script, the yes of the player, the state in `MSCR`.
 
-- *Seeing (10):* the rule script sees the whole game (S17, B3), the windows still only the player's copy. Lists are numbered from 1 and sorted by place, each answer is a plain value, no record gets out. A test takes each field once.
+- *Seeing (10):* the rule script sees the whole game (S17, B3), the windows still only the player's copy. Lists are numbered from 1 and sorted by place, each answer is a plain value, no record gets out. A test takes each field once, with a secret of an empire the player has never met: the rule script is told it, no window is. Built: [`scripting.md`](scripting.md) section 12.
 - *Galaxy (11):* changes go through the same checks as the orders of campaigns (`change_planet`), then the galaxy is read again as a whole: every home can be reached, has its planets, and no count leaves its table; else the galaxy stays as it was made and the script has ended with a sentence. The dice are the script's own.
   In a network game the host makes the galaxy, as always.
 - *Files (12):* only names inside the mod, at most 16, all together inside the 64 KiB of a script, each loaded once; they belong to the text that the player says yes to. No `require`, no path.

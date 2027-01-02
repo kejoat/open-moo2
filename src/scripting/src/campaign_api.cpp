@@ -278,7 +278,8 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::leader_name, "leader_name", true, kYesNo, kInList, "the name of a leader there", kWindows, true, 3},
     look(F::every_star, "stars", kCount, {}, "how many stars the game has"),
     look(F::any_star, "star", kMaybe, kAnyStar,
-         "of a star; owner: who has most colonies there, 0 = nobody; wormhole: the star at its other end, 0 = none; "
+         "of a star; owner: who has more colonies and outposts there than others, 0 = nobody; wormhole: the star at "
+         "its other end, 0 = none; "
          "nebula, guarded: 1 = yes"),
     look(F::explored_by, "explored", kYesNo, kWhoStar, "the empire has seen the star"),
     look(F::ships_in_orbit, "ships_at", kCount, kSideStar, "ships in orbit of the star; who 0 = those of no empire"),
