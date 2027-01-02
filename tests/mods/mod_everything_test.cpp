@@ -226,28 +226,31 @@ TEST_CASE("mod everything: the samples of the page for authors pass the trial", 
     std::ifstream in(OPENMOO2_SOURCE_DIR "/docs/modding/package.md", std::ios::binary);
     REQUIRE(in);
     const std::string page{std::istreambuf_iterator<char>(in), {}};
-    int mains = 0, windows = 0;
+    int mains = 0, windows = 0, orders = 0;
     constexpr std::string_view kBegins = "```lua", kEnds = "```";
     for (std::size_t at = page.find(kBegins); at != std::string::npos; at = page.find(kBegins, at + 1)) {
         const std::size_t from = at + kBegins.size(), to = page.find(kEnds, from);
         REQUIRE(to != std::string::npos);
         const std::string text = page.substr(from, to - from);
         INFO(text);
-        const bool window =
-            text.find("on(\"page\"") != std::string::npos || text.find("on(\"panel\"") != std::string::npos;
-        const bool panel = text.find("on(\"panel\"") != std::string::npos;
+        // At the beginning of a line: a comment can name a moment, too.
+        const auto listens = [&text](std::string_view moment) {
+            return text.find(std::format("\non(\"{}\"", moment)) != std::string::npos;
+        };
+        const bool panel = listens("panel"), window = panel || listens("page");
         test::ModFiles files = test::mod_files(
             "test.sample", "",
-            std::format(R"("variables": [{{"id": "debt", "type": "counter", "max": 50, "each_empire": true}}]{})",
+            std::format(R"("variables": [{{"id": "debt", "type": "counter", "max": 50, "each_empire": true}}]{}{})",
                         !window ? ""
                         : panel ? R"(, "shown": ["debt"], "panels": ["map", "colony", "colonies", "fleets"])"
-                                : R"(, "shown": ["debt"])"));
+                                : R"(, "shown": ["debt"])",
+                        listens("press") ? R"(, "orders": ["press", "my_turn"])" : ""));
         std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
         for (auto& [name, words] : files) {
             if (name.starts_with("text/")) {
                 words = R"({"title": "Sample", "loan": "L", "settlers": "S", "loan.ask": "A", "loan.take": "T",
 "loan.leave": "N", "debt.head": "H", "debt.text": "{1}", "debt.bar": "B", "turn": "T", "income": "I", "debt": "D {1}",
-"here": "{1}", "people": "P"})";
+"here": "{1}", "people": "P", "idle.build": "G"})";
             }
         }
         files.emplace_back("script/main.lua", window ? "on(\"turn_end\", function() end)" : text);
@@ -262,9 +265,11 @@ TEST_CASE("mod everything: the samples of the page for authors pass the trial", 
         CHECK(report.problems.empty());
         CHECK_FALSE(report.cut_short);
         ++(window ? windows : mains);
+        orders += read.mod->wants_orders() ? 1 : 0;
     }
     CHECK(mains >= 3);
     CHECK(windows >= 1);
+    CHECK(orders >= 1);
 }
 
 // A measure, not a test: openmoo2_tests "[.everything-perf]". Thirteen empires, eight mods that use everything, each
