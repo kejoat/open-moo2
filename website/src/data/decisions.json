@@ -2,22 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q177",
-			"when": "now",
-			"issue": 2987,
-			"title": "Remake: which version of today's scroll bar shall the colonies list get?",
-			"asked": "2027-01-02",
-			"about": "You like today's blue bar best, so the nine earlier samples are gone. These four keep its look and only tidy it up: buttons, rail and handle now stand on one exact centre line, the upper button is level with the heading row, and the lower one fits the bottom frame better. Silver stays visible above and below the blue. Classic stays as it is.",
-			"options": [
-				{ "key": "5", "name": "Closest to today", "means": "The lower button sits a little higher than in the others, with a bright edge below it." },
-				{ "key": "6", "name": "Even ends", "means": "Thin steel edges around both buttons and a bright edge under each. The lower button runs cleanly into the bottom frame." },
-				{ "key": "7", "name": "Plain steel", "means": "Wider plain silver areas between the buttons and the rail, no bright edge." },
-				{ "key": "8", "name": "Plain steel with a bright edge", "means": "Like 7, with a bright edge under each button." }
-			],
-			"recommend": "6",
-			"why": "Its two ends match each other best, and the lower button fits cleanly into the bottom frame."
-		},
-		{
 			"id": "Q175",
 			"when": "now",
 			"issue": 2984,
@@ -33,6 +17,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S223", "issue": 2987, "date": "2027-01-02", "title": "Remake: the scroll bar of the colonies list", "decision": "Today's blue bar stays and is tidied: everything on one centre line, buttons level with the heading row and the bottom frame, equal steel edges left and right, and softly rounded ends of the track. The handle stays square and is one dot wider; at the ends the steel lies over it.", "effect": "Remake only: the list looks as you know it, but even and part of the screen. Classic is unchanged." },
 		{ "id": "S222", "issue": 3009, "date": "2027-01-02", "title": "Remake: how light blue and sand look", "decision": "As in the pictures, with the grey left grey. Two additions: in light blue the scrolling text of the title keeps its original colour, in sand it gets another one that stands out from the sand; and the chosen line on the research screen follows the scheme, too, stronger in colour instead of brighter when it would get too white.", "effect": "Remake only, green stays the default. The two additions are drawn first, the building begins beside it." },
 		{ "id": "S221", "issue": 2978, "date": "2027-01-02", "title": "Remake: the lettering of the game menu, first round of samples", "decision": "None of the nine samples. New ones stay close to the original's lettering, only cleaner: no new style, nothing slanted, size and height as in the original.", "effect": "Three designers draw a second round; the new samples are asked under a new number. Nothing is built before the choice." },
 		{ "id": "S220", "issue": 2986, "date": "2027-01-02", "title": "Remake: the scroll bar of the planets list", "decision": "A, the silver roller, with two changes: the buttons are 25 dots tall at both ends, so that the upper one ends with the heading row, and the handle has the three thicker grooves of version B.", "effect": "Remake only: the bar fills its place from edge to edge without gaps at the buttons. Classic is unchanged." },
