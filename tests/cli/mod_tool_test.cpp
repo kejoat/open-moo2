@@ -356,3 +356,28 @@ TEST_CASE("mod tool: own rule tables beyond a limit are taken as the game takes 
     CHECK(has(own_twice.out, "branch 4 stands twice, the game shows branch"));
     fs::remove_all(root);
 }
+
+TEST_CASE("mod tool: the switches a mod sets, and those there are (#2942)", "[cli][mods]") {
+    const fs::path root = test::unique_root("openmoo2-mod-switches");
+    const fs::path folder =
+        made_folder(root / "made", "switches.json",
+                    R"({"switches": {"opt.galaxy.no_wormholes": true, "fix.ui.score_icons": false}})");
+    const Run plain = run({"mod", "check", folder.string()});
+    CHECK(plain.code == 0);
+    CHECK(has(plain.out, "opt.galaxy.no_wormholes: on instead of off (No wormholes)"));
+    CHECK(has(plain.out, "fix.ui.score_icons: off instead of on"));
+    CHECK_FALSE(has(plain.out, "changes nothing"));
+    const Run json = run({"--json", "mod", "check", folder.string()});
+    CHECK(has(json.out, R"({"name": "opt.galaxy.no_wormholes", "value": true, "before": false})"));
+    std::ofstream(folder / "rules" / "switches.json") << "{\"switches\": {\n\"opt.galaxy.no_hole\": true}}";
+    const Run bad = run({"mod", "check", folder.string()});
+    CHECK(bad.code == 1);
+    CHECK(has(bad.err, "rules/switches.json, line 2: there is no switch \"opt.galaxy.no_hole\""));
+    std::ostringstream out, err;
+    CHECK(cli::Tool{}.run(std::vector<std::string_view>{"mod", "switches", "opt.galaxy."}, out, err) == 0);
+    CHECK(has(out.str(), "opt.galaxy.no_wormholes: off (No wormholes)"));
+    CHECK(has(out.str(), "not together with"));
+    CHECK_FALSE(has(out.str(), "opt.galaxy.wide:"));
+    CHECK(cli::Tool{}.run(std::vector<std::string_view>{"mod", "switches", "nothing"}, out, err) == 1);
+    fs::remove_all(root);
+}
