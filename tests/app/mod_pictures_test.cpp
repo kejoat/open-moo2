@@ -138,6 +138,7 @@ TEST_CASE("mod pictures: the lower mod has the picture, and the window says so (
     CHECK(rows[0].text.find("Replaces 2 pictures. Pictures take effect as soon as this window is closed.") !=
           std::string::npos);
     CHECK(rows[0].text.find("Title of test.two stands lower and decides 1 of them.") != std::string::npos);
+    CHECK(rows[0].details.find("Replaces 2 pictures.") != std::string::npos);  // DETAILS, too (#3029)
     CHECK(rows[1].text.find("Replaces 1 picture.") != std::string::npos);
     std::swap(p.session.mods[0], p.session.mods[1]);
     p.look();
@@ -229,6 +230,89 @@ TEST_CASE("mod pictures: an open map shows them at once (#2945)", "[app][mods][p
     map.pictures_changed();
     CHECK(map.art() != old);
     CHECK(map.art()->frame->bytes.front() == 1);
+}
+
+// Before the switch moves the mod is read to its end: nobody allows the script of one that cannot be used (#3029).
+TEST_CASE("mod pictures: one with a wrong picture never asks about its script (#3029)", "[app][mods][pictures]") {
+    Player p;
+    const auto with_script = [](const std::string& id, const std::string& picture) {
+        test::ModFiles files = mod_files(id, "");
+        files.emplace_back("script/main.lua", "local a = 1");
+        files.emplace_back("pictures/buffer0/149.png", picture);
+        return files;
+    };
+    test::write_mod(p.root / "mods" / "bad.ommod", with_script("test.bad", png(7, 33)));  // that one is 5 x 5
+    test::write_mod(p.root / "mods" / "good.ommod", with_script("test.good", png(5, 33)));
+    const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(p.options, p.session, app::ModLook::heads));
+    REQUIRE(shelf->files.size() == 2);
+    REQUIRE(shelf->files[0].heads);
+    REQUIRE(shelf->files[0].id() == "test.bad");
+    CHECK(app::mod_rows(*shelf, p.session)[0].usable);  // its head says nothing wrong
+    const auto actions = app::mod_actions(p.session, shelf);
+    CHECK_FALSE(actions.ask(0, [] {}));
+    const auto rows = actions.toggle(0);
+    CHECK_FALSE(rows[0].usable);
+    CHECK_FALSE(rows[0].on);
+    CHECK(rows[0].text.find("the picture has 7 x 7 dots") != std::string::npos);
+    CHECK(actions.ask(1, [] {}));  // the other one is asked about
+}
+
+// Pictures that were read are kept between two looks, but not without end, and not for other data (#3029).
+TEST_CASE("mod pictures: what is kept of them has a limit and goes with the data (#3029)", "[app][mods][pictures]") {
+    Player p;
+    app::forget_read_mods();
+    for (const char* name : {"a", "b", "c"}) {
+        test::ModFiles files = mod_files(std::string{"test."} + name, "");
+        files.emplace_back("pictures/buffer0/148.png", png(7, 33));
+        const fs::path file = p.root / "mods" / (std::string{name} + ".ommod");
+        test::write_mod(file, files);
+        fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours{1});
+    }
+    struct Most {
+        std::uint64_t before = app::most_kept_picture_bytes();
+        ~Most() { app::most_kept_picture_bytes() = before; }
+    } most;
+    CHECK(app::look_at_mods(p.options, p.session).files.size() == 3);
+    const std::uint64_t all = app::kept_picture_bytes();
+    CHECK(all > 0);
+    int reads = app::mods_read();
+    static_cast<void>(app::look_at_mods(p.options, p.session));
+    CHECK(app::mods_read() == reads);
+    app::forget_read_mods();
+    CHECK(app::kept_picture_bytes() == 0);
+    app::most_kept_picture_bytes() = all * 2 / 3;
+    for (int n = 0; n < 3; ++n) {
+        const auto shelf = app::look_at_mods(p.options, p.session);
+        CHECK(app::kept_picture_bytes() <= all * 2 / 3);
+        for (const app::ModFile& f : shelf.files) {  // whoever asks gets all of them
+            REQUIRE(f.read.mod);
+            CHECK(f.read.mod->pictures.front().entry);
+        }
+    }
+    // Another picture in the same folder of data: the next start of the program measures anew.
+    app::most_kept_picture_bytes() = most.before;
+    static_cast<void>(app::look_at_mods(p.options, p.session));
+    p.session.assets.reset();
+    p.session.files.reset();
+    std::vector<formats::Bytes> small(265, test::square_picture(1, 3));
+    test::write_galaxy_file(p.data / "BUFFER0.LBX", test::make_lbx(small));
+    app::begin_start();
+    p.session.files = std::make_unique<content::DataFiles>(p.data);
+    CHECK_FALSE(app::look_at_mods(p.options, p.session).files[0].read.mod);
+}
+
+// The time of an empty folder is no time (#3029); only the builds with checks say so.
+TEST_CASE("mod pictures: an empty folder is no mod and no fault (#3029)", "[app][mods][pictures]") {
+    Player p;
+    const fs::path empty = p.root / "empty";
+    fs::create_directories(empty);
+    p.options.mods = {empty.string()};
+    for (int n = 0; n < 2; ++n) {
+        const auto shelf = app::look_at_mods(p.options, p.session);
+        REQUIRE(shelf.files.size() == 1);
+        CHECK_FALSE(shelf.files[0].read.mod);
+        CHECK(shelf.files[0].read.problems.front().text.en.find("mod.json") != std::string::npos);
+    }
 }
 
 // An author's folder: decoding all its pictures at each look would make him wait, and a change must be seen.

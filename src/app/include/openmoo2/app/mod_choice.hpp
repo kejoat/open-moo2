@@ -90,6 +90,11 @@ enum class ModLook : std::uint8_t {
 };
 [[nodiscard]] ModShelf look_at_mods(const Options& options, const Session& session, ModLook look = ModLook::whole,
                                     std::shared_ptr<Patience> patience = nullptr);
+// What was read of the mods is kept between two looks, their pictures only up to so many bytes (256 MiB; tests take
+// less). Another start of the program in the same run forgets all of it: the player may have imported other data.
+[[nodiscard]] std::uint64_t& most_kept_picture_bytes() noexcept;
+[[nodiscard]] std::uint64_t kept_picture_bytes();
+void forget_read_mods();
 // How many files of mods were read anew so far, for tests.
 [[nodiscard]] int mods_read() noexcept;
 [[nodiscard]] int mod_folder_looks() noexcept;
