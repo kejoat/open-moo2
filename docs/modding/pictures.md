@@ -32,7 +32,7 @@ You need your own copy of the game, already imported by OpenMOO2, and the tools 
 | Name | `pictures/ARCHIVE/NUMBER.png`, the archive in small letters without `.lbx`: `pictures/starbg/9.png`. No zeros in front of the number |
 | Kind | PNG with 8 bits for each colour, not interlaced; with or without a list of colours |
 | Size | exactly that of the picture it replaces, to the dot |
-| Colours | only those of the palette the game shows this picture with. Where a picture is shown on several screens with different colours, only those that are the same on all of them, and those it has itself |
+| Colours | only those of the palette the game shows this picture with. Where a picture is shown on several screens with different colours, only those that are the same on all of them, and those it has itself. Colours that the game changes while the screen is open (the planets of the star box, shots in a battle) are not in the list |
 | Clear dots | fully clear or fully solid. Some pictures have dots that let the one below shine through (shadows, glass). `mod picture` writes them half clear; you may move and copy such dots, but not invent other ones |
 | Limits | 4 MiB for a file; all pictures of one mod together 16 million dots, about 50 whole screens. More is a second mod |
 
@@ -47,6 +47,6 @@ of the player's own copy. So a picture with painted words may fit an English cop
 - **Open windows:** the map, the main menu and the menus show the new picture at once, every other window when it is opened the next time.
 - **The frame of the map** (`buffer0`, number 0): OpenMOO2 paints its own words on the six buttons below the map, and widens the frame for wide windows with pieces of your
   picture. Keep the joints between the buttons where they are. The light on a button under the mouse follows your pictures of the pressed buttons.
-- **The main menu** (`mainmenu`): beside another painting the sides of a wide window are filled in a simpler way than beside the original's.
+- **The main menu** (`mainmenu`): what you see there is the end of its animation, which covers the whole screen and the still painting below it (number 1). A new painting for it has to wait until animations can be replaced.
 
 What `mod picture` writes is a picture of the game. Do not pass it on as it is: a mod needs only the files that you have painted.
