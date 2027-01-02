@@ -10,31 +10,34 @@
 namespace openmoo2::sim {
 
 // Speed of a stack by weapon. Better drives, a racial trait and the fast modification add to it.
-int Combat::missile_speed(int weapon, int mods, int owner) const {
+int Combat::missile_speed(int weapon, int mods, int owner, bool standard) const {
     const int w = weapon & 0xFFFF;
     owner = s16(owner);
     const bool players = !layout_of(s_.players).special(owner);
     const bool fast = players && s_.players.u8(owner, pf::fast_ships) != 0;
+    const auto& missiles = standard ? battle_rule_defaults::missile_speed.values : r_.missile_speed;
+    const auto& fighters = standard ? battle_rule_defaults::fighter_speed.values : r_.fighter_speed;
+    const auto& bonus = standard ? battle_rule_defaults::speed_bonus.values : r_.speed_bonus;
     bool drive = true, flyer = true;
     int v = 0;
     if (w >= 0xE && w <= 0x11) {
-        v = r_.missile_speed[0];
+        v = missiles[0];
     } else if (w == 0x12 || w == 0x13) {
-        v = r_.missile_speed[1];
+        v = missiles[1];
         drive = false;
     } else if (w == 0x14 || w == 0x28) {
-        v = r_.missile_speed[2];
+        v = missiles[2];
         drive = false;
     } else if (w >= 0x1C && w <= 0x1F) {
-        v = r_.fighter_speed[static_cast<std::size_t>(w - 0x1C)] + (fast ? r_.speed_bonus[1] : 0);
+        v = fighters[static_cast<std::size_t>(w - 0x1C)] + (fast ? bonus[1] : 0);
     } else {
         flyer = false;
     }
     if (drive) {
-        v += (hooks.best_drive(owner) - 1) * r_.speed_bonus[0];
+        v += (hooks.best_drive(owner) - 1) * bonus[0];
     }
     if ((mods & 0x1000) != 0) {
-        v += r_.missile_speed[3];
+        v += missiles[3];
     }
     return flyer ? std::max(v, 1) : v;
 }
@@ -195,21 +198,24 @@ int Combat::missile_start_damage(int weapon, int mods, int owner) const {
     return static_cast<int>(tdiv(static_cast<std::int64_t>(s16(ordn)) * r_.weapon(weapon).dmax, 100));
 }
 
-// The flight budget is refilled each round. The initiative launch marker is zero refills.
-int Combat::torpedo_cells_flown(int m) const {
-    const RecordTable& k = s_.stacks;
-    const int w = k.i16(m, mf::weapon);
-    const int full = missile_speed(w, k.u16(m, mf::mods), k.i16(m, mf::owner)) * 20;
-    const int refills = k.u8(m, mf::shots) == 0xFF ? 0 : k.u8(m, mf::shots);
-    const int budget = (w == 0x28 ? 10000 : full) + refills * full;
-    return std::max(0, budget - k.i16(m, mf::flight)) / 20;
+int Combat::torpedo_flight_budget(int weapon, int mods, int owner) const {
+    return weapon == 0x28 ? 10000 : missile_speed(weapon, mods, owner) * 20;
+}
+
+// Count the current leg and leave out the last cell, as at the original impact.
+int Combat::torpedo_loss_cells(int weapon, int mods, int owner, int pixels) const {
+    const int budget = torpedo_flight_budget(weapon, mods, owner);
+    const int leg = pixels > 0 ? (pixels - 1) % budget + 1 : 0;
+    return std::max(0, leg - 20) / 20;
 }
 
 int Combat::torpedo_damage_left(int m) const {
     const RecordTable& k = s_.stacks;
     const int w = k.i16(m, mf::weapon);
-    const int start = missile_start_damage(w, k.u16(m, mf::mods), k.i16(m, mf::owner));
-    return std::clamp(start - torpedo_cells_flown(m) * r_.dissipation(w), 0, 32767);
+    const int mods = k.u16(m, mf::mods), owner = k.i16(m, mf::owner);
+    const int start = missile_start_damage(w, mods, owner);
+    const int flown = torpedo_flight_budget(w, mods, owner) - k.i16(m, mf::flight);
+    return std::clamp(start - torpedo_loss_cells(w, mods, owner, flown) * r_.dissipation(w), 0, 32767);
 }
 
 // Damage of one unit at its target: two torpedoes lose strength with the distance flown; half on the planet.
@@ -223,7 +229,7 @@ int Combat::missile_damage_per_hit(int m) {
         if (r_.has_own_dissipation(w)) {
             dmg = torpedo_damage_left(m);
         } else {
-            const int budget = w == 0x14 ? missile_speed(w, s16(mods), owner) * 20 : 10000;
+            const int budget = torpedo_flight_budget(w, s16(mods), owner);
             const int left = s16(budget - K.i16(m, mf::flight) - 20);
             dmg = s16(dmg) - tdiv(std::max(left, 0), 20) * r_.dissipation(w);
         }

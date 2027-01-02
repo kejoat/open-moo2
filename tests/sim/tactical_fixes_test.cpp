@@ -336,7 +336,8 @@ TEST_CASE("weapon mods: weaker torpedo loss leaves more damage at impact and in 
     const int launch = t.b->shot_forecast(1, 20, 0, -1, false).high;
     REQUIRE(launch > 30);
     t.rules.torpedo_loss[0] = 1;
-    CHECK(combat.missile_damage_per_hit(0) == original + 15);
+    CHECK(combat.missile_damage_per_hit(0) == original + 16);
+    t.rules.torpedo_loss[0] = 6;
     const int estimate = t.b->shot_forecast(1, 20, 0, 2, false).high;
     CHECK(estimate < launch);
     t.rules.torpedo_loss[0] = 0;
@@ -349,7 +350,7 @@ TEST_CASE("weapon mods: weaker torpedo loss leaves more damage at impact and in 
     CHECK(t.stacks().i16(0, mf::count) == 0);
 }
 
-TEST_CASE("review 3028: torpedo flight keeps its loss across rounds and until planetary impact", "[tactical]") {
+TEST_CASE("review 2948 again: lower torpedo loss leaves at least as much damage after a refill", "[tactical]") {
     Battle t("");
     t.missiles(1, 2, -900, 1);
     auto& k = t.stacks();
@@ -363,21 +364,32 @@ TEST_CASE("review 3028: torpedo flight keeps its loss across rounds and until pl
     t.rules.torpedo_loss[0] = 4;
     k.w16(0, mf::flight, budget - 20);
     k.w8(0, mf::shots, 0xFF);
-    CHECK(combat.missile_damage_per_hit(0) == combat.missile_start_damage(20, 0, owner) - 4);
+    CHECK(combat.missile_damage_per_hit(0) == combat.missile_start_damage(20, 0, owner));
     k.w16(0, mf::flight, budget);
     k.w8(0, mf::shots, 0);
     const int target_side = t.ships().u8(2, sf::owner);
     Access::move_stacks(*t.b, target_side);
     REQUIRE(k.i16(0, mf::weapon) == 20);
-    const int after_first_leg = combat.missile_start_damage(20, 0, owner) - speed * 4;
+    const int after_first_leg = combat.missile_start_damage(20, 0, owner) - (speed - 1) * 4;
     CHECK(combat.missile_damage_per_hit(0) == after_first_leg);
     Access::round_begins(*t.b);
-    CHECK(combat.missile_damage_per_hit(0) == after_first_leg);
-    Access::move_stacks(*t.b, target_side);
-    CHECK(k.i16(0, mf::weapon) == 0);
+    CHECK(combat.missile_damage_per_hit(0) == combat.missile_start_damage(20, 0, owner));
+    k.w16(0, mf::flight, budget - 6 * 20);
+    const int modded_impact = combat.missile_damage_per_hit(0);
+    t.rules.torpedo_loss[0] = 5;
+    const int standard_impact = combat.missile_damage_per_hit(0);
+    CHECK(modded_impact == standard_impact + 5);
+}
 
+TEST_CASE("review 3028: a torpedo reaches a planet before its damage is halved", "[tactical]") {
+    Battle t("");
+    auto& k = t.stacks();
+    auto& combat = Access::combat(*t.b);
     t.missiles(1, 0, 200, 1);
     k.w16(0, mf::weapon, 20);
+    const int owner = k.i16(0, mf::owner);
+    t.file.state.combat.set_ordnance(owner, 100);
+    const int budget = combat.missile_speed(20, 0, owner) * 20;
     k.w16(0, mf::flight, budget);
     t.rules.weapons[20][4] = 1;
     t.rules.torpedo_loss[0] = 0;
@@ -398,7 +410,7 @@ TEST_CASE("review 3028: the AI estimates modded dissipation at the range it is c
     CHECK(Access::expected_slot(*t.b, 1, 2, 1) > 0);
 }
 
-TEST_CASE("review 3028: the AI counts flight so far when deciding if more shots are needed", "[tactical]") {
+TEST_CASE("review 2948 again: the AI and forecast never weaken a torpedo due to lower loss", "[tactical]") {
     Battle t("");
     t.rules.torpedo_loss[0] = 4;
     t.ships().w16(2, sf::armour, 0);
@@ -410,7 +422,30 @@ TEST_CASE("review 3028: the AI counts flight so far when deciding if more shots 
     t.file.state.combat.set_ordnance(owner, 100);
     CHECK(Access::overkill(*t.b, 2) == 1);
     t.stacks().w8(0, mf::shots, 2);
-    CHECK(Access::overkill(*t.b, 2) == 0);
+    CHECK(Access::overkill(*t.b, 2) == 1);
+    t.place(2, 60, 30);
+    const int lowered = t.b->shot_forecast(1, 20, 0, 2, false).high;
+    t.rules.torpedo_loss[0] = 5;
+    CHECK(lowered >= t.b->shot_forecast(1, 20, 0, 2, false).high);
+}
+
+TEST_CASE("review 2948 again: a modded stack pays only for the step it can move", "[tactical]") {
+    Battle t("");
+    auto& k = t.stacks();
+    const auto step = [&](int speed) {
+        t.missiles(1, 2, 600, 1);
+        k.w8(0, mf::speed, speed);
+        k.w16(0, mf::flight, 1000);
+        const int x = k.i16(0, mf::x);
+        Access::stack_step(*t.b, 0, x - 600, k.i16(0, mf::y), 310);
+        return x - k.i16(0, mf::x);
+    };
+    const int standard = Access::combat(*t.b).missile_speed(14, 0, t.ships().u8(1, sf::owner));
+    CHECK(step(standard) == 54);
+    CHECK(k.i16(0, mf::flight) == 690);
+    t.rules.missile_speed[0] = 60;
+    CHECK(step(60) == 255);
+    CHECK(k.i16(0, mf::flight) == 745);
 }
 
 TEST_CASE("review 3028: overwatch uses the modded beam limit for readiness and rolls", "[tactical]") {
