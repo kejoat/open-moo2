@@ -337,6 +337,7 @@ TEST_CASE("weapon mods: weaker torpedo loss leaves more damage at impact and in 
     REQUIRE(launch > 30);
     t.rules.torpedo_loss[0] = 1;
     CHECK(combat.missile_damage_per_hit(0) == original + 16);
+    t.place(2, 42, 30);  // beyond the first range band: at its near end nothing is lost (#3035)
     t.rules.torpedo_loss[0] = 6;
     const int estimate = t.b->shot_forecast(1, 20, 0, 2, false).high;
     CHECK(estimate < launch);
