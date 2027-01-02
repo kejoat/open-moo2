@@ -440,7 +440,7 @@ TEST_CASE("mod tool: pictures are written out of the author's copy and checked a
         R"("pictures": [{"file": "pictures/buffer0/148.png", "archive": "BUFFER0.LBX", "number": 148, "width": 7, "height": 7, "fits": true}])"));
     const Run packed = run({"mod", "pack", mod, (root / "one.ommod").string(), "--data-dir", copy});
     CHECK(packed.code == 0);
-    CHECK_FALSE(has(packed.out, "note: pictures/"));
+    CHECK_FALSE(has(packed.out, ".png"));
     // What the game will leave out is told by pack, too, and not only by check.
     fs::copy_file(root / "mod" / "pictures" / "buffer0" / "148.png",
                   root / "mod" / "pictures" / "buffer0" / "148-1.png");
