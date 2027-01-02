@@ -79,6 +79,7 @@ std::string told(StoryProgram& p, const std::string& picture) {
         out += p.top() + " " + words.substr(0, words.find(':')) + "\n";
         CHECK(p.stack.size() == 2);  // the map and this window: none of those before is left behind it
         keep(p, std::format("{}-{}", picture, n + 1));
+        p.stack.next_key_counts();  // no player: each window is read once, with and without its picture
         p.press(ui::Key::enter);
     }
     return out;
@@ -111,7 +112,7 @@ TEST_CASE("campaign card: the caravan from its first page to its card (needs MOO
         CHECK(contains(first, german ? "Punkte: 200\n" : "Points: 200\n"));  // 60 + 40, and 100 for the speed
         CHECK(contains(first, german ? "Kolonien: 1\n" : "Colonies: 1\n"));
         CHECK(contains(first, german ? "Kann mitkommen: " : "Can come along: "));
-        CHECK(contains(first, german ? " BC, deine Technologien." : " BC, your technologies."));
+        CHECK(contains(first, german ? ", deine Technologien." : ", your technologies."));  // the unit is the data's
         CHECK(contains(first, german ? "Die Truhen sind voll." : "The chests are full."));
         CHECK_FALSE(contains(first, german ? "Spielzeit" : "Playing time"));  // a run by a machine measures none
 
@@ -144,6 +145,7 @@ TEST_CASE("campaign card: the caravan from its first page to its card (needs MOO
         CHECK(page->buttons().count() == 2);
         CHECK_FALSE(contains(p.box(), german ? "Medaille" : "Medal"));
         keep(p, "lost-" + tongue);
+        p.stack.next_key_counts();
         p.press(ui::Key::enter);
         p.read();
         REQUIRE(p.session.campaign);
