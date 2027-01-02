@@ -258,13 +258,29 @@ TEST_CASE("mod orders: the trial of the tool presses every button and begins a t
              {page, "", "does not name \"press\""},
              {page, press, "no function for the moment \"press\""},
              {"on('page', function() page.text('a') end) on('press', function() end)", press, "there is no button"},
-             {page + "on('press', function() end)", both, "no function for this moment"}}) {
+             {page + "on('press', function() end)", both, "no function for this moment"},
+             // A function that mod.json does not name never acts (#3043).
+             {page + "on('press', function() end) on('my_turn', function() act.tax(0) end)", press,
+              "does not name \"my_turn\""},
+             {"on('page', function() page.text('a') end) on('my_turn', function() act.tax(0) end)", "",
+              "does not name \"my_turn\""},
+             {"on('page', function() page.text('a') end) on('press', function() act.tax(0) end)", "",
+              "does not name \"press\""}}) {
         INFO(words);
         const auto problems = tried(window, more);
         REQUIRE(problems.size() == 1);
         CHECK(problems[0].warning);
         CHECK_THAT(problems[0].sentence(Language::english), ContainsSubstring(words));
     }
+}
+
+TEST_CASE("mod orders: a window that has only a function for the start of a turn is told, too (#3043)",
+          "[mods][script][orders]") {
+    std::string all;
+    for (const auto& p : mods::try_script(*mod_of(with("on('my_turn', function() act.tax(0) end)", ""))).problems) {
+        all += p.sentence(Language::english) + "\n";
+    }
+    CHECK_THAT(all, ContainsSubstring("does not name \"my_turn\" in \"orders\""));
 }
 
 TEST_CASE("mod orders: the number of an item leads back to its code, and no other one does", "[mods][script][orders]") {

@@ -167,8 +167,9 @@ struct FilledWindow {
     scripting::Fault fault = scripting::Fault::none;
     std::string detail{};  // for the log and the author, never for the player: words of the script
     std::uint64_t instructions = 0;
-    bool listens = false;  // the text has a function for the moment
-    TextRooms texts{};     // the author's texts that its parts name
+    bool listens = false;                             // the text has a function for the moment
+    std::array<bool, kOrderMoments.size()> orders{};  // and for those in which it may order, whatever mod.json names
+    TextRooms texts{};                                // the author's texts that its parts name
 };
 // Runs window.lua of the script once, for its page or, with the name of a screen (kPanelScreens), for its panel there.
 // `shown` are the numbers of all persons: the script gets those of facts.person. `language`: of the mod's words, "en"

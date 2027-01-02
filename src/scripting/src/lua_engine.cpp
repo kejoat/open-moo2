@@ -349,6 +349,7 @@ private:
         EngineResult result = prepare(room, script, text);
         const int handler = script.handlers.at(static_cast<std::size_t>(event.event));
         if (result.fault != Fault::none || handler == LUA_NOREF) {
+            result.events = events_of(script);  // for which others it has one: the trial of a mod asks (#3043)
             return result;
         }
         script.loading = false;

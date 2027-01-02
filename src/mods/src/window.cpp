@@ -687,6 +687,11 @@ FilledWindow fill_window(const Mod& mod, std::span<const ShownNumber> shown, con
     out.fault = page.result.fault;
     out.instructions = page.result.instructions;
     out.listens = page.listens;
+    static_assert(kOrderMoments[0] == "press" && kOrderMoments[1] == "my_turn");
+    const auto has = [&page](scripting::Event e) {
+        return ((page.result.events >> static_cast<unsigned>(e)) & 1U) != 0;
+    };
+    out.orders = {has(scripting::Event::press), has(scripting::Event::my_turn)};
     out.detail = scripting::clean_text(page.result.message, kLongestDetail);
     out.parts = Writer(mod, facts, language).parts(page.page);
     out.texts = rooms_of(page.page);

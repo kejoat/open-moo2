@@ -257,7 +257,8 @@ void tell_window_fault(ScriptReport& out, std::string_view detail, std::string_v
 struct Found {
     TextRooms& texts;  // that its parts name
     bool page = false, panel = false;
-    std::vector<WindowPress> buttons{};  // each once
+    std::array<bool, kOrderMoments.size()> orders{};  // functions for the moments in which it may order
+    std::vector<WindowPress> buttons{};               // each once
 };
 
 // Runs the function for orders with both facts: for a button, or for the start of a turn. False = a mistake was found.
@@ -311,6 +312,7 @@ bool try_window(const Mod& mod, std::string_view panel, bool his, ScriptReport& 
             return false;
         }
         (panel.empty() ? found.page : found.panel) = filled.listens;
+        found.orders = filled.orders;
         for (const auto& [name, most] : filled.texts) {
             note_room(found.texts, name, most);
         }
@@ -374,6 +376,19 @@ void try_windows(const Mod& mod, ScriptReport& out, TextRooms& texts) {
         tell({"mod.json names \"press\" in \"orders\", and there is no button, or no function for the moment \"press\"",
               "mod.json nennt \"press\" in \"orders\", und es gibt keinen Knopf oder keine Funktion für den Moment "
               "\"press\""});
+    }
+    // A function that is never asked: the mod would do nothing, and nobody would know why (#3043).
+    for (std::size_t m = 0; m < kOrderMoments.size(); ++m) {
+        const bool told = m == 0 && !found.buttons.empty();  // above, with its buttons
+        if (found.orders[m] && !mod.orders[m] && !told) {
+            tell({std::format(
+                      "mod.json does not name \"{}\" in \"orders\", so its function for this moment is never asked",
+                      kOrderMoments[m]),
+                  std::format(
+                      "mod.json nennt \"{}\" nicht in \"orders\", also wird seine Funktion für diesen Moment nie "
+                      "gefragt",
+                      kOrderMoments[m])});
+        }
     }
     if (mod.orders[1] && !turn) {
         tell({"mod.json names \"my_turn\" in \"orders\", and it has no function for this moment",
