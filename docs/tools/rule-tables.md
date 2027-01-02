@@ -97,6 +97,27 @@ shield buildings) and `combat.planet_shield_level` (the level the computer playe
 technologies by number: which weapon or special does what stays in the code. `original/tools/combat_rules_gen.py` writes the
 file from the official 1.31 program (numbers only).
 
+The battle behaviour rows in `battle-numbers.rules` formerly had implicit defaults:
+
+| Table | Shape | Values |
+|---|---|---|
+| `combat.missile_speed` | 1 × 4 | Missile speed, the two torpedo speed groups and the fast modification bonus |
+| `combat.missile_defence` | 1 × 4 | Defence added by missile type |
+| `combat.missile_hp` | 1 × 4 | Hit points by missile type |
+| `combat.fighter_speed` | 1 × 4 | Speed by flyer type |
+| `combat.fighter_hp` | 1 × 4 | Hit points before armour scaling by flyer type |
+| `combat.fighter_shots` | 1 × 4 | Attacks by flyer type, with one boarding attempt in the first column |
+| `combat.flyer_defence` | 1 × 2 | Stack speed multiplier for defence and fighter beam attack bonus |
+| `combat.torpedo_hp` | 1 × 1 | Hit points of a torpedo |
+| `combat.torpedo_loss` | 1 × 2 | Damage lost per cell by dissipating torpedo type |
+| `combat.tractors_to_hold` | 1 × 9 | Tractors needed to stop each hull class |
+| `combat.weapon_reach` | 1 × 2 | Range bands for beams and torpedo 19, then for torpedo 40 |
+| `combat.tractor_reach` | 1 × 1 | Range bands for catching and holding with a tractor |
+| `combat.blast_ships` | 1 × 5 | Radius in pixels against ships by effect kind |
+| `combat.blast_stacks` | 1 × 5 | Radius in pixels against stacks by effect kind |
+| `combat.speed_bonus` | 1 × 4 | Speed added by the drive, the fast flyer trait, the engine device and the fast ship trait |
+| `combat.minimum_speed` | 1 × 1 | Speed floor for a mobile ship |
+
 ## Research tables (area `research`)
 
 The numbers of the research system ([`../re/research.md`](../re/research.md)): `research.field` (one row per field id
@@ -117,6 +138,17 @@ empty hull by hull class, parsecs per turn), `design.armour` (7 x 3), `design.we
 by mod bit), `design.fuel` (6 x 2), `design.ai_weights` (48 x 12: the AI's design weights, 8 tables x 6 hull classes),
 `design.ai_devices` (12 x 2), `design.ai_refit_chance` (5 x 1: base chance in 900 of the AI's late-game refit by difficulty) and the single value `design.unmapped_next`. Ids only, no texts. The file is written by
 `original/tools/ship_design_gen.py`; 1.30 and 1.31 have the same numbers.
+
+The design rows in `battle-numbers.rules` use the five stored rack identifiers and two firing arcs:
+
+| Table | Shape | Values |
+|---|---|---|
+| `design.rack_shots` | 1 × 5 | Launches by rack choice |
+| `design.rack_cost` | 1 × 5 | Added cost by rack choice |
+| `design.rack_space` | 1 × 5 | Added space by rack choice |
+| `design.arc_cost` | 1 × 2 | Percent added to cost for a side or all-round arc |
+| `design.arc_space` | 1 × 2 | Percent added to space for a side or all-round arc |
+
 ## Diplomacy and espionage tables (areas `diplomacy` and `espionage`)
 
 The numbers of diplomacy ([`../re/diplomacy.md`](../re/diplomacy.md)): `diplomacy.personality` (8 x 8: one row per

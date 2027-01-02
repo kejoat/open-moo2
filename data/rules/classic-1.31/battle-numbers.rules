@@ -14,7 +14,7 @@ table combat.missile_defence 1 4
 table combat.missile_hp 1 4
 4 8 12 16
 
-# Columns of all three rows: flyer types 28..31. HP is scaled by the owner's armour.
+# Columns of all three rows: flyer types 28..31. Plain armour gives half the listed HP.
 table combat.fighter_speed 1 4
 6 8 8 10
 table combat.fighter_hp 1 4
@@ -27,7 +27,8 @@ table combat.fighter_shots 1 4
 table combat.flyer_defence 1 2
 5 50
 
-# HP per torpedo; damage lost per 20 pixels flown for torpedo types 20 and 40.
+# HP per torpedo; damage lost per cell for torpedo types 20 and 40.
+# Modded loss counts the current round's flight, with the last cell left out before impact.
 table combat.torpedo_hp 1 1
 5
 table combat.torpedo_loss 1 2
@@ -37,10 +38,10 @@ table combat.torpedo_loss 1 2
 table combat.tractors_to_hold 1 9
 1 2 3 4 5 6 7 8 9
 
-# Range bands for beams and torpedo 19 in column 0, and torpedo 40 in column 1.
+# Range bands for beams and torpedo 19 in column 0, and torpedo 40 in column 1. One band is three squares.
 table combat.weapon_reach 1 2
 8 5
-# Distance at which a tractor can keep holding.
+# Range bands at which a tractor can catch or keep holding a ship.
 table combat.tractor_reach 1 1
 4
 
@@ -59,6 +60,7 @@ table combat.minimum_speed 1 1
 1
 
 # Columns of all three rows are the five rack choices (stored identifiers 2, 5, 10, 15, 20).
+# Missile bases use column 1 and orbiting bases use column 4 (counting from zero).
 table design.rack_shots 1 5
 2 5 10 15 20
 table design.rack_cost 1 5

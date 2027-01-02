@@ -124,6 +124,16 @@ rack, and set the radius of a particular blast against ships to 120 tactical pix
 | `combat.blast_ships`, `combat.blast_stacks` | Separate radii for area weapons and ship explosions. Each radius uses tactical pixels, with 20 pixels per cell. Zero takes the radius from the effect picture. |
 | `combat.speed_bonus`, `combat.minimum_speed` | Contributions from drives, the fast-ships trait and the engine device, and a speed floor for mobile ships, including those partially held by slowing beams. Stopped ships stay stopped. |
 
+One range band is three tactical squares. A tractor uses its reach to catch a ship and to keep holding it.
+Plain armour gives a fighter half its listed hit points, with at least one.
+Missile bases use rack column 1 and orbiting bases use column 4, counting from zero.
+Modded torpedo loss counts the current round's flight, with the last cell left out before impact.
+The computer's estimate and the forecast adjust their standard figures by the change in loss for that leg.
+
+In Remake, `movement.fast_ships_bonus` also sets the parsecs written into newly made fast-ship designs.
+Kept designs with the old two-parsec bonus are still accepted. Older recordings made with a custom bonus
+can play differently with that mod active. Classic uses two parsecs.
+
 `mod check` reports a value outside its bounds or a mismatch between paired drive rows. With Tactical Combat
 off, calculated fights use their own hull-based volleys and the drive contribution to defence. They have no
 tactical distances, firing arcs, or separate fighter sorties. Changing what weapons a fighter can carry is a
