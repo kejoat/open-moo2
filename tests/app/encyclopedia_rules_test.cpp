@@ -716,6 +716,20 @@ TEST_CASE("rule pages: they say what the switches of the game make of the rules 
     has(Reader(changed).pages(), "hitting", "only by half, as its rules say.");
 }
 
+TEST_CASE("review 2948 again: the beam table ends at the modded range", "[app][book]") {
+    app::PlayRules rules = rules_of(0);
+    rules.combat.reach[0] = 3;
+    const auto en = Reader(rules).pages();
+    const auto de = Reader(rules, Language::german).pages();
+    has(en, "hitting", "7 to 9 squares");
+    has_not(en, "hitting", "10 to 12 squares");
+    has_not(en, "hitting", "From 22 squares");
+    has(de, "hitting", "7 bis 9 Felder");
+    has_not(de, "hitting", "10 bis 12 Felder");
+    rules.combat.reach[0] = 10;
+    has(Reader(rules).pages(), "hitting", "22 to 30 squares");
+}
+
 TEST_CASE("rule pages: the small gaps are closed in both languages (#2903)", "[app][book]") {
     app::PlayRules rules = rules_of(0);
     const auto en = Reader(rules).pages();

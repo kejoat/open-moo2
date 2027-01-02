@@ -39,14 +39,16 @@ void hitting(RuleWriter& w) {
     w.page("hitting", "Hit or miss", "Treffer oder nicht", "beam weapon attack defence chance distance range accuracy",
            "Strahlenwaffe Angriff Verteidigung Chance Entfernung treffen Genauigkeit");
     constexpr int kSquares = 3;  // in a range band
-    for (std::size_t band = 1; band < c.range_to_hit.size(); ++band) {
+    const auto reach = static_cast<std::size_t>(c.reach[0]);
+    const auto last_band = c.range_to_hit.size() - 1;
+    for (std::size_t band = 1; band <= std::min(reach, last_band); ++band) {
         const int first = static_cast<int>(band - 1) * kSquares + 1;
-        const bool last = band + 1 == c.range_to_hit.size();
+        const int end = static_cast<int>(band == last_band ? reach : band) * kSquares;
+        const bool open_ended = band == last_band && reach == battle_rule_defaults::reach.values[0];
         const std::string chance = num(sim::beam_chance(c.distance, 0, c.range_to_hit[band]));
         const std::string damage = num(100 + c.range_damage[band]);
-        w.fact(last ? "From %1 squares" : "%1 to %2 squares", last ? "Ab %1 Feldern" : "%1 bis %2 Felder",
-               "%3% hit, damage %4%", "%3 % treffen, Schaden %4 %",
-               {num(first), num(first + kSquares - 1), chance, damage});
+        w.fact(open_ended ? "From %1 squares" : "%1 to %2 squares", open_ended ? "Ab %1 Feldern" : "%1 bis %2 Felder",
+               "%3% hit, damage %4%", "%3 % treffen, Schaden %4 %", {num(first), num(end), chance, damage});
     }
     only_by_hand(w);
     w.say(
