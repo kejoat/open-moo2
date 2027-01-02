@@ -122,7 +122,6 @@ struct RulesWindowParts {
     };
     std::function<std::optional<ModsNow>()> mods_now_{};
     std::shared_ptr<sim::ModSwitches> mod_layer_{};  // whoever accepts has it, too; by_mods_ while it has lines
-    std::vector<std::string> against_mods_{};        // where the player has decided otherwise, here and before
     bool galaxy_offered_ = false;
     std::function<bool(std::string_view)> open_{};  // unset = every rule
     bool few_open_ = false;                         // most are set by a campaign: the open ones have a remark

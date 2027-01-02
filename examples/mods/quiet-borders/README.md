@@ -9,7 +9,7 @@ It counts from the next new game on.
 | `opt.galaxy.no_wormholes` | on | no two stars are joined by a wormhole |
 | `opt.galaxy.rare_space_monsters` | on | about a third as many space monsters |
 
-The Rules window before a new game shows "Mod" behind both lines. The player can change each of them, and then his choice counts.
+The Rules window before a new game shows "Mod" behind both lines (only behind the first when the player has "No space monsters" on: then the second does nothing). The player can change each of them, and then his choice counts.
 How often there are monsters is one setting with several steps, so this mod decides the whole setting. How switches work:
 [`rules.md`](../../../docs/modding/rules.md#switches).
 

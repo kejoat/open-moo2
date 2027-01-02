@@ -22,6 +22,7 @@
 #include "openmoo2/mods/script.hpp"
 #include "openmoo2/package/archive.hpp"
 #include "openmoo2/scripting/page.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/mod_switches.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 
@@ -57,6 +58,50 @@ std::string problems_json(const std::vector<package::Problem>& problems) {
                            p.warning ? "true" : "false", json_quote(p.file), p.line, json_quote(p.text.en));
     }
     return "[" + out + "]";
+}
+
+// Whether the mod gives the whole setting the option is a step of back to the original: it names steps, none is on.
+bool original_setting(const mods::Mod& mod, const mods::Switch& s) {
+    const std::vector<std::string_view> line = sim::ids_of_line(s.id);
+    return line.size() > 1 && std::ranges::none_of(mod.switches, [&line](const mods::Switch& other) {
+               return other.on && std::ranges::find(line, other.id) != line.end();
+           });
+}
+
+// Switches that do as they say and still surprise an author.
+void note_switches(const mods::Mod& mod, std::vector<package::Problem>& problems) {
+    std::vector<std::string> on;
+    for (const mods::Switch& s : mod.switches) {
+        if (s.on) {
+            on.push_back(s.id);
+        }
+    }
+    for (const mods::Switch& s : mod.switches) {
+        if (!s.on && std::ranges::find(sim::network_needs(), s.id) != sim::network_needs().end()) {
+            package::tell(
+                problems,
+                {.warning = true,
+                 .file = s.file,
+                 .line = s.line,
+                 .text = {std::format("every network game needs \"{}\": with this mod nobody can join one", s.id),
+                          std::format("jedes Netzwerkspiel braucht \"{}\": Mit diesem Mod kann niemand einem "
+                                      "beitreten",
+                                      s.id)}});
+        }
+        if (const sim::GalaxySetting* const setting = sim::galaxy_setting_of(s.id);
+            s.on && setting != nullptr && sim::galaxy_setting_idle(*setting, on)) {
+            package::tell(problems,
+                          {.warning = true,
+                           .file = s.file,
+                           .line = s.line,
+                           .text = {std::format("\"{}\" does nothing beside \"opt.galaxy.no_space_monsters\", "
+                                                "which this mod switches on, too",
+                                                s.id),
+                                    std::format("\"{}\" bewirkt nichts neben \"opt.galaxy.no_space_monsters\", "
+                                                "das dieser Mod auch einschaltet",
+                                                s.id)}});
+        }
+    }
 }
 
 // A mod that was read, with the tables it was read against.
@@ -96,6 +141,7 @@ Expected<Checked, CommandResult> check(const Args& args) {
                                 "in seinem Ordner mods nimmt das Spiel nur Dateien, deren Name auf .ommod endet"}});
     }
     if (out.read.mod) {
+        note_switches(*out.read.mod, out.read.problems);
         out.script = mods::try_script(*out.read.mod);
         for (const package::Problem& p : out.script.problems) {
             package::tell(out.read.problems, p);
@@ -213,8 +259,9 @@ CommandResult run_check(const CommandContext& ctx) {
     const std::vector<std::string> recommended = recommended_switches();
     for (const mods::Switch& s : mod.switches) {
         const bool before = std::ranges::binary_search(recommended, s.id);
-        r.text += std::format("  {}: {} instead of {} ({})\n", s.id, on_off(s.on), on_off(before),
-                              sim::find_rule_option(sim::rule_option_registry(), s.id)->name_en);
+        r.text += std::format("  {}: {} instead of {} ({}){}\n", s.id, on_off(s.on), on_off(before),
+                              sim::find_rule_option(sim::rule_option_registry(), s.id)->name_en,
+                              original_setting(mod, s) ? ": the whole setting goes the original's way" : "");
         switches += std::format("{}{{\"name\": {}, \"value\": {}, \"before\": {}}}", switches.empty() ? "" : ", ",
                                 json_quote(s.id), s.on, before);
     }

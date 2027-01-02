@@ -817,3 +817,39 @@ TEST_CASE("rules windows: a dimmed line is not called set by a mod, and a long t
         desk.press(Key::down);
     }
 }
+
+TEST_CASE("rules windows: Original in the Galaxy window is no choice when it changes nothing (#2942)", "[ui][rules]") {
+    // "Custom" is one set, the first place another one without a setting of the galaxy; no mod anywhere.
+    const Ids custom = own_choice(), place = own_choice("opt.combat.ship_initiative");
+    REQUIRE(words(custom) != words(place));
+    for (const ui::RulesUse use : {ui::RulesUse::settings, ui::RulesUse::new_game}) {
+        CAPTURE(static_cast<int>(use));
+        Desk desk(recommended(), first_place(words(place), words(custom)), use);
+        desk.click(ui::rules_place_rect(0));
+        desk.press(Key::character, 'g');
+        desk.press(Key::character, 'o');
+        desk.press(Key::enter);
+        REQUIRE(desk.accepted.size() == 1);
+        CHECK(desk.accepted[0] == place);
+        CHECK(desk.settings.custom == words(custom));
+    }
+}
+
+TEST_CASE("rules windows: a decision against a mod is kept when the mod is switched off before Accept (#2942)",
+          "[ui][rules][mods]") {
+    const Ids against{"test.borders:-opt.galaxy.no_wormholes"};
+    for (const bool taken_back : {false, true}) {
+        CAPTURE(taken_back);
+        const auto mods = borders();
+        Desk desk(recommended(), {}, ui::RulesUse::new_game, RuleMode::remake, {640, 480}, mods,
+                  taken_back ? against : Ids{});
+        desk.press(Key::tab);
+        mark(desk, kHoles);
+        desk.press(Key::space);
+        desk.other_mods = {.names = {}, .lines = {}, .dimensions = {}};
+        desk.stack.tick();
+        desk.press(Key::enter);
+        REQUIRE(desk.accepted.size() == 1);
+        CHECK(mods->against(desk.accepted[0], mods->remembered()) == (taken_back ? Ids{} : against));
+    }
+}

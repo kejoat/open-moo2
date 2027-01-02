@@ -80,6 +80,9 @@ std::vector<What> kinds(const std::vector<app::ListDifference>& differences) {
     std::ranges::transform(differences, std::back_inserter(out), &app::ListDifference::what);
     return out;
 }
+app::NewGameChoices choice(std::uint8_t race, std::uint8_t banner, const std::string& name = "PERSON") {
+    return {.race = race, .ruler_name = name, .banner = banner};
+}
 app::JoinedGame& joined(Program& guest) {
     return dynamic_cast<app::JoinedGame&>(*guest.session->net_game);
 }
@@ -210,7 +213,22 @@ TEST_CASE("network mods: a room asks for the mods its game was set up with, not 
     guest.session->mods = {guests.has(*guest.session, "test.first")};
     joined(guest).try_again();
     o.rounds(60);
-    CHECK(Opened::line_of(guest).here());
+    REQUIRE(Opened::line_of(guest).here());
+    // The game begins, his line breaks, and he comes back: it still asks for the mods it was made with (#2942).
+    REQUIRE(o.game().next_game()->choose(1, choice(3, 0, "GUEST")) == app::GameToBe::Verdict::taken);
+    o.round();
+    o.press(Action::begin);
+    o.rounds(5);
+    REQUIRE(o.session->in_game);
+    REQUIRE(Opened::line_of(guest).here());
+    const app::SeatKey secret = Opened::line_of(guest).secret();
+    o.ends_program(guest);
+    o.rounds(20);
+    REQUIRE(o.who(1) == Who::gone);
+    his = guests.has(*o.session, "test.first");
+    Program& back = o.joins(secret);
+    INFO(net::to_string(Opened::line_of(back).ended()));
+    CHECK(Opened::line_of(back).here());
 }
 
 TEST_CASE("network mods: the switches of a mod are compared as its numbers and as those of a player (#2942)",
@@ -247,10 +265,6 @@ namespace {
 
 using Verdict = app::GameToBe::Verdict;
 using Fails = Opened::Fails;
-
-app::NewGameChoices choice(std::uint8_t race, std::uint8_t banner, const std::string& name = "PERSON") {
-    return {.race = race, .ruler_name = name, .banner = banner};
-}
 
 }  // namespace
 

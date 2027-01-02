@@ -38,7 +38,8 @@ Eine Datei in `rules/` kann auch Schalter aus dem Fenster mit den Regeln stellen
 ```
 
 Alle Namen zeigt `openmoo2-tool mod switches`. Der Spieler hat das letzte Wort: Im Fenster steht "Mod" hinter der Zeile, und was er dort ändert, gilt. In einer Kampagne
-zählen die Schalter nicht, denn dort bestimmt der Autor die Regeln. Schreibe `"needs_game": "0.174.0"` in `mod.json`, denn ältere Versionen lehnen so eine Datei ab. Alles Weitere:
+zählen die Schalter nicht, denn dort bestimmt der Autor die Regeln. Jedes Netzwerkspiel braucht einige Korrekturen des Originals: Schaltet dein Mod eine davon aus, kann damit niemand im
+Netzwerk spielen, und `mod check` warnt dich. Schreibe `"needs_game": "0.174.0"` in `mod.json`, denn ältere Versionen lehnen so eine Datei ab. Alles Weitere:
 [`rules.md`](rules.md#switches) (englisch).
 
 ## Worauf sich ein Spieler verlassen kann

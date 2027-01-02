@@ -2119,6 +2119,16 @@ const RuleOptionDef* find_rule_option(std::span<const RuleOptionDef> registry, s
     return nullptr;
 }
 
+std::span<const std::string_view> network_needs() noexcept {
+    static constexpr std::array<std::string_view, 7> kNeeded{
+        "fix.combat.explosion_draws", "fix.combat.screen_independent_rules",
+        "fix.design.own_prices",      "fix.design.refit_value",
+        "fix.economy.job_memory",     "fix.invaders.tables_in_save",
+        "fix.turn.order_of_people",
+    };
+    return kNeeded;
+}
+
 bool classic_only(std::string_view id) noexcept {
     return std::ranges::find(kClassicOnly, id) != kClassicOnly.end();
 }
