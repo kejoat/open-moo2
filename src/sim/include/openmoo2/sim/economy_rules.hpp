@@ -100,6 +100,12 @@ struct EconomyRules {
     [[nodiscard]] std::int32_t government_money(int government) const noexcept {
         return entry(government_money_percent, government);
     }
+    // What one inhabitant makes before his race counts. The record of a colony has a byte for it and the job memory one
+    // with a sign, so a mod's numbers stop where the race still fits above them.
+    [[nodiscard]] std::int32_t each(std::int32_t v) const noexcept {
+        constexpr std::int32_t kMostEach = 100;
+        return stop_sums && v > kMostEach ? kMostEach : v;
+    }
     // What an empire gets back for a finished building 11 that it gives up: half its cost.
     [[nodiscard]] std::int32_t base_refund() const noexcept { return building_cost[11] / 2; }
     // fix.colony.garrison_limit (set per game, not read from files): ground units within the limit by population stay

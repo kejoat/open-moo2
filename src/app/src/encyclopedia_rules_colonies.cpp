@@ -35,11 +35,12 @@ std::string building_mark(std::size_t building) {
     return "{" + num(sim::kBuildingHelpRecord.at(building)) + "}";
 }
 
-// Calls `line(mark, value)` for every building that gives something by this row of the rules, in order of its number.
+// Calls `line(mark, value)` for every building that gives a colony something by this row of the rules, in order of its
+// number.
 template <class Line>
 void each_building(const sim::BuildingRow& row, Line line) {
     for (std::size_t b = 0; b < row.size(); ++b) {
-        if (row[b] != 0) {
+        if (row[b] != 0 && sim::stays_in_colony(static_cast<int>(b))) {
             line(building_mark(b), row[b]);
         }
     }

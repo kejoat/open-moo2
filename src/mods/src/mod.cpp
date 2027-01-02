@@ -25,6 +25,7 @@
 #include "openmoo2/mods/window.hpp"
 #include "openmoo2/package/fields.hpp"
 #include "openmoo2/scripting/script_host.hpp"
+#include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/mod_switches.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -1247,6 +1248,11 @@ private:
                                             "Fähigkeit bewirkt",
                                             mine)}});
     }
+    // A number that says what one building gives its colony (#2943), not what it costs.
+    [[nodiscard]] bool gives_by_building(const Number& n) const {
+        return n.table.starts_with("economy.building_") && n.table != "economy.building_cost" &&
+               n.table != "economy.building_upkeep" && limits_.find(n.table)->second.cols == sim::kBuildingFlagCount;
+    }
     // Tables whose numbers do less than their place in the rule files suggests (#1987).
     void without_effect(const Number& n) {
         std::string en, de;
@@ -1256,6 +1262,9 @@ private:
         } else if (n.table == "endgame.pick_budget") {
             en = "changes only the score, not the picks the screen of an own race gives";
             de = "ändert nur die Wertung, nicht die Picks, die der Bildschirm für das eigene Volk gibt";
+        } else if (gives_by_building(n) && !sim::stays_in_colony(static_cast<int>(n.col))) {
+            en = std::format("has no use: a colony never keeps the building {}", n.col);
+            de = std::format("nützt nichts: Keine Kolonie behält das Gebäude {}", n.col);
         } else {
             return;
         }

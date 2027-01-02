@@ -63,6 +63,16 @@ TEST_CASE("colony values: a mod's check takes them, and names a wrong one with i
     CHECK(says(problems("\n\"economy.government_food.6\": -21"), "a whole number from -20 to 100, not -21"));
     CHECK(says(problems("\n\"economy.government_ship_price.0\": 0"), "a whole number from 1 to 24, not 0"));
     CHECK(says(problems("\n\"economy.tech_moral\": 1"), "rules/numbers.json, line 2"));
+    // A building that no colony keeps: allowed, and the author is told in both languages.
+    for (const int building : {0, 11, 17, 18, 37, 44, 48}) {
+        CAPTURE(building);
+        const std::string place = std::to_string(building);
+        const std::string told = problems("\"economy.building_food." + place + "\": 5");
+        CHECK(says(told, "a colony never keeps the building " + place));
+        CHECK(says(told, "Keine Kolonie behält das Gebäude " + place));
+        CHECK(problems("\"economy.building_cost." + place + "\": 5").empty());
+    }
+    CHECK(problems(R"("economy.building_food.9": 5, "economy.building_replicator.0": 3)").empty());
     // It divides, and its table allows 0 for the money beside it: the reader of the table refuses it.
     const mods::ReadMod zero = test::read_mod(test::mod_files("test.zero", R"("economy.building_replicator.0": 0)"));
     REQUIRE(zero.mod);

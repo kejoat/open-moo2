@@ -18,6 +18,7 @@
 
 #include "ai_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/colony_breakdown.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/planet_prospects.hpp"
@@ -460,6 +461,89 @@ TEST_CASE("colony values: what is foretold for a planet is what a colony there m
     }
 }
 
+// A small basis and a race without talent ask for less than 1, a mod's highest numbers for more than a byte holds.
+TEST_CASE("colony values: a forecast has the ends that a colony has (#2943)", "[economy][rules][mods]") {
+    for (const int basis : {0, 1, 3, 90, 100}) {
+        for (const int trait : {-1, 0, 4}) {
+            for (const int more : {0, 20}) {
+                CAPTURE(basis, trait, more);
+                EconomyRules rules = classic_economy_rules();
+                rules.stop_sums = true;
+                rules.scientist_research = basis;
+                rules.special_research[10] = more;
+                rules.mineral_industry[2] = basis;
+                rules.tech_worker_industry = more;
+                rules.pollution_loss_percent = 0;
+                Colony c(rules, {person(0, 1), person(0, 2)});
+                c.state.planets.w8(0, kSpecial, 10);
+                c.research(108);
+                c.state.players.w8(0, 0x8A2, trait);
+                c.state.players.w8(0, 0x8A3, trait);
+                const int industry = c.field(kIndustry);  // of the one worker and the one scientist
+                const int research = c.field(kResearch);
+                CHECK(industry >= 1);
+                CHECK(research >= 1);
+                const PlanetProspects box = planet_prospects(c.rules, {.climate = 9,
+                                                                       .mineral = 2,
+                                                                       .food = 3,
+                                                                       .special = 10,
+                                                                       .industry_pick = static_cast<std::int8_t>(trait),
+                                                                       .research_pick = static_cast<std::int8_t>(trait),
+                                                                       .industry_plus_one = true});
+                const ColonyOutlook question = colony_outlook(c.state, c.rules, 0, 0);
+                CHECK(box.industry == industry);
+                CHECK(box.research == research);
+                CHECK(question.industry == industry);
+                CHECK(question.research == research);
+            }
+        }
+    }
+}
+
+// Housing turns industry into growth: with a mod's highest numbers it must not become hunger.
+TEST_CASE("colony values: housing with a mod's industry lets a colony grow, never starve (#2943)",
+          "[economy][limits][mods]") {
+    constexpr int kGrowth = 0xC8, kHousing = 0xFFFD;
+    EconomyRules rules = classic_economy_rules();
+    rules.stop_sums = true;
+    rules.building_industry.fill(1000);
+    Colony c(rules, {person(0, 1)});
+    c.build(7);
+    c.build(12);
+    c.state.colonies.w16(0, kQueue, kHousing);
+    Economy economy(c.state, c.rules);
+    economy.colony_pass(0);
+    economy.population_growth(0);
+    CHECK(c.state.colonies.i16(0, kGrowth) == 30000);
+    economy.apply_colony_changes(0, false);
+    CHECK(c.state.colonies.u8(0, kPeople) > 1);
+}
+
+// Which buildings a colony can have: asked of the routine that finishes one.
+TEST_CASE("colony values: a building that a colony never keeps is known as one (#2943)", "[economy][rules]") {
+    constexpr int kGoesLater = 11, kNeverBuilt = 18;  // waits for its planet; the computer's list of items refuses it
+    const EconomyRules rules = classic_economy_rules();
+    CHECK_FALSE(stays_in_colony(0));
+    CHECK_FALSE(stays_in_colony(49));
+    for (int b = 1; b < 49; ++b) {
+        CAPTURE(b);
+        Colony c(rules);
+        Economy economy(c.state, c.rules);
+        economy.add_building(0, b);
+        const bool stands = economy.has_building(0, b);
+        CHECK(stays_in_colony(b) == (stands && b != kGoesLater && b != kNeverBuilt));
+    }
+    const AiRules ai_rules = classic_ai_rules();
+    Colony c(rules);
+    for (int tech = 1; tech < 212; ++tech) {
+        c.research(tech);
+    }
+    Ai ai(c.state, c.rules, ai_rules);
+    ai.economy().colony_pass(0);
+    CHECK(ai.can_build(0, kNeverBuilt) == 0);
+    CHECK(ai.can_build(0, 7) != 0);
+}
+
 // The computer players rate free planets and colonies with the same numbers.
 TEST_CASE("colony values: the computer players see changed numbers (#2943)", "[ai][rules]") {
     const AiRules ai_rules = classic_ai_rules();
@@ -538,6 +622,12 @@ TEST_CASE("colony values: a mod's highest numbers stop at the ends of the colony
                 }
                 Economy economy(c.state, c.rules);
                 economy.all_colony_calculations();
+                // The boxes of the screen end where the colony does.
+                CHECK(economy.money_breakdown(0).counted() == c.state.colonies.i16(0, kMoney));
+                for (const auto& [job, place] : {std::pair{0, kFood}, {1, kIndustry}, {2, kResearch}}) {
+                    CAPTURE(job);
+                    CHECK(economy.job_breakdown(0, job).total == c.state.colonies.i16(0, place));
+                }
                 for (const int field : {kFood, kIndustry, kResearch, kMoney, kPollution}) {
                     CAPTURE(field);
                     CHECK(c.state.colonies.i16(0, field) >= 0);
