@@ -13,15 +13,20 @@
 #include <string>
 #include <vector>
 
+#include "../formats/wav_builder.hpp"
+#include "../made_up_png.hpp"
 #include "../mods/mod_support.hpp"
 #include "../test_tmp.hpp"
 #include "new_game_walk.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/running_rules.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/picture_book.hpp"
 #include "openmoo2/core/access_settings.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/formats/own_picture.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/remake_save.hpp"
@@ -345,6 +350,25 @@ TEST_CASE("mod details: the box with everything a mod can say is no higher than 
             put(R"([{"name": "Test"}])", "[" + authors + "]");
             put("CC0-1.0", words(80));
         }
+    }
+    // And everything else a mod can bring, a line of the box for each.
+    files.emplace_back("rules/switches.json", R"({"switches": {"opt.galaxy.no_wormholes": true}})");
+    files.emplace_back("script/main.lua", "local a = 1");
+    files.emplace_back("names/en.json", R"({"building:7": "Yard", "building:8": "Store"})");
+    files.emplace_back("names/de.json", R"({"building:7": "Werft", "building:8": "Lager"})");
+    for (const char* sound : {"sounds/click.wav", "music/map-1.wav"}) {
+        const auto bytes = test::wav({.rate = 44100, .channels = 2});
+        files.emplace_back(sound, std::string{bytes.begin(), bytes.end()});
+    }
+    {
+        content::DataFiles data(dir);
+        content::PictureBook book(data);
+        const auto slot = book.find("STARBG.LBX", 9);
+        REQUIRE(slot);
+        const auto image = formats::picture_for_author(**slot);
+        REQUIRE(image);
+        const auto bytes = test::png_file({.width = image->width, .height = image->height, .pixels = image->rgba});
+        files.emplace_back("pictures/starbg/9.png", std::string{bytes.begin(), bytes.end()});
     }
     const fs::path root = test::unique_root("openmoo2-mod-details");
     // Once as a file with its check number, once as a folder with many files that are none of a mod.

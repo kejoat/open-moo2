@@ -6,8 +6,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,6 +17,7 @@
 #include "mod_games.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/saved_rules.hpp"
+#include "openmoo2/core/battle_rule_defaults.hpp"
 #include "openmoo2/core/colony_rule_defaults.hpp"
 #include "openmoo2/mods/order.hpp"
 #include "openmoo2/save/save.hpp"
@@ -214,4 +217,32 @@ TEST_CASE("colony values: Classic and the Remake have the shipped numbers (#2943
         CHECK(rules->design.government_ship_price == table.government_ship_price);
         CHECK(app::session_view_options(s).replicator_industry == 2);
     }
+}
+
+// Two pieces put numbers of the program into tables (#2943, #2948), and each leaves its own out of the number of the
+// rules while they are as before. Both together must do so, too, or no recording of before plays on.
+TEST_CASE("mod pieces: with the tables of colonies and of battles the rules keep their number (#2943, #2948)",
+          "[mods][rules][save]") {
+    const RuleFile& base = *test::shipped_rules().numbers;
+    RuleFile old = base;
+    for (const auto& row : colony_rule_defaults::rows) {
+        REQUIRE(old.tables.erase(std::string{row.name}) == 1);
+    }
+    for (const auto& row : battle_rule_defaults::rows) {
+        REQUIRE(old.tables.erase(std::string{row.name}) == 1);
+    }
+    CHECK(rule_set_hash(old) == kRulesOf0172);
+    CHECK(rule_set_hash(base) == kRulesOf0172);
+    // One number of each kind counts, alone and beside the other one.
+    const auto changed = [&base](std::initializer_list<std::string_view> names) {
+        RuleFile rules = base;
+        for (const std::string_view name : names) {
+            rules.tables.at(std::string{name}).values[0] += 1;
+        }
+        return rule_set_hash(rules);
+    };
+    const std::set<std::string> all{rule_set_hash(base), changed({"economy.building_food"}),
+                                    changed({"design.rack_shots"}),
+                                    changed({"economy.building_food", "design.rack_shots"})};
+    CHECK(all.size() == 4);
 }

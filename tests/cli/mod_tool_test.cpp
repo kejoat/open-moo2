@@ -16,6 +16,7 @@
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/cli/tool.hpp"
+#include "openmoo2/core/json.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -454,6 +455,50 @@ TEST_CASE("mod tool: pictures are written out of the author's copy and checked a
     CHECK(wrong.code == 1);
     CHECK(has(wrong.err, "pictures/buffer0/149.png: the picture has 7 x 7 dots, the one it replaces has 5 x 5"));
     CHECK(run({"mod", "check", mod, "--data-dir", (root / "no-copy").string()}).code == 1);
+    fs::remove_all(root);
+    fs::remove_all(data);
+}
+
+// The lists that the pieces of 0.174.0 brought, side by side in one answer: it must still be read as JSON.
+TEST_CASE("mod tool: one mod with numbers, a switch, a picture and a script (#2942 to #2951)", "[cli][mods][script]") {
+    const fs::path root = test::unique_root("openmoo2-mod-tool-all");
+    const fs::path data = test::make_galaxy_data("openmoo2-mod-tool-all-data");
+    std::vector<formats::Bytes> fonts{test::make_galaxy_font_entry()};
+    fonts.resize(14, test::make_palette_entry());
+    test::write_galaxy_file(data / "FONTS.LBX", test::make_lbx(fonts));
+    const std::string copy = data.string(), mod = (root / "mod").string();
+    test::ModFiles files = test::mod_files("test.all", R"("economy.building_food.21": 5, "design.rack_shots.1": 11)");
+    files.emplace_back("rules/switches.json", R"({"switches": {"opt.galaxy.no_wormholes": true}})");
+    files.emplace_back("script/main.lua",
+                       "on('turn_end', function() for s = 1, game.stars() do game.star(s, 'colonies') end end)");
+    for (const auto& [name, text] : files) {
+        fs::create_directories((root / "mod" / name).parent_path());
+        std::ofstream(root / "mod" / name, std::ios::binary) << text;
+    }
+    const std::string pictures = (root / "mod" / "pictures").string();
+    std::ostringstream out, err;
+    REQUIRE(cli::Tool{}.run(std::vector<std::string_view>{"mod", "picture", "buffer0", "148", "--data-dir", copy,
+                                                          "--out", pictures},
+                            out, err) == 0);
+    const Run all = run({"--json", "mod", "check", mod, "--data-dir", copy});
+    INFO(all.err);
+    REQUIRE(all.code == 0);
+    for (const std::string_view part :
+         {R"({"name": "design.rack_shots.1", "value": 11, "before": 5})",
+          R"({"name": "economy.building_food.21", "value": 5, "before": 2})",
+          R"("switches": [{"name": "opt.galaxy.no_wormholes", "value": true, "before": false}])",
+          R"("pictures": [{"file": "pictures/buffer0/148.png")", R"("fits": true)", R"("all_tried": true)",
+          R"("warnings": [])"}) {
+        INFO(part);
+        CHECK(has(all.out, part));
+    }
+    const JsonParseResult read = parse_json(all.out);
+    INFO(read.error);
+    CHECK(read.value.has_value());
+    // And as one file, without a note.
+    const Run pack = run({"mod", "pack", mod, (root / "all.ommod").string(), "--data-dir", copy});
+    CHECK(pack.code == 0);
+    CHECK_FALSE(has(pack.out, "note: "));
     fs::remove_all(root);
     fs::remove_all(data);
 }
