@@ -1836,6 +1836,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_overlays(&session.overlays, std::move(overlay_data));
     map->set_relocation_lines(&session.options.relocation_lines);
     if (session.program_is_remake()) {
+        map->set_art_source([&session](const sim::GalaxyView& shown) -> std::shared_ptr<const ui::GalaxyMapArt> {
+            auto again = ui::load_galaxy_map_art(*session.assets, shown);
+            return again ? std::move(*again) : nullptr;
+        });
         map->set_seamless(&session.comforts.seamless_zoom);  // #600, off at first
         map->set_depth(&session.comforts.map_depth);         // #1005
         map->set_camera(&session.map_camera);                // zoom and scroll (docs/design/widescreen.md)
@@ -6653,6 +6657,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         const std::chrono::milliseconds patience = same ? std::chrono::milliseconds{0} : kPatience;
         if (closed || (again && session.names_held)) {
             session.names_held = use_own_names(options, session, patience);
+            if (std::exchange(session.pictures_changed, false)) {
+                stack.pictures_changed();
+            }
         }
         static_cast<void>(take_own_sounds(patience));
     };

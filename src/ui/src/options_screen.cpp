@@ -230,6 +230,13 @@ ClickSound OptionsScreen::click_sound(render::Point at) const {
     return button_at(at) ? ClickSound::button : ClickSound::none;
 }
 
+void OptionsScreen::pictures_changed() {
+    if (auto again = source_ ? source_() : nullptr) {
+        art_ = std::move(again);
+        sides_.forget();
+    }
+}
+
 void OptionsScreen::draw(Surface& surface) {
     if (source_ && art_->language != access_language()) {
         if (auto again = source_(); again && again->language == access_language()) {

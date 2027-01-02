@@ -41,8 +41,19 @@ public:
     // `classic`: every picture of the original's fonts stays as it is (render::with_own_signs).
     explicit Assets(content::DataFiles& files, bool classic = false);
 
-    // The data files the assets are read from (for loaders that need entries of their own, e.g. race tables).
+    // The data files the assets are read from (for loaders that need entries of their own, e.g. race tables). They
+    // never have a picture of a mod in them: what the rules read comes from there.
     [[nodiscard]] content::DataFiles& files() const noexcept { return *files_; }
+
+    // The entries of pictures in place of those of the data (#2945), by archive and number. Everything that is drawn
+    // comes through here; size, flags and palette part are those of the data. Classic takes none. True = something
+    // changed: screens that are open keep the pictures they have loaded.
+    using OwnPictures = std::map<std::pair<std::string, std::size_t>, std::shared_ptr<const std::vector<std::uint8_t>>>;
+    bool set_own_pictures(OwnPictures pictures);
+    [[nodiscard]] const OwnPictures& own_pictures() const noexcept { return own_pictures_; }
+    // The bytes of a picture entry as it is shown: of a mod, else of the data.
+    [[nodiscard]] Expected<std::span<const std::uint8_t>, std::string> picture_bytes(std::string_view archive,
+                                                                                     std::size_t entry);
 
     // Animations that go on over windows and screens as long as this game data is in use.
     [[nodiscard]] const std::shared_ptr<RunningFrames>& running_frames() const noexcept { return running_; }
@@ -213,6 +224,7 @@ private:
     std::shared_ptr<RunningFrames> running_ = std::make_shared<RunningFrames>();
     std::map<std::tuple<std::string, std::size_t>, std::shared_ptr<const formats::Picture>> pictures_;
     std::map<Key, std::shared_ptr<const render::Sprite>> sprites_;
+    OwnPictures own_pictures_;
     std::map<std::size_t, std::shared_ptr<const formats::PaletteEntry>> palettes_;
     std::shared_ptr<const render::FontSet> fonts_;
     std::shared_ptr<const formats::StringTable> h_strings_;

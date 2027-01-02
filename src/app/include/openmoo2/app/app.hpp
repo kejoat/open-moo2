@@ -635,6 +635,7 @@ struct Session {
     // by run() in the Remake. `held`: a file that may have some could not be read, it is looked for again.
     std::function<void()> name_things{};
     bool names_held = false;
+    bool pictures_changed = false;  // and the pictures of mods (#2945): the open screens have not heard of it yet
     // An original save was imported into the Remake format without a sidecar (#203): the Rules window is offered once
     // before the game continues (run() pushes it, open_import_rules_screen builds it); Accept stores the choice.
     bool rules_choice_pending = false;

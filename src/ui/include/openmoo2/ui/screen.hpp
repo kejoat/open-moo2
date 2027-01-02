@@ -279,6 +279,9 @@ public:
     virtual void pointer_left() {}
     // Sound is possible again: a film that plays without it takes it up.
     virtual void sound_device_came() {}
+    // Remake: Assets gives other pictures now (a mod was switched, #2945). A screen that can load its own again does;
+    // every other one has the new ones when it opens the next time.
+    virtual void pictures_changed() {}
     // The sound of a left click at a screen pixel; when it is heard: app/click_sounds.hpp.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
     // Classic: the sound of a key that presses a field here (key_sounds.cpp).

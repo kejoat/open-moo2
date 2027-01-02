@@ -726,6 +726,18 @@ void MainMenuScreen::make_background() {
     }
 }
 
+void MainMenuScreen::pictures_changed() {
+    auto again = source_ ? source_() : nullptr;
+    if (!again) {
+        return;
+    }
+    art_ = std::move(again);
+    buttons_ = main_menu_buttons(*art_);
+    bare_ = {};
+    known_ = false;
+    canvas_changed();
+}
+
 void MainMenuScreen::draw(Surface& surface) {
     if (source_ && art_->remake && art_->remake->language != access_language()) {
         if (auto again = source_(); again && again->remake && again->remake->language == access_language()) {
