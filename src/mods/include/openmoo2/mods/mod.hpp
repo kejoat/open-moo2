@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/formats/own_picture.hpp"
 #include "openmoo2/formats/own_sound.hpp"
 #include "openmoo2/package/archive.hpp"
 #include "openmoo2/package/head.hpp"
@@ -30,6 +31,10 @@ namespace openmoo2::mods {
 // One sound: more than the longest one has, so that it is unpacked in a moment. Music may have
 // package::kMostEntryBytes.
 inline constexpr std::uint64_t kMostSoundBytes = std::uint64_t{4} << 20;
+// One picture: three times what the largest one of the game takes without packing. And the dots of all pictures of
+// one mod together, which stay in memory while it is switched on: some fifty whole screens.
+inline constexpr std::uint64_t kMostPictureBytes = std::uint64_t{4} << 20;
+inline constexpr std::uint64_t kMostPictureDots = std::uint64_t{16} << 20;
 inline constexpr std::size_t kMostNumbers = 20'000;  // more than the rule tables have
 // The script of a mod (#2801), the one place there is, and how many flags and counters it may name.
 inline constexpr std::string_view kScriptFile = "script/main.lua";
@@ -75,6 +80,16 @@ struct ModSound {
     package::PackedPlace where{};
 };
 
+// A PNG in place of a still picture of the player's data (#2945).
+struct ModPicture {
+    std::string archive{};   // "BUFFER0.LBX"
+    std::size_t number = 0;  // its entry there
+    std::string file{};      // "pictures/buffer0/161.png"
+    formats::PngSize size{};
+    // The entry that takes the place of the data's; null while nobody has looked at it with the player's data.
+    std::shared_ptr<const std::vector<std::uint8_t>> entry{};
+};
+
 // A flag or a counter in which the script remembers something. One that is written for each empire stands here once for
 // every empire there can be, "debt_1" and so on.
 struct ScriptVariable {
@@ -97,7 +112,7 @@ struct Mod {
     std::vector<Switch> switches{};                        // by id, each once; at most one of a line is on
     std::vector<ModSound> sounds{};                        // each place once
     std::map<std::string, NameList, std::less<>> names{};  // by language
-    std::size_t pictures = 0;                              // files with them; this version does not use them yet
+    std::vector<ModPicture> pictures{};                    // each place once; only shown, like names
     std::string script{};                                  // its text, empty = none. Only its signs are looked at here
     std::vector<ScriptVariable> variables{};
     std::string window{};              // the text that fills its windows, empty = none; only beside a script
@@ -133,8 +148,10 @@ struct ReadMod {
 // their heads here, or a folder full of mods would stop it for a minute, and at the rest when it plays them. A sign in
 // a name that the game draws as another one is a mistake for him; in the game the mod works, with a stroke in its
 // place.
+// `pictures` finds what a PNG takes the place of; without it only the heads of the files are looked at, and nothing
+// of them can be shown.
 [[nodiscard]] ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits,
-                               bool whole = false);
+                               bool whole = false, const formats::FindPicture& pictures = {});
 
 // "economy.building_cost.7" or "design.hull.2.0" for a place of a table: a single value has no number behind its name,
 // a table of one row only the column.
