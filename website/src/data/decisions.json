@@ -2,22 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q179",
-			"when": "later",
-			"issue": 3009,
-			"title": "Remake: which other colour schemes shall there be beside green?",
-			"asked": "2027-01-02",
-			"about": "You wished for other colours than green, for example light sandy brown and light blue. A designer (Astra 6.3 High) recoloured six real screens in four schemes. Banners, warnings, stars, landscapes, people and the state lamps keep their colours; only frames, lines and plain words change. Green stays the default, Classic is never touched. Painted screens such as battles and talks would keep their look.",
-			"options": [
-				{ "key": "A", "name": "Light blue and sand", "means": "Two further schemes, as strong as in the pictures: metal and words both take the colour." },
-				{ "key": "B", "name": "Light blue, sand, amber and grey", "means": "All four. Amber is warm and strong, grey is the calmest, but links are harder to tell from plain text there." },
-				{ "key": "C", "name": "Only light blue", "means": "One further scheme, the least work." },
-				{ "key": "D", "name": "Words and lines only", "means": "Light blue and sand, but the metal stays grey as it is. The change is smaller, and all screens match each other more easily." }
-			],
-			"recommend": "A",
-			"why": "These are the two you named, and they are the best of the four: every word measured reads better than it must, the yellow mark of the running research stands out well in blue, and sand is warm without the strong orange of amber. Later schemes need only a new table of colours. It is a larger piece of work, because each screen has to be told which greens are decoration and which mean something; so it comes after the mods and the network game."
-		},
-		{
 			"id": "Q178",
 			"when": "now",
 			"issue": 2978,
@@ -103,6 +87,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S219", "issue": 3009, "date": "2027-01-02", "title": "Remake: which other colour schemes shall there be beside green?", "decision": "Light blue and sand, but the grey metal stays grey in every scheme. Only what is green today takes the other colour, and with it the title screen: the logo, the unfolding main menu, the scrolling text and the version number.", "effect": "The colour study is made anew for the screens named in the answer; the owner sees it before anything is built. Green stays the default, Classic is never touched." },
 		{ "id": "S218", "issue": 2962, "date": "2027-01-01", "title": "Mods with scripts: may a mod change the rules for just one empire or colony while a game runs?", "decision": "A: a mod may change rules for single empires and colonies. It names in advance what it may change, the numbers are set before the orders of a turn and hold for that turn only.", "effect": "Remake only, built in steps: first ten numbers such as growth, food and research. The game sets the limits, names the mod at the changed figure, and saves keep the changes. No script runs during a turn calculation or a battle." },
 		{ "id": "S217", "issue": 2620, "date": "2027-01-01", "title": "Mouse pointers in battle: larger again?", "decision": "No size of its own for battles: every pointer is equally large on all screens. Instead all pointers get larger by default: what was 150 percent becomes the new 100 percent (#2981).", "effect": "Remake only: map, menus and battles show the same pointer, one and a half times as large as before at the default size. Classic is unchanged." },
 		{ "id": "S216", "issue": 2499, "date": "2027-01-01", "title": "Encyclopedia: a stopped picture halts as it stands, after the owner has tried all ways", "decision": "B: it halts as it stands.", "effect": "The program stays as it is; the trial setting for the other ways goes out of the code." },
