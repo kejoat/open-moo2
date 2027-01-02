@@ -42,6 +42,11 @@ std::string help_field(std::span<const std::uint8_t> raw, std::size_t at, std::s
 
 }  // namespace
 
+std::uint64_t Assets::next_pictures_number() noexcept {
+    static std::uint64_t last = 0;
+    return ++last;
+}
+
 // Compared by their bytes: the mods are read anew after each look at the window Mods.
 bool Assets::set_own_pictures(OwnPictures pictures) {
     if (classic_) {
@@ -54,6 +59,7 @@ bool Assets::set_own_pictures(OwnPictures pictures) {
     own_pictures_ = std::move(pictures);
     pictures_.clear();
     sprites_.clear();
+    pictures_number_ = next_pictures_number();
     return true;
 }
 

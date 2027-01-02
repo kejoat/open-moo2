@@ -643,8 +643,8 @@ void EditorTestBar::draw(ui::Surface& surface) {
     if (!visible() || !session_.assets) {
         return;
     }
-    if (art_of_ != session_.assets.get()) {
-        art_of_ = session_.assets.get();
+    if (art_of_ != session_.assets->pictures_number()) {
+        art_of_ = session_.assets->pictures_number();
         auto art = ui::load_metal_art(*session_.assets);
         art_ = art ? *art : nullptr;
     }

@@ -1028,10 +1028,10 @@ void CampaignGuide::ask_to_leave(const std::string& text) {
 // ---- the picture ----
 
 void CampaignGuide::load_art() {
-    if (!session_.assets || session_.assets.get() == art_of_) {
+    if (!session_.assets || session_.assets->pictures_number() == art_of_) {
         return;
     }
-    art_of_ = session_.assets.get();
+    art_of_ = session_.assets->pictures_number();
     auto art = ui::load_metal_art(*session_.assets);
     auto marks = ui::load_tutorial_mark_art(*session_.assets);
     has_art_ = art.has_value();

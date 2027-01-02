@@ -81,7 +81,7 @@ private:
     Session& session_;
     ui::ScreenStack& stack_;
     std::shared_ptr<const ui::MetalArt> art_{};
-    const void* art_of_ = nullptr;
+    std::uint64_t art_of_ = 0;  // ui::Assets::pictures_number()
     std::optional<std::size_t> held_{};
     bool inside_ = false;
     std::uint32_t moves_ = 0;  // ScreenStack::moves() at the last mouse event

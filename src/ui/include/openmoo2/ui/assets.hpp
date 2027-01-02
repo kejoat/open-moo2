@@ -51,6 +51,9 @@ public:
     using OwnPictures = std::map<std::pair<std::string, std::size_t>, std::shared_ptr<const std::vector<std::uint8_t>>>;
     bool set_own_pictures(OwnPictures pictures);
     [[nodiscard]] const OwnPictures& own_pictures() const noexcept { return own_pictures_; }
+    // Another number for each object and after each change of the pictures, never 0: whoever keeps pictures longer
+    // than one screen lives loads them again when it is another one.
+    [[nodiscard]] std::uint64_t pictures_number() const noexcept { return pictures_number_; }
     // The bytes of a picture entry as it is shown: of a mod, else of the data.
     [[nodiscard]] Expected<std::span<const std::uint8_t>, std::string> picture_bytes(std::string_view archive,
                                                                                      std::size_t entry);
@@ -207,6 +210,7 @@ public:
     [[nodiscard]] Expected<std::string, std::string> data_message(std::string_view archive, std::size_t number);
 
 private:
+    [[nodiscard]] static std::uint64_t next_pictures_number() noexcept;
     // Every name of the data with the one it has now, as own_text() looks for them.
     [[nodiscard]] OwnWords words_for(bool utf8);
     // The bytes of help record `record`, whole.
@@ -225,6 +229,7 @@ private:
     std::map<std::tuple<std::string, std::size_t>, std::shared_ptr<const formats::Picture>> pictures_;
     std::map<Key, std::shared_ptr<const render::Sprite>> sprites_;
     OwnPictures own_pictures_;
+    std::uint64_t pictures_number_ = next_pictures_number();
     std::map<std::size_t, std::shared_ptr<const formats::PaletteEntry>> palettes_;
     std::shared_ptr<const render::FontSet> fonts_;
     std::shared_ptr<const formats::StringTable> h_strings_;

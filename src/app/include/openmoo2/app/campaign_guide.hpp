@@ -116,7 +116,7 @@ private:
     int play_every_;
     int play_choice_;
     ui::TutorialLayer layer_{};
-    const ui::Assets* art_of_ = nullptr;
+    std::uint64_t art_of_ = 0;  // ui::Assets::pictures_number()
     bool has_art_ = false;
     std::shared_ptr<const ui::MetalArt> metal_{};  // measures a page's text
 
