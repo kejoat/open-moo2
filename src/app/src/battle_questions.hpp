@@ -140,6 +140,9 @@ using BattleAnswer = std::pair<int, int>;
 // Does this window only tell something? The others wait for a decision of the player.
 [[nodiscard]] bool only_tells(BattleQuestion::Kind kind) noexcept;
 inline constexpr BattleAnswer kNoBattleAnswer{-1, -1};
+// The answer when the window of the question offers it, else kNoBattleAnswer: the turn itself takes every number. For
+// what a person at another computer sends and for what stands in a save.
+[[nodiscard]] BattleAnswer allowed_answer(const BattleQuestion& q, BattleAnswer answer);
 
 // The player pairs whose treaties the human has already agreed to break in this turn (the original asks once).
 using ConfirmedAttacks = std::set<std::pair<int, int>>;
