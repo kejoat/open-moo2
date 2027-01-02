@@ -214,6 +214,7 @@
 {"theme": "comfort", "issues": [2427], "en": "Battles: a pace between normal and \"Fast animations\"", "de": "Kämpfe: ein Tempo zwischen normal und \"Schnelle Animationen\""},
 {"theme": "screen", "issues": [2477], "en": "The game's own mouse pointer becomes a small clock, as in the original, while quiet turns follow each other by themselves", "de": "Der Mauszeiger des Spiels wird wie im Original zu einer kleinen Uhr, während ruhige Spielzüge von selbst aufeinander folgen"},
 {"theme": "screen", "issues": [3009], "en": "Other colour schemes than green, for example sandy brown or light blue", "de": "Andere Farbschemata als Grün, etwa Sandbraun oder Hellblau"},
-{"theme": "comfort", "issues": [2988, 2989, 2990, 2991], "en": "Ship design: lists you can sort, one look for all boxes, turning pictures of weapons and systems, and a button for a sensible default ship", "de": "Schiffsentwurf: sortierbare Listen, ein Aussehen für alle Fenster, drehende Bilder von Waffen und Systemen und ein Knopf für ein sinnvolles Standardschiff"}
+{"theme": "comfort", "issues": [2988, 2989, 2990, 2991], "en": "Ship design: lists you can sort, one look for all boxes, turning pictures of weapons and systems, and a button for a sensible default ship", "de": "Schiffsentwurf: sortierbare Listen, ein Aussehen für alle Fenster, drehende Bilder von Waffen und Systemen und ein Knopf für ein sinnvolles Standardschiff"},
+{"theme": "screen", "issues": [3032, 3033], "en": "Game menu: natural metal between the buttons, and buttons whose light is not cut off beside the word", "de": "Spielmenü: natürliches Metall zwischen den Knöpfen, und Knöpfe, deren Licht neben dem Wort nicht abgeschnitten ist"}
 ]
 }

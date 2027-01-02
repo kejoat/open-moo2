@@ -34,13 +34,17 @@ tutorial), and its eight letters fill the button like the words around it.
   over the map and clear of the bar on the right. Every button is 14 columns wider (105 instead of 91).
 - **Nothing is stretched:** in the left and in the right half 14 columns of the player's picture stand once more, in bands of rows, each where both ends
   fit best: rows 0 to 7 (from column 45 and 204), 8 to 21 (41, 181), 22 to 33 (83, 164), sockets of the buttons (85, 175), the plain metal between the
-  groups (48, 151), 343 to 355 (68, 196), 356 to the end (41, 179). A button: columns 39 to 52 of its face without the word once more.
+  groups (48, 146), 343 to 355 (68, 196), 356 to the end (41, 179). A button: columns 39 to 52 of its face without the word once more.
 - With English the painted words stay: what a word changes on its plain face moves to the middle of the wider one.
 - The field with the volumes goes. Below the first four buttons stand four more rows, two by two, at the panel's own pitch: tops at 172, 217, 262, 307,
   left 40 and 161.
-- Made from the panel at run time: rows 34 to 123 (two rows of sockets) twice more at 163 and 253; between them 39
-  plain rows: 124 to 136, 286 to 297 and 296 to 283 upside down, which meet where they fit best. No new drawing.
+- Made from the panel at run time: rows 34 to 123 (two rows of sockets) twice more at 163 and 253; between them the 39
+  plain rows above and below the volumes, each once and in its order: 124 to 145 and 281 to 297 (#3032; before, some stood upside down and the strip looked
+  mirrored). The panel's upright lines go on behind the volumes, so both parts fit. The six rows where they meet (142 to 145, 281, 282) lie in the shadow of the
+  volumes: they become as light as the plain rows near them. No new drawing.
 - A new button is the face of an old one without its word ([`native-look.md`](native-look.md) "Shared parts") with a word in our lettering (below).
+  Only the letters go, with their soft edge and the light beside them; the hole is filled evenly from the metal on all four sides, so the bright ends of the face run on
+  into it without an edge (#3033). Face (`without_letters`) and word (`lettered`, `with_painted_word`) are separate steps.
   Held: orange, two rows lower. Dimmed (SAVE of a game that cannot be saved): the original's own dimmed buttons of this menu.
 - Save opens the original's own page, unchanged; Load a window of ours ([`load-page.md`](load-page.md)). A page of the settings stands in the place of the menu.
 - **Classic, or pictures of another size (a mod):** the original's first page.
