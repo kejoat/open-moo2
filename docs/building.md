@@ -147,6 +147,9 @@ parity: a recording made with `original/tools/rng_record.py`, see [`re/rng.md`](
 `MOO2_SAVE_DIR` (leaders, events, council and end of the game on real saves, see [`re/council.md`](re/council.md) "C++ port"). Never on
 CI runners. **One command sets all of these** and runs them: [`tools/reference-suite.md`](tools/reference-suite.md) (before every merge to `main`).
 
+`OPENMOO2_PICTURES_DIR` and `OPENMOO2_SCREEN_DUMP` (a folder each) write pictures of windows to look at. In some tests they also change what the test does (more ticks
+while a picture is taken), so a data test counts as green only in a run without them.
+
 ## Logging and crash reports
 
 Files, sizes and bug reports: [`logging.md`](logging.md); which level for what: [`coding-style.md`](coding-style.md).
