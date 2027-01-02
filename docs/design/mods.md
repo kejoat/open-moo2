@@ -452,7 +452,7 @@ patch. Other projects: a list of abilities, not checked. Ours: read in the code 
 | **What a script sees** | nearly everything, also raw records | a wide look | sums of each empire (money, people, fleets, treaties) | single stars, planets, colonies, ships, designs, leaders, spies, people on the way: piece 10 |
 | **What a script changes** | stars, planets, ships, leaders, technologies, when a galaxy is made or with a cheat | rules worked out by a script | money, research, people, technologies, relations, finds on planets | ships, buildings, leaders: piece 18. Rules: the question in 16.3, piece 21 |
 | **The galaxy made or changed by a script** | changed right after it is made | made and changed | no | piece 11 |
-| **Reports, advice, questions** | box of text at a key, ten keys | not named | pages with tables and bars, panels beside four screens, questions with answers; orders are in work (#2847) | a panel beside a battle: piece 22 |
+| **Reports, advice, questions** | box of text at a key, ten keys | not named | pages with tables and bars, panels beside four screens, questions with answers, orders for the player behind a button or at the start of a turn (#2847) | a panel beside a battle: piece 22 |
 | **Several files for one script** | list of files | yes | one file for the rule, one for the windows | piece 12 |
 | **Messages for the author** | a log | yes | log with line, `mod check` tries the script a hundred turns and measures its work | nothing |
 | **A mod the player can set** | by editing files | settings, kept in the save | no | piece 15 |

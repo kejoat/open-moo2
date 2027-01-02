@@ -60,7 +60,8 @@ A window has **places**: what a click may choose or press now. A **mark** stands
 
 ## The galaxy map (#1801, S168)
 
-Five **areas**, in this order; Tab goes to the next one, Shift + Tab back, the arrows stay inside, Enter presses:
+Five **areas**, in this order; Tab goes to the next one, Shift + Tab back, the arrows stay inside, Enter presses. While a panel of a mod with buttons is open
+(#2847), Shift + Tab goes through those; Tab still goes round the areas:
 
 | Area | Arrows |
 |---|---|
