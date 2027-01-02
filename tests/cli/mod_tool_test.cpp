@@ -14,6 +14,7 @@
 #include "../formats/wav_builder.hpp"
 #include "../mods/mod_support.hpp"
 #include "../test_tmp.hpp"
+#include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/cli/tool.hpp"
 
 using namespace openmoo2;
@@ -392,4 +393,58 @@ TEST_CASE("mod tool: the switches a mod sets, and those there are (#2942)", "[cl
     CHECK_FALSE(has(out.str(), "opt.galaxy.wide:"));
     CHECK(cli::Tool{}.run(std::vector<std::string_view>{"mod", "switches", "nothing"}, out, err) == 1);
     fs::remove_all(root);
+}
+
+// A still picture of an author's own copy as a file, painted over, checked and packed (#2945).
+TEST_CASE("mod tool: pictures are written out of the author's copy and checked against it", "[cli][mods][pictures]") {
+    const fs::path root = test::unique_root("openmoo2-mod-tool-pictures");
+    const fs::path data = test::make_galaxy_data("openmoo2-mod-tool-data");
+    std::vector<formats::Bytes> fonts{test::make_galaxy_font_entry()};
+    fonts.resize(14, test::make_palette_entry());
+    test::write_galaxy_file(data / "FONTS.LBX", test::make_lbx(fonts));
+    const std::string copy = data.string(), mod = (root / "mod").string(), out = (root / "mod" / "pictures").string();
+    const auto call = [](std::vector<std::string_view> v) {
+        std::ostringstream text, err;
+        const int code = cli::Tool{}.run(v, text, err);
+        return Run{code, text.str(), err.str()};
+    };
+    const Run told = call({"mod", "picture", "buffer0", "148", "--data-dir", copy});
+    INFO(told.err);
+    CHECK(told.code == 0);
+    CHECK(has(told.out, "pictures/buffer0/148.png"));
+    CHECK(has(told.out, "7 x 7"));
+    CHECK_FALSE(fs::exists(out));
+    CHECK(call({"mod", "picture", "BUFFER0.LBX", "148", "--data-dir", copy, "--out", out, "--colours"}).code == 0);
+    CHECK(fs::exists(root / "mod" / "pictures" / "buffer0" / "148.png"));
+    CHECK(bytes(root / "mod" / "pictures" / "buffer0" / "148.gpl").starts_with("GIMP Palette\n"));
+    CHECK(call({"mod", "picture", "buffer0", "148", "--data-dir", copy, "--out", out}).code == 1);  // it is there
+    CHECK(call({"mod", "picture", "buffer0", "148", "--data-dir", copy, "--out", out, "--force"}).code == 0);
+    CHECK(has(call({"mod", "picture", "buffer0", "9999", "--data-dir", copy}).err, "has no picture 9999"));
+    CHECK(has(call({"mod", "picture", "nothing", "1", "--data-dir", copy}).err, "has no archive NOTHING.LBX"));
+    CHECK(call({"mod", "picture", "buffer0", "148", "--data-dir", copy, "--out", copy}).code == 1);
+    CHECK(call({"mod", "picture", "buffer0", "x"}).code == 2);
+    CHECK(call({"mod", "picture", "buffer0", "148", "--colours"}).code == 2);
+
+    // What the tool has written fits as it is.
+    for (const auto& [name, text] : test::mod_files("test.painted", "")) {
+        fs::create_directories((root / "mod" / name).parent_path());
+        std::ofstream(root / "mod" / name, std::ios::binary) << text;
+    }
+    const Run good = run({"mod", "check", mod, "--data-dir", copy});
+    INFO(good.err);
+    CHECK(good.code == 0);
+    CHECK(has(good.out, "pictures/buffer0/148.png: 7 x 7"));
+    CHECK_FALSE(has(good.out, "were not checked"));
+    CHECK(has(
+        run({"--json", "mod", "check", mod, "--data-dir", copy}).out,
+        R"("pictures": [{"file": "pictures/buffer0/148.png", "archive": "BUFFER0.LBX", "number": 148, "width": 7, "height": 7, "fits": true}])"));
+    CHECK(run({"mod", "pack", mod, (root / "one.ommod").string(), "--data-dir", copy}).code == 0);
+    // The same file for a smaller picture.
+    fs::copy_file(root / "mod" / "pictures" / "buffer0" / "148.png", root / "mod" / "pictures" / "buffer0" / "149.png");
+    const Run wrong = run({"mod", "check", mod, "--data-dir", copy});
+    CHECK(wrong.code == 1);
+    CHECK(has(wrong.err, "pictures/buffer0/149.png: the picture has 7 x 7 dots, the one it replaces has 5 x 5"));
+    CHECK(run({"mod", "check", mod, "--data-dir", (root / "no-copy").string()}).code == 1);
+    fs::remove_all(root);
+    fs::remove_all(data);
 }

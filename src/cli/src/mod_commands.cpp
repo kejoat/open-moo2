@@ -11,10 +11,14 @@
 #include <vector>
 
 #include "cli_common.hpp"
+#include "openmoo2/cli/png.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/picture_book.hpp"
 #include "openmoo2/content/rule_set.hpp"  // raw rules: the tool lists the tables themselves
 #include "openmoo2/core/rule_changes.hpp"
 #include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/formats/own_picture.hpp"
 #include "openmoo2/formats/own_sound.hpp"
 #include "openmoo2/formats/zip.hpp"
 #include "openmoo2/mods/mod.hpp"
@@ -32,6 +36,19 @@ namespace {
 using namespace common;
 
 constexpr OptionSpec kRulesOption{"--rules", true};
+constexpr OptionSpec kDataOption{"--data-dir", true};
+
+char lower(char c) noexcept {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
+char upper(char c) noexcept {
+    return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+}
+
+// The author's own copy of the game: the folder of --data-dir, else the one that the game uses.
+fs::path data_folder(const Args& args) {
+    return args.has("--data-dir") ? content::from_utf8(args.value("--data-dir")) : content::default_data_dir();
+}
 
 using Tables = content::GameRules;  // raw rules: a mod changes the tables themselves, no game is played here
 
@@ -130,7 +147,31 @@ Expected<Checked, CommandResult> check(const Args& args) {
         return out;
     }
     out.archive = std::move(*archive);
-    out.read = mods::read_mod(*out.archive, *out.rules.numbers, limits, true);
+    // Pictures must fit those of the author's own copy; without one only their files are looked at.
+    std::unique_ptr<content::DataFiles> files;
+    std::unique_ptr<content::PictureBook> book;
+    formats::FindPicture find;
+    if (std::ranges::any_of(out.archive->files(),
+                            [](const package::PackedFile& f) { return f.name.starts_with("pictures/"); })) {
+        files = std::make_unique<content::DataFiles>(data_folder(args));
+        if (files->error().empty()) {
+            book = std::make_unique<content::PictureBook>(*files);
+            find = [&book](std::string_view archive_name, std::size_t entry) {
+                return book->find(archive_name, entry);
+            };
+        } else if (args.has("--data-dir")) {
+            return Unexpected{failure("file-not-found", files->error())};
+        }
+    }
+    out.read = mods::read_mod(*out.archive, *out.rules.numbers, limits, true, find);
+    if (!find && out.read.mod && !out.read.mod->pictures.empty()) {
+        package::tell(out.read.problems,
+                      {.warning = true,
+                       .text = {"size and colours of the pictures were not checked: that needs your copy of the game "
+                                "(--data-dir FOLDER)",
+                                "Größe und Farben der Bilder wurden nicht geprüft: Dazu braucht es deine Kopie des "
+                                "Spiels (--data-dir ORDNER)"}});
+    }
     std::string name = content::to_utf8(path.filename());
     std::ranges::transform(name, name.begin(),
                            [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
@@ -185,8 +226,8 @@ std::vector<std::string> recommended_switches() {
 }
 
 bool changes_nothing(const mods::Mod& mod) {
-    return mod.numbers.empty() && mod.switches.empty() && mod.sounds.empty() && mod.named_things().empty() &&
-           mod.script.empty();
+    return mod.numbers.empty() && mod.switches.empty() && mod.sounds.empty() && mod.pictures.empty() &&
+           mod.named_things().empty() && mod.script.empty();
 }
 
 // The files of the folder that are none of the mod: a wrong ending or a capital letter is easily overlooked.
@@ -217,7 +258,7 @@ CommandResult refused(const Checked& checked, std::string_view name) {
 
 // The `mod check` command.
 CommandResult run_check(const CommandContext& ctx) {
-    static constexpr OptionSpec kOptions[] = {kRulesOption};
+    static constexpr OptionSpec kOptions[] = {kRulesOption, kDataOption};
     Args args;
     if (std::string error = parse_args(ctx.args, kOptions, args); !error.empty()) {
         return usage_error(std::move(error));
@@ -243,6 +284,7 @@ CommandResult run_check(const CommandContext& ctx) {
               {"tables", std::to_string(mod.tables)},
               {"switches", std::to_string(mod.switches.size())},
               {"sounds", std::to_string(mod.sounds.size())},
+              {"pictures", std::to_string(mod.pictures.size())},
               {"names", std::to_string(mod.named_things().size())},
               {"script", mod.script.empty() ? "none" : std::format("{} bytes", mod.script.size())},
               {"sha256", mod.sha256.empty() ? "- (a folder has none)" : mod.sha256},
@@ -276,6 +318,14 @@ CommandResult run_check(const CommandContext& ctx) {
             "\"kind\": {}}}",
             sounds.empty() ? "" : ", ", json_quote(s.file), json_quote(s.place->en), w.seconds(), w.rate, w.channels,
             w.bits, json_quote(to_string(w.kind)));
+    }
+    std::string pictures;
+    for (const mods::ModPicture& p : mod.pictures) {
+        r.text += std::format("  {}: {} x {}\n", p.file, p.size.width, p.size.height);
+        pictures += std::format(
+            "{}{{\"file\": {}, \"archive\": {}, \"number\": {}, \"width\": {}, \"height\": {}, \"fits\": {}}}",
+            pictures.empty() ? "" : ", ", json_quote(p.file), json_quote(p.archive), p.number, p.size.width,
+            p.size.height, p.entry ? "true" : "null");
     }
     std::string names;
     for (const auto& [language, list] : mod.names) {
@@ -318,9 +368,10 @@ CommandResult run_check(const CommandContext& ctx) {
     }
     r.json_data = std::format(
         "{{\"id\": {}, \"version\": {}, \"title\": {}, \"sha256\": {}, \"content_sha256\": {}, \"numbers\": [{}], "
-        "\"switches\": [{}], \"sounds\": [{}], \"names\": [{}], \"script\": {}, \"warnings\": {}, \"left_out\": [{}]}}",
+        "\"switches\": [{}], \"sounds\": [{}], \"pictures\": [{}], \"names\": [{}], \"script\": {}, \"warnings\": {}, "
+        "\"left_out\": [{}]}}",
         json_quote(mod.head.id), json_quote(mod.head.version.text()), json_quote(mod.title("en")),
-        json_quote(mod.sha256), json_quote(mod.content), numbers, switches, sounds, names,
+        json_quote(mod.sha256), json_quote(mod.content), numbers, switches, sounds, pictures, names,
         mod.script.empty()
             ? std::string{"null"}
             : std::format("{{\"bytes\": {}, \"moments\": [{}], \"instructions\": {}, \"all_tried\": {}, "
@@ -336,7 +387,7 @@ CommandResult run_check(const CommandContext& ctx) {
 
 // The `mod pack` command: an author's folder as one file, once it is without a mistake.
 CommandResult run_pack(const CommandContext& ctx) {
-    static constexpr OptionSpec kOptions[] = {kRulesOption, {"--force", false}};
+    static constexpr OptionSpec kOptions[] = {kRulesOption, kDataOption, {"--force", false}};
     Args args;
     if (std::string error = parse_args(ctx.args, kOptions, args); !error.empty()) {
         return usage_error(std::move(error));
@@ -501,6 +552,93 @@ CommandResult run_sounds(const CommandContext& ctx) {
     return r;
 }
 
+// The `mod picture` command: a still picture of the author's own copy as the file that takes its place, and its
+// colours as a list for a painting program.
+CommandResult run_picture(const CommandContext& ctx) {
+    static constexpr OptionSpec kOptions[] = {kDataOption, {"--out", true}, {"--colours", false}, {"--force", false}};
+    constexpr std::uint64_t kMostNumber = 65535;
+    Args args;
+    if (std::string error = parse_args(ctx.args, kOptions, args); !error.empty()) {
+        return usage_error(std::move(error));
+    }
+    std::uint64_t number = 0;
+    if (args.positional.size() != 2 || !parse_uint(args.positional[1], kMostNumber, number)) {
+        return usage_error("expected an archive and a number: mod picture BUFFER0 0");
+    }
+    if (args.has("--colours") && !args.has("--out")) {
+        return usage_error("--colours writes a file: --out DIR says where");
+    }
+    std::string archive{args.positional[0]};
+    std::ranges::transform(archive, archive.begin(), upper);
+    if (!archive.ends_with(".LBX")) {
+        archive += ".LBX";
+    }
+    const fs::path data = data_folder(args);
+    content::DataFiles files(data);
+    if (!files.error().empty()) {
+        return failure("file-not-found", files.error());
+    }
+    content::PictureBook book(files);
+    const auto slot = book.find(archive, static_cast<std::size_t>(number));
+    if (!slot) {
+        return failure("no-such-picture", slot.error().en);
+    }
+    const auto image = formats::picture_for_author(**slot);
+    if (!image) {
+        return failure("no-such-picture", image.error());
+    }
+    const std::vector<std::uint8_t> numbers = formats::free_numbers(**slot);
+    std::string folder = archive.substr(0, archive.size() - 4);
+    std::ranges::transform(folder, folder.begin(), lower);
+    const std::string name = std::format("{}/{}", folder, number);
+    CommandResult r;
+    r.data = {{"file", std::format("pictures/{}.png", name)},
+              {"size", std::format("{} x {}", image->width, image->height)},
+              {"colours", std::to_string(numbers.size())}};
+    std::string written;
+    if (args.has("--out")) {
+        const fs::path out = content::from_utf8(args.value("--out"));
+        std::error_code ec;
+        if (fs::equivalent(out, data, ec)) {
+            return failure("output-in-source-folder", "--out must not be the folder of the game's data");
+        }
+        std::vector<std::pair<fs::path, std::vector<std::uint8_t>>> all;
+        all.emplace_back(out / content::from_utf8(name + ".png"),
+                         encode_png_rgba(image->width, image->height, image->rgba));
+        if (args.has("--colours")) {
+            // The palette file of GIMP, which other painting programs read, too.
+            std::string list = std::format("GIMP Palette\nName: {}\nColumns: 16\n#\n", name);
+            for (const std::uint8_t n : numbers) {
+                const formats::Vga6& c = (*slot)->ways.front().at(n);
+                list += std::format("{:3} {:3} {:3}\t{}\n", formats::expand_6bit(c.r), formats::expand_6bit(c.g),
+                                    formats::expand_6bit(c.b), n);
+            }
+            all.emplace_back(out / content::from_utf8(name + ".gpl"),
+                             std::vector<std::uint8_t>(list.begin(), list.end()));
+        }
+        for (const auto& [path, bytes] : all) {
+            if (fs::exists(path, ec) && !args.has("--force")) {
+                return failure("output-exists",
+                               std::format("{} exists already (--force replaces it)", path.generic_string()));
+            }
+        }
+        for (const auto& [path, bytes] : all) {
+            fs::create_directories(path.parent_path(), ec);
+            if (const auto problem = replace_file(path, bytes)) {
+                return failure("io",
+                               std::format("{}: {}", path.generic_string(), file_problem_text(*problem, bytes.size())));
+            }
+            r.data.emplace_back("written", content::to_utf8(path));
+            written += (written.empty() ? "" : ", ") + json_quote(content::to_utf8(path));
+        }
+        r.text = "These files are game data: never publish them as they are.\n";
+    }
+    r.json_data = std::format(
+        "{{\"file\": {}, \"width\": {}, \"height\": {}, \"colours\": {}, \"written\": [{}], \"game_data\": true}}",
+        json_quote(std::format("pictures/{}.png", name)), image->width, image->height, numbers.size(), written);
+    return r;
+}
+
 }  // namespace
 
 // Adds the commands for mods.
@@ -508,14 +646,14 @@ void register_mod_commands(Tool& tool) {
     tool.add({.area = "mod",
               .action = "check",
               .summary = "whether the game can use a mod, what it changes, and every mistake with file and line",
-              .usage = "FILE|FOLDER [--rules DIR]",
+              .usage = "FILE|FOLDER [--rules DIR] [--data-dir DIR]",
               .examples = "  openmoo2-tool mod check busy-yards\n  openmoo2-tool --json mod check busy-yards.ommod\n"
                           "The same reader and limits as the game's. The mod is only read, never modified.\n",
               .run = run_check});
     tool.add({.area = "mod",
               .action = "pack",
               .summary = "the folder of a mod as one .ommod file, once it is without a mistake",
-              .usage = "FOLDER FILE.ommod [--force] [--rules DIR]",
+              .usage = "FOLDER FILE.ommod [--force] [--rules DIR] [--data-dir DIR]",
               .examples = "  openmoo2-tool mod pack busy-yards busy-yards.ommod\n"
                           "The same folder always gives the same file and the same check number.\n",
               .run = run_pack});
@@ -543,6 +681,15 @@ void register_mod_commands(Tool& tool) {
                           "The names are those of the files in a mod; each may end in .flac or .ogg instead of .wav.\n"
                           "What a file must be: https://github.com/kejoat/open-moo2/blob/main/docs/modding/sounds.md\n",
               .run = run_sounds});
+    tool.add({.area = "mod",
+              .action = "picture",
+              .summary = "a still picture of your own copy as the file that takes its place: size, colours, PNG",
+              .usage = "ARCHIVE NUMBER [--out DIR [--colours] [--force]] [--data-dir DIR]",
+              .examples = "  openmoo2-tool mod picture buffer0 0\n"
+                          "  openmoo2-tool mod picture buffer0 0 --out my-mod/pictures --colours\n"
+                          "--out writes DIR/buffer0/0.png, --colours its palette beside it (.gpl, for painting\n"
+                          "programs). openmoo2-viewer shows all pictures with their numbers.\n",
+              .run = run_picture});
 }
 
 }  // namespace openmoo2::cli
