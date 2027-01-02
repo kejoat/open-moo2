@@ -1035,13 +1035,15 @@ TEST_CASE("turning picture: the disturbed frames are calm and as sharp as the ot
         }
         return Seen{seen.off / count, seen.light / count, seen.across / steps};
     };
-    const auto row_light = [](const ui::PixelImage& image, std::int32_t y, std::int32_t from = 20,
-                              std::int32_t to = kSide - 20) {
+    const auto mean_light = [](const ui::PixelImage& image, std::int32_t y, std::int32_t from, std::int32_t to) {
         double sum = 0;
         for (std::int32_t x = from; x < to; ++x) {
             sum += image.at(x, y) - 192;
         }
         return sum / (to - from);
+    };
+    const auto row_light = [&mean_light](const ui::PixelImage& image, std::int32_t y) {
+        return mean_light(image, y, 20, kSide - 20);
     };
     const Seen wanted = look(clear);
     for (std::size_t f = 0; f < 9; ++f) {
@@ -1055,7 +1057,7 @@ TEST_CASE("turning picture: the disturbed frames are calm and as sharp as the ot
         CHECK(row_light(out[f], kOtherSeam) < 16);
         for (std::int32_t y = kSide + 2; y < kHigh - 4; ++y) {
             CAPTURE(y);
-            CHECK(row_light(out[f], y, 46, 51) > 33);  // the mast has no stripes: the effect leaves it 17
+            CHECK(mean_light(out[f], y, 46, 51) > 33);  // the mast has no stripes: the effect leaves it 17
         }
         std::size_t outline = 0;
         for (std::size_t i = 0; i < out[f].pixels.size(); ++i) {
