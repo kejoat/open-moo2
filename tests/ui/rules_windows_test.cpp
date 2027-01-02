@@ -14,6 +14,7 @@
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/running_rules.hpp"
+#include "openmoo2/ui/campaign_note.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
@@ -582,6 +583,9 @@ bool on(const Ids& ids, std::string_view id) {
 }
 // The line of the switch on the open page, marked with the keys.
 const sim::RuleOptionDef& mark(Desk& desk, std::string_view id) {
+    while (desk.rules().state().cursor.value_or(1) != 0) {  // from the top of the list
+        desk.press(Key::up);
+    }
     for (int n = 0; n < 400; ++n) {
         const auto& state = desk.rules().state();
         if (state.cursor &&
@@ -686,7 +690,7 @@ TEST_CASE("rules windows: the Galaxy window knows the mods, too (#2942)", "[ui][
         noted += desk.galaxy().mod_note().empty() ? 0U : 1U;
         desk.press(Key::down);
     }
-    CHECK(noted == 2);
+    CHECK(noted == 1);  // the wormholes are a switch of the other window
     desk.press(Key::character, 'o');
     CHECK(on(desk.galaxy().enabled(), kHoles));
     CHECK(on(desk.galaxy().enabled(), k219));
