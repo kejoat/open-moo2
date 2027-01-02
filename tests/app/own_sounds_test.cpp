@@ -1402,6 +1402,27 @@ TEST_CASE("own sounds: the list says why a file is not used (#2979)", "[app][aud
     CHECK(says(*wav.row, "Instead counts: click.flac"));
 }
 
+TEST_CASE("own sounds: of three files for one sound the list names the one that counts (#2979)",
+          "[app][audio][own][ownlist]") {
+    Player p;
+    p.add_mod("test.one", "sounds/click.wav", {});
+    p.add_mod("test.two", "sounds/click.wav", {});
+    const fs::path own = p.root / "own-sounds" / "sounds" / "click.wav";
+    write(own, test::wav({}));
+    fs::last_write_time(own, fs::file_time_type::clock::now() - std::chrono::hours{1});
+    const ui::OwnFileList list = listed(p);
+    int of_mods = 0;
+    for (const ui::OwnFileRow& row : list.rows) {
+        if (row.title.starts_with("sounds/click.wav ")) {
+            ++of_mods;
+            INFO(row.title << ": " << row.text);
+            CHECK(row.kind == ui::OwnFileRow::Kind::unused);
+            CHECK(says(row, "Instead counts: click.wav. Files in your own folder go before those of mods."));
+        }
+    }
+    CHECK(of_mods == 2);
+}
+
 TEST_CASE("own sounds: one that proves damaged only when it is played stands in the list afterwards (#2979)",
           "[app][audio][own][ownlist]") {
     Player p;

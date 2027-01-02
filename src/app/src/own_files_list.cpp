@@ -143,7 +143,12 @@ ui::OwnFileRow unused_sound(const SoundFile& f, std::span<const SoundFile> all,
     }
     switch (f.state) {
         case SoundFile::State::covered: {
-            const SoundFile& by = all[f.by];
+            // The file that took its place may have lost it to a third one.
+            const SoundFile* last = &all[f.by];
+            while (last->state == SoundFile::State::covered) {
+                last = &all[last->by];
+            }
+            const SoundFile& by = *last;
             row.side = w("another file counts", "andere Datei zählt");
             const bool same_folder = f.mod.en.empty() && by.mod.en.empty();
             row.text = meant + w("Instead counts: ", "Stattdessen zählt: ") + whole_name(by, w) + ". " +
