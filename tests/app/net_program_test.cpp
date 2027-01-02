@@ -170,7 +170,12 @@ private:
         Program& guest = guests[e];
         guest.session = &session;
         guest.screens->push(app::others_play_screen(session, "one door"));
-        for (int n = 0; n < 2000 && !session.door; ++n) {
+        // By the clock of the line, not by rounds: over the library a round takes a millisecond, and each packet that
+        // is lost at the beginning costs half a second. So long he can call three times.
+        constexpr net::Millis kGetsIn = 45'000;
+        const net::Millis begun = clock();
+        int rounds = 0;
+        for (; clock() < begun + kGetsIn && !session.door; ++rounds) {
             pass(16);
             tables.host->net_game->frame();
             session.net_game->frame();
@@ -178,6 +183,10 @@ private:
                 joined(e).guest().begin_anew(code());
             }
         }
+        const app::NetGuest& caller = joined(e).guest();
+        INFO("guest " << e << " after " << clock() - begun << " ms and " << rounds << " rounds: ended "
+                      << net::to_string(caller.ended()) << ", joins " << caller.joining() << ", knows the host "
+                      << caller.host().has_value());
         REQUIRE(session.door);
         REQUIRE(joined(e).guest().empire() == static_cast<sim::PlayerId>(e));
     }
