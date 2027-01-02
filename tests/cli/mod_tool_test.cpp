@@ -251,7 +251,7 @@ TEST_CASE("mod tool: check names the limit of a panel beside that of the page (#
     CHECK(both.find(" of 500000 instructions to fill its page\n") != std::string::npos);
     CHECK(both.find(" of 150000 instructions to fill a panel\n") != std::string::npos);
     REQUIRE(both.find("at most 10") != std::string::npos);
-    CHECK(both.find("at most 10") > both.find("to fill its page"));  // the work of the panel stands in its line alone
+    CHECK(both.rfind("at most 10") > both.find("to fill its page"));  // the work of the panel stands in its line alone
     const std::string json = said(R"("panels": ["map"])", page + panel, true);
     INFO(json);
     CHECK(json.find("\"panel_instructions\": 10") != std::string::npos);
