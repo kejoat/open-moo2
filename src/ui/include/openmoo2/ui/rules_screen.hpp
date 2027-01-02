@@ -114,6 +114,15 @@ struct RulesWindowParts {
     std::vector<std::string> newer_{};
     std::string mods_{};
     std::shared_ptr<sim::ModSwitches> by_mods_{};  // null = no mod sets a switch; the Galaxy window has the same one
+    // The mods as they are after a visit to the window Mods (F10), nothing while they are the same.
+    struct ModsNow {
+        std::string names{};
+        std::vector<sim::ModLine> lines{};
+        sim::DimensionsOf dimensions{};
+    };
+    std::function<std::optional<ModsNow>()> mods_now_{};
+    std::shared_ptr<sim::ModSwitches> mod_layer_{};  // whoever accepts has it, too; by_mods_ while it has lines
+    std::vector<std::string> against_mods_{};        // where the player has decided otherwise, here and before
     bool galaxy_offered_ = false;
     std::function<bool(std::string_view)> open_{};  // unset = every rule
     bool few_open_ = false;                         // most are set by a campaign: the open ones have a remark
@@ -144,6 +153,10 @@ struct RulesWindowParts {
     void own_choice_changed();
     // Something was changed in the Galaxy window: everything that is on now.
     void galaxy_chosen(const std::vector<std::string>& enabled);
+    // Original there: the same for the player's own choice below the mods.
+    void galaxy_reset(const std::vector<std::string>& enabled);
+    // Takes the mods anew when they are others now. True = they were.
+    bool look_at_mods();
     // ACCEPT of either window. The player's own sets are kept when it was taken: a box or a question is no yes yet.
     Transition accepted();
     void keep_own_sets();
@@ -246,6 +259,8 @@ public:
     // choice; `against` = where he has decided otherwise before. A line says who has set it, a click changes it for
     // him, and a preset lays the mods over itself. Nothing in Classic.
     void set_mod_switches(std::shared_ptr<sim::ModSwitches> by_mods, const std::vector<std::string>& against);
+    // `now` is asked whenever this window or the Galaxy window is on top: F10 leads to the window Mods from both.
+    void follow_mods(std::function<std::optional<ModsNow>()> now) { mods_now_ = std::move(now); }
     [[nodiscard]] Language language() const noexcept { return language_; }
     // The language of our windows as it is now: F10 leads to the page that changes it while this window is open.
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }

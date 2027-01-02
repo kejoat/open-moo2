@@ -7,11 +7,13 @@
 // refuses other ways.
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/app/game_list.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_changes.hpp"
@@ -65,6 +67,9 @@ struct NewGameMods {
     std::vector<save::RemakeMod> mods{};                       // those with a part in `changes`, in their order
     std::vector<std::shared_ptr<const mods::Mod>> scripted{};  // those with a script that may run (#2801), likewise
     std::vector<sim::ModLine> switches{};  // of the Rules window (#2942); the save has them as the player's own
+    // All that count, also those of looks, as they were when the game was set up: a network game compares these,
+    // whatever is switched afterwards. Unset = nobody has looked (Session::mods_on is asked).
+    std::optional<std::vector<ListedPart>> listed{};
 };
 
 // The tables of the program as the session keeps them: they go in, and nobody gets them out again without the switches
