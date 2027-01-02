@@ -110,7 +110,6 @@ TEST_CASE("mod picture: what does not fit refuses the mod with its reason (#2945
     const auto why = [&](const std::string& name, const std::string& bytes) {
         return mistake(read({{"pictures/" + name, bytes}}, book.find));
     };
-    CHECK(says(why("pics/7.png", png(4, 3, 99)), "dot 0,0 has the colour #630000"));
     CHECK(says(why("pics/7.png", "{}"), "it must be a PNG"));
     CHECK(says(why("pics/7.png", std::string(100, 'x')), "it must be a PNG"));
     const std::string good = png(4, 3, 255);
@@ -134,6 +133,7 @@ TEST_CASE("mod picture: one for another copy of the game is left out by itself, 
     for (const auto& [name, bytes, why] :
          {std::tuple<std::string, std::string, std::string>{
               "pictures/pics/8.png", png(3, 4), "the picture has 3 x 4 dots, the one it replaces has 4 x 3"},
+          {"pictures/pics/8.png", png(4, 3, 99), "dot 0,0 has the colour #630000"},
           {"pictures/pics/12.png", good, "nothing there"},
           {"pictures/none/1.png", good, "nothing there"}}) {
         INFO(name);

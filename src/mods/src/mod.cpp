@@ -1136,16 +1136,18 @@ private:
                                        places_of(found.known->first, limit, true)));
             return;
         }
-        const bool shuttle = found.known->first == battle_rule_defaults::fighter_shots.name && found.col == 0;
-        const int boarding_attempts = battle_rule_defaults::fighter_shots.values[0];
-        const int lowest = shuttle ? boarding_attempts : limit.lowest;
-        const int highest = shuttle ? boarding_attempts : limit.highest;
-        if (!value.is_integer() || value.integer < lowest || value.integer > highest) {
+        if (const auto only = only_value(found.known->first, found.col);
+            only && (!value.is_integer() || value.integer != *only)) {
+            fields.mistake(value.line, std::format("\"{}\" must be {}, not {}", shown, *only, json_excerpt(value)),
+                           std::format("\"{}\" muss {} sein, nicht {}", shown, *only, json_excerpt(value)));
+            return;
+        }
+        if (!value.is_integer() || value.integer < limit.lowest || value.integer > limit.highest) {
             fields.mistake(value.line,
-                           std::format("\"{}\" must be a whole number from {} to {}, not {}", shown, lowest, highest,
-                                       json_excerpt(value)),
-                           std::format("\"{}\" muss eine ganze Zahl von {} bis {} sein, nicht {}", shown, lowest,
-                                       highest, json_excerpt(value)));
+                           std::format("\"{}\" must be a whole number from {} to {}, not {}", shown, limit.lowest,
+                                       limit.highest, json_excerpt(value)),
+                           std::format("\"{}\" muss eine ganze Zahl von {} bis {} sein, nicht {}", shown, limit.lowest,
+                                       limit.highest, json_excerpt(value)));
             return;
         }
         mod_->numbers.push_back({.table = found.known->first,
@@ -1407,6 +1409,11 @@ std::vector<std::string> Mod::named_things(std::string_view language) const {
 
 std::vector<std::string> Mod::named_things() const {
     return things_of(*this, [](std::string_view) { return true; });
+}
+
+std::optional<std::int32_t> only_value(std::string_view table, std::uint32_t col) noexcept {
+    const auto& shots = battle_rule_defaults::fighter_shots;
+    return table == shots.name && col == 0 ? std::optional{shots.values[0]} : std::nullopt;
 }
 
 ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits, bool whole,

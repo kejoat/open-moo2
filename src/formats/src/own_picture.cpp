@@ -219,7 +219,8 @@ Expected<std::vector<std::uint8_t>, PictureProblem> own_entry(const PictureSlot&
     if (!before || image.rgba.size() != before->pixels.size() * 4) {
         const std::string why = before ? std::format("{} bytes", image.rgba.size()) : before.error();
         return Unexpected{PictureProblem{.en = "the picture of your copy of the game cannot be read: " + why,
-                                         .de = "das Bild deiner Kopie des Spiels lässt sich nicht lesen: " + why}};
+                                         .de = "das Bild deiner Kopie des Spiels lässt sich nicht lesen: " + why,
+                                         .other_copy = true}};
     }
     const std::array<Dot, 256> dots = dots_of(slot);
     std::unordered_map<std::uint32_t, std::uint8_t> number_of;  // the first number with a colour counts
@@ -254,7 +255,10 @@ Expected<std::vector<std::uint8_t>, PictureProblem> own_entry(const PictureSlot&
         }
     }
     if (wrong > 0) {
-        return Unexpected{dot_problem(dot_at(first), first % slot.picture.width, first / slot.picture.width, wrong)};
+        PictureProblem why = dot_problem(dot_at(first), first % slot.picture.width, first / slot.picture.width, wrong);
+        // Another copy may have the colour: some are allowed only because its own picture has them.
+        why.other_copy = true;
+        return Unexpected{std::move(why)};
     }
     return with_frame(slot, now);
 }

@@ -100,6 +100,8 @@ TEST_CASE("mod tool: rules lists every number with its limits", "[cli][mods]") {
     CHECK(some.code == 0);
     CHECK(has(some.out, "economy.building_cost (0 to 30000)"));
     CHECK_FALSE(has(some.out, "council.interval"));
+    CHECK(has(run({"mod", "rules", "combat.fighter_shots"}).out,
+              "combat.fighter_shots (1 to 20; combat.fighter_shots.0 must be 1)"));
     const Run all = run({"--json", "mod", "rules"});
     CHECK(all.code == 0);
     CHECK(has(all.out, "{\"name\": \"council.interval\", \"rows\": 1, \"columns\": 1, "));

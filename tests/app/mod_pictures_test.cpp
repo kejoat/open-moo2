@@ -151,14 +151,11 @@ TEST_CASE("mod pictures: the lower mod has the picture, and the window says so (
           std::string::npos);
 }
 
-TEST_CASE("mod pictures: one in a wrong colour refuses the whole mod (#2945)", "[app][mods][pictures]") {
+TEST_CASE("mod pictures: a broken one refuses the whole mod (#2945)", "[app][mods][pictures]") {
     Player p;
     test::ModFiles files = mod_files("test.wrong", R"("council.interval": 20)");
     files.emplace_back("pictures/buffer0/148.png", png(7, 33));
-    test::MadePng odd{
-        .width = 5, .height = 5, .pixels = std::vector<std::uint8_t>(100, 255)};  // white is no colour there
-    const auto white = test::png_file(odd);
-    files.emplace_back("pictures/buffer0/149.png", std::string{white.begin(), white.end()});
+    files.emplace_back("pictures/buffer0/149.png", png(5, 33).substr(0, 60));  // cut off
     test::write_mod(p.root / "mods" / "wrong.ommod", files);
     const auto shelf = app::look_at_mods(p.options, p.session);
     REQUIRE(shelf.files.size() == 1);
@@ -166,10 +163,28 @@ TEST_CASE("mod pictures: one in a wrong colour refuses the whole mod (#2945)", "
     const auto rows = app::mod_rows(shelf, p.session);
     CHECK_FALSE(rows[0].usable);
     INFO(rows[0].text);
-    CHECK(rows[0].text.find("pictures/buffer0/149.png: dot 0,0 has the colour #ffffff") != std::string::npos);
+    CHECK(rows[0].text.find("pictures/buffer0/149.png: it must be a PNG") != std::string::npos);
     p.session.mods = {"test.wrong:" + shelf.files[0].digits()};
     p.look();
     CHECK(p.session.assets->own_pictures().empty());
+}
+
+// A colour that this copy does not have for the picture (#3035): the same, and the rest of the mod counts.
+TEST_CASE("mod pictures: one in a colour this copy does not have is left out by itself (#3035)",
+          "[app][mods][pictures]") {
+    Player p;
+    const auto white = test::png_file({.width = 5, .height = 5, .pixels = std::vector<std::uint8_t>(100, 255)});
+    p.add("one", {{"pictures/buffer0/148.png", png(7, 33)},
+                  {"pictures/buffer0/149.png", std::string{white.begin(), white.end()}}});
+    p.look();
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 33);
+    CHECK(p.shown("BUFFER0.LBX", kStar + 1) == 101);
+    const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 1);
+    INFO(rows[0].text << "\n" << rows[0].details);
+    CHECK(rows[0].usable);
+    CHECK(rows[0].text.find("is left out: pictures/buffer0/149.png.") != std::string::npos);
+    CHECK(rows[0].details.find("has the colour #ffffff") != std::string::npos);
 }
 
 // Two players with copies in which one picture has another size, as in two languages (#3035): the mod counts at both,
