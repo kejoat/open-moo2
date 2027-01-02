@@ -233,7 +233,7 @@ ClickSound OptionsScreen::click_sound(render::Point at) const {
 void OptionsScreen::pictures_changed() {
     if (auto again = source_ ? source_() : nullptr) {
         art_ = std::move(again);
-        sides_.forget();
+        sides_ = pipe_frame_sides(art_->base.console);  // it holds the picture itself
     }
 }
 
