@@ -32,7 +32,7 @@ Du brauchst deine eigene Kopie des Spiels, die OpenMOO2 schon importiert hat, un
 | Name | `pictures/ARCHIV/NUMMER.png`, das Archiv in kleinen Buchstaben ohne `.lbx`: `pictures/starbg/9.png`. Keine Nullen vor der Nummer |
 | Art | PNG mit 8 Bit je Farbe, ohne Interlacing; mit oder ohne Farbliste |
 | Größe | auf den Punkt genau die des ersetzten Bildes |
-| Farben | nur die der Palette, mit der das Spiel dieses Bild zeigt. Steht ein Bild auf mehreren Bildschirmen mit verschiedenen Farben, dann nur die, die auf allen gleich sind, und die, die es selbst hat |
+| Farben | nur die der Palette, mit der das Spiel dieses Bild zeigt. Steht ein Bild auf mehreren Bildschirmen mit verschiedenen Farben, dann nur die, die auf allen gleich sind, und die, die es selbst hat. Farben, die das Spiel bei offenem Bildschirm ändert (die Planeten im Sternfenster, Schüsse im Kampf), stehen nicht in der Liste |
 | Klare Punkte | ganz durchsichtig oder ganz voll. Manche Bilder haben Punkte, durch die das Bild darunter scheint (Schatten, Glas). `mod picture` schreibt sie halb durchsichtig; du darfst solche Punkte verschieben und kopieren, aber keine anderen erfinden |
 | Grenzen | 4 MiB für eine Datei; alle Bilder eines Mods zusammen 16 Millionen Punkte, etwa 50 ganze Bildschirme. Mehr ist ein zweiter Mod |
 
@@ -47,6 +47,6 @@ Kopie des Spielers. Ein Bild mit gemalten Wörtern passt also vielleicht zu eine
 - **Offene Fenster:** Karte, Hauptmenü und Menüs zeigen das neue Bild sofort, jedes andere Fenster beim nächsten Öffnen.
 - **Der Rahmen der Karte** (`buffer0`, Nummer 0): OpenMOO2 malt seine eigenen Wörter auf die sechs Knöpfe unter der Karte und verbreitert den Rahmen für breite Fenster mit Stücken deines
   Bildes. Lass die Fugen zwischen den Knöpfen, wo sie sind. Das Licht auf einem Knopf unter der Maus folgt deinen Bildern der gedrückten Knöpfe.
-- **Das Hauptmenü** (`mainmenu`): Neben einem anderen Gemälde füllt das Spiel die Seiten eines breiten Fensters einfacher als neben dem des Originals.
+- **Das Hauptmenü** (`mainmenu`): Was du dort siehst, ist das Ende seiner Animation, die den ganzen Bildschirm und das stehende Gemälde darunter (Nummer 1) bedeckt. Ein neues Gemälde dafür muss warten, bis sich Animationen ersetzen lassen.
 
 Was `mod picture` schreibt, ist ein Bild des Spiels. Gib es nicht so weiter, wie es ist: Ein Mod braucht nur die Dateien, die du gemalt hast.
