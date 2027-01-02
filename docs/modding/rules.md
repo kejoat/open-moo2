@@ -16,8 +16,56 @@ A name is the table and the place in it, counted from 0:
 only those that begin so. What rows and columns mean stands above each table in the files of
 [`data/rules/classic-1.31`](../../data/rules/classic-1.31); they also lie beside the installed program, in the folder `data`. Buildings, technologies, weapons and hulls are numbers there.
 
-The numbers are those of the original (version 1.31). Rules that are no number (in which order something happens, which building gives which bonus) are
+The numbers are those of the original (version 1.31). Rules that are no number (in which order something happens, which technology gives a thing) are
 part of the program and cannot be changed. For some of them the Rules window has a switch, and a mod can set that: "Switches" below.
+
+## What a colony gets
+
+Each building, technology and government has its numbers in the area `economy`. This mod makes the building with the number 21 feed five people, lets the one with
+the number 20 lift morale by 30 percent, gives the sixth government cheap ships, and trade goods pay three quarters:
+
+```json
+{
+  "set": {
+    "economy.building_food.21": 5,
+    "economy.building_morale.20": 6,
+    "economy.government_ship_price.5": 9,
+    "economy.trade_goods_percent.0": 75,
+    "economy.tech_morale": 2
+  }
+}
+```
+
+**Buildings.** One row for each, column = number of the building (0 to 48). Any building may give any of it, also one that gives nothing today:
+
+| Table | What the building gives |
+|---|---|
+| `building_farmer_food` | food of one farmer, in halves, where anything grows |
+| `building_worker_industry` | industry of one worker |
+| `building_scientist_research` | research of one scientist |
+| `building_food`, `building_industry`, `building_research` | for the colony, without anybody working for it |
+| `building_industry_per_person` | industry for each inhabitant, whatever he does |
+| `building_money_percent` | percent more of the taxes and of the money of a planet special |
+| `building_morale` | morale in steps of 5 percent; the two barracks have `barracks_morale`, by government |
+| `building_clean_percent` | percent of the pollution it takes away; several take it one after the other |
+| `building_replicator` | 0: industry for one food (at least 1), 1: BC for one food, in the building that makes food of industry |
+| `building_integration` | how fast the building for conquered people assimilates them: 240 make one loyal |
+| `building_cost`, `building_upkeep` | price and upkeep |
+
+**Technologies:** `tech_barren_food` (a farmer where nothing grows, in halves), `tech_worker_industry`, `tech_scientist_research` (only the empire's own race), `tech_tolerance_percent` (more
+pollution that does no harm), `tech_money_percent`, `tech_low_government_morale` (governments 0 to 3), `tech_morale`. Which technology it is stands above the table.
+
+**Governments**, column = government (0 to 7): `government_food`, `government_industry` and `government_research` in steps of 5 percent of what people make, `government_money_percent`,
+`government_ship_price` in twelfths of the price (12 = all of it), `government_morale`.
+
+**People and planets:** `scientist_research` (before everything else), `android_work` (farmer in halves, worker, scientist), `native_food` (in halves), `mixed_races_morale`, `head_tax` (one
+inhabitant, in quarters of a BC), `special_money` and `special_research` (column = planet special), `pollution_loss_percent` (of what the planet does not bear), `trade_goods_percent` (without and
+with the trait for trade).
+
+- The boxes of the colony screen, the tooltips, the encyclopedia and the computer players take the same numbers. The game's own help text of a building keeps its words.
+- One inhabitant makes at most 100 before his race counts, and a colony's food, industry, research and money end at 32767.
+- The computer players rate a planet by these numbers, but which building comes first is a fixed wish of theirs: they do not see that yours has become better.
+- An advanced start rates planets by `galaxy.advanced_special_worth`: 256 for each BC and 320 for each point of research of a special.
 
 ## Pairs
 
