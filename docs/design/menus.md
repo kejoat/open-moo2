@@ -216,8 +216,9 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 18 | curve | `monitor_curve` | F |
 |  | 19 | colour tone (#3008) | `monitor_tone` | new |
 | Pictures | 20 | scenes from the player's own pictures (#904, #1021) | `own_pictures` | - |
+|  | 21 | opens the list of own pictures and mouse pointers ([`own-files.md`](own-files.md)) | `open:own_pictures_list` | new (#2980) |
 
-20 rows, 5 headings.
+21 rows, 5 headings.
 
 ### Sound
 
@@ -240,8 +241,9 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 15 | echo of rooms: off, subtle, full; only there when the library can do it | `room_sound` | new (#1880) |
 |  | 16 | less hiss | `clean_sound` | new (#1881) |
 |  | 17 | music and sounds of mods and of the player's own files | `own_sounds` | new (#1883) |
+|  | 18 | opens the list of own music and sounds ([`own-files.md`](own-files.md)) | `open:own_sounds_list` | new (#2979) |
 
-17 rows, 3 headings.
+18 rows, 3 headings.
 
 ### Gameplay
 

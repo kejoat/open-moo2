@@ -33,7 +33,9 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/mod_choice.hpp"
+#include "openmoo2/app/own_files_list.hpp"
 #include "openmoo2/app/own_pictures.hpp"
+#include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/content/data_files.hpp"
 
 using namespace openmoo2;
@@ -1277,4 +1279,181 @@ TEST_CASE("own sounds: the window Mods says why a sound that proved too long is 
     test::write_mod(file, content);
     p.session.mods = {"test.long:" + app::look_at_mods(p.options, p.session).files.at(0).digits()};
     CHECK(row(Language::english).text.find("Not played") == std::string::npos);
+}
+
+// ---- the list in the game (#2979) ----
+
+namespace {
+
+// The list as the window gets it, after a look at the folders and mods.
+ui::OwnFileList listed(const Player& p, Language language = Language::english) {
+    return app::own_sound_list(app::find_own_sounds(p.options, p.session), p.root / "own-sounds", language);
+}
+// The line with this title, and the group it stands in.
+struct Line {
+    const ui::OwnFileRow* row = nullptr;
+    std::string group{};
+};
+Line line_of(const ui::OwnFileList& list, std::string_view title) {
+    Line out;
+    std::string group;
+    for (const ui::OwnFileRow& row : list.rows) {
+        if (row.kind == ui::OwnFileRow::Kind::heading) {
+            group = row.title;
+        } else if (row.title == title && out.row == nullptr) {
+            out = {.row = &row, .group = group};
+        }
+    }
+    INFO(title);
+    REQUIRE(out.row != nullptr);
+    return out;
+}
+constexpr std::string_view kClickTitle = "A click on a line, a star, a switch";
+bool says(const ui::OwnFileRow& row, std::string_view words) {
+    return row.text.find(words) != std::string::npos;
+}
+
+}  // namespace
+
+TEST_CASE("own sounds: the list names every piece and sound, and which file of whom counts (#2979)",
+          "[app][audio][own][ownlist]") {
+    Player p;
+    const std::size_t places = formats::sound_places().size();
+    {  // nothing of the player's: every line is the game's own and says which name a file would need
+        const ui::OwnFileList list = listed(p);
+        CHECK(list.rows.size() == places + 1);
+        const Line click = line_of(list, kClickTitle);
+        CHECK(click.row->kind == ui::OwnFileRow::Kind::game);
+        CHECK(click.row->side == "click");
+        CHECK(says(*click.row, "click.wav"));
+        CHECK(list.sum == "Replaced: 0 of 28 pieces of music, 0 of 51 sounds. Not used: 0.");
+        CHECK(list.folder.ends_with("(not there yet)"));
+    }
+    write(p.root / "own-sounds" / "sounds" / "click.wav", test::wav({}));
+    p.add_mod("test.sounds", "music/map-1.wav", {.seconds = 2.0});
+    const ui::OwnFileList list = listed(p);
+    CHECK(list.rows.size() == places + 2);  // each place once, and two headings
+    CHECK(list.sum == "Replaced: 1 of 28 pieces of music, 1 of 51 sounds. Not used: 0.");
+    CHECK_FALSE(list.folder.ends_with("(not there yet)"));
+    const Line click = line_of(list, kClickTitle);
+    CHECK(click.group == "In use");
+    CHECK(click.row->side == "click.wav");
+    const auto mod =
+        std::ranges::find_if(list.rows, [](const ui::OwnFileRow& r) { return r.side.starts_with("Mod "); });
+    REQUIRE(mod != list.rows.end());
+    CHECK(mod->kind == ui::OwnFileRow::Kind::used);
+    CHECK(says(*mod, "music/map-1.wav of the mod "));
+    // The list and the game say the same.
+    const auto found = app::find_own_sounds(p.options, p.session);
+    REQUIRE(found.sounds);
+    CHECK(static_cast<std::size_t>(std::ranges::count(list.rows, ui::OwnFileRow::Kind::used, &ui::OwnFileRow::kind)) ==
+          found.sounds->music.size() + found.sounds->effects.size());
+}
+
+TEST_CASE("own sounds: the list says why a file is not used (#2979)", "[app][audio][own][ownlist]") {
+    Player p;
+    const fs::path sounds = p.root / "own-sounds" / "sounds";
+    const auto old = fs::file_time_type::clock::now() - std::chrono::hours{1};  // nobody writes them any more
+    const auto put = [&](const std::string& name, const Bytes& bytes) {
+        write(sounds / name, bytes);
+        fs::last_write_time(sounds / name, old);
+    };
+    put("click.wav", test::wav({}));
+    put("klick.wav", test::wav({}));
+    put("button.mp3", {1, 2, 3});
+    put("volume.wav", Bytes{'n', 'o', ' ', 's', 'o', 'u', 'n', 'd'});
+    put("beam-1.wav", test::wav({.seconds = 20.0}));
+    put("notes.txt", {1});  // no sound at all: his own business
+    p.add_mod("test.sounds", "sounds/click.wav", {});
+    for (const Language language : {Language::english, Language::german}) {
+        const bool de = language == Language::german;
+        const ui::OwnFileList list = listed(p, language);
+        const std::string_view group = de ? "Nicht verwendet" : "Not used";
+        const auto check = [&](std::string_view title, std::string_view side, std::string_view words) {
+            const Line line = line_of(list, title);
+            CHECK(line.group == group);
+            CHECK(line.row->kind == ui::OwnFileRow::Kind::unused);
+            CHECK(line.row->side == side);
+            INFO(line.row->text);
+            CHECK(says(*line.row, words));
+        };
+        check("klick.wav", de ? "unbekannter Name" : "unknown name",
+              de ? "keinen Ton mit diesem Namen" : "no sound of this name");
+        check("button.mp3", de ? "andere Dateiart" : "another kind of file", "WAV, FLAC");
+        check("volume.wav", de ? "andere Dateiart" : "another kind of file", "WAV");
+        check("beam-1.wav", de ? "zu lang" : "too long", "20");
+        const auto covered = std::ranges::find_if(
+            list.rows, [](const ui::OwnFileRow& r) { return r.title.starts_with("sounds/click.wav "); });
+        REQUIRE(covered != list.rows.end());
+        CHECK(covered->kind == ui::OwnFileRow::Kind::unused);
+        CHECK(says(*covered, de ? "gehen denen der Mods vor" : "go before those of mods"));
+        for (const ui::OwnFileRow& row : list.rows) {
+            CHECK(row.title != "notes.txt");
+            CHECK((row.kind == ui::OwnFileRow::Kind::heading || !row.text.empty()));
+        }
+        CHECK(list.sum.ends_with(": 5."));
+    }
+    // Two files of one name in the folder: FLAC goes first, the other one is named with the reason.
+    put("click.flac", test::flac({.tone = {.seconds = 0.2}}));
+    const ui::OwnFileList list = listed(p);
+    CHECK(line_of(list, kClickTitle).row->side == "click.flac");
+    const Line wav = line_of(list, "click.wav");
+    CHECK(wav.group == "Not used");
+    CHECK(says(*wav.row, "Instead counts: click.flac"));
+}
+
+TEST_CASE("own sounds: one that proves damaged only when it is played stands in the list afterwards (#2979)",
+          "[app][audio][own][ownlist]") {
+    Player p;
+    const fs::path file = p.root / "own-sounds" / "sounds" / "click.flac";
+    Bytes bytes = test::flac({.tone = {.seconds = 0.4}});
+    for (std::size_t i = bytes.size() / 2; i < bytes.size(); ++i) {  // its head stays good
+        bytes[i] = 0;
+    }
+    write(file, bytes);
+    fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours{1});
+    CHECK(line_of(listed(p), kClickTitle).group == "In use");
+    p.look();
+    for (int n = 0; n < 5000 && !app::found_wrong(file, {}); ++n) {
+        p.out->pass(0us);
+    }
+    REQUIRE(app::found_wrong(file, {}));
+    const ui::OwnFileList list = listed(p);
+    CHECK(line_of(list, kClickTitle).group == "The game's own");
+    const Line line = line_of(list, "click.flac");
+    CHECK(line.group == "Not used");
+    CHECK(says(*line.row, "turned out to be unusable"));
+}
+
+TEST_CASE("own sounds: the list plays nothing, and with the switch off or in Classic it looks nowhere (#2979)",
+          "[app][audio][own][ownlist]") {
+    Player p;
+    write(p.root / "own-sounds" / "sounds" / "click.wav", test::wav({}));
+    p.look();
+    const auto silent = [&p] {
+        return std::ranges::all_of(p.sinks, [](const Sink* s) { return !s->opened && s->samples.empty(); });
+    };
+    REQUIRE(silent());
+    p.look();  // what the window does when it opens
+    CHECK(listed(p).rows.size() > 1);
+    for (int n = 0; n < 200; ++n) {
+        p.out->pass(16ms);
+    }
+    CHECK(silent());
+    p.session.comforts.own_sounds = false;
+    const ui::OwnFileList off = listed(p);
+    CHECK(off.sum.find("is off") != std::string::npos);
+    CHECK(std::ranges::none_of(off.rows, [](const ui::OwnFileRow& r) { return r.kind == ui::OwnFileRow::Kind::used; }));
+    CHECK(line_of(off, kClickTitle).group == "The game's own");
+    // Classic: no window, and nobody is asked to look.
+    p.session.comforts.own_sounds = true;
+    p.session.program_mode = save::SidecarMode::classic;
+    int looks = 0;
+    app::SettingsHost host;
+    host.look_at_sounds = [&looks] { return ++looks, app::FoundSounds{}; };
+    host.look_at_pointers = [&looks] { return ++looks, app::OwnPointers{}; };
+    CHECK_FALSE(app::open_own_files(p.session, host, ui::OwnFilesPage::sounds));
+    CHECK_FALSE(app::open_own_files(p.session, host, ui::OwnFilesPage::pictures));
+    CHECK(looks == 0);
+    CHECK_FALSE(app::find_own_sounds(p.options, p.session).looked);
 }

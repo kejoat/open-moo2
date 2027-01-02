@@ -46,8 +46,7 @@ std::optional<FileNotice> FileNotices::take() {
     return next;
 }
 
-// Why an own picture cannot be used, and what helps.
-static std::string_view picture_fault_text(formats::PictureFault fault, bool de) {
+std::string_view picture_fault_text(formats::PictureFault fault, bool de) {
     switch (fault) {
         case formats::PictureFault::unknown_kind:
             return de ? "Die Datei ist kein Bild, das OpenMOO2 kennt: PNG, JPEG, WebP, BMP, TGA oder GIF."
@@ -68,8 +67,7 @@ static std::string_view picture_fault_text(formats::PictureFault fault, bool de)
               : "The file is damaged or incomplete. Copy or save it again.";
 }
 
-// Why a file cannot take the place of a sound, and what helps.
-static std::string_view sound_fault_text(formats::SoundFault fault, bool de) {
+std::string_view sound_fault_text(formats::SoundFault fault, bool de) {
     switch (fault) {
         case formats::SoundFault::unknown_name:
             return de ? "Das Spiel hat keinen Ton mit diesem Namen. Die Anleitung für Mods nennt alle Namen."

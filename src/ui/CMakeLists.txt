@@ -174,6 +174,7 @@ openmoo2_add_module(ui
         src/campaign_list_screen.cpp src/campaign_pages.cpp src/campaign_stations_screen.cpp
         src/mods_screen.cpp
         src/mod_page_screen.cpp
+        src/own_files_screen.cpp
         src/mod_panels.cpp
         src/mod_orders_screen.cpp
         src/game_scripts_screen.cpp

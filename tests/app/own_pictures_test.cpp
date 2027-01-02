@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <memory>
 #include <span>
 #include <string>
@@ -25,8 +26,11 @@
 #include "../made_up_hall.hpp"
 #include "../picture_seeds.hpp"
 #include "../test_tmp.hpp"
+#include "openmoo2/app/own_files_list.hpp"
+#include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/picture_windows.hpp"
+#include "openmoo2/ui/own_hall.hpp"
 #include "openmoo2/ui/own_scene.hpp"
 
 using namespace openmoo2;
@@ -557,4 +561,156 @@ TEST_CASE("own pictures: every scene has its folder, and only the council needs 
         CHECK(app::own_pictures(session, what) == nullptr);
         session.game_mode = save::SidecarMode::modern;
     }
+}
+
+// ---- the list in the game (#2980) ----
+
+namespace {
+
+// The folder of a scene with pictures of these shapes, by their names.
+void write_scene(const fs::path& folder, std::initializer_list<std::pair<const char*, render::Size>> pictures) {
+    fs::create_directories(folder);
+    for (const auto& [name, size] : pictures) {
+        const formats::RgbImage picture = test::painted_hall(size, {});
+        write(folder / name, formats::encode_png_rgb(picture.width, picture.height, picture.rgb));
+    }
+}
+const ui::OwnFileRow& line_of(const ui::OwnFileList& list, std::string_view group, std::string_view title) {
+    const ui::OwnFileRow* found = nullptr;
+    bool inside = false;
+    for (const ui::OwnFileRow& row : list.rows) {
+        if (row.kind == ui::OwnFileRow::Kind::heading) {
+            inside = row.title == group;
+        } else if (inside && row.title == title && found == nullptr) {
+            found = &row;
+        }
+    }
+    INFO(title << " in " << group);
+    REQUIRE(found != nullptr);
+    return *found;
+}
+
+}  // namespace
+
+TEST_CASE("own pictures: the list names the one for the window's shape, as the scene takes it (#2980)",
+          "[app][own][ownlist]") {
+    const Folders f;
+    const fs::path news = f.root / "pictures" / "news";
+    write_scene(news, {{"wide.png", {240, 100}}, {"usual.png", {160, 90}}});
+    write(news / "broken.png", std::string("made up"));
+    write(news / "photo.heic", std::string("made up"));
+    write(news / "notes.txt", std::string("made up"));
+    app::Session session;
+    session.save_dir = f.saves;
+    session.comforts = ComfortFeatures{};
+    session.game_mode = save::SidecarMode::modern;
+    session.program_mode = save::SidecarMode::modern;
+    app::SettingsHost host;
+    render::Size window{1920, 1080};
+    host.scene_window = [&window] { return window; };
+    const auto list = [&](Language language = Language::english) {
+        return app::own_picture_list(app::look_at_all_pictures(session, host), language);
+    };
+    using Kind = ui::OwnFileRow::Kind;
+    for (const bool wide : {false, true}) {
+        window = wide ? render::Size{5120, 2160} : render::Size{1920, 1080};
+        const ui::OwnFileList now = list();
+        const ui::OwnFileRow& used = line_of(now, "News", wide ? "wide.png" : "usual.png");
+        const ui::OwnFileRow& other = line_of(now, "News", wide ? "usual.png" : "wide.png");
+        CHECK(used.kind == Kind::used);
+        CHECK(used.side == "in use");
+        CHECK(other.kind == Kind::unused);
+        CHECK(other.side == "for another window shape");
+        // The scene says the same.
+        const auto halls = app::own_pictures(session, app::OwnPicture::news);
+        REQUIRE(halls);
+        const auto chosen = ui::choose_hall(*halls, window);
+        REQUIRE(chosen);
+        CHECK(halls->halls[*chosen].name == used.title);
+        CHECK(line_of(now, "News", "broken.png").side == "another kind of file");
+        CHECK(line_of(now, "News", "photo.heic").side == "another kind of file");
+        CHECK(now.sum.starts_with("With a picture of yours: 1 of 5 scenes, 0 of "));
+        CHECK(now.sum.ends_with("Unusable: 2."));
+        CHECK(std::ranges::none_of(now.rows, [](const ui::OwnFileRow& r) { return r.title == "notes.txt"; }));
+    }
+    CHECK(line_of(list(), "Audience", "The game's own picture").text.find("folder audience") != std::string::npos);
+    CHECK(line_of(list(Language::german), "Nachrichten", "wide.png").side == "im Einsatz");
+    // Without Widescreen no scene shows an own picture, and the list does not claim one.
+    window = {};
+    CHECK(line_of(list(), "News", "usual.png").side == "Widescreen is off");
+    CHECK(std::ranges::none_of(list().rows, [](const ui::OwnFileRow& r) { return r.kind == Kind::used; }));
+}
+
+TEST_CASE("own pictures: the list knows a picture that proved damaged, and the council's text file (#2980)",
+          "[app][own][ownlist]") {
+    const Folders f;
+    write_hall(f.council, "good");
+    write_wall(f.council, "bare.jpg");
+    fs::remove(f.council / "bare.txt");
+    const fs::path news = f.root / "pictures" / "news";
+    write_scene(news, {{"a.png", {160, 90}}});
+    {  // whole at its head, cut behind it
+        const formats::RgbImage picture = test::painted_hall({170, 90}, {});
+        auto bytes = formats::encode_png_rgb(picture.width, picture.height, picture.rgb);
+        bytes.resize(bytes.size() / 2);
+        write(news / "b.png", bytes);
+    }
+    app::Session session;
+    session.save_dir = f.saves;
+    session.comforts = ComfortFeatures{};
+    session.game_mode = save::SidecarMode::modern;
+    session.program_mode = save::SidecarMode::modern;
+    app::SettingsHost host;
+    host.scene_window = [] { return render::Size{1700, 900}; };
+    const auto list = [&] {
+        return app::own_picture_list(app::look_at_all_pictures(session, host), Language::english);
+    };
+    CHECK(line_of(list(), "Council", "bare.jpg").side == "text file missing or wrong");
+    CHECK(line_of(list(), "Council", "bare.jpg").text.starts_with("bare.txt "));
+    CHECK(line_of(list(), "News", "b.png").side == "in use");  // nobody has read it to its end yet
+    const auto halls = app::own_pictures(session, app::OwnPicture::news);
+    REQUIRE(halls);
+    REQUIRE(halls->halls.size() == 2);
+    CHECK(halls->open(1) == nullptr);
+    CHECK(line_of(list(), "News", "b.png").side == "damaged");
+    CHECK(line_of(list(), "News", "a.png").side == "in use");
+    (void)app::take_refused_picture();
+}
+
+TEST_CASE("own pictures: with the switch off or in Classic the list looks into no folder of a scene (#2980)",
+          "[app][own][ownlist]") {
+    const Folders f;
+    write_scene(f.root / "pictures" / "news", {{"a.png", {160, 90}}});
+    write_scene(f.root / "pictures" / "pointers", {{"normal.png", {32, 32}}, {"mouse.png", {32, 32}}});
+    app::Session session;
+    session.save_dir = f.saves;
+    session.comforts = ComfortFeatures{};
+    session.game_mode = save::SidecarMode::modern;
+    session.program_mode = save::SidecarMode::modern;
+    session.comforts.own_pictures = false;
+    app::SettingsHost host;
+    host.scene_window = [] { return render::Size{1920, 1080}; };
+    bool own = true;
+    host.pointer.get = [&own] {
+        return static_cast<int>(own ? app::PointerStyle::own_files : app::PointerStyle::system);
+    };
+    for (const bool chosen : {true, false}) {  // the pointers have a choice of their own
+        own = chosen;
+        const app::OwnPicturesSeen seen = app::look_at_all_pictures(session, host);
+        for (const app::OwnPictureFolder& folder : seen.scenes) {
+            CHECK(folder.files.empty());
+        }
+        const ui::OwnFileList list = app::own_picture_list(seen, Language::english);
+        CHECK(list.sum.find("is off") != std::string::npos);
+        const ui::OwnFileRow& pointer = line_of(list, "Mouse pointers", "normal.png");
+        CHECK(pointer.side == (chosen ? "in use" : "another pointer is chosen"));
+        CHECK((pointer.kind == ui::OwnFileRow::Kind::used) == chosen);
+        CHECK(line_of(list, "Mouse pointers", "mouse.png").side == "unknown name");
+        CHECK(line_of(list, "Mouse pointers", "mouse.png").text.find("move-ne") != std::string::npos);
+    }
+    session.comforts.own_pictures = true;
+    session.program_mode = save::SidecarMode::classic;
+    const app::OwnPicturesSeen classic = app::look_at_all_pictures(session, host);
+    CHECK_FALSE(classic.on);
+    CHECK(classic.pointers.files.empty());
 }
