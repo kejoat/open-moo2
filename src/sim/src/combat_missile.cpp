@@ -101,6 +101,9 @@ std::optional<int> Combat::missile_hits(int weapon, int owner, int mods) const {
         const int armour = hooks.best_armour(owner);
         const int bonus = armour >= 0 && armour < 7 ? r_.armour_bonus[static_cast<std::size_t>(armour)] : 0;
         v = static_cast<int>((bonus + 100) * k / 200);
+        if (bonus > -100) {
+            v = std::max(v, 1);
+        }
     } else {
         return std::nullopt;
     }
@@ -192,6 +195,23 @@ int Combat::missile_start_damage(int weapon, int mods, int owner) const {
     return static_cast<int>(tdiv(static_cast<std::int64_t>(s16(ordn)) * r_.weapon(weapon).dmax, 100));
 }
 
+// The flight budget is refilled each round. The initiative launch marker is zero refills.
+int Combat::torpedo_cells_flown(int m) const {
+    const RecordTable& k = s_.stacks;
+    const int w = k.i16(m, mf::weapon);
+    const int full = missile_speed(w, k.u16(m, mf::mods), k.i16(m, mf::owner)) * 20;
+    const int refills = k.u8(m, mf::shots) == 0xFF ? 0 : k.u8(m, mf::shots);
+    const int budget = (w == 0x28 ? 10000 : full) + refills * full;
+    return std::max(0, budget - k.i16(m, mf::flight)) / 20;
+}
+
+int Combat::torpedo_damage_left(int m) const {
+    const RecordTable& k = s_.stacks;
+    const int w = k.i16(m, mf::weapon);
+    const int start = missile_start_damage(w, k.u16(m, mf::mods), k.i16(m, mf::owner));
+    return std::clamp(start - torpedo_cells_flown(m) * r_.dissipation(w), 0, 32767);
+}
+
 // Damage of one unit at its target: two torpedoes lose strength with the distance flown; half on the planet.
 int Combat::missile_damage_per_hit(int m) {
     RecordTable& K = s_.stacks;
@@ -200,18 +220,12 @@ int Combat::missile_damage_per_hit(int m) {
     const int owner = K.i16(m, mf::owner);
     std::int64_t dmg = missile_start_damage(w, mods, owner);
     if ((w == 0x14 || w == 0x28) && (mods & 0x20) == 0) {
-        std::int64_t cut = 0;
-        if (w == 0x14) {
-            const int left = s16(missile_speed(0x14, s16(mods), owner) * 20 - K.i16(m, mf::flight) - 20);
-            cut = tdiv(std::max(left, 0), 20) * r_.dissipation(w);
-        } else {
-            const int left = s16(10000 - K.i16(m, mf::flight) - 20);
-            cut = tdiv(std::max(left, 0), 20) * r_.dissipation(w);
-        }
-        dmg = s16(dmg) - cut;
         if (r_.has_own_dissipation(w)) {
-            // A large modded loss may exceed a signed word. An exhausted torpedo has no damage left.
-            dmg = std::max<std::int64_t>(0, dmg);
+            dmg = torpedo_damage_left(m);
+        } else {
+            const int budget = w == 0x14 ? missile_speed(w, s16(mods), owner) * 20 : 10000;
+            const int left = s16(budget - K.i16(m, mf::flight) - 20);
+            dmg = s16(dmg) - tdiv(std::max(left, 0), 20) * r_.dissipation(w);
         }
         if (s16(dmg) <= 0) {
             K.w16(m, mf::count, 0);

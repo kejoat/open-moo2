@@ -50,6 +50,15 @@ public:
     static std::pair<int, int> stack_strength(TacticalBattle& tb, int side) { return tb.stack_strength(side); }
     // 1 = the computer thinks the missiles and fighters on their way to ship t destroy it.
     static int overkill(TacticalBattle& tb, int t) { return tb.overkill(t); }
+    static int expected_slot(TacticalBattle& tb, int a, int t, int band) {
+        return tb.expected_slot_damage(a, 0, t, 0, band, false);
+    }
+    static int average_kills(TacticalBattle& tb, int ship, int weapon, int shots, int stack) {
+        return tb.avg_kills(ship, 0, 3, weapon, shots, stack);
+    }
+    static Combat& combat(TacticalBattle& tb) { return tb.combat(); }
+    static int defence_range(TacticalBattle& tb, int ship) { return tb.max_defence_range(ship); }
+    static void overwatch(TacticalBattle& tb, int mover, int x, int y) { tb.overwatch(mover, x, y, x, y); }
     static int retreat_blocked(TacticalBattle& tb, int side) { return tb.dissipator_present(side); }
     static void bombard(TacticalBattle& tb) { tb.bombard_planet(); }
     // The stack the computer would shoot at with ship i, -1 none.

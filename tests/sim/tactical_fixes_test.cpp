@@ -336,7 +336,7 @@ TEST_CASE("weapon mods: weaker torpedo loss leaves more damage at impact and in 
     const int launch = t.b->shot_forecast(1, 20, 0, -1, false).high;
     REQUIRE(launch > 30);
     t.rules.torpedo_loss[0] = 1;
-    CHECK(combat.missile_damage_per_hit(0) == original + 16);
+    CHECK(combat.missile_damage_per_hit(0) == original + 15);
     const int estimate = t.b->shot_forecast(1, 20, 0, 2, false).high;
     CHECK(estimate < launch);
     t.rules.torpedo_loss[0] = 0;
@@ -347,6 +347,149 @@ TEST_CASE("weapon mods: weaker torpedo loss leaves more damage at impact and in 
     t.rules.torpedo_loss[1] = 100;
     CHECK(combat.missile_damage_per_hit(0) == 0);
     CHECK(t.stacks().i16(0, mf::count) == 0);
+}
+
+TEST_CASE("review 3028: torpedo flight keeps its loss across rounds and until planetary impact", "[tactical]") {
+    Battle t("");
+    t.missiles(1, 2, -900, 1);
+    auto& k = t.stacks();
+    auto& combat = Access::combat(*t.b);
+    k.w16(0, mf::weapon, 20);
+    const int owner = k.i16(0, mf::owner);
+    t.file.state.combat.set_ordnance(owner, 100);
+    const int speed = combat.missile_speed(20, 0, owner);
+    const int budget = speed * 20;
+    k.w8(0, mf::speed, speed);
+    t.rules.torpedo_loss[0] = 4;
+    k.w16(0, mf::flight, budget - 20);
+    k.w8(0, mf::shots, 0xFF);
+    CHECK(combat.missile_damage_per_hit(0) == combat.missile_start_damage(20, 0, owner) - 4);
+    k.w16(0, mf::flight, budget);
+    k.w8(0, mf::shots, 0);
+    const int target_side = t.ships().u8(2, sf::owner);
+    Access::move_stacks(*t.b, target_side);
+    REQUIRE(k.i16(0, mf::weapon) == 20);
+    const int after_first_leg = combat.missile_start_damage(20, 0, owner) - speed * 4;
+    CHECK(combat.missile_damage_per_hit(0) == after_first_leg);
+    Access::round_begins(*t.b);
+    CHECK(combat.missile_damage_per_hit(0) == after_first_leg);
+    Access::move_stacks(*t.b, target_side);
+    CHECK(k.i16(0, mf::weapon) == 0);
+
+    t.missiles(1, 0, 200, 1);
+    k.w16(0, mf::weapon, 20);
+    k.w16(0, mf::flight, budget);
+    t.rules.weapons[20][4] = 1;
+    t.rules.torpedo_loss[0] = 0;
+    Access::steps_to_hit(*t.b, 0, 0, 200, 1);
+    REQUIRE(k.i16(0, mf::weapon) == 20);
+    CHECK(combat.missile_damage_per_hit(0) == 0);
+    CHECK(k.i16(0, mf::count) == 1);
+}
+
+TEST_CASE("review 3028: the AI estimates modded dissipation at the range it is considering", "[tactical]") {
+    Battle t("");
+    t.rules.torpedo_loss[0] = 4;
+    t.ships().w16(2, sf::missile_defence, 0);
+    t.arm(1, 0, 20, 1, 0);
+    const int owner = t.ships().u8(1, sf::owner);
+    t.file.state.combat.set_ordnance(owner, 100);
+    CHECK(Access::expected_slot(*t.b, 1, 2, 0) > 0);
+    CHECK(Access::expected_slot(*t.b, 1, 2, 1) > 0);
+}
+
+TEST_CASE("review 3028: the AI counts flight so far when deciding if more shots are needed", "[tactical]") {
+    Battle t("");
+    t.rules.torpedo_loss[0] = 4;
+    t.ships().w16(2, sf::armour, 0);
+    t.ships().w16(2, sf::structure_max, 10);
+    t.ships().w16(2, sf::missile_defence, 0);
+    t.missiles(1, 2, 30, 20);
+    t.stacks().w16(0, mf::weapon, 20);
+    const int owner = t.stacks().i16(0, mf::owner);
+    t.file.state.combat.set_ordnance(owner, 100);
+    CHECK(Access::overkill(*t.b, 2) == 1);
+    t.stacks().w8(0, mf::shots, 2);
+    CHECK(Access::overkill(*t.b, 2) == 0);
+}
+
+TEST_CASE("review 3028: overwatch uses the modded beam limit for readiness and rolls", "[tactical]") {
+    Battle t("");
+    t.arm(1, 0, 3, 4);
+    t.place(2, 84, 30);
+    t.speed(2, 0);
+    for (int i = 0; i < 4; ++i) {
+        t.ships().w8(i, sf::defence_range, 0);
+    }
+    t.rules.reach[0] = 3;
+    CHECK(Access::defence_range(*t.b, 1) == 9);
+    t.ships().w8(1, sf::defence_range, 9);
+    const auto seed = t.file.state.combat.rng.seed();
+    Access::overwatch(*t.b, 2, 42 * 20, 30 * 20);
+    CHECK(t.file.state.combat.rng.seed() == seed);
+
+    t.rules.reach[0] = 15;
+    CHECK(Access::defence_range(*t.b, 1) == 45);
+    t.ships().w8(1, sf::defence_range, 45);
+    const auto before = t.file.state.combat.rng.seed();
+    Access::overwatch(*t.b, 2, 61 * 20, 30 * 20);
+    CHECK(t.file.state.combat.rng.seed() != before);
+}
+
+TEST_CASE("review 3028: self-destruct scoring follows both explosion radii", "[tactical]") {
+    for (const std::size_t kind : {3U, 4U}) {
+        CAPTURE(kind);
+        Battle t("");
+        t.ships().w8(1, sf::original_owner, t.ships().u8(1, sf::owner));
+        if (kind == 4) {
+            t.special(1, sp::death_blast);
+        }
+        t.speed(1, 0);
+        t.place(2, 42, 30);
+        for (int i = 0; i < 4; ++i) {
+            t.ships().w8(i, sf::marines, 0);
+        }
+        t.rules.blast_ships[kind] = 10;
+        t.rules.blast_stacks[kind] = 10;
+        CHECK(Access::self_destruct(*t.b, 1) == 0);
+        t.rules.blast_ships[kind] = 250;
+        const auto seed = t.file.state.combat.rng.seed();
+        Access::self_destruct(*t.b, 1);
+        CHECK(t.file.state.combat.rng.seed() != seed);
+
+        t.rules.blast_ships[kind] = 10;
+        t.missiles(2, 1, 240, 120);
+        CHECK(Access::self_destruct(*t.b, 1) == 0);
+        t.rules.blast_stacks[kind] = 250;
+        CHECK(Access::self_destruct(*t.b, 1) == 1);
+    }
+}
+
+TEST_CASE("review 3028: one modded fighter hit point survives armour scaling and AI estimates", "[tactical]") {
+    Battle t("");
+    auto& combat = Access::combat(*t.b);
+    combat.hooks.best_armour = [](int) { return 1; };
+    t.rules.fighter_hp[1] = 1;
+    CHECK(combat.missile_hits(29, 0, 0) == 1);
+    CHECK(combat.missile_hits(29, 0, 0x800) == 2);
+    t.missiles(2, 1, 120, 3);
+    t.stacks().w16(0, mf::weapon, 29);
+    const int owner = t.stacks().i16(0, mf::owner);
+    CHECK(combat.stack_hits(0, owner) == 1);
+    t.arm(1, 0, 1, 1);
+    t.rules.weapons[1][3] = 1;
+    t.rules.weapons[1][4] = 1;
+    t.rules.range_to_hit.fill(0);
+    t.rules.range_damage.fill(0);
+    t.ships().w16(1, sf::beam_attack, combat.missile_dcv(29, owner, 0) - 10);
+    CHECK(Access::average_kills(*t.b, 1, 29, 1, 0) == 0);
+
+    // At 50 percent, a three-point beam averages 1.5 HP. The reinforced fighter has two.
+    t.stacks().w16(0, mf::mods, 0x800);
+    t.rules.weapons[1][3] = 3;
+    t.rules.weapons[1][4] = 3;
+    CHECK(combat.stack_hits(0, owner) == 2);
+    CHECK(Access::average_kills(*t.b, 1, 29, 1, 0) == 0);
 }
 
 TEST_CASE("weapon mods: blast reach is shared by the forecast, AI and the actual blast", "[tactical][weapon-mods]") {

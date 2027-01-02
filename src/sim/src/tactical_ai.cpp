@@ -452,8 +452,7 @@ int TacticalBattle::expected_slot_damage(int a, int k, int t, int is_stack, int 
         }
         if (s16(units) > 0) {
             if (kind == 1 || kind == 4 || kind == 2) {
-                const int cells =
-                    r_.has_own_dissipation(w) ? (is_stack != 0 ? range_to_stack(a, t) : range_to_ship(a, t)) * 3 : 0;
+                const int cells = r_.has_own_dissipation(w) ? r * 3 : 0;
                 total = static_cast<std::uint32_t>(
                     volley(expected_stack_damage(t, w, units, mods, S.u8(a, sf::owner), cells)));
             } else if (kind == 0 || kind == 3) {
@@ -490,7 +489,7 @@ int TacticalBattle::overkill(int t) {
         if (stack_aims_at(k, t) && K.i16(k, mf::ship) != t) {
             const int owner = c_.stack_side(k);
             const int weapon = K.i16(k, mf::weapon);
-            const int cells = r_.has_own_dissipation(weapon) ? range_to_stack(t, k) * 3 : 0;
+            const int cells = r_.has_own_dissipation(weapon) ? c_.torpedo_cells_flown(k) + range_to_stack(t, k) * 3 : 0;
             total += expected_stack_damage(t, weapon, K.i16(k, mf::count), K.i16(k, mf::mods), owner, cells);
         }
     }
@@ -818,12 +817,22 @@ int TacticalBattle::avg_kills(int e, int c, int n, int w, int& left, int k) {
         const std::int64_t p = std::abs(range_word(9 + rng));
         dmg = s16(dmg - tdiv64(p * dmg, 100));
     }
-    const auto hits = c_.missile_hits(w, 0, 0);
+    const bool own_fighter_hp = w >= 0x1C && w <= 0x1F &&
+                                r_.fighter_hp[static_cast<std::size_t>(w - 0x1C)] !=
+                                    battle_rule_defaults::fighter_hp.values[static_cast<std::size_t>(w - 0x1C)];
+    auto hits = c_.missile_hits(w, own_fighter_hp ? enemy : 0, 0);
+    if (own_fighter_hp) {
+        if (k >= 0) {
+            hits = c_.stack_hits(k, c_.stack_side(k));
+        } else if (hits == 0) {
+            hits = 1;
+        }
+    }
     if (!hits) {
         unsupported("the hit points of a stack the original leaves undefined");
         return 0;
     }
-    const int hits10 = s16(*hits * 10);
+    const int hits10 = own_fighter_hp ? *hits * 10 : s16(*hits * 10);
     const int eff = s16(tdiv64(static_cast<std::int64_t>(dmg) * (100 - s16(x)), 100));
     std::int64_t per = 0;
     if (eff > hits10) {

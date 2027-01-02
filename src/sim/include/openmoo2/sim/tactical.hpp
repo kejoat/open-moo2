@@ -390,6 +390,7 @@ private:
     [[nodiscard]] std::array<int, 4> near_cell(int i) const;
     // Repairs of movement and boarding (tactical_fixes.cpp), each behind its own option.
     [[nodiscard]] std::optional<bool> blast_reaches(int w, int i, int t, bool is_stack) const;
+    [[nodiscard]] bool in_blast_radius(int kind, int source, int target, bool is_stack) const;
     [[nodiscard]] int blast_radius(int kind, bool is_stack) const;
     [[nodiscard]] int planet_cells() const;
     [[nodiscard]] bool jump_reaches(int i, int x, int y) const;
