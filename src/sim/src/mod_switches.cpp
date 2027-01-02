@@ -92,6 +92,10 @@ std::vector<std::string> ModSwitches::begin(std::vector<std::string> own) {
     return over(std::move(own));
 }
 
+void ModSwitches::reset_galaxy() {
+    std::erase_if(ground_, [](const std::string& id) { return galaxy_setting_of(id) != nullptr; });
+}
+
 std::vector<std::string> ModSwitches::own(const std::vector<std::string>& enabled) const {
     std::vector<std::string> out = enabled;
     for (const ModLine& line : lines_) {

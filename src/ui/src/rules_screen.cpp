@@ -335,9 +335,14 @@ Bilingual running_mark_text(sim::RunningMark mark) noexcept {
     return {};
 }
 
+// The title of a mod, short enough for the notes at the left.
+static std::string short_name(const sim::ModLine& line) {
+    constexpr std::size_t kMostLetters = 40;
+    return openmoo2::shortened(line.name, kMostLetters);
+}
+
 std::string set_by_mod(const sim::ModLine& line, Language language) {
-    constexpr std::size_t kMostLetters = 40;  // of a title, for the notes at the left
-    const std::string name = openmoo2::shortened(line.name, kMostLetters);
+    const std::string name = short_name(line);
     return language == Language::german ? std::format("Vom Mod \"{}\" eingestellt.", name)
                                         : std::format("Set by the mod \"{}\".", name);
 }
@@ -641,17 +646,43 @@ void RulesScreen::set_newer(std::vector<std::string> ids) {
 }
 
 void RulesScreen::set_mod_switches(std::shared_ptr<sim::ModSwitches> by_mods, const std::vector<std::string>& against) {
-    if (!whole_height() || !by_mods || by_mods->lines().empty()) {
+    if (!whole_height() || !by_mods) {
         return;
     }
-    by_mods_ = std::move(by_mods);
+    mod_layer_ = std::move(by_mods);
+    against_mods_ = against;
+    if (mod_layer_->lines().empty()) {
+        return;
+    }
+    by_mods_ = mod_layer_;
     state_.enabled = by_mods_->with_against(by_mods_->begin(state_.enabled), against);
     fit_empires();
     OPENMOO2_LOG_DEBUG("ui", "rules screen: mods decide {} lines, {} options on", by_mods_->lines().size(),
                        state_.enabled.size());
 }
 
+bool RulesWindowParts::look_at_mods() {
+    auto now = mods_now_ && mod_layer_ ? mods_now_() : std::nullopt;
+    if (!now) {
+        return false;
+    }
+    // What he had decided against the mods of before counts again when they come back.
+    std::vector<std::string> mine = own_rules();
+    against_mods_ = mod_layer_->against(state_.enabled, against_mods_);
+    *mod_layer_ = sim::ModSwitches{std::move(now->lines)};
+    by_mods_ = mod_layer_->lines().empty() ? nullptr : mod_layer_;
+    state_.enabled = mod_layer_->with_against(mod_layer_->begin(std::move(mine)), against_mods_);
+    state_.note.clear();
+    mods_ = std::move(now->names);
+    dimensions_ = std::move(now->dimensions);
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: other mods now, they decide {} lines", mod_layer_->lines().size());
+    return true;
+}
+
 Transition RulesScreen::tick() {
+    if (look_at_mods()) {
+        fit_empires();
+    }
     if (!done_ || !done_()) {
         return Transition::stay();
     }
@@ -708,6 +739,15 @@ void RulesWindowParts::galaxy_chosen(const std::vector<std::string>& enabled) {
         own_choice_changed(before);
     }
     OPENMOO2_LOG_DEBUG("ui", "rules screen: galaxy settings taken over, {} options on", state_.enabled.size());
+}
+
+void RulesWindowParts::galaxy_reset(const std::vector<std::string>& enabled) {
+    const std::vector<std::string> before = own_rules();
+    if (by_mods_) {
+        by_mods_->reset_galaxy();
+    }
+    state_.enabled = enabled;
+    own_choice_changed(before);
 }
 
 Transition RulesWindowParts::accepted() {
@@ -1047,7 +1087,13 @@ std::unique_ptr<Screen> RulesScreen::as_galaxy() const {
         window->no_council();
     }
     window->set_open(open_);
-    window->set_mod_switches(by_mods_);
+    window->set_mod_switches(by_mods_,
+                             [parts](const std::vector<std::string>& chosen) { parts->galaxy_reset(chosen); });
+    window->follow_mods([parts](GalaxySettingsScreen& galaxy) {
+        if (parts->look_at_mods()) {
+            galaxy.take_mods(parts->state_.enabled, parts->by_mods_, parts->dimensions_);
+        }
+    });
     return window;
 }
 
@@ -1510,16 +1556,19 @@ std::string RulesScreen::mods_note() const {
     }
     const bool de = language_ == Language::german;
     if (!at_choice() && state_.cursor && *state_.cursor < rows_.size()) {
-        if (const sim::ModLine* const line = mod_line(*rows_[*state_.cursor])) {
+        const sim::RuleOptionDef& d = *rows_[*state_.cursor];
+        if (const sim::ModLine* const line = mod_line(d); line != nullptr && !idle(d)) {
             return by_mods_->as_wanted(*line, state_.enabled)
                        ? set_by_mod(*line, language_)
                        : std::format("{} {}", de ? "Deine Wahl gilt." : "Your choice counts.",
-                                     de ? std::format("Der Mod \"{}\" will es anders.", line->name)
-                                        : std::format("The mod \"{}\" wants it otherwise.", line->name));
+                                     de ? std::format("Der Mod \"{}\" will es anders.", short_name(*line))
+                                        : std::format("The mod \"{}\" wants it otherwise.", short_name(*line)));
         }
     }
     const auto set = std::ranges::count_if(by_mods_->lines(), [this](const sim::ModLine& line) {
-        return sim::ModSwitches::as_wanted(line, state_.enabled);
+        const sim::GalaxySetting* const setting = sim::galaxy_setting_of(line.id);
+        const bool dimmed = setting != nullptr && sim::galaxy_setting_idle(*setting, state_.enabled);
+        return !dimmed && sim::ModSwitches::as_wanted(line, state_.enabled);
     });
     return std::format(
         "{}. {}", openmoo2::shortened("Mods: " + mods_, kMostLetters),

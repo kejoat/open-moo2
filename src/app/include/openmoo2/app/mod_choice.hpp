@@ -101,6 +101,9 @@ std::string take_mods(const Options& options, Session& session);
 // The switched-on mods that count, as a network game compares them (#2878): Session::mods_on. Without one the folder is
 // not looked at.
 [[nodiscard]] std::vector<ListedPart> switched_on_mods(const Options& options, const Session& session);
+// The switches they set (#2942), for a page before the Rules window. Without one that is on the folder is not looked
+// at.
+[[nodiscard]] std::vector<sim::ModLine> switched_on_switches(const Options& options, const Session& session);
 // "Busy Yards 1.0.0, Other 2.1.0": the mods of the game that is being set up, for the window with its rules.
 [[nodiscard]] std::string new_game_mod_names(const Session& session);
 

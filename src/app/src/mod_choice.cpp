@@ -780,8 +780,13 @@ std::vector<ListedPart> switched_on_mods(const Options& options, const Session& 
                                         : std::vector<ListedPart>{};
 }
 
+std::vector<sim::ModLine> switched_on_switches(const Options& options, const Session& session) {
+    return any_mod_on(options, session) ? look_at_mods(options, session, ModLook::on).game.switches
+                                        : std::vector<sim::ModLine>{};
+}
+
 std::string take_mods(const Options& options, Session& session) {
-    session.new_game_mods = {};
+    session.new_game_mods = {.listed = std::vector<ListedPart>{}};
     session.new_game_mod_names.clear();
     if (!any_mod_on(options, session)) {
         return {};
@@ -843,6 +848,7 @@ std::string take_mods(const Options& options, Session& session) {
             std::format("{} {}", title_of(shelf.files[i], language), shelf.files[i].read.head.version.text()));
     }
     session.new_game_mods = shelf.game;
+    session.new_game_mods.listed = listed_mods(shelf);
     // Whoever names a mod with --mod has decided about its script; mostly that is its author.
     std::vector<std::shared_ptr<const mods::Mod>>& scripted = session.new_game_mods.scripted;
     for (const auto& mod : scripted) {

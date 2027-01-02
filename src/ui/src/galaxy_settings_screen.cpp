@@ -277,9 +277,27 @@ std::string GalaxySettingsScreen::mod_note() const {
         return {};
     }
     const sim::GalaxySetting& s = settings[cursor_];
+    if (sim::galaxy_setting_idle(s, enabled_)) {  // another step is shown than the one the mod has set
+        return {};
+    }
     const sim::ModLine* const line = by_mods_->line_of(s.steps[s.original() == 0 ? 1 : 0].id);
     return line != nullptr && sim::ModSwitches::as_wanted(*line, enabled_) ? set_by_mod(*line, language_)
                                                                            : std::string{};
+}
+
+void GalaxySettingsScreen::take_mods(std::vector<std::string> enabled, std::shared_ptr<const sim::ModSwitches> by_mods,
+                                     sim::DimensionsOf dimensions) {
+    enabled_ = std::move(enabled);
+    by_mods_ = std::move(by_mods);
+    dimensions_ = std::move(dimensions);
+    fit_empires();
+}
+
+Transition GalaxySettingsScreen::tick() {
+    if (look_at_mods_) {
+        look_at_mods_(*this);
+    }
+    return Transition::stay();
 }
 
 // Back to the original's values, with what mods have set over them.
@@ -293,6 +311,9 @@ void GalaxySettingsScreen::reset() {
             const auto step = std::ranges::find(s->steps, std::string_view{line.id}, &sim::GalaxySettingStep::id);
             sim::set_galaxy_setting(enabled_, *s, static_cast<std::size_t>(step - s->steps.begin()));
         }
+    }
+    if (was_reset_) {
+        was_reset_(enabled_);
     }
     fit_empires();
 }
@@ -352,7 +373,7 @@ Transition GalaxySettingsScreen::to_rules() const {
     return rules_(enabled_);
 }
 
-// Opens the help box of a setting.
+// Opens the help box of a setting, the marked one.
 Transition GalaxySettingsScreen::help_at(std::size_t setting) const {
     if (!art_ || !art_->help) {
         return Transition::stay();
@@ -363,8 +384,9 @@ Transition GalaxySettingsScreen::help_at(std::size_t setting) const {
     }
     const sim::GalaxySetting& s = sim::galaxy_settings()[setting];
     const bool de = language_ == Language::german;
+    const std::string by = mod_note().empty() ? std::string{} : mod_note() + " ";
     return Transition::push(std::make_unique<HelpBoxScreen>(art_->help, std::string{de ? s.name_de : s.name_en},
-                                                            std::string{de ? s.help_de : s.help_en}));
+                                                            by + std::string{de ? s.help_de : s.help_en}));
 }
 
 // Arrows move and change, Home and O reset, R leads to the rules, Enter accepts, Escape leaves without a change.

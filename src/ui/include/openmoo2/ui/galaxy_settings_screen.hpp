@@ -65,8 +65,17 @@ public:
     // Before a campaign: which steps may be chosen, by their ids (RulesScreen::set_open). The others are stepped over.
     void set_open(std::function<bool(std::string_view id)> open) { open_ = std::move(open); }
     // The switches mods set (RulesScreen::set_mod_switches): the text of a setting says who has set it, and Original
-    // lays them over the original's values.
-    void set_mod_switches(std::shared_ptr<const sim::ModSwitches> by_mods) { by_mods_ = std::move(by_mods); }
+    // lays them over the original's values; `reset` hears of it, for the player's own choice below them.
+    void set_mod_switches(std::shared_ptr<const sim::ModSwitches> by_mods,
+                          std::function<void(const std::vector<std::string>&)> reset = {}) {
+        by_mods_ = std::move(by_mods);
+        was_reset_ = std::move(reset);
+    }
+    // `look` is called while this window is on top and gives it other mods by take_mods() (F10 leads to them).
+    void follow_mods(std::function<void(GalaxySettingsScreen&)> look) { look_at_mods_ = std::move(look); }
+    void take_mods(std::vector<std::string> enabled, std::shared_ptr<const sim::ModSwitches> by_mods,
+                   sim::DimensionsOf dimensions);
+    Transition tick() override;
     // Before the text about a setting that is as a mod wants it: who has set it. Empty = nobody.
     [[nodiscard]] std::string mod_note() const;
     // The number of stars: "110 stars", or of all four sizes where none is chosen yet (the settings).
@@ -122,8 +131,10 @@ private:
     sim::DimensionsOf dimensions_{};
     std::function<bool(std::string_view)> open_{};       // unset = every step
     std::shared_ptr<const sim::ModSwitches> by_mods_{};  // null = no mod sets a switch
-    std::size_t cursor_ = 0;                             // the setting that is explained
-    ButtonRow buttons_;  // left, original, accept, rules; with the number of empires its two arrows
+    std::function<void(const std::vector<std::string>&)> was_reset_{};
+    std::function<void(GalaxySettingsScreen&)> look_at_mods_{};
+    std::size_t cursor_ = 0;  // the setting that is explained
+    ButtonRow buttons_;       // left, original, accept, rules; with the number of empires its two arrows
     FrameSides sides_;
     std::optional<sim::EmpireRoom> room_{};
     std::uint8_t size_ = 0;  // with room_
