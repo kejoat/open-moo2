@@ -30,7 +30,7 @@ You need your own copy of the game, already imported by OpenMOO2, and the tools 
 | | |
 |---|---|
 | Name | `pictures/ARCHIVE/NUMBER.png`, the archive in small letters without `.lbx`: `pictures/starbg/9.png`. No zeros in front of the number |
-| Kind | PNG with 8 bits for each colour, not interlaced; with or without a list of colours |
+| Kind | PNG, not interlaced, with 8 bits for each colour; or with a list of colours, whatever its size |
 | Size | exactly that of the picture it replaces, to the dot |
 | Colours | only those of the palette the game shows this picture with. Where a picture is shown on several screens with different colours, only those that are the same on all of them, and those it has itself. Colours that the game changes while the screen is open (the planets of the star box, shots in a battle) are not in the list |
 | Clear dots | fully clear or fully solid. Some pictures have dots that let the one below shine through (shadows, glass). `mod picture` writes them half clear; you may move and copy such dots, but not invent other ones |
@@ -45,8 +45,9 @@ of the player's own copy. So a picture with painted words may fit an English cop
 - **It is in no save and no recording.** When the mod is switched off or deleted, the game's own picture is back.
 - **Of two mods with the same picture** the lower one in the window Mods wins, as with sounds.
 - **Open windows:** the map, the main menu and the menus show the new picture at once, every other window when it is opened the next time.
-- **The frame of the map** (`buffer0`, number 0): OpenMOO2 paints its own words on the six buttons below the map, and widens the frame for wide windows with pieces of your
-  picture. Keep the joints between the buttons where they are. The light on a button under the mouse follows your pictures of the pressed buttons.
+- **The frame of the map** (`buffer0`, number 0): it is widened for wide windows with pieces of your picture, so keep the joints between the buttons where they are. While the bar with the six buttons stays
+  grey metal (the numbers 0 to 31 of `0.gpl`), OpenMOO2 writes its own words on it and adds its two buttons in wide windows. A bar in any other colour is shown just as you have painted it, so paint the
+  words, too; the two buttons are then missing. Buttons that are held down keep the game's own grey pictures, for they have two pictures each.
 - **The main menu** (`mainmenu`): what you see there is the end of its animation, which covers the whole screen and the still painting below it (number 1). A new painting for it has to wait until animations can be replaced.
 
 What `mod picture` writes is a picture of the game. Do not pass it on as it is: a mod needs only the files that you have painted.
