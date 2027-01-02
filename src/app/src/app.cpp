@@ -5937,6 +5937,7 @@ bool start_failed_by_options() noexcept {
     return g_start_failed_by_options;
 }
 void begin_start() noexcept {
+    forget_read_mods();
     g_picture_shown = false;
     g_pictures = 0;
     g_busy_signs = 0;
