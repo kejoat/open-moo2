@@ -6,6 +6,7 @@
 #include <charconv>
 #include <cstddef>
 
+#include "openmoo2/core/colony_rule_defaults.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 
@@ -244,6 +245,10 @@ std::string rule_place(std::string_view table, std::uint32_t rows, std::uint32_t
 std::string rule_set_hash(const RuleFile& rules) {
     Sha256 h;
     for (const auto& [name, table] : rules.tables) {
+        // What a colony gets stood in the program before: with the values of then the rules are the same (#2943).
+        if (colony_rule_defaults::same_as_before(name, table)) {
+            continue;
+        }
         std::string line = name + " " + std::to_string(table.rows) + " " + std::to_string(table.cols);
         for (const std::int32_t v : table.values) {
             line += ' ';

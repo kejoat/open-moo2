@@ -1778,6 +1778,26 @@ Results play_the_guard(const TurnRecordFile& file) {
 
 }  // namespace
 
+// What a colony gets became tables after 0.172.0 (#2943). Their shipped values are those the program held itself, so a
+// recording of then is still one of the same rules, and every turn of it comes out the same.
+TEST_CASE("replay: a recording of 0.172.0 is watched to its end with the tables of the colonies (#2943)",
+          "[app][replay][same-game]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-replay-0172");
+    const auto p = recorded(data);
+    play(*p, 12);
+    app::ReplayRecord old = *p->s.replay.record();
+    old.version = "0.172.0 build 0123456789 turns 22";
+    old.rules_hash =
+        "b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a";  // its rules, without the tables
+    REQUIRE(app::read_replay_program(old.version).turns == 22);
+    const auto player = watch(p->s, old);
+    INFO(player->notice());
+    CHECK(player->turns() == 13);
+    CHECK(player->notice().empty() == (sim::kTurnCalculation == 22));
+    CHECK(all_turns(*player));
+    CHECK(player->problem().empty());
+}
+
 // Fails when the same orders on the same save give another game than they did, and says what to do about it.
 TEST_CASE("turns: whoever changes how they are calculated raises the number (#1102)", "[app][same-game][turns]") {
     const TurnRecordFile file = read_turn_file();
