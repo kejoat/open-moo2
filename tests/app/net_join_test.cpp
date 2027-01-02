@@ -1051,7 +1051,7 @@ TEST_CASE("network page: an address at home is called at once, one outside only 
             p.called.clear();
         }
     }
-    // A network for many is no computer.
+    // An address for many at once belongs to nobody.
     p.joins("224.0.0.1", "ABCDEFGH");
     CHECK(p.message().find("This is no address") == 0);
     CHECK(p.called.empty());
