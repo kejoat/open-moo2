@@ -27,7 +27,7 @@ public:
         return command.function == Function::tax && command.args[0] == Value{std::int64_t{50}} ? "not now" : "";
     }
     std::string apply(const Command& /*command*/) override {
-        FAIL("the room orders nothing itself");
+        FAIL_CHECK("the room orders nothing itself");  // not FAIL: the line behind it would be unreachable
         return {};
     }
 };
