@@ -26,6 +26,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/colony_bar.hpp"
 #include "openmoo2/ui/colony_scroll.hpp"
 #include "openmoo2/ui/list_map_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
@@ -131,6 +132,7 @@ struct ColoniesListArt {
     std::shared_ptr<const render::Sprite> scroll_up{};
     std::shared_ptr<const render::Sprite> scroll_down{};
     std::shared_ptr<const render::Sprite> return_pressed{}, up_pressed{}, down_pressed{};
+    std::shared_ptr<const ColonyBarArt> bar{};  // Remake: the tidied bar, whose arrows are then those above
     std::array<std::shared_ptr<const render::Sprite>, kAllSortCount> sort_normal{};  // 7..10 are made, not loaded
     std::array<std::shared_ptr<const render::Sprite>, kAllSortCount> sort_selected{};
     // For ten buttons in one row (#436): the original's words without the field behind them, and the last one's lit
@@ -153,9 +155,13 @@ struct ColoniesListArt {
     bool german = false;  // the German program places the text of a colony without farming elsewhere
 };
 
-// Loads the art for `view`. Errors name the archive, the entry and the problem.
+// The scroll bar of the list: the original's (Classic), or the tidied one (Remake, #2987).
+enum class ColoniesBarLook : std::uint8_t { original, tidied };
+
+// Loads the art for `view`. Errors name the archive, the entry and the problem. Where a mod has painted the background
+// with the bar in it anew (#2945), the bar is shown as it is painted.
 [[nodiscard]] Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list_art(
-    Assets& assets, const sim::ColoniesListView& view);
+    Assets& assets, const sim::ColoniesListView& view, ColoniesBarLook bar = ColoniesBarLook::original);
 
 // Colonists that were picked up with a click and not put down yet: the colony and the clicked colonist (index in the
 // colony's list); its identical ones after it belong to them (pops_picked_up).
@@ -287,6 +293,7 @@ public:
 
     [[nodiscard]] const ColoniesListState& state() const noexcept { return state_; }
     [[nodiscard]] const sim::ColoniesListView& view() const noexcept { return view_; }
+    [[nodiscard]] const ColoniesListArt& art() const noexcept { return *art_; }
     // The overlays to draw (Modern comfort settings, read at every drawing); null = none.
     void set_overlays(const OverlaySettings* settings) noexcept { overlays_ = settings; }
 

@@ -27,6 +27,14 @@ namespace openmoo2::app {
 bool trip_report_fixed(const Session& session) {
     return rule_option_on(session, "fix.ui.trip_report");
 }
+
+Expected<std::shared_ptr<const ui::ColoniesListArt>, std::string> colonies_art(const Session& session,
+                                                                               const sim::ColoniesListView& view) {
+    return ui::load_colonies_list_art(
+        *session.assets, view,
+        session.program_is_classic() ? ui::ColoniesBarLook::original : ui::ColoniesBarLook::tidied);
+}
+
 namespace {
 
 using Done = ui::ColoniesListScreen::ColonistHandlers::Done;
@@ -376,7 +384,7 @@ std::optional<ui::ColoniesListScreen::Update> pick_up(const Session& session, ui
         return std::nullopt;
     }
     show_names(session, *view);
-    auto art = ui::load_colonies_list_art(*session.assets, *view);
+    auto art = colonies_art(session, *view);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "pick up colonists: {}", art.error());
         return std::nullopt;

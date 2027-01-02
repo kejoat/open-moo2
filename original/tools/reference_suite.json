@@ -1613,6 +1613,7 @@
    "id": "ui-colonies-de",
    "why": "the same with the German data (#272)",
    "tests": [
+    "colonies bar*",
     "colonies list*"
    ],
    "env": {

@@ -51,6 +51,7 @@ Bilder brauchen OpenMOO2 0.174.0, ältere Versionen lassen sie weg. Ist dein Mod
   erscheint genau so, wie du sie gemalt hast: Male dann auch die Wörter; die zwei Knöpfe fehlen dort. Gedrückte Knöpfe behalten die grauen Bilder des Spiels, denn sie haben je zwei Bilder.
 - **Der Rollbalken der Planetenliste** (`plntsum`, Nummer 13): Das Remake hat dort einen eigenen. Sobald ein Mod dieses Bild mitbringt, wird der Balken des Originals mit ihm gezeigt, samt den
   Pfeilen des Originals. Ein neuer Hintergrund (Nummer 0) behält den Balken des Remakes.
+- **Die Kolonienliste** (`colsum`, Nummer 0): Die Schiene ihres Rollbalkens gehört zu diesem Hintergrund. Das Remake räumt den Balken des Originals auf; mit deinem Hintergrund steht er so da, wie du ihn gemalt hast.
 - **Das Hauptmenü** (`mainmenu`): Was du dort siehst, ist das Ende seiner Animation, die den ganzen Bildschirm und das stehende Gemälde darunter (Nummer 1) bedeckt. Ein neues Gemälde dafür muss warten, bis sich Animationen ersetzen lassen.
 
 Was `mod picture` schreibt, ist ein Bild des Spiels. Gib es nicht so weiter, wie es ist: Ein Mod braucht nur die Dateien, die du gemalt hast.

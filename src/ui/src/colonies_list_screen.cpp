@@ -171,8 +171,18 @@ EventWord event_word(std::int16_t event) {
 render::Point return_at(const ColoniesListLayout& layout) {
     return {kListReturnAt.x + layout.extra(), kListReturnAt.y + layout.down()};
 }
-render::Point scroll_down_at(const ColoniesListLayout& layout) {
-    return {kListScrollDownAt.x + layout.extra(), kListScrollDownAt.y + layout.boxes_down()};
+render::Point scroll_up_at(const ColoniesListArt& art, const ColoniesListLayout& layout) {
+    return art.bar ? colony_bar_place(layout).up() : moved(kListScrollUpAt, layout.extra());
+}
+render::Point scroll_down_at(const ColoniesListArt& art, const ColoniesListLayout& layout) {
+    return art.bar ? colony_bar_place(layout).down()
+                   : render::Point{kListScrollDownAt.x + layout.extra(), kListScrollDownAt.y + layout.boxes_down()};
+}
+// Where the mouse takes the bar; its last row stands for the end of the list.
+render::Rect bar_field(const ColoniesListArt& art, const ColoniesListLayout& layout) {
+    return art.bar ? colony_bar_place(layout).field()
+                   : render::Rect{kListBarField.x + layout.extra(), kListBarField.y, kListBarField.w,
+                                  kListBarField.h + layout.boxes_down()};
 }
 render::Rect sort_plate(const ColoniesListLayout& layout) {
     return {kListSortPlate.x, kListSortPlate.y + layout.down(), kListSortPlate.w, kListSortPlate.h};
@@ -428,8 +438,9 @@ std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view, 
     return order;
 }
 
-Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list_art(
-    Assets& assets, const sim::ColoniesListView& view) {
+Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list_art(Assets& assets,
+                                                                                     const sim::ColoniesListView& view,
+                                                                                     ColoniesBarLook bar) {
     auto art = std::make_shared<ColoniesListArt>();
     std::string error;
     const auto fail = [&](const std::string& what) {
@@ -490,6 +501,20 @@ Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list
     art->new_colours =
         std::ranges::any_of(view.stars, [](const auto& s) { return s.picture >= sim::kFirstNewPicture; });
     const formats::Vga6Palette colours = empire_palette(art->palette, kColoniesEmpires);
+    if (bar == ColoniesBarLook::tidied && art->palette && art->scroll_up && art->up_pressed &&
+        !assets.own_pictures().contains({std::string{kColsum}, 0})) {
+        formats::Vga6Palette shown = colours;  // with the colours of new empires, as on the screen
+        for (std::size_t i = 0; !art->new_colours && i < art->palette->colours.size(); ++i) {
+            shown.at(art->palette->start + i) = art->palette->colours[i];
+        }
+        art->bar = make_colony_bar(shown, *art->scroll_up, *art->up_pressed);
+        if (art->bar) {
+            art->scroll_up = art->bar->up;
+            art->scroll_down = art->bar->down;
+            art->up_pressed = art->bar->up_pressed;
+            art->down_pressed = art->bar->down_pressed;
+        }
+    }
     if (auto map = load_list_map_art(assets, ListMapLook::colonies_list, art->new_colours ? &colours : nullptr)) {
         art->map = std::move(*map);
     } else {
@@ -789,9 +814,13 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
                                                colonies_list_empire_text(art.texts, view.empire), 104),
                       {520 + dx, 354 + boxes});
     }
-    draw_scroll_thumb(surface, state.order.size(), state.first, layout);
-    draw_sprite(surface, art.scroll_up, moved(kListScrollUpAt, dx));
-    draw_sprite(surface, art.scroll_down, scroll_down_at(layout));
+    if (art.bar) {
+        draw_colony_bar(surface, *art.bar, layout, state.order.size(), state.first);
+    } else {
+        draw_scroll_thumb(surface, state.order.size(), state.first, layout);
+    }
+    draw_sprite(surface, art.scroll_up, scroll_up_at(art, layout));
+    draw_sprite(surface, art.scroll_down, scroll_down_at(art, layout));
     if (layout.sorts_in_one_row() || (layout.extra_sorts && state.more_sorts)) {
         clear_sort_bar(surface, layout.extra(), layout.down());
     }
@@ -1123,8 +1152,8 @@ std::vector<HeldButton> ColoniesListScreen::held_buttons() const {
         return {};  // the next click only closes the summary
     }
     std::vector<HeldButton> out{held_button(art_->return_pressed, return_at(layout_)),
-                                held_button(art_->up_pressed, moved(kListScrollUpAt, layout_.extra())),
-                                held_button(art_->down_pressed, scroll_down_at(layout_))};
+                                held_button(art_->up_pressed, scroll_up_at(*art_, layout_)),
+                                held_button(art_->down_pressed, scroll_down_at(*art_, layout_))};
     const auto chosen = static_cast<std::size_t>(state_.sort);
     const std::int32_t sort_y = kListSortY + layout_.down();
     const bool chosen_shown = sort_shown(chosen, layout_, state_.more_sorts);
@@ -1159,8 +1188,8 @@ ClickSound ColoniesListScreen::click_sound(render::Point at) const {
     const auto on = [&](const std::shared_ptr<const render::Sprite>& s, render::Point corner) {
         return held_button(s, corner).field.contains(at);
     };
-    if (on(art_->return_button, return_at(layout_)) || on(art_->scroll_up, moved(kListScrollUpAt, layout_.extra())) ||
-        on(art_->scroll_down, scroll_down_at(layout_))) {
+    if (on(art_->return_button, return_at(layout_)) || on(art_->scroll_up, scroll_up_at(*art_, layout_)) ||
+        on(art_->scroll_down, scroll_down_at(*art_, layout_))) {
         return ClickSound::button;
     }
     if (layout_.extra_sorts && !layout_.sorts_in_one_row() && sort_plate(layout_).contains(at)) {
@@ -1270,11 +1299,11 @@ Transition ColoniesListScreen::click(render::Point at) {
         OPENMOO2_LOG_DEBUG("ui", "colonies list closes: RETURN");
         return Transition::pop();
     }
-    if (hit(art_->scroll_up, moved(kListScrollUpAt, layout_.extra()))) {
+    if (hit(art_->scroll_up, scroll_up_at(*art_, layout_))) {
         scroll(-1);
         return Transition::stay();
     }
-    if (hit(art_->scroll_down, scroll_down_at(layout_))) {
+    if (hit(art_->scroll_down, scroll_down_at(*art_, layout_))) {
         scroll(1);
         return Transition::stay();
     }
@@ -1308,9 +1337,7 @@ Transition ColoniesListScreen::click(render::Point at) {
 }
 
 PressUse ColoniesListScreen::press_use(render::Point at, MouseButton button) const {
-    render::Rect bar = kListBarField;
-    bar.x += layout_.extra();
-    bar.h += layout_.boxes_down();
+    const render::Rect bar = bar_field(*art_, layout_);
     const bool on_bar = button == MouseButton::left && state_.order.size() >= layout_.rows() && bar.contains(at);
     return on_bar ? PressUse::follows : PressUse::waits;
 }
@@ -1373,15 +1400,14 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
-    render::Rect bar = kListBarField;
-    bar.h += layout_.boxes_down();
-    const bool on_bar = bar_hold_.takes(event, bar, layout_.extra());
+    const render::Rect bar = bar_field(*art_, layout_);
+    const bool on_bar = bar_hold_.takes(event, bar);
     if (mouse && !state_.summary && !bar_hold_.held()) {
         hover(event.pos);
     }
     // The thumb's lower end goes to the pointer that holds the bar.
     if (on_bar && state_.order.size() >= layout_.rows()) {
-        show_from(static_cast<std::size_t>(row_at_height(event.pos.y - bar.y, layout_.bar_height(),
+        show_from(static_cast<std::size_t>(row_at_height(event.pos.y - bar.y, bar.h - 1,
                                                          static_cast<std::int32_t>(state_.order.size()),
                                                          static_cast<std::int32_t>(layout_.rows()))));
         return Transition::stay();
@@ -1430,6 +1456,23 @@ ScreenHelp ColoniesListScreen::help() const {
         return {};  // the next click only closes the summary
     }
     ScreenHelp help = layout_.help();
+    if (art_->bar) {  // the texts about the two arrows and the bar go with them
+        const ColonyBarPlace place = colony_bar_place(layout_);
+        const auto over = [](HelpArea& a, render::Point at, std::int32_t rows) {
+            a = {a.record, static_cast<std::int16_t>(at.x), static_cast<std::int16_t>(at.y),
+                 static_cast<std::int16_t>(at.x + kColonyBarButton.w - 1), static_cast<std::int16_t>(at.y + rows - 1)};
+        };
+        for (HelpArea& a : help.areas) {
+            constexpr std::int16_t kUp = 514, kBar = 521, kDown = 522;
+            if (a.record == kUp) {
+                over(a, place.up(), kColonyBarButton.h);
+            } else if (a.record == kBar) {
+                over(a, {place.left, place.top}, place.bottom - place.top + 1);
+            } else if (a.record == kDown) {
+                over(a, place.down(), kColonyBarButton.h);
+            }
+        }
+    }
     if (layout_.extra_sorts && !layout_.sorts_in_one_row() && state_.more_sorts) {
         // The original's seven buttons are not on show: their texts would explain the wrong ones (#2573).
         constexpr std::int16_t kFirst = 527, kLast = 533;

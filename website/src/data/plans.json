@@ -221,6 +221,7 @@
 {"theme": "screen", "issues": [3009], "en": "Other colour schemes than green, for example sandy brown or light blue", "de": "Andere Farbschemata als Grün, etwa Sandbraun oder Hellblau"},
 {"theme": "comfort", "issues": [2988, 2989, 2990, 2991], "en": "Ship design: lists you can sort, one look for all boxes, turning pictures of weapons and systems, and a button for a sensible default ship", "de": "Schiffsentwurf: sortierbare Listen, ein Aussehen für alle Fenster, drehende Bilder von Waffen und Systemen und ein Knopf für ein sinnvolles Standardschiff"},
 {"theme": "screen", "issues": [2986], "en": "Planets list: a scroll bar built into the frame, without gaps and with larger arrows", "de": "Planetenliste: ein Rollbalken, der in den Rahmen eingebaut ist, ohne Lücken und mit größeren Pfeilen"},
+{"theme": "screen", "issues": [2987], "en": "Colonies list: the blue scroll bar is tidied, with arrows, track and handle in one line and round ends", "de": "Kolonienliste: Der blaue Rollbalken ist aufgeräumt, Pfeile, Schiene und Griff stehen in einer Linie, die Enden sind rund"},
 {"theme": "screen", "issues": [3032, 3033], "en": "Game menu: natural metal between the buttons, and buttons whose light is not cut off beside the word", "de": "Spielmenü: natürliches Metall zwischen den Knöpfen, und Knöpfe, deren Licht neben dem Wort nicht abgeschnitten ist"}
 ]
 }

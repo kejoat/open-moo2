@@ -51,6 +51,7 @@ Pictures need OpenMOO2 0.174.0: an older one leaves them out. If your mod is not
   words, too; the two buttons are then missing. Buttons that are held down keep the game's own grey pictures, for they have two pictures each.
 - **The scroll bar of the planets list** (`plntsum`, number 13): the Remake has a bar of its own there. As soon as a mod brings this picture, the bar of the original is shown with it, with the
   original's arrows. A new background (number 0) keeps the Remake's bar.
+- **The colonies list** (`colsum`, number 0): the track of its scroll bar is part of this background. The Remake tidies the bar of the original; with your background it stands as you have painted it.
 - **The main menu** (`mainmenu`): what you see there is the end of its animation, which covers the whole screen and the still painting below it (number 1). A new painting for it has to wait until animations can be replaced.
 
 What `mod picture` writes is a picture of the game. Do not pass it on as it is: a mod needs only the files that you have painted.

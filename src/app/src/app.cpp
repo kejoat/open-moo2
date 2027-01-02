@@ -5253,7 +5253,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
         return Unexpected<std::string>{view.error().message};
     }
     show_names(session, *view);
-    auto art = ui::load_colonies_list_art(*session.assets, *view);
+    auto art = colonies_art(session, *view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -5286,7 +5286,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
             return std::nullopt;
         }
         show_names(session, *fresh);
-        auto fresh_art = ui::load_colonies_list_art(*session.assets, *fresh);
+        auto fresh_art = colonies_art(session, *fresh);
         if (!fresh_art) {
             OPENMOO2_LOG_WARN("app", "colonies list: {}", fresh_art.error());
             return std::nullopt;

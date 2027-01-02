@@ -31,5 +31,8 @@ struct SendingScreen {
 
 // `session` has to outlive the screen that gets the handlers.
 [[nodiscard]] ui::ColoniesListScreen::ColonistHandlers colonist_handlers(Session& session);
+// The pictures of the colonies list: the Remake has a tidied scroll bar (#2987).
+[[nodiscard]] Expected<std::shared_ptr<const ui::ColoniesListArt>, std::string> colonies_art(
+    const Session& session, const sim::ColoniesListView& view);
 
 }  // namespace openmoo2::app

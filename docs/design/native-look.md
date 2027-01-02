@@ -81,6 +81,10 @@ asked for. Our words stand on a dark field in the metal, over the painted ones: 
   our own drawing, one letter for each of 32 shades (6-bit values); `make_frame_bar` looks each shade up in the palette of the screen. Pressed: the light falls on the other edges, the recess is
   darker and the arrow a row lower. Held: the handle is two shades lighter. It only draws; places and clicks stay with the list. Where a mod has painted the picture of the old bar
   (`plntsum` 13, #2945), that bar is shown with the original's arrows. Classic never asks for it (`PlanetsBarLook::original` is the default).
+- **The tidied bar of the colonies list** (`ui/colony_bar.*`, #2987, S223): the original's blue bar on one axis. The arrows are the player's own pictures, moved at run time; the right half of the free one
+  stands on the left, too, and the lower one is the upper one upside down. The metal is drawn in eleven greys of our own. The round ends of the track lie over the handle: silver of grey 121, partly see-through,
+  each mixed tone as the closest colour of the palette. The handle has the length of the original's and goes evenly from one end of the track to the other. Where a mod has painted the background
+  (`colsum` 0), the bar is shown as painted.
 - **Help box** (`HelpBoxScreen`, `draw_help_box`): the original's text box with a title. Any click or key closes it. The
   original's own help boxes (a right click on a part of a screen, texts from the player's data) are `HelpWindow` with one table
   per screen in `help_areas.*` (#258, [`../re/help-areas.md`](../re/help-areas.md)); a screen names its table in `Screen::help()`. The
