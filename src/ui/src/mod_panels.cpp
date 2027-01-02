@@ -233,6 +233,7 @@ bool ModPanels::next() {
     if (!on_ || !free_) {
         return false;
     }
+    chosen_.reset();  // its button may stand on the sheet that goes: Enter must not press what nobody sees
     lay_out();
     if (!open()) {
         (strip_room_ > 0 ? folded_ : over_) = strip_room_ <= 0;
