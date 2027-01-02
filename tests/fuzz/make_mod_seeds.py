@@ -49,12 +49,14 @@ def main() -> None:
     whole = [("mod.json", text(MAIN)), ("text/en.json", text(WORDS)), ("text/de.json", text(WORDS)),
              ("rules/yards.json", text(NUMBERS))]
     plain = dict(MAIN, package={k: v for k, v in HEAD.items() if k != "needs_mods"})
+    takes = dict(plain, replaces=["example.older", "example.other"])
     seeds = {
         "whole": archive(whole),
         "stored": archive([("mod.json", text(plain)), *whole[1:]], deflated=False),
         "folders": archive([("rules/", b""), *whole]),
         "other-kinds": archive([*whole, ("sounds/33.wav", b"RIFF"), ("pictures/buffer0/161.png", b"\x89PNG"),
                                 ("names/en.json", b"{}"), ("readme.txt", b"hello")]),
+        "replaces": archive([("mod.json", text(takes)), *whole[1:]]),
         "with-names": archive([*whole, ("names/en.json", text(NAMES)), ("names/de.json", text(NAMES))]),
         "bad-name": archive([*whole, ("names/en.json", text({"building:7": "Yard $\n", "house:1": "X"}))]),
         "scripts": archive([*whole, ("scripts/main.lua", b"return 1")]),

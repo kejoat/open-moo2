@@ -423,9 +423,9 @@ private:
     }
 
     void whole_file(const JsonValue& v, const Fields& fields) {
-        constexpr std::array<std::string_view, 10> kKnown{"$schema", "format",   "format_version", "package",
-                                                          "after",   "not_with", "variables",      "shown",
-                                                          "panels",  "orders"};
+        constexpr std::array<std::string_view, 11> kKnown{"$schema", "format",   "format_version", "package",
+                                                          "after",   "not_with", "replaces",       "variables",
+                                                          "shown",   "panels",   "orders"};
         fields.only(v, {}, kKnown);
         mod_->head = package::read_head(v, fields);
         const package::Head& head = mod_->head;
@@ -458,10 +458,35 @@ private:
                 mod_->not_with.push_back(std::move(other));
             }
         }
+        replaces(v, fields);
         variables(v, fields);
         shown(v, fields);
         panels(v, fields);
         orders(v, fields);
+    }
+    // "replaces": the older mods whose place this one takes (#2957), each once and none that it needs.
+    void replaces(const JsonValue& v, const Fields& fields) {
+        for (const JsonValue& a : fields.list(v, "replaces", 0, kMostHints)) {
+            const std::string id = other_mod(a, fields);
+            if (id.empty()) {
+                continue;
+            }
+            if (std::ranges::find(mod_->replaces, id) != mod_->replaces.end()) {
+                fields.mistake(a.line, std::format("\"{}\" stands twice in \"replaces\"", id),
+                               std::format("\"{}\" steht zweimal in \"replaces\"", id));
+            } else if (std::ranges::find(mod_->head.needs_mods, id, &package::Need::id) !=
+                       mod_->head.needs_mods.end()) {
+                fields.mistake(
+                    a.line,
+                    std::format("a mod cannot take the place of one it needs: \"{}\" stands in \"needs_mods\", too",
+                                id),
+                    std::format("ein Mod kann nicht an die Stelle eines Mods treten, den er braucht: \"{}\" steht auch "
+                                "in \"needs_mods\"",
+                                id));
+            } else {
+                mod_->replaces.push_back(id);
+            }
+        }
     }
     // The id of another mod.
     std::string other_mod(const JsonValue& v, const Fields& fields) const {

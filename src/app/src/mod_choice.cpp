@@ -799,6 +799,18 @@ std::size_t lines_of(std::string_view paragraphs) {
     return lines;
 }
 
+// "Takes the place of: example.old-yards, example.old-mines." (#2957); empty = none.
+std::string places_text(const mods::Mod& mod, bool german) {
+    std::string out;
+    for (const std::string& id : mod.replaces | std::views::take(kMostTold)) {
+        out += (out.empty() ? "" : ", ") + id;
+    }
+    if (const std::size_t all = mod.replaces.size(); all > kMostTold) {
+        out += german ? std::format(" und {} weitere", all - kMostTold) : std::format(" and {} more", all - kMostTold);
+    }
+    return out.empty() ? out : std::format("{}: {}.", german ? "Tritt an die Stelle von" : "Takes the place of", out);
+}
+
 // The signs of what is in a mod (S104).
 std::string signs_of(const mods::Mod& mod, bool german) {
     std::string out;
@@ -1149,7 +1161,8 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             line(shelf.fault.in(session.language));
         } else if (mod.numbers.empty() && mod.switches.empty() && mod.sounds.empty() && names.empty() &&
                    mod.script.empty() && mod.pictures.empty()) {
-            line(!mod.pictures_elsewhere.empty() ? own("Changes nothing here.", "Ändert hier nichts.")
+            line(mod.named_things().empty() && !mod.replaces.empty() ? places_text(mod, german)
+                 : !mod.pictures_elsewhere.empty() ? own("Changes nothing here.", "Ändert hier nichts.")
                  : mod.named_things().empty()
                      ? own("Changes nothing in this version of OpenMOO2.",
                            "Ändert in dieser Version von OpenMOO2 nichts.")
@@ -1250,6 +1263,9 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         }
         if (!names.empty()) {
             detail(names);
+        }
+        if (!mod.replaces.empty()) {
+            detail(places_text(mod, german));
         }
         // Up to three notes of both kinds together, fewer when the mod brings so much that the box would be higher than
         // the screen; the end of the box is made first.

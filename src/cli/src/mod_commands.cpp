@@ -227,7 +227,7 @@ std::vector<std::string> recommended_switches() {
 
 bool changes_nothing(const mods::Mod& mod) {
     return mod.numbers.empty() && mod.switches.empty() && mod.sounds.empty() && mod.pictures.empty() &&
-           mod.named_things().empty() && mod.script.empty();
+           mod.named_things().empty() && mod.script.empty() && mod.replaces.empty();
 }
 
 // The files of the folder that are none of the mod: a wrong ending or a capital letter is easily overlooked.
@@ -335,6 +335,11 @@ CommandResult run_check(const CommandContext& ctx) {
                                  json_quote(thing), json_quote(language), json_quote(name));
         }
     }
+    std::string replaces;
+    for (const std::string& id : mod.replaces) {
+        r.text += std::format("  takes the place of {}\n", id);
+        replaces += (replaces.empty() ? "" : ", ") + json_quote(id);
+    }
     std::string moments;
     for (const std::string& event : script.events) {
         moments += (moments.empty() ? "" : ", ") + json_quote(event);
@@ -368,10 +373,10 @@ CommandResult run_check(const CommandContext& ctx) {
     }
     r.json_data = std::format(
         "{{\"id\": {}, \"version\": {}, \"title\": {}, \"sha256\": {}, \"content_sha256\": {}, \"numbers\": [{}], "
-        "\"switches\": [{}], \"sounds\": [{}], \"pictures\": [{}], \"names\": [{}], \"script\": {}, \"warnings\": {}, "
-        "\"left_out\": [{}]}}",
+        "\"switches\": [{}], \"sounds\": [{}], \"pictures\": [{}], \"names\": [{}], \"replaces\": [{}], "
+        "\"script\": {}, \"warnings\": {}, \"left_out\": [{}]}}",
         json_quote(mod.head.id), json_quote(mod.head.version.text()), json_quote(mod.title("en")),
-        json_quote(mod.sha256), json_quote(mod.content), numbers, switches, sounds, pictures, names,
+        json_quote(mod.sha256), json_quote(mod.content), numbers, switches, sounds, pictures, names, replaces,
         mod.script.empty()
             ? std::string{"null"}
             : std::format("{{\"bytes\": {}, \"moments\": [{}], \"instructions\": {}, \"all_tried\": {}, "

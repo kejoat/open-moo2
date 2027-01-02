@@ -65,7 +65,11 @@ void read(std::vector<std::uint8_t> bytes) {
     if (!result.mod) {
         return;
     }
-    const std::vector<std::shared_ptr<const mods::Mod>> wish{result.mod, result.mod};
+    // Beside an older mod that takes its place in turn when the seed names it in "replaces" (#2957).
+    const auto older = std::make_shared<mods::Mod>(*result.mod);
+    older->head.id = "example.older";
+    older->replaces = {result.mod->head.id};
+    const std::vector<std::shared_ptr<const mods::Mod>> wish{result.mod, result.mod, older};
     const mods::LoadOrder order = mods::load_order(wish);
     const mods::ChangedRules changed = mods::apply_mods(base(), wish, order.order, limits());
     for (const auto& [name, table] : changed.numbers.tables) {

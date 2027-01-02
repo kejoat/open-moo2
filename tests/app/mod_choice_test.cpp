@@ -366,6 +366,84 @@ TEST_CASE("mod choice: the rows of the window", "[app][mods]") {
           std::string::npos);
 }
 
+TEST_CASE("mod choice: a mod takes the place of an older one (#2957)", "[app][mods][replaces]") {
+    Player p;
+    auto sounding = mod_files("test.old", R"("council.interval": 20, "economy.building_cost.7": 45)");
+    sounding.emplace_back("names/en.json", R"({"building:7": "Old Yard"})");
+    p.add("old.ommod", sounding);
+    p.add("new.ommod", mod_files("test.new", R"("council.interval": 30)", R"("replaces": ["test.old"])"));
+    p.add("needy.ommod", mod_files("test.needy", R"("economy.building_cost.8": 46)", {}, "1.0.0",
+                                   R"("needs_mods": [{"id": "test.old", "version": "1.0.0"}])"));
+    const std::vector<std::string> chosen{p.entry("old.ommod"), p.entry("new.ommod"), p.entry("needy.ommod")};
+    p.session.mods = chosen;
+    // The box before the new game names both, and the old mod's numbers and names are gone at once.
+    const std::string told = app::take_mods(p.options, p.session);
+    CHECK(told.find("Title of test.old: Title of test.new takes its place.") != std::string::npos);
+    CHECK(told.find("until you switch it off in the window Mods") != std::string::npos);
+    CHECK(told.find("test.needy") == std::string::npos);  // it is content with the new one
+    CHECK(app::new_game_mod_names(p.session) == "Title of test.new 1.0.0, Title of test.needy 1.0.0");
+    const auto rules = app::new_game_rules(p.session);
+    CHECK(rules->council.interval == 30);
+    CHECK(rules->economy.building_cost[7] == test::shipped_rules().economy.building_cost[7]);
+    CHECK(rules->economy.building_cost[8] == 46);
+    CHECK(p.session.new_game_mods.mods.size() == 2);
+    // The player's switch and place stay as they are, and the box comes again before the next game.
+    CHECK(p.session.mods == chosen);
+    CHECK(app::take_mods(p.options, p.session) == told);
+    p.session.language = Language::german;
+    CHECK(app::take_mods(p.options, p.session).find("Titel von test.old: Titel von test.new tritt an seine Stelle.") !=
+          std::string::npos);
+    p.session.language = Language::english;
+    // The window: why at the old one, and in the details of the new one whose place it takes.
+    const auto shelf = app::look_at_mods(p.options, p.session);
+    CHECK(shelf.order.size() == 2);
+    CHECK(shelf.contests.empty());  // what does not count is not in anybody's way
+    const auto rows = app::mod_rows(shelf, p.session);
+    REQUIRE(rows.size() == 3);
+    const auto row = [&rows](std::string_view title) -> const ui::ModRow& {
+        const auto at = std::ranges::find(rows, title, &ui::ModRow::title);
+        REQUIRE(at != rows.end());
+        return *at;
+    };
+    CHECK(row("Title of test.old").on);
+    CHECK(row("Title of test.old").text.find("Switched on, but has no effect: Title of test.new takes its place.") !=
+          std::string::npos);
+    CHECK(row("Title of test.new").details.find("Takes the place of: test.old.") != std::string::npos);
+    p.session.language = Language::german;
+    const auto german = app::mod_rows(shelf, p.session);
+    CHECK(std::ranges::any_of(german, [](const ui::ModRow& r) {
+        return r.details.find("Tritt an die Stelle von: test.old.") != std::string::npos;
+    }));
+    CHECK(std::ranges::any_of(german, [](const ui::ModRow& r) {
+        return r.text.find("Eingeschaltet, aber ohne Wirkung: Titel von test.new tritt an seine Stelle.") !=
+               std::string::npos;
+    }));
+    // Switched off, the new one leaves the old one as it was.
+    p.session.language = Language::english;
+    p.session.mods[1] = "-" + p.session.mods[1];
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(app::new_game_rules(p.session)->economy.building_cost[7] == 45);
+    // Classic runs none of it: no folder is looked into, and nothing of a mod is taken.
+    p.session.mods = chosen;
+    p.session.program_mode = p.session.game_mode = save::SidecarMode::classic;
+    const int looks = app::mod_folder_looks();
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(app::mod_folder_looks() == looks);
+    CHECK(p.session.new_game_mods.changes.empty());
+}
+
+TEST_CASE("mod choice: a mod that only takes the place of others says so (#2957)", "[app][mods][replaces]") {
+    Player p;
+    auto files = mod_files("test.empty", "", R"("replaces": ["test.a", "test.b", "test.c", "test.d", "test.e"])");
+    std::erase_if(files, [](const auto& file) { return file.first.starts_with("rules/"); });
+    p.add("empty.ommod", files);
+    p.session.mods = {p.entry("empty.ommod")};
+    const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0].text.find("Takes the place of: test.a, test.b, test.c and 2 more.") != std::string::npos);
+    CHECK(rows[0].text.find("Changes nothing") == std::string::npos);
+}
+
 TEST_CASE("mod choice: a switched-on mod with a mistake is told before every new game (#1657)", "[app][mods]") {
     Player p;
     // The author's folder, as it stands in the settings, with a rule that does not exist.

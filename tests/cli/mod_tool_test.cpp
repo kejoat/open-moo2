@@ -151,6 +151,22 @@ TEST_CASE("mod tool: the commands of the first guide work one after the other", 
     }
 }
 
+TEST_CASE("mod tool: check prints the mods whose place a mod takes (#2957)", "[cli][mods]") {
+    const fs::path root = test::unique_root("openmoo2-mod-places");
+    made_folder(root, "none.json", R"({"set": {}})");
+    std::ofstream(root / "mod.json") << R"({"format": "openmoo2-mod", "format_version": "1.0", "package": {
+"id": "test.made", "version": "1.0.0", "title": "title", "authors": [{"name": "Test"}], "licence": "CC0-1.0",
+"languages": ["en"], "default_language": "en"}, "replaces": ["test.old", "test.older"]})";
+    const Run check = run({"mod", "check", root.string()});
+    CHECK(check.code == 0);
+    CHECK(has(check.out, "takes the place of test.old\n"));
+    CHECK(has(check.out, "takes the place of test.older\n"));
+    CHECK_FALSE(has(check.out, "changes nothing"));  // it does: others no longer count beside it
+    CHECK(has(run({"--json", "mod", "check", root.string()}).out, R"("replaces": ["test.old", "test.older"])"));
+    CHECK(has(run({"--json", "mod", "check", kExample}).out, R"("replaces": [])"));
+    fs::remove_all(root);
+}
+
 TEST_CASE("mod tool: a file with a wrong name in the folder is told (#1659)", "[cli][mods]") {
     const fs::path root = test::unique_root("openmoo2-mod-names");
     const std::string folder =

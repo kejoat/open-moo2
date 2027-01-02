@@ -34,6 +34,8 @@ struct LoadOrder {
 
 // `wish` holds the switched-on mods that could be read, in the player's order. A mod whose needs are not there is left
 // out, one that cannot run beside another too, and mods that need each other in a circle; then whatever needs those.
+// A mod whose place another one takes (`replaces`, #2957) is left out as long as that other one counts, and what needs
+// it or names it is content with that one.
 [[nodiscard]] LoadOrder load_order(const std::vector<std::shared_ptr<const Mod>>& wish);
 
 struct ChangedRules {

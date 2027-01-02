@@ -11,6 +11,8 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
+#include <random>
 #include <set>
 #include <string>
 #include <utility>
@@ -61,6 +63,70 @@ std::vector<std::string> ids(const Wish& wish, const mods::LoadOrder& order) {
     return out;
 }
 
+// A mod of which only what the order looks at is there, for the many cases below (#2957). Its title is "T:<id>".
+struct Made {
+    std::string id{};
+    std::vector<std::string> replaces{}, needs{}, not_with{}, after{};
+    std::string sha256{};    // of its file
+    std::string need_sha{};  // of the first need, empty = any file
+};
+std::shared_ptr<const mods::Mod> made(const Made& m) {
+    auto out = std::make_shared<mods::Mod>();
+    out->head.id = m.id;
+    out->head.version = package::PackageVersion{{1, 0, 0}};
+    out->head.title = "T:" + m.id;
+    for (const std::string& id : m.needs) {
+        out->head.needs_mods.push_back({.id = id, .version = package::PackageVersion{{1, 0, 0}}});
+    }
+    if (!m.need_sha.empty() && !out->head.needs_mods.empty()) {
+        out->head.needs_mods.front().sha256 = m.need_sha;
+    }
+    out->replaces = m.replaces;
+    for (const std::string& id : m.not_with) {
+        out->not_with.push_back({.id = id});
+    }
+    out->after = m.after;
+    out->sha256 = m.sha256;
+    return out;
+}
+Wish made_all(const std::vector<Made>& list) {
+    Wish out;
+    for (const Made& m : list) {
+        out.push_back(made(m));
+    }
+    return out;
+}
+// The ids that count, sorted.
+std::vector<std::string> counting(const std::vector<Made>& list) {
+    const Wish wish = made_all(list);
+    auto out = ids(wish, mods::load_order(wish));
+    std::ranges::sort(out);
+    return out;
+}
+// Why the mod with this id is left out, "" = it is not.
+std::string why_out(const std::vector<Made>& list, std::string_view id, Language language = Language::english) {
+    const Wish wish = made_all(list);
+    for (const mods::LeftOut& l : mods::load_order(wish).left_out) {
+        if (wish[l.mod]->head.id == id) {
+            return l.why.in(language);
+        }
+    }
+    return {};
+}
+// The ids whose place mod i takes, worked out the plain way: what it names, and what those that are on name.
+std::set<std::string> plain_places(const Wish& wish, std::size_t i) {
+    std::set<std::string> out(wish[i]->replaces.begin(), wish[i]->replaces.end());
+    for (std::size_t before = 0; before != out.size();) {
+        before = out.size();
+        std::set<std::string> seen;  // of two files of one id the upper one speaks
+        for (const auto& m : wish) {
+            if (seen.insert(m->head.id).second && out.contains(m->head.id)) {
+                out.insert(m->replaces.begin(), m->replaces.end());
+            }
+        }
+    }
+    return out;
+}
 }  // namespace
 
 TEST_CASE("weapon mods: shipped battle defaults preserve older rule hashes", "[mods][rules][weapon-mods]") {
@@ -293,6 +359,276 @@ TEST_CASE("mods: needs, hints and the player's order", "[mods]") {
     CHECK(ids(wish, order) == std::vector<std::string>{"t.d"});
     REQUIRE(order.left_out.size() == 3);
     CHECK(says(order.left_out[0].why.en, "t.a > t.b > t.a"));
+}
+
+TEST_CASE("mods: a mod takes the place of older ones (#2957)", "[mods][replaces]") {
+    using Ids = std::vector<std::string>;
+    const Made old{.id = "t.old"}, young{.id = "t.new", .replaces = {"t.old"}};
+    // In either order only the new one counts, and the old one is told why.
+    CHECK(counting({old, young}) == Ids{"t.new"});
+    CHECK(counting({young, old}) == Ids{"t.new"});
+    CHECK(why_out({old, young}, "t.old") == "T:t.new takes its place");
+    CHECK(why_out({old, young}, "t.old", Language::german) == "T:t.new tritt an seine Stelle");
+    CHECK(counting({old}) == Ids{"t.old"});  // alone it counts as ever
+    CHECK(counting({young}) == Ids{"t.new"});
+    // The new one falls out for another reason: the old one counts again.
+    const Made broken{.id = "t.new", .replaces = {"t.old"}, .needs = {"t.none"}};
+    CHECK(counting({old, broken}) == Ids{"t.old"});
+    CHECK(says(why_out({old, broken}, "t.new"), "t.none"));
+    CHECK(counting({old, {.id = "t.new", .replaces = {"t.old"}, .not_with = {"t.z"}}, {.id = "t.z"}}) ==
+          Ids{"t.old", "t.z"});
+    // What else the old one has against it says nothing any more.
+    CHECK(why_out({{.id = "t.old", .needs = {"t.none"}}, young}, "t.old") == "T:t.new takes its place");
+    CHECK(counting({{.id = "t.old", .not_with = {"t.z"}}, young, {.id = "t.z"}}) == Ids{"t.new", "t.z"});
+    // Through a chain: C does not come back through A, whether B itself could count or not.
+    const Made a{.id = "t.a", .replaces = {"t.b"}}, b{.id = "t.b", .replaces = {"t.c"}}, c{.id = "t.c"};
+    CHECK(counting({c, b, a}) == Ids{"t.a"});
+    CHECK(counting({c, {.id = "t.b", .replaces = {"t.c"}, .needs = {"t.none"}}, a}) == Ids{"t.a"});
+    CHECK(why_out({c, b, a}, "t.c") == "T:t.a takes its place");
+    CHECK(counting({c, b, {.id = "t.a", .replaces = {"t.b"}, .needs = {"t.none"}}}) == Ids{"t.b"});
+    CHECK(counting({c, a}) == Ids{"t.a", "t.c"});  // B is not switched on: nobody has said that A takes C's place
+    // What needs the old one is content with the new one, which comes before it; an exact file is only itself.
+    const Made needy{.id = "t.needy", .needs = {"t.old"}};
+    const Wish wish = made_all({needy, old, young});
+    CHECK(ids(wish, mods::load_order(wish)) == Ids{"t.new", "t.needy"});
+    const std::string digits(64, 'a');
+    const std::vector<Made> exact{
+        {.id = "t.needy", .needs = {"t.old"}, .need_sha = digits}, {.id = "t.old", .sha256 = digits}, young};
+    CHECK(counting(exact) == Ids{"t.new"});
+    CHECK(says(why_out(exact, "t.needy"), "exactly the file aaaaaaaaaaaaaaaa of the mod t.old, in whose place"));
+    CHECK(says(why_out(exact, "t.needy", Language::german), "an dessen Stelle T:t.new steht"));
+    // A hint for the order and "does not go together" that name the old one hold for the new one.
+    const Wish hinted = made_all({{.id = "t.later", .after = {"t.old"}}, young});
+    CHECK(ids(hinted, mods::load_order(hinted)) == Ids{"t.new", "t.later"});
+    CHECK(counting({{.id = "t.z", .not_with = {"t.old"}}, young}) == Ids{"t.new"});
+    CHECK(counting({young, {.id = "t.z", .not_with = {"t.old"}}}) == Ids{"t.new"});
+    // Both say so about each other: the upper one stays, as ever.
+    const Made shy{.id = "t.new", .replaces = {"t.old"}, .not_with = {"t.z"}};
+    CHECK(counting({{.id = "t.z", .not_with = {"t.old"}}, shy}) == Ids{"t.z"});
+    CHECK(counting({shy, {.id = "t.z", .not_with = {"t.old"}}}) == Ids{"t.new"});
+    // Two mods that take each other's place are out, and so is every one of a longer circle; one from outside counts.
+    const Made x{.id = "t.x", .replaces = {"t.y"}}, y{.id = "t.y", .replaces = {"t.x"}};
+    CHECK(counting({x, y}).empty());
+    CHECK(why_out({x, y}, "t.x") == "these mods take each other's place in a circle: t.x, t.y");
+    CHECK(why_out({x, y}, "t.y", Language::german) == "diese Mods treten im Kreis an die Stelle voneinander: t.x, t.y");
+    const std::vector<Made> three{
+        {.id = "t.a", .replaces = {"t.b"}}, {.id = "t.b", .replaces = {"t.c"}}, {.id = "t.c", .replaces = {"t.a"}}};
+    CHECK(counting(three).empty());
+    CHECK(says(why_out(three, "t.b"), "t.a, t.b, t.c"));
+    CHECK(counting({x, y, {.id = "t.z", .replaces = {"t.x"}}}) == Ids{"t.z"});
+    // A need of what it takes the place of through another one is met by the mod itself.
+    CHECK(counting({{.id = "t.a", .replaces = {"t.b"}, .needs = {"t.c"}}, b}) == Ids{"t.a"});
+    // Needs that only close a circle because of the new one: it goes, and the old one serves again.
+    const std::vector<Made> round{
+        {.id = "t.new", .replaces = {"t.old"}, .needs = {"t.k"}}, {.id = "t.k", .needs = {"t.old"}}, old};
+    CHECK(counting(round) == Ids{"t.k", "t.old"});
+    CHECK(says(why_out(round, "t.new"), "in a circle"));
+    // The new one needs something that needs exactly the old file: it cannot take that place.
+    const std::vector<Made> held{{.id = "t.new", .replaces = {"t.old"}, .needs = {"t.k"}},
+                                 {.id = "t.k", .needs = {"t.old"}, .need_sha = digits},
+                                 {.id = "t.old", .sha256 = digits}};
+    CHECK(counting(held) == Ids{"t.k", "t.old"});
+    CHECK(why_out(held, "t.new") == "it takes the place of T:t.old, but cannot count without that mod");
+    CHECK(says(why_out(held, "t.new", Language::german), "kommt aber ohne diesen Mod nicht aus"));
+    // A mod that needs itself is a circle as before.
+    CHECK(says(why_out({{.id = "t.a", .needs = {"t.a"}}}, "t.a"), "in a circle: t.a > t.a"));
+    // Both with the same title: the id tells them apart.
+    auto first = made_all({old, young});
+    auto same = std::make_shared<mods::Mod>(*first[1]);
+    same->head.title = first[0]->head.title;
+    first[1] = same;
+    CHECK(mods::load_order(first).left_out.at(0).why.en == "T:t.old (t.new) takes its place");
+}
+
+// Every state of three mods: which of the others each one takes the place of, which one cannot count for another
+// reason, which are switched on and in which order, against the plain rule: of those that can count, one counts unless
+// another of them takes its place.
+TEST_CASE("mods: three that take each other's place, in every state (#2957)", "[mods][replaces]") {
+    const std::array<std::string, 3> name{"t.a", "t.b", "t.c"};
+    std::size_t faults = 0, states = 0;
+    for (unsigned takes = 0; takes < 64; ++takes) {
+        for (unsigned broken = 0; broken < 8; ++broken) {
+            std::array<std::shared_ptr<const mods::Mod>, 3> mod_of;
+            for (std::size_t i = 0; i < 3; ++i) {
+                Made m{.id = name[i]};
+                for (std::size_t n = 0; n < 2; ++n) {
+                    if ((takes >> (2 * i + n) & 1U) != 0) {
+                        m.replaces.push_back(name[(i + 1 + n) % 3]);
+                    }
+                }
+                if ((broken >> i & 1U) != 0) {
+                    m.needs = {"t.none"};
+                }
+                mod_of[i] = made(m);
+            }
+            for (unsigned on = 0; on < 8; ++on) {
+                std::vector<std::size_t> order;
+                for (std::size_t i = 0; i < 3; ++i) {
+                    if ((on >> i & 1U) != 0) {
+                        order.push_back(i);
+                    }
+                }
+                do {
+                    ++states;
+                    Wish wish;
+                    for (const std::size_t i : order) {
+                        wish.push_back(mod_of[i]);
+                    }
+                    const mods::LoadOrder got = mods::load_order(wish);
+                    const auto places = [&](std::size_t k) { return plain_places(wish, k); };
+                    const auto circle = [&](std::size_t k) { return places(k).contains(wish[k]->head.id); };
+                    const auto fit = [&](std::size_t k) { return !circle(k) && wish[k]->head.needs_mods.empty(); };
+                    // The first mod that counts and takes the place of k.
+                    const auto taker = [&](std::size_t k) -> std::optional<std::size_t> {
+                        for (std::size_t j = 0; j < wish.size(); ++j) {
+                            bool counts = fit(j);
+                            for (std::size_t x = 0; x < wish.size(); ++x) {
+                                counts = counts && !(fit(x) && places(x).contains(wish[j]->head.id));
+                            }
+                            if (counts && places(j).contains(wish[k]->head.id)) {
+                                return j;
+                            }
+                        }
+                        return std::nullopt;
+                    };
+                    bool good = got.order.size() + got.left_out.size() == wish.size();
+                    for (std::size_t k = 0; k < wish.size(); ++k) {
+                        const bool counts = std::ranges::find(got.order, k) != got.order.end();
+                        good = good && counts == (fit(k) && !taker(k));
+                    }
+                    for (const mods::LeftOut& l : got.left_out) {
+                        const auto by = taker(l.mod);
+                        good = good && (by              ? l.why.en == wish[*by]->head.title + " takes its place"
+                                        : circle(l.mod) ? l.why.en.find("in a circle") != std::string::npos
+                                                        : l.why.en.find("t.none") != std::string::npos);
+                    }
+                    faults += good ? std::size_t{0} : std::size_t{1};
+                } while (std::ranges::next_permutation(order).found);
+            }
+        }
+    }
+    CHECK(states == 64U * 8U * 16U);
+    CHECK(faults == 0);
+}
+
+// Sets made by dice of five mods with every kind of word about each other. What must always hold: nobody counts beside
+// a mod that takes its place, a place is only given up to a mod that counts, every need of a counting mod is met before
+// it, and no two counting mods say that they do not go together.
+TEST_CASE("mods: any words of several mods about each other leave a sound order (#2957)", "[mods][replaces]") {
+    std::mt19937 dice{2957};
+    const auto up_to = [&dice](std::size_t n) { return static_cast<std::size_t>(dice() % n); };
+    const std::array<std::string, 6> name{"t.a", "t.b", "t.c", "t.d", "t.e", "t.f"};
+    std::size_t faults = 0, taken = 0;
+    std::string first_fault;
+    for (int game = 0; game < 20'000; ++game) {
+        std::vector<Made> list(2 + up_to(5));
+        std::string told;
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            Made& m = list[i];
+            m.id = name[up_to(6)];
+            m.sha256 = std::string(64, static_cast<char>('a' + i));
+            const auto some = [&](std::vector<std::string>& out, std::size_t most) {
+                for (std::size_t n = up_to(most + 1); n > 0; --n) {
+                    if (const std::string& id = name[up_to(6)]; id != m.id) {
+                        out.push_back(id);
+                    }
+                }
+            };
+            some(m.replaces, up_to(2) == 0 ? 2 : 0);
+            some(m.needs, up_to(3) == 0 ? 2 : 0);
+            some(m.not_with, up_to(3) == 0 ? 2 : 0);
+            some(m.after, 1);
+            std::erase_if(
+                m.needs, [&m](const std::string& id) { return std::ranges::find(m.replaces, id) != m.replaces.end(); });
+            if (!m.needs.empty() && up_to(4) == 0) {
+                m.need_sha = std::string(64, static_cast<char>('a' + up_to(6)));
+            }
+            told += std::format("{} r:", m.id);
+            for (const auto* words : {&m.replaces, &m.needs, &m.not_with}) {
+                for (const std::string& id : *words) {
+                    told += id.substr(2);
+                }
+                told += " ";
+            }
+            told += m.need_sha.substr(0, 1) + "; ";
+        }
+        const Wish wish = made_all(list);
+        const mods::LoadOrder got = mods::load_order(wish);
+        std::vector<bool> counts(wish.size(), false);
+        for (const std::size_t i : got.order) {
+            counts[i] = true;
+        }
+        const auto stands = [&](std::size_t k, const std::string& id) { return plain_places(wish, k).contains(id); };
+        bool good = got.order.size() + got.left_out.size() == wish.size();
+        for (std::size_t p = 0; p < got.order.size(); ++p) {
+            const mods::Mod& m = *wish[got.order[p]];
+            for (std::size_t q = 0; q < got.order.size(); ++q) {
+                const std::size_t k = got.order[q];
+                if (q == p) {
+                    continue;
+                }
+                good = good && wish[k]->head.id != m.head.id && !stands(got.order[p], wish[k]->head.id);
+                for (const mods::NotWith& n : m.not_with) {
+                    good = good && n.id != wish[k]->head.id && !stands(k, n.id);
+                }
+            }
+            for (const package::Need& n : m.head.needs_mods) {
+                bool met = n.sha256.empty() && stands(got.order[p], n.id);
+                for (std::size_t q = 0; q < p; ++q) {
+                    const std::size_t k = got.order[q];
+                    met = met || (n.sha256.empty() && stands(k, n.id)) ||
+                          (wish[k]->head.id == n.id && (n.sha256.empty() || wish[k]->sha256 == n.sha256));
+                }
+                good = good && met;
+            }
+        }
+        for (const mods::LeftOut& l : got.left_out) {
+            bool taker = false;
+            for (const std::size_t k : got.order) {
+                taker = taker || stands(k, wish[l.mod]->head.id);
+            }
+            good = good && !counts[l.mod] && taker == l.why.en.ends_with(" takes its place");
+            taken += taker ? std::size_t{1} : std::size_t{0};
+        }
+        if (!good) {
+            ++faults;
+            first_fault = first_fault.empty() ? told : first_fault;
+        }
+    }
+    INFO(first_fault);
+    CHECK(faults == 0);
+    CHECK(taken > 2000);  // the dice do make the case that is tried
+}
+
+TEST_CASE("mods: what is wrong with \"replaces\" (#2957)", "[mods][replaces]") {
+    const auto read = [](const std::string& more, const std::string& head = {}) {
+        return test::read_mod(mod_files("test.new", "", more, "1.0.0", head));
+    };
+    const auto both = [](const mods::ReadMod& r, std::string_view en, std::string_view de) {
+        CHECK(says(mistake(r), en));
+        CHECK(says(mistake(r, Language::german), de));
+        CHECK(says(mistake(r), "mod.json"));  // with its file
+    };
+    const auto good = read(R"("replaces": ["test.old", "test.older"])");
+    REQUIRE(good.mod);
+    CHECK(good.mod->replaces == std::vector<std::string>{"test.old", "test.older"});
+    CHECK(good.problems.empty());
+    both(read(R"("replaces": ["test.new"])"), "the id of another mod", "die id eines anderen Mods");
+    both(read(R"("replaces": [7])"), "the id of another mod", "die id eines anderen Mods");
+    both(read(R"("replaces": ["test.old", "test.old"])"), R"("test.old" stands twice in "replaces")",
+         R"("test.old" steht zweimal in "replaces")");
+    both(read(R"("replaces": ["test.old"])", R"("needs_mods": [{"id": "test.old", "version": "1.0.0"}])"),
+         "cannot take the place of one it needs", "den er braucht");
+    const auto many = [](int n) {
+        std::string list;
+        for (int k = 0; k < n; ++k) {
+            list += std::format("{}\"test.old{}\"", k == 0 ? "" : ", ", k);
+        }
+        return "\"replaces\": [" + list + "]";
+    };
+    CHECK(read(many(50)).mod);
+    CHECK_FALSE(read(many(51)).mod);
+    CHECK(says(mistake(read(many(51))), "replaces"));
 }
 
 TEST_CASE("mods: two that do not go together, and one mod twice", "[mods]") {

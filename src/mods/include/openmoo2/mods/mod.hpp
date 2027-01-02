@@ -110,7 +110,8 @@ using NameList = std::map<std::string, std::string, std::less<>>;
 struct Mod {
     package::Head head{};
     package::Words words{};
-    std::vector<std::string> after{};  // a hint for the order
+    std::vector<std::string> after{};     // a hint for the order
+    std::vector<std::string> replaces{};  // the ids of older mods whose place it takes (#2957)
     std::vector<NotWith> not_with{};
     std::vector<Number> numbers{};                         // by table, row and column, each place once
     std::size_t tables = 0;                                // of the rules it changes
