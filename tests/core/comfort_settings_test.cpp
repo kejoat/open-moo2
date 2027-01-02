@@ -618,6 +618,12 @@ TEST_CASE("moving pointers: as the other animations, always or never (#2936)", "
     for (const auto& [word, motion] : {std::pair{"true", PointerMotion::as_others},
                                        {"TRUE", PointerMotion::as_others},
                                        {"false", PointerMotion::never},
+                                       {"yes", PointerMotion::as_others},
+                                       {"on", PointerMotion::as_others},
+                                       {"1", PointerMotion::as_others},
+                                       {"no", PointerMotion::never},
+                                       {"Off", PointerMotion::never},
+                                       {"0", PointerMotion::never},
                                        {"auto", PointerMotion::as_others},
                                        {"always", PointerMotion::always},
                                        {"never", PointerMotion::never}}) {

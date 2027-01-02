@@ -835,8 +835,8 @@ void add_window_keys(std::vector<Key>& t) {
                    [](auto& c) -> auto& { return c.comfort.pointer_moves; }));
     // Until #2936 it was true or false, and true did not count while the pictures were calm.
     t.back().read = [now = t.back().read](PlayerConfig& c, std::string_view text) {
-        const std::string word = lower(text);
-        return now(c, word == "true" ? "auto" : word == "false" ? "never" : text);
+        const std::optional<bool> old = truth(text);  // also yes, no, on, off, 1 and 0, as every switch
+        return now(c, old ? (*old ? "auto" : "never") : text);
     };
     t.push_back(
         choice_key("widescreen",
