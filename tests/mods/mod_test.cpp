@@ -483,6 +483,33 @@ TEST_CASE("mods: an empty title is a mistake, signs the game cannot show are a w
     CHECK(says(warning->sentence(Language::english), "do not have"));
 }
 
+TEST_CASE("mods: a sign that the game draws as another one is a stroke in every text of a mod (#3024)", "[mods]") {
+    test::ModFiles files = test::mod_files("t.a", R"("council.interval": 20)");
+    for (auto& [name, text] : files) {
+        if (name == "text/en.json") {
+            text = R"({"title": "A @ B", "page": "x^y~z {1} {money} {research} {9}", "box": "[1] #2"})";
+        }
+    }
+    for (const bool whole : {true, false}) {  // the tool and the game
+        const auto read = test::read_mod(files, whole);
+        REQUIRE(read.mod);
+        CHECK(read.mod->title("en") == "A - B");
+        CHECK(read.mod->words.find("page", "en", "en") == "x-y-z {1} {money} {research} {9}");
+        CHECK(read.mod->words.find("box", "en", "en") == "[1] #2");
+        const auto noted = [&read](std::string_view name, std::string_view what) {
+            return std::ranges::any_of(read.problems, [&](const package::Problem& p) {
+                return p.warning && p.file == "text/en.json" &&
+                       p.text.en.find(std::format("\"{}\"", name)) != std::string::npos &&
+                       p.text.en.find(what) != std::string::npos;
+            });
+        };
+        CHECK(noted("title", "a stroke stands in their place: @"));
+        CHECK(noted("page", "a stroke stands in their place: ^ ~"));
+        CHECK(noted("box", "umlauts") == whole);  // of the other texts only the author is told
+        CHECK_FALSE(noted("page", "umlauts"));    // the places that the game fills are no signs
+    }
+}
+
 TEST_CASE("mods: the full stop of a reason is not doubled (#2001)", "[mods]") {
     const auto told = [](const std::string& reason) {
         test::ModFiles other = test::mod_files("t.b", "");
