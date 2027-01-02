@@ -101,8 +101,8 @@ Transition ModOrdersScreen::press(ModOrdersButton button) {
     return Transition::stay();
 }
 
-// S shows the orders, U takes them back as everywhere, Enter and Escape close. STOP has no letter of its own: the
-// arrows lead to it.
+// S shows the orders, Page Up, Page Down, Home and End move them as in every list of ours. U takes them back as
+// everywhere, Enter and Escape close. STOP has no letter of its own: the arrows lead to it.
 Transition ModOrdersScreen::handle(const InputEvent& e) {
     if (rest_ > 0 && (e.type == InputEvent::Type::key_down || e.type == InputEvent::Type::mouse_down)) {
         return Transition::stay();
@@ -116,6 +116,12 @@ Transition ModOrdersScreen::handle(const InputEvent& e) {
             case Key::page_down:
                 scroller_.scroll_by((e.key == Key::page_up ? -1 : 1) *
                                     std::max(static_cast<std::int32_t>(scroller_.visible()) - 1, 1));
+                break;
+            case Key::home:
+                scroller_.scroll_to(0);
+                break;
+            case Key::end:
+                scroller_.scroll_by(static_cast<std::int32_t>(note_.lines.size()));
                 break;
             case Key::character:
                 if (!e.repeat && (e.character == 's' || e.character == 'u')) {

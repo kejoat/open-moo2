@@ -116,6 +116,25 @@ TEST_CASE("orders of a mod, the note: keys alone, and the mark begins on the but
     CHECK(marks.places[3].contains(middle(other.screen.button(B::close))));
 }
 
+TEST_CASE("orders of a mod, the note: Home and End go to the ends of the list (#3041)", "[ui][mods][orders]") {
+    ModOrdersNote many = three();
+    many.lines.resize(64, {.text = "Order", .given = true});
+    Note n(many);
+    n.rest();
+    (void)n.screen.handle(hit(Key::end));  // without the list there is nothing to move
+    (void)n.screen.handle(hit(Key::character, 's'));
+    REQUIRE(n.screen.shows_list());
+    // How far it can still go back tells where it stood.
+    const auto above = [&n] { return -n.screen.scroll_list(-64); };
+    CHECK(above() == 0);
+    (void)n.screen.handle(hit(Key::end));
+    const std::int32_t whole = above();
+    CHECK(whole > 0);
+    CHECK(n.screen.scroll_list(64) == whole);
+    (void)n.screen.handle(hit(Key::home));
+    CHECK(above() == 0);
+}
+
 TEST_CASE("orders of a mod, the note: nobody answers before he can have read it", "[ui][mods][orders]") {
     Note n(three());
     CHECK(n.screen.rests());
