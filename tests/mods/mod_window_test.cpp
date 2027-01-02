@@ -415,7 +415,7 @@ TEST_CASE("mod window: a number beyond the limit of an answer is the limit and n
 // with a number this program does not know goes on without its script and says so.
 TEST_CASE("mod window: a game with unknown rules of scripts goes on without the script",
           "[mods][script][window][saves]") {
-    CHECK(mods::kScriptRules == 3);
+    CHECK(mods::kScriptRules == 4);
     const mods::GameScripts scripts =
         mods::scripts_of(std::vector{mod_of(with_window(std::string{kQuiet}, "local a = 1"))});
     const std::vector<std::string> lines = mods::script_lines(scripts);

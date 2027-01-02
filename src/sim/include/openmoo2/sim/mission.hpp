@@ -423,6 +423,8 @@ void settle_mission(const Mission& mission, MissionState& state);
 // By planet: how many people of its owner's race still find room in the colony there, 0 without one. What add_people
 // will find, for a script that asks often: one look at the whole game.
 [[nodiscard]] std::vector<int> room_for_people(const TurnState& game, const TurnRules& rules);
+// By planet: how many people the colony there can hold, as the list of colonies says it; 0 without one.
+[[nodiscard]] std::vector<int> most_people(const TurnState& game, const TurnRules& rules);
 // Whether the building stands in a colony once it is finished; the others change the planet and are used up, so
 // give_building refuses them.
 [[nodiscard]] bool building_stays(int number) noexcept;

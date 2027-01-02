@@ -28,8 +28,7 @@ namespace {
 constexpr std::string_view chunk_name(Owner owner) noexcept {
     return owner == Owner::window ? "window.lua" : "main.lua";
 }
-constexpr std::uint64_t kCallCost = 200;  // a question may look through all stars or ships
-constexpr std::uint64_t kPartCost = 40;   // a part only keeps a value, and a table has thousands of them
+constexpr std::uint64_t kPartCost = 40;  // a part only keeps a value, and a table has thousands of them
 constexpr int kMaxArguments = 8;
 constexpr std::size_t kMaxArgumentBytes = 256;  // longer texts are refused before they are copied
 
@@ -153,7 +152,7 @@ Expected<Value, std::string> ask_game(lua_State* lua, ApiSession& session, Funct
 int call_function(lua_State* lua) {
     Script& script = script_of(lua);
     const auto function = static_cast<Function>(lua_tointeger(lua, lua_upvalueindex(2)));
-    Room::of(lua).charge(lua, info(function).part ? kPartCost : kCallCost);
+    Room::of(lua).charge(lua, info(function).part ? kPartCost : info(function).price);
     if (script.session == nullptr) {
         return luaL_error(lua, "%s can be used only while an event runs, inside a function given to on()",
                           std::string(info(function).name).c_str());

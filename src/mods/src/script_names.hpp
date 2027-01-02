@@ -19,7 +19,8 @@ struct ScriptWords {
     const Mod& mod;
     int empires = 0;
 };
-// The question as a condition whose value is the answer; not for turn, empires and person.
+// The question as a condition whose value is the answer; not for turn, empires, person and single things
+// (scripting::is_sight).
 [[nodiscard]] Expected<sim::MissionCondition, std::string> condition_of(const ScriptWords& words,
                                                                         scripting::Function question,
                                                                         std::span<const scripting::Value> args);
