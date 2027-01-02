@@ -41,7 +41,7 @@ The campaigns still have their own reader of the head and read folders only; the
 
 | Part | State |
 |---|---|
-| Rule tables: 341 names, nearly 10,000 numbers, each read with a lowest and a highest value | built (`data/rules`, `sim/*_rules`) |
+| Rule tables: 374 names, more than 10,000 numbers, each read with a lowest and a highest value | built (`data/rules`, `sim/*_rules`) |
 | Overlays (a set that replaces tables of the base set) | the functions are built and tested; nothing in the program or its options uses one |
 | A save has keys for overlays, mods (`mod <id> <version> <sha256>`) and the number of the rules (`rules-hash`) | written and read; what the program does with them: 2.1 |
 | Strict JSON reader; zip reader for stored and deflated entries, tested with random data | built (`core/json`, `formats/zip`) |
@@ -514,7 +514,7 @@ In the order of their use for players and authors. Each is one hand-in of one ag
 | # | Piece | What is there then | Size | Needs | Side by side |
 |---|---|---|---|---|---|
 | 1, #2942 | **Switches in a mod** | `"switches"` in a file of `rules/`: a mod sets the switches of the Rules window for a new game. The window shows who set what, and the player has the last word | M | | A |
-| 2, #2943 | **Values: what a colony gives** | buildings, technologies, morale, governments, trade goods as tables | M | | B |
+| 2, #2943 **built** (16.6) | **Values: what a colony gives** | buildings, technologies, morale, governments, trade goods as tables | M | | B |
 | 3, #2944 | **Values: people, freight, prices** | growth, housing, people on the way, what a ship lands, prices of colony ships and spies, refit and scrap | M | 2 | B |
 | 4, #2945 | **Pictures, part 1** | a PNG takes the place of one still picture (step 6) | M | | C |
 | 5, #2946 | **Races as values** | traits of the 13 races (step 8) | M | | A |
@@ -573,3 +573,18 @@ The tool writes pictures only from the author's own copy to his own disk; our sa
 - *A newer version (23):* never by itself. The old game is kept as a save of its own, the step runs once, and a fault leaves the game with its old version.
 
 **Afterwards** the security reading (#2806) goes over pieces 10 to 12, 18, 21 and 23 as well; it should come behind them or once more.
+
+### 16.6 What a colony gets (#2943, built 2027-01-02)
+
+33 tables with 574 numbers in `economy.rules`; what they mean stands for authors in [`rules.md`](../modding/rules.md) "What a colony gets".
+
+- **Rows of the buildings have 49 places,** like price and upkeep: any building may give any of it. `Economy::buildings_give` and `building_parts` are the only readers, so a later piece (#2962) can ask them for an empire
+  or a colony: both know the colony, and its owner. Governments go through `EconomyRules::government_work` and `government_money`, prices of ships through `ship_price_under`, which the ship design uses as well.
+- **Same results:** each formula with a share was written as percent or twelfths that round exactly as before; `tests/sim/colony_values_test.cpp` compares every price from -40,000 to 70,000 and each number of a building, and the
+  recorded cases of the original go over the whole.
+- **With numbers of its own** (`stop_sums`) a game ends values at the end of their fields: one inhabitant's work at 100 (127 with his race), a colony's food, industry, research and money and an empire's sums at 32767, and the
+  computer players' rating of a planet at its highest. Without a mod nothing of that is asked.
+- **Building 16** takes off what a step costs as soon as its price is another one than 2. The original's own bookkeeping takes off less, which its repair mends; with a higher price it would spend industry that is not there.
+- **Left out, for they are another way of playing and no number:** which technology gives a thing, which climates count as others, a planet's climate under a shield, no morale for some governments, whether androids feel
+  morale, which output pollutes, freighters of a government. Numbers of other pieces: population and freight (#2944), command points (#2954), leaders (#2947), wishes of the computer players (#2961).
+  No piece has gravity, conquered people, a blockade and the sale of food yet.

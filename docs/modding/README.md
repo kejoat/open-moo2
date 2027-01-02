@@ -19,7 +19,7 @@ is the original game and never opens their folder.
 
 ## What works today
 
-- **Numbers of the rules:** 341 tables with nearly 10,000 numbers: cost and space of parts, damage, buildings, research, growth, chances of
+- **Numbers of the rules:** 374 tables with more than 10,000 numbers: cost and space of parts, damage, buildings and what they give, research, growth, chances of
   events, the galaxy, the council, the computer players.
 - **Music and sounds:** WAV, FLAC and OGG files in place of 28 pieces and 51 sounds.
 - **Names** of technologies, buildings, weapons and other parts, ship sizes and races, in one or more languages.

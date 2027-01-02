@@ -53,14 +53,17 @@ rule set is "modified rules" (ADR 0006).
 
 ## Economy tables (area `economy`)
 
-The per-class, per-size, per-government and per-difficulty numbers of the colony and empire economy
-([`../re/economy.md`](../re/economy.md)), each a single row (`1 x N`); the comment above every table names the columns:
+The numbers of the colony and empire economy by class, size, government and difficulty, and what each building, technology, government, people and planet special gives
+([`../re/economy.md`](../re/economy.md)), each a single row (`1 x N`) or value; the comment above every table names the columns:
 `mineral_industry`, `climate_food`, `ai_production_bonus`, `ai_tax_bonus`, `deep_mining_bonus`, `pollution_tolerance`,
 `government_morale`, `no_capital_morale`, `barracks_morale`, `maintenance_percent`, `building_upkeep` and
 `building_cost` (per building id 0..48), `size_pop_base`, `size_farms` (farm slots of a planet built by building id 48,
 by size), `climate_pop_percent`, `integration_rate`,
 `ground_force_base`, `buy_rate` (BC per missing point in the three bands of buying the first queue item, used by the
-player's BUY and the AI's buying alike). Which building or technology gives which bonus is structure and stays in the code.
+player's BUY and the AI's buying alike). What a colony gets (#2943): `building_*` by building id, `tech_*`, `government_*` by government, `scientist_research`, `android_work`, `native_food`,
+`mixed_races_morale`, `head_tax`, `special_money`, `special_research`, `pollution_loss_percent`, `trade_goods_percent`; a list with their meaning is in
+[`../modding/rules.md`](../modding/rules.md) "What a colony gets". `government_ship_price` is read by the ship design, too. Which technology gives a thing and when a building counts is structure
+and stays in the code.
 
 ## AI tables (area `ai`)
 

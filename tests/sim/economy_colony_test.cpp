@@ -740,7 +740,7 @@ TEST_CASE("rules pages: what raises the money of the colonists and of gold and g
     CHECK(base.government == 0);
     CHECK(money(4, 0, false).government == 8);   // +50 % of 16
     CHECK(money(5, 0, false).government == 12);  // +75 %
-    CHECK(money(2, 29, false).building29 == 16);
-    CHECK(money(2, 39, false).building39 == 8);
+    CHECK(money(2, 29, false).buildings == 16);
+    CHECK(money(2, 39, false).buildings == 8);
     CHECK(money(2, 0, true).tech == 8);
 }
