@@ -609,7 +609,7 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         CHECK(b.in_area(ui::BookArea::races).size() == 13);
         CHECK(b.in_area(ui::BookArea::abilities).size() == 35);
         CHECK(b.in_area(ui::BookArea::how_to).size() == 16);
-        CHECK(b.in_area(ui::BookArea::rules).size() == 45);
+        CHECK(b.in_area(ui::BookArea::rules).size() == 46);
         if (language == Language::german) {  // our own pages are found by their umlauts too
             CHECK(std::ranges::any_of(b.pages, [](const ui::BookPage& p) {
                 return ui::text_matches(p.key,
