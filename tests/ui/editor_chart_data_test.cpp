@@ -7,6 +7,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -18,6 +19,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/chart_art.hpp"
@@ -201,6 +203,19 @@ TEST_CASE("editor, chart: the lamp for files changed outside is not cut beside t
             surface.set_size(canvas);
             screen.draw(surface);
             CHECK(said == whole);
+            // OPENMOO2_PICTURES_DIR: the picture as a file there, for looking at it; nothing without it.
+            if (const std::string folder = content::environment_variable("OPENMOO2_PICTURES_DIR"); !folder.empty()) {
+                const formats::Palette palette = surface.rgb_palette();
+                std::vector<std::uint8_t> rgb;
+                for (const std::uint8_t i : surface.pixels().pixels()) {
+                    rgb.insert(rgb.end(), {palette.colors[i].r, palette.colors[i].g, palette.colors[i].b});
+                }
+                const auto png = formats::encode_png_rgb(static_cast<std::uint32_t>(surface.pixels().width()),
+                                                         static_cast<std::uint32_t>(surface.pixels().height()), rgb);
+                const std::string name = std::format("lamp-{}x{}-{}.png", canvas.w, canvas.h, german ? "de" : "en");
+                std::ofstream(content::from_utf8(folder) / name, std::ios::binary)
+                    .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+            }
         }
     }
 }
