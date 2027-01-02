@@ -70,6 +70,7 @@ asked for. Our words stand on a dark field in the metal, over the painted ones: 
 
 - **Buttons** (`ButtonArt`, `draw_button`, `ButtonRow`): the original's buttons carry their word in the picture.
   `blank_face` replaces the rows of the lettering by even steps between the plain rows above and below;
+  on the brown button of the console windows only the letters go (`clear_button_face`, #3034), as in the game menu: its light at both ends reaches behind the word, and a filled box cut it off in a line;
   `with_width` adds or removes columns in the middle; the label is written in our own lettering (below). Dimmed = the
   same face at 60 % brightness (the original darkens its dimmed buttons alike). Held = the pressed picture; the word turns
   orange, brighter at its upper and left edges.

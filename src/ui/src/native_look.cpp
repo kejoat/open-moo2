@@ -7,6 +7,7 @@
 #include <iterator>
 #include <utility>
 
+#include "letter_hole.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/units.hpp"
 
@@ -296,6 +297,24 @@ PixelImage blank_face(const PixelImage& button, render::Rect letters, const form
         }
     }
     return out;
+}
+
+PixelImage clear_button_face(const PixelImage& button, bool held, const formats::Vga6Palette& palette) {
+    constexpr render::Rect kWord{11, 6, 46, 11}, kHeldWord{12, 8, 47, 11};  // a pixel more than the letters
+    constexpr std::int32_t kInk = 50, kOrangeInk = 90;  // the letters are darker than the brown metal
+    const ColourFinder finder(palette);
+    const auto colour_of = [&palette](std::int16_t v) {
+        const formats::Vga6& c = palette[static_cast<std::size_t>(v)];
+        return LetterHoleColour{c.r * 4, c.g * 4, c.b * 4};
+    };
+    const auto is_letter = [&](std::int16_t v) {
+        const LetterHoleColour c = colour_of(v);
+        return held ? c[0] > c[2] + kOrangeInk : (c[0] * 30 + c[1] * 59 + c[2] * 11) / 100 < kInk;
+    };
+    return fill_letters(button, held ? kHeldWord : kWord, is_letter, colour_of, [&](const LetterHoleColour& c) {
+        const auto six_bits = [](std::int32_t part) { return static_cast<std::uint8_t>((part + 2) / 4); };
+        return static_cast<std::int16_t>(finder.closest({six_bits(c[0]), six_bits(c[1]), six_bits(c[2])}));
+    });
 }
 
 PixelImage with_width(const PixelImage& image, std::int32_t width) {
@@ -688,8 +707,8 @@ Expected<std::shared_ptr<const ConsoleArt>, std::string> load_console_art(Assets
     art->fonts = l.fonts();
     art->money = money_unit(assets.language());
     ButtonArt& b = art->button;
-    b.faces[0] = blank_face(l.image(kRaceOptArchive, 2, 0), {12, 7, 44, 9}, art->palette);
-    b.faces[1] = blank_face(l.image(kRaceOptArchive, 2, 1), {13, 9, 45, 9}, art->palette);
+    b.faces[0] = clear_button_face(l.image(kRaceOptArchive, 2, 0), false, art->palette);
+    b.faces[1] = clear_button_face(l.image(kRaceOptArchive, 2, 1), true, art->palette);
     b.faces[2] = dimmed(b.faces[0], art->palette, 60);
     b.letters = kConsoleLetters;
     b.looks[0] = {.body = {2, 2, 2}};

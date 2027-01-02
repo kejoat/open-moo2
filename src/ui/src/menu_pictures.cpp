@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "letter_hole.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/menu_space.hpp"
 
@@ -170,81 +171,20 @@ PixelImage without_word_across(const PixelImage& button, std::int32_t x0, std::i
     return out;
 }
 
-// A painted button without its letters (#3033). Only they go, with their soft edge and the light beside them: in every
-// row the pixels from the first letter to the last. That hole takes the mean of its four neighbours again and again, so
-// it meets the painted metal on all sides without an edge, and the light at both ends runs on into it. `around`: where
-// the letters are looked for.
+// A painted button of a menu without its letters (#3033). `around`: where they are looked for.
 PixelImage without_letters(const PixelImage& button, const render::Rect& around, MenuLook look, const Paints& paints) {
-    constexpr std::int32_t kBefore = 1, kBehind = 2;  // pixels of edge and light round a letter
-    const auto is_letter = [&](std::int32_t x, std::int32_t y) {
+    const auto is_letter = [&](std::int16_t v) {
         constexpr std::int32_t kDark = 84, kDarkOnDimmed = 44, kOrange = 12;
-        const std::int16_t v = button.at(x, y);
-        if (v < 0) {
-            return false;
-        }
         const Tone c = paints.tone(v);
         return look == MenuLook::active ? c.r > c.b + kOrange
                                         : brightness(c) < (look == MenuLook::dimmed ? kDarkOnDimmed : kDark);
     };
-    struct Span {
-        std::int32_t from = 1 << 30;
-        std::int32_t to = -1;  // the last one
+    const auto colour_of = [&](std::int16_t v) {
+        const Tone c = paints.tone(v);
+        return LetterHoleColour{c.r, c.g, c.b};
     };
-    const render::Size size = button.size;
-    std::vector<Span> hole(static_cast<std::size_t>(size.h));
-    for (std::int32_t y = around.y; y < around.y + around.h; ++y) {
-        for (std::int32_t x = around.x; x < around.x + around.w; ++x) {
-            if (!is_letter(x, y)) {
-                continue;
-            }
-            // The outermost pixels of the picture stay: every pixel of the hole has four neighbours.
-            for (std::int32_t k = std::max(y - kBefore, 1); k <= std::min(y + kBehind, size.h - 2); ++k) {
-                Span& row = hole.at(static_cast<std::size_t>(k));
-                row.from = std::min(row.from, std::max(x - kBefore, 1));
-                row.to = std::max(row.to, std::min(x + kBehind, size.w - 2));
-            }
-        }
-    }
-    // Over-relaxation (factor 13/8) in 256ths of a tone; the hole is about 15 rows high, so the rounds are plenty.
-    constexpr std::int32_t kFine = 256, kRounds = 40;
-    std::vector<Tone> metal;
-    metal.reserve(button.pixels.size());
-    for (const std::int16_t v : button.pixels) {
-        const Tone c = paints.tone(std::max<std::int16_t>(v, 0));
-        metal.push_back({c.r * kFine, c.g * kFine, c.b * kFine});
-    }
-    const auto at = [&](std::int32_t x, std::int32_t y) -> Tone& {
-        return metal.at(static_cast<std::size_t>(y) * static_cast<std::size_t>(size.w) + static_cast<std::size_t>(x));
-    };
-    const auto each = [&](const auto& what) {
-        for (std::int32_t y = 0; y < size.h; ++y) {
-            const Span& row = hole.at(static_cast<std::size_t>(y));
-            for (std::int32_t x = row.from; x <= row.to; ++x) {
-                what(x, y);
-            }
-        }
-    };
-    each([&](std::int32_t x, std::int32_t y) { at(x, y) = at(x, y - 1); });  // no letter is left to begin with
-    for (std::int32_t round = 0; round < kRounds; ++round) {
-        each([&](std::int32_t x, std::int32_t y) {
-            Tone& own = at(x, y);
-            const auto relaxed = [&](std::int32_t Tone::* part) {
-                const std::int32_t sum =
-                    at(x - 1, y).*part + at(x + 1, y).*part + at(x, y - 1).*part + at(x, y + 1).*part;
-                return own.*part + (sum - 4 * (own.*part)) * 13 / 32;
-            };
-            own = {relaxed(&Tone::r), relaxed(&Tone::g), relaxed(&Tone::b)};
-        });
-    }
-    PixelImage out = button;
-    each([&](std::int32_t x, std::int32_t y) {
-        const auto whole = [](std::int32_t v) { return std::clamp((v + kFine / 2) / kFine, 0, 252); };
-        const Tone& c = at(x, y);
-        if (button.at(x, y) >= 0) {
-            out.set(x, y, paints.nearest({whole(c.r), whole(c.g), whole(c.b)}));
-        }
-    });
-    return out;
+    return fill_letters(button, around, is_letter, colour_of,
+                        [&](const LetterHoleColour& c) { return paints.nearest({c[0], c[1], c[2]}); });
 }
 
 // How a word is painted on metal: the colour of the letters, and what softens them. The painted strokes do not end on

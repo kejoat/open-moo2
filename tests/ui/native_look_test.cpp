@@ -246,6 +246,78 @@ TEST_CASE("native look: the help box closes with the next click or key", "[ui][n
     CHECK(s.pixels().at({320, 240}) == 0);
 }
 
+namespace {
+
+// The greatest step of the brightness (0 .. 255) from a pixel to its right neighbour in the rows and columns given.
+std::int32_t greatest_step(const PixelImage& face, const formats::Vga6Palette& palette, render::Rect part) {
+    const auto light = [&](std::int32_t x, std::int32_t y) {
+        const formats::Vga6& c = palette[static_cast<std::size_t>(std::max<std::int16_t>(face.at(x, y), 0))];
+        return 4 * (c.r * 30 + c.g * 59 + c.b * 11) / 100;
+    };
+    std::int32_t most = 0;
+    for (std::int32_t y = part.y; y < part.y + part.h; ++y) {
+        for (std::int32_t x = part.x; x < part.x + part.w; ++x) {
+            most = std::max(most, std::abs(light(x + 1, y) - light(x, y)));
+        }
+    }
+    return most;
+}
+
+}  // namespace
+
+TEST_CASE("native look: the light of the brown button runs on behind the word without an edge (#3034)",
+          "[ui][native]") {
+    formats::Vga6Palette greys{};
+    for (std::size_t i = 0; i < 64; ++i) {
+        const auto v = static_cast<std::uint8_t>(i);
+        greys[i] = {v, v, v};
+    }
+    // Metal with light that fades from both ends into the place of the word, and dark strokes on it.
+    PixelImage button({68, 21});
+    PixelImage plain = button;
+    for (std::int32_t y = 0; y < button.size.h; ++y) {
+        for (std::int32_t x = 0; x < button.size.w; ++x) {
+            const std::int32_t from_end = std::min(x, button.size.w - 1 - x);
+            const std::int32_t rows = std::min(y, button.size.h - 1 - y);
+            plain.set(x, y, static_cast<std::int16_t>(24 + std::max(20 - from_end, 0) * rows / 10));
+            const bool stroke = y >= 7 && y < 16 && x >= 13 && x < 56 && (x / 3) % 2 == 1;
+            button.set(x, y, stroke ? std::int16_t{2} : plain.at(x, y));
+        }
+    }
+    const PixelImage blank = ui::clear_button_face(button, false, greys);
+    constexpr render::Rect kWord{11, 7, 46, 9};
+    CHECK(greatest_step(blank, greys, kWord) <= 12);  // three greys; a box filled from above and below has more
+    CHECK(greatest_step(ui::blank_face(button, {12, 7, 44, 9}, greys), greys, kWord) > 12);
+    std::int32_t dark = 0, changed = 0;
+    for (std::int32_t y = 0; y < button.size.h; ++y) {
+        for (std::int32_t x = 0; x < button.size.w; ++x) {
+            dark += blank.at(x, y) < 20 ? 1 : 0;
+            const bool beside = x < 10 || x >= 60 || y < 5 || y >= 19;
+            changed += beside && blank.at(x, y) != button.at(x, y) ? 1 : 0;
+        }
+    }
+    CHECK(dark == 0);
+    CHECK(changed == 0);
+}
+
+TEST_CASE("native look: no line on the brown buttons of the player's data (#3034, needs MOO2_LBX_DIR)",
+          "[ui][native][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto console = ui::load_console_art(assets);
+    REQUIRE(console);
+    // Where the painted word began and ended; before, the light fell by up to 22, held by up to 38 from pixel to pixel.
+    for (const render::Rect edge : {render::Rect{10, 8, 5, 7}, render::Rect{53, 8, 5, 7}}) {
+        CAPTURE(edge.x);
+        CHECK(greatest_step((*console)->button.faces[0], (*console)->palette, edge) <= 14);
+        CHECK(greatest_step((*console)->button.faces[1], (*console)->palette, {edge.x + 1, 9, 5, 9}) <= 14);
+    }
+}
+
 TEST_CASE("native look: every text has room in English and German (needs MOO2_LBX_DIR)", "[ui][native][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {

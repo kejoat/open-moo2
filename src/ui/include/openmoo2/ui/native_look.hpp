@@ -76,6 +76,9 @@ void fill_with_tile(PixelImage& image, render::Rect area, render::Rect tile);
 // The same without a seam: from the row above to the row below in even steps of `palette`, the picture's own.
 [[nodiscard]] PixelImage blank_face(const PixelImage& button, render::Rect letters,
                                     const formats::Vga6Palette& palette);
+// The CLEAR button of the custom race screen without its word. Only the letters go, so the light at both ends runs on
+// into the face without an edge (#3034).
+[[nodiscard]] PixelImage clear_button_face(const PixelImage& button, bool held, const formats::Vga6Palette& palette);
 // Wider or narrower by columns in the middle.
 [[nodiscard]] PixelImage with_width(const PixelImage& image, std::int32_t width);
 // The same picture with every colour at `percent` of its brightness (the original's dimmed buttons), in colours of
