@@ -78,6 +78,10 @@ using BarDots = std::function<std::uint8_t*(std::int32_t x, std::int32_t y)>;
 // Those of a picture drawn at `corner`; the picture must outlive them.
 [[nodiscard]] BarDots dots_of(render::Sprite& picture, render::Point corner);
 
+// Whether the bar of this frame is the grey metal that everything below computes with: numbers 0 to 31, from dark to
+// light. A mod may paint another one (#2945); that one is shown as it is, with the words its author has painted.
+[[nodiscard]] bool is_grey_bar(const render::Sprite& frame);
+
 // The map's frame picture, or one of a bar button held down (drawn at `corner`, `held` = its button 0..5), with clean
 // plates instead of the painted words and with our ZOOM (Remake; Classic draws the picture as it is).
 [[nodiscard]] render::Sprite without_bar_words(render::Sprite picture, render::Point corner,

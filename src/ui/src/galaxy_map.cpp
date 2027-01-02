@@ -1316,7 +1316,8 @@ void GalaxyMapScreen::mend_frame() {
     faces_of_.reset();
     bar_parts_.reset();
     wide_frame_.reset();
-    if (!art_ || !art_->frame || !(art_->frame->size == kScreenSize) || !bar_buttons_.shown) {
+    if (!art_ || !art_->frame || !(art_->frame->size == kScreenSize) || !bar_buttons_.shown ||
+        !is_grey_bar(*art_->frame)) {
         return;
     }
     auto plates = std::make_shared<GalaxyMapArt>(*art_);
@@ -1353,6 +1354,7 @@ void GalaxyMapScreen::mend_frame() {
 void GalaxyMapScreen::set_art(std::shared_ptr<const GalaxyMapArt> art) {
     given_ = std::move(art);
     mend_frame();
+    look_at_bar();
     painter_ = {};
     star_most_old_ = true;
 }

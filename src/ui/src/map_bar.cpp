@@ -464,6 +464,31 @@ BarDots dots_of(render::Sprite& picture, render::Point corner) {
     };
 }
 
+bool is_grey_bar(const render::Sprite& frame) {
+    // From the first rib to the last, from the slots down to the end of the ribs: all that other metal is made from.
+    const std::int32_t from = kRibs.front().from, to = kRibs.back().to;
+    const auto grey_there = [&](std::int32_t y, std::int32_t x, std::uint8_t v) {
+        return y < kSlotRow || y >= kRibEnd || x < from || x > to || v <= kGreys;
+    };
+    if (frame.coding == render::Sprite::Coding::raw) {
+        for (std::size_t i = 0; i < frame.bytes.size() && frame.size.w > 0; ++i) {
+            const auto at = static_cast<std::int32_t>(i);
+            if (!grey_there(at / frame.size.w, at % frame.size.w, frame.bytes[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return std::ranges::all_of(frame.runs, [&](const render::SpriteRun& run) {
+        for (std::uint32_t k = 0; k < run.count; ++k) {
+            if (!grey_there(run.row, run.column + static_cast<std::int32_t>(k), frame.bytes.at(run.offset + k))) {
+                return false;
+            }
+        }
+        return true;
+    });
+}
+
 render::Sprite without_bar_words(render::Sprite picture, render::Point corner, std::optional<std::size_t> held) {
     const BarDots dots = dots_of(picture, corner);
     // Each plate goes evenly from the column left of its word to the one right of it, as on the long bar.
