@@ -303,14 +303,19 @@ TEST_CASE("network turn with windows: nobody answers for a person at another com
         const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(next.next.get());
         return box != nullptr ? box->text() : std::string{next.next->name()};
     };
+    const auto not_yet = [](const app::Session& session) {  // with German data the program speaks German
+        return std::string{session.language == Language::german
+                               ? "Mit jemandem an einem anderen Computer kannst du noch nicht sprechen."
+                               : "You cannot talk to a person at another computer yet."};
+    };
     REQUIRE(app::take_seat(h.game->session, 0, "talk").has_value());
-    CHECK(audience(h.game->session, 1) == "You cannot talk to a person at another computer yet.");
+    CHECK(audience(h.game->session, 1) == not_yet(h.game->session));
     (void)app::finish_seat(h.game->session);
     app::leave_computer(h.game->session);
     // And the other way round.
     h.net.steps(100);  // "turn" says that it is his
     REQUIRE(app::sit_down_far(*h.guest).empty());
-    CHECK(audience(*h.guest, 0) == "You cannot talk to a person at another computer yet.");
+    CHECK(audience(*h.guest, 0) == not_yet(*h.guest));
     fs::remove_all(folder);
 }
 
