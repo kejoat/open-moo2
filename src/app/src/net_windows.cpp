@@ -415,9 +415,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> game_over_box(Session& sessio
                        .title_de = "Das Spiel ist zu Ende",
                        .text = session.language == Language::german
                                    ? "Am anderen Computer läuft das Spiel nicht mehr. Wird es dort wieder für andere "
-                                     "geöffnet, dann versuche es noch einmal: Dein Platz wartet auf dich."
+                                     "geöffnet, dann versuche es noch einmal. War es zu Ende gespielt, brauchst du "
+                                     "dafür einen neuen Code."
                                    : "The game does not run any more at the other computer. When it is opened for "
-                                     "others there again, try again: your seat waits for you.",
+                                     "others there again, try again. If it was played to its end, you need a new code "
+                                     "for that.",
                        .stay_en = "Try again",
                        .stay_de = "Noch einmal versuchen",
                        .stays = again});
