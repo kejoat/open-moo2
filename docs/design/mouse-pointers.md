@@ -97,7 +97,8 @@ Folder `pictures/pointers` beside the folder of the save games (`app::own_pointe
 - **PNG with 8 bits for each colour, not interlaced, as wide as high, 16 to 256 pixels on a side, at most 1 MB.** Transparency counts, also half of it. Any letter case.
 - Each is shown as large as the built-in ones, so 64 pixels give a finer picture, not a larger one. They stand still.
 - One file is enough: the other kinds show the original's.
-- The folder is read when the choice is made and at the start of the program with this choice. After a change choose "Own pictures" again.
+- The folder is read when the choice is made and at the start of the program with this choice. After a change choose "Own pictures" again, or open the
+  list of own pictures (options, page Graphics, [`own-files.md`](own-files.md)): it looks anew and says for every file whether it is in use.
 
 **Files from outside** (`app::read_own_pointers`): at most 1000 entries of the folder are looked at, and only files with one of the 14 names are opened. Size of the file, format and dimensions are checked in this
 order before anything is unpacked; the reader is our own PNG reader, which is fuzzed (`fuzz_png`), here with its transparency (`formats::decode_png_rgba`). A file that cannot be

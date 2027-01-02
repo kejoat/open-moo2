@@ -131,6 +131,7 @@
 {"theme": "mods", "issues": [158], "en": "Mods, installed with the usual mod managers", "de": "Mods, die sich mit den üblichen Mod-Managern installieren lassen"},
 {"theme": "mods", "issues": [159, 636], "en": "Scripts for mods and campaigns, in a sandbox for safety", "de": "Skripte für Mods und Kampagnen, zur Sicherheit in einem abgeschlossenen Raum"},
 {"theme": "mods", "issues": [160], "en": "Example mods and a guide in English and German", "de": "Beispiel-Mods und eine Anleitung auf Deutsch und Englisch"},
+{"theme": "mods", "issues": [2979, 2980], "en": "A list in the game shows which of your own sounds and pictures are in use, and why one is not", "de": "Eine Liste im Spiel zeigt, welche deiner eigenen Töne und Bilder im Einsatz sind und warum eines nicht"},
 {"theme": "mods", "issues": [1883, 2091, 2123], "en": "Your own music and sounds through mods", "de": "Eigene Musik und eigene Klänge durch Mods"},
 {"theme": "mods", "issues": [2503, 2490], "en": "Your own names for buildings, technologies, ships and races through mods", "de": "Eigene Namen für Gebäude, Technologien, Schiffe und Völker durch Mods"},
 {"theme": "mods", "issues": [310], "en": "More languages", "de": "Weitere Sprachen"},

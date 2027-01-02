@@ -15,8 +15,10 @@ FLAC ist derselbe Ton in etwa der halben Größe, OGG (Vorbis) braucht mit klein
 - Ein Ton, für den es keine Datei gibt, bleibt der des Spiels. Du musst nicht alle ersetzen.
 - Eine Datei für jeden Ton: `click.wav` und `click.flac` zusammen sind in einem Mod ein Fehler; in deinen eigenen Ordnern geht FLAC vor OGG und OGG vor WAV.
 - **Ab wann es zählt:** sofort, wenn du das Fenster Mods schließt, auch im laufenden Spiel; Töne sind nie Teil eines Spielstands. Eine neue Datei in
-  deinen eigenen Ordnern zählt ab dem nächsten Start, oder wenn du "Eigene Töne" aus- und wieder einschaltest (Optionen, Seite Audio). Dieser
-  Schalter gilt auch für die Töne von Mods.
+  deinen eigenen Ordnern zählt ab dem nächsten Start, oder sobald du die Liste im nächsten Punkt öffnest. Der Schalter "Eigene Töne" (Optionen,
+  Seite Audio) gilt auch für die Töne von Mods.
+- **Welche Dateien im Einsatz sind, und warum eine nicht:** Optionen, Seite Audio, "Eigene Töne im Einsatz...". Die Liste nennt jedes Stück und jeden Ton mit der Datei oder dem Mod,
+  der ihn ersetzt, die nicht verwendeten Dateien mit dem Grund und für alle anderen den Namen, den eine Datei braucht. Beim Öffnen sucht sie auch nach neuen Dateien.
 
 ## Wie eine Datei sein muss
 

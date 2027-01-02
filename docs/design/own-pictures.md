@@ -17,7 +17,8 @@ candidates, the texts and the menus. **The program contains and ships no such pi
 4. The setting `own_pictures` (options, page Graphics, on by default) switches them off without removing the files. The setting `widescreen` must
    be on, because the picture fills the window.
 
-The folder is read when a council meets, so a new picture shows at the next meeting.
+The folder is read when a council meets, so a new picture shows at the next meeting. Which picture is in use, and why another one is not, says a list in the game: options, page Graphics,
+"Own pictures in use..." ([`own-files.md`](own-files.md)).
 
 The other scenes have folders beside it, need no text file, and are switched off by the same setting:
 

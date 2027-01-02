@@ -98,22 +98,31 @@ using Opened = audio::OwnSounds::Opened;
 
 // Opens a file of a mod or of the player; everything about it is checked again, for it may have changed. `settled`: it
 // is not being written just now, so what is wrong with it is wrong. Else the player is told nothing, and it is looked
-// at again later.
+// at again later. `why`: takes the reason when it is not used.
 Opened open_sound(const package::PackedPlace& place, const std::string& name, bool music, bool settled,
-                  Patience* patience = nullptr) {
+                  Patience* patience = nullptr, formats::SoundProblem* why = nullptr) {
+    const auto told = [why](SoundFault fault, std::string en, std::string de) {
+        if (why != nullptr) {
+            *why = {.fault = fault, .en = std::move(en), .de = std::move(de)};
+        }
+    };
     try {
         std::string state = mark_of(place.file, name);
         auto bytes = package::open_packed(place, patience);
         if (!bytes) {
             const bool held = bytes.error().held || !settled;
             const bool damaged = !held && !place.packed.empty();
-            refuse(place.file, name, damaged ? SoundFault::cut_off : SoundFault::unreadable, bytes.error().text.en);
+            const SoundFault fault = damaged ? SoundFault::cut_off : SoundFault::unreadable;
+            refuse(place.file, name, fault, bytes.error().text.en);
+            told(fault, bytes.error().text.en, bytes.error().text.de);
             return {.held = held};
         }
         auto sound = audio::OwnSound::open(std::move(*bytes), music);
         if (!sound) {
             const bool held = sound.error().fault == SoundFault::unreadable || !settled;
-            refuse(place.file, name, held ? SoundFault::unreadable : sound.error().fault, sound.error().en);
+            const SoundFault fault = held ? SoundFault::unreadable : sound.error().fault;
+            refuse(place.file, name, fault, sound.error().en);
+            told(fault, sound.error().en, sound.error().de);
             if (!held) {
                 keep_wrong(place.file, name, sound.error());
             }
@@ -122,6 +131,7 @@ Opened open_sound(const package::PackedPlace& place, const std::string& name, bo
         return {.sound = std::move(*sound), .state = std::move(state)};
     } catch (const std::exception& e) {  // no memory for it
         refuse(place.file, name, SoundFault::unreadable, e.what());
+        told(SoundFault::unreadable, {}, {});
         return {};
     }
 }
@@ -195,6 +205,18 @@ struct Look {
     std::shared_ptr<Patience> patience{};
     std::shared_ptr<UnpackedMusic> unpacked{};
     bool held = false;
+    std::vector<SoundFile> files{};
+
+    // Notes a file that counts for its sound, in the place of the one that did so far.
+    void counts(SoundFile file) {
+        for (SoundFile& before : files) {
+            if (before.state == SoundFile::State::counts && before.place == file.place) {
+                before.state = SoundFile::State::covered;
+                before.by = files.size();
+            }
+        }
+        files.push_back(std::move(file));
+    }
 };
 
 void sounds_of_mods(const Options& options, const Session& session, Look& look) {
@@ -209,9 +231,26 @@ void sounds_of_mods(const Options& options, const Session& session, Look& look) 
     look.held = look.held || shelf.folder_held || std::ranges::any_of(shelf.files, [](const ModFile& f) {
                     return f.wanted && std::ranges::any_of(f.read.problems, &package::Problem::held);
                 });
+    const auto title = [&shelf](std::size_t i) {
+        const ModFile& f = shelf.files[i];
+        return f.read.mod ? package::Said{f.read.mod->title("en"), f.read.mod->title("de")}
+                          : package::Said{f.name, f.name};
+    };
+    // A switched-on mod that cannot be read, or that is left out with its sounds, counts for none of them.
+    for (std::size_t i = 0; i < shelf.files.size(); ++i) {
+        const ModFile& f = shelf.files[i];
+        const package::Said out = i < shelf.left_out.size() ? shelf.left_out[i] : package::Said{};
+        if (f.wanted && (!f.read.mod || (!out.en.empty() && !f.read.mod->sounds.empty()))) {
+            look.files.push_back({.state = SoundFile::State::refused,
+                                  .file = f.path,
+                                  .mod = title(i),
+                                  .why = {.fault = SoundFault::unreadable, .en = out.en, .de = out.de}});
+        }
+    }
     for (const std::size_t i : shelf.order) {
         for (const mods::ModSound& s : shelf.files[i].read.mod->sounds) {
             add(*look.out, *s.place, s.shape.kind, s.where, s.file, look.unpacked);
+            look.counts({.file = s.where.file, .inside = s.file, .mod = title(i), .place = s.place});
         }
     }
 }
@@ -237,11 +276,13 @@ void sounds_of_folder(const fs::path& folder, bool music, Look& look) {
     // Of two files with one name the first one with a good head counts: FLAC, OGG, WAV, however they are written.
     std::ranges::sort(files, {}, [](const fs::path& f) { return std::pair{small(path_to_text(f.filename())), f}; });
     std::size_t used = 0;
-    std::set<const formats::SoundPlace*> taken;
+    std::map<const formats::SoundPlace*, std::size_t> taken;  // and its place in look.files
     for (const fs::path& file : files) {
         const std::string ending = small(path_to_text(file.extension()));
         if (std::ranges::find(kOtherKinds, ending) != kOtherKinds.end()) {
             refuse(file, {}, SoundFault::other_kind, "only WAV, FLAC and OGG files can be played");
+            look.files.push_back(
+                {.state = SoundFile::State::refused, .file = file, .why = {.fault = SoundFault::other_kind}});
             continue;
         }
         if (std::ranges::find(formats::kSoundEndings, ending) == formats::kSoundEndings.end()) {
@@ -250,6 +291,8 @@ void sounds_of_folder(const fs::path& folder, bool music, Look& look) {
         const auto* const place = formats::sound_place(music, small(path_to_text(file.stem())));
         if (place == nullptr) {
             refuse(file, {}, SoundFault::unknown_name, "the game has no sound of this name");
+            look.files.push_back(
+                {.state = SoundFile::State::refused, .file = file, .why = {.fault = SoundFault::unknown_name}});
             continue;
         }
         const package::PackedPlace where{.file = file, .alone = true};
@@ -257,18 +300,26 @@ void sounds_of_folder(const fs::path& folder, bool music, Look& look) {
         constexpr std::chrono::seconds kStillWritten{10};
         std::error_code no_time;
         const auto age = fs::file_time_type::clock::now() - fs::last_write_time(file, no_time);
+        formats::SoundProblem why;
         const Opened opened =
-            open_sound(where, {}, music, no_time || std::chrono::abs(age) > kStillWritten, look.patience.get());
+            open_sound(where, {}, music, no_time || std::chrono::abs(age) > kStillWritten, look.patience.get(), &why);
         look.held = look.held || opened.held;
         if (!opened.sound) {
+            look.files.push_back({.state = opened.held ? SoundFile::State::held : SoundFile::State::refused,
+                                  .file = file,
+                                  .place = place,
+                                  .why = std::move(why)});
             continue;
         }
-        if (!taken.insert(place).second) {  // battle-1.flac and battle-1.wav
+        if (const auto first = taken.try_emplace(place, look.files.size()); !first.second) {  // battle-1.flac and .wav
             tell(false,
                  std::format("own sounds: {} is left out, another file of this name counts", log::path_str(file)));
+            look.files.push_back(
+                {.state = SoundFile::State::covered, .file = file, .place = place, .by = first.first->second});
             continue;
         }
         add(*look.out, *place, opened.sound->shape().kind, where, {}, look.unpacked);
+        look.counts({.file = file, .place = place});
         ++used;
     }
     if (used > 0) {
@@ -304,12 +355,15 @@ FoundSounds find_own_sounds(const Options& options, const Session& session, std:
         }
     } catch (const std::exception& e) {  // a name that cannot be written, or no memory
         tell(true, std::format("own sounds not used: {}", log::untrusted(e.what(), kLongestReason)));
-        return {};
+        return {.looked = true};
     }
     const audio::OwnSounds& all = *look.out;
     OPENMOO2_LOG_DEBUG("app", "own sounds: {} pieces of music, {} effects, held={}", all.music.size(),
                        all.effects.size(), look.held);
-    return {.sounds = all.music.empty() && all.effects.empty() ? nullptr : look.out, .held = look.held};
+    return {.sounds = all.music.empty() && all.effects.empty() ? nullptr : look.out,
+            .held = look.held,
+            .looked = true,
+            .files = std::move(look.files)};
 }
 
 std::optional<RefusedSound> take_refused_sound() {

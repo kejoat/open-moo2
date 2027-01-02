@@ -541,7 +541,7 @@ TEST_CASE("settings pages: the line for music from behind comes and goes with th
     for (int i = 0; i < 40; ++i) {
         press(ui::Key::down);
     }
-    CHECK(press(ui::Key::down) == "own_sounds");  // the end stays the end
+    CHECK(press(ui::Key::down) == "open:own_sounds_list");  // the end stays the end
     while (press(ui::Key::up) != "music_rear") {
     }
     channels = 2;

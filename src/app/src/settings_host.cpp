@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "game_inputs.hpp"
+#include "openmoo2/app/own_files_list.hpp"
 #include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/data_language.hpp"
@@ -504,6 +505,11 @@ ui::Transition open_window(Session& session, const SettingsHost& host, ui::Setti
     if (what == "tips") {
         page.change([](ComfortSettings& v) { v.tip_wait_all_told = false; });
         return ui::Transition::stay();
+    }
+    if (what == "own_sounds_list" || what == "own_pictures_list") {
+        auto list = open_own_files(session, host,
+                                   what == "own_sounds_list" ? ui::OwnFilesPage::sounds : ui::OwnFilesPage::pictures);
+        return list ? ui::Transition::push(std::move(*list)) : cannot_open(session, list.error());
     }
     if (what == "battle_panel") {
         const ComfortFeatures& now = page.values().comforts;

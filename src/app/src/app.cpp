@@ -6623,6 +6623,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     int looks_left = kMostLooks;
     std::optional<std::chrono::steady_clock::time_point> look_again{};
     bool own_sounds_known = false, own_sounds_on = false, mods_were_open = false;
+    const auto take_own_sounds = [&](std::chrono::milliseconds patience) {
+        FoundSounds found = find_own_sounds(options, session, patience);
+        look_again.reset();
+        if (found.held || session.names_held) {
+            look_again = std::chrono::steady_clock::now() + kLookAgain;
+        }
+        game_sound.set_own_sounds(found.sounds);
+        return found;
+    };
     const auto look_for_own_files = [&] {
         const bool open = stack.has("mods");
         const bool closed = std::exchange(mods_were_open, open) && !open;
@@ -6638,12 +6647,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (closed || (again && session.names_held)) {
             session.names_held = use_own_names(options, session, patience);
         }
-        const FoundSounds found = find_own_sounds(options, session, patience);
-        look_again.reset();
-        if (found.held || session.names_held) {
-            look_again = std::chrono::steady_clock::now() + kLookAgain;
-        }
-        game_sound.set_own_sounds(found.sounds);
+        static_cast<void>(take_own_sounds(patience));
     };
     const auto sync_game_audio = [&]() {
         look_for_own_files();
@@ -6808,7 +6812,19 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         .other = settings_action,
         .canvas = battle_canvas,
         .over_map = [&stack] { return only_map_open(stack); },
-        .setting_up = [&stack] { return stack.has("new-game-options"); }};
+        .setting_up = [&stack] { return stack.has("new-game-options"); },
+        .look_at_sounds =
+            [&] {
+                looks_left = kMostLooks;
+                return take_own_sounds(kPatience);
+            },
+        .look_at_pointers =
+            [&] {
+                OwnPointers found = read_own_pointers(own_pointers_folder(session.save_dir));
+                own_pointer_files = {.looked = true, .looks = found.looks};
+                return found;
+            },
+        .scene_window = [&] { return uses_wide_stage(options, comfort.widescreen) ? picture_area() : render::Size{}; }};
     install_settings_pages(session, settings_host, menu_host, classic_mode);
     // F10: the menu with the buttons of the pages, over whatever is open (menus.hpp); on such a menu the key closes it.
     const auto open_settings = [&]() {

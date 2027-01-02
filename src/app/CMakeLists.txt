@@ -98,6 +98,7 @@ openmoo2_add_module(app
         src/planet_facts.cpp
         src/open_windows.cpp
         src/options.cpp
+        src/own_files_list.cpp
         src/own_pictures.cpp
         src/own_names.cpp
         src/own_pointers.cpp

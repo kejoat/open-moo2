@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
@@ -58,6 +59,9 @@ private:
     std::set<FileNotice::Kind> told_{};
 };
 
+// Why an own picture or sound cannot be used and what helps: whole sentences, UTF-8.
+[[nodiscard]] std::string_view picture_fault_text(formats::PictureFault fault, bool de);
+[[nodiscard]] std::string_view sound_fault_text(formats::SoundFault fault, bool de);
 // The words of the box, UTF-8, two or three whole sentences.
 [[nodiscard]] std::string file_notice_text(const FileNotice& notice, Language language);
 // The same on the window of the first import: the folder of the game data may stand in the file that cannot be read.

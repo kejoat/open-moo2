@@ -15,7 +15,9 @@ FLAC is the same sound in about half the size, OGG (Vorbis) about a tenth of it 
 - A sound for which there is no file stays that of the game. You need not replace all of them.
 - One file for each sound: `click.wav` and `click.flac` together are a mistake in a mod; in your own folders FLAC goes before OGG, and OGG before WAV.
 - **When it counts:** at once when you close the window Mods, also in a running game; sounds are never part of a save. A new file in your own
-  folders counts from the next start on, or when you switch "Own sounds" off and on (options, page Sound). That switch also silences those of mods.
+  folders counts from the next start on, or when you open the list below. The switch "Own sounds" (options, page Sound) also silences those of mods.
+- **Which files are in use, and why one is not:** options, page Sound, "Own sounds in use...". The list names every piece and sound with the file or mod that replaces it,
+  the files that are not used with the reason, and the name a file needs for all others. Opening it also looks for new files.
 
 ## What a file must be
 

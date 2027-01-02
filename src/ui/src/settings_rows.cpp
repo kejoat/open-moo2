@@ -495,6 +495,12 @@ std::vector<SettingRow> make_rows() {
         [](ComfortSettings& v, int german) { v.language = german != 0 ? Language::german : Language::english; },
         kLanguageChoices});
     rows.back().reset = stays;
+    rows.push_back(action_row("open:own_sounds_list", {"Own sounds in use...", "Eigene Töne im Einsatz..."},
+        {"Which of your files and mods replace which piece of music or sound, which files are not used and why, and where the folders are.",
+         "Welche deiner Dateien und Mods welches Musikstück oder welchen Ton ersetzen, welche Dateien nicht verwendet werden und warum, und wo die Ordner sind."}));
+    rows.push_back(action_row("open:own_pictures_list", {"Own pictures in use...", "Eigene Bilder im Einsatz..."},
+        {"Which of your pictures and mouse pointers are in use, which are not and why, and where the folders are.",
+         "Welche deiner Bilder und Mauszeiger im Einsatz sind, welche nicht und warum, und wo die Ordner sind."}));
     rows.push_back(action_row("open:import", {"Other copy of the game...", "Andere Kopie des Spiels..."},
         {"Imports another copy of your game. The running game is saved first, and the program restarts after the import. What you have changed on this page is kept then.",
          "Liest eine andere Kopie deines Spiels ein. Das laufende Spiel wird vorher gespeichert, nach dem Import startet das Programm neu. Was du auf dieser Seite geändert hast, bleibt dann erhalten."}));

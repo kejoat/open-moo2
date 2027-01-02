@@ -17,6 +17,8 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/display_rows.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/own_pointers.hpp"
+#include "openmoo2/app/own_sounds.hpp"
 #include "openmoo2/app/picture_row.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/platform/window.hpp"
@@ -70,6 +72,11 @@ struct SettingsHost {
     std::function<bool()> over_map{};
     // The windows of a new game lie under the settings: only then the mods read for it count (#158).
     std::function<bool()> setting_up{};
+    // For the list of own files (own_files_list.hpp): a new look whose finds the game takes over at once, so that the
+    // list shows what counts. Unset = nothing was looked at; the pointers are then read for the list alone.
+    std::function<FoundSounds()> look_at_sounds{};
+    std::function<OwnPointers()> look_at_pointers{};
+    std::function<render::Size()> scene_window{};  // the shape a scene gets; empty = without Widescreen
 };
 
 // Every row a page can have: ui::settings_rows(), the window's, the program's and the rules'.

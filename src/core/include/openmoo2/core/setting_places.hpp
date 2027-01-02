@@ -55,6 +55,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"graphics", "Old monitor", "monitor_curve"},
 
     {"graphics", "Pictures", "own_pictures"},
+    {"graphics", "Pictures", "open:own_pictures_list"},
 
     {"sound", "Volume", "master_volume"},
     {"sound", "Volume", "music_volume"},
@@ -76,6 +77,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"sound", "Output", "room_sound"},
     {"sound", "Output", "clean_sound"},
     {"sound", "Output", "own_sounds"},
+    {"sound", "Output", "open:own_sounds_list"},
 
     {"gameplay", "Rules", "last_rules_remake"},
     {"gameplay", "Rules", "last_rules_classic", "Classic only, which has no pages"},

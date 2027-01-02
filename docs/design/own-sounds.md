@@ -38,7 +38,7 @@ The names are a promise to authors: a name never changes its meaning, new ones m
   limiter of the mix.
 - **Fades, loops, steps back, silence in the background, change of the device** are the same code as for the game's own tracks: a track is counted in bytes, whoever holds them.
 - "Less hiss" is only for the game's own 8 bit sounds.
-- The list is made at the start, when the window Mods closes, and when the switch `own_sounds` changes. A piece that plays and now has another file changes to it with the usual fade.
+- The list is made at the start, when the window Mods closes, when the switch `own_sounds` changes, and when the player opens the list of his files ([`own-files.md`](own-files.md)). A piece that plays and now has another file changes to it with the usual fade.
 
 ## Files from outside
 
