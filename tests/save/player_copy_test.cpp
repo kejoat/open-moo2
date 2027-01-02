@@ -1171,6 +1171,7 @@ std::vector<Sentence> sentences(int stars) {
         {"old technologies", 20, {star, {3, 1, 7, 8}, {4, 1, 9, 10}}},
         {"a joke", 21, {}, {{2, 1, 4, 5}}},
         {"a leader dismissed", 22, {{2, 1, 4, 5}}, {{3, 1, 4, 5}}},
+        {"the war after a refused election", 23, {{2, 1, 1, 2}}, {{3, 1, 4, 5}}},
     };
 }
 
@@ -1244,8 +1245,8 @@ TEST_CASE("player copy: a message of the turn summary holds no more than its sen
             CHECK(sim::summary_records(state, 0, other).told == told);
         }
     }
-    CHECK(kinds.size() == 23);  // 0 to 22: a new kind needs its row
-    CHECK(*kinds.rbegin() == static_cast<int>(sim::MessageKind::leader_dismissed));
+    CHECK(kinds.size() == 24);  // 0 to 23: a new kind needs its row
+    CHECK(*kinds.rbegin() == static_cast<int>(sim::MessageKind::election_war));
     CHECK(notes.size() == 12);
     // A defender murdered at home: nobody is named, not even whose he was.
     sim::MessageRecord defender = record_of({"", 15, {}, {{2, 1, 1, 1}, {3, 1, 1, 1}, {5, 1, 2, 2}}});
@@ -1592,6 +1593,36 @@ TEST_CASE("player copy: of an event that runs it has the place, and nothing of w
             place[3] = low(at_star ? star : colony);
             place[4] = 0;
             CHECK(told == place);
+        }
+    }
+    // At his own planet, colony or ship: whose it is counts, not whom the event began with.
+    std::size_t foreign = 0, ship = 0, strange = 0;
+    while (foreign < game.colonies.size() && (!game.colonies[foreign].used() || game.colonies[foreign].owner == kMe)) {
+        ++foreign;
+    }
+    while (ship < game.ships.size() && !(game.ships[ship].used() && game.ships[ship].owner == kMe)) {
+        ++ship;
+    }
+    while (strange < game.ships.size() && !(game.ships[strange].used() && game.ships[strange].owner != kMe)) {
+        ++strange;
+    }
+    REQUIRE((foreign < game.colonies.size() && ship < game.ships.size() && strange < game.ships.size()));
+    for (const unsigned number : {1U, 7U, 8U, 10U, 11U, 12U, 27U}) {
+        const std::size_t kind = number;
+        const bool at_ship = kind == 8 || kind == 27;
+        const std::size_t his = at_ship ? ship : kind == 7 ? colony : game.colonies[colony].planet;
+        const std::size_t theirs = at_ship ? strange : kind == 7 ? foreign : game.colonies[foreign].planet;
+        for (const std::size_t subject : {std::size_t{kMe}, std::size_t{1}}) {
+            CAPTURE(kind, subject);
+            save::SaveFile g = game;
+            put(g, kind, {low(subject), 2, 7, low(his), low(his >> 8U), 10, 20, 30, 40});
+            const save::SaveFile once = copy_of(g, kMe);
+            CHECK(event_of(once, kind) == Event{kNone, 2, 0, low(his), low(his >> 8U), kNone, kNone, kNone, kNone});
+            CHECK(event_of(copy_of(once, kMe), kind) == event_of(once, kind));
+            put(g, kind, {low(subject), 2, 7, low(theirs), low(theirs >> 8U), 10, 20, 30, 40});
+            CHECK(event_of(copy_of(g, kMe), kind) == empty);
+            put(g, kind, {low(subject), 2, 7, 0xF0, 0xFF, 10, 20, 30, 40});  // there is no such
+            CHECK(event_of(copy_of(g, kMe), kind) == empty);
         }
     }
     save::SaveFile g = game;
