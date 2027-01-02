@@ -245,7 +245,7 @@ double brightness(double r, double g, double b) noexcept {
 // The nearest colour of the palette alone could be the old one again, so only brighter ones count; the brightest of all
 // when none is bright enough.
 std::uint8_t lit_colour(const formats::Vga6Palette& palette, std::uint8_t from, const formats::Vga6& light,
-                        double strong, bool single) {
+                        double strong, bool single, bool map_plate) {
     const formats::Vga6& old = palette.at(from);
     const double up = std::min(1 + kBrighter * strong, 63.0 / std::max({int{old.r}, int{old.g}, int{old.b}, 1}));
     double part = kTint * strong;
@@ -267,7 +267,10 @@ std::uint8_t lit_colour(const formats::Vga6Palette& palette, std::uint8_t from, 
     std::uint8_t brightest = from;
     double nearest = 0;
     double most = had;
-    for (std::size_t i = 1; i < palette.size() - 1; ++i) {  // the first and the last colour are never searched
+    // The map's first 32 colours are the metal ramp. A closer match elsewhere can turn a whole rib blue.
+    constexpr std::size_t kMetal = 32;
+    const auto end = map_plate && from < kMetal ? kMetal : palette.size() - 1;
+    for (std::size_t i = 1; i < end; ++i) {
         const formats::Vga6& c = palette.at(i);
         const double bright = brightness(c.r, c.g, c.b);
         if (bright > most) {
@@ -310,7 +313,7 @@ void light_place(Surface& surface, const render::Rect& place, const formats::Vga
             const std::uint8_t old = surface.pixels().at({x, y});
             auto& lit = table.at(static_cast<std::size_t>(step)).at(old);
             if (!lit) {
-                lit = lit_colour(surface.palette(), old, light, strong * (step + 1) / kSoftEdge, !line);
+                lit = lit_colour(surface.palette(), old, light, strong * (step + 1) / kSoftEdge, !line, graded);
             }
             surface.pixels().put({x, y}, *lit);
         }
