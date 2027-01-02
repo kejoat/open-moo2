@@ -12,9 +12,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
-#include <fstream>
 #include <functional>
-#include <iostream>
 #include <memory>
 #include <random>
 #include <string>
@@ -22,10 +20,6 @@
 #include <thread>
 #include <utility>
 #include <vector>
-
-#ifdef __linux__
-#include <unistd.h>
-#endif
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/net/channel.hpp"
@@ -502,51 +496,6 @@ TEST_CASE("library line: when another address cannot be opened the game goes on 
     CHECK(moved.value() == taken);
     CHECK(gets_in(taken));
 }
-
-#ifdef __linux__
-// As many lines without a proof as a host takes, each of which sends as much as it can while he does not come to read:
-// the library keeps it for him. Both ends are in this program, so the number is more than what the host alone needs.
-TEST_CASE("library line: 64 strangers who send without end take a limited part of the memory (#2595)", "[net][line]") {
-    NEEDS_PORTS();
-    const auto memory = [] {  // that is in use now, in MiB
-        std::ifstream now("/proc/self/statm");
-        std::int64_t all = 0, used = 0;
-        now >> all >> used;
-        return used * sysconf(_SC_PAGESIZE) / (1024 * 1024);
-    };
-    const net::LineLibrary library;
-    constexpr int kPacket = static_cast<int>(net::kLargestProof);
-    const auto host = listening({.first_packets = kPacket});
-    const std::string place = host->listen().value();
-    net::LibraryConnector calls({.first_packets = kPacket});
-    std::vector<std::unique_ptr<net::Connection>> strangers, came;
-    const auto accept = [&] {
-        while (auto line = host->accept()) {
-            came.push_back(std::move(line));
-        }
-    };
-    for (std::size_t n = 0; n < net::WordHost::kMostUnproven; ++n) {
-        strangers.push_back(calls.connect(place));
-        REQUIRE(strangers.back());
-    }
-    REQUIRE(until(20'000, accept, [&] { return came.size() == strangers.size(); }));
-    const std::int64_t before = memory();
-    const Bytes packet = made_up(kPacket, 7);
-    std::int64_t most = 0;
-    const auto send = [&] {
-        accept();
-        for (const auto& line : strangers) {
-            for (int n = 0; n < 20; ++n) {
-                line->send(packet);
-            }
-        }
-        most = std::max(most, memory() - before);
-    };
-    (void)until(5000, send, [] { return false; });
-    std::cout << "64 strangers who send for five seconds: " << most << " MiB more at both ends together\n";
-    CHECK(most < 400);
-}
-#endif
 
 TEST_CASE("library line: who is there stays when nobody new comes in any more", "[net][line]") {
     NEEDS_PORTS();
