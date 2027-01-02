@@ -225,6 +225,7 @@ end)
 | growth when unpacked | at most 100 times (files above 64 KiB) |
 | names of files | small letters, digits, `_`, `-`, one ending, at most 100 characters with the folders; only the folders above |
 | texts | no signs that cannot be seen or turn the direction of the text; 5000 in one language, 4000 characters each |
+| signs | the letters of the game draw `@`, `^` and `~` as other ones: the game puts a stroke in their place. With German game data `$ # \| [ ] { }` show as umlauts, but for the places in braces that the game fills. `mod check` names each text with such a sign |
 | one number | in one file only: the same number in two files of `rules/` is a mistake |
 
 ## Check number
