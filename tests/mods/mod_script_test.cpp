@@ -585,6 +585,27 @@ TEST_CASE("mod script: the trial of the tool finds what is reached", "[mods][scr
     CHECK(tried(on_end("if not act.tell(1, 'hello') then error('unexpected') end")).problems.empty());
 }
 
+TEST_CASE("mod script: the trial of the tool takes what the game only says no to (#3021)", "[mods][script]") {
+    const auto tried = [](const std::string& script) { return mods::try_script(*mod_of(script)).problems; };
+    for (const char* refused : {"act.give_technology(1, 0)", "act.give_technology(1, 42)", "act.give_technology(2, 92)",
+                                "act.change_relation(2, 2, 5)"}) {
+        INFO(refused);
+        CHECK(tried(on_end("if " + std::string{refused} + " ~= false then error('yes') end")).empty());
+    }
+    // What names something that is not there stays a mistake.
+    for (const char* wrong :
+         {"act.give_technology(9, 0)", "act.give_technology(1, 212)", "act.change_relation(9, 9, 5)"}) {
+        INFO(wrong);
+        const auto problems = tried(on_end(wrong));
+        REQUIRE(problems.size() == 1);
+        CHECK_FALSE(problems[0].warning);
+    }
+    // A battle has two sides, in the made-up game too.
+    CHECK(tried("on('battle_fought', function(e) if e.attacker > 0 and e.defender > 0 then "
+                "local x = game.at_war(e.attacker, e.defender) end end)")
+              .empty());
+}
+
 // A game begun with the first version of the scripts of mods (0.169): saved there, played on here. The number of
 // instructions was measured with that program (openmoo2-tool mod check, 3771 for the event): what it asks for, what it
 // reads in an error and what it costs is the same, so the same script ends at the same place.

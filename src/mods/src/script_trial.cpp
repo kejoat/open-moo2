@@ -96,8 +96,10 @@ public:
             return {};
         }
         const auto order = order_of(words(), command);
-        if (!order) {
-            wrong.push_back(order.error());
+        if (!order) {  // what names only what the game has is no mistake when the game merely says no (#3021)
+            if (!game_says_no(words(), command)) {
+                wrong.push_back(order.error());
+            }
             return order.error();
         }
         if (order->kind == sim::CampaignOrderKind::message && order->who != 0) {
@@ -122,7 +124,8 @@ struct BothWords {
 // A moment of the made-up game. What happens goes through every empire, star and technology and every end of a battle.
 scripting::EventInfo made_up(Event event, std::int64_t turn, bool large) {
     constexpr std::int64_t kStars = 36, kPlaces = 5, kLastTechnology = 211;
-    const std::int64_t who = turn % kEmpires + 1, whom = (turn + 1) % (kEmpires + 1);  // 0: a monster
+    const std::int64_t who = turn % kEmpires + 1, other = (turn + 1) % (kEmpires + 1);  // 0: a monster
+    const std::int64_t whom = other == who ? who % kEmpires + 1 : other;  // a battle has two sides (#3021)
     return {.event = event,
             .turn = turn,
             .who = who,
