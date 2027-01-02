@@ -604,11 +604,13 @@ TEST_CASE("colony values: a mod's highest numbers stop at the ends of the colony
         REQUIRE(rules.has_value());
         rules->stop_sums = true;
         for (const int race : {0, 8}) {
-            for (int g = 0; g < 8; ++g) {
-                CAPTURE(race, g);
+            for (int kind = 0; kind < 8 * 4; ++kind) {
+                const int g = kind / 4;
+                const int only = kind % 4;  // all in this job; 3: in each of them
+                CAPTURE(race, g, only);
                 std::vector<std::uint32_t> people;
                 for (int k = 0; k < 42; ++k) {
-                    people.push_back(person(race, k % 3));
+                    people.push_back(person(race, only < 3 ? only : k % 3));
                 }
                 Colony c(*rules, people);
                 c.rules.government_morale = rules->government_morale;
