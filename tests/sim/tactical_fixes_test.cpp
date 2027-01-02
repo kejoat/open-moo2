@@ -341,6 +341,12 @@ TEST_CASE("weapon mods: weaker torpedo loss leaves more damage at impact and in 
     CHECK(estimate < launch);
     t.rules.torpedo_loss[0] = 0;
     CHECK(t.b->shot_forecast(1, 20, 0, 2, false).high == launch);
+    // At the longest distance, a high loss must not wrap into positive damage.
+    t.stacks().w16(0, mf::weapon, 40);
+    t.stacks().w16(0, mf::flight, 0);
+    t.rules.torpedo_loss[1] = 100;
+    CHECK(combat.missile_damage_per_hit(0) == 0);
+    CHECK(t.stacks().i16(0, mf::count) == 0);
 }
 
 TEST_CASE("weapon mods: blast reach is shared by the forecast, AI and the actual blast", "[tactical][weapon-mods]") {
@@ -356,8 +362,12 @@ TEST_CASE("weapon mods: blast reach is shared by the forecast, AI and the actual
     CHECK_FALSE(t.b->slot_reaches(1, 0, 0, true));
     REQUIRE(t.ships().i16(2, sf::structure_damage) == 0);
     Access::blast(*t.b, 1, 2, 1);
-    CHECK(t.ships().i16(2, sf::armour) < 5000);
+    CHECK(t.ships().i16(2, sf::structure_damage) > 0);
     CHECK(t.stacks().i16(0, mf::count) == 9);
+    t.place(3, 30, 31);
+    CHECK(Access::sphere_safe(*t.b, 1));
+    t.rules.blast_ships[2] = 20;
+    CHECK_FALSE(Access::sphere_safe(*t.b, 1));
 }
 
 TEST_CASE("weapon mods: tractors and engine devices change the ship's live speed", "[tactical][weapon-mods]") {
