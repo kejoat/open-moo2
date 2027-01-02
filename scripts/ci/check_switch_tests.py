@@ -51,9 +51,6 @@ UNNAMED = {
 }
 # Switches the program asks at a screen or an order that no test of app, ui or campaign names (rule 2), with the reason.
 UNASKED = {
-    "fix.combat.explosion_draws": "the list needed_switches() of game_list.cpp: several computers need it for the same game",
-    "fix.combat.screen_independent_rules": "the list needed_switches() of game_list.cpp: several computers need it for the same game",
-    "fix.design.refit_value": "the list needed_switches() of game_list.cpp: several computers need it for the same game",
     "fix.galaxy.generator_quirks": "the frozen list of campaign/src/checks.cpp (tests/campaign/options_test.cpp)",
     "fix.galaxy.home_planet_minimum": "the frozen list of campaign/src/checks.cpp",
     "fix.galaxy.lone_wormhole": "the frozen list of campaign/src/checks.cpp",
