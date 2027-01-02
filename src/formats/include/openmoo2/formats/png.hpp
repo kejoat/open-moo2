@@ -39,7 +39,7 @@ struct PngSize {
 };
 [[nodiscard]] Expected<PngSize, std::string> png_size(std::span<const std::uint8_t> data);
 
-// Reads an 8-bit non-interlaced PNG.
+// Reads a non-interlaced PNG with 8 bits for each value, or with 1, 2 or 4 for a list of colours or greys.
 [[nodiscard]] Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data);
 // The same with its transparency, which decode_png leaves out: an alpha channel, or a list of clear colours.
 [[nodiscard]] Expected<RgbaImage, std::string> decode_png_rgba(std::span<const std::uint8_t> data);

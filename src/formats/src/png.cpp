@@ -75,6 +75,7 @@ struct PngForm {
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     int colour_type = -1;
+    int depth = 8;  // bits in the file; a row that is given on has a byte for each value
     std::size_t channels = 0;
     Bytes plte{};
     Bytes trns{};
@@ -188,7 +189,10 @@ Expected<PngForm, std::string> read_png(std::span<const std::uint8_t> data, cons
             width = be32(body);
             height = be32(body + 4);
             colour_type = body[9];
-            if (body[8] != 8 || body[10] != 0 || body[11] != 0 || body[12] != 0) {
+            // Programs write a picture of few colours with 1, 2 or 4 bits for each dot.
+            const bool few = (colour_type == 0 || colour_type == 3) && (body[8] == 1 || body[8] == 2 || body[8] == 4);
+            form.depth = body[8];
+            if ((body[8] != 8 && !few) || body[10] != 0 || body[11] != 0 || body[12] != 0) {
                 return Unexpected<std::string>{
                     std::format("unsupported PNG: depth {}, compression {}, filter {}, interlace {} (need 8-bit, "
                                 "non-interlaced)",
@@ -235,7 +239,14 @@ Expected<PngForm, std::string> read_png(std::span<const std::uint8_t> data, cons
     if (colour_type == 3 && (plte.empty() || plte.size() % 3 != 0)) {
         return Unexpected<std::string>{"palette PNG without a valid PLTE chunk"};
     }
-    const std::size_t stride = static_cast<std::size_t>(width) * channels;
+    const auto depth = static_cast<std::size_t>(form.depth);
+    const bool packed = depth < 8;
+    const unsigned most = (1U << depth) - 1;                             // the largest value of a dot
+    const unsigned scale = packed && colour_type == 0 ? 255 / most : 1;  // greys go up to 255, numbers stay
+    if (packed && colour_type == 0 && form.trns.size() == 2) {
+        form.trns[1] = static_cast<std::uint8_t>((form.trns[1] & most) * scale);
+    }
+    const std::size_t stride = (static_cast<std::size_t>(width) * channels * depth + 7) / 8;
     const std::size_t expect = (stride + 1) * height;
     auto raw = inflate_zlib(idat, expect);
     if (!raw) {
@@ -246,6 +257,7 @@ Expected<PngForm, std::string> read_png(std::span<const std::uint8_t> data, cons
     }
     Bytes prev(stride, 0);
     Bytes cur(stride, 0);
+    Bytes wide(packed ? width : 0, 0);  // the same row with a byte for each dot
     begin(form);
     for (std::uint32_t y = 0; y < height; ++y) {
         const std::uint8_t* line = &(*raw)[y * (stride + 1)];
@@ -275,7 +287,11 @@ Expected<PngForm, std::string> read_png(std::span<const std::uint8_t> data, cons
             }
             cur[i] = static_cast<std::uint8_t>(v);
         }
-        if (std::string why = row(form, y, cur); !why.empty()) {
+        for (std::size_t x = 0; x < wide.size(); ++x) {  // the first dot has the highest bits
+            const unsigned shift = static_cast<unsigned>(8 - depth - x * depth % 8);
+            wide[x] = static_cast<std::uint8_t>(((static_cast<unsigned>(cur[x * depth / 8]) >> shift) & most) * scale);
+        }
+        if (std::string why = row(form, y, packed ? wide : cur); !why.empty()) {
             return Unexpected<std::string>{std::move(why)};
         }
         std::swap(prev, cur);
