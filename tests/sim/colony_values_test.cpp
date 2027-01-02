@@ -464,7 +464,7 @@ TEST_CASE("colony values: what is foretold for a planet is what a colony there m
 // A small basis and a race without talent ask for less than 1, a mod's highest numbers for more than a byte holds.
 TEST_CASE("colony values: a forecast has the ends that a colony has (#2943)", "[economy][rules][mods]") {
     for (const int basis : {0, 1, 3, 90, 100}) {
-        for (const int trait : {-1, 0, 4}) {
+        for (const int trait : {-1, 0, 4, 30}) {
             for (const int more : {0, 20}) {
                 CAPTURE(basis, trait, more);
                 EconomyRules rules = classic_economy_rules();
@@ -476,6 +476,9 @@ TEST_CASE("colony values: a forecast has the ends that a colony has (#2943)", "[
                 rules.pollution_loss_percent = 0;
                 Colony c(rules, {person(0, 1), person(0, 2)});
                 c.state.planets.w8(0, kSpecial, 10);
+                rules.tech_scientist_research = more;
+                c.rules.tech_scientist_research = more;
+                c.research(84);
                 c.research(108);
                 c.state.players.w8(0, 0x8A2, trait);
                 c.state.players.w8(0, 0x8A3, trait);
@@ -489,8 +492,11 @@ TEST_CASE("colony values: a forecast has the ends that a colony has (#2943)", "[
                                                                        .special = 10,
                                                                        .industry_pick = static_cast<std::int8_t>(trait),
                                                                        .research_pick = static_cast<std::int8_t>(trait),
-                                                                       .industry_plus_one = true});
+                                                                       .industry_plus_one = true,
+                                                                       .research_plus_one = true});
                 const ColonyOutlook question = colony_outlook(c.state, c.rules, 0, 0);
+                CHECK(industry <= 127);
+                CHECK(research <= 127);
                 CHECK(box.industry == industry);
                 CHECK(box.research == research);
                 CHECK(question.industry == industry);
@@ -677,6 +683,78 @@ TEST_CASE("colony values: the box of a job ends where its field does when people
         const int made = c.field(job == 0 ? kFood : job == 1 ? kIndustry : kResearch);  // compares the boxes, too
         CHECK(made == (job == 0 ? 25935 : 32767));
     }
+}
+
+// Morale below -100 percent, a government that takes money, and a race that pays less than the head tax: a colony gives
+// nothing then, it never pays, and the parts of its box still add up (#3031).
+TEST_CASE("colony values: a mod's numbers never make a colony pay for its people (#3031)", "[economy][limits][mods]") {
+    constexpr int kNetNegated = 0xF9, kTaxPick = 0x8A4, kGold = 4;
+    for (const int tax : {0, 1, 4, 100}) {
+        for (const int trait : {-1, 0}) {
+            for (const int morale : {-50, 0, 20}) {
+                for (const int government : {-100, 0, 50}) {
+                    CAPTURE(tax, trait, morale, government);
+                    EconomyRules rules = classic_economy_rules();
+                    without_buildings(rules);
+                    rules.stop_sums = true;
+                    rules.head_tax = tax;
+                    rules.building_morale.fill(morale);
+                    rules.building_money_percent[39] = 50;
+                    rules.government_money_percent.fill(government);
+                    Colony c(rules, std::vector<std::uint32_t>(42, person(0, 2)));
+                    c.state.players.w8(0, kTaxPick, trait);
+                    c.state.planets.w8(0, kSpecial, kGold);
+                    for (const int b : {3, 8, 39}) {
+                        c.build(b);
+                    }
+                    const int money = c.field(kMoney);  // compares the box, too
+                    CHECK(money >= 0);
+                    CHECK(c.state.colonies.i16(0, kNetNegated) == c.state.colonies.u8(0, kUpkeep) - money);
+                    const MoneyBreakdown box = Economy(c.state, c.rules).money_breakdown(0);
+                    CHECK(box.tax >= 0);
+                    CHECK(box.buildings >= 0);
+                    CHECK((morale > 0 ? box.morale >= 0 : box.morale <= 0));
+                }
+            }
+        }
+    }
+}
+
+// Research treaties can cost an empire more than 16 bits hold: a debt must not turn into an income.
+TEST_CASE("colony values: an empire's loss by treaties stays a loss (#3031)", "[economy][limits][mods]") {
+    constexpr int kResearchTreaty = 0x637, kItsValue = 0x5C6, kGross = 0xAE;
+    EconomyRules rules = classic_economy_rules();
+    for (const bool stop : {false, true}) {
+        CAPTURE(stop);
+        rules.stop_sums = stop;
+        Colony c(rules);
+        for (const int other : {0, 1}) {
+            c.state.players.w8(0, kResearchTreaty + other, 1);
+            c.state.players.w16(0, kItsValue + 2 * other, 0x8300);  // -32000 each
+        }
+        Economy(c.state, c.rules).all_colony_calculations();
+        CHECK((c.state.players.i16(0, kGross) < 0) == stop);  // without a mod's numbers as the original cuts it
+    }
+}
+
+// The highest pollution, with a mine that adds to what the workers make: the field is read with a sign.
+TEST_CASE("colony values: pollution stays in its field and is taken off as it stands there (#3031)",
+          "[economy][limits][mods]") {
+    EconomyRules rules = classic_economy_rules();
+    without_buildings(rules);
+    rules.stop_sums = true;
+    rules.mineral_industry.fill(100);
+    rules.deep_mining_bonus.fill(1000);
+    rules.government_industry.fill(100);
+    rules.building_morale.fill(50);
+    rules.pollution_loss_percent = 100;
+    Colony c(rules, std::vector<std::uint32_t>(42, person(0, 1)));
+    c.rules.pollution_tolerance.fill(0);
+    for (const int b : {3, 6, 8, 34}) {
+        c.build(b);
+    }
+    CHECK(c.field(kIndustry) == 1000);  // compares the box, too
+    CHECK(c.state.colonies.i16(0, kPollution) == 32767);
 }
 
 // The largest game: 250 colonies of one empire with the highest numbers, in the original's tables and in longer ones.

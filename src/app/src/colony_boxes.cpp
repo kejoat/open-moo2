@@ -184,7 +184,7 @@ std::string money_text(Lines out, const sim::MoneyBreakdown& m, const std::vecto
     for (const auto& [building, percent] : std::views::reverse(buildings)) {
         out.number(sim::money_percent(m.tax + m.special, percent), out.building(building));
     }
-    out.number(m.government, out.word(kRGovernmentGood));
+    out.number(m.government, out.word(m.government > 0 ? kRGovernmentGood : kRGovernmentBad));
     out.number(m.trade, out.word(kRTradeGoods));
     out.number(m.industry_tax, out.word(kRIndustryTax));
     out.total(std::format("{:+d}", m.counted()), kRMoneyTotal);
@@ -198,7 +198,7 @@ std::string job_text(Lines out, const ColonyOnScreen& at, const sim::JobBreakdow
     const int half = food ? 2 : 1;
     const auto base = [&](int value, const std::string& name) {
         if (value != 0) {
-            out.line(std::format("{:+d}", value / half), name);
+            out.line(quotient(value, half, out.fixed()), name);  // a mod's numbers can be odd halves (#2943)
         }
     };
     base(b.base, out.word(food ? kRFarmers : (industry ? kRWorkers : kRScientists)));
@@ -213,8 +213,7 @@ std::string job_text(Lines out, const ColonyOnScreen& at, const sim::JobBreakdow
         const std::string name =
             std::format("{} {}", race < at.panel.view.races.size() ? at.panel.view.races[race] : std::string{},
                         out.word(kRRaceWord));
-        // A race that grows less food is the only one that shows half units.
-        out.line(food && value < 0 ? quotient(value, half, out.fixed()) : std::format("{:+d}", value / half), name);
+        out.line(quotient(value, half, out.fixed()), name);
     }
     base(b.natives, " " + out.word(kRNatives));
     base(b.androids, out.word(kRAndroids));

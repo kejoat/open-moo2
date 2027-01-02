@@ -8,6 +8,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/colony_panel.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "synthetic_save.hpp"
@@ -283,6 +284,28 @@ TEST_CASE("colony panel view: the readouts of the colony screen", "[save][colony
 
     CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, 4, 0, "test", {}));
     CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, kColony, 200, "test", {}));
+}
+
+TEST_CASE("colony view: a colony rests at a blackout of its star or without people (#3031)", "[save][colony]") {
+    constexpr std::size_t kBlackout = save::kEventOffset + 25 * 9, kState = 1, kTarget = 3;
+    const auto rests = [](std::uint8_t state, std::uint16_t star, std::uint8_t people) {
+        save::Bytes b = colony_save();
+        REQUIRE(b.size() > kBlackout + 9);
+        b[kBlackout + kState] = state;
+        put16(b, kBlackout + kTarget, star);
+        b[save::kColonyOffset + kColony * save::kColonySize + save::kColonyPopulationOffset] = people;
+        const auto v = save::to_colony_view(parsed(b), kColony, 0, {}, "test");
+        REQUIRE(v);
+        return v->at_rest;
+    };
+    for (const int state : {2, 4, 6}) {
+        CHECK(rests(static_cast<std::uint8_t>(state), kStar, 4));
+        CHECK_FALSE(rests(static_cast<std::uint8_t>(state), kStar + 1, 4));
+    }
+    for (const int state : {0, 1, 3, 5}) {
+        CHECK_FALSE(rests(static_cast<std::uint8_t>(state), kStar, 4));
+    }
+    CHECK(rests(0, kStar, 0));
 }
 
 TEST_CASE("colony view: the icon rows split by the whole net value as the options say (#2254)", "[save][colony]") {

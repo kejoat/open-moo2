@@ -31,16 +31,16 @@ PlanetProspects planet_prospects(const EconomyRules& rules, const PlanetProspect
         } else if (in.water_dweller && (in.climate == 5 || in.climate == 8)) {
             out.food_x2 += (pick(rules.climate_food, 9) - pick(rules.climate_food, in.climate)) * 2;
         }
-        out.food_x2 = std::max(out.food_x2, 1);
+        out.food_x2 = std::max(rules.each_of_race(out.food_x2), 1);
     }
-    out.industry = std::max(
-        rules.each(pick(rules.mineral_industry, in.mineral) + (in.industry_plus_one ? rules.tech_worker_industry : 0)) +
-            in.industry_pick,
-        1);
+    const int worker =
+        rules.each(pick(rules.mineral_industry, in.mineral) + (in.industry_plus_one ? rules.tech_worker_industry : 0));
+    out.industry = std::max(rules.each_of_race(worker + in.industry_pick), 1);
     // Never less than 1, as in a colony (Economy::pop_base): a mod's smaller basis and the race can ask for less.
-    out.research = std::max(rules.each(rules.scientist_research + rules.research_of_special(in.special)) +
-                                in.research_pick + (in.research_plus_one ? rules.tech_scientist_research : 0),
-                            1);
+    const int scientist = rules.each(rules.scientist_research + rules.research_of_special(in.special));
+    out.research = std::max(
+        rules.each_of_race(scientist + in.research_pick + (in.research_plus_one ? rules.tech_scientist_research : 0)),
+        1);
     return out;
 }
 

@@ -106,6 +106,11 @@ struct EconomyRules {
         constexpr std::int32_t kMostEach = 100;
         return stop_sums && v > kMostEach ? kMostEach : v;
     }
+    // The same with what his race and its own technology add: the job memory keeps a byte with a sign.
+    [[nodiscard]] std::int32_t each_of_race(std::int32_t v) const noexcept {
+        constexpr std::int32_t kMostOfRace = 127;
+        return stop_sums && v > kMostOfRace ? kMostOfRace : v;
+    }
     // What an empire gets back for a finished building 11 that it gives up: half its cost.
     [[nodiscard]] std::int32_t base_refund() const noexcept { return building_cost[11] / 2; }
     // fix.colony.garrison_limit (set per game, not read from files): ground units within the limit by population stay
