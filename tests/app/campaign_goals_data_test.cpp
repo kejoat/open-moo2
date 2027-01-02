@@ -427,7 +427,8 @@ TEST_CASE("campaign goals: no box with the goals at the start when they stand be
             }
             std::ranges::replace(all, '\n', ' ');
             INFO(all);
-            const bool box = all.find(in_font(german ? "[Ziele|" : "[Goals|")) != std::string::npos;
+            // The signs between title and text are the test's own: not every font has them in the same place.
+            const bool box = all.find("[" + in_font(german ? "Ziele" : "Goals") + "|") != std::string::npos;
             CHECK(box == (c != Case::beside));
             // Nothing of it is lost.
             CHECK(all.find(in_font(german ? "Die Karte ist verloren, wenn:" : "The map is lost when:")) !=
