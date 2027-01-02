@@ -21,16 +21,16 @@ struct MadePng {
 };
 
 inline std::vector<std::uint8_t> png_file(const MadePng& png) {
-    using Bytes = std::vector<std::uint8_t>;
-    const auto be32 = [](Bytes& out, std::uint32_t v) {
+    using ByteList = std::vector<std::uint8_t>;
+    const auto be32 = [](ByteList& out, std::uint32_t v) {
         for (int shift = 24; shift >= 0; shift -= 8) {
             out.push_back(static_cast<std::uint8_t>((v >> shift) & 0xFFU));
         }
     };
-    Bytes out{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
-    const auto chunk = [&](std::string_view tag, const Bytes& body) {
+    ByteList out{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    const auto chunk = [&](std::string_view tag, const ByteList& body) {
         be32(out, static_cast<std::uint32_t>(body.size()));
-        Bytes all(tag.begin(), tag.end());
+        ByteList all(tag.begin(), tag.end());
         all.insert(all.end(), body.begin(), body.end());
         std::uint32_t crc = 0xFFFFFFFFU;
         for (const std::uint8_t b : all) {
@@ -42,7 +42,7 @@ inline std::vector<std::uint8_t> png_file(const MadePng& png) {
         out.insert(out.end(), all.begin(), all.end());
         be32(out, crc ^ 0xFFFFFFFFU);
     };
-    Bytes head;
+    ByteList head;
     be32(head, png.width);
     be32(head, png.height);
     head.insert(head.end(), {png.depth, png.colour_type, 0, 0, 0});
@@ -53,7 +53,7 @@ inline std::vector<std::uint8_t> png_file(const MadePng& png) {
     if (!png.transparent.empty()) {
         chunk("tRNS", png.transparent);
     }
-    Bytes raw;
+    ByteList raw;
     const std::size_t row = png.height == 0 ? 0 : png.pixels.size() / png.height;
     for (std::size_t y = 0; y < png.height && row > 0; ++y) {
         raw.push_back(0);
@@ -61,7 +61,7 @@ inline std::vector<std::uint8_t> png_file(const MadePng& png) {
         raw.insert(raw.end(), from, from + static_cast<std::ptrdiff_t>(row));
     }
     // Unpacked blocks and their check sum (RFC 1950, 1951).
-    Bytes packed{0x78, 0x01};
+    ByteList packed{0x78, 0x01};
     for (std::size_t at = 0; at == 0 || at < raw.size(); at += 65535) {
         const std::size_t n = raw.size() - at < 65535 ? raw.size() - at : 65535;
         packed.push_back(at + n >= raw.size() ? 1 : 0);
