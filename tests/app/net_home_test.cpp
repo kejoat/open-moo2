@@ -178,11 +178,11 @@ TEST_CASE("network home: another address of this computer, by hand and by the ne
     REQUIRE(h.o.game().open_at(kHome, false).has_value());
     CHECK_FALSE(h.o.game().waiting_room().moved);
 
-    // An address that is none of this computer: the first one.
-    REQUIRE(h.o.game().open_at(kFarAway, false).has_value());
+    // An address that is none of this computer: the game stays where it is.
+    CHECK_FALSE(h.o.game().open_at(kFarAway, false).has_value());
     CHECK(h.open == kHome);
     // One between homes counts only with the switch, and goes with it.
-    REQUIRE(h.o.game().open_at(kBetweenHomes, false).has_value());
+    CHECK_FALSE(h.o.game().open_at(kBetweenHomes, false).has_value());
     CHECK(h.open == kHome);
     REQUIRE(h.o.game().open_at(kBetweenHomes, true).has_value());
     CHECK(h.open == kBetweenHomes);
@@ -326,6 +326,48 @@ TEST_CASE(
     h.cards = {home, kVirtual};
     later();
     CHECK(h.open == kVirtual.address);
+}
+
+TEST_CASE(
+    "network home: without other homes an address between homes goes, and no network takes its place by itself (#3016)",
+    "[app][net][save]") {
+    const int way = GENERATE(0, 1, 2);  // the switch, another game that is loaded, the switch while the address stands
+    CAPTURE(way);
+    const net::Card home{.address = kHome, .gateway = true, .bits = 24};
+    const net::Card between{.address = kBetweenHomes, .gateway = true, .bits = 32};
+    AtHome h("openmoo2-net-home-between", {home, between, kVirtual});
+    h.o.open();
+    REQUIRE(h.o.game().open_at(kBetweenHomes, true).has_value());
+    REQUIRE(h.open == kBetweenHomes);
+    const auto later = [&h] {
+        h.o.now += app::HostedGame::kLookForAddress;
+        h.o.rounds(3);
+    };
+    h.cards = way == 2 ? std::vector{between, kVirtual} : std::vector{kVirtual};
+    later();
+    CHECK(h.o.game().waiting_room().lost == (way != 2));
+    if (way == 1) {
+        h.o.session->save = std::make_shared<const save::SaveFile>(game_of(2));
+        h.o.session->own_files = std::make_shared<app::OwnFiles>();
+        h.o.session->net_game_id = std::string(32, 'f');
+        h.o.session->seats_elsewhere = {1};
+        h.o.game().game_changed();
+        h.o.rounds(5);
+    } else {
+        (void)h.o.game().open_at(kBetweenHomes, false);
+    }
+    for (int n = 0; n < 2; ++n) {
+        CHECK(h.open == kAlone);
+        CHECK(h.reach == Reach::home);
+        CHECK_FALSE(h.o.game().where().others);
+        CHECK(h.o.game().waiting_room().lost);
+        later();
+    }
+    // The address at home that the person had before is there again: that one counts.
+    h.cards = {kVirtual, home};
+    later();
+    CHECK(h.open == kHome);
+    CHECK_FALSE(h.o.game().waiting_room().lost);
 }
 
 TEST_CASE("network home: CHANGE to an address that cannot be opened leaves the game where it was (#2595)",
