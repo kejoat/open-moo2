@@ -7034,7 +7034,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     ui::TrueScene scene;      // no picture = none
     bool scene_seen = false;  // the last picture of the window was one
     ui::Backdrop backdrop;
-    const ui::Assets* backdrop_assets = nullptr;  // whose pictures the backdrop shows
+    std::uint64_t backdrop_pictures = 0;  // ui::Assets::pictures_number() of the backdrop
     // What the screen that fills the picture gets. Two screens may stand at different scales: the size the player has
     // chosen counts for one that shows more by it (#454).
     struct WantedSize {
@@ -8078,8 +8078,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             note_seen(Seen::Kind::in_scene, shown.picture);
             scene_seen = true;
         } else if (film_stage.forget(); wide_run()) {
-            if (session.assets && session.assets.get() != backdrop_assets) {
-                backdrop_assets = session.assets.get();
+            if (session.assets && session.assets->pictures_number() != backdrop_pictures) {
+                backdrop_pictures = session.assets->pictures_number();
                 backdrop.load(*session.assets);
             }
             const render::Rgba32Image& whole = compose();

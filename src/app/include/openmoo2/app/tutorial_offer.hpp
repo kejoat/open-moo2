@@ -59,8 +59,8 @@ private:
     std::function<void(bool yes)> answer_;
     std::function<void()> press_{};
     ui::TutorialLayer layer_{};
-    std::int32_t stands_ = 0;  // ticks the question has been there
-    const ui::Assets* art_of_ = nullptr;
+    std::int32_t stands_ = 0;   // ticks the question has been there
+    std::uint64_t art_of_ = 0;  // ui::Assets::pictures_number()
     bool has_art_ = false;
 };
 

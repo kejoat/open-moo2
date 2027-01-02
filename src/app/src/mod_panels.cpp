@@ -147,8 +147,8 @@ void PanelsBeside::look(render::Size stage, std::int32_t factor) {
     const ui::Screen* const map = stack_.base();
     sign_ = map != nullptr && map->name() == "galaxy-map" && mod_acts_by_itself(session_);
     sign_free_ = sign_ && stack_.top() == map;
-    if ((screen != 0 || sign_) && session_.assets && session_.assets.get() != art_of_) {
-        art_of_ = session_.assets.get();
+    if ((screen != 0 || sign_) && session_.assets && session_.assets->pictures_number() != art_of_) {
+        art_of_ = session_.assets->pictures_number();
         if (auto art = ui::load_metal_art(*session_.assets)) {
             art_ = *art;
             panels_.set_art(std::move(*art));
