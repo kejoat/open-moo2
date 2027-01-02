@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -96,6 +97,14 @@ void bring_plans(Bag& along, const Bag& bag, const Bring& bring, sim::TurnState&
                  int who, sim::MissionStep& step);
 // Whether a map on some way from this station on takes ships at this level, or designs.
 [[nodiscard]] bool fleet_ahead(const Campaign& campaign, std::string_view station, Level level, bool designs = false);
+// One map behind a station, as far as it decides what can ever come into it (#3017).
+struct LaterMap {
+    bool leaders = false, ships = false, designs = false;  // designs only with tactical battles
+    int max_hull = -1;
+    bool officer_alone = false;   // it takes leaders, no ships, and no map behind it takes ships
+    std::vector<int> reserved{};  // leaders who are kept for its story
+    std::vector<int> locked{};    // technologies that are locked at its start, ascending
+};
 // What some map behind this station takes at this level, the station itself not counted: what waits now has a chance.
 struct TakenBehind {
     bool leaders = false, ships = false, designs = false;
@@ -104,16 +113,21 @@ struct TakenBehind {
     // One of them takes leaders when no map takes ships any more: an officer goes there without his ship.
     bool officer_alone = false;
     bool money = false, technologies = false;
+    // Those maps one by one, and the rules that name the parts of a ship; none = only what stands above counts.
+    std::vector<LaterMap> maps{};
+    std::shared_ptr<const sim::TurnRules> rules{};
     // Whether one of them can take this ship. Its officer comes along with it or not at all.
-    [[nodiscard]] bool takes(const sim::FleetShip& ship) const {
-        return ships && ship.design.hull <= (ship.officer >= 0 ? officer_hull : hull);
-    }
-    // The same for its officer, who waits with it: he goes on alone only when no map takes ships any more.
-    [[nodiscard]] bool takes_officer(const sim::FleetShip& ship) const {
-        return leaders && (!ships || officer_alone || takes(ship));
-    }
+    [[nodiscard]] bool takes(const sim::FleetShip& ship) const;
+    // Whether one of them can take these plans.
+    [[nodiscard]] bool takes_design(const sim::FleetShip& design) const;
+    // The leader with this number, when he has no ship.
+    [[nodiscard]] bool takes_leader(int number) const;
+    // The officer of the ship, who waits with it: he goes on alone only when no map takes ships any more.
+    [[nodiscard]] bool takes_officer(const sim::FleetShip& ship) const;
 };
-[[nodiscard]] TakenBehind taken_behind(const Campaign& campaign, std::string_view station, Level level);
+// Without rules the parts of a ship and what research would cost are not looked at.
+[[nodiscard]] TakenBehind taken_behind(const Campaign& campaign, std::string_view station, Level level,
+                                       std::shared_ptr<const sim::TurnRules> rules = {});
 
 // Behind set_knowledge(): a technology that the map takes away again at once (`lacks`, #2502) has not come along, nor
 // has its field, which is open again. The bag of the run still has both for a later map.

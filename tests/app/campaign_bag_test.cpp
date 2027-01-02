@@ -704,6 +704,58 @@ TEST_CASE("campaign fleet: a ship waits only for a map that can take it (#2886)"
     }
 }
 
+TEST_CASE("campaign fleet: the page says nothing waits that no later map can ever take (#3017)",
+          "[app][campaign][bag]") {
+    auto g = test::saves::running_game("campaign-never-takes", save::SidecarMode::modern);
+    auto& s = g.session;
+    const int computer = app::new_game_rules(s)->design.computer[1][0];  // the technology of the first computer
+    REQUIRE(computer > 0);
+    const std::string all = R"("bring": { "leaders": {}, "ships": {}, "designs": true }, )";
+    // The second map is played, the third is the only later one.
+    const auto page = [&](const std::string& third, const Bag& bag, std::vector<sim::ShipPass> ships,
+                          std::vector<sim::ShipPass> designs) {
+        auto json = test::with(three_maps(false), R"("id": "second",)", R"("id": "second", )" + all);
+        json = test::with(json, R"("id": "third", "kind": "map",)", R"("id": "third", "kind": "map", )" + third);
+        app::CampaignGame game;
+        game.package = package_of(json);
+        game.run = campaign::start_run(*game.package, campaign::Level::normal, 5);
+        game.run.results.push_back({.station = "first", .result = "won", .turns = 2});
+        game.run.station = "second";
+        game.run.bag = bag;
+        game.along.ship_results = std::move(ships);
+        game.along.design_results = std::move(designs);
+        game.mission = campaign::make_mission(game.package->campaign, game.station().map, game.run.level);
+        game.state = campaign::start_map(game.run, game.mission);
+        const auto box = app::briefing_boxes(s, game).front();
+        return box.text + "\n" + box.details;
+    };
+    const auto has = [](const std::string& text, std::string_view part) { return text.find(part) != text.npos; };
+    const sim::FleetShip smart{.design = {.name = "Smart", .computer = 1}};
+    const Bag parts{.ships = {smart}, .designs = {smart}};
+    const Bag story{.leaders = {{3, 50}}, .ships = {{.design = {.name = "Flag"}, .officer = 3}}};
+    const Bag plans{.designs = {{.design = {.name = "Plan"}, .source = 0}}};
+    using enum sim::ShipPass;
+    for (const bool de : {false, true}) {
+        CAPTURE(de);
+        s.language = de ? Language::german : Language::english;
+        const std::string stays = de ? "Zurück bleibt, was" : "Staying behind, as",
+                          waits = de ? "Auf eine spätere Karte warten" : "Waiting for a later map";
+        const auto check = [&](const std::string& free, const std::string& never, const Bag& bag,
+                               const std::vector<sim::ShipPass>& ships, const std::vector<sim::ShipPass>& designs) {
+            std::string text = page(all + free, bag, ships, designs);
+            INFO(text);
+            CHECK((has(text, waits) && !has(text, stays)));
+            text = page(all + never, bag, ships, designs);
+            INFO(text);
+            CHECK((has(text, stays) && !has(text, waits)));
+            CHECK_FALSE(has(text, de ? " wartet: " : " waits: "));
+        };
+        check("", R"("research": { "locked": [)" + std::to_string(computer) + "] }, ", parts, {locked}, {locked});
+        check("", R"("reserved_leaders": [3], )", story, {officer}, {});
+        check("", R"("game": { "tactical_combat": false }, )", plans, {}, {unsupported});
+    }
+}
+
 TEST_CASE("campaign: a talk on the second map gives a reserved leader and frees another (#2543)",
           "[app][campaign][saves]") {
     auto g = test::saves::running_game("campaign-reserved", save::SidecarMode::modern);

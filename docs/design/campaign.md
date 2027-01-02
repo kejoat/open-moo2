@@ -1047,7 +1047,8 @@ An empty ship object admits every size and number. The two counts may vary by di
 
 What does not come waits only when a map behind this one can take it (`taken_behind()`); else the page of the choice
 and the report say that it stays behind (#2863). It is asked for each ship (#2886): by its size, and with an officer aboard only a
-map counts that takes ships and leaders. An officer whose ship can never come waits only when a map takes leaders and none takes
+map counts that takes ships and leaders. It is asked for what that map allows, too (#3017): no ship with a part that is locked at
+its start, by name or by cost, no plans without tactical battles, and no leader it keeps for its story. An officer whose ship can never come waits only when a map takes leaders and none takes
 ships any more. The author is warned when ships come to a map and neither it nor a later one takes leaders. Where the
 report does not list them, on a map that takes nothing at all or whose limits are 0, one sentence says so.
 

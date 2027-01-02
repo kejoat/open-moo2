@@ -409,12 +409,7 @@ bool fleet_numbers(const FleetShip& ship) {
 
 // A ship that flies on one map flies on the next one. Only a part the author has locked there keeps it back, never a
 // mix of parts that BUILD would not offer: the author, a computer empire or the guarded system may have made it so.
-ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const FleetShip& ship) {
-    if (who < 0 || who >= game.num_players || ship.kind < 0 || !fleet_numbers(ship)) {
-        return ShipPass::unsupported;
-    }
-    const auto blocked = [&](int app) { return app > 0 && technology_locked(game.players, who, app); };
-    const auto& r = rules.design;
+bool fleet_uses(const DesignRules& r, const FleetShip& ship, const std::function<bool(int)>& blocked) {
     const auto& d = ship.design;
     // Technologies for the hull and the three automatic designs (design_fill.cpp, commands.cpp).
     constexpr int kColony = 0x29, kTransport = 0xBD, kOutpost = 0x6D;
@@ -426,7 +421,7 @@ ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const
         (ship.drive && blocked(r.drive[static_cast<std::size_t>(ship.drive)][0])) ||
         (ship.armour && blocked(r.armour[static_cast<std::size_t>(ship.armour)][0])) ||
         (d.shield && blocked(r.shield[d.shield][0])) || (d.computer && blocked(r.computer[d.computer][0]))) {
-        return ShipPass::locked;
+        return true;
     }
     for (const auto& w : d.weapons) {
         if (!w.weapon) {
@@ -435,17 +430,24 @@ ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const
         const auto& row = r.weapon[w.weapon];
         constexpr int kMissileMod = 13, kMissileTech = 59;
         if (blocked(row[0]) || ((w.mods & (1 << kMissileMod)) && blocked(kMissileTech))) {
-            return ShipPass::locked;
+            return true;
         }
     }
     for (int id = 1; id < kDesignSpecials - 1; ++id) {
         if ((ship.extra >> id & 1) && blocked(r.special[static_cast<std::size_t>(id)][0])) {
-            return ShipPass::locked;
+            return true;
         }
     }
-    const bool device = std::ranges::any_of(
-        d.specials, [&](int id) { return id != 0 && blocked(r.special[static_cast<std::size_t>(id)][0]); });
-    return device ? ShipPass::locked : ShipPass::ready;
+    return std::ranges::any_of(d.specials,
+                               [&](int id) { return id != 0 && blocked(r.special[static_cast<std::size_t>(id)][0]); });
+}
+
+ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const FleetShip& ship) {
+    if (who < 0 || who >= game.num_players || ship.kind < 0 || !fleet_numbers(ship)) {
+        return ShipPass::unsupported;
+    }
+    const auto blocked = [&](int app) { return app > 0 && technology_locked(game.players, who, app); };
+    return fleet_uses(rules.design, ship, blocked) ? ShipPass::locked : ShipPass::ready;
 }
 
 // Blueprints must pass BUILD on the new map, without inheriting exceptions from a starting slot.
