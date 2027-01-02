@@ -351,12 +351,12 @@ TEST_CASE("network program: the same over the line of the library, also a bad on
     until(p, "both lines", [&] { return p.joined(0).guest().here() && p.joined(1).guest().here(); });
 }
 
-TEMPLATE_TEST_CASE_SIG("zz join measure", "[app][net]", ((int N), N), 0, 1, 2, 3, 4, 5, 6, 7) {
+TEMPLATE_TEST_CASE_SIG("zz join measure two", "[app][net]", ((int N), N), 0, 1, 2, 3, 4, 5, 6, 7) {
     if (content::environment_variable("OPENMOO2_LINE_TESTS").empty()) {
         SKIP("opens ports on 127.0.0.1");
     }
     measures = true;
-    const bool busy = N >= 4;  // beside it threads that do nothing but work
+    const bool busy = false;
     std::atomic<bool> ends{false};
     std::vector<std::thread> work;
     for (int n = 0; busy && n < 4; ++n) {
@@ -370,7 +370,8 @@ TEMPLATE_TEST_CASE_SIG("zz join measure", "[app][net]", ((int N), N), 0, 1, 2, 3
     std::string fault;
     const net::Millis start = app::steady_millis();
     try {
-        const net::LineLibrary library(net::LineWeather{.lost = 5, .twice = 5, .mixed = 5, .delay = 20});
+        const net::LineLibrary library(
+            net::LineWeather{.lost = N >= 4 ? 20.0F : 5.0F, .twice = 5, .mixed = 5, .delay = 20});
         std::random_device luck;
         const fs::path data = data_with_stories(std::format("openmoo2-net-measure-{}", N));
         while (app::steady_millis() < start + 270'000) {
