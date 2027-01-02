@@ -44,7 +44,7 @@ public:
     [[nodiscard]] virtual Transition delete_slot(std::size_t slot) = 0;
 };
 
-enum class SaveButton : std::uint8_t { save, remove, cancel };
+enum class SaveButton : std::uint8_t { save, cancel, remove };
 [[nodiscard]] render::Rect save_button_rect(SaveButton button) noexcept;
 
 class SaveScreen final : public Screen {
@@ -94,14 +94,16 @@ private:
     [[nodiscard]] TextWidth letters() const;
     [[nodiscard]] render::Rect name_field() const;
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
-    void draw_name(NativePainter& painter, std::size_t visible_row) const;
+    void draw_name(NativePainter& painter) const;
+    [[nodiscard]] std::string note() const;
 
     std::shared_ptr<const LoadArt> art_;
     std::unique_ptr<SaveHost> host_;
     LiveLanguage language_;
     std::vector<LoadLine> slots_{};
     std::optional<std::size_t> chosen_{};
-    std::optional<Naming> naming_{};  // of the chosen slot
+    std::optional<Naming> naming_{};             // of the chosen slot
+    std::optional<std::int64_t> mark_before_{};  // where the mark stood at the last tick
     ListScroller scroller_;
     ButtonRow buttons_;
 };

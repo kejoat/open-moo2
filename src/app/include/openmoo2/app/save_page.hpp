@@ -18,7 +18,8 @@ namespace openmoo2::app {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_save_page(Session& session,
                                                                                 std::function<void()> written);
 
-// What the window shows and does, without its pictures.
-[[nodiscard]] std::unique_ptr<ui::SaveHost> make_save_host(Session& session, std::function<void()> written);
+// What the window shows and does. `art`: for its questions; null = a test, they draw nothing then.
+[[nodiscard]] std::unique_ptr<ui::SaveHost> make_save_host(Session& session, std::function<void()> written,
+                                                           std::shared_ptr<const ui::LoadArt> art = nullptr);
 
 }  // namespace openmoo2::app

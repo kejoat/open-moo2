@@ -130,7 +130,7 @@ TEST_CASE("comfort settings: the save folder and the original's switches round-t
     const ComfortSettings classic = effective_comfort_settings(s, true);
     CHECK(classic.save_dir == s.save_dir);
     CHECK(classic.game == s.game);
-    CHECK(parse_comfort_settings("game_last_slot = 11\n").warnings.size() == 1);
+    CHECK(parse_comfort_settings("game_last_slot = 100\n").warnings.size() == 1);
     CHECK(
         parse_comfort_settings("game_declined_states = 0123456789abcdef:133795812000000000 a:-12\n").warnings.empty());
     CHECK(parse_comfort_settings("game_declined_states = somebody's name\n").warnings.size() == 1);

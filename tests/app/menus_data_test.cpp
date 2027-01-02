@@ -21,6 +21,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/deleted_saves.hpp"
 #include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -43,6 +44,7 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/delete_box.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/load_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
@@ -1836,5 +1838,140 @@ TEST_CASE("menus: the words of a save without a name, of a closed folder and of 
     p.stack.draw(surface);
     CHECK(window->slots().at(0).row.stardate == "braucht andere Regeln");
     CHECK(window->slots().at(0).tag == "Platz 1");
+    ui::set_access_look({}, Language::english);
+}
+
+// The buttons, fields and questions of LOAD and SAVE with the player's data, in both languages and with larger boxes
+// (#2973 to #2976). Classic has the original's page for saving, whatever lies in the folder.
+TEST_CASE("menus: deleting, names and more slots have room in both languages, Classic has none of it (needs data)",
+          "[app][menus][data][load-page][save-page][classic]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path dir = test::unique_root("menus-delete");
+    const auto fill = [&dir] {
+        fs::remove_all(dir);
+        fs::create_directories(dir);
+        for (int n = 1; n <= 12; ++n) {
+            auto game = test::saves::synthetic_game(static_cast<std::uint32_t>(n < 8 ? 7 : 8), 35001);
+            game.players[0].leader = "WWWWWWWWWWWWWWWWWWW";  // as long as a save keeps one
+            game.header.description = std::format("A name of a save, number {}", n);
+            const fs::path file = dir / std::format("SAVE{}.GAM", n);
+            REQUIRE(save::write_original_save_file(file, game).has_value());
+            fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(n));
+        }
+        fs::copy_file(dir / "SAVE1.GAM", dir / "KEPT1.GAM");
+        fs::copy_file(dir / "SAVE1.GAM", dir / "KEPT2.GAM");
+    };
+    for (const Language language : {Language::english, Language::german}) {
+        const std::string tongue = language == Language::german ? "-de" : "-en";
+        INFO(tongue);
+        fill();
+        Program p(data, false);
+        p.session.language = language;
+        ui::set_access_look({}, language);
+        p.session.save_dir = dir;
+        REQUIRE(app::load_game(p.options, p.session, dir / "SAVE1.GAM").has_value());
+        p.session.options.last_slot = 1;
+        const auto picture = [&](const std::string& name) {
+            for (const bool large : {false, true}) {
+                ui::set_access_look(AccessSettings{.large_boxes = large}, language);
+                ui::Surface surface;
+                p.stack.draw(surface);
+                dump(surface, name + (large ? "-large" : "") + tongue);
+            }
+            ui::set_access_look({}, language);
+        };
+        // The whole question stands in its window.
+        const auto question = [&](const std::string& name) {
+            const auto* box = dynamic_cast<const ui::DeleteBoxScreen*>(p.stack.top());
+            REQUIRE(box != nullptr);
+            INFO(box->asked().question << " " << box->asked().note);
+            CHECK_FALSE(box->note_lines().empty());
+            CHECK(box->note_lines().size() <= box->note_room());
+            picture(name);
+            return box;
+        };
+        auto menu = app::open_game_menu(p.options, p.session, p.game);
+        REQUIRE(menu.has_value());
+        p.stack.push(std::move(*menu));
+        for (int n = 0; n < 40; ++n) {  // the panel comes out
+            p.stack.tick();
+        }
+        // LOAD: the playthroughs, the name of one, the question about it.
+        p.key('l');
+        const auto* page = dynamic_cast<const ui::LoadScreen*>(p.stack.top());
+        REQUIRE(page != nullptr);
+        REQUIRE(page->page() == ui::LoadPage::games);
+        picture("games");
+        click_in(p.stack, ui::load_button_rect(ui::LoadPage::games, ui::LoadButton::rename));
+        REQUIRE(page->naming());
+        picture("games-naming");
+        p.stack.handle(press(ui::Key::escape));
+        click_in(p.stack, ui::load_button_rect(ui::LoadPage::games, ui::LoadButton::remove));
+        question("games-delete");  // the longest one: the game is also the one that is played
+        p.escape();
+        // The saves of one, and the question about a save.
+        click_in(p.stack, ui::load_button_rect(ui::LoadPage::games, ui::LoadButton::load));
+        picture("saves");
+        click_in(p.stack, ui::load_button_rect(ui::LoadPage::saves, ui::LoadButton::remove));
+        REQUIRE(page->deleting());
+        picture("saves-deleting");
+        click_in(p.stack, ui::load_row_rect(ui::LoadPage::saves, 2));
+        question("saves-delete");
+        p.escape();
+        p.escape();
+        p.escape();
+        REQUIRE(p.top() == "game-menu");
+        // SAVE: 22 slots, ten in sight.
+        p.key('s');
+        const auto* window = dynamic_cast<const ui::SaveScreen*>(p.stack.top());
+        REQUIRE(window != nullptr);
+        CHECK(window->slots().size() == 22);
+        CHECK(window->scrolls());
+        picture("slots");
+        click_in(p.stack, ui::load_row_rect(ui::LoadPage::saves, 3));
+        REQUIRE(window->naming());
+        picture("slots-naming");
+        click_in(p.stack, ui::save_button_rect(ui::SaveButton::remove));
+        click_in(p.stack, question("slots-delete")->button(true));
+        p.stack.tick();
+        CHECK_FALSE(fs::exists(dir / "SAVE4.GAM"));
+        picture("slots-deleted");
+        p.escape();
+        REQUIRE(p.top() == "game-menu");
+    }
+    {
+        INFO("Classic");
+        fill();
+        Program p(data, true);
+        p.session.save_dir = dir;
+        REQUIRE(app::load_game(p.options, p.session, dir / "SAVE1.GAM").has_value());
+        auto menu = app::open_game_menu(p.options, p.session, p.game);
+        REQUIRE(menu.has_value());
+        p.stack.push(std::move(*menu));
+        for (int n = 0; n < 40; ++n) {
+            p.stack.tick();
+        }
+        p.key('s');
+        const auto* page = dynamic_cast<const ui::GameMenuScreen*>(p.stack.top());
+        REQUIRE(page != nullptr);
+        CHECK(page->state().page == ui::GameMenuPage::save);
+        const auto art = ui::load_game_menu_art(*p.session.assets, false);
+        REQUIRE(art.has_value());
+        ui::Surface shown;
+        ui::Surface original;
+        p.stack.draw(original);
+        p.stack.draw(shown);
+        ui::draw_game_menu(original, **art, page->state());  // the original's page over the same: not a dot changes
+        CHECK(std::ranges::equal(shown.pixels().pixels(), original.pixels().pixels()));
+        for (const ui::Key k : {ui::Key::del, ui::Key::page_down}) {
+            p.stack.handle(press(k));
+            CHECK(p.stack.top() == page);
+        }
+        CHECK(fs::exists(dir / "SAVE1.GAM"));
+        CHECK_FALSE(fs::exists(dir / app::kDeletedFolder));
+    }
     ui::set_access_look({}, Language::english);
 }

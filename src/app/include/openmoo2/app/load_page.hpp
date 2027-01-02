@@ -18,8 +18,10 @@ namespace openmoo2::app {
                                                                                 Session& session, bool several,
                                                                                 bool over_menu);
 
-// What the page shows and does, without its pictures. A run by a machine waits for every folder.
+// What the page shows and does. A run by a machine waits for every folder. `art`: for its questions; null = a test,
+// they draw nothing then.
 [[nodiscard]] std::unique_ptr<ui::LoadHost> make_load_host(const Options& options, Session& session, bool several,
-                                                           bool over_menu);
+                                                           bool over_menu,
+                                                           std::shared_ptr<const ui::LoadArt> art = nullptr);
 
 }  // namespace openmoo2::app

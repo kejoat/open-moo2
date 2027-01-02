@@ -14,6 +14,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/delete_box.hpp"
 
 namespace openmoo2::app {
 namespace fs = std::filesystem;
@@ -29,7 +30,8 @@ std::string codes(const std::string& utf8) {
 
 class SlotHost final : public ui::SaveHost {
 public:
-    SlotHost(Session& session, std::function<void()> written) : session_(session), written_(std::move(written)) {
+    SlotHost(Session& session, std::shared_ptr<const ui::LoadArt> art, std::function<void()> written)
+        : session_(session), art_(std::move(art)), written_(std::move(written)) {
         read();
     }
 
@@ -85,16 +87,17 @@ public:
             other.replace_extension(content::from_utf8(std::string{ending}));
             older = older || (!same_file(other, file) && fs::is_regular_file(other, ec));
         }
-        return ask_about_save(session_, slots()[slot], older, [this, goes = SaveToDelete{file, stamps_[slot]}] {
-            const Deletion deletion = delete_saves(std::vector{goes});
-            read();
-            renewed_ = true;
-            if (deletion.result != Deletion::Result::done) {
-                return save_notice(session_, codes(not_deleted_text(session_, deletion)));
-            }
-            session_.own_files->files.erase(goes.file);
-            return ui::Transition::pop();
-        });
+        return ask_about_save(session_, art_, slots()[slot], slots_[slot].number, older,
+                              [this, goes = SaveToDelete{file, stamps_[slot]}] {
+                                  const Deletion deletion = delete_saves(std::vector{goes});
+                                  read();
+                                  renewed_ = true;
+                                  if (deletion.result != Deletion::Result::done) {
+                                      return save_notice(session_, codes(not_deleted_text(session_, deletion)));
+                                  }
+                                  session_.own_files->files.erase(goes.file);
+                                  return ui::Transition::pop();
+                              });
     }
 
 private:
@@ -108,6 +111,7 @@ private:
     }
 
     Session& session_;
+    std::shared_ptr<const ui::LoadArt> art_;
     std::function<void()> written_;
     Language spoken_ = session_.language;
     std::vector<SaveSlot> slots_{};
@@ -118,8 +122,9 @@ private:
 
 }  // namespace
 
-std::unique_ptr<ui::SaveHost> make_save_host(Session& session, std::function<void()> written) {
-    return std::make_unique<SlotHost>(session, std::move(written));
+std::unique_ptr<ui::SaveHost> make_save_host(Session& session, std::function<void()> written,
+                                             std::shared_ptr<const ui::LoadArt> art) {
+    return std::make_unique<SlotHost>(session, std::move(art), std::move(written));
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_save_page(Session& session, std::function<void()> written) {
@@ -130,22 +135,21 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_save_page(Session& sessi
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::SaveScreen>(
-        std::move(*art), make_save_host(session, std::move(written)), session.language)};
+    return std::unique_ptr<ui::Screen>{
+        std::make_unique<ui::SaveScreen>(*art, make_save_host(session, std::move(written), *art), session.language)};
 }
 
 // ---- boxes about deleting -----------------------------------------------------------------------------------------
 
-std::string where_deleted_text(const Session& session) {
-    return session.language == Language::german
-               ? std::format(
-                     "Gelöschtes liegt im Ordner \"{}\" bei deinen Spielständen und lässt sich von dort noch "
-                     "laden.",
-                     kDeletedFolder)
-               : std::format(
-                     "What is deleted goes to the folder \"{}\" beside your saved games and can still be loaded "
-                     "from there.",
-                     kDeletedFolder);
+std::string where_deleted_text(const Session& session, std::size_t files) {
+    if (session.language == Language::german) {
+        return files == 1
+                   ? std::format("Er kommt in den Ordner \"{}\". LADEN kann ihn von dort öffnen.", kDeletedFolder)
+                   : std::format("Alles kommt in den Ordner \"{}\". LADEN kann es von dort öffnen.", kDeletedFolder);
+    }
+    return files == 1
+               ? std::format("It goes to the folder \"{}\". LOAD can open it from there.", kDeletedFolder)
+               : std::format("All of it goes to the folder \"{}\". LOAD can open it from there.", kDeletedFolder);
 }
 
 std::string not_deleted_text(const Session& session, const Deletion& deletion) {
@@ -192,20 +196,29 @@ std::string not_deleted_text(const Session& session, const Deletion& deletion) {
     return why + (de ? " Es wurde nichts gelöscht." : " Nothing was deleted.");
 }
 
-ui::Transition ask_about_save(Session& session, const ui::LoadLine& line, bool older,
-                              std::function<ui::Transition()> yes) {
-    const ui::SaveRow& row = line.row;
-    // Name and star date stand in the codes of the fonts already, the other words do not.
-    std::string text = codes(words(session, "Delete this saved game?", "Diesen Spielstand löschen?")) + " ";
-    text += row.state != ui::SaveRow::State::damaged
-                ? std::format("{} ({}, {})", row.name, codes(line.tag), row.stardate)
-                : codes(line.tag);
-    text += ". " + codes(where_deleted_text(session));
-    if (older) {
-        text += " " + codes(words(session, "The other, older file of this slot stays.",
-                                  "Die andere, ältere Datei dieses Platzes bleibt."));
+ui::Transition ask_about_save(Session& session, const std::shared_ptr<const ui::LoadArt>& art, const ui::LoadLine& line,
+                              int slot, bool older, std::function<ui::Transition()> yes) {
+    const bool known = line.row.state != ui::SaveRow::State::damaged;
+    ui::DeleteQuestion asked;
+    if (slot > 0) {
+        asked.question = session.language == Language::german ? std::format("Spielstand auf Platz {} löschen?", slot)
+                                                              : std::format("Delete the save in slot {}?", slot);
+    } else {
+        asked.question = words(session, "Delete this save?", "Diesen Spielstand löschen?");
     }
-    return ask_before_deleting(session, std::move(text), std::move(yes));
+    // A file that is no save has no name: then the question says which file it is.
+    asked.name = known ? line.row.name : codes(line.tag);
+    asked.lines = {known ? line.row.stardate + "   " + line.row.date : line.row.date};
+    if (slot == 0 && known) {
+        asked.lines.push_back(codes(line.tag));
+    }
+    asked.note = where_deleted_text(session, 1);
+    if (older) {
+        asked.note +=
+            " " + words(session, "The older file of this slot stays.", "Die ältere Datei dieses Platzes bleibt.");
+    }
+    return ui::Transition::push(
+        std::make_unique<ui::DeleteBoxScreen>(art, std::move(asked), std::move(yes), session.language));
 }
 
 }  // namespace openmoo2::app
