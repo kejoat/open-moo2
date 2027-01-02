@@ -143,12 +143,11 @@ void EditorScreen::draw_console_status(NativePainter& painter, const Places& at)
     }
     // Whether it is saved, above the goals.
     const std::string lamp = lamp_words();
-    painter.text(trouble ? kNotSaved : kSaved, {at.saved.x, at.saved.y + 4}, lamp, TextPlace::right);
     const std::int32_t beside =
         at.tabs.empty() ? at.goals.x + 8 + painter.width(kHeading, say({"What is there to do?", "Was ist zu tun?"}))
         : at.list_all.y < at.status.y ? at.list_all.x + at.list_all.w
                                       : at.tabs.back().x + at.tabs.back().w;
-    heard(painter, kSaved, lamp, at.saved.x - beside - 6);
+    draw_lamp_words(painter, trouble ? kNotSaved : kSaved, at.saved, lamp, at.saved.x - beside - 6, heard_);
 }
 
 void EditorScreen::draw_console_spot(NativePainter& painter, NativePainter& metal, const Places& at, const Spot& s) {
