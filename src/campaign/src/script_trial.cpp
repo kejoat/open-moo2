@@ -96,8 +96,11 @@ Turns turns_for(std::string_view script) {
 }
 
 // The first line of the script in which the word stands as a text of Lua, 0 = in none. A comment does not count: there
-// the quotation mark is gone in the code alone.
+// the quotation mark is gone in the code alone. Without a word, as for a wrong number, no line is known.
 std::uint32_t line_of(std::string_view script, std::string_view word) {
+    if (word.empty()) {
+        return 0;
+    }
     const std::string code = lua_code(script);
     for (const char quote : {'"', '\''}) {
         const std::string text = quote + std::string{word} + quote;

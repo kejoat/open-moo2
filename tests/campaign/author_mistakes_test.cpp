@@ -335,6 +335,19 @@ TEST_CASE("campaign checks: a message names the field and the line that are wron
     const std::string script = sentences_of(try_script(**package).problems);
     INFO(script);
     CHECK(contains(script, "script/main.lua, line 4"));
+    // A wrong number has no name that could be looked for: no line is better than that of an empty text.
+    for (auto& [name, text] : files.files) {
+        if (name == "script/main.lua") {
+            text = "local note, other = \"\", ''\non('turn_end', function()\n  act.give_technology('player', 0)\nend)";
+        }
+    }
+    const auto numbers = open_package(files);
+    REQUIRE(numbers.has_value());
+    const ScriptReport tried = try_script(**numbers);
+    REQUIRE_FALSE(tried.problems.empty());
+    INFO(sentences_of(tried.problems));
+    CHECK(tried.problems.front().file == "script/main.lua");
+    CHECK(tried.problems.front().line == 0);
 }
 
 TEST_CASE("campaign checks: every banner a player can take can be asked for", "[campaign]") {
