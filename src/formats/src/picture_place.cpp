@@ -81,18 +81,37 @@ constexpr std::array kGlobeTaken{Taken{32, 63}, Taken{96, 127}, Taken{144, 175}}
 // Fighters and the planets of the radar: 80 to 95 become the colours of a side.
 constexpr std::array kSideTaken{Taken{32, 63}, Taken{80, 127}, Taken{144, 175}, Taken{224, 255}};
 constexpr std::array kDesignTaken{Taken{161, 175}, Taken{192, 239}, Taken{255, 255}};
-constexpr std::array kShipTaken{Taken{161, 175}, Taken{240, 255}};
+// The ships of the empires have 1 to 31 and 192 to 223 only: the lists of the colony (build, refit) turn these into
+// greys (ui::ship_icon_sprite) and leave every other number to the colours of the colony.
+constexpr std::array kShipTaken{Taken{32, 191}, Taken{224, 255}};
 constexpr std::array kOtherShipTaken{Taken{161, 175}};
-constexpr std::array kPulseTaken{Taken{255, 255}};  // the frame round what the pointer is on
-constexpr std::array kNewsTaken{Taken{184, 247}};   // the picture of the story
-constexpr std::array kListTaken{Taken{144, 159}};   // the list of saved games of several players
-constexpr std::array kAppTaken{Taken{191, 255}};    // the picture of a technology in a report
-constexpr std::array kSceneTaken{Taken{0, 191}};    // in the laboratory: the scientist, the turning picture
+// From here on also the numbers that hold the colours of the empires 9 to 13 (ui::EmpireScreen::spare; a test holds
+// both lists together). 255: the frame round what the pointer is on.
+constexpr std::array kPulseTaken{Taken{243, 243}, Taken{254, 255}};
+constexpr std::array kRacesTaken{Taken{192, 206}, Taken{255, 255}};
+constexpr std::array kPlanetsTaken{Taken{208, 208}, Taken{214, 214}, Taken{232, 232}, Taken{244, 244}, Taken{250, 250}};
+constexpr std::array kColoniesTaken{Taken{45, 48}, Taken{61, 61}, Taken{73, 74}, Taken{254, 254}};
+constexpr std::array kAudienceTaken{Taken{226, 226}, Taken{228, 228}, Taken{232, 232}, Taken{237, 237},
+                                    Taken{246, 247}, Taken{249, 249}, Taken{251, 251}, Taken{254, 254}};
+constexpr std::array kBannerTaken{Taken{31, 34},   Taken{39, 40},   Taken{42, 42},   Taken{94, 95},   Taken{121, 123},
+                                  Taken{125, 125}, Taken{167, 167}, Taken{169, 173}, Taken{202, 205}, Taken{249, 255}};
+constexpr std::array kNewsTaken{Taken{184, 247}};  // the picture of the story
+// The list of saved games of several players (144 to 159), and their banners.
+constexpr std::array kListTaken{Taken{144, 159}, Taken{169, 169}, Taken{171, 171}, Taken{177, 177}, Taken{181, 182},
+                                Taken{186, 187}, Taken{196, 196}, Taken{199, 199}, Taken{201, 202}, Taken{208, 208},
+                                Taken{212, 213}, Taken{216, 216}, Taken{220, 220}, Taken{222, 224}, Taken{226, 228},
+                                Taken{242, 242}, Taken{244, 245}};
+// A report and the information screens: 191 to 255 is the picture of a technology.
+constexpr std::array kReportTaken{Taken{62, 63}, Taken{65, 66}, Taken{68, 69}, Taken{71, 74}, Taken{191, 255}};
+constexpr std::array kInfoTaken{Taken{47, 59}, Taken{61, 62}, Taken{191, 255}};
+constexpr std::array kSceneTaken{Taken{0, 191}};  // in the laboratory: the scientist, the turning picture
 constexpr std::array kScientistTaken{Taken{149, 255}};
 constexpr std::array kTurningTaken{Taken{0, 148}};
 constexpr std::array kAdvisorTaken{Taken{0, 148}, Taken{255, 255}};
 constexpr std::array kResearchTaken{Taken{192, 223}, Taken{239, 255}};
-constexpr std::array kPortraitTaken{Taken{128, 255}};  // what the portrait has left behind
+// What the portrait has left behind, and the banners.
+constexpr std::array kPortraitTaken{Taken{31, 34},   Taken{39, 40},   Taken{42, 42},  Taken{94, 95},
+                                    Taken{121, 123}, Taken{125, 125}, Taken{128, 255}};
 
 // Font palettes by screen: 0 the map and its lists, 1 the colony, 3 the battle, 4 the ship design, 5 the main menu, 9
 // the new game, 11 several players.
@@ -101,7 +120,7 @@ constexpr std::uint8_t kOwnColours = kNoBasePalette;
 // ---- the table: by archive, then by number; the rows of one picture stand together, the usual way first -------------
 constexpr std::array kPlaces{
     PicturePlace{"ANTAROOM.LBX", 1, 1, {0, kInvaders}},
-    PicturePlace{"APP_PICS.LBX", 0, 0, {0, kReport, kAppTaken}},
+    PicturePlace{"APP_PICS.LBX", 0, 0, {0, kReport, kReportTaken}},
     PicturePlace{"APP_PICS.LBX", 1, 211, {0, kScience, kSceneTaken}},
     PicturePlace{"BEAMS.LBX", 1, 152, {3, {}, kBattleTaken}},
     PicturePlace{"BLDG?.LBX", 0, 359, {1, kColony, kPulseTaken}},
@@ -147,19 +166,19 @@ constexpr std::array kPlaces{
     PicturePlace{"COLONY.LBX", 17, 18, {1, kColony, kPulseTaken}},
     PicturePlace{"COLONY2.LBX", 0, 17, {1, kColony, kPulseTaken}},
     PicturePlace{"COLONY2.LBX", 19, 26, {1, kColony, kPulseTaken}},
-    PicturePlace{"COLONY2.LBX", 27, 44, {1, kColoniesList}},
+    PicturePlace{"COLONY2.LBX", 27, 44, {1, kColoniesList, kColoniesTaken}},
     PicturePlace{"COLONY2.LBX", 46, 48, {kOwnColours, kPopupIcons}},
     PicturePlace{"COLONY2.LBX", 49, 49, {1, kColony, kPulseTaken}},
     PicturePlace{"COLONY2.LBX", 51, 51, {kOwnColours, {}}},
     PicturePlace{"COLONY2.LBX", 52, 52, {1, kColony, kPulseTaken}},
-    PicturePlace{"COLONY2.LBX", 52, 52, {1, kColoniesList}},
+    PicturePlace{"COLONY2.LBX", 52, 52, {1, kColoniesList, kColoniesTaken}},
     PicturePlace{"COLPUPS.LBX", 1, 2, {1, kColony, kPulseTaken}},
     PicturePlace{"COLPUPS.LBX", 4, 6, {1, kColony, kPulseTaken}},
     PicturePlace{"COLPUPS.LBX", 9, 9, {1, kColony, kPulseTaken}},
     PicturePlace{"COLPUPS.LBX", 16, 17, {1, kColony, kPulseTaken}},
     PicturePlace{"COLPUPS.LBX", 19, 22, {1, kColony, kPulseTaken}},
     PicturePlace{"COLROADS.LBX", 0, 155, {1, kColony, kPulseTaken}},
-    PicturePlace{"COLSUM.LBX", 0, 20, {1, kColoniesList}},
+    PicturePlace{"COLSUM.LBX", 0, 20, {1, kColoniesList, kColoniesTaken}},
     PicturePlace{"COLSYSDI.LBX", 11, 60, {1, kColony, kPulseTaken}},
     PicturePlace{"COLSYSDI.LBX", 62, 65, {1, kColony, kPulseTaken}},
     PicturePlace{"COLVEGGI.LBX", 0, 103, {1, kColony, kPulseTaken}},
@@ -173,19 +192,19 @@ constexpr std::array kPlaces{
     PicturePlace{"COUNCIL.LBX", 1, 196, {0, kCouncil}},
     PicturePlace{"DESIGN.LBX", 0, 18, {4, {}, kDesignTaken}},
     PicturePlace{"DESIGN.LBX", 21, 71, {4, {}, kDesignTaken}},
-    PicturePlace{"DIPLOMAT.LBX", 13, 14, {0, one(kRooms, 0)}},
-    PicturePlace{"DIPLOMAT.LBX", 15, 16, {0, one(kRooms, 1)}},
-    PicturePlace{"DIPLOMAT.LBX", 17, 18, {0, one(kRooms, 2)}},
-    PicturePlace{"DIPLOMAT.LBX", 19, 20, {0, one(kRooms, 3)}},
-    PicturePlace{"DIPLOMAT.LBX", 21, 22, {0, one(kRooms, 4)}},
-    PicturePlace{"DIPLOMAT.LBX", 23, 24, {0, one(kRooms, 5)}},
-    PicturePlace{"DIPLOMAT.LBX", 25, 26, {0, one(kRooms, 6)}},
-    PicturePlace{"DIPLOMAT.LBX", 27, 28, {0, one(kRooms, 7)}},
-    PicturePlace{"DIPLOMAT.LBX", 29, 30, {0, one(kRooms, 8)}},
-    PicturePlace{"DIPLOMAT.LBX", 31, 32, {0, one(kRooms, 9)}},
-    PicturePlace{"DIPLOMAT.LBX", 33, 34, {0, one(kRooms, 10)}},
-    PicturePlace{"DIPLOMAT.LBX", 35, 36, {0, one(kRooms, 11)}},
-    PicturePlace{"DIPLOMAT.LBX", 37, 38, {0, one(kRooms, 12)}},
+    PicturePlace{"DIPLOMAT.LBX", 13, 14, {0, one(kRooms, 0), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 15, 16, {0, one(kRooms, 1), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 17, 18, {0, one(kRooms, 2), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 19, 20, {0, one(kRooms, 3), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 21, 22, {0, one(kRooms, 4), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 23, 24, {0, one(kRooms, 5), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 25, 26, {0, one(kRooms, 6), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 27, 28, {0, one(kRooms, 7), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 29, 30, {0, one(kRooms, 8), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 31, 32, {0, one(kRooms, 9), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 33, 34, {0, one(kRooms, 10), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 35, 36, {0, one(kRooms, 11), kAudienceTaken}},
+    PicturePlace{"DIPLOMAT.LBX", 37, 38, {0, one(kRooms, 12), kAudienceTaken}},
     PicturePlace{"EVENTS.LBX", 1, 37, {0, kNews, kNewsTaken}},
     PicturePlace{"FLEET.LBX", 0, 110, {0, {}, kMapTaken}},
     PicturePlace{"FLTICONS.LBX", 0, 12, {3, {}, kBattleTaken}},
@@ -195,9 +214,9 @@ constexpr std::array kPlaces{
     PicturePlace{"GAME.LBX", 20, 25, {5, kMenuLoad}},
     PicturePlace{"GAME.LBX", 27, 29, {0, kMap, kMapTaken}},
     PicturePlace{"GSTAR.LBX", 1, 11, {0, kMap, kMapTaken}},
-    PicturePlace{"GSTAR.LBX", 23, 32, {1, kColoniesList}},
+    PicturePlace{"GSTAR.LBX", 23, 32, {1, kColoniesList, kColoniesTaken}},
     PicturePlace{"INBOX.LBX", 0, 1, {kOwnColours, kInbox}},
-    PicturePlace{"INFO.LBX", 0, 25, {0, kInformation, kAppTaken}},
+    PicturePlace{"INFO.LBX", 0, 25, {0, kInformation, kInfoTaken}},
     PicturePlace{"LOGO.LBX", 0, 1, {kOwnColours, {}}},
     PicturePlace{"MAINMENU.LBX", 0, 1, {5, kMenu}},
     PicturePlace{"MAINMENU.LBX", 3, 20, {5, kMenu}},
@@ -221,25 +240,25 @@ constexpr std::array kPlaces{
     PicturePlace{"PATCH13.LBX", 0, 0, {9, kOwnRace, kPortraitTaken}},
     PicturePlace{"PATCH13.LBX", 1, 1, {9, kRaceChoice}},
     PicturePlace{"PLANETS.LBX", 0, 29, {1, kColony, kPulseTaken}},
-    PicturePlace{"PLNTSUM.LBX", 0, 83, {0, kPlanetsList}},
+    PicturePlace{"PLNTSUM.LBX", 0, 83, {0, kPlanetsList, kPlanetsTaken}},
     PicturePlace{"RACEICON.LBX", 0, 170, {1, kColony, kPulseTaken}},
-    PicturePlace{"RACEICON.LBX", 0, 170, {1, kColoniesList}},
+    PicturePlace{"RACEICON.LBX", 0, 170, {1, kColoniesList, kColoniesTaken}},
     PicturePlace{"RACEICON.LBX", 0, 170, {1, kBuild, kPulseTaken}},
     PicturePlace{"RACEICON.LBX", 0, 170, {kOwnColours, kPopupIcons}},
     PicturePlace{"RACEOPT.LBX", 0, 0, {9, kSettings}},
     PicturePlace{"RACEOPT.LBX", 0, 0, {9, kRaceChoice}},
-    PicturePlace{"RACEOPT.LBX", 0, 0, {9, kBanners}},
+    PicturePlace{"RACEOPT.LBX", 0, 0, {9, kBanners, kBannerTaken}},
     PicturePlace{"RACEOPT.LBX", 1, 6, {9, kOwnRace, kPortraitTaken}},
-    PicturePlace{"RACERPRT.LBX", 0, 9, {0, kReport, kAppTaken}},
-    PicturePlace{"RACES.LBX", 0, 3, {0, kRaces, kPulseTaken}},
-    PicturePlace{"RACES.LBX", 5, 63, {0, kRaces, kPulseTaken}},
-    PicturePlace{"RACES.LBX", 32, 58, {0, kReport, kAppTaken}},
+    PicturePlace{"RACERPRT.LBX", 0, 9, {0, kReport, kReportTaken}},
+    PicturePlace{"RACES.LBX", 0, 3, {0, kRaces, kRacesTaken}},
+    PicturePlace{"RACES.LBX", 5, 63, {0, kRaces, kRacesTaken}},
+    PicturePlace{"RACES.LBX", 32, 58, {0, kReport, kReportTaken}},
     PicturePlace{"RACESEL.LBX", 0, 29, {9, kRaceChoice}},
-    PicturePlace{"RACESEL.LBX", 32, 32, {9, kBanners}},
-    PicturePlace{"RACESEL.LBX", 32, 32, {9, kBannersOwnRace}},
+    PicturePlace{"RACESEL.LBX", 32, 32, {9, kBanners, kBannerTaken}},
+    PicturePlace{"RACESEL.LBX", 32, 32, {9, kBannersOwnRace, kBannerTaken}},
     PicturePlace{"RACESEL.LBX", 33, 33, {9, kRaceChoice}},
-    PicturePlace{"RACESEL.LBX", 34, 137, {9, kBanners}},
-    PicturePlace{"RACESEL.LBX", 34, 137, {9, kBannersOwnRace}},
+    PicturePlace{"RACESEL.LBX", 34, 137, {9, kBanners, kBannerTaken}},
+    PicturePlace{"RACESEL.LBX", 34, 137, {9, kBannersOwnRace, kBannerTaken}},
     PicturePlace{"REFITPUP.LBX", 0, 4, {1, kBuild, kPulseTaken}},
     PicturePlace{"SCIENCE.LBX", 1, 2, {0, kScience, kSceneTaken}},
     PicturePlace{"SCORE.LBX", 0, 14, {0, kScore}},
