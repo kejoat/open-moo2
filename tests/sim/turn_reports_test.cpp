@@ -226,6 +226,7 @@ TEST_CASE("messages: which kinds open the summary") {
     };
     CHECK(opens(MessageKind::treasury, true));
     CHECK(opens(MessageKind::colony_lost, true));
+    CHECK(opens(MessageKind::election_war, true));  // nothing else tells of that war (#2326)
     CHECK_FALSE(opens(MessageKind::flux, false));
     CHECK_FALSE(opens(MessageKind::anomaly, false));
     CHECK(opens(MessageKind::treaty, false));
