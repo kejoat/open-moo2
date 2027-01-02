@@ -504,6 +504,33 @@ TEST_CASE("mod orders: what binds needs a press of its own and his yes", "[app][
     }
 }
 
+TEST_CASE("mod orders: what the game does not sell is refused before the question (#3038)",
+          "[app][mods][script][orders]") {
+    constexpr std::size_t kBarracks = 2;
+    Orders g("mod-orders-sell", "if act.sell(1, n) then return end act.tax(30)");
+    g.allow();
+    app::WindowKeys keys;
+    (void)g.facts(keys);
+    const std::uint16_t colony = keys.colonies.at(0);
+    auto save = std::make_shared<save::SaveFile>(*g.session.save);
+    save->colonies.at(colony).raw[save::kColonyBuildingOffset + sim::kCapitalBuilding] = 1;
+    save->colonies.at(colony).raw[save::kColonyBuildingOffset + kBarracks] = 1;
+    g.session.save = save;
+    g.session.undo.observe(g.session);
+    // The capital building: no question, and the script hears it.
+    const ModOrders never = g.press(sim::kCapitalBuilding);
+    CHECK_FALSE(never.waits.has_value());
+    CHECK(g.tax() == 30);
+    // Another one is asked about, sold at a yes, and then it is the only one of this turn.
+    const ModOrders asked = g.press(kBarracks);
+    REQUIRE(asked.waits.has_value());
+    CHECK(app::give_agreed_order(g.session, asked).given == 1);
+    save = std::make_shared<save::SaveFile>(*g.session.save);
+    save->colonies.at(colony).raw[save::kColonyBuildingOffset + kBarracks] = 1;
+    g.session.save = save;
+    CHECK_FALSE(g.press(kBarracks).waits.has_value());
+}
+
 // ---- by itself ----
 
 TEST_CASE("mod orders: by itself once in a turn, whatever is saved, loaded, taken back or switched",

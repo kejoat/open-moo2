@@ -33,7 +33,6 @@ constexpr int kZonePlanetColony = 0x00;
 constexpr int kZonePlanetStar = 0x02;
 constexpr int kZoneColonyPlanet = 0x02;
 constexpr int kZoneShipTurns = 0x6D;
-constexpr int kCapitalBuilding = 9;
 // The colony's way with its conquered people.
 constexpr int kKillConquered = 0;
 constexpr int kIntegrate = 3;

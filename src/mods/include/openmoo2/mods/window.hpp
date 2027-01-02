@@ -67,6 +67,7 @@ struct OrderFacts {
         std::vector<std::int64_t> buildings{};  // rising
         std::optional<std::int64_t> price{};    // of the first item, BC; empty = it cannot be bought
         std::array<std::int64_t, 3> people{};   // farmers, workers, scientists
+        bool sold = false;                      // one of its buildings was sold this turn: no other one goes
         bool offered = false;                   // `can_build` and `price` were fetched
     };
     struct Star {

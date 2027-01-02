@@ -215,8 +215,12 @@ TEST_CASE("mod orders: each order of the list, right and wrong", "[mods][script]
     CHECK(refused("act.declare_war(2)"));
     CHECK(one("act.scrap(1)") == mods::WindowOrder{.kind = Kind::scrap, .thing = 1});
     CHECK(refused("act.scrap(2)"));
-    CHECK(one("act.sell(1, 9)") == mods::WindowOrder{.kind = Kind::sell, .thing = 1, .amount = 9});
+    CHECK(one("act.sell(1, 5)") == mods::WindowOrder{.kind = Kind::sell, .thing = 1, .amount = 5});
     CHECK(refused("act.sell(1, 3)"));
+    CHECK(refused("act.sell(1, 9)"));  // it stands there, and the game never sells it (#3038)
+    mods::WindowFacts sold = facts();
+    sold.orders->colonies[0].sold = true;
+    CHECK(asked("assert(act.sell(1, 5) == false)", sold).orders.empty());
     CHECK(one("act.dismiss(2)") == mods::WindowOrder{.kind = Kind::dismiss, .thing = 2});
     CHECK(refused("act.dismiss(3)"));
     // And everything that binds is known as such by the program, too.

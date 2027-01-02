@@ -149,7 +149,8 @@ std::vector<std::int16_t> offered(const sim::BuildScreenView& view) {
 // What stands in the lists of his colonies, which buildings they have and what their people do: out of the records.
 void fill_colonies(const save::SaveFile& copy, const sim::ColoniesListView& colonies, mods::OrderFacts& out,
                    WindowKeys& keys) {
-    constexpr std::size_t kQueue = 0x115;
+    constexpr std::size_t kQueue = 0x115, kSoldAt = 0x167;  // the stardate of the last sale
+    const auto today = static_cast<std::uint16_t>(save::full_stardate(copy));
     for (const sim::ColoniesListRow& row : colonies.rows) {
         mods::OrderFacts::Colony& colony = out.colonies.emplace_back();
         std::vector<std::int16_t>& codes = keys.lists.emplace_back();
@@ -168,6 +169,7 @@ void fill_colonies(const save::SaveFile& copy, const sim::ColoniesListView& colo
                 colony.buildings.push_back(id);
             }
         }
+        colony.sold = (raw[kSoldAt] | static_cast<unsigned>(raw[kSoldAt + 1]) << 8U) == today;
         for (const sim::PopSight& pop : row.view.pops) {
             if (pop.employed && pop.job < colony.people.size()) {
                 ++colony.people.at(pop.job);

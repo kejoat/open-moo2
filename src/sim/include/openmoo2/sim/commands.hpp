@@ -363,6 +363,7 @@ struct ScrapFreighters {
 
 // A building or satellite is sold for half its price (docs/re/colony-screen.md "Orders on the screen"): one per colony
 // and turn. building_refund (colony_orders.hpp) tells the price beforehand.
+inline constexpr std::uint8_t kCapitalBuilding = 9;  // never for sale
 struct SellBuilding {
     std::uint16_t colony = 0;
     std::uint8_t building = 0;  // building id 1..48

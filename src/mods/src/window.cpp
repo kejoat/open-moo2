@@ -360,8 +360,12 @@ private:
             case Function::scrap:
                 return no(entry(o.fleets, args[0]) == nullptr, "he has no such fleet");
             case Function::sell:
-                return c == nullptr ? std::string{kNoColony}
-                                    : no(!has(c->buildings, number(1)), "the building does not stand there");
+                if (c == nullptr || !has(c->buildings, number(1))) {
+                    return std::string{c == nullptr ? kNoColony : "the building does not stand there"};
+                }
+                return number(1) == sim::kCapitalBuilding
+                           ? std::string{"the game never sells the capital building"}
+                           : no(c->sold, "one of its buildings was sold this turn already");
             case Function::dismiss:
                 return no(entry(o.leaders, args[0]) == nullptr, "he has no such leader");
             default:

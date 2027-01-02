@@ -746,7 +746,7 @@ end)
 | `people` | colonists to another work in the same colony | yes |
 | `send` | a fleet in orbit, to a star that he has explored, with no danger he knows of and no colony of anybody else; never with an order to settle | yes, a guard stays |
 | `post` | a colony leader of his to a colony or to the pool | yes |
-| `declare_war`, `scrap`, `sell`, `dismiss` | an empire he knows (the war begins at the end of the turn); all ships of a fleet; a building; a leader | never |
+| `declare_war`, `scrap`, `sell`, `dismiss` | an empire he knows (the war begins at the end of the turn); all ships of a fleet; a building that the game sells (never the capital building, and one in a colony and turn); a leader | never |
 
 - **What binds** (the last row) needs a press with this one order and nothing beside it, and then the program's own question, in its own words with the names of the game. Enter alone is no yes, and when the game is another one at the answer nothing is given.
 - **Later, when somebody asks for it:** treaties, gifts and demands, because the answer of another empire is a scene of its own with an offer in return; founding and giving up a colony, because a colony ship has the game's own question already.
