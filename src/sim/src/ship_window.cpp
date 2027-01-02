@@ -150,7 +150,12 @@ ShipWindowView campaign_ship_window(TurnState& ts, const TurnRules& rules, int s
     r.w16(0, kPicture, r.u8(0, sf::hull_class) == kLargestHull ? kLargestPicture : ts.ships.i8(ship, kShPicture));
     const int owner = r.u8(0, sf::owner);
     fill_damaged_values(r, rules.combat, !layout_of(ts.players).special(owner) && ts.players.u8(owner, kPlFast) != 0);
-    const ShipDetails d = ship_details(ts, rules, ship);
+    // The original uses the fleet panel's undamaged defence. With modded ship speed, use the displayed speed.
+    const bool own_speed = rules.combat.speed_bonus[2] != battle_rule_defaults::speed_bonus.values[2] ||
+                           rules.combat.speed_bonus[3] != battle_rule_defaults::speed_bonus.values[3] ||
+                           rules.combat.minimum_speed != battle_rule_defaults::minimum_speed.values;
+    const ShipDetails d =
+        ship_details(ts, rules, ship, own_speed ? std::optional<int>{r.i16(0, sf::speed)} : std::nullopt);
     r.w16(0, sf::beam_attack, d.attack);
     r.w16(0, sf::beam_defence, d.defence);
     r.w16(0, sf::missile_defence, d.evasion);
