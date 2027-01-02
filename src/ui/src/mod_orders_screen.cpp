@@ -199,7 +199,8 @@ void ModOrdersScreen::draw(Surface& surface) {
         const auto room =
             static_cast<std::size_t>(std::max((field.y + field.h - kBelow - (top + kWordsDown)) / kPitch, 1));
         std::vector<std::string> lines = wrap_paragraphs(painter, book_look::kText, note_.words, right - left);
-        lines.resize(std::min(lines.size(), room));
+        left_out_ = lines.size() - std::min(lines.size(), room);
+        lines.resize(lines.size() - left_out_);
         for (std::size_t i = 0; i < lines.size(); ++i) {
             // Wrapped lines are in the signs of the fonts already: line(), not text().
             painter.line(book_look::kText, {left, top + kWordsDown + static_cast<std::int32_t>(i) * kPitch}, lines[i]);

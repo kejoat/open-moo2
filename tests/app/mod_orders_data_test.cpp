@@ -441,6 +441,86 @@ TEST_CASE("orders of a mod: the sign of a long start of a turn, and the program 
     fs::remove_all(root, gone);
 }
 
+// The longest notes there are, in each of the states its buttons lead to: no line of them is missing.
+TEST_CASE(
+    "orders of a mod: all words of the note are seen, also after STOP and a TAKE BACK that failed (#2847, needs "
+    "MOO2_LBX_DIR)",
+    "[app][mods][script][orders][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    OnMap on(dir, {steward()}, 52);
+    REQUIRE(on.s.mod_scripts);
+    Window window{.on = on};
+    const mods::Mod& mod = *on.s.mod_scripts->at(0).mod;
+    for (const Language language : {Language::english, Language::german}) {
+        on.s.language = language;
+        const bool german = language == Language::german;
+        for (const render::Size canvas : kSizes) {
+            window.size = canvas;
+            for (const bool by_itself : {true, false}) {
+                app::ModOrders orders{.by_itself = by_itself, .given = 120, .spent = 123'456, .left = 1'234'567};
+                orders.lines.resize(240, {.text = "a"});
+                orders.warning =
+                    by_itself ? (german ? "Zu viele Befehle hätten Schulden oder Hunger gebracht. Der Rest wurde nicht "
+                                          "versucht."
+                                        : "Too many orders would have brought debts or famine. The rest was not tried.")
+                    : german  ? "Das führt in 1234 Spielzügen zu Schulden. Das führt zu einer Hungersnot."
+                              : "This leads to debts in 1234 turns. This leads to famine.";
+                orders.can_go_back = true;  // the game has another state than the note thinks: it cannot go back
+                for (const bool stop_first : {true, false}) {
+                    CAPTURE(german, canvas.w, by_itself, stop_first);
+                    app::switch_orders(on.s, mod, by_itself ? OrderSwitch::my_turn : OrderSwitch::press, true);
+                    window.lay_out();
+                    auto note = app::orders_note(on.s, orders);
+                    REQUIRE(note.has_value());
+                    on.game.stack.request(std::move(*note));
+                    settle(on.game.stack);
+                    REQUIRE(on.top() == "mod-orders");
+                    rest(on);
+                    const auto* screen = dynamic_cast<const ui::ModOrdersScreen*>(on.game.stack.top());
+                    const auto seen = [&](std::string_view state) {
+                        window.picture_of_all(std::format("note-longest-{}-{}-{}x{}-{}{}", by_itself ? "turn" : "press",
+                                                          state, canvas.w, canvas.h, german ? "de" : "en",
+                                                          stop_first ? "" : "-2"));
+                        INFO(state << ": " << screen->note().words);
+                        CHECK(screen->left_out() == 0);
+                        return screen->note().words;
+                    };
+                    (void)seen("first");
+                    const auto stop = [&] {
+                        const render::Rect b = screen->button(ui::ModOrdersButton::stop);
+                        const render::Point p = screen->in_picture(render::Point{b.x + b.w / 2, b.y + b.h / 2});
+                        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                            on.game.stack.handle({.type = type, .pos = p, .button = ui::MouseButton::left});
+                        }
+                        const std::string words = seen("stopped");
+                        CHECK(words.ends_with(by_itself ? (german ? "Von selbst gibt er jetzt keine Befehle mehr."
+                                                                  : "It gives no more orders by itself.")
+                                              : german  ? "Seine Knöpfe geben jetzt keine Befehle mehr."
+                                                        : "Its buttons give no more orders."));
+                    };
+                    const auto back = [&] {
+                        on.letter('u');
+                        CHECK(seen("kept").find(german ? "Das geht nicht mehr: " : "cannot be taken back any more") !=
+                              std::string::npos);
+                    };
+                    if (stop_first) {
+                        stop();
+                        back();
+                    } else {
+                        back();
+                        stop();
+                    }
+                    press(on.game.stack, ui::Key::escape);
+                    REQUIRE(on.top() == "galaxy-map");
+                }
+            }
+        }
+    }
+}
+
 // The words of the note go through the wrapping of lines, which gives the signs of the fonts: an umlaut once came out
 // as a question mark and took the letters behind it along. Each window must draw what a plain text in its place is.
 TEST_CASE("orders of a mod: umlauts in every text of the note (needs MOO2_LBX_DIR)",
