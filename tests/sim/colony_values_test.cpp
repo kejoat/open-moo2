@@ -650,6 +650,35 @@ TEST_CASE("colony values: a mod's highest numbers stop at the ends of the colony
     }
 }
 
+// The people alone pass 16 bits, and no building hides it by filling the field again.
+TEST_CASE("colony values: the box of a job ends where its field does when people alone pass it (#2943)",
+          "[economy][limits][mods]") {
+    for (int job = 0; job < 3; ++job) {
+        CAPTURE(job);
+        EconomyRules rules = classic_economy_rules();
+        without_buildings(rules);
+        rules.stop_sums = true;
+        rules.mineral_industry.fill(100);
+        rules.tech_barren_food = 20;
+        rules.building_farmer_food.fill(20);
+        rules.scientist_research = 100;
+        rules.government_food.fill(100);
+        rules.government_industry.fill(100);
+        rules.government_research.fill(100);
+        rules.tech_morale = 50;
+        rules.building_morale.fill(50);
+        rules.pollution_loss_percent = 0;
+        Colony c(rules, std::vector<std::uint32_t>(42, person(0, job)));
+        for (int b = 3; b < 15; ++b) {
+            c.build(b);
+        }
+        c.research(195);
+        // 42 people with 100, 20 times as much by government and morale: more than 50,000, of food half of it.
+        const int made = c.field(job == 0 ? kFood : job == 1 ? kIndustry : kResearch);  // compares the boxes, too
+        CHECK(made == (job == 0 ? 25935 : 32767));
+    }
+}
+
 // The largest game: 250 colonies of one empire with the highest numbers, in the original's tables and in longer ones.
 TEST_CASE("colony values: the sums of the largest empire stay sums with a mod's numbers (#2943)",
           "[economy][limits][mods]") {
