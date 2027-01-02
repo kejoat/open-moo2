@@ -427,6 +427,20 @@ TEST_CASE("weapon mods: the design prices arcs and racks from their own rows", "
     CHECK(design.weapon_cost(14, 1, 0x10, 5, 0) > missile_cost);
 }
 
+TEST_CASE("review 2948 again: missile racks do not change bomb or interceptor durability", "[ship_design]") {
+    DesignRules rules = classic_rules().design;
+    DesignState state;
+    const ShipDesign design(rules, state);
+    const auto bomb = design.weapon_space_no_mini(21, 0x10, 10, 0);
+    const auto interceptor = design.weapon_space_no_mini(0x21, 0x10, 20, 0);
+    const auto missile = design.weapon_space_no_mini(14, 0x10, 10, 0);
+    rules.rack_space[2] += 20;
+    rules.rack_space[4] += 30;
+    CHECK(design.weapon_space_no_mini(21, 0x10, 10, 0) == bomb);
+    CHECK(design.weapon_space_no_mini(0x21, 0x10, 20, 0) == interceptor);
+    CHECK(design.weapon_space_no_mini(14, 0x10, 10, 0) == missile + 20);
+}
+
 TEST_CASE("ship design: the port reproduces the model on the generated cases", "[ship_design]") {
     const auto rules = classic_rules();
     int ops = 0;

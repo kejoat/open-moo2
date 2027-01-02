@@ -253,7 +253,14 @@ std::int64_t ShipDesign::weapon_space(int p, int wid, int count, int arc, int am
 std::int64_t ShipDesign::weapon_space_no_mini(int wid, int arc, int ammo, int mods) const {
     // unlike the design screen's space, the ammunition adds for every kind and both steps truncate
     const int kind = static_cast<int>(at(r_.weapon, wid, 1));
-    const std::int64_t base = at(r_.weapon, wid, 2) + r_.space_for_rack(ammo & 0xFFFF);
+    const int word = ammo & 0xFFFF;
+    int ammo_space = 0;
+    if (kind == 1) {
+        ammo_space = r_.space_for_rack(word);
+    } else if (const auto rack = std::ranges::find(kDesignRacks, word); rack != kDesignRacks.end()) {
+        ammo_space = battle_rule_defaults::rack_space.values[static_cast<std::size_t>(rack - kDesignRacks.begin())];
+    }
+    const std::int64_t base = at(r_.weapon, wid, 2) + ammo_space;
     const std::int64_t v = static_cast<std::int64_t>(special_mods(mods).second) * base / 100;
     return within16(r_.stop_sums, (arc_bonus(r_.arc_space, kind, arc) + 100 + regular_mods(mods).second) * v / 100);
 }
