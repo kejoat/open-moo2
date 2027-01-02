@@ -231,6 +231,51 @@ TEST_CASE("mod pictures: an open map shows them at once (#2945)", "[app][mods][p
     CHECK(map.art()->frame->bytes.front() == 1);
 }
 
+// An author's folder: decoding all its pictures at each look would make him wait, and a change must be seen.
+TEST_CASE("mod pictures: a folder is read anew only when something in it has changed (#2945)",
+          "[app][mods][pictures]") {
+    Player p;
+    const fs::path folder = p.root / "mods" / "mine";
+    const auto write = [&](const std::string& name, const std::string& text) {
+        fs::create_directories((folder / name).parent_path());
+        std::ofstream(folder / name, std::ios::binary) << text;
+    };
+    // As if all was written a while ago: what is fresh is always read, for it may change within a tick of the clock.
+    const auto age = [&](std::chrono::seconds by) {
+        for (const auto& entry : fs::recursive_directory_iterator(folder)) {
+            fs::last_write_time(entry.path(), fs::file_time_type::clock::now() - by);
+        }
+        fs::last_write_time(folder, fs::file_time_type::clock::now() - by);
+    };
+    for (const auto& [name, text] : mod_files("test.mine", "")) {
+        write(name, text);
+    }
+    write("pictures/buffer0/148.png", png(7, 33));
+    p.session.mods = {"test.mine:folder"};
+    p.look();
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 33);
+    int reads = app::mods_read();
+    p.look();
+    CHECK(app::mods_read() > reads);  // fresh
+    age(std::chrono::seconds{60});
+    p.look();
+    reads = app::mods_read();
+    p.look();
+    p.look();
+    CHECK(app::mods_read() == reads);
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 33);
+    write("pictures/buffer0/148.png", png(7, 44));
+    p.look();
+    CHECK(app::mods_read() == reads + 1);
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 44);
+    // Another name with the same size and time, and one that is gone.
+    age(std::chrono::seconds{60});
+    p.look();
+    fs::rename(folder / "pictures" / "buffer0" / "148.png", folder / "pictures" / "buffer0" / "148-1.png");
+    p.look();
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 100);
+}
+
 TEST_CASE("mod pictures: a mod that another program holds is looked for again (#2945)",
           "[app][mods][pictures][files]") {
     Player p;

@@ -201,6 +201,7 @@ struct KeptMod {
     std::uintmax_t size = 0;
     std::filesystem::file_time_type time{};
     std::string checked{};  // the tables and the data it was checked against
+    std::string content{};  // of a folder: what lies in it, see state_of
     ModFile file{};
 };
 
@@ -216,8 +217,40 @@ std::string measure_of(const Session& session) {
                           : std::string{});
 }
 
-// The same from what was kept. A folder is always read anew, for nothing says that a file in it has changed. `heads`:
-// it need not be read to its end.
+// Name, size and time of everything in an author's folder, and the time of the newest. Nothing = it cannot be said, or
+// there is too much in it: then the folder is read anew.
+struct FolderState {
+    std::string content{};
+    std::filesystem::file_time_type newest{std::filesystem::file_time_type::min()};
+};
+std::optional<FolderState> state_of(const std::filesystem::path& folder) {
+    constexpr std::size_t kMostSeen = 2 * package::kMostEntries;
+    FolderState out;
+    std::vector<std::string> lines;
+    std::error_code ec;
+    for (std::filesystem::recursive_directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code one;
+        const bool file = it->is_regular_file(one);
+        const std::uintmax_t size = file && !one ? it->file_size(one) : 0;
+        const auto time = one ? std::filesystem::file_time_type{} : std::filesystem::last_write_time(it->path(), one);
+        if (one || lines.size() == kMostSeen) {
+            return std::nullopt;
+        }
+        out.newest = std::max(out.newest, time);
+        lines.push_back(std::format("{}|{}|{}\n", path_to_text(it->path()), size, time.time_since_epoch().count()));
+    }
+    if (ec) {
+        return std::nullopt;
+    }
+    std::ranges::sort(lines);
+    for (const std::string& line : lines) {
+        out.content += line;
+    }
+    return out;
+}
+
+// The same from what was kept. A folder is the same while everything in it has its name, size and time. `heads`: it
+// need not be read to its end.
 ModFile read_file(const std::filesystem::path& path, const Session& session, const std::string& measure, bool named,
                   bool heads, const std::shared_ptr<Patience>& patience) {
     // A file that was written a moment ago could change once more within the same tick of the clock of the disk.
@@ -226,13 +259,18 @@ ModFile read_file(const std::filesystem::path& path, const Session& session, con
     std::error_code ec;
     const bool file = std::filesystem::is_regular_file(path, ec);
     const std::uintmax_t size = file ? std::filesystem::file_size(path, ec) : 0;
-    const auto time = file && !ec ? std::filesystem::last_write_time(path, ec) : std::filesystem::file_time_type{};
-    if (!file || ec || named) {
+    const auto folder = !file && std::filesystem::is_directory(path, ec) ? state_of(path) : std::nullopt;
+    const auto time = folder        ? folder->newest
+                      : file && !ec ? std::filesystem::last_write_time(path, ec)
+                                    : std::filesystem::file_time_type{};
+    const std::string content = folder ? folder->content : std::string{};
+    if ((!file && !folder) || ec || (named && file)) {
         return read_anew(path, session, named, false, patience);
     }
     if (const auto at = kept.find(path); at != kept.end()) {
         const KeptMod& k = at->second;
-        if (k.size == size && k.time == time && k.checked == measure && (heads || !k.file.heads)) {
+        if (k.size == size && k.time == time && k.content == content && k.checked == measure &&
+            (heads || !k.file.heads)) {
             return k.file;
         }
         kept.erase(at);
@@ -242,7 +280,7 @@ ModFile read_file(const std::filesystem::path& path, const Session& session, con
         if (kept.size() >= 2 * kMostMods) {
             kept.clear();
         }
-        kept.emplace(path, KeptMod{.size = size, .time = time, .checked = measure, .file = out});
+        kept.emplace(path, KeptMod{.size = size, .time = time, .checked = measure, .content = content, .file = out});
     }
     return out;
 }

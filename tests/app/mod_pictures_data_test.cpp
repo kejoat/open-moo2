@@ -24,6 +24,7 @@
 #include "../test_tmp.hpp"
 #include "largest_game.hpp"
 #include "new_game_walk.hpp"
+#include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/own_names.hpp"
 #include "openmoo2/app/replay_player.hpp"
@@ -278,6 +279,41 @@ TEST_CASE("mod pictures: the main menu and the map show any painting, open ones 
         game.stack.pictures_changed();
         CHECK((dots(game.stack) == painted));
     }
+    fs::remove_all(root);
+}
+
+// The window below the window Mods: its frame, too, is another one at once, and the old one again without the mod.
+TEST_CASE("mod pictures: the open window Options changes whole (needs MOO2_LBX_DIR)", "[app][mods][pictures][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-pictures-options");
+    Menu game(data_dir(), save::SidecarMode::modern);
+    app::Session& s = game.session;
+    auto options = app::open_options_screen(s);
+    REQUIRE(options);
+    game.stack.push(std::move(*options));
+    settle(game.stack);
+    // The corners belong to the frame alone.
+    const auto corners = [&] {
+        const auto all = dots(game.stack);
+        return std::vector<std::uint8_t>{all.begin(), all.begin() + 640 * 20};
+    };
+    const auto before = corners();
+    std::mt19937 dice(260);
+    test::ModFiles pictures;
+    {
+        content::PictureBook book(*s.files);
+        pictures.push_back(noise(book, {"MULTIGM.LBX", 0}, dice));
+    }
+    switch_on(game.options, s, root / "mods", pictures);
+    game.stack.pictures_changed();
+    const auto painted = corners();
+    CHECK((painted != before));
+    s.mods.clear();
+    CHECK_FALSE(app::use_own_names(game.options, s));
+    game.stack.pictures_changed();
+    CHECK((corners() == before));
     fs::remove_all(root);
 }
 
