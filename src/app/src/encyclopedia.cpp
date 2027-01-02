@@ -516,10 +516,14 @@ private:
             std::vector<ui::BookFact> facts{{tr("Space:", "Platz:"), std::format("{}", w[2])},
                                             {tr("Cost:", "Kosten:"), industry(std::format("{}", w[3]))}};
             if (w[1] == kMissile) {  // the mount itself is free, the shots are what is paid and carried
-                facts = {{tr("Space by shots:", "Platz je Vorrat:"),
-                          by_hull(std::array{w[2] + d.rack_space.front(), w[2] + d.rack_space.back()})},
-                         {tr("Cost by shots:", "Kosten:"),
-                          industry(by_hull(std::array{w[3] + d.rack_cost.front(), w[3] + d.rack_cost.back()}))}};
+                auto space = d.rack_space;
+                auto cost = d.rack_cost;
+                for (std::size_t rack = 0; rack < space.size(); ++rack) {
+                    space[rack] += w[2];
+                    cost[rack] += w[3];
+                }
+                facts = {{tr("Space by shots:", "Platz je Vorrat:"), by_hull(space)},
+                         {tr("Cost by shots:", "Kosten:"), industry(by_hull(cost))}};
                 if (d.rack_shots != sim::kDesignRacks) {
                     facts.push_back({tr("Rack shots:", "Schussvorrat:"), by_hull(d.rack_shots)});
                 }

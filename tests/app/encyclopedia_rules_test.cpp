@@ -661,6 +661,14 @@ TEST_CASE("rule pages: the modifications of missiles do what the page says (#281
     CHECK_FALSE(offered(2, false).contains(12));
 }
 
+TEST_CASE("review 3028: the book gives the modded speed of fast missiles in both languages", "[app][book]") {
+    app::PlayRules rules = rules_of(0);
+    rules.combat.missile_speed[3] = 7;
+    CHECK(whole(Reader(rules).pages().at("missile-modifications")).find("7 squares faster") != std::string::npos);
+    CHECK(whole(Reader(rules, Language::german).pages().at("missile-modifications")).find("7 Felder schneller") !=
+          std::string::npos);
+}
+
 // The sentences follow the switches of the game, as the older pages did (#706, #1692).
 TEST_CASE("rule pages: they say what the switches of the game make of the rules (#2817)", "[app][book]") {
     const app::PlayRules rules = rules_of(0);

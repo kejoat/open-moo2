@@ -198,7 +198,7 @@ Takers takers(const sim::DesignRules& rules, int kind, int modification) {
 // record for most of them, so the names in its texts lead here (#2816).
 void missile_modifications(RuleWriter& w) {
     constexpr int kMissiles = 1, kTorpedoes = 2;
-    constexpr int kGuidance = 13, kGuidanceTech = 59;  // the one that needs a technology of its own
+    constexpr int kFast = 12, kGuidance = 13, kGuidanceTech = 59;  // guidance needs a technology of its own
     struct Row {
         int number;
         std::string_view english, german;
@@ -207,7 +207,7 @@ void missile_modifications(RuleWriter& w) {
         {{9, "4 warheads, each with its own damage", "4 Sprengköpfe, jeder mit eigenem Schaden"},
          {10, "the target evades only half as often", "das Ziel weicht nur halb so oft aus"},
          {11, "stands twice as many hits on its way", "hält unterwegs doppelt so viel aus"},
-         {12, "4 squares faster", "4 Felder schneller"},
+         {kFast, {}, {}},
          {13, "strikes the drive, past the armour", "trifft den Antrieb, an der Panzerung vorbei"},
          {14, "damage +50%", "Schaden +50 %"},
          {8, "strikes all four shield sides", "trifft alle vier Schildseiten"},
@@ -235,13 +235,16 @@ void missile_modifications(RuleWriter& w) {
         }
         const auto& price = w.rules().design.weapon_mod[static_cast<std::size_t>(row.number)];  // cost and space
         const std::string label = "{m" + num(row.number) + "}";
+        const std::string speed = num(w.rules().combat.missile_speed[3]);
+        const std::string english = row.number == kFast ? speed + " squares faster" : std::string{row.english};
+        const std::string german = row.number == kFast ? speed + " Felder schneller" : std::string{row.german};
         w.found_by_modification(row.number);
         if (price[1] == price[2]) {
-            w.fact(label, label, std::string{row.english} + "; cost and space %1%",
-                   std::string{row.german} + "; Kosten und Platz %1 %", {signed_num(price[1])});
+            w.fact(label, label, english + "; cost and space %1%", german + "; Kosten und Platz %1 %",
+                   {signed_num(price[1])});
         } else {
-            w.fact(label, label, std::string{row.english} + "; cost %1%, space %2%",
-                   std::string{row.german} + "; Kosten %1 %, Platz %2 %", {signed_num(price[1]), signed_num(price[2])});
+            w.fact(label, label, english + "; cost %1%, space %2%", german + "; Kosten %1 %, Platz %2 %",
+                   {signed_num(price[1]), signed_num(price[2])});
         }
     }
     if (w.book().game && !w.book().game->tactical) {
