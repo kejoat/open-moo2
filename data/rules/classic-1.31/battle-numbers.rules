@@ -19,6 +19,7 @@ table combat.fighter_speed 1 4
 6 8 8 10
 table combat.fighter_hp 1 4
 6 10 8 4
+# Type 28 has exactly one boarding attempt and is spent. Types 29..31 return after their attacks.
 table combat.fighter_shots 1 4
 1 2 1 4
 
@@ -36,9 +37,10 @@ table combat.torpedo_loss 1 2
 table combat.tractors_to_hold 1 9
 1 2 3 4 5 6 7 8 9
 
-# Range bands for beams and torpedo 40, then the distance a tractor can keep holding.
+# Range bands for beams and torpedo 19 in column 0, and torpedo 40 in column 1.
 table combat.weapon_reach 1 2
 8 5
+# Distance at which a tractor can keep holding.
 table combat.tractor_reach 1 1
 4
 
@@ -52,7 +54,7 @@ table combat.blast_stacks 1 5
 # Stack speed per drive level, fast race's flyer bonus, engine device bonus, fast race's ship bonus.
 table combat.speed_bonus 1 4
 2 4 5 4
-# Speed floor for a mobile ship partially held by slowing beams.
+# Speed floor for mobile ships, including those partially held by slowing beams. Stopped ships stay stopped.
 table combat.minimum_speed 1 1
 1
 

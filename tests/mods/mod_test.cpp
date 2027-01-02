@@ -79,6 +79,11 @@ TEST_CASE("weapon mods: shipped battle defaults preserve older rule hashes", "[m
     CHECK(rule_set_hash(*changed) != rule_set_hash(old));
 }
 
+TEST_CASE("review 3028: a boarding shuttle may make exactly one attempt", "[mods][rules]") {
+    CHECK(says(of_numbers(R"("combat.fighter_shots.0": 2)"), "combat.fighter_shots.0"));
+    CHECK(of_numbers(R"("combat.fighter_shots.0": 1, "combat.fighter_shots.1": 3)").empty());
+}
+
 TEST_CASE("weapon mods: check names bad values and a mismatched drive pair", "[mods][rules][weapon-mods]") {
     for (const auto& row : battle_rule_defaults::rows) {
         const auto limit = test::shipped_limits().at(std::string{row.name});
