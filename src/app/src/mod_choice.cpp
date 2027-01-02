@@ -773,6 +773,20 @@ std::string pictures_text(const mods::Mod& mod, bool german) {
                     : std::format("Replaces {} {}.", n, n == 1 ? "picture" : "pictures");
 }
 
+// The pictures that are for another copy of the game, the first one by name; empty = none.
+std::string elsewhere_text(const mods::Mod& mod, bool german) {
+    const std::vector<std::string>& files = mod.pictures_elsewhere;
+    if (files.empty()) {
+        return {};
+    }
+    const std::string more =
+        files.size() == 1 ? std::string{}
+        : german          ? std::format(" und {} {}", files.size() - 1, files.size() == 2 ? "weiteres" : "weitere")
+                          : std::format(" and {} more", files.size() - 1);
+    return german ? std::format("Passt nicht zu deiner Kopie des Spiels und bleibt weg: {}{}.", files.front(), more)
+                  : std::format("Does not fit your copy of the game and is left out: {}{}.", files.front(), more);
+}
+
 // The signs of what is in a mod (S104).
 std::string signs_of(const mods::Mod& mod, bool german) {
     std::string out;
@@ -1123,7 +1137,8 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             line(shelf.fault.in(session.language));
         } else if (mod.numbers.empty() && mod.switches.empty() && mod.sounds.empty() && names.empty() &&
                    mod.script.empty() && mod.pictures.empty()) {
-            line(mod.named_things().empty()
+            line(!mod.pictures_elsewhere.empty() ? own("Changes nothing here.", "Ändert hier nichts.")
+                 : mod.named_things().empty()
                      ? own("Changes nothing in this version of OpenMOO2.",
                            "Ändert in dieser Version von OpenMOO2 nichts.")
                      : own("Changes nothing here: its names are for a copy of the game in another language.",
@@ -1162,6 +1177,9 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             line(pictures_text(mod, german) + " " +
                  own("Pictures take effect as soon as this window is closed.",
                      "Bilder gelten, sobald dieses Fenster geschlossen ist."));
+        }
+        if (!mod.pictures_elsewhere.empty()) {
+            line(elsewhere_text(mod, german));
         }
         // Who wants the same number: the lower one has it.
         for (std::size_t k = 0; k < shelf.files.size(); ++k) {

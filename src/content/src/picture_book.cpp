@@ -16,7 +16,7 @@ namespace openmoo2::content {
 namespace {
 
 Unexpected<formats::PictureProblem> no_picture(std::string en, std::string de) {
-    return Unexpected{formats::PictureProblem{.en = std::move(en), .de = std::move(de)}};
+    return Unexpected{formats::PictureProblem{.en = std::move(en), .de = std::move(de), .other_copy = true}};
 }
 Unexpected<formats::PictureProblem> not_yet(std::string en, std::string de) {
     return Unexpected{formats::PictureProblem{.en = std::move(en), .de = std::move(de), .later = true}};
