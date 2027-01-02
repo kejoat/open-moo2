@@ -15,6 +15,7 @@
 #include "mod_games.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/saved_rules.hpp"
+#include "openmoo2/core/colony_rule_defaults.hpp"
 #include "openmoo2/mods/order.hpp"
 #include "openmoo2/save/save.hpp"
 
@@ -148,6 +149,48 @@ TEST_CASE("colony values: a save from before these tables opens as always (#2943
         CHECK(answer.answer == app::RulesAnswer::log);
         CHECK(answer.text.empty());
     }
+}
+
+// The number of the rules in every save and recording of 0.172.0, whose program held these values itself.
+constexpr std::string_view kRulesOf0172 = "b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a";
+
+TEST_CASE("colony values: the rules have the number they had before these tables (#2943)", "[mods][rules][save]") {
+    const RuleFile& base = *test::shipped_rules().numbers;
+    CHECK(rule_set_hash(base) == kRulesOf0172);
+    // As 0.172.0 had them; what the list says of each table is what it is shipped with.
+    RuleFile old = base;
+    for (const auto& row : colony_rule_defaults::rows) {
+        CAPTURE(row.name);
+        REQUIRE(base.find(row.name) != nullptr);
+        CHECK(colony_rule_defaults::same_as_before(row.name, *base.find(row.name)));
+        REQUIRE(old.tables.erase(std::string{row.name}) == 1);
+    }
+    CHECK(rule_set_hash(old) == kRulesOf0172);
+    // Every table that a game's number leaves out is one of the list, and each other value is another number.
+    for (const auto& row : colony_rule_defaults::rows) {
+        CAPTURE(row.name);
+        for (const std::uint32_t col : {0U, row.cols - 1}) {
+            RuleFile changed = base;
+            changed.tables.at(std::string{row.name}).values[col] += 1;
+            CHECK(rule_set_hash(changed) != kRulesOf0172);
+        }
+    }
+    // A game of 0.172.0 with a mod of its own numbers keeps its number, too.
+    {
+        RuleFile now = base;
+        old.tables.at("economy.building_cost").values[7] = 45;
+        now.tables.at("economy.building_cost").values[7] = 45;
+        CHECK(rule_set_hash(old) == rule_set_hash(now));
+        CHECK(rule_set_hash(now) != kRulesOf0172);
+    }
+    // Its save opens without a word, also not one in the log.
+    app::Session session = test::mod_session(shipped(), {});
+    save::LoadedSave saved;
+    saved.format = save::SaveFormat::remake;
+    saved.sidecar = save::Sidecar{};
+    saved.sidecar->remake_version = "0.172.0";
+    saved.sidecar->rules_hash = kRulesOf0172;
+    CHECK(app::check_saved_rules(saved, session.rules, Language::english, false).answer == app::RulesAnswer::silent);
 }
 
 // Classic reads the same tables as they are shipped: nothing of a mod is set up there, and no number differs by mode.

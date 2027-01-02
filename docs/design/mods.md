@@ -582,6 +582,8 @@ The tool writes pictures only from the author's own copy to his own disk; our sa
   or a colony: both know the colony, and its owner. Governments go through `EconomyRules::government_work` and `government_money`, prices of ships through `ship_price_under`, which the ship design uses as well.
 - **Same results:** each formula with a share was written as percent or twelfths that round exactly as before; `tests/sim/colony_values_test.cpp` compares every price from -40,000 to 70,000 and each number of a building, and the
   recorded cases of the original go over the whole.
+- **Saves and recordings of 0.172.0 go on:** the number of the rules leaves out a table that holds what the program held itself before (`core/colony_rule_defaults.hpp`), so it is the same number as then, also in a game with a mod. Only a
+  recorded game whose mod passes the ends named next can come out otherwise; its replay stops there and says so.
 - **With numbers of its own** (`stop_sums`) a game ends values at the end of their fields: one inhabitant's work at 100 (127 with his race; the forecasts for a planet and the boxes end at the same places), growth at 30 people a turn, a colony's food, industry, research and money and an empire's sums at 32767, and the
   computer players' rating of a planet at its highest. Without a mod nothing of that is asked.
 - **Building 16** takes off what a step costs as soon as its price is another one than 2. The original's own bookkeeping takes off less, which its repair mends; with a higher price it would spend industry that is not there.
