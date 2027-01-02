@@ -1574,6 +1574,40 @@ TEST_CASE("encyclopedia: the names of its list have no blanks at an end and a cu
     CHECK(dots);
 }
 
+// How much the light of a picture changes from a dot to the next one, along the rows or down, measured by how far its
+// light spreads at all: a blurred picture has a small value.
+static double fineness(const ui::PixelImage& image, const formats::PalettePart& colours, bool down) {
+    const auto light = [&](std::int32_t x, std::int32_t y) {
+        const formats::Vga6& c = colours.colours.at(static_cast<std::size_t>(image.at(x, y) - colours.start));
+        return (c.r + c.g + c.b) / 3.0;
+    };
+    const std::int32_t right = down ? 0 : 1;
+    const std::int32_t below = down ? 1 : 0;
+    double steps = 0;
+    double pairs = 0;
+    double sum = 0;
+    double squares = 0;
+    double count = 0;
+    for (std::int32_t y = 0; y < image.size.h; ++y) {
+        for (std::int32_t x = 0; x < image.size.w; ++x) {
+            if (image.at(x, y) == ui::PixelImage::kClear) {
+                continue;
+            }
+            const double here = light(x, y);
+            sum += here;
+            squares += here * here;
+            count += 1;
+            if (x + right < image.size.w && y + below < image.size.h &&
+                image.at(x + right, y + below) != ui::PixelImage::kClear) {
+                steps += std::abs(here - light(x + right, y + below));
+                pairs += 1;
+            }
+        }
+    }
+    const double spread = std::sqrt(std::max(squares / count - sum / count * (sum / count), 0.0));
+    return pairs > 0 && spread > 0 ? steps / pairs / spread : 0;
+}
+
 // Every picture the book lets turn can be read, and what one of its passes costs in the largest window (#2471).
 TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_DIR)", "[app][book][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
@@ -1594,7 +1628,8 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     std::set<int> with_scene;   // those that use colours of the scene
     std::set<int> still;        // those that do not turn
     double largest_change = 0;  // of the brightness from one picture to the next, where one of them was disturbed
-    std::size_t glints = 0;     // larger changes between two clear ones: light on a surface that turns
+    std::array<std::vector<double>, 2> fine{};  // of the disturbed frames, along the rows and down (#3051)
+    std::size_t glints = 0;                     // larger changes between two clear ones: light on a surface that turns
     std::chrono::steady_clock::duration loading{};
     std::chrono::steady_clock::duration drawing{};
     ui::EncyclopediaScreen screen(*art, *book, Language::english);
@@ -1635,6 +1670,18 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
             if (!(*picture)->turns) {
                 still.insert(app);
                 return nullptr;
+            }
+            // How fine each disturbed frame is drawn, 1 = as the clear ones of the same picture (#3051).
+            for (std::size_t way = 0; way < fine.size(); ++way) {
+                std::vector<double> clear;
+                for (std::size_t f = ui::kDisturbedFrames; f < 30; ++f) {
+                    clear.push_back(fineness((*picture)->frames.at(f), own, way == 1));
+                }
+                std::ranges::sort(clear);
+                for (std::size_t f = 0; f < ui::kDisturbedFrames; ++f) {
+                    fine.at(way).push_back(fineness((*picture)->frames.at(f), own, way == 1) /
+                                           clear.at(clear.size() / 2));
+                }
             }
             // How bright each frame is, 0 to 63 with the weights of the eye; what jumps would flicker.
             std::vector<double> light;
@@ -1680,7 +1727,20 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     CHECK(with_scene.size() == 5);
     CHECK(still.size() == 39);
     CHECK(largest_change < 2.5);  // as they are in the data it was 12.6
-    CHECK(glints <= 4);           // two technologies, each perhaps seen on two pages
+    // As fine as the clear frames (#3051); mixed with all dots round them it was .72 along the rows and .47 down.
+    for (std::vector<double>& one : fine) {
+        REQUIRE(one.size() > 1500);
+        std::ranges::sort(one);
+    }
+    const auto part = [&fine](std::size_t way, std::size_t percent) {
+        return fine.at(way).at((fine.at(way).size() - 1) * percent / 100);
+    };
+    WARN("fineness of the disturbed frames, lowest, 5 %, 25 %, middle: along the rows "
+         << part(0, 0) << " " << part(0, 5) << " " << part(0, 25) << " " << part(0, 50) << ", down " << part(1, 0)
+         << " " << part(1, 5) << " " << part(1, 25) << " " << part(1, 50));
+    CHECK(part(0, 50) > .85);
+    CHECK(part(1, 50) > .8);
+    CHECK(glints <= 4);  // two technologies, each perhaps seen on two pages
     // The window as the game opens it: one that turns, one that does not, and the switch, also while it is open.
     REQUIRE(still.size() < apps.size());
     const int turns = *std::ranges::find_if(apps, [&still](int app) { return !still.contains(app); });

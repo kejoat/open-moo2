@@ -57,8 +57,16 @@ large the squares are, so they are never distorted. The picture stands in the mi
 same size, a tower is higher and a flat thing wider. Every dot is the mean of what it covers, in the picture's own colours; none is enlarged more than three times.
 
 **The picture turns (#2471, #2811):** the open page shows the technology's picture of the scene after a finished research field ([`../re/breakthrough-scene.md`](../re/breakthrough-scene.md), `ui/turning_picture`). Its 30 frames are a
-whole turn, 12 degrees each. The first 9 are disturbed like a hologram: stripes that come back every three or four rows, or noise, and jumps of brightness; the outline is intact. The encyclopedia calms them (S190: no flicker): each dot is
-mixed with those round it inside the thing, and light and colours go evenly from the last clear frame to the first one. They are a little softer than the others. So the thing turns all the way round, 12 frames a second instead of the
+whole turn, 12 degrees each. The first 9 are disturbed like a hologram (what the effect does: [`../re/breakthrough-scene.md`](../re/breakthrough-scene.md)). The encyclopedia takes it out (S190: no flicker), once for each
+picture when its page opens (`ui/src/hologram`, `PictureFit::calm`):
+1. Darkened rows get their light back. How much each row has lost comes from the rows beside it; it counts only where another dark row follows three or four rows away, so a seam or a light edge of the thing stays. Rows that have lost
+   nearly everything take their dots from the rows beside them, and every darkened row takes its colour from there.
+2. The noise that is left is measured against the clear frames before and after. Each dot is mixed with those within 3 dots whose surroundings look alike, just as far as that noise reaches; a third of the fine texture stays.
+3. Light and colours go evenly from the last clear frame to the first one.
+
+Until #3051 every dot was mixed with the 5 x 3 round it (#2811). That took the noise away and half of the drawing with it: down the rows these frames had 0.47 of the fineness of the clear ones, and the player saw 9 of 30 frames coarse.
+Tried and left out: a picture made of the two clear neighbours (they stand 120 degrees apart, it tears) and looking for like dots in the frames beside it, too (four times the work for a little less noise).
+So the thing turns all the way round, 12 frames a second instead of the
 scene's 18.2: 2.5 seconds for a turn. The scene itself stays as it is. 39 of the 211 pictures, all of buildings, do not turn in the original either: at most 7 % of their dots change from frame to frame, in the others at least 31 %. They
 show the still picture.
 

@@ -46,6 +46,7 @@ openmoo2_add_module(ui
         src/word_division.cpp
         src/book_pictures.cpp
         src/book_room.cpp
+        src/hologram.cpp
         src/picture_fit.cpp
         src/note_screens.cpp
         src/text_edit.cpp

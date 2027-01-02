@@ -3,7 +3,6 @@
 #include "picture_fit.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <limits>
 #include <utility>
@@ -139,18 +138,32 @@ PixelImage PictureFit::resized(const PixelImage& image, render::Size to) {
     return out;
 }
 
-PictureFit::Light PictureFit::light_of(const PixelImage& image) const {
+Dots PictureFit::dots_of(const PixelImage& image) const {
+    Dots out{.size = image.size,
+             .colour = std::vector<DotColour>(image.pixels.size()),
+             .solid = std::vector<std::uint8_t>(image.pixels.size())};
+    for (std::size_t i = 0; i < image.pixels.size(); ++i) {
+        if (const formats::Vga6* c = colour_of(image.pixels[i])) {
+            out.colour[i] = {
+                .r = static_cast<double>(c->r), .g = static_cast<double>(c->g), .b = static_cast<double>(c->b)};
+            out.solid[i] = 1;
+        }
+    }
+    return out;
+}
+
+PictureFit::Light PictureFit::light_of(const Dots& dots) {
     Light out;
     double count = 0;
     double sum = 0;
     double squares = 0;
-    for (const std::int16_t value : image.pixels) {
-        if (const formats::Vga6* c = colour_of(value)) {
-            const double light = (c->r + c->g + c->b) / 3.0;
+    for (std::size_t i = 0; i < dots.colour.size(); ++i) {
+        if (dots.solid[i] != 0) {
+            const Colour& c = dots.colour[i];
             count += 1;
-            sum += light;
-            squares += light * light;
-            out.mean = {out.mean.r + c->r, out.mean.g + c->g, out.mean.b + c->b};
+            sum += c.light();
+            squares += c.light() * c.light();
+            out.mean = {out.mean.r + c.r, out.mean.g + c.g, out.mean.b + c.b};
         }
     }
     if (count > 0) {
@@ -160,76 +173,40 @@ PictureFit::Light PictureFit::light_of(const PixelImage& image) const {
     return out;
 }
 
-// Two rows up and down are needed, because the stripes come back every three or four rows.
-PixelImage PictureFit::calmed(const PixelImage& image, const Light& wanted) {
-    constexpr std::array<double, 5> kDown{1, 2, 2, 2, 1};
-    constexpr std::array<double, 3> kAcross{1, 2, 1};
-    std::vector<Colour> mixed(image.pixels.size());
-    Light now;
-    double count = 0;
-    double sum = 0;
-    double squares = 0;
-    const auto place = [&image](std::int32_t x, std::int32_t y) {
-        return static_cast<std::size_t>(y) * static_cast<std::size_t>(image.size.w) + static_cast<std::size_t>(x);
-    };
-    for (std::int32_t y = 0; y < image.size.h; ++y) {
-        for (std::int32_t x = 0; x < image.size.w; ++x) {
-            if (colour_of(image.at(x, y)) == nullptr) {
-                continue;
-            }
-            Colour c;
-            double weight = 0;
-            for (std::int32_t j = 0; j < 5; ++j) {
-                for (std::int32_t i = 0; i < 3; ++i) {
-                    if (const formats::Vga6* one = colour_of(image.at(x + i - 1, y + j - 2))) {
-                        const double part =
-                            kDown.at(static_cast<std::size_t>(j)) * kAcross.at(static_cast<std::size_t>(i));
-                        weight += part;
-                        c = {c.r + one->r * part, c.g + one->g * part, c.b + one->b * part};
-                    }
-                }
-            }
-            c = {c.r / weight, c.g / weight, c.b / weight};
-            mixed[place(x, y)] = c;
-            const double light = (c.r + c.g + c.b) / 3;
-            count += 1;
-            sum += light;
-            squares += light * light;
-            now.mean = {now.mean.r + c.r, now.mean.g + c.g, now.mean.b + c.b};
-        }
-    }
-    PixelImage out = image;
-    if (count == 0) {
-        return out;
-    }
-    now.mean = {now.mean.r / count, now.mean.g / count, now.mean.b / count};
-    now.spread = std::sqrt(std::max(squares / count - sum / count * sum / count, 0.0));
-    const double wider = now.spread > 0 ? std::clamp(wanted.spread / now.spread, 0.7, 1.6) : 1;
-    for (std::int32_t y = 0; y < image.size.h; ++y) {
-        for (std::int32_t x = 0; x < image.size.w; ++x) {
-            if (colour_of(image.at(x, y)) != nullptr) {
-                const Colour& c = mixed[place(x, y)];
-                out.set(x, y,
-                        nearest({wanted.mean.r + (c.r - now.mean.r) * wider, wanted.mean.g + (c.g - now.mean.g) * wider,
-                                 wanted.mean.b + (c.b - now.mean.b) * wider}));
-            }
-        }
-    }
-    return out;
-}
-
 void PictureFit::calm(std::vector<PixelImage>& frames, std::size_t disturbed) {
     if (disturbed == 0 || frames.size() <= disturbed) {
         return;
     }
-    const Light last = light_of(frames.back());
-    const Light first = light_of(frames[disturbed]);
+    // The two clear frames beside them say how bright and how rough the disturbed ones would be.
+    const Dots before = dots_of(frames.back());
+    const Dots after = dots_of(frames[disturbed]);
+    const Light last = light_of(before);
+    const Light first = light_of(after);
+    const double rough_before = roughness(before);
+    const double rough_after = roughness(after);
     for (std::size_t f = 0; f < disturbed; ++f) {
         const double way = static_cast<double>(f + 1) / static_cast<double>(disturbed + 1);
         const auto between = [way](double a, double b) { return a + (b - a) * way; };
-        frames[f] = calmed(frames[f], {.mean = {between(last.mean.r, first.mean.r), between(last.mean.g, first.mean.g),
-                                                between(last.mean.b, first.mean.b)},
-                                       .spread = between(last.spread, first.spread)});
+        Dots dots = dots_of(frames[f]);
+        lift_rows(dots);
+        const double usual = between(rough_before, rough_after);
+        const double rough = roughness(dots);
+        constexpr double kLeast = .035;  // single dots of another colour are in all of them
+        smooth_noise(dots, std::max(std::sqrt(std::max(rough * rough - usual * usual, 0.0)), kLeast));
+        const Light now = light_of(dots);
+        const double spread = between(last.spread, first.spread);
+        const double wider = now.spread > 0 ? std::clamp(spread / now.spread, 0.7, 1.6) : 1;
+        const auto level = [&](double part, double from, double a, double b) {
+            return between(a, b) + (part - from) * wider;
+        };
+        for (std::size_t i = 0; i < dots.colour.size(); ++i) {
+            if (dots.solid[i] != 0) {
+                const Colour& c = dots.colour[i];
+                frames[f].pixels[i] = nearest({.r = level(c.r, now.mean.r, last.mean.r, first.mean.r),
+                                               .g = level(c.g, now.mean.g, last.mean.g, first.mean.g),
+                                               .b = level(c.b, now.mean.b, last.mean.b, first.mean.b)});
+            }
+        }
     }
 }
 

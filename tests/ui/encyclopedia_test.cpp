@@ -934,16 +934,31 @@ TEST_CASE("turning picture: cut to what is seen in any frame, its colours at the
     CHECK_FALSE(ui::make_turning_picture(Frames{frame(300, 100, {149})}, colours));
 }
 
-// Stripes and noise go out of the disturbed frames, their light goes evenly from the last clear frame to the first one,
-// and the outline stays as it was (#2811, S190).
-TEST_CASE("turning picture: the disturbed frames are made calm (#2811)", "[ui][book]") {
-    constexpr std::int32_t kSide = 24;
+// The effect of a hologram goes out of the disturbed frames, and the lines under it stay (#3051): what comes out is
+// compared with the picture the effect was laid over. Their light goes evenly from the last clear frame to the first
+// one, and the outline stays as it was (#2811, S190).
+TEST_CASE("turning picture: the disturbed frames are calm and as sharp as the others (#2811, #3051)", "[ui][book]") {
+    constexpr std::int32_t kSide = 96;
+    constexpr std::int32_t kLightRow = 30;
+    constexpr std::int32_t kSeam = 62;
     formats::PalettePart greys{.start = 192, .colours = {}};
     for (std::uint8_t v = 0; v < 64; ++v) {
         greys.colours.push_back({v, v, v});
     }
-    // A disc with a dark and a bright half on 640x480; kind 1 has stripes of four rows, kind 2 noise.
-    const auto frame = [&](int kind, int brighter) {
+    // A disc, dark and bright, with upright bars, slanting lines, a fine texture, a light row and a dark seam.
+    const auto light_at = [](std::int32_t x, std::int32_t y) {
+        int light = (x < kSide / 2 ? 18 : 40) + (x % 12 < 2 ? 14 : 0) - ((x + y) % 16 == 0 ? 8 : 0);
+        light = y == kLightRow ? 58 : y == kSeam ? 10 : light;
+        return std::min(light + (x * 5 + y * 3) % 3, 63);
+    };
+    // The share of its light that the effect leaves a dot, in percent. 1: rows in a rhythm of three, 2: single dots.
+    const auto share = [](int effect, std::int32_t x, std::int32_t y) {
+        constexpr std::array<int, 3> kRows{100, 30, 75};
+        return effect == 1   ? kRows.at(static_cast<std::size_t>(y % 3))
+               : effect == 2 ? 100 - (x * 7919 + y * 104729 + x * y * 31) % 45
+                             : 100;
+    };
+    const auto frame = [&](int effect) {
         auto sprite = std::make_shared<render::Sprite>();
         sprite->size = {640, 480};
         for (std::int32_t y = 0; y < kSide; ++y) {
@@ -953,8 +968,8 @@ TEST_CASE("turning picture: the disturbed frames are made calm (#2811)", "[ui][b
                 if (dx * dx + dy * dy > kSide * kSide) {
                     continue;
                 }
-                int light = (x < kSide / 2 ? 20 : 36) + brighter;
-                light += kind == 1 ? (y % 4 < 2 ? 9 : -9) : kind == 2 ? ((x * 7 + y * 13) % 5 < 2 ? 9 : -6) : 0;
+                constexpr int kDark = 7;
+                const int light = kDark + (light_at(x, y) - kDark) * share(effect, x, y) / 100;
                 render::SpriteRun run{};
                 run.column = static_cast<decltype(run.column)>(300 + x);
                 run.row = static_cast<decltype(run.row)>(100 + y);
@@ -968,43 +983,77 @@ TEST_CASE("turning picture: the disturbed frames are made calm (#2811)", "[ui][b
     };
     std::vector<std::shared_ptr<const render::Sprite>> frames;
     for (int f = 0; f < 30; ++f) {
-        frames.push_back(frame(f < 9 ? 1 + f % 2 : 0, f < 9 ? -8 : f % 2 == 0 ? 0 : 8));
+        frames.push_back(frame(f < 9 ? 1 + f % 2 : 0));
     }
     const auto made = ui::make_turning_picture(frames, greys);
     REQUIRE(made);
-    const auto& out = (*made)->frames;
+    // A thing that stands still is not worked on, so one clear frame in two is turned round.
+    REQUIRE_FALSE((*made)->turns);
+    const auto mirrored = [](const render::Sprite& of) {
+        auto out = std::make_shared<render::Sprite>(of);
+        for (render::SpriteRun& run : out->runs) {
+            run.column = static_cast<decltype(run.column)>(600 + kSide - 1 - static_cast<std::int32_t>(run.column));
+        }
+        return std::shared_ptr<const render::Sprite>{std::move(out)};
+    };
+    for (std::size_t f = 10; f < 29; f += 2) {
+        frames[f] = mirrored(*frames[f]);
+    }
+    const auto turning = ui::make_turning_picture(frames, greys);
+    REQUIRE(turning);
+    REQUIRE((*turning)->turns);
+    const auto& out = (*turning)->frames;
     REQUIRE(out.size() == 30);
-    // The mean step from a dot to the one below it, and the mean light.
-    const auto rough = [&](const ui::PixelImage& image) {
-        double steps = 0;
-        double light = 0;
+    const ui::PixelImage& clear = out[9];
+    struct Seen {
+        double off = 0;     // mean distance from the clear picture
+        double light = 0;   // mean light
+        double across = 0;  // mean step from a dot to the one right of it
+    };
+    const auto look = [&](const ui::PixelImage& image) {
+        Seen seen;
         double count = 0;
-        for (std::int32_t y = 0; y + 1 < image.size.h; ++y) {
-            for (std::int32_t x = 0; x < image.size.w; ++x) {
-                if (image.at(x, y) != ui::PixelImage::kClear && image.at(x, y + 1) != ui::PixelImage::kClear) {
-                    steps += std::abs(image.at(x, y) - image.at(x, y + 1));
-                    light += image.at(x, y) - 192;
+        double steps = 0;
+        for (std::int32_t y = 0; y < image.size.h; ++y) {
+            for (std::int32_t x = 0; x + 1 < image.size.w; ++x) {
+                if (image.at(x, y) != ui::PixelImage::kClear) {
+                    seen.off += std::abs(image.at(x, y) - clear.at(x, y));
+                    seen.light += image.at(x, y) - 192;
                     count += 1;
+                    if (image.at(x + 1, y) != ui::PixelImage::kClear) {
+                        seen.across += std::abs(image.at(x, y) - image.at(x + 1, y));
+                        steps += 1;
+                    }
                 }
             }
         }
-        return std::pair{steps / count, light / count};
+        return Seen{seen.off / count, seen.light / count, seen.across / steps};
     };
-    const double last = rough(out[29]).second;
-    const double first = rough(out[9]).second;
+    const auto row_light = [](const ui::PixelImage& image, std::int32_t y) {
+        double sum = 0;
+        for (std::int32_t x = 20; x < kSide - 20; ++x) {
+            sum += image.at(x, y) - 192;
+        }
+        return sum / (kSide - 40);
+    };
+    const Seen wanted = look(clear);
     for (std::size_t f = 0; f < 9; ++f) {
-        CAPTURE(f);
-        CHECK(rough(out[f]).first < 2.6);  // with stripes 9 and more
-        const double wanted = last + (first - last) * static_cast<double>(f + 1) / 10;
-        CHECK(std::abs(rough(out[f]).second - wanted) < 1.5);
+        const Seen seen = look(out[f]);
+        CAPTURE(f, seen.off, seen.light, seen.across, wanted.light, wanted.across);
+        CHECK(seen.off < 2.9);  // mixed with all dots round it, as before #3051: 3.4 and more; the frame itself 6 to 8
+        CHECK(seen.across > .67 * wanted.across);  // before .57 and .63
+        CHECK(std::abs(seen.light - wanted.light) < 1);
+        CHECK(row_light(out[f], kLightRow) > 50);  // a light row of the thing stays, before 41
+        if (f % 2 == 1) {
+            CHECK(row_light(out[f], kSeam) < 16);  // and a dark one that has no rhythm, before 25
+        }
         std::size_t outline = 0;
         for (std::size_t i = 0; i < out[f].pixels.size(); ++i) {
-            const bool clear = out[f].pixels[i] == ui::PixelImage::kClear;
-            outline += clear != (out[20].pixels[i] == ui::PixelImage::kClear) ? std::size_t{1} : std::size_t{0};
+            const bool nothing = out[f].pixels[i] == ui::PixelImage::kClear;
+            outline += nothing != (clear.pixels[i] == ui::PixelImage::kClear) ? std::size_t{1} : std::size_t{0};
         }
         CHECK(outline == 0);
     }
-    CHECK(rough(out[9]).first < 0.1);
 }
 
 TEST_CASE("encyclopedia: the open page's picture turns, held when animations are off or calm (#2471, #2811)",

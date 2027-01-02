@@ -23,8 +23,12 @@ monitor and opens the choice of the next field. A field without a known applicat
 The 211 application pictures are at most 208 wide and 270 high. Five of them (1, 3, 44, 110, 122) also use the colours 252 and 253, which come from the room's palette (`SCIENCE.LBX` 0, colours 192 to 255); a window with another
 palette has to take the two from there (*read* in the files, 2026-12-30, #2415).
 
-The application's picture has 30 frames, a whole turn of 12 degrees each; frame 0 shows the front. Frames 0 to 8 are disturbed like a hologram (3, 6 and 7 with stripes every three or four rows, the others with noise), their
+The application's picture has 30 frames, a whole turn of 12 degrees each; frame 0 shows the front. Frames 0 to 8 are disturbed like a hologram, their
 outline is intact; 9 to 29 are clear. 39 of 211, all buildings, hardly change from frame to frame. Measured on the files of 1.31 English (#2471, #2811).
+
+**What the disturbance is** (*read* in the files of 1.31 English, 2027-01-02, #3051): the picture was drawn in full and then mixed with one dark colour (light about 7 to 10 of 63), by another share for each row or dot. So a light of 48
+becomes 22, one of 12 stays about 12. In 3, 6 and 7 whole rows are mixed, in a rhythm of three: one keeps its light, one loses up to two thirds (in some pictures nearly all), one a part. In the others single dots are mixed at
+random, up to about half; 2 has both. Every frame is stored complete (flag 0x04) and in full size, so the detail is there: along the rows the disturbed frames are as fine as the clear ones or finer (1.0 to 1.5 times, by the noise).
 
 The applications come in the order of the field's table (4 per field, 0x17590E + 0x17 x field), only those with state 3.
 

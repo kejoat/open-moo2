@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "hologram.hpp"
 #include "openmoo2/formats/picture.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -33,14 +34,12 @@ public:
 
     // The picture in another size: every dot is the mean of what it covers.
     [[nodiscard]] PixelImage resized(const PixelImage& image, render::Size to);
-    // The first `disturbed` frames without their stripes and noise: each dot is mixed with those round it inside the
-    // thing, and light and colours go evenly from the last clear frame to the first one. The outline stays.
+    // The first `disturbed` frames without their stripes and noise (`hologram.hpp`), as sharp as the others (#3051);
+    // light and colours go evenly from the last clear frame to the first one. The outline stays.
     void calm(std::vector<PixelImage>& frames, std::size_t disturbed);
 
 private:
-    struct Colour {
-        double r = 0, g = 0, b = 0;
-    };
+    using Colour = DotColour;
     // Mean colour of a frame and how far its light spreads round it.
     struct Light {
         Colour mean{};
@@ -48,8 +47,8 @@ private:
     };
     [[nodiscard]] const formats::Vga6* colour_of(std::int16_t value) const noexcept;
     [[nodiscard]] std::int16_t nearest(const Colour& wanted);
-    [[nodiscard]] Light light_of(const PixelImage& image) const;
-    [[nodiscard]] PixelImage calmed(const PixelImage& image, const Light& wanted);
+    [[nodiscard]] Dots dots_of(const PixelImage& image) const;
+    [[nodiscard]] static Light light_of(const Dots& dots);
 
     formats::PalettePart colours_;
     std::vector<std::int16_t> known_;  // the nearest colour, by 5 bits of each part
