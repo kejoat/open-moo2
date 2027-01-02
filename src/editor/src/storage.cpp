@@ -784,7 +784,14 @@ Expected<PackageFiles, Words> read_work(const fs::path& path) {
         return std::move(*files);
     }
     const auto again = campaign::read_files(path, true);  // for the German words
-    return Unexpected{Words{files.error(), again ? files.error() : again.error()}};
+    // Another sentence may follow, as in the list of campaigns: so it ends as one (#3019).
+    const auto ended = [](std::string words) {
+        if (!words.empty() && std::string_view{".!?"}.find(words.back()) == std::string_view::npos) {
+            words += '.';
+        }
+        return words;
+    };
+    return Unexpected{Words{ended(files.error()), ended(again ? files.error() : again.error())}};
 }
 
 std::vector<fs::path> cut_off_campaigns(const fs::path& campaigns) {
