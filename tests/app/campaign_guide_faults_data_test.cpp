@@ -265,12 +265,12 @@ TEST_CASE("guide faults: a map that is played again has its guide (#1085, needs 
                                   {"\"goals\": [",
                                    "\"failures\": [{\"id\": \"late\", \"when\": {\"is\": "
                                    "\"turn_reached\", \"turn\": 2}}], \"goals\": ["}}));
-    // To the defeat at the end of the first turn, then YES to the question.
+    // To the defeat at the end of the first turn, then "Try again" on the page after the map (#2929).
     while (play.ticks < kMostTicks && !(play.session.campaign && play.session.campaign->run.attempts == 2)) {
         play.step();
         const std::string_view name = play.stack.top()->name();
         if (play.session.campaign && play.session.campaign->map_ended() && play.ticks % 20 == 0 &&
-            (name == "titled-box" || name == "confirm-box")) {
+            (name == "titled-box" || name == "confirm-box" || name == "campaign-result")) {
             play.stack.next_key_counts();  // no player: the test does not wait
             play.stack.handle(key(ui::Key::enter));
         }
