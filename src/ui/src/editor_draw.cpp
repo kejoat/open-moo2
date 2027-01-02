@@ -330,7 +330,8 @@ void EditorScreen::draw_words(NativePainter& painter) {
     box.at = kWordsBox;
     Surface& surface = painter.surface();
     draw_notice_frame_at(surface, *art_->box, box);
-    draw_box_title(surface, *art_->metal->fonts, notice_text_ramp(*art_->box, surface, kNoticeTextBase), box.at, title);
+    draw_own_box_title(surface, *art_->metal->fonts, notice_text_ramp(*art_->box, surface, kNoticeTextBase), box.at,
+                       title);
     const std::vector<TextLine> all = area_field(places()).all_lines(text);
     const std::size_t cursor = line_of(all, place_->edit.cursor(text));
     for (std::size_t i = first_line_; i < std::min(all.size(), first_line_ + kEditorLines); ++i) {

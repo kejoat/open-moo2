@@ -92,6 +92,8 @@ struct LoadedModScripts {
 
 // The title of a mod as one line in quotation marks, for a sentence of the program.
 [[nodiscard]] std::string quoted_mod_title(const mods::Mod& mod, Language language);
+// The same with the whole title, for the title of a box.
+[[nodiscard]] std::string whole_mod_title(const mods::Mod& mod, Language language);
 // The question before a mod with a script is switched on; the title is a stranger's. `pages`: it has windows, too;
 // `orders`: it asks for leave to give orders for him, which he can give in the game (#2847).
 [[nodiscard]] std::string mod_script_question(const Session& session, const std::string& title, bool pages,

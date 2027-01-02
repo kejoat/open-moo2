@@ -27,14 +27,19 @@ enum class BoxPlace : std::uint8_t { screen, map };
 
 [[nodiscard]] NoticeLayout titled_box_layout(std::int32_t text_height, BoxPlace place) noexcept;
 
-// A title of an author, in the fonts' codes: with "..." at its end when even the smallest letters do not hold it
-// (#2001). No title of the game goes through here.
+// A title of an author or of the program, in the fonts' codes: with "..." at its end when draw_own_box_title() has no
+// room for it (#2001). No title of the game goes through here.
 [[nodiscard]] std::string fitting_box_title(const render::FontSet& fonts, std::string title);
 // The title in the middle of the top bar of a box that stands at `box`, in the largest font that fits; `ramp` = the
 // colours of the text below it (notice_text_ramp).
 void draw_box_title(Surface& surface, const render::FontSet& fonts,
                     const std::array<std::uint8_t, formats::kFontColourSlots>& ramp, render::Point box,
                     std::string_view title);
+// The same for a title of an author or of the program (#3037): it never touches the frame. In the large letters as long
+// as they fit, else in those of the text below it, in one line or in two.
+void draw_own_box_title(Surface& surface, const render::FontSet& fonts,
+                        const std::array<std::uint8_t, formats::kFontColourSlots>& ramp, render::Point box,
+                        std::string_view title);
 
 // A line with a label at the left and a value at the right; `right` = the value's right edge, from the box's corner.
 struct BoxRow {
@@ -46,7 +51,8 @@ struct BoxRow {
 void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view title,
                      std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows = {},
                      std::int32_t right = 0,   // `right`: moved by so many columns (a wide canvas)
-                     bool cut_names = false);  // of the news' ranking, as draw_ranking does (Remake)
+                     bool cut_names = false,   // of the news' ranking, as draw_ranking does (Remake)
+                     bool own_title = false);  // the title is none of the game: draw_own_box_title()
 
 // A long text in pieces that a titled box can hold on the screen, broken where the box breaks its lines; a line `---`
 // begins a new piece. At least one piece.
@@ -88,6 +94,8 @@ public:
     [[nodiscard]] const std::vector<BoxRow>& rows() const noexcept { return rows_; }
     // Names of the news' ranking that are too wide are cut (Remake).
     void set_cut_names(bool on) noexcept { cut_names_ = on; }
+    // The title is none of the game: draw_own_box_title().
+    void set_own_title() noexcept { own_title_ = true; }
     void set_follow_up(std::function<Transition()> follow_up) { follow_up_ = std::move(follow_up); }
     // The same with Escape, which else does what every key does: out of a story with more boxes behind this one.
     void set_leave(std::function<Transition()> leave) { leave_ = std::move(leave); }
@@ -104,6 +112,7 @@ private:
     std::uint8_t text_base_ = kNoticeTextBase;
     BoxPlace place_ = BoxPlace::screen;
     bool cut_names_ = false;
+    bool own_title_ = false;
     std::int32_t rest_ = 0;  // ticks in which no click counts
     std::function<Transition()> follow_up_{};
     std::function<Transition()> leave_{};

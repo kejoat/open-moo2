@@ -211,7 +211,7 @@ ui::Transition press_order_switch(Session& session, std::size_t script, OrderSwi
     return ui::Transition::push(std::make_unique<ui::ChoiceBoxScreen>(
         std::move(*art), *fonts,
         ui::ChoiceBoxScreen::Words{
-            .title = ui::fitting_box_title(**fonts, words(quoted_mod_title(*mod, session.language))),
+            .title = ui::fitting_box_title(**fonts, words(whole_mod_title(*mod, session.language))),
             .text = words(own_turn_question(session)),
             .back = words(de ? "Zurück" : "Back"),
             .next = words(de ? "Weiter" : "Next"),

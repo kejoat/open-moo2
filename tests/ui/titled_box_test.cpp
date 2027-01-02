@@ -173,3 +173,19 @@ TEST_CASE("titled box: an author's title that is too wide ends in dots (#2001)",
     CHECK(cut.size() < 100);
     CHECK(ui::fitting_box_title(fonts, cut) == cut);
 }
+
+TEST_CASE("titled box: no title of our own is wider than the text below it (#3037)", "[ui][box]") {
+    render::FontSet fonts = test_fonts();
+    for (render::FontFace& face : fonts.faces) {
+        face.advance['.'] = 2;
+    }
+    // A letter and its gap are 5 wide at least: one word of more than 67 is cut, two of them have a line each.
+    for (std::size_t letters = 1; letters <= 80; ++letters) {
+        CAPTURE(letters);
+        const std::string word(letters, 'A');
+        const std::string shown = ui::fitting_box_title(fonts, word);
+        CHECK(shown.size() * 5 <= static_cast<std::size_t>(ui::kNoticeTextWidth) + 10);
+        CHECK((shown == word) == (letters <= 67));
+        CHECK((ui::fitting_box_title(fonts, word + " " + word) == word + " " + word) == (letters <= 67));
+    }
+}

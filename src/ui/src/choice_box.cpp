@@ -364,7 +364,7 @@ void ChoiceBoxScreen::draw(Surface& surface) {
         cover_close(surface, box, art_->close[0]->size);
     }
     const LetterRamp plain = notice_text_ramp(*art_, surface, kNoticeTextBaseMap);
-    draw_box_title(surface, *fonts_, plain, box.at, words_.title);
+    draw_own_box_title(surface, *fonts_, plain, box.at, words_.title);
     constexpr int kReason = 84;
     const LetterRamp bright = shaded(surface, plain, kBrightLetters), dim = shaded(surface, plain, kDimLetters),
                      reason = shaded(surface, plain, kReason), note = note_letters(surface, plain);

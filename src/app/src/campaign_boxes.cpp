@@ -650,6 +650,7 @@ std::unique_ptr<ui::Screen> box_at(const std::shared_ptr<const ui::NoticeBoxArt>
     const CampaignBox& page = (*pages)[index];
     auto box = std::make_unique<ui::TitledBoxScreen>(art, fonts, ui::fitting_box_title(*fonts, page.title), page.text,
                                                      ui::kNoticeTextBaseMap, place);
+    box->set_own_title();
     box->rest_clicks();
     if (page.skip) {
         auto resume = [art, fonts, pages, skip = page.skip, then, place] {

@@ -501,7 +501,7 @@ void PortraitBoxScreen::draw(Surface& surface) {
     style.font = kNoticeFont;
     style.outline_style = 0;
     style.colours = notice_text_ramp(*art_->box, surface, kNoticeTextBaseMap);
-    draw_box_title(surface, *art_->fonts, style.colours, box.at, title_);
+    draw_own_box_title(surface, *art_->fonts, style.colours, box.at, title_);
     if (art_->portrait) {
         const PictureRemap remap = make_picture_remap(art_->palette, surface.palette());
         surface.draw(remapped_sprite(*art_->portrait, remap), {box.at.x + kPortraitAt.x, box.at.y + kPortraitAt.y});

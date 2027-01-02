@@ -269,8 +269,9 @@ void LeaderBox::draw(ui::Surface& surface) {
     };
     style.colours = plain;
     const bool fleet = !choice_.ships.empty();
-    ui::draw_box_title(surface, *fonts_, style.colours, box_.at,
-                       fleet ? say("What comes along?", "Was kommt mit?") : say("Who comes along?", "Wer kommt mit?"));
+    ui::draw_own_box_title(
+        surface, *fonts_, style.colours, box_.at,
+        fleet ? say("What comes along?", "Was kommt mit?") : say("Who comes along?", "Wer kommt mit?"));
     const auto print = [&](int x, int y, std::string_view text) {
         render::draw_text(surface.pixels(), *fonts_, style, {x, y}, text, nullptr);
     };

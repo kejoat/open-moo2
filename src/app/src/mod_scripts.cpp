@@ -153,6 +153,11 @@ std::string quoted_mod_title(const mods::Mod& mod, Language language) {
     return title_of(mod, language);
 }
 
+std::string whole_mod_title(const mods::Mod& mod, Language language) {
+    constexpr std::size_t kWhole = 60;  // as many letters as the file of a mod may give its title
+    return title_of(mod, language, kWhole);
+}
+
 namespace {
 // What the script can do besides, as it stands in both questions: "and show you pages ". `to_you`: one mod, one player.
 std::string_view also(bool german, bool pages, bool orders, bool to_you) {
@@ -473,12 +478,14 @@ ui::Transition mod_question_box(Session& session) {
     constexpr std::int32_t kAir = 7;  // the title is as far from the question as the other parts from each other
     return ui::Transition::push(std::make_unique<ui::ChoiceBoxScreen>(
         art ? *art : ui::plain_notice_box_art(), *fonts,
-        ui::ChoiceBoxScreen::Words{.title = ui::fitting_box_title(**fonts, words(asks->title)),
-                                   .text = words(asks->text),
-                                   .back = words(de ? "Zurück" : "Back"),
-                                   .next = words(de ? "Weiter" : "Next"),
-                                   .note = std::move(note),
-                                   .air = kAir},
+        ui::ChoiceBoxScreen::Words{
+            .title = ui::fitting_box_title(
+                **fonts, words("Mod " + whole_mod_title(*session.mod_scripts->at(script).mod, session.language))),
+            .text = words(asks->text),
+            .back = words(de ? "Zurück" : "Back"),
+            .next = words(de ? "Weiter" : "Next"),
+            .note = std::move(note),
+            .air = kAir},
         std::move(options),
         ui::ChoiceBoxScreen::Hooks{.choose = answer,
                                    .leave = [answer, closed = asks->closed] { return answer(closed); },

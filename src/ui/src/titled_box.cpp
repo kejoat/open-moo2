@@ -41,6 +41,43 @@ render::TextStyle fitted_title(const render::FontSet& fonts, std::string_view ti
     return style;
 }
 
+// A title of our own as it is printed.
+struct OwnTitle {
+    render::TextStyle style{};
+    std::vector<std::string> lines{};
+    bool large = false;
+    bool fits = false;
+};
+
+// As wide as the text below it: the large letters closer together at most, then the letters of the text.
+OwnTitle own_title(const render::FontSet& fonts, const std::string& title) {
+    constexpr std::size_t kMostLines = 2;
+    OwnTitle out{.lines = {title}, .large = true, .fits = true};
+    out.style.font = kTitleFont;
+    for (const std::int32_t spacing : {kTitleSpacing, 1}) {
+        out.style.hspace = spacing;
+        if (render::text_width(fonts, out.style, title) <= kNoticeTextWidth) {
+            return out;
+        }
+    }
+    out = {};
+    out.style.font = kNoticeFont;
+    out.style.outline_style = 0;
+    render::ParagraphStyle body;
+    body.font = kNoticeFont;
+    body.outline_style = 0;
+    for (const render::ParagraphLine& line : render::layout_paragraph(fonts, body, title, kNoticeTextWidth).lines) {
+        std::string& printed = out.lines.emplace_back();
+        for (const render::ParagraphRun& run : line.runs) {
+            printed += run.text;
+        }
+    }
+    out.fits = out.lines.size() <= kMostLines && std::ranges::all_of(out.lines, [&](const std::string& line) {
+                   return render::text_width(fonts, out.style, line) <= kNoticeTextWidth;
+               });
+    return out;
+}
+
 }  // namespace
 
 // Layout of the box; over the map it stands left of the panel.
@@ -56,9 +93,7 @@ NoticeLayout titled_box_layout(std::int32_t text_height, BoxPlace place) noexcep
 }
 
 std::string fitting_box_title(const render::FontSet& fonts, std::string title) {
-    const auto wide = [&fonts](const std::string& text) {
-        return render::text_width(fonts, fitted_title(fonts, text), text) >= kTitleWidth;
-    };
+    const auto wide = [&fonts](const std::string& text) { return !own_title(fonts, text).fits; };
     if (!wide(title)) {
         return title;
     }
@@ -68,11 +103,12 @@ std::string fitting_box_title(const render::FontSet& fonts, std::string title) {
     return title + "...";
 }
 
+namespace {
+
 // The shaded title, centred.
-void draw_box_title(Surface& surface, const render::FontSet& fonts,
-                    const std::array<std::uint8_t, formats::kFontColourSlots>& ramp, render::Point box,
-                    std::string_view title) {
-    render::TextStyle style = fitted_title(fonts, title);
+void draw_large_title(Surface& surface, const render::FontSet& fonts,
+                      const std::array<std::uint8_t, formats::kFontColourSlots>& ramp, render::Point box,
+                      std::string_view title, render::TextStyle style) {
     // The large title letters are shaded: black corners, a dark face and light edges.
     const std::uint8_t black = ColourFinder(surface.palette()).closest({0, 0, 0});
     style.colours = {black, ramp[0], ramp[2], ramp[2], ramp[2], ramp[1], ramp[1], ramp[1]};
@@ -81,10 +117,37 @@ void draw_box_title(Surface& surface, const render::FontSet& fonts,
                       nullptr);
 }
 
+}  // namespace
+
+void draw_box_title(Surface& surface, const render::FontSet& fonts,
+                    const std::array<std::uint8_t, formats::kFontColourSlots>& ramp, render::Point box,
+                    std::string_view title) {
+    draw_large_title(surface, fonts, ramp, box, title, fitted_title(fonts, title));
+}
+
+void draw_own_box_title(Surface& surface, const render::FontSet& fonts,
+                        const std::array<std::uint8_t, formats::kFontColourSlots>& ramp, render::Point box,
+                        std::string_view title) {
+    OwnTitle own = own_title(fonts, std::string{title});
+    if (own.large) {
+        draw_large_title(surface, fonts, ramp, box, title, own.style);
+        return;
+    }
+    // The small letters would be a dark shade in the colours of the large ones: they have those of the text.
+    own.style.colours = ramp;
+    constexpr std::int32_t kSmallPitch = 14, kAlone = 4;
+    std::int32_t y = box.y + kTitleAt.y + (own.lines.size() > 1 ? 0 : kAlone);
+    for (const std::string& line : own.lines) {
+        render::draw_text(surface.pixels(), fonts, own.style,
+                          {box.x + kTitleAt.x - render::text_width(fonts, own.style, line) / 2, y}, line, nullptr);
+        y += kSmallPitch;
+    }
+}
+
 // The whole box with flowing text or rows of two columns.
 void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view title,
                      std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows,
-                     std::int32_t right, bool cut_names) {
+                     std::int32_t right, bool cut_names, bool own_title) {
     render::ParagraphStyle body;
     body.font = kNoticeFont;
     body.colours.fill(notice_text_ramp(art, surface, text_base));
@@ -97,7 +160,7 @@ void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     geo.at.x += right;
     geo.close_at.x += right;
     draw_notice_frame_at(surface, art, geo);
-    draw_box_title(surface, fonts, body.colours[0], geo.at, title);
+    (own_title ? draw_own_box_title : draw_box_title)(surface, fonts, body.colours[0], geo.at, title);
     if (rows.empty()) {
         const render::Point at{geo.at.x + kBodyAt.x, geo.at.y + kBodyAt.y};
         render::draw_paragraph(surface.pixels(), fonts, layout, at, nullptr);
@@ -225,7 +288,7 @@ void TitledBoxScreen::draw(Surface& surface) {
     if (!art_ || !fonts_) {
         return;
     }
-    draw_titled_box(surface, *art_, *fonts_, title_, text_, text_base_, place_, rows_, 0, cut_names_);
+    draw_titled_box(surface, *art_, *fonts_, title_, text_, text_base_, place_, rows_, 0, cut_names_, own_title_);
 }
 
 }  // namespace openmoo2::ui

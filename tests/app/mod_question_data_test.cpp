@@ -57,7 +57,11 @@ std::string repeated(std::string_view words, std::size_t letters) {
     return out;
 }
 
-test::ModFiles sample() {
+// 60 letters, as many as the file of a mod may give its title; the German ones stand higher and lower.
+constexpr std::string_view kLongTitle = "The great administrator of all merchants of the wandering fa";
+constexpr std::string_view kLongTitel = "Der große Verwalter aller Schäfer der Übergänge nach Jütland";
+
+test::ModFiles sample(bool long_title = false) {
     test::ModFiles files =
         test::mod_files("test.loan", "", R"("variables": [{"id": "count", "type": "counter", "max": 100000}])");
     std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
@@ -77,6 +81,17 @@ test::ModFiles sample() {
 "take": "Ja, ich nehme die 200 {money}", "more": "Nur wenn es 300 {money} sind", "leave": "Nein, ich bleibe niemandem etwas schuldig", )" +
                    longest + "}";
         }
+    }
+    if (long_title) {
+        const auto put = [&](const std::string& file, std::string_view title, std::string_view other) {
+            const auto it = std::ranges::find(files, file, [](const auto& f) { return f.first; });
+            REQUIRE(it != files.end());
+            const std::size_t at = it->second.find(title);
+            REQUIRE(at != std::string::npos);
+            it->second.replace(at, title.size(), other);
+        };
+        put("text/en.json", "The Loan", kLongTitle);
+        put("text/de.json", "Der Kredit", kLongTitel);
     }
     files.emplace_back("script/main.lua", kScript);
     return files;
@@ -147,9 +162,9 @@ struct OnMap {
     app::Session& s = game.session;
     ui::ScreenStack& stack = game.stack;
 
-    explicit OnMap(const std::string& dir) : game(dir, save::SidecarMode::modern) {
+    explicit OnMap(const std::string& dir, bool long_title = false) : game(dir, save::SidecarMode::modern) {
         game.options.mods_dir = (root / "mods").string();
-        test::write_mod(root / "mods" / "loan.ommod", sample());
+        test::write_mod(root / "mods" / "loan.ommod", sample(long_title));
         for (const app::ModFile& f : app::look_at_mods(game.options, s).files) {
             s.mods.push_back(f.id() + ":" + f.digits());
             app::allow_script_mark(s, mods::script_mark(*f.read.mod), false);
@@ -340,6 +355,76 @@ TEST_CASE("question of a mod: its box on every screen, in both languages (needs 
                 }
                 CHECK(on.s.mod_scripts->front().asked->given == (*scripts)[0].asked->closed);
                 REQUIRE(on.stack.top()->name() == "galaxy-map");
+            }
+        }
+    }
+}
+
+TEST_CASE(
+    "question of a mod: a title of every length stays inside the frame and can be read (#3037, needs MOO2_LBX_DIR)",
+    "[app][mods][script][ask][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    OnMap on(dir, true);
+    on.until_asked();
+    const auto asks = on.s.mod_scripts;
+    for (int n = 0; n < 20 && on.stack.top()->name() != "galaxy-map"; ++n) {
+        press(on.stack, ui::Key::escape);
+    }
+    REQUIRE(on.stack.top()->name() == "galaxy-map");
+    const auto art = ui::load_notice_box_art(*on.s.assets);
+    const auto fonts = on.s.assets->fonts();
+    REQUIRE((art.has_value() && fonts.has_value()));
+    for (const Language language : {Language::english, Language::german}) {
+        on.s.language = language;
+        const bool de = language == Language::german;
+        for (const render::Size canvas : {render::Size{640, 480}, render::Size{1280, 960}}) {
+            CAPTURE(canvas.w, de);
+            on.stack.set_canvas(canvas);
+            settle(on.stack);
+            // The whole title stands in the box of the program.
+            on.s.mod_scripts = asks;
+            ui::Transition next = app::mod_question_box(on.s);
+            REQUIRE(next.kind == ui::Transition::Kind::push);
+            on.stack.push(std::move(next.next));
+            settle(on.stack);
+            REQUIRE(on.box() != nullptr);
+            CHECK(on.box()->words().title ==
+                  render::utf8_to_font_text(std::format("Mod \"{}\"", de ? kLongTitel : kLongTitle)));
+            picture(on.stack, canvas, std::format("mod-question-title-{}-{}", canvas.w, de ? "de" : "en"));
+            ui::ChoiceBoxScreen::Words words = on.box()->words();
+            const std::vector<ui::ChoiceOption> options = on.box()->options();
+            press(on.stack, ui::Key::escape);
+            REQUIRE(on.stack.top()->name() == "galaxy-map");
+            // Every length of it: what the title paints, against the same box without one.
+            const std::string whole = words.title;
+            const auto drawn = [&](const std::string& title) {
+                words.title = title;
+                ui::ChoiceBoxScreen box(*art, *fonts, words, options, {});
+                ui::Surface surface = shown(on.stack, canvas);
+                box.draw(surface);
+                return std::pair{std::move(surface), *box.option_rect(0)};
+            };
+            const auto [empty, field] = drawn("");
+            const std::int32_t left = field.x - 14 + 20;  // where the text below it stands
+            for (std::size_t letters = 1; letters <= whole.size(); ++letters) {
+                CAPTURE(letters);
+                const ui::Surface with = drawn(ui::fitting_box_title(**fonts, whole.substr(0, letters))).first;
+                int brightest = 0;
+                std::size_t wrong = 0;
+                for (std::int32_t y = 0; y < canvas.h; ++y) {
+                    for (std::int32_t x = 0; x < canvas.w; ++x) {
+                        if (with.pixels().at({x, y}) == empty.pixels().at({x, y})) {
+                            continue;
+                        }
+                        wrong += x < left - 1 || x > left + ui::kNoticeTextWidth || y >= field.y ? 1U : 0U;
+                        brightest = std::max(brightest, int{with.palette()[with.pixels().at({x, y})].g});
+                    }
+                }
+                CHECK(wrong == 0);
+                CHECK(brightest >= 30);  // of 63: the letters of the text below it have 37
             }
         }
     }
