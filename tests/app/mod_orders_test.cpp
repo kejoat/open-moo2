@@ -640,6 +640,29 @@ TEST_CASE("mod orders: by itself it buys nothing that makes debts", "[app][mods]
         REQUIRE(notes.size() == 1);
         CHECK(notes[0].spent == 0);
     }
+    // His own list of some turns ago: when all of it stands, each turn costs more than it brings. To have it sooner
+    // would only bring that day nearer.
+    SECTION("more than enough, but what he has ordered will cost more than he earns") {
+        with(10'000, 5);
+        app::WindowKeys keys;
+        (void)g.facts(keys);
+        save::SaveFile other = *g.session.save;
+        save::Colony& c = other.colonies.at(keys.colonies.at(0));
+        for (std::size_t i = 0; i < 7; ++i) {
+            constexpr std::size_t kQueue = 0x115;
+            c.queue[i] = sim::kQueueFreighters;
+            c.raw[kQueue + 2 * i] = static_cast<std::uint8_t>(sim::kQueueFreighters & 0xFF);
+            c.raw[kQueue + 2 * i + 1] = 0xFF;
+        }
+        g.session.save = std::make_shared<const save::SaveFile>(std::move(other));
+        REQUIRE(app::issue_command(g.session, {.player = 0, .order = sim::SetTaxRate{0}}).ok());  // all worked out anew
+        const auto notes = g.starts();
+        REQUIRE(notes.size() == 1);
+        INFO(lines_of(notes[0]));
+        CHECK(notes[0].spent == 0);
+        CHECK(notes[0].lines.back().text.ends_with("into debt)"));
+        CHECK(g.press().spent > 0);  // behind the button he may
+    }
 }
 
 TEST_CASE("mod orders: by itself the last armed ship stays at a colony", "[app][mods][script][orders]") {
