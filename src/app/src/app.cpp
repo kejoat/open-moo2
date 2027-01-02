@@ -5156,6 +5156,14 @@ Expected<sim::PlanetsListView, save::SaveError> planets_view(Session& session) {
     return view;
 }
 
+// Its pictures: the Remake has a scroll bar of its own, built into the frame (#2986).
+Expected<std::shared_ptr<const ui::PlanetsListArt>, std::string> planets_art(Session& session,
+                                                                             const sim::PlanetsListView& view) {
+    return ui::load_planets_list_art(
+        *session.assets, view,
+        session.program_is_classic() ? ui::PlanetsBarLook::original : ui::PlanetsBarLook::in_frame);
+}
+
 }  // namespace
 
 // The PLANETS screen with its SEND and undo handlers.
@@ -5168,7 +5176,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
-    auto art = ui::load_planets_list_art(*session.assets, *view);
+    auto art = planets_art(session, *view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -5217,7 +5225,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
             OPENMOO2_LOG_WARN("app", "planets list: {}", fresh.error().message);
             return std::nullopt;
         }
-        auto fresh_art = ui::load_planets_list_art(*session.assets, *fresh);
+        auto fresh_art = planets_art(session, *fresh);
         if (!fresh_art) {
             OPENMOO2_LOG_WARN("app", "planets list: {}", fresh_art.error());
             return std::nullopt;

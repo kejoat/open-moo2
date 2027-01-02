@@ -23,6 +23,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/planets_list_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/frame_bar.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -56,6 +57,7 @@ inline constexpr render::Point kPlanetUpAt{422, 16};
 inline constexpr render::Point kPlanetDownAt{421, 448};
 inline constexpr render::Point kPlanetTrackAt{421, 37};
 inline constexpr render::Rect kPlanetBarField{418, 37, 16, 408};  // the mouse field of the scroll bar
+inline constexpr render::Point kPlanetFrameBarAt{418, 12};        // the corner of the bar in the frame (Remake, #2986)
 inline constexpr render::Rect kPlanetMapBox{443, 17, 180, 116};   // the small star map
 inline constexpr render::Point kPlanetScanTextAt{533,
                                                  143};  // the star name line under the map: centre x, top of its box
@@ -94,6 +96,7 @@ struct PlanetsListArt {
     std::shared_ptr<const render::Sprite> track{};
     std::shared_ptr<const render::Sprite> return_button{};
     std::shared_ptr<const render::Sprite> up_pressed{}, down_pressed{}, return_pressed{};
+    std::shared_ptr<const FrameBarArt> frame_bar{};  // Remake: the bar built into the frame, with arrows of its own
     std::array<std::array<std::shared_ptr<const render::Sprite>, kPlanetsMapStarFrames>, sim::kPictureNumbers>
         map_stars{};  // 5 x 5 markers by picture number
     std::array<std::shared_ptr<const render::Sprite>, sim::kEmpireColours> ship_icons{};  // PLNTSUM 76..83 by colour
@@ -105,9 +108,13 @@ struct PlanetsListArt {
     bool german = false;  // for the headings of the columns the remake adds
 };
 
-// Loads the art for `view`. Errors name the archive, the entry and the problem.
+// The scroll bar of the list: the original's (Classic), or the one built into the frame (Remake, #2986).
+enum class PlanetsBarLook : std::uint8_t { original, in_frame };
+
+// Loads the art for `view`. Errors name the archive, the entry and the problem. Where a mod has painted the original's
+// bar anew (#2945), that one is shown.
 [[nodiscard]] Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_art(
-    Assets& assets, const sim::PlanetsListView& view);
+    Assets& assets, const sim::PlanetsListView& view, PlanetsBarLook bar = PlanetsBarLook::original);
 
 // What changes while the screen is open (presentation state, not simulation).
 struct PlanetsListState {
@@ -121,7 +128,8 @@ struct PlanetsListState {
     std::int32_t bar_prev =
         -1;  // the scroll bar record's previous position (-1 before the first pass) and the position
     std::int32_t bar_commit =
-        0;  // of the last pass that recomputed the first row (docs/re/planets-list.md "Scroll bar")
+        0;                  // of the last pass that recomputed the first row (docs/re/planets-list.md "Scroll bar")
+    bool bar_held = false;  // the mouse holds the bar
     std::int32_t hover_row = -1;     // visible row under the pointer, -1 none
     std::int32_t last_row = -1;      // the row scanned last (kept while the pointer is elsewhere), -1 none
     std::int32_t scanned_star = -1;  // the star the map frames and names: that of the row or map star the pointer was

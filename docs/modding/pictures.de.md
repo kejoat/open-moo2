@@ -49,6 +49,8 @@ Bilder brauchen OpenMOO2 0.174.0, ältere Versionen lassen sie weg. Ist dein Mod
 - **Der Rahmen der Karte** (`buffer0`, Nummer 0): Für breite Fenster wird er mit Stücken deines Bildes verbreitert, lass also die Fugen zwischen den Knöpfen, wo sie sind. Solange die Leiste mit den sechs
   Knöpfen graues Metall bleibt (die Nummern 0 bis 31 aus `0.gpl`), schreibt OpenMOO2 seine eigenen Wörter darauf und fügt in breiten Fenstern seine zwei Knöpfe hinzu. Eine Leiste in einer anderen Farbe
   erscheint genau so, wie du sie gemalt hast: Male dann auch die Wörter; die zwei Knöpfe fehlen dort. Gedrückte Knöpfe behalten die grauen Bilder des Spiels, denn sie haben je zwei Bilder.
+- **Der Rollbalken der Planetenliste** (`plntsum`, Nummer 13): Das Remake hat dort einen eigenen. Sobald ein Mod dieses Bild mitbringt, wird der Balken des Originals mit ihm gezeigt, samt den
+  Pfeilen des Originals. Ein neuer Hintergrund (Nummer 0) behält den Balken des Remakes.
 - **Das Hauptmenü** (`mainmenu`): Was du dort siehst, ist das Ende seiner Animation, die den ganzen Bildschirm und das stehende Gemälde darunter (Nummer 1) bedeckt. Ein neues Gemälde dafür muss warten, bis sich Animationen ersetzen lassen.
 
 Was `mod picture` schreibt, ist ein Bild des Spiels. Gib es nicht so weiter, wie es ist: Ein Mod braucht nur die Dateien, die du gemalt hast.

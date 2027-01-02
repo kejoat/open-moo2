@@ -32,6 +32,7 @@ openmoo2_add_module(ui
         src/room_screen.cpp
         src/research_help.cpp
         src/scroll_bar.cpp
+        src/frame_bar.cpp
         src/build_queue_editor.cpp
         src/planets_list_screen.cpp
         src/help_areas.cpp

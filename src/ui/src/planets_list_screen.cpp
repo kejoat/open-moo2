@@ -334,6 +334,19 @@ void draw_ship_icons(Surface& surface, const PlanetsListArt& art, const sim::Pla
     }
 }
 
+// The bar built into the frame.
+FrameBarPlace frame_bar_place(const PlanetsListLayout& layout) {
+    return {.at = moved(kPlanetFrameBarAt, layout.extra()), .track = layout.track()};
+}
+
+// Where the arrows stand.
+render::Point up_at(const PlanetsListArt& art, const PlanetsListLayout& layout) {
+    return art.frame_bar ? frame_bar_place(layout).up() : moved(kPlanetUpAt, layout.extra());
+}
+render::Point down_at(const PlanetsListArt& art, const PlanetsListLayout& layout) {
+    return art.frame_bar ? frame_bar_place(layout).down() : placed(kPlanetDownAt, layout);
+}
+
 // The thumb of the scroll bar: the original's Maxima rule keeps its centre value between h/2 and the track length
 // minus h/2; its top is the track length minus the centre value minus h/2 below the track's top.
 void draw_thumb(Surface& surface, const PlanetsListArt& art, const PlanetsListState& state,
@@ -343,6 +356,10 @@ void draw_thumb(Surface& surface, const PlanetsListArt& art, const PlanetsListSt
     const std::int32_t half = h / 2;
     const std::int32_t centre = std::clamp(state.thumb, half, state.track - half);
     const std::int32_t pos = state.track - (centre + half);
+    if (art.frame_bar) {
+        draw_frame_bar(surface, *art.frame_bar, frame_bar_place(layout), {.top = pos, .height = h}, state.bar_held);
+        return;
+    }
     surface.set_clip({421 + dx, 37, 431 + dx, 444 + layout.down()});
     // Ten vertical lines whose colour steps 150, 149, 149, 148 ... down to 145 (x 423..432; the clip cuts the last).
     std::int32_t colour = 150;
@@ -1006,6 +1023,15 @@ namespace {
 // The frame of a SEND button that is chosen; its word is orange.
 constexpr std::size_t kChosenButton = 2;
 
+// The palette part of the background as a whole palette.
+formats::Vga6Palette palette_of(const formats::PalettePart& part) {
+    formats::Vga6Palette out{};
+    for (std::size_t i = 0; i < part.colours.size() && part.start + i < out.size(); ++i) {
+        out[part.start + i] = part.colours[i];
+    }
+    return out;
+}
+
 // The orange dots of a button as a picture of their own, each of them 1; null without a button.
 std::shared_ptr<const render::Sprite> orange_word(const std::shared_ptr<const render::Sprite>& button,
                                                   const formats::Vga6Palette& colours) {
@@ -1030,7 +1056,8 @@ std::shared_ptr<const render::Sprite> orange_word(const std::shared_ptr<const re
 }  // namespace
 
 Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_art(Assets& assets,
-                                                                                   const sim::PlanetsListView& view) {
+                                                                                   const sim::PlanetsListView& view,
+                                                                                   PlanetsBarLook bar) {
     auto art = std::make_shared<PlanetsListArt>();
     std::string error;
     const auto fail = [&](const std::string& what) {
@@ -1090,6 +1117,15 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     art->up_pressed = pressed_picture(assets, kPlntsum, kEntryUp);
     art->down_pressed = pressed_picture(assets, kPlntsum, kEntryDown);
     art->return_pressed = pressed_picture(assets, kPlntsum, kEntryReturn);
+    if (bar == PlanetsBarLook::in_frame && art->palette &&
+        !assets.own_pictures().contains({std::string{kPlntsum}, kEntryTrack})) {
+        // In the colours the screen has: with new empires some entries of the picture's palette are theirs.
+        art->frame_bar = make_frame_bar(art->new_colours ? colours : palette_of(*art->palette));
+        art->up = art->frame_bar->up;
+        art->down = art->frame_bar->down;
+        art->up_pressed = art->frame_bar->up_pressed;
+        art->down_pressed = art->frame_bar->down_pressed;
+    }
     for (std::size_t i = 0; i < art->map_stars.size(); ++i) {
         for (std::size_t f = 0; has_marker(i, art->new_colours) && f < kPlanetsMapStarFrames; ++f) {
             auto s = marker_sprite(assets, kPlntsum, kEntryStars, i, f, colours, kPlanetsEmpires);
@@ -1115,11 +1151,7 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     }
     // The warning box is remapped to the screen's palette.
     if (art->palette) {
-        formats::Vga6Palette screen{};
-        for (std::size_t i = 0; i < art->palette->colours.size() && art->palette->start + i < screen.size(); ++i) {
-            screen[art->palette->start + i] = art->palette->colours[i];
-        }
-        if (auto box = load_warning_box_art(assets, screen)) {
+        if (auto box = load_warning_box_art(assets, palette_of(*art->palette))) {
             art->warning_box = *box;
         } else {
             fail(box.error());
@@ -1175,8 +1207,8 @@ void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::P
         draw_sprite(surface, filters[i] ? art.filter_on[i] : art.filter_off[i],
                     {kPlanetFilterX + dx, kPlanetFilterY[i] + down});
     }
-    draw_sprite(surface, art.up, moved(kPlanetUpAt, dx));
-    draw_sprite(surface, art.down, placed(kPlanetDownAt, layout));
+    draw_sprite(surface, art.up, up_at(art, layout));
+    draw_sprite(surface, art.down, down_at(art, layout));
     draw_sprite(surface, art.return_button, placed(kPlanetReturnAt, layout));
 
     draw_small_map(surface, art, view, state, layout.map_box());
@@ -1293,8 +1325,8 @@ std::vector<HeldButton> PlanetsListScreen::held_buttons() const {
     const std::int32_t dx = layout_.extra();
     const std::int32_t down = layout_.down();
     std::vector<HeldButton> out{held_button(art_->return_pressed, placed(kPlanetReturnAt, layout_)),
-                                held_button(art_->up_pressed, moved(kPlanetUpAt, dx)),
-                                held_button(art_->down_pressed, placed(kPlanetDownAt, layout_))};
+                                held_button(art_->up_pressed, up_at(*art_, layout_)),
+                                held_button(art_->down_pressed, down_at(*art_, layout_))};
     const auto chosen = static_cast<std::size_t>(state_.sort);
     for (std::size_t i = 0; i < sim::kPlanetsSortCount; ++i) {
         out.push_back(held_choice(art_->sort_held[i], {kPlanetSortX[i] + dx, kPlanetSortY + down},
@@ -1536,8 +1568,8 @@ ClickSound PlanetsListScreen::click_sound(render::Point at) const {
     const auto on = [&](const std::shared_ptr<const render::Sprite>& s, render::Point corner) {
         return held_button(s, corner).field.contains(at);
     };
-    if (on(art_->return_button, placed(kPlanetReturnAt, layout_)) || on(art_->up, moved(kPlanetUpAt, dx)) ||
-        on(art_->down, placed(kPlanetDownAt, layout_))) {
+    if (on(art_->return_button, placed(kPlanetReturnAt, layout_)) || on(art_->up, up_at(*art_, layout_)) ||
+        on(art_->down, down_at(*art_, layout_))) {
         return ClickSound::button;
     }
     bool field = row_at(at) >= 0 ||
@@ -1667,10 +1699,10 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
             OPENMOO2_LOG_DEBUG("ui", "planets list: closed with RETURN");
             return Transition::pop();
         }
-        if (rect_of(art_->up, moved(kPlanetUpAt, dx)).contains(event.pos)) {
+        if (rect_of(art_->up, up_at(*art_, layout_)).contains(event.pos)) {
             OPENMOO2_LOG_DEBUG("ui", "planets list: arrow up");
             planets_list_scroll(state_, -1);
-        } else if (rect_of(art_->down, placed(kPlanetDownAt, layout_)).contains(event.pos)) {
+        } else if (rect_of(art_->down, down_at(*art_, layout_)).contains(event.pos)) {
             OPENMOO2_LOG_DEBUG("ui", "planets list: arrow down");
             planets_list_scroll(state_, 1);
         }
@@ -1884,6 +1916,7 @@ std::function<void(Surface&)> PlanetsListScreen::inner_box() const {
 // Draws, on a larger canvas with the background made for it and distance labels.
 void PlanetsListScreen::draw(Surface& surface) {
     state_.boxes = box_scale();
+    state_.bar_held = bar_hold_.held();
     const render::Size size{layout_.width, layout_.height};
     const bool wide = !layout_.original_size() && surface.pixels().size() == size;
     if (wide && wide_background_.size() != size && art_->background) {
