@@ -139,6 +139,26 @@ TEST_CASE("campaign checks: an answer that only one race can give wins the map f
     };
     says(reaches(needs), "the race 3 can never reach the goal hold", "das Volk 3 kann das Ziel hold nie erreichen");
     opens(reaches(""));
+    // The event that reaches it, or that begins the talk, comes for one race only: by `only_if` or within `when`.
+    const std::string turn = "{ \"is\": \"turn_reached\", \"turn\": 5 }";
+    const std::string both = "\"when\": { \"all\": [" + only + ", " + turn + "] }, ";
+    const std::string gives = "{ \"do\": \"end_goal\", \"goal\": \"hold\", \"state\": \"reached\" }";
+    const auto event = [&](const std::string& scenes, const std::string& asks, const std::string& then, bool goal) {
+        return for_two(
+            {goal ? std::pair{kOwns, std::string_view{never}} : std::pair{required, optional},
+             {"\"nodes\": [", scenes},
+             {"\"triggers\": [", "\"triggers\": [{ \"id\": \"more\", " + asks + "\"then\": [" + then + "] }, "}});
+    };
+    const std::string plain = "\"nodes\": [", when = "\"when\": " + turn + ", ";
+    const std::string one = "\"only_if\": " + only + ", " + when;
+    for (const std::string& asks : {one, both}) {
+        INFO(asks);
+        says(event(plain, asks, gives, true), "the race 3 can never reach the goal hold",
+             "das Volk 3 kann das Ziel hold nie erreichen");
+        says(event(talk("", wins), asks, shows, false), en, de);
+    }
+    opens(event(plain, when, gives, true));
+    opens(event(talk("", wins), when, shows, false));
     // By way of a second talk that only one race hears.
     const std::string further =
         ", { \"id\": \"end\", \"talk\": [{ \"text\": \"hello\" }], \"answers\": [{ \"id\": "

@@ -53,7 +53,8 @@ std::vector<const Effect*> answer_orders(const Campaign& c, const Map& map, cons
         }
     }
     for (const Trigger& t : map.triggers) {
-        if (t.when.asks != Asks::never && truth_of(c, t.only_if, known) != Truth::no) {
+        if (t.when.asks != Asks::never && truth_of(c, t.only_if, known) != Truth::no &&
+            truth_of(c, t.when, known) != Truth::no) {
             shown_by(t.then);
         }
     }
@@ -193,15 +194,21 @@ private:
         }
         return out;
     }
-    // Whether an order of the map gives the goal as reached.
+    // Whether an order of the map gives the goal as reached: one of a goal or an event that is there for these answers
+    // and can come.
     [[nodiscard]] bool given(const std::string& goal) const {
         const auto reaches = [&](const Effect& e) {
             return e.kind == sim::CampaignOrderKind::end_goal && e.state == sim::GoalState::reached && e.ref == goal;
         };
         const auto gives = [&](const std::vector<Effect>& list) { return std::ranges::any_of(list, reaches); };
-        const auto then = [&](const auto& e) { return gives(e.then); };
+        const auto of_goal = [&](const Goal& g) {
+            return gives(g.then) && there(g) != Truth::no && !never_.contains(g.id);
+        };
+        const auto of_trigger = [&](const Trigger& t) {
+            return gives(t.then) && there(t) != Truth::no && can(t.when) != Truth::no;
+        };
         return gives(map_.at_start) || std::ranges::any_of(answers_, [&](const Effect* e) { return reaches(*e); }) ||
-               std::ranges::any_of(map_.goals, then) || std::ranges::any_of(map_.triggers, then);
+               std::ranges::any_of(map_.goals, of_goal) || std::ranges::any_of(map_.triggers, of_trigger);
     }
     static bool wins(const Effect& e) {
         return e.kind == sim::CampaignOrderKind::end_map && e.text != sim::kMissionLost;
