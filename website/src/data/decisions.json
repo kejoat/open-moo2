@@ -2,21 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q180",
-			"when": "now",
-			"issue": 3009,
-			"title": "Remake: is this how light blue and sand shall look, with the grey left grey?",
-			"asked": "2027-01-02",
-			"about": "After your answer (S219) the samples were made anew for 14 screens, among them the title, a new game, the rules, research, command points, INFO and races. Only what is green today takes the other colour: words, links, fields, grids, scroll bars, the logo and the unfolding menu. Metal, stars, portraits and scenes are the same dot for dot. Some greens stay green because they say something: the research that is running, the name and ships of a green empire, a good income, the mood of a race. Green stays the default, Classic is never touched.",
-			"options": [
-				{ "key": "A", "name": "Yes, as in the pictures", "means": "Both schemes as shown. The scrolling text and the version number on the title are sand in both, because that goes with the lights of the station." },
-				{ "key": "B", "name": "Yes, but the scrolling text follows the scheme", "means": "The same, only the scrolling text and the version number are light blue in the light blue scheme. Sand stays as shown." },
-				{ "key": "C", "name": "Not yet", "means": "Write in the note what shall be different, screen by screen if you like. Then there are new samples first." }
-			],
-			"recommend": "A",
-			"why": "The grey stays as you wanted it, every measured word reads at least as well as in green, and the title looks of a piece. The work is about seven steps of a day each for an agent, after the mods of batch 174."
-		},
-		{
 			"id": "Q177",
 			"when": "now",
 			"issue": 2987,
@@ -48,6 +33,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S222", "issue": 3009, "date": "2027-01-02", "title": "Remake: how light blue and sand look", "decision": "As in the pictures, with the grey left grey. Two additions: in light blue the scrolling text of the title keeps its original colour, in sand it gets another one that stands out from the sand; and the chosen line on the research screen follows the scheme, too, stronger in colour instead of brighter when it would get too white.", "effect": "Remake only, green stays the default. The two additions are drawn first, the building begins beside it." },
 		{ "id": "S221", "issue": 2978, "date": "2027-01-02", "title": "Remake: the lettering of the game menu, first round of samples", "decision": "None of the nine samples. New ones stay close to the original's lettering, only cleaner: no new style, nothing slanted, size and height as in the original.", "effect": "Three designers draw a second round; the new samples are asked under a new number. Nothing is built before the choice." },
 		{ "id": "S220", "issue": 2986, "date": "2027-01-02", "title": "Remake: the scroll bar of the planets list", "decision": "A, the silver roller, with two changes: the buttons are 25 dots tall at both ends, so that the upper one ends with the heading row, and the handle has the three thicker grooves of version B.", "effect": "Remake only: the bar fills its place from edge to edge without gaps at the buttons. Classic is unchanged." },
 		{ "id": "S219", "issue": 3009, "date": "2027-01-02", "title": "Remake: which other colour schemes shall there be beside green?", "decision": "Light blue and sand, but the grey metal stays grey in every scheme. Only what is green today takes the other colour, and with it the title screen: the logo, the unfolding main menu, the scrolling text and the version number.", "effect": "The colour study is made anew for the screens named in the answer; the owner sees it before anything is built. Green stays the default, Classic is never touched." },
