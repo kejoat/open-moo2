@@ -34,13 +34,18 @@ std::optional<bool> TacticalBattle::blast_reaches(int w, int i, int t, bool is_s
     if (own == 0 && (!options_.sphere_reach || pictures_[index].width <= 0)) {
         return std::nullopt;
     }
+    return in_blast_radius(kind, i, t, is_stack);
+}
+
+bool TacticalBattle::in_blast_radius(int kind, int source, int target, bool is_stack) const {
     const RecordTable& S = ships();
     const auto middle = [&](int ship) {
         const auto [ox, oy] = center_offsets(ship);
         return std::pair<int, int>{S.u8(ship, sf::grid_x) * 20 + ox, S.u8(ship, sf::grid_y) * 20 + oy};
     };
-    const auto [x, y] = middle(i);
-    const auto [tx, ty] = is_stack ? std::pair<int, int>{stacks().i16(t, mf::x), stacks().i16(t, mf::y)} : middle(t);
+    const auto [x, y] = middle(source);
+    const auto [tx, ty] =
+        is_stack ? std::pair<int, int>{stacks().i16(target, mf::x), stacks().i16(target, mf::y)} : middle(target);
     const std::int64_t dx = tx - x, dy = ty - y, half = blast_radius(kind, is_stack);
     return dx * dx + dy * dy <= half * half;
 }
