@@ -121,13 +121,6 @@ std::vector<std::pair<int, int>> Economy::building_parts(int c, const BuildingRo
     return out;
 }
 
-// What one inhabitant makes before his race counts. The record has a byte for it and the job memory one with a sign, so
-// a mod's numbers stop where the race still fits above them.
-int Economy::each(int v) const noexcept {
-    constexpr int kMostEach = 100;
-    return r_.stop_sums ? std::min(v, kMostEach) : v;
-}
-
 // Planet's food plus food technology and buildings, in half units.
 int Economy::food_per_farmer_x2(int c, int player) const {
     int v = s_.planets.u8(planet_of(c), 0x0B) * 2;
@@ -137,7 +130,7 @@ int Economy::food_per_farmer_x2(int c, int player) const {
     if (v != 0) {
         v += buildings_give(c, r_.building_farmer_food);
     }
-    return each(s16(v));
+    return r_.each(s16(v));
 }
 
 int Economy::industry_per_worker(int c, int player) const {
@@ -146,13 +139,13 @@ int Economy::industry_per_worker(int c, int player) const {
     if (knows(player, techIndustryPlus1)) {
         v += r_.tech_worker_industry;
     }
-    return each(v);
+    return r_.each(v);
 }
 
 // The basis, research buildings and the planet's special.
 int Economy::research_per_scientist(int c) const {
-    return each(r_.scientist_research + buildings_give(c, r_.building_scientist_research) +
-                r_.research_of_special(s_.planets.u8(planet_of(c), 0x0F)));
+    return r_.each(r_.scientist_research + buildings_give(c, r_.building_scientist_research) +
+                   r_.research_of_special(s_.planets.u8(planet_of(c), 0x0F)));
 }
 
 // See the header.
@@ -512,7 +505,7 @@ void Economy::industry_to_tax(int c) {
 }
 
 void Economy::bc_production(int c) {
-    s_.colonies.w16(c, cBc, kept16(r_.stop_sums, money_breakdown(c).total()));
+    s_.colonies.w16(c, cBc, money_breakdown(c).counted());
 }
 
 // Building upkeep and replicated food, with the climate's maintenance percent.

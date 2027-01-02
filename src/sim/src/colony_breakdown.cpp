@@ -57,6 +57,7 @@ MoraleBreakdown Economy::morale_breakdown(int c) const {
 MoneyBreakdown Economy::money_breakdown(int c) const {
     const auto& col = s_.colonies;
     MoneyBreakdown m;
+    m.stops = r_.stop_sums;
     if (col.u8(c, cPops) == 0 || production_blackout(c)) {
         return m;
     }
@@ -213,7 +214,9 @@ JobBreakdown Economy::job_breakdown(int c, int job, bool special_counts_twice) c
                           (special_counts_twice ? out.special - special_before : 0);
         sum += parts > 0 ? parts : 0;
     }
-    out.total = s16(td(sum + out.parts / 2, out.parts));
+    // The stops are those of the colony's fields, at the same places (Economy::food_production and the others).
+    const auto stop = [&] { out.total = static_cast<int>(within16(r_.stop_sums, out.total)); };
+    out.total = kept16(r_.stop_sums, td(sum + out.parts / 2, out.parts));
 
     // What does not depend on the colonists: first the buildings the original knows, in its order, then a mod's others.
     const auto whole = [&](const BuildingRow& row, std::initializer_list<int> order, const BuildingRow* per_person) {
@@ -235,6 +238,7 @@ JobBreakdown Economy::job_breakdown(int c, int job, bool special_counts_twice) c
     out.replicated_industry = col.u8(c, cReplicated) * r_.replicator_industry;
     if (job == jobFood) {
         whole(r_.building_food, {21, 43}, nullptr);
+        stop();
         out.replicated = col.u8(c, cReplicated);
         out.total += out.replicated;
     } else if (job == jobIndustry) {
@@ -243,9 +247,12 @@ JobBreakdown Economy::job_breakdown(int c, int job, bool special_counts_twice) c
         out.pollution = col.u16(c, cPollution);
         out.replicated = col.u8(c, cReplicated);
         out.taxed = col.u16(c, cTax);
-        out.total += out.deep_mining - out.pollution - out.replicated_industry - out.taxed;
+        out.total += out.deep_mining - out.pollution;
+        stop();
+        out.total -= out.replicated_industry + out.taxed;
     } else {
         whole(r_.building_research, {35, 30, 19, 6}, nullptr);
+        stop();
     }
     return out;
 }

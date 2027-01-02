@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "openmoo2/sim/empire_fields.hpp"
+#include "openmoo2/sim/kept16.hpp"
 
 namespace openmoo2::sim {
 
@@ -44,10 +45,13 @@ struct MoneyBreakdown {
     int government = 0;
     int trade = 0;
     int industry_tax = 0;
+    bool stops = false;  // the game has numbers of its own: the sum ends at 16 bits (EconomyRules::stop_sums)
     // BC of the colony: all parts together.
     [[nodiscard]] int total() const noexcept {
         return tax + morale + special + leader + tech + buildings + government + trade + industry_tax;
     }
+    // What the turn counts.
+    [[nodiscard]] int counted() const noexcept { return static_cast<int>(within16(stops, total())); }
 };
 
 // What a percentage gives of the taxes and the planet's special: each one alone, rounded down.

@@ -262,6 +262,11 @@ void Economy::population_growth(int c) {
             const int root = natural_growth(limit, pop, n);
             grow = extra + td(static_cast<std::int64_t>(root) * pct, 100);
         }
+        if (r_.stop_sums) {  // with a mod's industry housing passes 16 bits, and up to 999 of the turn before come on
+                             // top
+            constexpr int kMostGrowth = 30000;
+            grow = std::min(grow, kMostGrowth);
+        }
         col.w16_of(c, cGrowth, r, col.i16_of(c, cGrowth, r) + grow);
         OPENMOO2_LOG_TRACE("sim", "colony {}: race {} grows by {}/1000 ({} of at most {})", c, r, grow, n, limit);
     }

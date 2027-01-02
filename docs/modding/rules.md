@@ -36,7 +36,8 @@ the number 20 lift morale by 30 percent, gives the sixth government cheap ships,
 }
 ```
 
-**Buildings.** One row for each, column = number of the building (0 to 48). Any building may give any of it, also one that gives nothing today:
+**Buildings.** One row for each, column = number of the building (1 to 48). Any building that stays in a colony may give any of it, also one that gives nothing today. Numbers for 11, 17,
+18, 37, 44 and 48 have no use, and `mod check` says so: 18 is never built, and the others change or settle a planet and are gone. 9, 20 and 31 cannot be built under the governments 6 and 7.
 
 | Table | What the building gives |
 |---|---|
@@ -63,7 +64,7 @@ inhabitant, in quarters of a BC), `special_money` and `special_research` (column
 with the trait for trade).
 
 - The boxes of the colony screen, the tooltips, the encyclopedia and the computer players take the same numbers. The game's own help text of a building keeps its words.
-- One inhabitant makes at most 100 before his race counts, and a colony's food, industry, research and money end at 32767.
+- One worker or scientist makes at most 100 before his race counts, a farmer 50 food, and a colony's food, industry, research and money end at 32767.
 - The computer players rate a planet by these numbers, but which building comes first is a fixed wish of theirs: they do not see that yours has become better.
 - An advanced start rates planets by `galaxy.advanced_special_worth`: 256 for each BC and 320 for each point of research of a special.
 

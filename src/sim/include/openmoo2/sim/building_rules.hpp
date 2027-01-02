@@ -28,6 +28,13 @@ inline constexpr std::array<BuildingRule, kBuildingIds> kBuildingRules{{
     {400, 7}, {2500, 7}, {1000, 0}, {150, 0},  {250, 0}, {300, 0}, {200, 0}, {150, 0}, {800, 0},  {0, 0},
 }};
 
+// Whether a colony can have the building: 0 is none, 11 goes as soon as its planet is chosen, 18 is never built, and
+// 17, 37, 44 and 48 change a planet and are gone. What a table gives one of them no colony gets (#2943).
+[[nodiscard]] constexpr bool stays_in_colony(int building) noexcept {
+    return building > 0 && building < static_cast<int>(kBuildingFlagCount) && building != 11 && building != 17 &&
+           building != 18 && building != 37 && building != 44 && building != 48;
+}
+
 // The name of building id `i` is entry `kBuildingNameBase + i` of the tech name table (TECHNAME.LBX, the player's own
 // data): 83 technology names and 212 application names come first (docs/re/colonies-list.md "Names").
 inline constexpr std::size_t kBuildingNameBase = 295;
