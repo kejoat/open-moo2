@@ -797,11 +797,8 @@ void ShipDesignScreen::fill_special_rows() {
     DesignSpecialBox& b = *special_;
     b.sort = own_boxes_ ? memory_->special_sort : DesignSort{};
     b.options = design_.special_options(b.slot);
-    if (fill_) {
-        b.options.insert(b.options.begin(), sim::DesignSpecialOption{.special = kDesignFillLine});
-    }
     const ShipDesignTexts& tx = art_->texts;
-    sort_design_rows(b.options, b.fill_line() ? 2 : 1, b.sort, [&](const sim::DesignSpecialOption& o) {
+    sort_design_rows(b.options, 1, b.sort, [&](const sim::DesignSpecialOption& o) {
         const auto id = static_cast<std::size_t>(o.special);
         switch (b.sort.column.value_or(DesignColumn::name)) {
             case DesignColumn::cost:
@@ -858,9 +855,6 @@ void ShipDesignScreen::fill_weapon_rows(bool first_time) {
     };
     int bar_row = row_of(b.choice.weapon);
     b.rows.clear();
-    if (fill_) {
-        b.rows.push_back({.weapon = kDesignFillLine});
-    }
     for (const sim::DesignWeaponOption& o : design_.weapon_options(b.slot, b.filter)) {
         b.rows.push_back({.weapon = o.weapon, .fits = o.fits});
     }
@@ -868,7 +862,7 @@ void ShipDesignScreen::fill_weapon_rows(bool first_time) {
     const auto rows = static_cast<int>(b.rows.size());
     if (first_time) {
         b.scroll = DesignListScroll(rows, kDesignWeaponTrack);
-        if (chosen > (b.fill_line() ? 1 : 0)) {
+        if (chosen > 0) {
             b.scroll.show(chosen);
         }
     } else {
@@ -889,7 +883,7 @@ void ShipDesignScreen::fill_weapon_rows(bool first_time) {
     }
     // Sorted by what the lines show now; a change of the arc or of a modification later leaves them where they are.
     const ShipDesignTexts& tx = art_->texts;
-    sort_design_rows(b.rows, b.fill_line() ? 2 : 1, b.sort, [&](const DesignWeaponRow& r) {
+    sort_design_rows(b.rows, 1, b.sort, [&](const DesignWeaponRow& r) {
         const auto id = static_cast<std::size_t>(r.weapon);
         switch (*b.sort.column) {
             case DesignColumn::damage:
@@ -932,11 +926,6 @@ void ShipDesignScreen::refresh_weapon_rows() {
 void ShipDesignScreen::choose_weapon(int row) {
     DesignWeaponBox& b = *weapon_;
     const int weapon = b.rows[static_cast<std::size_t>(row)].weapon;
-    if (weapon == kDesignFillLine) {
-        close_box();
-        press_fill();
-        return;
-    }
     if (weapon == b.choice.weapon || weapon == 0) {
         b.choice.weapon = weapon;
         accept_weapon();
@@ -1079,11 +1068,6 @@ void ShipDesignScreen::box_click(const DesignBoxHit& h) {
     } else if (special_ && h.kind == BoxKind::row) {
         // A special: taken, or why not.
         const sim::DesignSpecialOption o = special_->options[static_cast<std::size_t>(h.index)];
-        if (o.special == kDesignFillLine) {
-            close_box();
-            press_fill();
-            return;
-        }
         const std::string name = tx.name(kDesignNameSpecial + static_cast<std::size_t>(o.special));
         switch (design_.pick_special(special_->slot, o.special)) {
             case sim::DesignPick::done:

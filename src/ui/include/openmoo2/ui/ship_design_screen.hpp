@@ -224,9 +224,8 @@ public:
     void keep_alive(std::shared_ptr<const void> source) { source_ = std::move(source); }
     // It shows a design slot with nothing open over it and no name being typed.
     [[nodiscard]] bool shows_slot() const;
-    // Filling the rest of this ship (#1053, Remake): the first line of the weapon and of the system window, and the
-    // button CLEAR, which reads DEFAULT while the ship is cleared (#2991). `fill` changes the working copy and tells
-    // the player what it did; none = neither is there.
+    // Filling the rest of this ship (#1053, Remake): the key, and the button CLEAR, which reads DEFAULT while the ship
+    // is cleared (#2991). `fill` changes the working copy and tells the player what it did; none = neither is there.
     using Fill = std::function<void(sim::DesignEditor& design)>;
     void set_fill(Fill fill) { fill_ = store_ ? std::move(fill) : Fill{}; }
     [[nodiscard]] bool fills() const noexcept { return static_cast<bool>(fill_); }

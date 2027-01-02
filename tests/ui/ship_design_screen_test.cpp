@@ -4,6 +4,7 @@
 // design, the boxes, BUILD and CANCEL. Data-gated comparison with captures: ship_design_data_test.cpp.
 #include "openmoo2/ui/ship_design_screen.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -264,46 +265,38 @@ TEST_CASE("ship design screen: a right click on DEFAULT explains DEFAULT, on CLE
     CHECK(explained == 1);
 }
 
-TEST_CASE("ship design screen: the first line of both windows fills the ship (#1053, S142)",
+TEST_CASE("ship design screen: both lists begin with none, the key still completes a ship (#3050)",
           "[ui][ship_design][design_fill]") {
-    Filling f;
-    ui::ShipDesignScreen& s = f.screen;
-    // The first line of an open box, wherever the box stands.
-    const auto first_line = [](const auto& box) {
-        for (std::int32_t y = 0; y < 480; ++y) {
-            if (box.hit({300, y}) == ui::DesignBoxHit{.kind = ui::DesignBoxHit::Kind::row, .index = 0}) {
-                return render::Point{300, y + 2};
+    for (const bool fills : {true, false}) {  // the switch design_fill on and off; Classic is off
+        for (const bool own : {true, false}) {
+            CAPTURE(fills, own);
+            Filling f;
+            ui::ShipDesignScreen& s = f.screen;
+            s.set_own_boxes(own);
+            if (!fills) {
+                s.set_fill({});
             }
+            click(s, 300, 188);  // an empty row
+            REQUIRE(s.weapon_box() != nullptr);
+            const ui::DesignWeaponBox& weapons = *s.weapon_box();
+            CHECK(weapons.scroll.first() == 0);
+            CHECK(weapons.rows[0].weapon == 0);
+            CHECK(std::ranges::count_if(weapons.rows, [](const auto& r) { return r.weapon <= 0; }) == 1);
+            s.handle(key(ui::Key::escape));
+            click(s, 300, 325);  // a row for a special system
+            REQUIRE(s.special_box() != nullptr);
+            const ui::DesignSpecialBox& systems = *s.special_box();
+            CHECK(systems.scroll.first() == 0);
+            CHECK(systems.options[0].special == 0);
+            CHECK(std::ranges::count_if(systems.options, [](const auto& o) { return o.special <= 0; }) == 1);
+            s.handle(key(ui::Key::escape));
+            // The ship is half built: the button is CLEAR, and the key completes it.
+            CHECK_FALSE(s.design().cleared());
+            CHECK_FALSE(s.presets());
+            CHECK(s.press_fill() == fills);
+            CHECK(f.asked == (fills ? 1 : 0));
         }
-        return render::Point{};
-    };
-    click(s, 300, 188);  // an empty row
-    REQUIRE(s.weapon_box() != nullptr);
-    CHECK(s.weapon_box()->fill_line());
-    CHECK(s.weapon_box()->scroll.first() == 0);  // "no weapon", the chosen one, does not push it out of sight
-    CHECK(s.weapon_box()->rows[1].weapon == 0);
-    render::Point line = first_line(*s.weapon_box());
-    click(s, line.x, line.y);
-    CHECK(s.weapon_box() == nullptr);
-    CHECK(f.asked == 1);
-    click(s, 300, 325);  // a row for a special system
-    REQUIRE(s.special_box() != nullptr);
-    CHECK(s.special_box()->fill_line());
-    CHECK(s.special_box()->options[1].special == 0);
-    line = first_line(*s.special_box());
-    click(s, line.x, line.y);
-    CHECK(s.special_box() == nullptr);
-    CHECK(f.asked == 2);
-    // Classic and with the switch off: the original's lists.
-    s.set_fill({});
-    click(s, 300, 188);
-    REQUIRE(s.weapon_box() != nullptr);
-    CHECK_FALSE(s.weapon_box()->fill_line());
-    CHECK(s.weapon_box()->rows[0].weapon == 0);
-    s.handle(key(ui::Key::escape));
-    click(s, 300, 325);
-    REQUIRE(s.special_box() != nullptr);
-    CHECK_FALSE(s.special_box()->fill_line());
+    }
 }
 
 TEST_CASE("ship design screen: sizes, picture arrows and count buttons change the design", "[ui][ship_design]") {

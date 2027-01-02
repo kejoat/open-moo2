@@ -5,7 +5,7 @@ Status 2027-01-02. A comfort of the Remake ([`comfort-features.md`](comfort-feat
 
 | Where | What it fills | How |
 |---|---|---|
-| ship design screen | the rest of **the ship one is looking at** | **F**; the first line of the weapon window and of the system window; the button **DEFAULT** while the ship is cleared |
+| ship design screen | the rest of **the ship one is looking at** | **F**; the button **DEFAULT** while the ship is cleared |
 | build screen of a colony | **all free designs** | **Shift + D**; Shift + click on DESIGN, which shows FILL while Shift is held; a quiet line below the ship list, in the middle of its panel and a little above the frame, names the key while the pointer is on the button |
 
 Until S142 the key F on the ship design screen filled all free designs. A key of the player's own for it (`key_design_fill`) stays on the
@@ -22,7 +22,7 @@ Until 2027-01 a button of its own, FILL, stood left of CLEAR on windows from 800
 
 - The word follows every change of the ship, also one by hand. When nothing can be added the ship stays cleared, and the message says why.
 - With the switch off, where the game designs the ships itself and in Classic it always reads CLEAR.
-- F and the lines in the windows stay: they also complete a ship that is half built.
+- F stays: it is the way to complete a ship that is half built. The line "Fill the rest of this ship" at the top of the weapon and the system list is gone (#3050, owner): DEFAULT does its work.
 - The word is **DEFAULT**, with German data **Standard** (#3049, owner); the other languages have the English one. It is written in our own lettering (`ui/lettering`, `design_button` in `ui/button_words`), in the middle of the metal and in the colours of the painted words, at rest and held down. Until #3049 it was put together from letters of CLEAR and BUILD: seven letters in the room of five, pushed into each other.
 - The tooltip names F; a right click explains DEFAULT in our own words, on CLEAR it opens the text of the player's data.
 
@@ -118,7 +118,7 @@ The missiles carry only two shots each: that is how the routine builds its plain
 | which ships, the check | `sim/design_fill.*` (`plan_design_fill`); the kind of ship: `DesignState::asked_kind` |
 | free slots, orders, messages | `app/design_fill.*` |
 | the rest of one ship | `sim::fill_ship` on the screen's `DesignEditor` |
-| the button, the lines, the key | `ShipDesignScreen::set_fill`, `BuildScreen::set_fill`, offered by `app::Comforts::look`; the words FILL (build screen, from the letters of the player's own button) and DEFAULT (our own lettering): `ui/button_words.cpp` |
+| the button, the key | `ShipDesignScreen::set_fill`, `BuildScreen::set_fill`, offered by `app::Comforts::look`; the words FILL (build screen, from the letters of the player's own button) and DEFAULT (our own lettering): `ui/button_words.cpp` |
 | the order | `StoreDesign` with `filled`, text `design-fill` ([`commands.md`](commands.md)) |
 
 Who made a design is read out of the command journal, which every game carries anyway: `design` = BUILD, `design-fill` = this key,

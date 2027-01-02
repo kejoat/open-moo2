@@ -305,7 +305,7 @@ lists. BUILD calls the app's `Store`, which sends `sim::StoreDesign` or hands th
   shields and computers.
 - **Sorting (#2988, `ui/design_sort`):** a click on a heading of the weapons or the special systems sorts by it, the second one turns the order round, the third one brings the original's order back. Numbers begin
   with the largest (damage: its highest value), words with A in the order of the encyclopedia's lists; a line without a value in the column stands at the end both ways, equal ones keep the original's
-  order. "Fill the rest" and "none" always stay at the top. Only the lines move: a line carries its weapon or system, and the design is not touched. The list scrolls to the chosen line. A changed arc or
+  order. "None" always stays at the top. Only the lines move: a line carries its weapon or system, and the design is not touched. The list scrolls to the chosen line. A changed arc or
   modification changes the numbers of the chosen weapon but not its place, until the list is filled anew. The order of each list stays until the program ends (`DesignScreenMemory`). With the keys the
   headings are an area of their own behind the list.
 - **The picture (#2990, `ui/design_picture`):** a right click on a line (with the keys: Shift + Enter) opens a square window with the turning picture of its technology in the room of the encyclopedia, with the same

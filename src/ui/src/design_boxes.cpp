@@ -48,14 +48,6 @@ constexpr Rect kStripCancel{537, 9, 73, 23};
 constexpr int kOwnNameHeading = 28, kOwnFirst = 226, kOwnSecond = 276, kOwnText = 305;
 constexpr int kPartFirst = 290, kPartSecond = 430;  // the two columns of shields and computers
 
-// The line that fills the rest of the ship (#1053, Remake).
-constexpr Bilingual kFillLine{"Fill the rest of this ship", "Rest des Schiffs füllen"};
-constexpr Bilingual kFillAbout{"weapons and systems, all in one go", "Waffen und Systeme, alles auf einmal"};
-
-std::string fill_words(const Bilingual& words, const ShipDesignTexts& texts) {
-    return render::utf8_to_font_text(words.in(texts.german ? Language::german : Language::english));
-}
-
 // A rectangle from two corners, both inside.
 Rect from_corners(int x0, int y0, int x1, int y1) {
     return {x0, y0, x1 - x0 + 1, y1 - y0 + 1};
@@ -663,8 +655,8 @@ DesignBoxHit DesignSpecialBox::hit(Point at) const {
 ScreenHelp DesignSpecialBox::help() const {
     const ListLayout l = special_layout(static_cast<int>(options.size()), own);
     std::optional<Rect> none;  // the row without a system, while it is in sight
-    if (const int row = fill_line() ? 1 : 0; scroll.first() <= row) {
-        none = row_at(l, row - scroll.first());
+    if (scroll.first() == 0) {
+        none = row_at(l, 0);
     }
     return help::design_special_box(l.box, l.cancel, none);
 }
@@ -698,11 +690,6 @@ void DesignSpecialBox::draw_own(Surface& surface, const DesignBoxArt& art, const
         const int y = row_at(l, k).y;
         if (chosen) {
             sprite(surface, art.marker, {kListX, y + 1});
-        }
-        if (o.special == kDesignFillLine) {
-            print(surface, fonts, tight, {kListX + 12, y}, fill_words(kFillLine, texts));
-            print(surface, fonts, tight, {kListX + kOwnText, y}, fill_words(kFillAbout, texts));
-            continue;
         }
         const auto id = static_cast<std::size_t>(o.special);
         print(surface, fonts, tight, {kListX + 12, y},
@@ -754,11 +741,6 @@ void DesignSpecialBox::draw(Surface& surface, const DesignBoxArt& art, const ren
         render::TextStyle tight = style;
         tight.hspace = 1;
         const int y = top + kSpecialFirstRow + kSpecialPitch * k;
-        if (o.special == kDesignFillLine) {
-            print(surface, fonts, tight, {kSystemX + 32, y}, fill_words(kFillLine, texts));
-            print(surface, fonts, tight, {kSystemX + 318, y}, fill_words(kFillAbout, texts));
-            continue;
-        }
         const auto id = static_cast<std::size_t>(o.special);
         if (o.special == 0) {
             print(surface, fonts, style, {kSystemX + 32, y}, texts.h_string(kHSpecialNone));
@@ -846,8 +828,8 @@ ScreenHelp DesignWeaponBox::help() const {
     const WeaponLayout l = weapon_layout(static_cast<int>(rows.size()));
     const Rect box = from_corners(kWeaponX, l.top, kWeaponX + kWeaponWidth, l.low + kWeaponBottom);
     std::optional<Rect> none;
-    if (const int row = fill_line() ? 1 : 0; scroll.first() <= row) {
-        none = Rect{kWeaponX + 28, l.list + kWeaponFirstRow + kWeaponPitch * (row - scroll.first()), 571, 13};
+    if (scroll.first() == 0) {
+        none = Rect{kWeaponX + 28, l.list + kWeaponFirstRow, 571, 13};
     }
     return help::design_weapon_box(box, l.low, racks(), none);
 }
@@ -922,11 +904,6 @@ void DesignWeaponBox::draw(Surface& surface, const DesignBoxArt& art, const rend
         const int y = l.list + kWeaponFirstRow + kWeaponPitch * k;
         if (chosen) {
             sprite(surface, art.marker, {kListX, y + 1});
-        }
-        if (row.weapon == kDesignFillLine) {
-            print(surface, fonts, tight, {kListX + 12, y}, fill_words(kFillLine, texts));
-            print(surface, fonts, tight, {kListX + 305, y}, fill_words(kFillAbout, texts));
-            continue;
         }
         const auto id = static_cast<std::size_t>(row.weapon);
         // The original divides a wrong number here, so the bracket only says whether one of them fits.

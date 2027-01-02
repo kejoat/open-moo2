@@ -170,7 +170,7 @@ FillWords ship_fill_words(const sim::ShipFill& fill, int most_cost, int price, b
     return out;
 }
 
-// The rest of the ship on the design screen, by the key, the button DEFAULT or the line in the two windows.
+// The rest of the ship on the design screen, by the key or the button DEFAULT.
 void Comforts::fill_ship(sim::DesignEditor& design) {
     const sim::ColoniesListView* list = colonies();
     const int most = list != nullptr ? kFillTurns * best_production(*list) : 0;

@@ -321,12 +321,11 @@ TEST_CASE("design boxes: every column sorts both ways and only the order changes
                 CAPTURE(turned);
                 b.sort(column);
                 const std::vector<int> now = b.order();
-                CHECK(now[0] == ui::kDesignFillLine);
-                CHECK(now[1] == 0);
+                CHECK(now[0] == 0);  // "none" stays at the top
                 CHECK(now != first);
                 CHECK(std::ranges::is_permutation(now, first));
                 int wrong = 0;
-                for (int line = 2; line + 1 < static_cast<int>(now.size()); ++line) {
+                for (int line = 1; line + 1 < static_cast<int>(now.size()); ++line) {
                     const ui::DesignSortKey a = key_of(line);
                     const ui::DesignSortKey z = key_of(line + 1);
                     const bool same = a.number == z.number && a.words == z.words;
