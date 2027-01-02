@@ -10,9 +10,14 @@
 #include <steam/steamnetworkingsockets_flat.h>
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
+#include <fstream>
 #include <functional>
+#include <iostream>
+#include <map>
 #include <memory>
 #include <random>
 #include <string>
@@ -20,6 +25,12 @@
 #include <thread>
 #include <utility>
 #include <vector>
+
+#ifdef __linux__
+#include <poll.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/net/channel.hpp"
@@ -496,6 +507,170 @@ TEST_CASE("library line: when another address cannot be opened the game goes on 
     CHECK(moved.value() == taken);
     CHECK(gets_in(taken));
 }
+
+#ifdef __linux__
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+constexpr bool kChecked = true;
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+constexpr bool kChecked = true;
+#else
+constexpr bool kChecked = false;
+#endif
+#else
+constexpr bool kChecked = false;
+#endif
+
+// The part of a program's memory that is in use now, in KiB.
+std::int64_t memory_in_use() {
+    std::ifstream now("/proc/self/statm");
+    std::int64_t all = 0, used = 0;
+    now >> all >> used;
+    return used * sysconf(_SC_PAGESIZE) / 1024;
+}
+
+// What the host of the next test tells at its end.
+struct HostSays {
+    std::int64_t most = 0;  // KiB more than before anybody came
+    std::size_t lines = 0;  // that have come in
+    std::size_t least = 0;  // messages that wait at a line, 900 = it is full
+};
+
+// The host, in a program of its own, so that nothing but what he keeps is counted. He takes every line and never reads,
+// until the strangers have seen that they are still there.
+[[noreturn]] void host_keeps(int place_out, int go_on, int says_out) {
+    HostSays says;
+    bool good = false;
+    {
+        const net::LineLibrary library;
+        std::random_device luck;
+        std::unique_ptr<net::LibraryConnector> host;
+        std::string place;
+        for (int n = 0; n < 50 && place.empty(); ++n) {
+            host = std::make_unique<net::LibraryConnector>(
+                net::LibraryWay{.port = static_cast<std::uint16_t>(20000 + luck() % 40000),
+                                .first_packets = static_cast<int>(net::kLargestProof)});
+            const auto open = host->listen();
+            place = open ? *open : std::string{};
+        }
+        const std::int64_t before = memory_in_use();
+        good = !place.empty() && write(place_out, place.c_str(), place.size() + 1) > 0;
+        std::vector<std::unique_ptr<net::Connection>> came;
+        good = good && until(
+                           60'000,
+                           [&] {
+                               while (auto line = host->accept()) {
+                                   came.push_back(std::move(line));
+                               }
+                               says.most = std::max(says.most, memory_in_use() - before);
+                           },
+                           [go_on] {
+                               pollfd told{.fd = go_on, .events = POLLIN, .revents = 0};
+                               return poll(&told, 1, 0) > 0;
+                           });
+        says.lines = came.size();
+        says.least = came.empty() ? 0 : 900;
+        for (const auto& line : came) {
+            std::size_t messages = 0;
+            while (messages < 900 && line->receive()) {
+                ++messages;
+            }
+            says.least = std::min(says.least, messages);
+        }
+    }
+    good = good && write(says_out, &says, sizeof(says)) == static_cast<ssize_t>(sizeof(says));
+    _exit(good ? 0 : 1);  // never back to the tests
+}
+
+// As many lines without a proof as a host takes, each of which sends as much as it can while he does not come to read:
+// the library keeps it for him, 1000 messages and 1 MiB of a line, and what is being put together. The strangers use
+// the library directly: a line of ours gives up when more waits than can leave.
+TEST_CASE("library line: 64 strangers who send without end take a limited part of the host's memory (#2595)",
+          "[net][line]") {
+    NEEDS_PORTS();
+    const std::size_t size = GENERATE(as<std::size_t>{}, net::kLargestProof, 1);
+    CAPTURE(size);
+    std::array<int, 2> place_of{}, go_on{}, says_to{};
+    REQUIRE((pipe(place_of.data()) == 0 && pipe(go_on.data()) == 0 && pipe(says_to.data()) == 0));
+    const pid_t host = fork();  // before the library and its thread run
+    REQUIRE(host >= 0);
+    if (host == 0) {
+        host_keeps(place_of[1], go_on[0], says_to[1]);
+    }
+    std::array<char, 64> place{};
+    REQUIRE(read(place_of[0], place.data(), place.size() - 1) > 0);
+    std::map<std::string, int> ended;  // why, and how many
+    {
+        const net::LineLibrary library;
+        ISteamNetworkingSockets* const sockets = SteamAPI_SteamNetworkingSockets_v009();
+        constexpr int kRate = 384 << 10;  // more would only be lost on the way, and nothing would press the host
+        std::array<SteamNetworkingConfigValue_t, 3> how{};
+        how[0].SetInt32(k_ESteamNetworkingConfig_SendBufferSize, 1 << 20);
+        how[1].SetInt32(k_ESteamNetworkingConfig_SendRateMin, kRate);
+        how[2].SetInt32(k_ESteamNetworkingConfig_SendRateMax, kRate);
+        SteamNetworkingIPAddr there;
+        there.Clear();
+        REQUIRE(there.ParseString(place.data()));
+        std::vector<HSteamNetConnection> lines;
+        for (std::size_t n = 0; n < net::WordHost::kMostUnproven; ++n) {
+            lines.push_back(SteamAPI_ISteamNetworkingSockets_ConnectByIPAddress(
+                sockets, there, static_cast<int>(how.size()), how.data()));
+        }
+        const Bytes packet = made_up(size, 7);
+        (void)until(
+            10'000,
+            [&] {
+                net::LineLibrary::look_after();
+                for (const HSteamNetConnection line : lines) {
+                    for (int n = 0; n < 10 && SteamAPI_ISteamNetworkingSockets_SendMessageToConnection(
+                                                  sockets, line, packet.data(), static_cast<uint32>(packet.size()),
+                                                  k_nSteamNetworkingSend_Reliable, nullptr) == k_EResultOK;
+                         ++n) {
+                    }
+                }
+            },
+            [] { return false; });
+        for (const HSteamNetConnection line : lines) {
+            SteamNetConnectionInfo_t info;
+            const bool known = SteamAPI_ISteamNetworkingSockets_GetConnectionInfo(sockets, line, &info);
+            if (!known || info.m_eState != k_ESteamNetworkingConnectionState_Connected) {
+                ++ended[known ? std::to_string(info.m_eState) + ", " + std::to_string(info.m_eEndReason) + ": " +
+                                    std::string{info.m_szEndDebug}
+                              : "gone"];
+            }
+        }
+        CHECK(write(go_on[1], "x", 1) == 1);
+        HostSays says;
+        REQUIRE(read(says_to[0], &says, sizeof(says)) == static_cast<ssize_t>(sizeof(says)));
+        std::cout << "64 strangers who send messages of " << size << " bytes: " << says.most
+                  << " KiB more at the host, " << says.lines << " lines, at least " << says.least << " messages\n";
+        // With the memory checker everything is so slow that lines still come in after this time, and it keeps freed
+        // memory back (305 MiB also after everything was read). So there only the host's own faults count: he has to
+        // get to his end, below.
+        CHECK(says.lines > 0);
+        if (!kChecked) {
+            CHECK(ended.empty());  // nobody was sent away or has lost the line
+            CHECK(says.lines == net::WordHost::kMostUnproven);
+            // The large messages are 64 MiB: a build that is not optimised does not get so many through in this time.
+#ifdef NDEBUG
+            const bool all_through = true;
+#else
+            const bool all_through = size == 1;
+#endif
+            CHECK(says.least >= (all_through ? 900U : 1U));
+            // Measured in an optimised build: 72 to 91 MiB with the largest messages, 16 to 20 MiB with the smallest
+            // ones, both flat from the moment on in which every line is full.
+            CHECK(says.most < 150 * 1024);
+        }
+    }
+    int end = 0;
+    REQUIRE(waitpid(host, &end, 0) == host);
+    CHECK((WIFEXITED(end) && WEXITSTATUS(end) == 0));
+    for (const int fd : {place_of[0], place_of[1], go_on[0], go_on[1], says_to[0], says_to[1]}) {
+        close(fd);
+    }
+}
+#endif
 
 TEST_CASE("library line: who is there stays when nobody new comes in any more", "[net][line]") {
     NEEDS_PORTS();
