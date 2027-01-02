@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <span>
@@ -19,14 +20,17 @@
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/access_settings.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/running_rules.hpp"
+#include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/mods_screen.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/rules_screen.hpp"
 #include "through_the_windows.hpp"
 
 using namespace openmoo2;
@@ -478,5 +482,141 @@ TEST_CASE("game with a mod: a save from before the limits opens and goes on (nee
     end_turns(game.session, 3);
     REQUIRE(game.session.sidecar);
     CHECK(game.session.sidecar->rule_changes == old);  // the save keeps what it held
+    fs::remove_all(root);
+}
+
+// The switches of a mod (#2942): from the Rules window into the game, and on without the mod. What the player has of
+// his own in the settings never gets them. OPENMOO2_SCREEN_DUMP: a folder for the pictures.
+TEST_CASE(
+    "game with a mod: its switches are laid over the player's rules, and the save goes on without it (needs "
+    "MOO2_LBX_DIR)",
+    "[app][mods][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-mod-borders");
+    fs::create_directories(root / "mods");
+    fs::copy(fs::path(OPENMOO2_SOURCE_DIR) / "examples" / "mods" / "quiet-borders", root / "mods" / "quiet-borders",
+             fs::copy_options::recursive);
+    const fs::path file = root / "SAVE1.omsave";
+    const std::string holes = "opt.galaxy.no_wormholes", monsters = "opt.galaxy.rare_space_monsters";
+    const auto on = [](const app::Session& s, const std::string& id) {
+        return std::ranges::find(s.sidecar->options, id) != s.sidecar->options.end();
+    };
+    std::string at_the_end;
+    {
+        Menu game(dir, save::SidecarMode::modern);
+        with_mods(game, root / "mods");
+        game.session.mods = {"example.quiet-borders:folder"};
+        std::vector<std::string> kept;
+        game.session.remember_rules = [&](bool, const std::vector<std::string>& words) { kept = words; };
+        begin(game);
+        REQUIRE(game.session.sidecar);
+        CHECK(on(game.session, holes));
+        CHECK(on(game.session, monsters));
+        CHECK(kept == std::vector<std::string>{"recommended"});
+        CHECK(game.session.rules_against_mods.empty());
+        end_turns(game.session, 2);
+        REQUIRE(app::write_game_save(game.session, *game.session.save, file).empty());
+        end_turns(game.session, 3);
+        REQUIRE(app::write_game_save(game.session, *game.session.save, root / "END1.omsave").empty());
+        at_the_end = bytes_of_file(root / "END1.omsave");
+    }
+    // One of them switched off in the window: that counts, now and in the next new game.
+    std::vector<std::string> against;
+    for (const bool again : {false, true}) {
+        CAPTURE(again);
+        Menu game(dir, save::SidecarMode::modern);
+        with_mods(game, root / "mods");
+        game.session.mods = {"example.quiet-borders:folder"};
+        game.session.rules_against_mods = against;
+        game.session.remember_against_mods = [&](const std::vector<std::string>& now) { against = now; };
+        press(game.stack, ui::Key::character, 'n');
+        click(game.stack, kAcceptOptions);
+        if (!again) {
+            press(game.stack, ui::Key::tab);
+            const auto& window = dynamic_cast<const ui::RulesScreen&>(*game.stack.top());
+            while (!window.state().cursor || window.page_rows()[*window.state().cursor]->id != holes) {
+                press(game.stack, ui::Key::down);
+            }
+            press(game.stack, ui::Key::space);
+        }
+        press(game.stack, ui::Key::enter);
+        REQUIRE(game.stack.top()->name() == "race-select");
+        CHECK(against == std::vector<std::string>{"example.quiet-borders:-" + holes});
+        CHECK_FALSE(std::ranges::count(game.session.new_game_rule_options, holes) > 0);
+        CHECK(std::ranges::count(game.session.new_game_rule_options, monsters) == 1);
+    }
+    // The window in both languages at both sizes, with a marked line and its help box in larger letters, too.
+    const std::string shots = content::environment_variable("OPENMOO2_SCREEN_DUMP");
+    for (const Language language : {Language::english, Language::german}) {
+        for (const render::Size canvas : {render::Size{640, 480}, {1280, 540}}) {
+            Menu game(dir, save::SidecarMode::modern);
+            with_mods(game, root / "mods");
+            game.session.language = language;
+            game.session.mods = {"example.quiet-borders:folder"};
+            press(game.stack, ui::Key::character, 'n');
+            click(game.stack, kAcceptOptions);
+            REQUIRE(game.stack.top()->name() == "rules");
+            game.stack.set_canvas(canvas);
+            const auto picture = [&](std::string_view what) {
+                ui::Surface surface;
+                surface.set_size(canvas);
+                game.stack.draw(surface);
+                CHECK(std::ranges::any_of(surface.pixels().pixels(), [](std::uint8_t p) { return p != 0; }));
+                if (shots.empty()) {
+                    return;
+                }
+                const formats::Palette pal = surface.rgb_palette();
+                std::vector<std::uint8_t> rgb;
+                for (const std::uint8_t i : surface.pixels().pixels()) {
+                    rgb.insert(rgb.end(), {pal.colors[i].r, pal.colors[i].g, pal.colors[i].b});
+                }
+                const auto png = formats::encode_png_rgb(canvas.w, canvas.h, rgb);
+                std::ofstream(fs::path{shots} / std::format("mod-switches-{}-{}-{}.png", what, canvas.w,
+                                                            language == Language::german ? "de" : "en"),
+                              std::ios::binary)
+                    .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+            };
+            press(game.stack, ui::Key::tab);
+            picture("open");
+            const auto& window = dynamic_cast<const ui::RulesScreen&>(*game.stack.top());
+            while (!window.state().cursor || window.page_rows()[*window.state().cursor]->id != holes) {
+                press(game.stack, ui::Key::down);
+            }
+            picture("marked");
+            press(game.stack, ui::Key::character, 'e');
+            CHECK(game.stack.top()->name() != "rules");
+            picture("help");
+            press(game.stack, ui::Key::escape);
+            press(game.stack, ui::Key::space);
+            picture("own");
+            press(game.stack, ui::Key::character, 'g');
+            REQUIRE(game.stack.top()->name() == "galaxy-settings");
+            press(game.stack, ui::Key::character, 'o');
+            for (std::size_t n = 0; n < sim::galaxy_settings().size() &&
+                                    dynamic_cast<const ui::GalaxySettingsScreen&>(*game.stack.top()).mod_note().empty();
+                 ++n) {
+                press(game.stack, ui::Key::down);
+            }
+            picture("galaxy");
+        }
+    }
+    // The mod is gone: the game has its rules and plays the same turns.
+    fs::remove_all(root / "mods");
+    {
+        Menu game(dir, save::SidecarMode::modern);
+        game.options.load = file.string();
+        const auto map = app::open_galaxy_map(game.options, game.session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        CHECK(on(game.session, holes));
+        CHECK(on(game.session, monsters));
+        CHECK(game.session.sidecar->mods.empty());
+        end_turns(game.session, 3);
+        REQUIRE(app::write_game_save(game.session, *game.session.save, root / "END2.omsave").empty());
+        CHECK(bytes_of_file(root / "END2.omsave") == at_the_end);
+    }
     fs::remove_all(root);
 }

@@ -188,6 +188,34 @@ TEST_CASE("network mods: a new game keeps the mods it was set up with, whatever 
     CHECK(Opened::line_of(guest).here());
 }
 
+TEST_CASE("network mods: the switches of a mod are compared as its numbers and as those of a player (#2942)",
+          "[app][net][mods]") {
+    Opened o("openmoo2-net-switches", 3);
+    Mods hosts("openmoo2-net-switches-host"), guests("openmoo2-net-switches-guest");
+    const auto has = [&o](Mods& mods, std::string_view value) {
+        auto files = test::mod_files("test.borders", {});
+        files.back().second = std::format("{{\"switches\": {{\"opt.galaxy.no_wormholes\": {}}}}}", value);
+        test::write_mod(mods.folder / "borders.ommod", files);
+        const app::ModShelf shelf = app::look_at_mods(mods.options, *o.session);
+        REQUIRE(shelf.files.size() == 1);
+        return "test.borders:" + shelf.files[0].digits();
+    };
+    hosts.begin(*o.session);
+    o.session->mods = {has(hosts, "true")};
+    o.open();
+    std::string his = has(guests, "false");  // the same id and version, another word in it
+    o.dress_guest = [&](app::Session& session) {
+        guests.begin(session);
+        session.mods = {his};
+    };
+    Program& guest = o.joins();
+    CHECK(kinds(Opened::line_of(guest).differences()) == std::vector{What::mod_other});
+    guest.session->mods = {has(guests, "true")};
+    joined(guest).try_again();
+    o.rounds(60);
+    CHECK(Opened::line_of(guest).here());
+}
+
 // ---- a new game that is made with the choices of all (#2877) ----
 
 namespace {
