@@ -649,15 +649,13 @@ TEST_CASE("library line: 64 strangers who send without end take a limited part o
         // get to his end, below.
         CHECK(says.lines > 0);
         if (!kChecked) {
+            // A build that is not optimised is so slow that on a busy computer a line may not stand after this time
+            // (#2595): there the limit of the memory counts, and not how many came through.
+#ifdef NDEBUG
             CHECK(ended.empty());  // nobody was sent away or has lost the line
             CHECK(says.lines == net::WordHost::kMostUnproven);
-            // The large messages are 64 MiB: a build that is not optimised does not get so many through in this time.
-#ifdef NDEBUG
-            const bool all_through = true;
-#else
-            const bool all_through = size == 1;
+            CHECK(says.least >= 900U);
 #endif
-            CHECK(says.least >= (all_through ? 900U : 1U));
             // Measured in an optimised build: 72 to 91 MiB with the largest messages, 16 to 20 MiB with the smallest
             // ones, both flat from the moment on in which every line is full.
             CHECK(says.most < 150 * 1024);
