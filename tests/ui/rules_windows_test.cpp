@@ -594,7 +594,8 @@ const sim::RuleOptionDef& mark(Desk& desk, std::string_view id) {
         }
         desk.press(Key::down);
     }
-    FAIL("the line is not in the list: " << id);
+    INFO("the line is not in the list: " << id);
+    REQUIRE(false);
     return *desk.rules().page_rows().front();
 }
 bool says(const std::vector<std::string>& notes, std::string_view part) {
