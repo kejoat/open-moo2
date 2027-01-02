@@ -50,7 +50,7 @@ const package::Format& mod_format() noexcept {
         {.folder = "music/", .ending = formats::kSoundEndings[0], .most = package::kMostEntryBytes},
         {.folder = "music/", .ending = formats::kSoundEndings[1], .most = package::kMostEntryBytes},
         {.folder = "music/", .ending = formats::kSoundEndings[2], .most = package::kMostEntryBytes},
-        {.folder = "pictures/", .ending = ".png", .most = package::kMostEntryBytes, .inside = true},
+        {.folder = "pictures/", .ending = ".png", .most = kMostPictureBytes, .inside = true},
         {.folder = "script/", .ending = ".lua", .only = "main"},
         {.folder = "script/", .ending = ".lua", .only = "window"},
         // Known only so that a script in the wrong place gets a sentence of its own.
@@ -130,8 +130,9 @@ constexpr std::array kTwins{
 
 class Reader {
 public:
-    Reader(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits, bool whole)
-        : archive_(archive), base_(base), limits_(limits), whole_(whole) {}
+    Reader(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits, bool whole,
+           const formats::FindPicture& pictures)
+        : archive_(archive), base_(base), limits_(limits), whole_(whole), pictures_(pictures) {}
 
     ReadMod read() {
         const std::string main{mod_format().main_file};
@@ -471,7 +472,6 @@ private:
         bool scripts = false;
         for (const package::PackedFile& f : archive_.files()) {
             const std::string_view name = f.name;
-            mod_->pictures += name.starts_with("pictures/") ? std::size_t{1} : std::size_t{0};
             scripts = scripts || name.starts_with("scripts/");
         }
         if (scripts) {
@@ -488,22 +488,14 @@ private:
                 sound_file(f.name);
             } else if (f.name.starts_with("names/")) {
                 names_file(f.name);
+            } else if (f.name.starts_with("pictures/")) {
+                picture_file(f.name);
             }
         }
         script_file();
         words_there();
         settle_names();
         settle_numbers();
-        if (mod_->pictures > 0) {
-            package::tell(out_.problems,
-                          {.warning = true,
-                           .text = {std::format("Files with pictures that are left out: {}. This version of OpenMOO2 "
-                                                "cannot use them yet.",
-                                                mod_->pictures),
-                                    std::format("Dateien mit Bildern, die wegbleiben: {}. Diese Version von OpenMOO2 "
-                                                "kann sie noch nicht verwenden.",
-                                                mod_->pictures)}});
-        }
     }
 
     // music/battle-1.wav, sounds/click.flac: its name must be one of ours, and the game must be able to play it.
@@ -556,6 +548,139 @@ private:
             return;
         }
         mod_->sounds.push_back({.place = place, .shape = *shape, .file = name, .where = archive_.place(name)});
+    }
+
+    // pictures/buffer0/161.png: the picture 161 of BUFFER0.LBX. Nothing is unpacked before its size is known to fit.
+    void picture_file(const std::string& name) {
+        const std::size_t begin = name.find('/') + 1, slash = name.find('/', begin);
+        const std::string stem = name.substr(slash + 1, name.rfind('.') - slash - 1);
+        const auto number = picture_number(name, stem);
+        if (!number) {
+            return;
+        }
+        ModPicture out{.archive = name.substr(begin, slash - begin) + ".LBX", .number = *number, .file = name};
+        std::ranges::transform(out.archive, out.archive.begin(),
+                               [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; });
+        const auto size = picture_head(name);
+        if (!size) {
+            return;
+        }
+        out.size = *size;
+        std::shared_ptr<const formats::PictureSlot> slot;
+        if (pictures_) {
+            auto found = pictures_(out.archive, out.number);
+            if (!found) {
+                picture_problem(name, found.error());
+                return;
+            }
+            slot = std::move(*found);
+            if (auto wrong = formats::size_problem(*slot, out.size)) {
+                picture_problem(name, std::move(*wrong));
+                return;
+            }
+        }
+        const std::uint64_t dots = std::uint64_t{out.size.width} * out.size.height;
+        if (dots > formats::kMaxPictureArea) {
+            picture_problem(name, {.en = std::format("{} x {} dots are more than any picture of the game has",
+                                                     out.size.width, out.size.height),
+                                   .de = std::format("{} x {} Punkte sind mehr, als ein Bild des Spiels hat",
+                                                     out.size.width, out.size.height)});
+            return;
+        }
+        picture_dots_ += dots;
+        if (picture_dots_ > kMostPictureDots) {
+            if (picture_dots_ - dots <= kMostPictureDots) {  // said once
+                picture_problem(name,
+                                {.en = std::format("all pictures of a mod together may have {} million dots: make "
+                                                   "two mods of it",
+                                                   kMostPictureDots >> 20U),
+                                 .de = std::format("alle Bilder eines Mods dürfen zusammen {} Millionen Punkte "
+                                                   "haben: Mach zwei Mods daraus",
+                                                   kMostPictureDots >> 20U)});
+            }
+            return;
+        }
+        if (slot || whole_) {
+            const auto packed = archive_.read(name);
+            if (!packed) {
+                package::tell(out_.problems, packed.error());
+                return;
+            }
+            const auto image =
+                formats::decode_png_rgba({reinterpret_cast<const std::uint8_t*>(packed->data()), packed->size()});
+            if (!image) {
+                picture_problem(name, not_a_png(image.error()));
+                return;
+            }
+            if (slot) {
+                auto entry = formats::own_entry(*slot, *image);
+                if (!entry) {
+                    picture_problem(name, entry.error());
+                    return;
+                }
+                out.entry = std::make_shared<const std::vector<std::uint8_t>>(std::move(*entry));
+            }
+        }
+        mod_->pictures.push_back(std::move(out));
+    }
+    // "161"; nothing, with a word to the author, for a name this version has no use for.
+    std::optional<std::size_t> picture_number(const std::string& name, std::string_view stem) {
+        constexpr std::size_t kMost = 65535;  // entries of an archive
+        std::size_t number = 0;
+        const auto [end, fault] = std::from_chars(stem.data(), stem.data() + stem.size(), number);
+        const bool whole = fault == std::errc{} && end == stem.data() + stem.size();
+        if (whole && number <= kMost && std::to_string(number) == stem) {
+            return number;
+        }
+        if (fault == std::errc{} && end != stem.data() + stem.size() && *end == '-') {
+            picture_problem(name, {.en = "this version of OpenMOO2 cannot replace the pictures of animations yet",
+                                   .de = "diese Version von OpenMOO2 kann Bilder von Animationen noch nicht ersetzen",
+                                   .later = true});
+            return std::nullopt;
+        }
+        picture_problem(name, {.en = "the name must be the number of a picture, such as 161.png",
+                               .de = "der Name muss die Nummer eines Bildes sein, etwa 161.png",
+                               .later = true});
+        return std::nullopt;
+    }
+    std::optional<formats::PngSize> picture_head(const std::string& name) {
+        const auto bytes = archive_.look_into(name);
+        if (!bytes) {
+            Problem problem = bytes.error();
+            problem.file = name;
+            package::tell(out_.problems, std::move(problem));
+            return std::nullopt;
+        }
+        std::array<std::uint8_t, formats::kPngHeadBytes> head{};
+        if ((*bytes)->size() < head.size()) {
+            picture_problem(name, not_a_png(std::format("the file has {} bytes", (*bytes)->size())));
+            return std::nullopt;
+        }
+        if (const auto fault = (*bytes)->read(0, head)) {
+            picture_problem(name,
+                            {.en = "it cannot be read now", .de = "es lässt sich gerade nicht lesen", .held = true});
+            return std::nullopt;
+        }
+        const auto size = formats::png_size(head);
+        if (!size) {
+            picture_problem(name, not_a_png(size.error()));
+            return std::nullopt;
+        }
+        return *size;
+    }
+    static formats::PictureProblem not_a_png(const std::string& why) {
+        return {.en = std::format("it must be a PNG with 8 bits for each colour, not interlaced: {}", why),
+                .de = std::format("es muss ein PNG mit 8 Bit je Farbe ohne Interlacing sein: {}", why)};
+    }
+    // One that a later version may use is left out, every other one is a mistake.
+    void picture_problem(const std::string& name, formats::PictureProblem why) {
+        if (why.later) {
+            why.en += ": the file is left out";
+            why.de += ": Die Datei bleibt weg";
+        }
+        package::tell(
+            out_.problems,
+            {.warning = why.later, .file = name, .text = {std::move(why.en), std::move(why.de)}, .held = why.held});
     }
 
     // The language of text/en.json or names/en.json. One that mod.json does not name is told, and the file not used.
@@ -1114,6 +1239,8 @@ private:
     const RuleFile& base_;
     const sim::RuleLimits& limits_;
     bool whole_;
+    const formats::FindPicture& pictures_;
+    std::uint64_t picture_dots_ = 0;
     std::shared_ptr<Mod> mod_ = std::make_shared<Mod>();
     ReadMod out_{};
     Sha256 content_{};
@@ -1148,8 +1275,9 @@ std::vector<std::string> Mod::named_things() const {
     return things_of(*this, [](std::string_view) { return true; });
 }
 
-ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits, bool whole) {
-    return Reader{archive, base, limits, whole}.read();
+ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits, bool whole,
+                 const formats::FindPicture& pictures) {
+    return Reader{archive, base, limits, whole, pictures}.read();
 }
 
 }  // namespace openmoo2::mods

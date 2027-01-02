@@ -154,15 +154,12 @@ TEST_CASE("mods: what is wrong with the other files", "[mods]") {
     CHECK(says(mistake(changed("scripts/main.lua", "x")), "are script/main.lua and script/window.lua"));
     CHECK(says(mistake(changed("save.omsave", "x")), "does not belong"));
     // A language nobody named, and what a later version can use, are only told.
-    for (const char* name : {"text/fr.json", "sounds/33.wav", "names/fr.json", "pictures/buffer0/1.png"}) {
+    for (const char* name : {"text/fr.json", "sounds/33.wav", "names/fr.json", "pictures/buffer0/1-2.png"}) {
         const auto read = changed(name, "{}");
         INFO(name);
         CHECK(read.mod);
         CHECK(read.problems.size() == 1);
     }
-    // One such file reads right, too: no "1 files" (#1936).
-    CHECK(says(changed("pictures/buffer0/1.png", "{}").problems.front().text.en,
-               "Files with pictures that are left out: 1."));
     CHECK(changed("sounds/33.wav", "x").mod->sounds.empty());
     CHECK(says(changed("sounds/33.wav", "x").problems.front().sentence(Language::english),
                "the game has no sound of this name"));
