@@ -25,6 +25,9 @@ struct ScriptWords {
                                                                         std::span<const scripting::Value> args);
 [[nodiscard]] Expected<sim::CampaignOrder, std::string> order_of(const ScriptWords& words,
                                                                  const scripting::Command& command);
+// Whether an order that order_of() refuses names only what the game has: then the game says no to it and the script
+// goes on, as the page for authors says. Technology 0, one that changes the government, one empire twice (#3021).
+[[nodiscard]] bool game_says_no(const ScriptWords& words, const scripting::Command& command);
 // What act.ask asks, without the turn; whether a person plays the empire is not looked at.
 [[nodiscard]] Expected<AskedQuestion, std::string> question_of(const ScriptWords& words,
                                                                const scripting::Command& command);

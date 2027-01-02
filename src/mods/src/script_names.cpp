@@ -96,6 +96,22 @@ Expected<int, std::string> empire_of(const ScriptWords& words, const Value& arg)
     return static_cast<int>(number - 1);
 }
 
+bool game_says_no(const ScriptWords& words, const scripting::Command& command) {
+    const std::span<const Value> args = command.args;
+    if (command.function != Function::give_technology && command.function != Function::change_relation) {
+        return false;
+    }
+    if (!empire_of(words, args[0])) {
+        return false;
+    }
+    if (command.function == Function::change_relation) {
+        return std::get<std::int64_t>(args[0]) == std::get<std::int64_t>(args[1]);
+    }
+    const std::int64_t number = std::get<std::int64_t>(args[1]);
+    return number == 0 ||
+           (number > 0 && number <= kLastTechnology && sim::government_technology(static_cast<int>(number)));
+}
+
 Expected<AskedQuestion, std::string> question_of(const ScriptWords& words, const scripting::Command& command) {
     const auto& answers = std::get<scripting::Answers>(command.args[2]);
     AskedQuestion out{.text = std::get<std::string>(command.args[1]), .answers = answers.keys};
