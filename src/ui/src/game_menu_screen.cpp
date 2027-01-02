@@ -940,6 +940,13 @@ Transition GameMenuScreen::tick() {
     return Transition::stay();
 }
 
+void GameMenuScreen::pictures_changed() {
+    if (auto again = source_ ? source_() : nullptr) {
+        art_ = std::move(again);
+        sides_.forget();
+    }
+}
+
 // Draws the menu.
 void GameMenuScreen::draw(Surface& surface) {
     if (source_ && art_->remake && art_->remake->language != access_language()) {

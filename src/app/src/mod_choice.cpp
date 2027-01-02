@@ -22,7 +22,9 @@
 #include "openmoo2/app/own_sounds.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/picture_book.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/long_path.hpp"
@@ -162,7 +164,7 @@ bool held(const ModFile& file) {
 }
 
 // `named` = chosen with --mod: then its name does not matter.
-ModFile read_anew(const std::filesystem::path& path, const RulesOfGame& rules, bool named, bool heads,
+ModFile read_anew(const std::filesystem::path& path, const Session& session, bool named, bool heads,
                   const std::shared_ptr<Patience>& patience) {
     reads += heads ? 0 : 1;
     std::error_code ec;
@@ -173,7 +175,13 @@ ModFile read_anew(const std::filesystem::path& path, const RulesOfGame& rules, b
     } else if (auto archive = package::Archive::open(mods::mod_format(), path, patience, !heads); !archive) {
         out.read.problems.push_back(archive.error());
     } else {
-        out.read = mods::read_mod(**archive, rules.base(), rules.limits());
+        // Its pictures must fit those of the player's data. For a list their heads are enough.
+        formats::FindPicture find;
+        if (session.files && !heads) {
+            find = [book = std::make_shared<content::PictureBook>(*session.files)](
+                       std::string_view name, std::size_t entry) { return book->find(name, entry); };
+        }
+        out.read = mods::read_mod(**archive, session.rules.base(), session.rules.limits(), false, find);
         out.sha256 = (*archive)->sha256();
         out.heads = heads && !out.folder;
         out.passed_over = (*archive)->passed_over();
@@ -192,7 +200,7 @@ ModFile read_anew(const std::filesystem::path& path, const RulesOfGame& rules, b
 struct KeptMod {
     std::uintmax_t size = 0;
     std::filesystem::file_time_type time{};
-    std::string rules{};  // the tables it was checked against
+    std::string checked{};  // the tables and the data it was checked against
     ModFile file{};
 };
 
@@ -201,9 +209,16 @@ std::map<std::filesystem::path, KeptMod>& kept_mods() {
     return kept;
 }
 
+// What a mod is checked against: the rule tables, and the player's data for its pictures.
+std::string measure_of(const Session& session) {
+    return rule_set_hash(session.rules.base()) +
+           (session.files ? "|" + path_to_text(session.files->dir()) + "|" + content::font_archive_name(*session.files)
+                          : std::string{});
+}
+
 // The same from what was kept. A folder is always read anew, for nothing says that a file in it has changed. `heads`:
 // it need not be read to its end.
-ModFile read_file(const std::filesystem::path& path, const RulesOfGame& rules, const std::string& tables, bool named,
+ModFile read_file(const std::filesystem::path& path, const Session& session, const std::string& measure, bool named,
                   bool heads, const std::shared_ptr<Patience>& patience) {
     // A file that was written a moment ago could change once more within the same tick of the clock of the disk.
     constexpr std::chrono::seconds kFresh{2};
@@ -213,21 +228,21 @@ ModFile read_file(const std::filesystem::path& path, const RulesOfGame& rules, c
     const std::uintmax_t size = file ? std::filesystem::file_size(path, ec) : 0;
     const auto time = file && !ec ? std::filesystem::last_write_time(path, ec) : std::filesystem::file_time_type{};
     if (!file || ec || named) {
-        return read_anew(path, rules, named, false, patience);
+        return read_anew(path, session, named, false, patience);
     }
     if (const auto at = kept.find(path); at != kept.end()) {
         const KeptMod& k = at->second;
-        if (k.size == size && k.time == time && k.rules == tables && (heads || !k.file.heads)) {
+        if (k.size == size && k.time == time && k.checked == measure && (heads || !k.file.heads)) {
             return k.file;
         }
         kept.erase(at);
     }
-    ModFile out = read_anew(path, rules, named, heads, patience);
+    ModFile out = read_anew(path, session, named, heads, patience);
     if (!held(out) && std::chrono::abs(std::filesystem::file_time_type::clock::now() - time) > kFresh) {
         if (kept.size() >= 2 * kMostMods) {
             kept.clear();
         }
-        kept.emplace(path, KeptMod{.size = size, .time = time, .rules = tables, .file = out});
+        kept.emplace(path, KeptMod{.size = size, .time = time, .checked = measure, .file = out});
     }
     return out;
 }
@@ -508,6 +523,21 @@ void settle(ModShelf& shelf, const Session& session) {
             }
         }
     }
+    // The same for a picture.
+    std::map<std::string_view, std::vector<std::size_t>> painted;
+    for (const std::size_t m : order.order) {
+        for (const mods::ModPicture& p : wish[m]->pictures) {
+            painted[p.file].push_back(m);
+        }
+    }
+    for (const auto& [file, who] : painted) {
+        for (const std::size_t m : who) {
+            if (m != who.back()) {
+                shelf.contests.push_back(
+                    {.place = std::string{file}, .loser = file_of[m], .winner = file_of[who.back()]});
+            }
+        }
+    }
     // The same for a thing that two of them name.
     std::map<std::string, std::vector<std::size_t>> named;
     for (const std::size_t m : order.order) {
@@ -632,6 +662,14 @@ std::string names_text(const mods::Mod& mod, std::string_view names, bool german
                   : std::format("Gives {} things of the game their own names.", things);
 }
 
+// "Replaces 3 pictures."; empty = none.
+std::string pictures_text(const mods::Mod& mod, bool german) {
+    const std::size_t n = mod.pictures.size();
+    return n == 0   ? std::string{}
+           : german ? std::format("Ersetzt {} {}.", n, n == 1 ? "Bild" : "Bilder")
+                    : std::format("Replaces {} {}.", n, n == 1 ? "picture" : "pictures");
+}
+
 // The signs of what is in a mod (S104).
 std::string signs_of(const mods::Mod& mod, bool german) {
     std::string out;
@@ -644,7 +682,7 @@ std::string signs_of(const mods::Mod& mod, bool german) {
     sign(!mod.numbers.empty(), "Rules", "Regeln");
     sign(!mod.named_things().empty(), "Names", "Namen");
     sign(!mod.sounds.empty(), "Sounds", "Töne");
-    sign(mod.pictures > 0, "Pictures", "Bilder");
+    sign(!mod.pictures.empty(), "Pictures", "Bilder");
     sign(!mod.script.empty(), "Script", "Skript");
     return out;
 }
@@ -706,11 +744,11 @@ ModShelf look_at_mods(const Options& options, const Session& session, ModLook lo
     if (!patience) {
         patience = std::make_shared<Patience>();
     }
-    const std::string tables = rule_set_hash(session.rules.base());
+    const std::string measure = measure_of(session);
     if (!options.mods.empty()) {  // --mod: just these, all on, in this order
         out.fixed = true;
         for (const std::string& path : options.mods) {
-            out.files.push_back(read_file(content::from_utf8(path), session.rules, tables, true, false, patience));
+            out.files.push_back(read_file(content::from_utf8(path), session, measure, true, false, patience));
             out.files.back().wanted = true;
             out.on.push_back(out.files.back().read.mod != nullptr);
         }
@@ -729,7 +767,7 @@ ModShelf look_at_mods(const Options& options, const Session& session, ModLook lo
             if (off && look == ModLook::on) {
                 continue;
             }
-            out.files.push_back(read_file(path, session.rules, tables, false, off, patience));
+            out.files.push_back(read_file(path, session, measure, false, off, patience));
         }
         out.not_all = std::move(found.not_all);
         out.folder_held = found.held;
@@ -958,7 +996,8 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                  shelf.left_out[i].in(session.language) + ".");
         } else if (row.on && !shelf.fault.en.empty()) {
             line(shelf.fault.in(session.language));
-        } else if (mod.numbers.empty() && mod.sounds.empty() && names.empty() && mod.script.empty()) {
+        } else if (mod.numbers.empty() && mod.sounds.empty() && names.empty() && mod.script.empty() &&
+                   mod.pictures.empty()) {
             line(mod.named_things().empty()
                      ? own("Changes nothing in this version of OpenMOO2.",
                            "Ändert in dieser Version von OpenMOO2 nichts.")
@@ -993,6 +1032,11 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             line(names + " " +
                  own("Names take effect as soon as this window is closed.",
                      "Namen gelten, sobald dieses Fenster geschlossen ist."));
+        }
+        if (!mod.pictures.empty() && shelf.left_out[i].en.empty() && (!row.on || shelf.fault.en.empty())) {
+            line(pictures_text(mod, german) + " " +
+                 own("Pictures take effect as soon as this window is closed.",
+                     "Bilder gelten, sobald dieses Fenster geschlossen ist."));
         }
         // Who wants the same number: the lower one has it.
         for (std::size_t k = 0; k < shelf.files.size(); ++k) {
@@ -1102,8 +1146,8 @@ ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModS
         }
         ModFile& file = shelf->files[row];
         if (file.heads) {  // now it is read to its end, and what is read then is what counts
-            ModFile whole = read_file(file.path, session.rules, rule_set_hash(session.rules.base()), false, false,
-                                      std::make_shared<Patience>());
+            ModFile whole =
+                read_file(file.path, session, measure_of(session), false, false, std::make_shared<Patience>());
             whole.known_as = file.id();
             file = std::move(whole);
         }

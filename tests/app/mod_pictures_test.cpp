@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The pictures of the switched-on mods over those of the data (#2945): which mod has one, when they come and go, what
+// an open map shows, that the rules go on with the player's own data, and that Classic never gets them. Made-up data.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+#include "../held_file.hpp"
+#include "../made_up_png.hpp"
+#include "../mods/mod_support.hpp"
+#include "../test_tmp.hpp"
+#include "../ui/galaxy_fixture.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/mod_choice.hpp"
+#include "openmoo2/app/own_names.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/formats/palette.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+
+using namespace openmoo2;
+using test::mod_files;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr std::size_t kStar = 148,
+                      kNebula = 9;  // the largest star of the first colour; the smallest picture of a nebula
+
+// A PNG of `side` x `side` dots with the colour that number `n` has in the made-up palettes.
+std::string png(std::uint32_t side, unsigned n) {
+    const auto part = [](unsigned v) { return formats::expand_6bit(static_cast<std::uint8_t>(v % 64)); };
+    test::MadePng out{.width = side, .height = side};
+    for (std::size_t i = 0; i < std::size_t{side} * side; ++i) {
+        out.pixels.insert(out.pixels.end(), {part(n), part(2 * n), part(3 * n), 255});
+    }
+    const auto bytes = test::png_file(out);
+    return {bytes.begin(), bytes.end()};
+}
+
+// A folder with mods, and the made-up data of the map with all its palettes.
+struct Player {
+    fs::path root = test::unique_root("openmoo2-mod-pictures");
+    fs::path data = test::make_galaxy_data("openmoo2-mod-pictures-data");
+    app::Options options{};
+    app::Session session{};
+
+    Player() {
+        std::vector<formats::Bytes> fonts{test::make_galaxy_font_entry()};
+        fonts.resize(14, test::make_palette_entry());
+        test::write_galaxy_file(data / "FONTS.LBX", test::make_lbx(fonts));
+        options.mods_dir = (root / "mods").string();
+        session.rules = std::make_shared<const content::GameRules>(test::shipped_rules());
+        session.program_mode = session.game_mode = save::SidecarMode::modern;
+        session.files = std::make_unique<content::DataFiles>(data);
+        session.name_things = [this] { session.names_held = app::use_own_names(options, session); };
+        app::open_assets(session);
+    }
+    ~Player() {
+        session.assets.reset();
+        session.files.reset();
+        std::error_code ec;
+        fs::remove_all(root, ec);
+        fs::remove_all(data, ec);
+    }
+    Player(const Player&) = delete;
+    Player& operator=(const Player&) = delete;
+
+    // Adds a mod with these files and switches it on.
+    void add(const std::string& name, const test::ModFiles& more) {
+        test::ModFiles files = mod_files("test." + name, "");
+        files.insert(files.end(), more.begin(), more.end());
+        test::write_mod(root / "mods" / (name + ".ommod"), files);
+        for (const app::ModFile& f : app::look_at_mods(options, session).files) {
+            if (f.id() == "test." + name) {
+                CHECK(f.read.mod);
+                session.mods.push_back("test." + name + ":" + f.digits());
+            }
+        }
+    }
+    void look() { session.names_held = app::use_own_names(options, session); }
+    // The first dot of a picture as it is shown.
+    [[nodiscard]] int shown(const std::string& archive, std::size_t number) {
+        const auto sprite = session.assets->sprite(archive, number);
+        REQUIRE(sprite);
+        return (*sprite)->bytes.front();
+    }
+};
+
+}  // namespace
+
+TEST_CASE("mod pictures: a switched-on mod changes what is shown, not the data (#2945)", "[app][mods][pictures]") {
+    Player p;
+    const auto before = p.session.files->entry("BUFFER0.LBX", kStar);
+    REQUIRE(before);
+    const std::vector<std::uint8_t> data(before->begin(), before->end());
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 100);
+    p.add("one", {{"pictures/buffer0/148.png", png(7, 33)}});
+    p.look();
+    CHECK(std::exchange(p.session.pictures_changed, false));
+    CHECK(p.shown("buffer0.lbx", kStar) == 33);
+    CHECK(p.shown("BUFFER0.LBX", kStar + 1) == 101);
+    CHECK(std::ranges::equal(*p.session.files->entry("BUFFER0.LBX", kStar), data));
+    // The same look again changes nothing, and nobody loads anything anew.
+    p.look();
+    CHECK_FALSE(p.session.pictures_changed);
+    p.session.mods = {"-" + p.session.mods.front()};
+    p.look();
+    CHECK(p.session.pictures_changed);
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 100);
+}
+
+TEST_CASE("mod pictures: the lower mod has the picture, and the window says so (#2945)", "[app][mods][pictures]") {
+    Player p;
+    p.add("one", {{"pictures/buffer0/148.png", png(7, 33)}, {"pictures/buffer0/149.png", png(5, 34)}});
+    p.add("two", {{"pictures/buffer0/148.png", png(7, 44)}});
+    p.look();
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 44);
+    CHECK(p.shown("BUFFER0.LBX", kStar + 1) == 34);
+    auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].signs == "Pictures");
+    CHECK(rows[0].text.find("Replaces 2 pictures. Pictures take effect as soon as this window is closed.") !=
+          std::string::npos);
+    CHECK(rows[0].text.find("Title of test.two stands lower and decides 1 of them.") != std::string::npos);
+    CHECK(rows[1].text.find("Replaces 1 picture.") != std::string::npos);
+    std::swap(p.session.mods[0], p.session.mods[1]);
+    p.look();
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 33);
+    p.session.language = Language::german;
+    rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    CHECK(rows[0].text.find("Ersetzt 1 Bild. Bilder gelten, sobald dieses Fenster geschlossen ist.") !=
+          std::string::npos);
+}
+
+TEST_CASE("mod pictures: one that does not fit the player's data refuses the whole mod (#2945)",
+          "[app][mods][pictures]") {
+    Player p;
+    test::ModFiles files = mod_files("test.wrong", R"("council.interval": 20)");
+    files.emplace_back("pictures/buffer0/148.png", png(7, 33));
+    files.emplace_back("pictures/buffer0/149.png", png(7, 33));  // that one is 5 x 5
+    test::write_mod(p.root / "mods" / "wrong.ommod", files);
+    const auto shelf = app::look_at_mods(p.options, p.session);
+    REQUIRE(shelf.files.size() == 1);
+    CHECK_FALSE(shelf.files[0].read.mod);
+    const auto rows = app::mod_rows(shelf, p.session);
+    CHECK_FALSE(rows[0].usable);
+    CHECK(rows[0].text.find("pictures/buffer0/149.png: the picture has 7 x 7 dots, the one it replaces has 5 x 5") !=
+          std::string::npos);
+    p.session.mods = {"test.wrong:" + shelf.files[0].digits()};
+    p.look();
+    CHECK(p.session.assets->own_pictures().empty());
+}
+
+TEST_CASE("mod pictures: Classic and --no-mods never look for them (#2945)", "[app][mods][pictures]") {
+    Player p;
+    p.add("one", {{"pictures/buffer0/148.png", png(7, 33)}});
+    p.look();
+    const ui::Assets::OwnPictures pictures = p.session.assets->own_pictures();
+    REQUIRE(pictures.size() == 1);
+    const int looks = app::mod_folder_looks(), reads = app::mods_read();
+    p.options.no_mods = true;
+    p.look();
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 100);
+    p.options.no_mods = false;
+    p.session.program_mode = p.session.game_mode = save::SidecarMode::classic;
+    app::open_assets(p.session);
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 100);
+    // Its data take none, whoever gives them.
+    CHECK_FALSE(p.session.assets->set_own_pictures(pictures));
+    CHECK(p.session.assets->own_pictures().empty());
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 100);
+    CHECK(app::mod_folder_looks() == looks);
+    CHECK(app::mods_read() == reads);
+}
+
+TEST_CASE("mod pictures: a nebula painted anew slows the same ships (#2945)", "[app][mods][pictures]") {
+    Player p;
+    save::NebulaRecord cloud{};
+    cloud.kind = 0;
+    const std::vector<save::NebulaRecord> clouds{cloud};
+    const auto cells = [&] {
+        const auto all = app::load_movement_nebulae(*p.session.files, clouds, true);
+        REQUIRE(all);
+        return all->front().cells;
+    };
+    const auto before = cells();
+    p.add("one", {{"pictures/starbg/9.png", png(10, 33)}});
+    p.look();
+    CHECK(p.shown("STARBG.LBX", kNebula) == 33);
+    CHECK(cells() == before);
+}
+
+TEST_CASE("mod pictures: an open map shows them at once (#2945)", "[app][mods][pictures]") {
+    Player p;
+    sim::GalaxyView view;
+    view.width = view.height = 500;
+    auto art = ui::load_galaxy_map_art(*p.session.assets, view);
+    INFO((art ? std::string{} : art.error()));
+    REQUIRE(art);
+    ui::GalaxyMapScreen map(view, ui::MapViewport::whole_galaxy(10, 10), *art);
+    map.set_art_source([&](const sim::GalaxyView& shown) {
+        auto again = ui::load_galaxy_map_art(*p.session.assets, shown);
+        return again ? *again : nullptr;
+    });
+    const auto old = map.art();
+    p.add("one", {{"pictures/buffer0/0.png", [] {
+                       test::MadePng frame{.width = 640, .height = 20};
+                       frame.pixels.assign(std::size_t{4} * 640 * 20, 255);
+                       const auto bytes = test::png_file(frame);
+                       return std::string{bytes.begin(), bytes.end()};
+                   }()}});
+    p.look();
+    map.pictures_changed();
+    CHECK(map.art() != old);
+    CHECK(map.art()->frame->bytes.front() == 1);
+}
+
+TEST_CASE("mod pictures: a mod that another program holds is looked for again (#2945)",
+          "[app][mods][pictures][files]") {
+    Player p;
+    p.add("one", {{"pictures/buffer0/148.png", png(7, 33)}});
+    {
+        const test::HeldFile held(p.root / "mods" / "one.ommod");
+        if (!held.holds()) {
+            SKIP("this user may read every file");
+        }
+        CHECK(app::use_own_names(p.options, p.session, std::chrono::milliseconds{0}));
+        CHECK(p.shown("BUFFER0.LBX", kStar) == 100);
+    }
+    CHECK_FALSE(app::use_own_names(p.options, p.session, std::chrono::milliseconds{0}));
+    CHECK(p.shown("BUFFER0.LBX", kStar) == 33);
+}

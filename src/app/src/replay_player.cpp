@@ -106,7 +106,8 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     open_assets(s);
     (void)s.assets->set_natural_names(natural_names(running));  // only shown, no turn reads them
     if (running.assets) {
-        s.assets->set_own_names(running.assets->own_names());  // the same (#2490)
+        s.assets->set_own_names(running.assets->own_names());        // the same (#2490)
+        s.assets->set_own_pictures(running.assets->own_pictures());  // and these (#2945)
     }
 
     // What this program cannot calculate at the beginning is left out: the recording then begins where another program

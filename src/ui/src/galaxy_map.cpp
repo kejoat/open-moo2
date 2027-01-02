@@ -1357,6 +1357,12 @@ void GalaxyMapScreen::set_art(std::shared_ptr<const GalaxyMapArt> art) {
     star_most_old_ = true;
 }
 
+void GalaxyMapScreen::pictures_changed() {
+    if (auto again = art_source_ ? art_source_(view_) : nullptr) {
+        set_art(std::move(again));
+    }
+}
+
 // The fleet icon under a point, the topmost one.
 std::optional<std::size_t> GalaxyMapScreen::icon_at(render::Point at) const {
     // On a zoomed map there are icons beyond its window, under the panel and the buttons.

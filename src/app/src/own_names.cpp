@@ -45,6 +45,23 @@ ui::Assets::OwnNames by_place(const mods::NameList& names) {
     return out;
 }
 
+// Of two mods with the same picture the later one has it.
+void use_own_pictures(const ModShelf* shelf, Session& session) {
+    ui::Assets::OwnPictures pictures;
+    for (const std::size_t i : shelf == nullptr ? std::vector<std::size_t>{} : shelf->order) {
+        for (const mods::ModPicture& p : shelf->files[i].read.mod->pictures) {
+            if (p.entry) {
+                pictures.insert_or_assign({p.archive, p.number}, p.entry);
+            }
+        }
+    }
+    const std::size_t count = pictures.size();
+    if (session.assets->set_own_pictures(std::move(pictures))) {
+        OPENMOO2_LOG_INFO("app", "own pictures of mods: {} take the place of the data's", count);
+        session.pictures_changed = true;
+    }
+}
+
 }  // namespace
 
 bool use_own_names(const Options& options, Session& session, std::chrono::milliseconds patience) {
@@ -58,6 +75,7 @@ bool use_own_names(const Options& options, Session& session, std::chrono::millis
     if (session.program_is_classic() || options.no_mods ||
         (options.mods.empty() && std::ranges::none_of(session.mods, on))) {
         session.assets->set_own_names({});
+        use_own_pictures(nullptr, session);
         return false;
     }
     const ModShelf shelf = look_at_mods(options, session, ModLook::on, std::make_shared<Patience>(patience));
@@ -78,6 +96,7 @@ bool use_own_names(const Options& options, Session& session, std::chrono::millis
                           names.things.size(), names.races.size(), held);
     }
     session.assets->set_own_names(std::move(names));
+    use_own_pictures(&shelf, session);
     return held;
 }
 

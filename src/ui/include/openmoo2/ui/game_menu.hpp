@@ -230,6 +230,7 @@ public:
     void set_only_pages(bool on) noexcept { state_.only_pages = on; }
     // Remake: the pictures again, for another language of the windows (it can change on one of the pages).
     void set_art_source(std::function<std::shared_ptr<const GameMenuArt>()> source) { source_ = std::move(source); }
+    void pictures_changed() override;
     // The button of the Remake's first page under a point; its word is what the tooltip explains.
     [[nodiscard]] std::optional<MenuWord> word_at(render::Point at) const;
     // Over the main menu: its painting as wide as the menu shows it.
