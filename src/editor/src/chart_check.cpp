@@ -476,9 +476,14 @@ bool told_before(const Document& document, const Told& told, const Chart& chart,
         case Fault::none:
             return (misses(p, "start") && told.start) || (misses(p, "links") && way(not_there)) ||
                    (misses(p, "to") && way(around));
-        case Fault::list_length: {  // "There are 0 of them": the list of the ways itself
+        case Fault::list_length: {  // "There are 0 of them": the list of the ways, or of the goals, itself
             const auto* last = f.at.empty() ? nullptr : std::get_if<std::string>(&f.at.back());
-            return last != nullptr && *last == "links" && way(not_there);
+            if (last == nullptr) {
+                return false;
+            }
+            // No goal at all: the guide says that nobody can win the map (#3018). Too many of them is not said there.
+            const bool no_goal = *last == "goals" && p.values.size() > 1 && p.values[1] == "0";
+            return (*last == "links" && way(not_there)) || (no_goal && told.no_victory.contains(station));
         }
         case Fault::no_such_station:
             return station.empty() ? told.start : way(around);
