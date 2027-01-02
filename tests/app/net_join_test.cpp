@@ -204,10 +204,13 @@ TEST_CASE("network mods: a room asks for the mods its game was set up with, not 
         guests.begin(session);
         session.mods = {his};
     };
-    his = guests.has(*o.session, "test.first");
-    CHECK(Opened::line_of(o.joins()).here());
     his = guests.has(*o.session, "test.second");
-    CHECK(Opened::line_of(o.joins()).ended() == net::Ended::other_parts);
+    Program& guest = o.joins();
+    CHECK(Opened::line_of(guest).ended() == net::Ended::other_parts);
+    guest.session->mods = {guests.has(*guest.session, "test.first")};
+    joined(guest).try_again();
+    o.rounds(60);
+    CHECK(Opened::line_of(guest).here());
 }
 
 TEST_CASE("network mods: the switches of a mod are compared as its numbers and as those of a player (#2942)",

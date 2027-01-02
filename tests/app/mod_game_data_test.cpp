@@ -21,6 +21,7 @@
 #include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/access_settings.hpp"
+#include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/remake_save.hpp"
@@ -500,6 +501,15 @@ TEST_CASE(
     fs::create_directories(root / "mods");
     fs::copy(fs::path(OPENMOO2_SOURCE_DIR) / "examples" / "mods" / "quiet-borders", root / "mods" / "quiet-borders",
              fs::copy_options::recursive);
+    // The sample names the first version that knows switches; a build on the way there has a lower number.
+    const fs::path main = root / "mods" / "quiet-borders" / "mod.json";
+    std::string head = bytes_of_file(main);
+    const std::string needs = "\"needs_game\": \"0.174.0\"";
+    REQUIRE(head.find(needs) != std::string::npos);
+    const Version own = version();
+    head.replace(head.find(needs), needs.size(),
+                 std::format("\"needs_game\": \"{}.{}.{}\"", own.major, own.minor, own.patch));
+    std::ofstream(main, std::ios::binary) << head;
     const fs::path file = root / "SAVE1.omsave";
     const std::string holes = "opt.galaxy.no_wormholes", monsters = "opt.galaxy.rare_space_monsters";
     const auto on = [](const app::Session& s, const std::string& id) {
