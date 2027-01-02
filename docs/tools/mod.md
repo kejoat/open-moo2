@@ -11,7 +11,7 @@ usage: openmoo2-tool [--json] mod sounds
 usage: openmoo2-tool [--json] mod picture ARCHIVE NUMBER [--out DIR [--colours] [--force]] [--data-dir DIR]
 ```
 
-- **`mod check`** says what the mod changes (each number with the one before, each switch of the rules as `opt.x: on instead of off (Name)`, each own name with its language) and its check numbers, or fails with every mistake, one to a line with
+- **`mod check`** says what the mod changes (each number with the one before, each switch of the rules as `opt.x: on instead of off (Name)`, each own name with its language, each id of `replaces`) and its check numbers, or fails with every mistake, one to a line with
   file and line. Notes do not make it fail: the files of the folder that are none of a mod (another ending or folder, a capital letter), a mod that changes
   nothing, one of two numbers with the same meaning, a renamed building or part whose technology keeps its name, numbers that do not go together in a mod that needs others (the tool does not see those), a switch off that every network game needs, and how many space monsters beside none at all.
   "Instead of" for a switch is what the Remake recommends: a new game begins with that until the player chooses.
@@ -41,7 +41,7 @@ A script is tried without a game: its text, then its functions in a hundred turn
 A wrong name in an order is a mistake with its line; an order that only names what the game says no to (technology 0, one that changes the government, one empire twice) is none. Notes name every text that is too long for a place where the
 trial has seen it (the game cuts it in its middle) and every text with a sign that the game draws as another one or, with German game data, as an umlaut.
 
-With `--json`, `mod check` gives `script` (`null`, or `bytes`, `moments`, `instructions`, `all_tried`, `window`), `id`, `version`, `title`, `sha256`, `content_sha256`, `numbers`, `switches` (`name`, `value`, `before`: true = on, `before` = what the Remake recommends), `sounds` (`file`, `what`, `seconds`, `rate`, `channels`, `bits`), `pictures` (`file`, `archive`, `number`, `width`, `height`, `fits`: `null` = not checked), `names` (`thing`, `language`, `name`), `warnings` and
+With `--json`, `mod check` gives `script` (`null`, or `bytes`, `moments`, `instructions`, `all_tried`, `window`), `id`, `version`, `title`, `sha256`, `content_sha256`, `numbers`, `switches` (`name`, `value`, `before`: true = on, `before` = what the Remake recommends), `sounds` (`file`, `what`, `seconds`, `rate`, `channels`, `bits`), `pictures` (`file`, `archive`, `number`, `width`, `height`, `fits`: `null` = not checked), `names` (`thing`, `language`, `name`), `replaces` (the ids), `warnings` and
 `left_out` (the names of files that are none of a mod). `window` is `null` without `script/window.lua`, else `bytes`, `instructions` (the most that filling its page took, of 500,000) and `panel_instructions` (the same for a panel, of 150,000; 0 = no panels).
 
 With `--json`, `mod switches` gives `switches`, a list of `name`, `recommended` (true = on), `what` (its name in the window) and `not_with` (the names of the other steps of the same setting).

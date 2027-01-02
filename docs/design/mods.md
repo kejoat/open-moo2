@@ -145,11 +145,12 @@ busy-yards.ommod
     "needs_game": "1.0.0", "needs_mods": []
   },
   "after": ["example.other-mod"],
-  "not_with": [{ "id": "example.old-yards", "why": "not_with.old" }]
+  "not_with": [{ "id": "example.old-yards", "why": "not_with.old" }],
+  "replaces": ["example.older-yards"]
 }
 ```
 
-`after` is a hint for the order, `not_with` names mods that cannot run beside it, with a reason as a text key; both may be left out. **What a mod changes is not written in `mod.json`**: the program
+`after` is a hint for the order, `not_with` names mods that cannot run beside it, with a reason as a text key, `replaces` older mods whose place it takes (#2957, section 6); all may be left out. **What a mod changes is not written in `mod.json`**: the program
 finds it in the fixed folders and says it, so a file cannot claim to be harmless.
 
 **Numbers.** One flat list, name of the table and the place in it, as the comment above each table counts them (from 0; row, then column; one-row tables need
@@ -260,6 +261,10 @@ The rest of B1 stays: order by dependencies, then hints, then the player's order
 4. Order: first what others need, then `after`, then the player's order, then the id. The same files and the same order always give the same result.
 5. Switches of the rules: the mod that counts later decides, and a setting of several steps as a whole. The window Mods names who wants it otherwise, as with numbers. The player's own change stands above all of them.
 6. Two files with one id: the list shows both, and only the one that the player has switched on is used, known by its number. A newer version never takes its place by itself.
+7. `replaces` (#2957): the older mod gives way to the one that names it, as with `not_with`, and only once that one counts for good; so it counts again when the new one falls out. Through a chain of switched-on mods (A replaces B, B replaces C)
+   A takes the place of all, or C would come back through A. A need of the older one is met by the new one whatever its version, not a need with `sha256`; `after` and `not_with` that name it hold for the new one. What the older one itself
+   says about others no longer matters. Mods that replace each other in a circle are all out. Where needs close a circle only through a new one, only that one is left out. The switches and the order of the player are not touched, and
+   a running game asks none of it.
 
 The choice stands in `openmoo2.ini` under `[remembered]`, line `mods`: ids in order, each with the first eight digits of its number (`folder` for an author's folder), a minus in front of those that are
 switched off. **One rule for all:** what the player has switched on stays switched on until the player switches it off or takes the mod out of the folder; when it does not count,
@@ -475,7 +480,7 @@ patch. Other projects: a list of abilities, not checked. Ours: read in the code 
 | Ability | 1.50/1.51 | Other projects | Ours today | Missing |
 |---|---|---|---|---|
 | **A mod as one file** with id, version, needed version of the game | configuration files in a folder, id, class, order | folder or zip | `.ommod` or folder, `mod.json`, checked with file and line (`src/package`, `src/mods/src/mod.cpp`) | nothing |
-| **Order, needs, conflicts** | number and class | order of a list, needs, conflicts | list in a window with what wins and why, `needs_mods`, `after`, `not_with` (`src/mods/src/order.cpp`) | older ids that a mod replaces: piece 16 |
+| **Order, needs, conflicts** | number and class | order of a list, needs, conflicts | list in a window with what wins and why, `needs_mods`, `after`, `not_with`, `replaces` for older ids (piece 16; `src/mods/src/order.cpp`) | nothing |
 | **Values of the rules** | 285 settings in our list | single values and tables | 395 tables with more than 10,000 numbers, each with limits; 104 of the 285 whole, 6 in part | 16.2; pieces 3, 6, 8, 9, 13, 19, 20 |
 | **Switches of the rules** (no Orion, no wormholes, points for an own race ...) | yes | yes | every switch that the Rules window offers for a new game; the player can set each otherwise (section 5, "Switches"; `sim/src/mod_switches.cpp`) | nothing (piece 1, built) |
 | **Races and leaders** | traits of every race, prices of skills, experience of leaders | variants of the computer players' races | the changes of the computer players' races by difficulty, prices of traits, levels and offers of leaders are numbers. The traits of the 13 races and the records of the leaders are not (they stand in the player's data) | pieces 5 and 6 |
@@ -565,7 +570,7 @@ In the order of their use for players and authors. Each is one hand-in of one ag
 | 13, #2954 | **Values: command, scanners, spies** | with the number of foreign spies shown, as about, or not at all | M | 3 | B |
 | 14, #2955 | **Texts of the game** | `texts/LANGUAGE.json`: single texts by place, with their gaps for names and numbers checked | M | | F |
 | 15, #2956 | **Choices of a mod** | the author names up to 16 choices; the player sets them in the window Mods; numbers and scripts hang on them; the save keeps them | M | 1 | A |
-| 16, #2957 | **A mod that takes the place of older ones** | `"replaces"` in `mod.json` | S | | A |
+| 16, #2957 **built** | **A mod that takes the place of older ones** | `"replaces"` in `mod.json` | S | | A |
 | 17, #2958 | **Pictures, part 2** | animations; the tool writes a folder of PNG out of the author's own copy and back | M | 4 | C |
 | 18, #2959 | **More moments and orders of scripts** | ship built, leader hired, treaty made, event begun; a building, a leader, a ship of an own design, a colony | M | 10 | E |
 | 19, #2960 | **Values: monsters, guardian, events** | their ships, hit points, how long they stay | M | 7 | D |

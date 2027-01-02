@@ -35,12 +35,13 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 | `package.needs_game` | | the oldest version of OpenMOO2 it works with |
 | `package.needs_mods` | | list of `{ "id", "version", "sha256" }`: these must be switched on, at least in this version with the same first number; with `sha256` exactly this file |
 | `package.based_on` | | at most 20 texts of at most 200 characters: whose work it builds on |
-| `after` | | list of at most 50 ids (`needs_mods` and `not_with` too): a hint, these come before this one |
+| `after` | | list of at most 50 ids (`needs_mods`, `not_with` and `replaces` too): a hint, these come before this one |
 | `variables` | only with a script | list of at most 64 flags and counters in which the script remembers something ("Script" below) |
 | `shown` | only with `script/window.lua` | list of at most 32 names of numbers that `act.show` passes on to the page ("A page of your own" below) |
 | `panels` | only with `script/window.lua` | the screens it fills a panel beside: `"map"`, `"colony"`, `"colonies"` (the list), `"fleets"` ("Panels" below) |
 | `orders` | only with `script/window.lua` | when it wants to give orders for the player: `"press"` behind a button, `"my_turn"` by itself at the start of his turn ("Orders for the player" below) |
 | `not_with` | | list of `{ "id", "why" }`: does not go together with these; `why` is the name of a text of one line and at most 200 characters; a full stop at its end is not needed |
+| `replaces` | | list of ids of older mods whose place this one takes ("A mod that takes the place of older ones" below). Needs OpenMOO2 0.176.0: write `"needs_game": "0.176.0"`, then an older game says why it refuses the file |
 
 ## Script
 
@@ -251,6 +252,21 @@ end)
    when the player has put it above.
 4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number. The same goes for switches of the rules, setting by setting, for sounds and pictures, file by file, and for names, thing by thing.
 5. Mods that need each other in a circle are left out. Of two versions of one mod the upper one in the list counts.
+
+### A mod that takes the place of older ones
+
+You gave your mod another id, or put two mods together: then name the old ids, and a player who has both does not get both.
+
+```json
+"replaces": ["your-name.old-yards", "your-name.old-mines"]
+```
+
+- With the new and an old one switched on, only the new one counts: none of the old one's numbers, switches, names, sounds, pictures or script. The window says why at the old one, and before every new game a box names both
+  until the player switches the old one off. Nothing is switched off or deleted by itself; a running game keeps what it began with.
+- The old one goes only while the new one counts. When the new one cannot (a mod it needs is missing, it does not go together with another one), the old one counts again.
+- A mod that needs the old one is content with yours, whatever version yours has; only a need with `sha256` asks for exactly that file. `after` and `not_with` of other mods that name the old one hold for yours, too.
+- A replaces B and B replaces C, all switched on: only A counts. So name everything you take the place of that may still be in a player's folder without the mod between.
+- Not allowed: your own id, one id twice, more than 50, an id that stands in your `needs_mods`. Mods that replace each other, two or a longer circle, are all left out.
 
 ## Limits
 
