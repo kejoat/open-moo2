@@ -7,13 +7,13 @@
 			"issue": 2984,
 			"title": "Remake: which scroll bar shall the menus, the encyclopedia and the technology tree get?",
 			"asked": "2027-01-02",
-			"about": "You liked the original bar best and asked to keep it, tidied: no gaps between the buttons, the bar and the frames, the extra silver line on the left gone, and no bright raised edge under the upper button. Here are the two results, plain and with a thin frame. They replace the nine earlier drafts A to I. The one you choose goes into every window that has this bar today; the lists of races, planets and colonies get bars that match it. Classic stays as it is.",
+			"about": "You took the framed bar and asked for rounder ends of the channel the green handle runs in, as in the original. Here it is. Shall it be built like this? It goes into every window that has this bar today; the lists of races, planets and colonies get bars that match it. Classic stays as it is.",
 			"options": [
-				{ "key": "J", "name": "Original, plain", "means": "Buttons and bar are one piece that fills its place from frame to frame. Green handle and silver arrows as you know them." },
-				{ "key": "K", "name": "Original, framed", "means": "The same with one thin dark line around the whole bar, as in the earlier draft B. The bar is two dots wider." }
+				{ "key": "K", "name": "Build it like this", "means": "The original bar in one piece, a thin dark line around it, and round ends of the channel and the handle." },
+				{ "key": "L", "name": "Not yet", "means": "Write in the note what still has to change. Then you get a new picture." }
 			],
 			"recommend": "K",
-			"why": "The thin line separates the bar a little from the window, as you asked for with the framed variant. At normal size the difference to J is small."
+			"why": "The ends have the same shape as today's, and everything else is the framed bar you chose."
 		}
 	],
 	"solved": [
