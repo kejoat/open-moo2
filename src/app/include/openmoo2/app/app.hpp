@@ -618,6 +618,9 @@ struct Session {
     // The player's choice in the window Mods (ComfortSettings::mods) and who keeps it. Unset in tests.
     std::vector<std::string> mods{};
     std::function<void(const std::vector<std::string>&)> remember_mods{};
+    // Grows with every change in the window Mods: off and on again leaves `mods` as it was, but the file may be another
+    // one, and its script is allowed now.
+    unsigned mods_switched = 0;
     // Where he has set a switch otherwise than a mod (#2942, ComfortSettings::rules_against_mods), and who keeps it.
     std::vector<std::string> rules_against_mods{};
     std::function<void(const std::vector<std::string>&)> remember_against_mods{};

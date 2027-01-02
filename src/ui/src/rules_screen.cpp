@@ -650,7 +650,7 @@ void RulesScreen::set_mod_switches(std::shared_ptr<sim::ModSwitches> by_mods, co
         return;
     }
     mod_layer_ = std::move(by_mods);
-    against_mods_ = against;
+    mod_layer_->remember(against);
     if (mod_layer_->lines().empty()) {
         return;
     }
@@ -668,10 +668,11 @@ bool RulesWindowParts::look_at_mods() {
     }
     // What he had decided against the mods of before counts again when they come back.
     std::vector<std::string> mine = own_rules();
-    against_mods_ = mod_layer_->against(state_.enabled, against_mods_);
+    const std::vector<std::string> against = mod_layer_->against(state_.enabled, mod_layer_->remembered());
     *mod_layer_ = sim::ModSwitches{std::move(now->lines)};
+    mod_layer_->remember(against);
     by_mods_ = mod_layer_->lines().empty() ? nullptr : mod_layer_;
-    state_.enabled = mod_layer_->with_against(mod_layer_->begin(std::move(mine)), against_mods_);
+    state_.enabled = mod_layer_->with_against(mod_layer_->begin(std::move(mine)), against);
     state_.note.clear();
     mods_ = std::move(now->names);
     dimensions_ = std::move(now->dimensions);
@@ -747,7 +748,9 @@ void RulesWindowParts::galaxy_reset(const std::vector<std::string>& enabled) {
         by_mods_->reset_galaxy();
     }
     state_.enabled = enabled;
-    own_choice_changed(before);
+    if (own_rules() != before) {  // else it is no choice of his: what he had as "Custom" stays
+        own_choice_changed();
+    }
 }
 
 Transition RulesWindowParts::accepted() {

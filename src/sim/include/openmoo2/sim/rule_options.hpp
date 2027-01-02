@@ -55,6 +55,9 @@ inline constexpr std::string_view kShipInitiativeRule = "opt.combat.ship_initiat
 // recordings and campaigns of the Remake may name it: it is left out there, and nobody is told.
 [[nodiscard]] bool classic_only(std::string_view id) noexcept;
 
+// Repairs without which two programs would not play the same game: every game in a network needs them (S51).
+[[nodiscard]] std::span<const std::string_view> network_needs() noexcept;
+
 // A fix that is in no "Recommended" for now, although it works: the reason stands in the list in rule_options.cpp.
 [[nodiscard]] bool held_back(std::string_view id) noexcept;
 

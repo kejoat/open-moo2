@@ -1123,6 +1123,7 @@ ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModS
     // Every change is remembered at once and asks anew which of them count.
     const auto changed = [&session, shelf] {
         session.mods = wishes_of(*shelf);
+        ++session.mods_switched;
         if (session.remember_mods) {
             session.remember_mods(session.mods);
         }

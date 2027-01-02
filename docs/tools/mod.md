@@ -12,7 +12,7 @@ usage: openmoo2-tool [--json] mod sounds
 
 - **`mod check`** says what the mod changes (each number with the one before, each switch of the rules as `opt.x: on instead of off (Name)`, each own name with its language) and its check numbers, or fails with every mistake, one to a line with
   file and line. Notes do not make it fail: the files of the folder that are none of a mod (another ending or folder, a capital letter), a mod that changes
-  nothing, one of two numbers with the same meaning, a renamed building or part whose technology keeps its name, numbers that do not go together in a mod that needs others (the tool does not see those).
+  nothing, one of two numbers with the same meaning, a renamed building or part whose technology keeps its name, numbers that do not go together in a mod that needs others (the tool does not see those), a switch off that every network game needs, and how many space monsters beside none at all.
   "Instead of" for a switch is what the Remake recommends: a new game begins with that until the player chooses.
 - **`mod pack`** checks the folder and writes it as one file. The same folder always gives the same bytes. Files that do not belong into a mod stay out and are named.
 - **`mod rules`** lists the numbers a mod can change: table, lowest and highest value, one line for each row. `BEGINNING` = only names that begin so.

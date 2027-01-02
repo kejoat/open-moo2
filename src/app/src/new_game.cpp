@@ -558,10 +558,10 @@ void remember_new_game(Session& session, const sim::NewGameSettings& accepted, s
 
 // Remembers where the accepted rules of the new game are not as a mod wants them.
 void keep_against_mods(Session& session, const sim::ModSwitches& by_mods) {
-    if (by_mods.lines().empty()) {
+    if (session.program_is_classic()) {
         return;
     }
-    std::vector<std::string> now = by_mods.against(session.new_game_rule_options, session.rules_against_mods);
+    std::vector<std::string> now = by_mods.against(session.new_game_rule_options, by_mods.remembered());
     if (now == session.rules_against_mods) {
         return;
     }
@@ -596,6 +596,7 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     }
     // What the mods switch lies over the player's own choice, which stays as it is in the settings (#2942).
     const auto by_mods = std::make_shared<sim::ModSwitches>(session.new_game_mods.switches);
+    by_mods->remember(session.rules_against_mods);
     auto window = std::make_unique<ui::RulesScreen>(
         std::move(*rules_art), registry, mode, std::move(remembered.enabled),
         [&options, &session, accepted, humans, mode, registry, room, empires,
@@ -642,11 +643,13 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     window->set_newer(std::move(remembered.newer));
     window->set_mods(new_game_mod_names(session));
     window->set_mod_switches(by_mods, session.rules_against_mods);
-    window->follow_mods([&options, &session, seen = std::make_shared<std::vector<std::string>>(session.mods)]()
-                            -> std::optional<ui::RulesWindowParts::ModsNow> {
-        if (*seen == session.mods) {
+    window->follow_mods([&options, &session, seen = std::make_shared<std::vector<std::string>>(session.mods),
+                         switched = std::make_shared<unsigned>(
+                             session.mods_switched)]() -> std::optional<ui::RulesWindowParts::ModsNow> {
+        if (*seen == session.mods && *switched == session.mods_switched) {
             return std::nullopt;
         }
+        *switched = session.mods_switched;
         if (const std::string told = take_mods(options, session); !told.empty()) {
             session.data_notice = render::utf8_to_font_text(told);
         }
@@ -1100,11 +1103,13 @@ std::vector<std::string> remembered_rules(const Session& session, sim::RuleMode 
 static std::function<sim::GalaxyOptions()> galaxy_to_come(const Options& options, const Session& session) {
     struct Seen {
         std::optional<std::vector<std::string>> mods{};
+        unsigned switched = 0;
         sim::ModSwitches layer{};
     };
     return [&options, &session, seen = std::make_shared<Seen>()] {
-        if (seen->mods != session.mods) {
+        if (seen->mods != session.mods || seen->switched != session.mods_switched) {
             seen->mods = session.mods;
+            seen->switched = session.mods_switched;
             seen->layer = sim::ModSwitches{switched_on_switches(options, session)};
         }
         return sim::galaxy_options_from(seen->layer.with_against(
