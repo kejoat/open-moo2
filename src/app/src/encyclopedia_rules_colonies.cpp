@@ -5,8 +5,10 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <numeric>
 #include <string>
 
+#include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/command_summary.hpp"
 #include "openmoo2/sim/rule_numbers.hpp"
 #include "openmoo2/ui/planet_words.hpp"
@@ -28,7 +30,23 @@ std::string word_mark(std::size_t word) {
     return "{w" + num(static_cast<std::int64_t>(word)) + "}";
 }
 
+// The technology that brings a building, as the mark that names it: its page has the number of its help record.
+std::string building_mark(std::size_t building) {
+    return "{" + num(sim::kBuildingHelpRecord.at(building)) + "}";
+}
+
+// Calls `line(mark, value)` for every building that gives something by this row of the rules, in order of its number.
+template <class Line>
+void each_building(const sim::BuildingRow& row, Line line) {
+    for (std::size_t b = 0; b < row.size(); ++b) {
+        if (row[b] != 0) {
+            line(building_mark(b), row[b]);
+        }
+    }
+}
+
 void food(RuleWriter& w) {
+    const sim::EconomyRules& e = w.rules().economy;
     constexpr int kStarvation = 20;  // turns in which one missing food costs an inhabitant: 1000 / (2 x 25)
     w.page("food", "Food and hunger", "Nahrung und Hunger", "eat starve starvation famine farmer harvest",
            "essen hungern verhungern Hungersnot Farmer Ernte Lebensmittel")
@@ -57,14 +75,19 @@ void food(RuleWriter& w) {
         .say("Food cannot be stored. What is left over is sold: 2 food give 1 BC, with the trait {r467} 1 food does.",
              "Nahrung lässt sich nicht lagern. Was übrig bleibt, wird verkauft: 2 Nahrung geben 1 BC, mit der "
              "Eigenschaft {r467} schon 1 Nahrung.")
-        .part()
-        .say("{87}: 2 food a turn without a single farmer, on every planet.",
-             "{87}: 2 Nahrung je Spielzug ganz ohne Farmer, auf jedem Planeten.")
-        .say("{178}: 4 food a turn in the same way.", "{178}: ebenso 4 Nahrung je Spielzug.")
-        .say("{29}: farmers harvest 1 food where nothing grew before.",
-             "{29}: Farmer ernten 1 Nahrung, wo vorher nichts wuchs.")
-        .say("{68}: missing food is made of industry, 1 food for 2 points and 1 BC.",
-             "{68}: Fehlende Nahrung entsteht aus Industrie, 1 Nahrung für 2 Punkte und 1 BC.");
+        .part();
+    each_building(e.building_food, [&w](const std::string& mark, std::int32_t value) {
+        w.say(mark + ": %1 food a turn without a single farmer, on every planet.",
+              mark + ": %1 Nahrung je Spielzug ganz ohne Farmer, auf jedem Planeten.", {num(value)});
+    });
+    if (e.tech_barren_food != 0) {
+        w.say("{29}: farmers harvest %1 food where nothing grew before.",
+              "{29}: Farmer ernten %1 Nahrung, wo vorher nichts wuchs.",
+              {decimal(std::int64_t{e.tech_barren_food} * 5, 10, w.book().language)});
+    }
+    w.say("{68}: missing food is made of industry, 1 food for %1 points and %2 BC.",
+          "{68}: Fehlende Nahrung entsteht aus Industrie, 1 Nahrung für %1 Punkte und %2 BC.",
+          {num(e.replicator_industry), num(e.replicator_money)});
 }
 
 void freighters(RuleWriter& w) {
@@ -160,18 +183,26 @@ void population(RuleWriter& w) {
 }
 
 void jobs(RuleWriter& w) {
+    const sim::EconomyRules& e = w.rules().economy;
+    std::int32_t least = 0;  // what a government takes off and adds, in steps of morale
+    std::int32_t most = 0;
+    for (const auto* row : {&e.government_food, &e.government_industry, &e.government_research}) {
+        least = std::min(least, std::ranges::min(*row));
+        most = std::max(most, std::ranges::max(*row));
+    }
     w.page("jobs", "What a colonist makes", "Was ein Kolonist leistet",
            "output production farmer worker scientist bonus penalty percent",
            "Ertrag Produktion Leistung Farmer Arbeiter Wissenschaftler Bonus Abzug Prozent")
         .say(
             "First comes the basis: for a farmer that of the <r339|climate>, for a worker that of the "
-            "<r341|minerals>, for a scientist 3 points. Traits of the race, some buildings and a few technologies add "
+            "<r341|minerals>, for a scientist %1 points. Traits of the race, some buildings and a few technologies add "
             "a fixed amount to it or take some off. It never falls below 1, for farmers never below 1/2, except where "
             "nothing grows.",
             "Zuerst kommt die Grundleistung: beim Farmer die des <r339|Klimas>, beim Arbeiter die der "
-            "<r341|Mineralien>, beim Wissenschaftler 3 Punkte. Eigenschaften des Volkes, manche Gebäude und einige "
+            "<r341|Mineralien>, beim Wissenschaftler %1 Punkte. Eigenschaften des Volkes, manche Gebäude und einige "
             "Technologien geben einen festen Betrag dazu oder ziehen etwas ab. Unter 1 fällt sie nie, bei Farmern nie "
-            "unter 1/2, außer wo nichts wächst.")
+            "unter 1/2, außer wo nichts wächst.",
+            {num(e.scientist_research)})
         .part()
         .say(
             "Then the percentages of the table come on top, all counted from the basis. They are added up, never "
@@ -190,7 +221,7 @@ void jobs(RuleWriter& w) {
               {num((sim::gravity_quarters(0, false, false) - 4) * 25),
                num((sim::gravity_quarters(2, false, false) - 4) * 25)})
         .fact("Morale", "Moral", "its percentage", "ihr Prozentsatz")
-        .fact("Government", "Regierungsform", "-50% to +100%", "-50 % bis +100 %")
+        .fact("Government", "Regierungsform", "%1% to %2%", "%1 % bis %2 %", {percent_of(least), percent_of(most)})
         .fact("Leader", "Anführer", "+10% or +15% for each level", "+10 % oder +15 % je Stufe")
         .fact("Conquered", "Erobert", "-25% until assimilated", "-25 % bis zur Eingliederung")
         .fact("Blockade", "Blockade", "-50%, not for scientists", "-50 %, nicht für Wissenschaftler")
@@ -212,15 +243,20 @@ void morale(RuleWriter& w) {
             w.fact(kForms[g], kForms[g], "%1%", "%1 %", values);
         }
     }
-    w.fact("Several races", "Mehrere Völker", "-20%", "-20 %")
-        .fact("{86}", "{86}", "+20%", "+20 %")
-        .fact("{141}", "{141}", "+30%", "+30 %")
-        .fact("{195}", "{195}", "+20% everywhere", "+20 % überall")
-        .fact("Capital lost", "Hauptstadt verloren", "%1% to %2%", "%1 % bis %2 %",
-              {percent_of(
-                   std::ranges::max(e.no_capital_morale[0], std::max(e.no_capital_morale[1], e.no_capital_morale[2]))),
-               percent_of(
-                   std::ranges::min(e.no_capital_morale[0], std::min(e.no_capital_morale[1], e.no_capital_morale[2])))})
+    if (e.mixed_races_morale != 0) {
+        w.fact("Several races", "Mehrere Völker", "%1%", "%1 %", {percent_of(e.mixed_races_morale)});
+    }
+    each_building(e.building_morale, [&w](const std::string& mark, std::int32_t steps) {
+        w.fact(mark, mark, "%1%", "%1 %", {percent_of(steps)});
+    });
+    if (e.tech_morale != 0) {
+        w.fact("{195}", "{195}", "%1% everywhere", "%1 % überall", {percent_of(e.tech_morale)});
+    }
+    w.fact("Capital lost", "Hauptstadt verloren", "%1% to %2%", "%1 % bis %2 %",
+           {percent_of(
+                std::ranges::max(e.no_capital_morale[0], std::max(e.no_capital_morale[1], e.no_capital_morale[2]))),
+            percent_of(
+                std::ranges::min(e.no_capital_morale[0], std::min(e.no_capital_morale[1], e.no_capital_morale[2])))})
         .say(
             "Morale changes what farmers, workers and scientists make and the taxes the inhabitants pay: +20% morale "
             "adds 20% of the basis, -20% takes 20% off.",
@@ -234,13 +270,19 @@ void morale(RuleWriter& w) {
             "Wo sie beginnt, hängt von deiner <rule:governments|Regierungsform> ab, siehe Tabelle, ebenso, was eine "
             "Kaserne für Infanterie oder Panzer dazugibt; beide zusammen zählen nicht doppelt.");
     }
-    w.say("If people of several races live in a colony, morale falls; natives{?a and androids} do not count.",
-          "Leben Leute mehrerer Völker in einer Kolonie, sinkt die Moral; Eingeborene{?a und Androiden} zählen nicht.")
-        .say("{5}: this penalty is gone.", "{5}: Dieser Abzug entfällt.")
-        .say("{147}: +10% under {r474} and {r475}, also in their better forms.",
-             "{147}: +10 % unter {r474} und {r475}, auch in deren besserer Form.")
-        .say("A leader with a gift for it adds to the morale of all your colonies at the star.",
-             "Ein Anführer mit Talent dafür hebt die Moral aller deiner Kolonien bei dem Stern.")
+    if (e.mixed_races_morale != 0) {
+        w.say("If people of several races live in a colony, morale falls; natives{?a and androids} do not count.",
+              "Leben Leute mehrerer Völker in einer Kolonie, sinkt die Moral; Eingeborene{?a und Androiden} zählen "
+              "nicht.")
+            .say("{5}: this penalty is gone.", "{5}: Dieser Abzug entfällt.");
+    }
+    if (e.tech_low_government_morale != 0) {
+        w.say("{147}: %1% under {r474} and {r475}, also in their better forms.",
+              "{147}: %1 % unter {r474} und {r475}, auch in deren besserer Form.",
+              {percent_of(e.tech_low_government_morale)});
+    }
+    w.say("A leader with a gift for it adds to the morale of all your colonies at the star.",
+          "Ein Anführer mit Talent dafür hebt die Moral aller deiner Kolonien bei dem Stern.")
         .say("If the capital is lost, morale falls everywhere until another colony has a new {32}.",
              "Geht die Hauptstadt verloren, sinkt die Moral überall, bis eine andere Kolonie ein neues Gebäude {32} "
              "hat.")
@@ -259,17 +301,26 @@ void pollution(RuleWriter& w) {
     }
     const int clean = e.pollution_tolerance[kMediumPlanet];
     const int made = clean + 20;
-    const int lost = (made - clean + 1) / 2;
+    constexpr int kHalf = 50, kAll = 100;  // percent
+    const bool half = e.pollution_loss_percent == kHalf;
+    const int lost = ((made - clean) * e.pollution_loss_percent + kHalf) / kAll;
+    const std::string rest = num(e.pollution_loss_percent);
     w.say(
          "What workers make pollutes the planet. It bears a fixed amount of it without harm, the more the larger it "
-         "is. Of all that goes beyond, half is lost.",
+         "is.",
          "Was Arbeiter leisten, verschmutzt den Planeten. Eine feste Menge davon verträgt er ohne Schaden, je größer "
-         "er ist, desto mehr. Von allem, was darüber liegt, geht die Hälfte verloren.")
+         "er ist, desto mehr.")
+        .say(half ? "Of all that goes beyond, half is lost." : "Of all that goes beyond, %1% is lost.",
+             half ? "Von allem, was darüber liegt, geht die Hälfte verloren."
+                  : "Von allem, was darüber liegt, gehen %1 % verloren.",
+             {rest})
         .say(std::string{"Example: on a planet of size "} + word_mark(ui::kPlanetSizeWords[kMediumPlanet]) +
-                 " the workers make %1. %2 does no harm, half of the rest is lost: %3 are left.",
+                 " the workers make %1. %2 does no harm, " + (half ? "half" : "%4%") +
+                 " of the rest is lost: %3 are left.",
              std::string{"Beispiel: Auf einem Planeten der Größe "} + word_mark(ui::kPlanetSizeWords[kMediumPlanet]) +
-                 " leisten die Arbeiter %1. %2 schaden nicht, vom Rest geht die Hälfte verloren: Es bleiben %3.",
-             {num(made), num(clean), num(made - lost)})
+                 " leisten die Arbeiter %1. %2 schaden nicht, vom Rest " + (half ? "geht die Hälfte" : "gehen %4 %") +
+                 " verloren: Es bleiben %3.",
+             {num(made), num(clean), num(made - lost), rest})
         .part()
         .say("What most buildings make by themselves does not pollute.",
              "Was die meisten Gebäude selbst erzeugen, verschmutzt nicht.")
@@ -280,15 +331,29 @@ void pollution(RuleWriter& w) {
             "is lost.",
             "Leute mit der Eigenschaft {r466} verschmutzen nichts{?a, Androiden auch nicht}: Je mehr von ihnen dort "
             "leben, desto weniger geht verloren.")
-        .part()
-        .say("{142}: only half of what is made counts.", "{142}: Nur die Hälfte des Erzeugten zählt.")
-        .say("{19}: only a quarter counts, and with both an eighth.",
-             "{19}: Nur ein Viertel zählt, mit beiden ein "
-             "Achtel.")
-        .say("{113}: every planet bears twice as much.", "{113}: Jeder Planet verträgt doppelt so viel.")
-        .say("{50}: no loss at all.", "{50}: gar kein Verlust mehr.")
-        .say("A leader with a gift for it lowers pollution in all your colonies at the star.",
-             "Ein Anführer mit Talent dafür senkt die Verschmutzung in allen deinen Kolonien bei dem Stern.");
+        .part();
+    int cleaners = 0;  // that the reader may see and that leave something
+    each_building(e.building_clean_percent, [&](const std::string& mark, std::int32_t percent) {
+        if (percent == kAll) {
+            w.say(mark + ": no loss at all.", mark + ": gar kein Verlust mehr.");
+        } else {
+            w.say(mark + ": takes %1% of the pollution away.", mark + ": nimmt %1 % der Verschmutzung weg.",
+                  {num(percent)});
+            cleaners += w.shown({std::stoi(mark.substr(1))}) ? 1 : 0;
+        }
+    });
+    if (cleaners > 1) {
+        w.say("If a colony has several of them, each takes its share of what the others leave.",
+              "Hat eine Kolonie mehrere davon, nimmt jedes seinen Anteil von dem, was die anderen übrig lassen.");
+    }
+    if (e.tech_tolerance_percent == kAll) {
+        w.say("{113}: every planet bears twice as much.", "{113}: Jeder Planet verträgt doppelt so viel.");
+    } else if (e.tech_tolerance_percent != 0) {
+        w.say("{113}: every planet bears %1% more.", "{113}: Jeder Planet verträgt %1 % mehr.",
+              {num(e.tech_tolerance_percent)});
+    }
+    w.say("A leader with a gift for it lowers pollution in all your colonies at the star.",
+          "Ein Anführer mit Talent dafür senkt die Verschmutzung in allen deinen Kolonien bei dem Stern.");
 }
 
 void conquered(RuleWriter& w) {
@@ -306,16 +371,23 @@ void conquered(RuleWriter& w) {
         }
     }
     w.say(
-         "People of another race whose colony you conquer work 25% less until they are assimilated, one after the "
-         "other. How long one takes depends on your form of government.",
-         "Leute eines anderen Volkes, deren Kolonie du eroberst, leisten 25 % weniger, bis sie eingegliedert sind, "
-         "einer nach dem anderen. Wie lange einer braucht, hängt von deiner Regierungsform ab.")
-        .say("{5}: one in 2 turns, whatever the government.", "{5}: einer in 2 Spielzügen, egal bei welcher Regierung.")
-        .say(
-            "The trait {r463} halves the time, {r462} doubles it. Your own people belong to you at once, and so do "
-            "natives{?a and androids}; with {r468} everybody does.",
-            "Die Eigenschaft {r463} halbiert die Zeit, {r462} verdoppelt sie. Leute deines eigenen Volkes gehören "
-            "sofort dazu, ebenso Eingeborene{?a und Androiden}; mit {r468} sogar alle.")
+        "People of another race whose colony you conquer work 25% less until they are assimilated, one after the "
+        "other. How long one takes depends on your form of government.",
+        "Leute eines anderen Volkes, deren Kolonie du eroberst, leisten 25 % weniger, bis sie eingegliedert sind, "
+        "einer nach dem anderen. Wie lange einer braucht, hängt von deiner Regierungsform ab.");
+    if (e.building_integration > 0) {
+        const int turns = (kAssimilated + e.building_integration - 1) / e.building_integration;
+        w.say(turns == 1 ? "{5}: one every turn, whatever the government."
+                         : "{5}: one in %1 turns, whatever the government.",
+              turns == 1 ? "{5}: einer in jedem Spielzug, egal bei welcher Regierung."
+                         : "{5}: einer in %1 Spielzügen, egal bei welcher Regierung.",
+              {num(turns)});
+    }
+    w.say(
+         "The trait {r463} halves the time, {r462} doubles it. Your own people belong to you at once, and so do "
+         "natives{?a and androids}; with {r468} everybody does.",
+         "Die Eigenschaft {r463} halbiert die Zeit, {r462} verdoppelt sie. Leute deines eigenen Volkes gehören "
+         "sofort dazu, ebenso Eingeborene{?a und Androiden}; mit {r468} sogar alle.")
         .part()
         .say(
             "Until then they can rise for their old empire, as long as it exists: each of them adds about 1% to the "
@@ -361,31 +433,66 @@ void settling(RuleWriter& w) {
             "Einwohner kann eine Kolonie nicht verlassen.");
 }
 
+// What one government gives: "research and taxes +50%, spy defence +10", in one language.
+std::string government_gives(const PlayRules& rules, std::size_t g, bool german) {
+    constexpr std::size_t kCommand = 3;     // the one with more command points (Economy::player_upkeep)
+    constexpr std::size_t kFirstGuard = 2;  // from here on the spy defence is always named
+    constexpr int kWhole = 12;              // twelfths of a price
+    const sim::EconomyRules& e = rules.economy;
+    std::string out;
+    const auto add = [&](const std::string& english, const std::string& of_german) {
+        out += (out.empty() ? "" : ", ") + (german ? of_german : english);
+    };
+    const auto share = [&](const std::string& english, const std::string& of_german, int percent) {
+        if (percent != 0) {
+            add(english + " " + signed_num(percent) + "%", of_german + " " + signed_num(percent) + " %");
+        }
+    };
+    const int food = e.government_food[g] * kMoraleStep;
+    const int industry = e.government_industry[g] * kMoraleStep;
+    if (food == industry) {
+        share("food and industry", "Nahrung und Industrie", food);
+    } else {
+        share("food", "Nahrung", food);
+        share("industry", "Industrie", industry);
+    }
+    const int research = e.government_research[g] * kMoraleStep;
+    const int taxes = e.government_money_percent[g];
+    if (research == taxes) {
+        share("research and taxes", "Forschung und Steuern", research);
+    } else {
+        share("research", "Forschung", research);
+        share("taxes", "Steuern", taxes);
+    }
+    if (g == kCommand) {
+        share("command points", "Kommandopunkte", 50);
+    }
+    if (const int price = e.government_ship_price[g]; price != kWhole) {
+        const int by = std::gcd(price, kWhole);
+        const std::string part = num(price / by) + (by == kWhole ? "" : "/" + num(kWhole / by));
+        add(by == kWhole ? "ships at " + part + " times the price" : "ships at " + part + " of the price",
+            by == kWhole ? "Schiffe zum " + part + "-fachen Preis" : "Schiffe zu " + part + " des Preises");
+    }
+    if (const int guard = rules.espionage.gov_defence[g]; guard != 0 || g >= kFirstGuard) {
+        add("spy defence " + signed_num(guard), "Spionageabwehr " + signed_num(guard));
+    }
+    return out;
+}
+
 void governments(RuleWriter& w) {
-    const sim::EspionageRules& spies = w.rules().espionage;
-    const auto guard = [&spies](std::size_t g) { return signed_num(spies.gov_defence[g]); };
     w.page("governments", "Governments", "Regierungsformen", "form of government feudal democracy bonus",
-           "Regierung Feudal Demokratie Diktatur Vereinigung Bonus")
-        .fact(kForms[0], kForms[0], "research -50%, ships at 2/3 of the price",
-              "Forschung -50 %, Schiffe zu 2/3 des Preises")
-        .fact(kForms[1], kForms[1], "research -25%, ships at 1/3 of the price",
-              "Forschung -25 %, Schiffe zu 1/3 des Preises")
-        .fact(kForms[2], kForms[2], "spy defence %1", "Spionageabwehr %1", {guard(2)})
-        .fact(kForms[3], kForms[3], "command points +50%, spy defence %1", "Kommandopunkte +50 %, Spionageabwehr %1",
-              {guard(3)})
-        .fact(kForms[4], kForms[4], "research and taxes +50%, spy defence %1",
-              "Forschung und Steuern +50 %, Spionageabwehr %1", {guard(4)})
-        .fact(kForms[5], kForms[5], "research and taxes +75%, spy defence %1",
-              "Forschung und Steuern +75 %, Spionageabwehr %1", {guard(5)})
-        .fact(kForms[6], kForms[6], "food and industry +50%, spy defence %1",
-              "Nahrung und Industrie +50 %, Spionageabwehr %1", {guard(6)})
-        .fact(kForms[7], kForms[7], "food and industry +100%, spy defence %1",
-              "Nahrung und Industrie +100 %, Spionageabwehr %1", {guard(7)})
-        .say(
-            "The form of government belongs to your race. You can never change to another one, but one technology "
-            "improves each of them, and that counts as soon as you have it.",
-            "Die Regierungsform gehört zu deinem Volk. Eine andere kannst du nie wählen, aber je eine Technologie "
-            "verbessert sie, und das gilt, sobald du sie hast.")
+           "Regierung Feudal Demokratie Diktatur Vereinigung Bonus");
+    for (std::size_t g = 0; g < kForms.size(); ++g) {
+        const std::string english = government_gives(w.rules(), g, false);
+        if (!english.empty()) {
+            w.fact(kForms[g], kForms[g], english, government_gives(w.rules(), g, true));
+        }
+    }
+    w.say(
+         "The form of government belongs to your race. You can never change to another one, but one technology "
+         "improves each of them, and that counts as soon as you have it.",
+         "Die Regierungsform gehört zu deinem Volk. Eine andere kannst du nie wählen, aber je eine Technologie "
+         "verbessert sie, und das gilt, sobald du sie hast.")
         .say("The percentages count for what people make and pay, not for what buildings make by themselves.",
              "Die Prozente zählen für das, was Leute leisten und zahlen, nicht für das, was Gebäude selbst erzeugen.")
         .part()
@@ -397,14 +504,21 @@ void governments(RuleWriter& w) {
 }
 
 void income(RuleWriter& w) {
+    constexpr std::size_t kGold = 4, kGems = 5;  // planet specials
+    const sim::EconomyRules& e = w.rules().economy;
     w.page("income", "Income and expenses", "Einnahmen und Ausgaben",
            "money tax taxes treasury upkeep maintenance credits BC", "Geld Steuer Steuern Kasse Unterhalt Kosten MC BC")
-        .fact("Inhabitant", "Einwohner", "1 BC", "1 BC")
-        .fact("Gold, gems", "Gold, Edelsteine", "5 BC, 10 BC", "5 BC, 10 BC")
-        .fact("{164}", "{164}", "+50% of that", "+50 % davon")
-        .fact("{135}", "{135}", "+100% of that", "+100 % davon")
-        .fact("{75}", "{75}", "+50% of that, everywhere", "+50 % davon, überall")
-        .fact("Industry taxed", "Besteuerte Industrie", "1 BC a point", "1 BC je Punkt")
+        .fact("Inhabitant", "Einwohner", "%1 BC", "%1 BC",
+              {decimal(std::int64_t{e.head_tax} * 25, 100, w.book().language)})
+        .fact("Gold, gems", "Gold, Edelsteine", "%1 BC, %2 BC", "%1 BC, %2 BC",
+              {num(e.special_money[kGold]), num(e.special_money[kGems])});
+    each_building(e.building_money_percent, [&w](const std::string& mark, std::int32_t percent) {
+        w.fact(mark, mark, "%1% of that", "%1 % davon", {signed_num(percent)});
+    });
+    if (e.tech_money_percent != 0) {
+        w.fact("{75}", "{75}", "%1% of that, everywhere", "%1 % davon, überall", {signed_num(e.tech_money_percent)});
+    }
+    w.fact("Industry taxed", "Besteuerte Industrie", "1 BC a point", "1 BC je Punkt")
         .fact("Spy", "Spion", "-1 BC", "-1 BC")
         .say(
             "Every inhabitant pays taxes each turn; the trait {r447} changes how much. Natives{?a and androids} pay "
@@ -556,15 +670,24 @@ void money_pages(RuleWriter& w) {
     income(w);
     buying(w);
     w.page("trade-goods", "Trade goods", "Handelswaren", "money idle industry sell",
-           "Geld ungenutzte Industrie verkaufen")
-        .say(
+           "Geld ungenutzte Industrie verkaufen");
+    const sim::EconomyRules& e = w.rules().economy;
+    if (e.trade_goods_percent == std::array<std::int32_t, 2>{50, 100}) {
+        w.say(
             "A colony that builds trade goods, or nothing, turns the industry it does not need into money: two points "
             "give 1 BC. With the trait {r467} every point gives 1 BC.",
             "Eine Kolonie, die Handelswaren oder nichts baut, macht aus der nicht benötigten Industrie Geld: Zwei "
             "Punkte geben 1 BC. Mit der Eigenschaft {r467} gibt jeder Punkt 1 BC.");
+    } else {
+        w.say(
+            "A colony that builds trade goods, or nothing, turns the industry it does not need into money: 100 points "
+            "give %1 BC. With the trait {r467} they give %2 BC.",
+            "Eine Kolonie, die Handelswaren oder nichts baut, macht aus der nicht benötigten Industrie Geld: 100 "
+            "Punkte geben %1 BC. Mit der Eigenschaft {r467} geben sie %2 BC.",
+            {num(e.trade_goods_percent[0]), num(e.trade_goods_percent[1])});
+    }
     command(w);
     deficit(w);
-    const sim::EconomyRules& e = w.rules().economy;
     w.page("climate-upkeep", "Upkeep in harsh climates", "Unterhalt in rauen Klimazonen",
            "building cost maintenance toxic radiated desert", "Gebäude Kosten giftig verstrahlt Wüste");
     for (std::size_t c = 0; c < e.maintenance_percent.size(); ++c) {

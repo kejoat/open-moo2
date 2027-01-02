@@ -84,6 +84,7 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
     v.orbit = planet.orbit;
     v.planet_type = raw[kColonyPlanetTypeOffset];
     v.whole_net = options.whole_net;
+    v.replicator_industry = options.replicator_industry;
     v.scenery = planet.scenery;
     if (v.planet_type > kMaxPlanetType) {
         return Unexpected{

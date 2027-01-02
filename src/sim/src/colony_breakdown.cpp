@@ -5,6 +5,8 @@
 // the totals of these parts; the jobs' fields come from economy.cpp, and a test compares the two.
 #include "openmoo2/sim/colony_breakdown.hpp"
 
+#include <algorithm>
+#include <initializer_list>
 #include <ranges>
 
 #include "economy_internal.hpp"
@@ -34,10 +36,9 @@ MoraleBreakdown Economy::morale_breakdown(int c) const {
         }
     }
     m.mixed_races = mixed_race_penalty(c);
-    m.building20 = has_building(c, 20) ? 4 : 0;
-    m.tech = knows(own, techMoralePlus4) ? 4 : 0;
-    m.building31 = has_building(c, 31) ? 6 : 0;
-    m.low_government_tech = cls <= 1 && knows(own, techMoraleLowGov) ? 2 : 0;
+    m.buildings = buildings_give(c, r_.building_morale);
+    m.tech = knows(own, techMoralePlus4) ? r_.tech_morale : 0;
+    m.low_government_tech = cls <= 1 && knows(own, techMoraleLowGov) ? r_.tech_low_government_morale : 0;
     if (has_building(c, 22)) {
         m.building22 = pick(r_.barracks_morale, gov);
     } else if (has_building(c, 2)) {
@@ -61,7 +62,7 @@ MoneyBreakdown Economy::money_breakdown(int c) const {
     }
     const int own = owner(c);
     const int lid = colony_officer(c);
-    int rate = s_.players.i8(own, pTaxPick) * 2 + 4;
+    int rate = s_.players.i8(own, pTaxPick) * 2 + r_.head_tax;
     int taxpayers = 0;
     for (const std::uint32_t p : pops(c)) {
         if (layout_of(s_.players).people_of_empire(EmpireLayout::kind_of(p))) {
@@ -76,21 +77,23 @@ MoneyBreakdown Economy::money_breakdown(int c) const {
         const int v = col.i8(c, cMorale) * m.tax;
         m.morale = v >= 0 ? td(v + 10, 20) : -td(10 - v, 20);
     }
-    const int sp = s_.planets.u8(planet_of(c), 0x0F);
-    m.special = sp == 4 ? 5 : (sp == 5 ? 10 : 0);
+    m.special = r_.money_of_special(s_.planets.u8(planet_of(c), 0x0F));
     const int q0 = col.u16(c, cQueue0);
     if (q0 == 0xFFDB || q0 == 0xFFFE || q0 == 0xFFFF) {
         const int surplus = col.i16(c, cIndustry) - col.u8(c, cIndustryUpkeep);
         if (surplus > 0) {
-            m.trade = s_.players.u8(own, pTradePick) != 0 ? surplus : td(surplus + 1, 2);
+            const int percent = r_.trade_goods_percent[s_.players.u8(own, pTradePick) != 0 ? 1 : 0];
+            m.trade = td(static_cast<std::int64_t>(surplus) * percent + 99, 100);
         }
     }
     const int b = m.tax + m.special;
-    m.tech = knows(own, techTaxHalf) ? td(b, 2) : 0;
-    m.building29 = has_building(c, 29) ? b : 0;
-    m.building39 = has_building(c, 39) ? td(b, 2) : 0;
-    const int gov = s_.players.u8(own, pGovernment);
-    m.government = gov == 4 ? td(b, 2) : (gov == 5 ? td(static_cast<std::int64_t>(b) * 3, 4) : 0);
+    m.tech = knows(own, techTaxHalf) ? money_percent(b, r_.tech_money_percent) : 0;
+    for (std::size_t id = 0; id < r_.building_money_percent.size(); ++id) {
+        if (const int percent = r_.building_money_percent[id]; percent != 0 && has_building(c, static_cast<int>(id))) {
+            m.buildings += money_percent(b, percent);
+        }
+    }
+    m.government = money_percent(b, r_.government_money(s_.players.u8(own, pGovernment)));
     if (lid != -1) {
         const int sk = s_.leaders.u8(lid, 0x2A);
         if ((sk & 0x20) != 0) {
@@ -138,44 +141,35 @@ void Economy::add_base_parts(JobBreakdown& out, int c, int job, int race) const 
     if (lay.people_of_empire(race)) {
         out.races[static_cast<std::size_t>(race)] += pick_value;
     } else if (race == lay.android()) {
-        out.androids += job == jobFood ? 6 : 3;
+        out.androids += r_.android_work[static_cast<std::size_t>(job)];
     } else if (race == lay.native() && job == jobFood) {
-        out.natives += 4;
+        out.natives += r_.native_food;
     }
+    const auto add_buildings = [&](const BuildingRow& row) {
+        for (const auto& [id, value] : building_parts(c, row)) {
+            add(out.buildings, id, value);
+        }
+    };
     if (job == jobFood) {
         const int ground = s_.planets.u8(planet, 0x0B) * 2;
         out.base += ground;
         if (ground == 0) {
-            add(out.techs, techFoodOnBarren, 2);
+            add(out.techs, techFoodOnBarren, r_.tech_barren_food);
         }
-        if (has_building(c, 46)) {
-            add(out.buildings, 46, 4);
-        }
-        if (has_building(c, 4)) {
-            add(out.buildings, 4, 2);
-        }
+        add_buildings(r_.building_farmer_food);
         out.water_dwellers +=
             lay.people_of_empire(race) ? race_base(c, job, race) - s_.colonies.u8(c, cFoodPerFarmer) - pick_value : 0;
     } else if (job == jobIndustry) {
         out.base += pick(r_.mineral_industry, s_.planets.u8(planet, 0x0A));
-        for (const auto& [id, value] : {std::pair{36, 2}, std::pair{12, 3}, std::pair{7, 1}, std::pair{4, 1}}) {
-            if (has_building(c, id)) {
-                add(out.buildings, id, value);
-            }
-        }
+        add_buildings(r_.building_worker_industry);
         if (knows(own, techIndustryPlus1)) {
-            add(out.techs, techIndustryPlus1, 1);
+            add(out.techs, techIndustryPlus1, r_.tech_worker_industry);
         }
     } else {
-        out.base += 3;
-        for (const auto& [id, value] : {std::pair{35, 1}, std::pair{30, 2}, std::pair{19, 3}, std::pair{4, 1}}) {
-            if (has_building(c, id)) {
-                add(out.buildings, id, value);
-            }
-        }
-        const int special = s_.planets.u8(planet, 0x0F);
-        out.special += special == 10 ? 2 : (special == 11 ? 5 : 0);
-        out.empire_tech += race == own && knows(race, techResearchPlus1) ? 1 : 0;
+        out.base += r_.scientist_research;
+        add_buildings(r_.building_scientist_research);
+        out.special += r_.research_of_special(s_.planets.u8(planet, 0x0F));
+        out.empire_tech += race == own && knows(race, techResearchPlus1) ? r_.tech_scientist_research : 0;
     }
 }
 
@@ -190,12 +184,7 @@ JobBreakdown Economy::job_breakdown(int c, int job, bool special_counts_twice) c
     const int own = owner(c);
     const int gov = s_.players.i8(own, pGovernment);
     const int officer = job_officer_share(c, job);
-    int gov_share = 0;
-    if (job == jobResearch) {
-        gov_share = gov == 0 ? -10 : (gov == 1 ? -5 : (gov == 4 ? 10 : (gov == 5 ? 15 : 0)));
-    } else {
-        gov_share = gov == 6 ? 10 : (gov == 7 ? 20 : 0);
-    }
+    const int gov_share = r_.government_work(job, gov);
     std::int64_t sum = 0;
     const auto list = pops(c);
     const bool idle_job = job == jobFood && col.u8(c, cFoodPerFarmer) == 0;
@@ -226,32 +215,37 @@ JobBreakdown Economy::job_breakdown(int c, int job, bool special_counts_twice) c
     }
     out.total = s16(td(sum + out.parts / 2, out.parts));
 
-    const auto whole = [&](int id, int value) {
-        if (value != 0 && has_building(c, id)) {
-            out.whole.emplace_back(id, value);
-            out.total += value;
+    // What does not depend on the colonists: first the buildings the original knows, in its order, then a mod's others.
+    const auto whole = [&](const BuildingRow& row, std::initializer_list<int> order, const BuildingRow* per_person) {
+        const auto line = [&](int id) {
+            const auto at = static_cast<std::size_t>(id);
+            const int value = row[at] + (per_person != nullptr ? (*per_person)[at] * col.u8(c, cPops) : 0);
+            if (value != 0 && has_building(c, id)) {
+                out.whole.emplace_back(id, value);
+                out.total += value;
+            }
+        };
+        std::ranges::for_each(order, line);
+        for (int id = 0; id < static_cast<int>(row.size()); ++id) {
+            if (std::ranges::find(order, id) == order.end()) {
+                line(id);
+            }
         }
     };
+    out.replicated_industry = col.u8(c, cReplicated) * r_.replicator_industry;
     if (job == jobFood) {
-        whole(21, 2);
-        whole(43, 4);
+        whole(r_.building_food, {21, 43}, nullptr);
         out.replicated = col.u8(c, cReplicated);
         out.total += out.replicated;
     } else if (job == jobIndustry) {
-        whole(33, col.u8(c, cPops));
-        whole(7, 5);
-        whole(36, 10);
-        whole(12, 15);
+        whole(r_.building_industry, {33, 7, 36, 12}, &r_.building_industry_per_person);
         out.deep_mining = has_building(c, 34) ? pick(r_.deep_mining_bonus, s_.planets.u8(planet_of(c), 0x0A)) : 0;
         out.pollution = col.u16(c, cPollution);
         out.replicated = col.u8(c, cReplicated);
         out.taxed = col.u16(c, cTax);
-        out.total += out.deep_mining - out.pollution - 2 * out.replicated - out.taxed;
+        out.total += out.deep_mining - out.pollution - out.replicated_industry - out.taxed;
     } else {
-        whole(35, 5);
-        whole(30, 10);
-        whole(19, 15);
-        whole(6, 30);
+        whole(r_.building_research, {35, 30, 19, 6}, nullptr);
     }
     return out;
 }

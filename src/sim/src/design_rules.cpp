@@ -136,6 +136,7 @@ Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f
             return rule_outside(f, "design.ai_devices", static_cast<std::size_t>(i), 0, d[0], 0, limit - 1);
         }
     }
+    OPENMOO2_TRY(row(f, "economy.government_ship_price", r.government_ship_price, 1, 24));  // as EconomyRules does
     const auto research = ResearchRules::from_rule_file(f);
     if (!research) {
         return Unexpected{research.error()};

@@ -72,6 +72,8 @@ struct DesignRules {
     std::array<std::int32_t, 6> ai_hull_min{};
     std::array<std::int32_t, 5> ai_refit_chance{};  // by difficulty: base chance in 900 of the AI's late-game refit
     std::int32_t unmapped_next = 0;
+    // economy.government_ship_price, which the economy reads too: what a government makes of a price, in twelfths.
+    std::array<std::int32_t, 8> government_ship_price{12, 12, 12, 12, 12, 12, 12, 12};
     // The research chain the miniaturization level follows (research.rules).
     std::array<std::int32_t, kResearchFields> field_next{};
     std::array<std::int32_t, kResearchFields> field_tier{};

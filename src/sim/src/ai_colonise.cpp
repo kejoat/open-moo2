@@ -47,10 +47,10 @@ int Ai::free_planet_worth(int planet, int player) const {
     const int pops = s16(sub + bonus5 + maxpop);
     const int ptype = pl.u8(planet, kPlType);
     const bool climate_hi = ptype == 5 || ptype == 6;
-    int food = pl.u8(planet, kPlFood);
+    int food = pl.u8(planet, kPlFood) * 2;  // of a farmer, in halves
     const bool grav_tech = pp.u8(player, 0x19A) == 3;
     if (food == 0 && pp.u8(player, 0x134) == 3) {
-        food = 1;
+        food = er_.tech_barren_food;
     }
     const int trait = pp.u8(player, 0x8A0);
     const int mpm = er_.mineral_industry[static_cast<std::size_t>(pl.u8(planet, kPlMinerals) % 5)];
@@ -66,25 +66,14 @@ int Ai::free_planet_worth(int planet, int player) const {
         w = mpm * 0x50 + third;
     }
     if (pp.u8(player, 0x8B1) == 0) {
-        w += food * (pp.u8(player, 0x8B0) != 0 ? 0x4B : 0x96);
+        w += tdiv(std::int64_t{food} * (pp.u8(player, 0x8B0) != 0 ? 0x4B : 0x96), 2);
     }
-    switch (pl.u8(planet, kPlSpecial)) {
-        case 4:
-            w += 0x500;
-            break;
-        case 5:
-            w += 0xA00;
-            break;
-        case 10:
-            w += 0x280;
-            break;
-        case 11:
-            w += 0x640;
-            break;
-        default:
-            break;
-    }
-    w = tdiv(s32(static_cast<std::int64_t>(mpm + 7) * w * pops), 10);
+    constexpr int kMoneyWorth = 0x100, kResearchWorth = 0x140;  // of one BC a turn, of one point of a scientist
+    const int special = pl.u8(planet, kPlSpecial);
+    w += er_.money_of_special(special) * kMoneyWorth + er_.research_of_special(special) * kResearchWorth;
+    // A mod's numbers can pass 32 bits here: then the whole product counts, and the worth stops at its end.
+    const std::int64_t product = static_cast<std::int64_t>(mpm + 7) * w * pops;
+    w = tdiv(er_.stop_sums ? product : std::int64_t{s32(product)}, 10);
     if (!climate_hi || pp.u8(player, 0x8AB) == 0) {
         w = tdiv((100 - (er_.maintenance_percent[static_cast<std::size_t>(ptype % 10)] >> 2)) * w, 100);
         if (climate_hi) {
