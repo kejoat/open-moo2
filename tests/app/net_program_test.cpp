@@ -6,6 +6,8 @@
 // opens ports, on 127.0.0.1.
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
@@ -16,6 +18,7 @@
 #include <deque>
 #include <format>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <optional>
@@ -66,6 +69,28 @@ using namespace two_tables;
 using namespace net_programs;
 
 namespace {
+
+// Measuring (#3055): every guest who came in over the library.
+struct Join {
+    int rounds = 0;
+    net::Millis ms = 0;
+    int wrong = 0;
+    std::string story{};
+};
+std::vector<Join> joins;
+bool measures = false;
+struct Calls final : net::Connector {
+    explicit Calls(std::shared_ptr<net::Connector> l) : line(std::move(l)) {}
+    openmoo2::Expected<std::string, std::string> listen() override { return line->listen(); }
+    void stop_listening() override { line->stop_listening(); }
+    std::unique_ptr<net::Connection> accept() override { return line->accept(); }
+    std::unique_ptr<net::Connection> connect(const std::string& place) override {
+        ++calls;
+        return line->connect(place);
+    }
+    std::shared_ptr<net::Connector> line;
+    int calls = 0;
+};
 
 // The programs of a game of two people, those of `elsewhere` at computers of their own.
 class Programs {
@@ -156,6 +181,9 @@ private:
         }
         auto& hosted = dynamic_cast<app::HostedGame&>(*tables.host->net_game);
         hosted.host()->give_away(static_cast<sim::PlayerId>(e));
+        const net::Millis begun = app::steady_millis();
+        const auto calls = std::dynamic_pointer_cast<Calls>(guest_line);
+        Join join;
         const auto code = [&hosted, e] {
             return *net::known_from_word(hosted.host()->code(static_cast<sim::PlayerId>(e)).value());
         };
@@ -170,13 +198,32 @@ private:
         Program& guest = guests[e];
         guest.session = &session;
         guest.screens->push(app::others_play_screen(session, "one door"));
-        for (int n = 0; n < 2000 && !session.door; ++n) {
+        std::string seen;
+        for (int n = 0; (measures ? app::steady_millis() < begun + 58'000 : n < 2000) && !session.door; ++n) {
+            ++join.rounds;
+            const auto& g = joined(e).guest();
+            const std::string now_seen =
+                std::format("{}{}{}{}", calls ? calls->calls : 0, g.joining() ? " joins" : " waits",
+                            g.host() ? " knows the host" : "",
+                            g.ended() == net::Ended::no ? std::string{} : " " + std::string{net::to_string(g.ended())});
+            if (now_seen != seen) {
+                seen = now_seen;
+                join.story += std::format("[{} ms: call {}] ", app::steady_millis() - begun, seen);
+            }
             pass(16);
             tables.host->net_game->frame();
             session.net_game->frame();
             if (joined(e).guest().ended() == net::Ended::wrong_code) {  // the line broke at the proof: typed again
+                ++join.wrong;
                 joined(e).guest().begin_anew(code());
             }
+        }
+        join.ms = app::steady_millis() - begun;
+        if (measures) {
+            if (!session.door) {
+                join.story += "NEVER";
+            }
+            joins.push_back(join);
         }
         REQUIRE(session.door);
         REQUIRE(joined(e).guest().empire() == static_cast<sim::PlayerId>(e));
@@ -302,6 +349,77 @@ TEST_CASE("network program: the same over the line of the library, also a bad on
     play(p, bad ? 3 : 5, false);
     // On a slow machine a line may just be broken; the program makes it anew every two seconds (#2733).
     until(p, "both lines", [&] { return p.joined(0).guest().here() && p.joined(1).guest().here(); });
+}
+
+TEMPLATE_TEST_CASE_SIG("zz join measure", "[app][net]", ((int N), N), 0, 1, 2, 3, 4, 5, 6, 7) {
+    if (content::environment_variable("OPENMOO2_LINE_TESTS").empty()) {
+        SKIP("opens ports on 127.0.0.1");
+    }
+    measures = true;
+    const bool busy = N >= 4;  // beside it threads that do nothing but work
+    std::atomic<bool> ends{false};
+    std::vector<std::thread> work;
+    for (int n = 0; busy && n < 4; ++n) {
+        work.emplace_back([&ends] {
+            volatile std::uint64_t x = 0;
+            while (!ends) {
+                x = x + 1;
+            }
+        });
+    }
+    std::string fault;
+    const net::Millis start = app::steady_millis();
+    try {
+        const net::LineLibrary library(net::LineWeather{.lost = 5, .twice = 5, .mixed = 5, .delay = 20});
+        std::random_device luck;
+        const fs::path data = data_with_stories(std::format("openmoo2-net-measure-{}", N));
+        while (app::steady_millis() < start + 270'000) {
+            std::shared_ptr<net::LibraryConnector> listens;
+            for (int n = 0; n < 50 && !listens; ++n) {
+                listens = std::make_shared<net::LibraryConnector>(
+                    net::LibraryWay{.port = static_cast<std::uint16_t>(20000 + luck() % 40000)});
+                if (!listens->listen().has_value()) {
+                    listens.reset();
+                }
+            }
+            const Programs p(data, {0, 1}, listens, std::make_shared<Calls>(std::make_shared<net::LibraryConnector>()));
+        }
+    } catch (...) {
+        fault = "a game came to an end early";
+    }
+    ends = true;
+    for (std::thread& t : work) {
+        t.join();
+    }
+    std::vector<net::Millis> ms;
+    std::size_t over = 0, never = 0, again = 0, wrong = 0;
+    double rounds = 0, all = 0;
+    std::string slow;
+    for (const Join& j : joins) {
+        ms.push_back(j.ms);
+        over += j.rounds > 2000 ? 1U : 0U;
+        never += j.story.ends_with("NEVER") ? 1U : 0U;
+        again += j.story.find("call 2") != std::string::npos ? 1U : 0U;
+        wrong += j.wrong > 0 ? 1U : 0U;
+        rounds += j.rounds;
+        all += static_cast<double>(j.ms);
+        if ((j.rounds > 2000 || j.ms > 2500 || j.wrong > 0) && slow.size() < 12'000) {
+            slow += std::format("SLOW {} rounds {} ms wrong {}: {}\n", j.rounds, j.ms, j.wrong, j.story);
+        }
+    }
+    REQUIRE_FALSE(ms.empty());
+    std::ranges::sort(ms);
+    const auto at = [&](double part) {
+        return ms[static_cast<std::size_t>(part * static_cast<double>(ms.size() - 1))];
+    };
+    std::cout
+        << slow
+        << std::format(
+               "JOINS {} busy {}: {} guests, over 2000 rounds {}, never {}, called again {}, wrong code {}, {:.2f} ms "
+               "a round; ms: half {}, 90% {}, 99% {}, 99.9% {}, most {}; {}\n",
+               N, busy, ms.size(), over, never, again, wrong, all / rounds, at(.5), at(.9), at(.99), at(.999),
+               ms.back(), fault);
+    FAIL("only so that the numbers are shown");
 }
 
 TEST_CASE("network program: the person at the host and one elsewhere play one after the other (#2482)",
