@@ -123,12 +123,12 @@ end)
 
 - **Stars have numbers** from 1 to `game.stars()`, planets their place at the star from 1 to 5: the same numbers as in `colony_founded`, `battle_fought`, `act.add_people` and `act.set_special`. A star keeps its number for the whole game.
 - **Lists:** `game.ships(who)` says how many there are, `game.ship(who, number, "star")` asks about one of them, from 1 on. So do `fleets` and `fleet`, `leaders` and `leader`, `travellers` and `traveller` (people on their way). The order is always the same for the same game: fleets and ships in orbit
-  by star, then those on their way. A place in such a list is no name: in the next turn another ship can stand there.
+  by star, then those on their way. A place in such a list is no name: in the next turn another ship can stand there. Ships that are being built or refitted are not in it, so fewer ships than last turn need not be a loss.
 - **`nil` is "there is none":** no planet at this place, no colony (an outpost is none, ask `game.planet(star, planet, "outpost")`), nothing behind the end of a list. Look for it before you calculate: `(game.colony(star, planet, "food") or 0)`. Only an empire the game does not have is a mistake.
 - **Numbers that stand for something:** `climate` 0 to 9 from hostile to a paradise, `minerals` 0 to 4 from poor to rich, `size` of a planet 0 to 4 from tiny to huge, `gravity` 0 to 2 from low to heavy; `colour` of a star 0 to 5 (blue, white, yellow, orange, red, brown), and 6 is a black hole, its `size` 0 to 2 from large to small; `size` of a ship 0 to 5; `level` of a leader 0 to 5; `morale` in percent. 30 steps of `x` or `y` are one parsec. Items of a building list:
   "Orders for the player" below.
 - **Ships of nobody:** `who` 0 in `fleets`, `fleet`, `ships`, `ship` and `ships_at` are the monsters, the guardian and the invaders.
-- **No names:** a name is in the language of the player's data, so `main.lua` does not get it. In `window.lua` the same words mean the same, but it knows only what the player knows, and numbers stars, fleets and leaders in lists of his own.
+- **No names:** a name is in the language of the player's data, so `main.lua` does not get it. In `window.lua` the same words mean the same; only `colonies` and `armed` of a star differ: a window counts the player's own, outposts included, `main.lua` those of everybody, without outposts. And a window knows only what the player knows, and numbers stars, fleets and leaders in lists of his own.
 - **Work:** a question about one thing costs 40 instructions; those that count (`game.ships(who)`) and those about a whole empire cost 200. Your script runs in the largest galaxy, too: 254 stars, over a thousand colonies, 2,000 ships. One walk through all stars, all planets or all ships fits into one moment, several do not. `mod check` tries
   your script with a galaxy of that size.
 

@@ -23,6 +23,7 @@
 #include "../../src/mods/src/script_moments.hpp"
 #include "../../src/mods/src/script_sights.hpp"
 #include "openmoo2/mods/script.hpp"
+#include "openmoo2/sim/map_counts.hpp"
 #include "openmoo2/sim/mission.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "script_play.hpp"
@@ -607,11 +608,14 @@ TEST_CASE("mod sights: whatever stands in the records, each answer is one of the
         game.num_ships = round % 3 == 0 ? std::numeric_limits<int>::max() : game.ships.count();
         game.num_colonies = game.colonies.count();
         mods::Sights sights(game, rules());
+        // The rules work out how many people find room, and they take the number of ships for true: a save has it
+        // checked.
+        sim::TurnState counted = game;
+        counted.num_ships = game.ships.count();
+        mods::Sights by_rules(counted, rules());
         each_question([&](const scripting::FunctionInfo& row, const std::vector<Value>& args) {
-            if (row.function == Function::colony_at && args.back() == text("most_population")) {
-                return;  // the rules' own sums, which a game with such numbers never reaches
-            }
-            const auto answer = sights.ask(row.function, args);
+            const bool most = row.function == Function::colony_at && args.back() == text("most_population");
+            const auto answer = (most ? by_rules : sights).ask(row.function, args);
             if (!answer || !allowed(row, *answer)) {
                 INFO(row.name);
                 INFO((answer ? std::string{"an answer that is not allowed"} : answer.error()));
@@ -900,8 +904,9 @@ TEST_CASE("mod sights: the trial of the tool knows all of them", "[mods][script]
         REQUIRE_FALSE(report.problems.empty());
         return report.problems.front();
     };
-    CHECK_FALSE(problem("for s = 1, game.stars() do if game.planet(s, 2, 'climate') > 5 then end end").warning);
-    CHECK_FALSE(problem("for s = 1, game.stars() do local n = game.colony(s, 1, 'food') + 1 end").warning);
+    // Only the large galaxy has such places, so both are notes with their turn and no mistakes.
+    CHECK(problem("for s = 1, game.stars() do if game.planet(s, 2, 'climate') > 5 then end end").warning);
+    CHECK(problem("for s = 1, game.stars() do local n = game.colony(s, 1, 'food') + 1 end").warning);
     CHECK_THAT(problem("local n = game.ships(5)").text.en, ContainsSubstring("there is no empire 5"));
     CHECK_THAT(problem("local n = game.star(1, 'color')").text.en, ContainsSubstring("must be one of"));
     CHECK(tried("for s = 1, game.stars() do if (game.planet(s, 2, 'climate') or 0) > 5 then end end").problems.empty());
@@ -918,6 +923,100 @@ TEST_CASE("mod sights: the trial of the tool knows all of them", "[mods][script]
                     .problems.empty());
 }
 
+// A correct script must get no note: whatever can be asked in two ways has one answer, in both galaxies.
+TEST_CASE("mod sights: the made-up galaxy of the trial does not contradict itself", "[mods][script][sights]") {
+    constexpr int kEmpiresThere = 4;
+    for (const bool large : {false, true}) {
+        INFO("large " << large);
+        const auto made = [large](Function f, std::initializer_list<std::int64_t> numbers, std::string_view what = {}) {
+            std::vector<Value> args;
+            for (const std::int64_t n : numbers) {
+                args.push_back(whole(n));
+            }
+            if (!what.empty()) {
+                args.push_back(text(what));
+            }
+            const auto answer = mods::made_up_sight(f, args, large, kEmpiresThere);
+            REQUIRE(answer);
+            return *answer;
+        };
+        const auto n_of = [](const Value& v) { return std::get<std::int64_t>(v); };
+        const std::int64_t stars = n_of(made(Function::every_star, {}));
+        std::vector<std::int64_t> ships_at(static_cast<std::size_t>(stars) + 1), armed_at = ships_at;
+        const std::int64_t ships = n_of(made(Function::empire_ships, {1})),
+                           fleets = n_of(made(Function::empire_fleets, {1}));
+        std::vector<std::int64_t> in_fleet(static_cast<std::size_t>(fleets) + 1),
+            armed_in = in_fleet, settlers_in = in_fleet, transports_in = in_fleet;
+        for (std::int64_t n = 1; n <= ships; ++n) {
+            const auto ship = [&](std::string_view what) { return n_of(made(Function::empire_ship, {1, n}, what)); };
+            const std::int64_t fleet = ship("fleet"), kind = ship("kind"), armed = ship("armed");
+            CHECK((armed == 0 || kind == 0));
+            CHECK((ship("star") == 0) == (ship("to") != 0));
+            for (const char* what : {"star", "to", "turns"}) {
+                CHECK(ship(what) == n_of(made(Function::empire_fleet, {1, fleet}, what)));
+            }
+            ships_at.at(static_cast<std::size_t>(ship("star"))) += 1;
+            armed_at.at(static_cast<std::size_t>(ship("star"))) += armed;
+            const auto f = static_cast<std::size_t>(fleet);
+            in_fleet.at(f) += 1;
+            armed_in.at(f) += armed;
+            settlers_in.at(f) += kind == 1 ? 1 : 0;
+            transports_in.at(f) += kind == 2 ? 1 : 0;
+        }
+        for (std::int64_t n = 1; n <= fleets; ++n) {
+            const auto f = static_cast<std::size_t>(n);
+            const auto fleet = [&](std::string_view what) { return n_of(made(Function::empire_fleet, {1, n}, what)); };
+            CHECK(fleet("ships") == in_fleet.at(f));
+            CHECK(fleet("armed") == armed_in.at(f));
+            CHECK(fleet("settlers") == settlers_in.at(f));
+            CHECK(fleet("transports") == transports_in.at(f));
+        }
+        for (std::int64_t s = 1; s <= stars; ++s) {
+            INFO("star " << s);
+            const auto at = static_cast<std::size_t>(s);
+            const auto star = [&](std::string_view what) { return n_of(made(Function::any_star, {s}, what)); };
+            std::int64_t colonies = 0;
+            for (std::int64_t place = 1; place <= 5; ++place) {
+                const Value owner = made(Function::planet, {s, place}, "owner");
+                const bool lives = made(Function::colony_at, {s, place}, "population") != kNil;
+                colonies += lives ? 1 : 0;
+                CHECK((owner == kNil || owner == whole(0) || owner == whole(star("owner"))));
+                CHECK((!lives || n_of(owner) > 0));
+                CHECK((!lives || made(Function::planet, {s, place}, "outpost") == whole(0)));
+                std::int64_t at_work = 0;
+                for (const char* job : {"farmers", "workers", "scientists"}) {
+                    std::int64_t all = 0;
+                    for (std::int64_t race = 0; lives && race <= kEmpiresThere; ++race) {
+                        all += n_of(made(Function::people_of, {s, place, race}, job));
+                    }
+                    at_work += all;
+                    CHECK((!lives || made(Function::workers_at, {s, place}, job) == whole(all)));
+                }
+                CHECK((!lives || at_work <= n_of(made(Function::colony_at, {s, place}, "population"))));
+            }
+            CHECK(star("colonies") == colonies);
+            CHECK(n_of(made(Function::ships_in_orbit, {1, s})) == ships_at.at(at));
+            CHECK(star("armed") == armed_at.at(at) * (kEmpiresThere + 1));
+            CHECK((star("guarded") == 1) == (ships_at.at(at) > 0));
+            const std::int64_t other = star("wormhole");
+            CHECK((other == 0 || n_of(made(Function::any_star, {other}, "wormhole")) == s));
+        }
+        for (std::int64_t l = 1; l <= n_of(made(Function::empire_leaders, {1})); ++l) {
+            const auto leader = [&](std::string_view what) {
+                return n_of(made(Function::empire_leader, {1, l}, what));
+            };
+            const std::int64_t ship = leader("ship");
+            CHECK((ship == 0 || leader("star") == n_of(made(Function::empire_ship, {1, ship}, "star"))));
+            CHECK((ship == 0 || leader("governs") == 0));
+        }
+    }
+    const mods::ScriptReport report = mods::try_script(*mod_of(on_end(
+        "for s = 1, game.stars() do if game.star(s, 'colonies') > 0 then local at for p = 1, 5 do "
+        "if game.colony(s, p, 'population') then at = p end end local n = game.colony(s, at, 'food') + 1 end end")));
+    INFO((report.problems.empty() ? std::string{} : report.problems.front().sentence(Language::english)));
+    CHECK(report.problems.empty());
+}
+
 // ---- a measure ----
 
 // openmoo2_tests "[.sights-perf]": eight scripts that ask as much as they may in the largest game, and one that changes
@@ -931,8 +1030,13 @@ TEST_CASE("mod sights: how long a full turn takes", "[.sights-perf]") {
     kinds.emplace_back("design", "local n = 0 for i = 1, 6000 do local x = game.ship(1, 1, 'design') end");
     kinds.emplace_back("leaders", "local n = 0 for i = 1, 6000 do local x = game.leader(1, 1, 'ship') end");
     kinds.emplace_back("most", "local x = game.colony(1, 1, 'most_population') act.give_money(1, 1)");
+    kinds.emplace_back("most, full turn",
+                       "local x = game.colony(1, 1, 'most_population') act.give_money(1, 1) act.add('count', 1)");
     for (const auto& [name, walk] : kinds) {
-        const std::string work = "local function work() " + walk + " end on('turn_end', work) on('turn_start', work)";
+        // "most, full turn": as often as there can be moments in a turn, an order before each.
+        const bool full = name == "most, full turn";
+        const std::string work = "local function work() " + walk + " end on('turn_end', work) on('turn_start', work)" +
+                                 (full ? " on('battle_fought', work)" : "");
         std::vector<std::shared_ptr<const mods::Mod>> eight;
         for (int n = 0; n < 8; ++n) {
             eight.push_back(mod_of(work, std::format("test.m{}", n)));
@@ -942,12 +1046,20 @@ TEST_CASE("mod sights: how long a full turn takes", "[.sights-perf]") {
         for (int round = 0; round < 3; ++round) {
             Played p(eight);
             p.game = game;
+            for (int n = 0; full && n < 40; ++n) {  // as the turn reports a battle that nobody has won
+                p.game.effects.push_back({25, "battles", {1, 0, 1, n, -1, 0}});
+                p.game.effects.push_back({25, sim::kMapCountEffect, {1, 0, 1, n, -1, 1}});
+            }
             const auto from = std::chrono::steady_clock::now();
             (void)p.turn();
             fastest = std::min(
                 fastest, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count());
             stopped = stopped || p.stopped();
+            if (full && round == 0) {
+                WARN("moments of the first script: " << p.value("count") - 3);
+            }
         }
-        WARN(name << ": eight scripts, 16 moments, the best of three " << fastest << " ms, stopped " << stopped);
+        WARN(name << ": eight scripts, " << (full ? "up to 144" : "16") << " moments, the best of three " << fastest
+                  << " ms, stopped " << stopped);
     }
 }

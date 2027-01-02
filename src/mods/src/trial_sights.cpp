@@ -3,10 +3,12 @@
 // A made-up galaxy for the trial of a mod's script (script_sights.hpp): what game.star, game.colony, game.ship and the
 // others answer there. The same arguments get the same answer, and no answer contradicts another one.
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "script_sights.hpp"
 
@@ -36,6 +38,7 @@ public:
     Galaxy(bool large, int empires) : large_(large), empires_(empires), size_(large ? kLarge : kSmall) {}
 
     [[nodiscard]] const Sizes& size() const noexcept { return size_; }
+    [[nodiscard]] bool large() const noexcept { return large_; }
     [[nodiscard]] bool star(std::int64_t star) const noexcept { return star >= 1 && star <= size_.stars; }
     [[nodiscard]] bool planet(std::int64_t star, std::int64_t place) const noexcept {
         return this->star(star) && (star <= kSmallGalaxy || (star + place) % kPlaces != 0);
@@ -62,19 +65,85 @@ private:
     Sizes size_;
 };
 
-Value star_answer(const Galaxy& g, std::int64_t star, const Value& what) {
-    constexpr std::int64_t kColour = 6, kSize = 2, kFar = 2000, kColonies = 3, kShips = 500;
+// A ship of an empire or of nobody: everybody has the same ones. All that is said about fleets, about what is at a star
+// and about the officers comes from here.
+struct Ship {
+    std::int64_t fleet = 0, star = 0, to = 0, turns = 0, kind = 0;
+    bool armed = false;
+};
+Ship ship_of(const Galaxy& g, std::int64_t entry) {
+    constexpr std::int64_t kKinds = 3, kTurns = 2;
+    const std::int64_t fleet = (entry - 1) * g.size().fleets / g.size().ships + 1, star = g.star_of(fleet);
+    const bool flies = fleet % 3 == 0;
+    const std::int64_t kind = entry % kKinds;
+    return {.fleet = fleet,
+            .star = flies ? 0 : star,
+            .to = flies ? star : 0,
+            .turns = flies ? kTurns : 0,
+            .kind = kind,
+            .armed = kind == 0};
+}
+
+// What those ships add up to, by star and by fleet: counted once for each of the two galaxies, for a script asks often.
+struct Presence {
+    std::int64_t ships = 0, armed = 0;
+};
+struct Fleet {
+    Ship one{};  // where it is and flies to
+    std::int64_t ships = 0, armed = 0, settlers = 0, transports = 0;
+};
+struct Sums {
+    std::vector<Presence> stars{};
+    std::vector<Fleet> fleets{};
+};
+Sums count_ships(const Galaxy& g) {
+    Sums out{.stars = std::vector<Presence>(static_cast<std::size_t>(g.size().stars) + 1),
+             .fleets = std::vector<Fleet>(static_cast<std::size_t>(g.size().fleets) + 1)};
+    for (std::int64_t n = 1; n <= g.size().ships; ++n) {
+        const Ship ship = ship_of(g, n);
+        const std::int64_t armed = ship.armed ? 1 : 0;
+        Presence& there = out.stars.at(static_cast<std::size_t>(ship.star));  // 0 = between two stars
+        ++there.ships;
+        there.armed += armed;
+        Fleet& fleet = out.fleets.at(static_cast<std::size_t>(ship.fleet));
+        fleet.one = ship;
+        ++fleet.ships;
+        fleet.armed += armed;
+        fleet.settlers += ship.kind == 1 ? 1 : 0;
+        fleet.transports += ship.kind == 2 ? 1 : 0;
+    }
+    return out;
+}
+const Sums& sums_of(const Galaxy& g) {
+    static const Sums small = count_ships(Galaxy(false, 1)), large = count_ships(Galaxy(true, 1));
+    return g.large() ? large : small;
+}
+const Presence& at_star(const Galaxy& g, std::int64_t star) {
+    return sums_of(g).stars.at(static_cast<std::size_t>(star));
+}
+
+Value star_answer(const Galaxy& g, std::int64_t star, const Value& what, int empires) {
+    constexpr std::int64_t kColour = 6, kSize = 2, kFar = 2000, kPlaces = 5;
     if (!g.star(star)) {
         return {};
     }
-    return is(what, "owner")      ? Value{g.owner(star, 1)}
+    std::int64_t colonies = 0, owner = 0;  // all colonies and outposts of a star belong to one empire
+    for (std::int64_t place = 1; place <= kPlaces; ++place) {
+        colonies += g.colony(star, place) ? 1 : 0;
+        owner = std::max(owner, g.owner(star, place));
+    }
+    if (is(what, "armed") || is(what, "guarded")) {
+        const Presence& there = at_star(g, star);
+        return is(what, "armed") ? Value{there.armed * (empires + 1)}  // and those of nobody
+                                 : Value{std::int64_t{there.ships > 0 ? 1 : 0}};
+    }
+    return is(what, "owner")      ? Value{owner}
+           : is(what, "colonies") ? Value{colonies}
            : is(what, "colour")   ? g.number(kColour)
            : is(what, "size")     ? g.number(kSize)
            : is(what, "x")        ? Value{star * 7 % kFar}
            : is(what, "y")        ? Value{star * 3 % kFar}
-           : is(what, "wormhole") ? g.number(star % g.size().stars + 1)
-           : is(what, "colonies") ? g.number(kColonies)
-           : is(what, "armed")    ? g.number(kShips)
+           : is(what, "wormhole") ? g.number(star % 2 == 1 ? star + 1 : star - 1)  // both ends name each other
                                   : g.number(1);
 }
 
@@ -97,35 +166,45 @@ Value planet_answer(const Galaxy& g, std::int64_t star, std::int64_t place, cons
 }
 
 Value fleet_answer(const Galaxy& g, std::int64_t entry, const Value& what) {
-    const bool flies = entry % 3 == 0;  // it always has a star or a way
-    return is(what, "star")    ? Value{flies ? std::int64_t{0} : g.star_of(entry)}
-           : is(what, "to")    ? Value{flies ? g.star_of(entry) : std::int64_t{0}}
-           : is(what, "turns") ? Value{std::int64_t{flies ? 2 : 0}}
-           : is(what, "ships") ? Value{g.size().ships / g.size().fleets}
-                               : Value{std::int64_t{1}};
+    const Fleet& fleet = sums_of(g).fleets.at(static_cast<std::size_t>(entry));
+    return Value{is(what, "star")       ? fleet.one.star
+                 : is(what, "to")       ? fleet.one.to
+                 : is(what, "turns")    ? fleet.one.turns
+                 : is(what, "ships")    ? fleet.ships
+                 : is(what, "armed")    ? fleet.armed
+                 : is(what, "settlers") ? fleet.settlers
+                                        : fleet.transports};
+}
+
+// What a ship and a design have in common.
+Value built_answer(const Galaxy& g, const Value& what, bool armed) {
+    constexpr std::int64_t kHull = 5, kPart = 5, kCost = 30'000;
+    return is(what, "armed")  ? Value{std::int64_t{armed ? 1 : 0}}
+           : is(what, "size") ? g.number(kHull)
+           : is(what, "cost") ? g.number(kCost)
+                              : g.number(kPart);
 }
 
 Value ship_answer(const Galaxy& g, std::int64_t entry, const Value& what) {
-    constexpr std::int64_t kHull = 5, kPart = 5, kCost = 30'000;
-    const std::int64_t fleet = (entry - 1) * g.size().fleets / g.size().ships + 1;
-    if (is(what, "star") || is(what, "to") || is(what, "turns")) {
-        return fleet_answer(g, fleet, what);
-    }
-    return is(what, "fleet")    ? Value{fleet}
+    const Ship ship = ship_of(g, entry);
+    return is(what, "star")     ? Value{ship.star}
+           : is(what, "to")     ? Value{ship.to}
+           : is(what, "turns")  ? Value{ship.turns}
+           : is(what, "fleet")  ? Value{ship.fleet}
+           : is(what, "kind")   ? Value{ship.kind}
            : is(what, "design") ? Value{entry % 6}
-           : is(what, "kind")   ? Value{entry % 3}
-           : is(what, "armed")  ? g.number(1)
-           : is(what, "size")   ? g.number(kHull)
-           : is(what, "cost")   ? g.number(kCost)
-                                : g.number(kPart);
+                                : built_answer(g, what, ship.armed);
 }
 
+// The first half is on the ships with the same numbers, the second one governs; every fourth one waits in the pool.
 Value leader_answer(const Galaxy& g, std::int64_t entry, const Value& what) {
     constexpr std::int64_t kLevel = 5;
     const bool governs = entry > g.size().leaders / 2, waits = entry % 4 == 0;
     return is(what, "level")     ? g.number(kLevel)
            : is(what, "governs") ? Value{std::int64_t{governs ? 1 : 0}}
-           : is(what, "star")    ? Value{waits ? std::int64_t{0} : g.star_of(entry)}
+           : is(what, "star")    ? Value{waits     ? std::int64_t{0}
+                                         : governs ? g.star_of(entry)
+                                                   : ship_of(g, entry).star}
            : is(what, "ship")    ? Value{waits || governs ? std::int64_t{0} : entry}
                                  : Value{std::int64_t{0}};
 }
@@ -157,11 +236,11 @@ Expected<Value, std::string> made_up_sight(Function question, std::span<const Va
         case Function::every_star:
             return Value{g.size().stars};
         case Function::any_star:
-            return star_answer(g, at(0), args[1]);
+            return star_answer(g, at(0), args[1], empires);
         case Function::explored_by:
             return Value{large && g.star(at(1))};
         case Function::ships_in_orbit:
-            return g.star(at(1)) ? g.number(kMany) : Value{std::int64_t{0}};
+            return Value{g.star(at(1)) ? at_star(g, at(1)).ships : std::int64_t{0}};
         case Function::planet:
             return planet_answer(g, at(0), at(1), args[2]);
         case Function::special:
@@ -172,8 +251,12 @@ Expected<Value, std::string> made_up_sight(Function question, std::span<const Va
                    : is(args[2], "population")      ? Value{large ? kMostPeople : std::int64_t{1}}
                    : is(args[2], "most_population") ? Value{large ? kMostPeople : std::int64_t{1}}
                                                     : g.number(kMany);
+        case Function::people_of:  // all of them are of the race of their empire
+            if (g.colony(at(0), at(1)) && at(2) != g.owner(at(0), at(1))) {
+                return Value{std::int64_t{0}};
+            }
+            [[fallthrough]];
         case Function::workers_at:
-        case Function::people_of:
             return g.colony(at(0), at(1)) ? g.number(kMostPeople / 3) : Value{};
         case Function::building_at:
             return Value{large && g.colony(at(0), at(1)) && at(2) <= kLastBuilding};
@@ -189,7 +272,7 @@ Expected<Value, std::string> made_up_sight(Function question, std::span<const Va
         case Function::empire_ship:
             return in(g.size().ships, ship_answer);
         case Function::design:
-            return ship_answer(g, 1, args[2]);
+            return built_answer(g, args[2], large);
         case Function::empire_leaders:
             return Value{g.size().leaders};
         case Function::empire_leader:
