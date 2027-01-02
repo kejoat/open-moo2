@@ -531,6 +531,9 @@ TEST_CASE("weapon mods: battle turns end with each new number alone and with num
     for (const auto& entry : battle_rule_defaults::rows) {
         const auto limit = test::shipped_limits().at(std::string{entry.name});
         for (std::size_t c = 0; c < entry.values.size(); ++c) {
+            if (entry.name == battle_rule_defaults::fighter_shots.name && c == 0) {
+                continue;  // boarding shuttles have exactly one attempt
+            }
             for (const auto value : {limit.lowest, limit.highest}) {
                 if (value != entry.values[c]) {
                     bounds.push_back({.table = std::string{entry.name}, .place = c, .value = value});

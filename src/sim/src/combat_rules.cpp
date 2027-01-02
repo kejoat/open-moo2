@@ -19,6 +19,7 @@ Expected<CombatRules, std::string> CombatRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(battle_row(f, defaults::fighter_speed, r.fighter_speed));
     OPENMOO2_TRY(battle_row(f, defaults::fighter_hp, r.fighter_hp));
     OPENMOO2_TRY(battle_row(f, defaults::fighter_shots, r.fighter_shots));
+    OPENMOO2_TRY(narrowed(f, defaults::fighter_shots.name, 0, 0, r.fighter_shots[0], 1, 1, 1));
     OPENMOO2_TRY(battle_row(f, defaults::flyer_defence, r.flyer_defence));
     OPENMOO2_TRY(battle_row(f, defaults::torpedo_hp, r.torpedo_hp));
     OPENMOO2_TRY(battle_row(f, defaults::torpedo_loss, r.torpedo_loss));
