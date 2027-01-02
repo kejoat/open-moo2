@@ -200,14 +200,46 @@ ModFile read_anew(const std::filesystem::path& path, const Session& session, boo
 struct KeptMod {
     std::uintmax_t size = 0;
     std::filesystem::file_time_type time{};
-    std::string checked{};  // the tables and the data it was checked against
-    std::string content{};  // of a folder: what lies in it, see state_of
+    std::string checked{};   // the tables and the data it was checked against
+    std::string content{};   // of a folder: what lies in it, see state_of
+    std::uint64_t used = 0;  // the higher, the later it was asked for
     ModFile file{};
 };
 
 std::map<std::filesystem::path, KeptMod>& kept_mods() {
     static std::map<std::filesystem::path, KeptMod> kept;
     return kept;
+}
+std::uint64_t last_use = 0;
+
+// What the pictures of a mod take, once they are made into entries.
+std::uint64_t picture_bytes(const ModFile& file) {
+    std::uint64_t sum = 0;
+    for (const mods::ModPicture& p : file.read.mod ? file.read.mod->pictures : std::vector<mods::ModPicture>{}) {
+        sum += p.entry ? p.entry->size() : 0;
+    }
+    return sum;
+}
+// Lets go of the mods with pictures that were asked for longest ago until `more` bytes find room. Those that are in use
+// keep theirs in ui::Assets; the others are read again when somebody asks.
+void make_room(std::map<std::filesystem::path, KeptMod>& kept, std::uint64_t more) {
+    std::uint64_t sum = more;
+    for (const auto& [path, k] : kept) {
+        sum += picture_bytes(k.file);
+    }
+    while (more > 0 && sum > most_kept_picture_bytes()) {
+        auto oldest = kept.end();
+        for (auto at = kept.begin(); at != kept.end(); ++at) {
+            if (picture_bytes(at->second.file) > 0 && (oldest == kept.end() || at->second.used < oldest->second.used)) {
+                oldest = at;
+            }
+        }
+        if (oldest == kept.end()) {
+            return;
+        }
+        sum -= picture_bytes(oldest->second.file);
+        kept.erase(oldest);
+    }
 }
 
 // What a mod is checked against: the rule tables, and the player's data for its pictures.
@@ -271,16 +303,23 @@ ModFile read_file(const std::filesystem::path& path, const Session& session, con
         const KeptMod& k = at->second;
         if (k.size == size && k.time == time && k.content == content && k.checked == measure &&
             (heads || !k.file.heads)) {
+            at->second.used = ++last_use;
             return k.file;
         }
         kept.erase(at);
     }
     ModFile out = read_anew(path, session, named, heads, patience);
-    if (!held(out) && std::chrono::abs(std::filesystem::file_time_type::clock::now() - time) > kFresh) {
+    // Not as a difference: an empty folder has the earliest time there is, and no clock counts that far.
+    const auto now = std::filesystem::file_time_type::clock::now();
+    if (!held(out) && (time < now - kFresh || time > now + kFresh)) {
         if (kept.size() >= 2 * kMostMods) {
             kept.clear();
         }
-        kept.emplace(path, KeptMod{.size = size, .time = time, .checked = measure, .content = content, .file = out});
+        make_room(kept, picture_bytes(out));
+        kept.emplace(
+            path,
+            KeptMod{
+                .size = size, .time = time, .checked = measure, .content = content, .used = ++last_use, .file = out});
     }
     return out;
 }
@@ -765,6 +804,21 @@ std::string ModFile::digits() const {
     return sha256.empty() ? std::string{kFolderDigits} : sha256.substr(0, kDigits);
 }
 
+std::uint64_t& most_kept_picture_bytes() noexcept {
+    static std::uint64_t most = std::uint64_t{256} << 20;
+    return most;
+}
+std::uint64_t kept_picture_bytes() {
+    std::uint64_t sum = 0;
+    for (const auto& [path, k] : kept_mods()) {
+        sum += picture_bytes(k.file);
+    }
+    return sum;
+}
+void forget_read_mods() {
+    kept_mods().clear();
+}
+
 int mod_folder_looks() noexcept {
     return looks;
 }
@@ -1128,6 +1182,9 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         if (!mod.sounds.empty()) {
             detail(sounds_text(mod, german));
         }
+        if (!mod.pictures.empty()) {
+            detail(pictures_text(mod, german));
+        }
         if (!names.empty()) {
             detail(names);
         }
@@ -1177,18 +1234,23 @@ ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModS
         settle(*shelf, session);
         return mod_rows(*shelf, session);
     };
-    ui::ModsScreen::Actions actions;
-    actions.toggle = [&session, shelf, changed](std::size_t row) {
-        if (shelf->fixed) {
-            return mod_rows(*shelf, session);
-        }
+    // Of one that is off only the head was read. Now it is read to its end, and what is read then is what counts.
+    const auto read_to_its_end = [&session, shelf](std::size_t row) {
         ModFile& file = shelf->files[row];
-        if (file.heads) {  // now it is read to its end, and what is read then is what counts
+        if (file.heads) {
             ModFile whole =
                 read_file(file.path, session, measure_of(session), false, false, std::make_shared<Patience>());
             whole.known_as = file.id();
             file = std::move(whole);
         }
+    };
+    ui::ModsScreen::Actions actions;
+    actions.toggle = [&session, shelf, changed, read_to_its_end](std::size_t row) {
+        if (shelf->fixed) {
+            return mod_rows(*shelf, session);
+        }
+        read_to_its_end(row);
+        ModFile& file = shelf->files[row];
         shelf->on[row] = file.wanted = !file.wanted && file.read.mod != nullptr;
         // Whoever switches the new version has seen that the old one is gone.
         std::erase_if(shelf->changed, [&file](const ModWish& w) { return w.id == file.id(); });
@@ -1196,7 +1258,11 @@ ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModS
                           shelf->on[row] ? "on" : "off");
         return changed();
     };
-    actions.ask = [&session, shelf](std::size_t row, std::function<void()> then) -> std::optional<ui::Transition> {
+    actions.ask = [&session, shelf, read_to_its_end](std::size_t row,
+                                                     std::function<void()> then) -> std::optional<ui::Transition> {
+        if (!shelf->fixed) {
+            read_to_its_end(row);  // nobody is asked about the script of a mod that cannot be used
+        }
         const ModFile& file = shelf->files[row];
         const std::string mark = file.read.mod ? mods::script_mark(*file.read.mod) : std::string{};
         if (shelf->fixed || script_mark_allowed(session, mark)) {

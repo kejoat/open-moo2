@@ -5,6 +5,7 @@
 // any painting, also on wide windows; and the largest mod there may be. What is painted here is made up, and nothing
 // of the data is kept.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstddef>
@@ -278,6 +279,63 @@ TEST_CASE("mod pictures: the main menu and the map show any painting, open ones 
         switch_on(game.options, s, root / "mods", pictures);
         game.stack.pictures_changed();
         CHECK((dots(game.stack) == painted));
+    }
+    fs::remove_all(root);
+}
+
+// A bar in another colour than the grey metal is shown as painted, at every width, and not computed anew (#3029).
+TEST_CASE("mod pictures: a coloured bar of the map stays coloured (needs MOO2_LBX_DIR)",
+          "[app][mods][pictures][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-pictures-bar");
+    Menu game(data_dir(), save::SidecarMode::modern);
+    app::Session& s = game.session;
+    begin(game);
+    constexpr std::uint8_t kColour = 100;
+    test::ModFiles pictures;
+    {
+        content::PictureBook book(*s.files);
+        const auto slot = book.find("BUFFER0.LBX", 0);
+        REQUIRE(slot);
+        const auto image = formats::picture_for_author(**slot);
+        REQUIRE(image);
+        test::MadePng png{.width = image->width, .height = image->height, .pixels = image->rgba};
+        const formats::Vga6 c = (*slot)->ways.front()[kColour];
+        for (std::size_t y = 425; y < 478; ++y) {
+            for (std::size_t x = 10; x < 535; ++x) {
+                const std::array<std::uint8_t, 4> dot{formats::expand_6bit(c.r), formats::expand_6bit(c.g),
+                                                      formats::expand_6bit(c.b), 255};
+                std::ranges::copy(dot, png.pixels.begin() + static_cast<std::ptrdiff_t>(4 * (y * 640 + x)));
+            }
+        }
+        const auto bytes = test::png_file(png);
+        pictures.emplace_back("pictures/buffer0/0.png", std::string{bytes.begin(), bytes.end()});
+    }
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{854, 480}, render::Size{1120, 540}}) {
+        CAPTURE(canvas.w, canvas.h);
+        game.stack.set_canvas(canvas);
+        settle(game.stack);
+        s.mods.clear();
+        CHECK_FALSE(app::use_own_names(game.options, s));
+        game.stack.pictures_changed();
+        const auto plain = dots(game.stack);
+        switch_on(game.options, s, root / "mods", pictures);
+        game.stack.pictures_changed();
+        const auto painted = dots(game.stack);
+        const std::size_t row = static_cast<std::size_t>(canvas.h - 480 + 446) * static_cast<std::size_t>(canvas.w);
+        for (std::size_t x = 20; x < static_cast<std::size_t>(canvas.w - 640 + 520); ++x) {
+            if (painted[row + x] != kColour) {
+                FAIL_CHECK("column " << x << " has number " << int{painted[row + x]});
+                break;
+            }
+        }
+        CHECK((painted != plain));
+        s.mods.clear();
+        CHECK_FALSE(app::use_own_names(game.options, s));
+        game.stack.pictures_changed();
+        CHECK((dots(game.stack) == plain));
     }
     fs::remove_all(root);
 }
