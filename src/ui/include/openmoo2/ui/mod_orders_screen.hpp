@@ -36,7 +36,7 @@ struct ModOrdersNote {
 enum class ModOrdersButton : std::uint8_t { show, back, stop, close };
 inline constexpr std::size_t kModOrdersButtons = 4;
 // The small note, and the one that shows the orders one by one.
-inline constexpr MetalPanel kModOrdersPanel{{62, 138}, {236, -3 * kMetalPieceHeight}};
+inline constexpr MetalPanel kModOrdersPanel{{62, 109}, {236, -2 * kMetalPieceHeight}};
 inline constexpr MetalPanel kModOrdersList{{62, 80}, {236, -kMetalPieceHeight}};
 
 class ModOrdersScreen final : public Screen {
@@ -70,6 +70,8 @@ public:
     [[nodiscard]] const ModOrdersNote& note() const noexcept { return note_; }
     [[nodiscard]] bool shows_list() const noexcept { return list_; }
     [[nodiscard]] bool rests() const noexcept { return rest_ > 0; }
+    // Lines of the words that found no room when it was drawn last: none, whatever a mod has done.
+    [[nodiscard]] std::size_t left_out() const noexcept { return left_out_; }
     [[nodiscard]] bool enabled(ModOrdersButton button) const {
         return buttons_.enabled(static_cast<std::size_t>(button));
     }
@@ -90,6 +92,7 @@ private:
     std::int32_t rest_ = 0;  // ticks in which no key and no click counts: nobody has read it yet
     ButtonRow buttons_;
     ListScroller scroller_;
+    std::size_t left_out_ = 0;
 };
 
 }  // namespace openmoo2::ui
