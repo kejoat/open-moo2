@@ -20,10 +20,24 @@ inline constexpr std::uint32_t kMostPointerDots = 256;
 // The folder; empty without a folder for saves (runs by a machine).
 [[nodiscard]] std::filesystem::path own_pointers_folder(const std::filesystem::path& save_dir);
 
+// What became of one PNG file of the folder, for the list in the game (#2980, own_files_list.hpp).
+struct PointerFile {
+    enum class State : std::uint8_t {
+        usable,
+        other_name,  // it names no pointer
+        covered,     // another file has the same name in other letters
+        refused,
+        held,  // it cannot be read now
+    };
+    State state = State::usable;
+    std::filesystem::path file{};
+    std::size_t shape = 0;  // ui::pointer_shape_name
+};
 struct OwnPointers {
     ui::PointerSetPtr looks{};  // null = no file can be used
     // Files with a right name whose content cannot be used; one that only could not be read now is in the log alone.
     std::vector<std::filesystem::path> refused{};
+    std::vector<PointerFile> files{};
 };
 // Looks at the folder anew. Upper and lower case in a name count as the same; files with other names are passed over.
 // "normal.png" clicks with its upper left corner, every other picture with its middle.

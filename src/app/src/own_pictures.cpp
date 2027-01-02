@@ -204,6 +204,14 @@ public:
         return out;
     }
 
+    // What is known to be wrong in a file that has not changed since; reads nothing.
+    [[nodiscard]] std::optional<formats::PictureFault> wrong(const fs::path& path) const {
+        std::error_code ec;
+        const Stamp now{fs::file_size(path, ec), fs::last_write_time(path, ec)};
+        const auto it = std::ranges::find(kept_, path, &Kept::path);
+        return it != kept_.end() && !ec && it->stamp == now && !it->picture ? it->refusal.fault : std::nullopt;
+    }
+
 private:
     struct Stamp {
         std::uintmax_t size = 0;
@@ -251,8 +259,14 @@ struct Candidate {
     std::size_t place = 0;
 };
 
+// Endings of pictures that other programs know and this one does not, for the list in the game alone.
+constexpr auto kOtherEndings =
+    std::to_array<std::string_view>({".TIF", ".TIFF", ".HEIC", ".AVIF", ".JXL", ".PSD", ".SVG", ".PCX"});
+
 // Takes out what has the name of a file with a better ending, and what is too much; the rest in the order of the names.
-std::vector<fs::path> chosen_files(std::vector<Candidate> files, const fs::path& folder) {
+// `told` hears what was taken out.
+std::vector<fs::path> chosen_files(std::vector<Candidate> files, const fs::path& folder,
+                                   std::vector<PictureFile>& told) {
     std::ranges::stable_sort(files, {}, &Candidate::place);
     std::vector<fs::path> out;
     for (const Candidate& file : files) {
@@ -261,12 +275,14 @@ std::vector<fs::path> chosen_files(std::vector<Candidate> files, const fs::path&
         if (better != files.end()) {
             tell(false, std::format("own picture left out: {}, {} has the same name", log::path_str(file.path),
                                     log::path_str(better->path)));
+            told.push_back({.state = PictureFile::State::covered, .file = file.path, .by = better->path});
             continue;
         }
         if (out.size() == kMostOwnPictures) {
             tell(true, std::format("own pictures: more than {} in {}, the others are left out", kMostOwnPictures,
                                    log::path_str(folder)));
-            break;
+            told.push_back({.state = PictureFile::State::too_many, .file = file.path});
+            continue;
         }
         out.push_back(file.path);
     }
@@ -288,8 +304,9 @@ fs::path own_pictures_folder(const fs::path& save_dir, OwnPicture what) {
     return saves.parent_path() / "pictures" / folder_name(what);
 }
 
-// find_own_pictures without the net below it.
-static std::shared_ptr<const ui::OwnHalls> look_for_pictures(const fs::path& folder, OwnPicture what) {
+// find_own_pictures without the net below it; `told` gets every file.
+static std::shared_ptr<const ui::OwnHalls> look_for_pictures(const fs::path& folder, OwnPicture what,
+                                                             std::vector<PictureFile>& told) {
     std::error_code ec;
     if (folder.empty() || !fs::is_directory(folder, ec)) {
         OPENMOO2_LOG_DEBUG("app", "no own pictures for '{}': {}", folder_name(what), log::path_str(folder));
@@ -308,6 +325,10 @@ static std::shared_ptr<const ui::OwnHalls> look_for_pictures(const fs::path& fol
         if (const auto ending = std::ranges::find(kEndings, kind); ending != kEndings.end()) {
             candidates.push_back({it->path(), content::to_upper_ascii(content::to_utf8(it->path().stem())),
                                   static_cast<std::size_t>(ending - kEndings.begin())});
+        } else if (std::ranges::find(kOtherEndings, kind) != kOtherEndings.end()) {
+            told.push_back({.state = PictureFile::State::refused,
+                            .file = it->path(),
+                            .fault = formats::PictureFault::unknown_kind});
         }
     }
     if (ec) {
@@ -317,16 +338,21 @@ static std::shared_ptr<const ui::OwnHalls> look_for_pictures(const fs::path& fol
         tell(true, std::format("own pictures: {} file(s) in {} have a name with invalid characters, left out", odd,
                                log::path_str(folder)));
     }
-    const std::vector<fs::path> found = chosen_files(std::move(candidates), folder);
+    const std::vector<fs::path> found = chosen_files(std::move(candidates), folder, told);
     auto out = std::make_shared<ui::OwnHalls>();
     std::vector<fs::path> files;
     for (const fs::path& path : found) {
         const auto size = picture_size(path);
         if (!size) {
             refused(path, size.error());
+            told.push_back({.state = size.error().fault ? PictureFile::State::refused : PictureFile::State::held,
+                            .file = path,
+                            .fault = size.error().fault});
             continue;
         }
+        const PictureFile good{.file = path, .size = *size, .hall = files.size()};
         if (what != OwnPicture::council) {  // no seats: the middle of the picture is the original's painting
+            told.push_back(good);
             out->halls.push_back({.name = content::to_utf8(path.filename()), .size = *size});
             files.push_back(path);
             continue;
@@ -339,8 +365,10 @@ static std::shared_ptr<const ui::OwnHalls> look_for_pictures(const fs::path& fol
                 path, beside,
                 places ? std::format("{} windows, at least {} are needed", places->windows.size(), ui::kFewestHallSeats)
                        : places.error());
+            told.push_back({.state = PictureFile::State::refused, .file = path});
             continue;
         }
+        told.push_back(good);
         out->halls.push_back({content::to_utf8(path.filename()), *size, std::move(places->windows), places->apart});
         files.push_back(path);
     }
@@ -365,13 +393,23 @@ static std::shared_ptr<const ui::OwnHalls> look_for_pictures(const fs::path& fol
     return out;
 }
 
-std::shared_ptr<const ui::OwnHalls> find_own_pictures(const fs::path& folder, OwnPicture what) {
+OwnPictureFolder look_at_own_pictures(const fs::path& folder, OwnPicture what) {
+    OwnPictureFolder out;
     try {
-        return look_for_pictures(folder, what);
+        out.halls = look_for_pictures(folder, what, out.files);
     } catch (const std::exception& e) {  // a folder whose name cannot be written, or no memory
         tell(true, std::format("own pictures not used: {}", log::untrusted(e.what(), 300)));
-        return nullptr;
+        out.halls = nullptr;
     }
+    return out;
+}
+
+std::shared_ptr<const ui::OwnHalls> find_own_pictures(const fs::path& folder, OwnPicture what) {
+    return look_at_own_pictures(folder, what).halls;
+}
+
+std::optional<formats::PictureFault> found_wrong_picture(const fs::path& file) {
+    return kept_pictures().wrong(file);
 }
 
 std::optional<RefusedPicture> take_refused_picture() {
