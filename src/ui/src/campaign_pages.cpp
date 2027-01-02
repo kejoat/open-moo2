@@ -458,11 +458,9 @@ render::Size CampaignCardScreen::largest_canvas() const noexcept {
 
 // The table: the name of the map, then what there is a column for and room.
 void CampaignCardScreen::add_table(const NativePainter& painter, std::vector<Line>& to, std::int32_t width) {
-    constexpr std::int32_t kBetween = 16, kWiderAtMost = 30, kMapAtLeast = 140, kMapEnough = 260;
-    std::vector<std::size_t> shown(page_.columns.size());
+    constexpr std::int32_t kBetween = 16, kCloser = 12, kWiderAtMost = 30, kMapAtLeast = 140, kMapEnough = 260;
     std::vector<std::int32_t> wide(page_.columns.size());
-    for (std::size_t c = 0; c < shown.size(); ++c) {
-        shown[c] = c;
+    for (std::size_t c = 0; c < wide.size(); ++c) {
         wide[c] = painter.width(kLabel, page_.columns[c].head);
         const auto fit = [&](const CampaignCardPage::Row& row, const TextLook& look) {
             if (c < row.cells.size()) {
@@ -475,15 +473,29 @@ void CampaignCardScreen::add_table(const NativePainter& painter, std::vector<Lin
         }
         fit(page_.sums, kLabel);
     }
+    std::int32_t between = kBetween;
+    std::vector<std::size_t> shown;
     const auto taken = [&] {
         std::int32_t sum = 0;
         for (const std::size_t c : shown) {
-            sum += wide[c] + kBetween;
+            sum += wide[c] + between;
         }
         return sum;
     };
-    while (!shown.empty() && width - taken() < kMapAtLeast) {
-        shown.erase(std::ranges::max_element(shown, {}, [&](std::size_t c) { return page_.columns[c].rank; }));
+    const auto choose = [&](std::int32_t apart) {
+        between = apart;
+        shown.clear();
+        for (std::size_t c = 0; c < wide.size(); ++c) {
+            shown.push_back(c);
+        }
+        while (!shown.empty() && width - taken() < kMapAtLeast) {
+            shown.erase(std::ranges::max_element(shown, {}, [&](std::size_t c) { return page_.columns[c].rank; }));
+        }
+        return shown.size();
+    };
+    // A little closer together only where that saves a column: long German heads in a narrow window.
+    if (const std::size_t closer = choose(kCloser); choose(kBetween) < closer) {
+        (void)choose(kCloser);
     }
     columns_shown_ = shown.size();
     // Where there is much room the columns stand further apart, so the eye finds the way from a name to its numbers.
@@ -495,12 +507,12 @@ void CampaignCardScreen::add_table(const NativePainter& painter, std::vector<Lin
         Line out{.pieces = {{.look = name, .x = 0, .room = map, .text = row.map}}, .rule = rule};
         std::int32_t x = map;
         for (const std::size_t c : shown) {
-            x += kBetween + wider;
+            x += between + wider;
             if (c < row.cells.size() && !row.cells[c].empty()) {
                 const bool medals = page_.columns[c].medals;
                 out.pieces.push_back({.look = cell,
                                       .x = medals ? x : x + wide[c],
-                                      .room = wide[c] + kBetween / 2,
+                                      .room = wide[c] + between / 2,
                                       .right = !medals,
                                       .text = row.cells[c],
                                       .medal = medals ? row.medal : MedalSign::none});

@@ -349,8 +349,8 @@ TEST_CASE("campaign pages: every word has its place in both languages at every s
                 CHECK(box.x + box.w <= size.w - 16);
                 CHECK(box.y >= 16);
                 CHECK(box.y + box.h <= size.h - 16);
-                CHECK(page.columns_shown() >= 5);  // medal, turns, attempts, goals, points
-                CHECK((size.w == 640 || page.columns_shown() == 8));
+                CHECK(page.columns_shown() >= 5);                        // medal, turns, attempts, goals, points
+                CHECK(page.columns_shown() == (size.w == 640 ? 7 : 8));  // alike in both languages
                 CHECK(page.panel().rect().h >= static_cast<std::int32_t>(before));
                 before = static_cast<std::size_t>(page.panel().rect().h);
                 keep(surface, std::format("card-{}-{}x{}-{}", tongue, size.w, size.h, maps));
