@@ -685,7 +685,8 @@ void EncyclopediaScreen::open(std::size_t page) {
 }
 
 // The first hit while somebody types: only the page before the search goes into the history, not each one that has
-// flashed up since (#2918).
+// flashed up since (#2918). That holds for deleting the words, too, and for the next search: a page counts only when
+// it was chosen (#3025).
 void EncyclopediaScreen::open_found(std::size_t page) {
     if (page == page_) {
         return;
@@ -927,7 +928,6 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
     }
     if (edit_.key(query_, e, own_text_rule(text_tools(), kQueryMax), text_tools()) == TextEdit::Did::changed) {
         part_ = BookPart::list;
-        by_typing_ = by_typing_ && !query_.empty();  // an emptied search is over: its page was wanted
         if (query_.empty() && page_) {
             area_ = book_->pages[*page_].area;  // the search may have opened a page of another area
         }
